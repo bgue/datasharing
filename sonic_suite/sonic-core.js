@@ -337,6 +337,17 @@
     status(fromLink && layers.length ? 'Loaded a ' + layers.length + '-layer loop. Tap Play, then Overdub to add yours.' : (o.hello || 'Play something, then tap Record.'));
     requestAnimationFrame(frame);
 
+    // Add a whole layer at once (e.g. a scanned pattern). events: [{ step, a, b }]
+    core.addLayer = function (voice, events, replaceLast) {
+      var T = total(), evs = [];
+      events.forEach(function (e) { if (e.step >= 0 && e.step < T) evs.push({ step: e.step, a: e.a & 255, b: (e.b == null ? 24 : e.b) & 255 }); });
+      if (!evs.length) return false;
+      var L = { voice: voice, color: o.voices[voice].color, muted: false, events: evs };
+      if (replaceLast && layers.length) layers[layers.length - 1] = L; else layers.push(L);
+      renderLayers(); sync(); saveHash();
+      return true;
+    };
+    core.totalSteps = total;
     core.initAudio = initAudio;
     core.ctx = function () { return ctx; };
     core.out = function () { initAudio(); return out; };
