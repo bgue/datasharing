@@ -35,6 +35,7 @@
   #recBtn.rolling { background: #be123c; box-shadow: 0 0 0 3px rgba(244,63,94,.35); }
   #playBtn { background: #059669; border-color: transparent; }
   #shareBtn { background: #2563eb; border-color: transparent; }
+  #clipBtn { background: #db2777; border-color: transparent; }
   @keyframes blink { 50% { opacity: .55; } }
   .voices { display: flex; gap: 6px; flex-wrap: wrap; }
   .voices button { padding: 8px 12px; font-size: 13px; }
@@ -96,6 +97,7 @@
         <button id="recBtn">● Record</button>
         <button id="playBtn">▶ Play</button>
         <button id="shareBtn">🔗 Send loop</button>
+        <button id="clipBtn">🎬 Clip</button>
         <button id="undoBtn">↶ Undo</button>
         <button id="clearBtn">✕ Clear</button>
       </div>
@@ -137,6 +139,7 @@
 </div>
 <div id="toast"></div>
 
+<script src="sonic-clip.js"></script>
 <script>
 /* ============================================================
    Handpan & Steel Drum — Sonic Suite #29
@@ -500,7 +503,7 @@ function drawLoop() {
   cx2.globalAlpha = 1;
   const a = nowAbs();
   if (a != null) {
-    if (a < 0) { cx2.fillStyle = 'rgba(244,63,94,.18)'; cx2.fillRect(0, 0, w, h); cx2.fillStyle = '#fecdd3'; cx2.font = '700 22px system-ui'; cx2.textAlign = 'center'; cx2.fillText(String(Math.ceil(-a / 4)), w / 2, h / 2 + 8); }
+    if (a < 0 && recArmed) { cx2.fillStyle = 'rgba(244,63,94,.18)'; cx2.fillRect(0, 0, w, h); cx2.fillStyle = '#fecdd3'; cx2.font = '700 22px system-ui'; cx2.textAlign = 'center'; cx2.fillText(String(Math.ceil(-a / 4)), w / 2, h / 2 + 8); }
     else { const x = (((a % T) + T) % T) * sw; cx2.fillStyle = recLayer ? '#f43f5e' : '#fde68a'; cx2.fillRect(x - 1, 0, 2, h); if (recLayer) { cx2.fillStyle = 'rgba(244,63,94,.10)'; cx2.fillRect(0, 0, x, h); } }
   }
 }
@@ -648,6 +651,19 @@ const fromLink = loadFromHash();
 syncControls(); buildVoices(); renderLayers(); syncButtons();
 if (fromLink && layers.length) setStatus(`Loaded a ${layers.length}-layer loop. Tap Play, then Overdub to add yours.`);
 requestAnimationFrame(frame);
+
+// ---------- Make a clip ----------
+if (window.SonicClip) SonicClip.register({
+  button: $('clipBtn'), name: 'Handpan', accent: '#f59e0b', fileBase: 'handpan',
+  subtitle: () => `${NOTE_NAMES[state.root]} ${SCALES[state.scale].name} · ${state.bpm} BPM`,
+  getAudio: () => { initAudio(); return { ctx: audioCtx, bus: masterGain }; },
+  loopSeconds: () => layers.length ? totalSteps() * stepDur() : 0,
+  startLoop: () => { if (isPlaying) stopTransport(); startTransport(false); },
+  stopLoop: () => stopTransport(),
+  drawVisual: (c, x, y, w, h) => c.drawImage(pan, x, y, w, h),
+  loopCanvas: cv,
+  shareText: () => { clearTimeout(hashTimer); history.replaceState(null, '', '#' + hashParams()); return `My ${SCALES[state.scale].mood} handpan loop. Add a layer: ${location.href}`; }
+});
 </script>
 
 <script>

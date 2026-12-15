@@ -33,6 +33,7 @@
   #recBtn.rolling { background: #be123c; box-shadow: 0 0 0 3px rgba(244,63,94,.35); }
   #playBtn { background: #059669; border-color: transparent; }
   #shareBtn { background: #2563eb; border-color: transparent; }
+  #clipBtn { background: #db2777; border-color: transparent; }
   @keyframes blink { 50% { opacity: .55; } }
   .voices { display: flex; gap: 6px; flex-wrap: wrap; }
   .voices button { padding: 8px 12px; font-size: 13px; }
@@ -101,6 +102,7 @@
         <button id="recBtn" class="big">● Record</button>
         <button id="playBtn" class="big">▶ Play</button>
         <button id="shareBtn">🔗 Send loop</button>
+        <button id="clipBtn">🎬 Clip</button>
         <button id="undoBtn">↶ Undo</button>
         <button id="clearBtn">✕ Clear</button>
       </div>
@@ -154,6 +156,7 @@
 </div>
 <div id="toast"></div>
 
+<script src="sonic-clip.js"></script>
 <script>
 /* ============================================================
    Mode Garden Looper — Sonic Suite #25
@@ -520,7 +523,7 @@ function buildPads() {
       const hue = (i / n) * 300 + 250;
       const p = document.createElement('div');
       p.className = 'pad' + (i === 0 ? ' root' : '');
-      p.dataset.deg = deg;
+      p.dataset.deg = deg; p.dataset.hue = String(Math.round(hue % 360)); p.dataset.row = String(row);
       p.style.background = `linear-gradient(160deg, hsl(${hue % 360} 70% ${30 + row * 7}%), hsl(${(hue + 30) % 360} 65% ${20 + row * 6}%))`;
       p.style.color = `hsl(${hue % 360} 90% 70%)`;
       const nm = spell(i);
@@ -621,7 +624,7 @@ function drawLoop() {
   // playhead
   const a = nowAbs();
   if (a != null) {
-    if (a < 0) {
+    if (a < 0 && recArmed) {
       cx.fillStyle = 'rgba(244,63,94,.18)'; cx.fillRect(0, 0, w, h);
       cx.fillStyle = '#fecdd3'; cx.font = '700 22px system-ui'; cx.textAlign = 'center';
       cx.fillText(String(Math.ceil(-a / 4)), w / 2, h / 2 + 8);
@@ -771,6 +774,39 @@ const fromLink = loadFromHash();
 syncControls(); buildPads(); buildVoices(); renderLayers(); syncButtons();
 if (fromLink && layers.length) setStatus(`Loaded a ${layers.length}-layer loop. Tap Play, then Overdub to add yours.`);
 requestAnimationFrame(frame);
+
+// ---------- Make a clip ----------
+function drawPadsForClip(c, x, y, w, h) {
+  const n = degreesPerRow(), gap = 14, pw = (w - gap * (n - 1)) / n, ph = Math.min(150, (h - gap * (ROWS - 1)) / ROWS);
+  const top = y + (h - (ph * ROWS + gap * (ROWS - 1))) / 2;
+  document.querySelectorAll('.pad').forEach((el) => {
+    const deg = Number(el.dataset.deg), row = Math.floor(deg / n), i = deg % n, hue = Number(el.dataset.hue);
+    const lit = el.classList.contains('hit') || el.classList.contains('ghost');
+    const px = x + i * (pw + gap), py = top + (ROWS - 1 - row) * (ph + gap);
+    const r = 22;
+    c.beginPath(); c.moveTo(px + r, py); c.arcTo(px + pw, py, px + pw, py + ph, r); c.arcTo(px + pw, py + ph, px, py + ph, r); c.arcTo(px, py + ph, px, py, r); c.arcTo(px, py, px + pw, py, r); c.closePath();
+    c.fillStyle = `hsl(${hue} 70% ${lit ? 62 : 26 + row * 7}%)`;
+    if (lit) { c.shadowColor = `hsl(${hue} 90% 65%)`; c.shadowBlur = 40; }
+    c.fill(); c.shadowBlur = 0;
+    c.fillStyle = '#fff'; c.font = '700 34px system-ui'; c.textAlign = 'center';
+    c.fillText(el.querySelector('span').textContent, px + pw / 2, py + ph / 2 + 12);
+  });
+}
+if (window.SonicClip) SonicClip.register({
+  button: $('clipBtn'), name: 'Mode Garden', accent: '#a78bfa', fileBase: 'mode-garden',
+  subtitle: () => `${NOTE_NAMES[state.root]} ${MODES[state.mode].name} · ${state.bpm} BPM`,
+  getAudio: () => { initAudio(); return { ctx: audioCtx, bus: masterGain }; },
+  loopSeconds: () => layers.length ? totalSteps() * stepDur() : 0,
+  startLoop: () => { if (isPlaying) stopTransport(); startTransport(false); },
+  stopLoop: () => stopTransport(),
+  drawVisual: drawPadsForClip,
+  loopCanvas: cv,
+  shareText: () => { updateHash(); clearTimeout(hashTimer); shareUrlNow(); return `My ${MODES[state.mode].mood} loop in ${NOTE_NAMES[state.root]} ${MODES[state.mode].name}. Add a layer: ${location.href}`; }
+});
+function shareUrlNow() {
+  const p = new URLSearchParams(); p.set('v', '1'); p.set('key', String(state.root)); p.set('mode', state.mode); p.set('tune', state.tune); p.set('bpm', String(state.bpm)); p.set('bars', String(state.bars)); if (layers.length) p.set('loop', encodeLayers());
+  history.replaceState(null, '', '#' + p.toString());
+}
 </script>
 
 <script>
