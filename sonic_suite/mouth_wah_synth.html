@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>Mouth Wah — Sonic Suite #34</title>
+<style>
+  :root { --bg: #0d0a10; --panel: #17121d; --panel2: #221a2b; --line: rgba(233,213,255,.16); --text: #faf5ff; --dim: #a1a1aa; --accent: #e879f9; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+  body { padding: env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + 8px); }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; }
+  header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+  h1 { font-size: 18px; margin: 0; } h1 small { display: block; font-size: 11px; color: var(--dim); font-weight: 500; }
+  .badge { font: 600 11px ui-monospace, Menlo, monospace; padding: 3px 8px; border-radius: 999px; background: rgba(232,121,249,.15); color: var(--accent); border: 1px solid rgba(232,121,249,.35); }
+  a.home { color: var(--dim); font-size: 12px; text-decoration: none; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 10px; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  button.b { font: inherit; cursor: pointer; border-radius: 12px; padding: 8px 11px; font-weight: 700; font-size: 12px; color: var(--text); background: var(--panel2); border: 1px solid var(--line); touch-action: manipulation; }
+  button.b.on { outline: 2px solid var(--accent); }
+  #camBtn { background: #7e22ce; border-color: transparent; font-size: 14px; padding: 11px 14px; }
+  .face { display: grid; grid-template-columns: 1.1fr 1fr; gap: 10px; margin-top: 8px; }
+  @media (max-width: 560px) { .face { grid-template-columns: 1fr 1fr; } }
+  .cam { position: relative; aspect-ratio: 3 / 4; border-radius: 14px; overflow: hidden; background: radial-gradient(circle at 50% 40%, #2a1f35, #0b0810); }
+  .cam video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); opacity: .8; }
+  .cam canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .xy { position: relative; aspect-ratio: 3 / 4; border-radius: 14px; background: linear-gradient(0deg, #1b1424, #3b1d4a); touch-action: none; cursor: crosshair; }
+  .xy canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .meters { display: grid; grid-template-columns: auto 1fr; gap: 4px 8px; font: 11px ui-monospace, Menlo, monospace; color: var(--dim); margin-top: 8px; align-items: center; }
+  .bar { height: 8px; border-radius: 4px; background: #241c2e; overflow: hidden; } .bar i { display: block; height: 100%; width: 0; background: var(--accent); }
+  .keys { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; margin-top: 10px; }
+  .key { height: 64px; border-radius: 12px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 6px; font-weight: 800; font-size: 13px; background: var(--panel2); border: 1px solid var(--line); user-select: none; -webkit-user-select: none; touch-action: none; cursor: pointer; }
+  .key.lit { background: var(--accent); color: #2e1065; }
+  label.t { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dim); background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; }
+  label.t select { background: #0f0b14; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px; font: inherit; font-size: 13px; }
+  .hint { font-size: 12px; color: var(--dim); margin: 6px 0 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Mouth Wah <small>Make faces to play a solo. Open wide for “wahhh”, tilt your head to bend.</small></h1>
+    <div class="row"><span class="badge">#34</span><a class="home" href="index.html">← All synths</a></div>
+  </header>
+
+  <section class="panel">
+    <div class="row" style="justify-content: space-between;">
+      <button class="b" id="camBtn" type="button">📷 Use my face</button>
+      <div class="row">
+        <label class="t"><input type="checkbox" id="droneToggle" /> Hold a note</label>
+        <button class="b" id="calBtn" type="button">😐 Reset face</button>
+      </div>
+    </div>
+    <div class="face">
+      <div class="cam"><video id="vid" playsinline muted></video><canvas id="faceCv" aria-label="Face tracking"></canvas></div>
+      <div class="xy" id="xy"><canvas id="xyCv" aria-label="Mouth pad: up opens, sideways changes the vowel"></canvas></div>
+    </div>
+    <div class="meters">
+      <span>mouth</span><div class="bar"><i id="mOpen"></i></div>
+      <span>ooo↔eee</span><div class="bar"><i id="mWide"></i></div>
+      <span>tilt</span><div class="bar"><i id="mTilt"></i></div>
+      <span>brows</span><div class="bar"><i id="mBrow"></i></div>
+    </div>
+    <div class="keys" id="keys"></div>
+    <p class="hint">Hold a key (or switch on “Hold a note”) and make faces. No camera? Drag on the purple pad: up opens the mouth, left is “ooo”, right is “eee”. Video stays on this phone.</p>
+  </section>
+
+  <section class="panel row">
+    <div class="row" id="voiceRow"></div>
+    <label class="t">Key <select id="keySel"></select></label>
+  </section>
+
+  <section class="panel" id="looperMount" aria-label="Looper"></section>
+  <section class="panel row" id="settingsMount" aria-label="Tempo"></section>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh@0.4.1633559619/face_mesh.js" crossorigin="anonymous"></script>
+<script src="sonic-core.js"></script>
+<script>
+/* ============================================================
+   Mouth Wah — Sonic Suite #34
+   Face mesh landmarks -> four controls, each 0..1:
+     open  (lips apart / face height)      -> filter / vowel openness
+     wide  (mouth width / face width)      -> "ooo" .. "eee"
+     tilt  (eye line angle)                -> pitch bend +-2 semitones
+     brows (brow-to-eye gap)               -> vibrato depth
+   A neutral face is measured at the start (and on Reset face).
+   Loop event: a = scale degree, b = (open << 4) | (length - 1).
+   ============================================================ */
+const NOTE = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
+const BLUES = [0, 3, 5, 6, 7, 10];   // minor blues: everything sounds like a solo
+const VOICES = [
+  { name: '🗣️ Talkbox', color: '#e879f9' },
+  { name: '🎸 Wah guitar', color: '#f97316' },
+  { name: '🎚️ Funk bass', color: '#22d3ee' },
+  { name: '🚀 Space lead', color: '#a3e635' }
+];
+// vowel formants [F1, F2]: ooo (closed+narrow) .. aaa (open) .. eee (wide)
+const VOW = { u: [320, 800], o: [500, 900], a: [800, 1250], e: [500, 1900], i: [300, 2300] };
+let key = 9;   // A blues by default
+const ctl = { open: 0, wide: 0.5, tilt: 0.5, brow: 0 };
+
+function degToMidi(d) { const n = BLUES.length; return 57 + key - 9 + Math.floor(d / n) * 12 + BLUES[((d % n) + n) % n]; }
+const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+function formants(open, wide) {   // blend vowels: wide picks u..i, open pulls toward a
+  const side = wide < 0.5 ? mix(VOW.u, VOW.o, wide * 2) : mix(VOW.e, VOW.i, (wide - 0.5) * 2);
+  return mix(side, VOW.a, Math.min(1, open * 1.2));
+}
+function mix(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; }
+
+// ---------- Synth voice (one per held note) ----------
+let core;
+function makeVoice(voice, midi, t) {
+  const ctx = core.ctx(), V = voice, out = ctx.createGain(), oscs = [];
+  const f = hz(midi - (V === 2 ? 24 : 0) + (V === 3 ? 12 : 0));
+  const src = ctx.createGain(); src.gain.value = 1;
+  const add = (type, det) => { const o = ctx.createOscillator(); o.type = type; o.frequency.value = f; o.detune.value = det; o.connect(src); oscs.push(o); o.start(t); return o; };
+  if (V === 0) { add('sawtooth', -5); add('sawtooth', 5); }
+  else if (V === 1) { add('sawtooth', 0); add('square', 7); }
+  else if (V === 2) { add('sawtooth', 0); add('square', 0); }
+  else { add('square', 0); add('triangle', 12); }
+  const vib = ctx.createOscillator(), vg = ctx.createGain(); vib.frequency.value = 5.8; vg.gain.value = 0; vib.connect(vg); oscs.forEach(o => vg.connect(o.detune)); vib.start(t);
+  let filt = [];
+  if (V === 0) {   // talkbox: two formant bandpasses plus a bit of dry
+    const f1 = ctx.createBiquadFilter(), f2 = ctx.createBiquadFilter(), g1 = ctx.createGain(), g2 = ctx.createGain(), dry = ctx.createGain();
+    f1.type = f2.type = 'bandpass'; f1.Q.value = 9; f2.Q.value = 12; g1.gain.value = 3.5; g2.gain.value = 2.5; dry.gain.value = 0.12;
+    src.connect(f1); src.connect(f2); src.connect(dry); f1.connect(g1); f2.connect(g2); g1.connect(out); g2.connect(out); dry.connect(out);
+    filt = [f1, f2];
+  } else {
+    let pre = src;
+    if (V === 1) { const ws = ctx.createWaveShaper(), c = new Float32Array(512); for (let i = 0; i < 512; i++) { const x = i / 255.5 - 1; c[i] = Math.tanh(x * 3); } ws.curve = c; src.connect(ws); pre = ws; }
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = V === 2 ? 9 : 14; pre.connect(lp); lp.connect(out); filt = [lp];
+  }
+  const level = [0.5, 0.16, 0.3, 0.12][V];
+  out.gain.setValueAtTime(0, t); out.gain.linearRampToValueAtTime(level, t + 0.015);
+  out.connect(core.out());
+  const v = {
+    oscs, vg, vib, out, filt, level, midi,
+    apply(c, tt, slew) {   // face controls -> sound
+      const s = slew == null ? 0.03 : slew;
+      if (V === 0) { const [F1, F2] = formants(c.open, c.wide); filt[0].frequency.setTargetAtTime(F1, tt, s); filt[1].frequency.setTargetAtTime(F2, tt, s); }
+      else { const lo = V === 2 ? 150 : 350, hi = V === 2 ? 1800 : 3800; filt[0].frequency.setTargetAtTime(lo * Math.pow(hi / lo, c.open), tt, s); }
+      const bend = (c.tilt - 0.5) * 2 * 200;   // cents
+      oscs.forEach(o => o.detune.setTargetAtTime(bend + (o._d || 0), tt, s));
+      vg.gain.setTargetAtTime(c.brow * 45, tt, 0.08);
+    },
+    stop(tt) { out.gain.cancelScheduledValues(tt); out.gain.setValueAtTime(out.gain.value, tt); out.gain.linearRampToValueAtTime(0, tt + 0.06); oscs.concat([vib]).forEach(o => o.stop(tt + 0.1)); }
+  };
+  oscs.forEach(o => { o._d = o.detune.value; });
+  v.apply(ctl, t, 0.001);
+  return v;
+}
+function loopNote(voice, ev, t) {   // replay: the stored mouth opening, with a wah swell
+  const ctx = core.ctx(); if (!ctx) return;
+  t = Math.max(t, ctx.currentTime);
+  const open = (ev.b >> 4) / 15, dur = ((ev.b & 15) + 1) * core.stepDur();
+  const v = makeVoice(voice, degToMidi(ev.a), t);
+  v.apply({ open: open * 0.3, wide: 0.5, tilt: 0.5, brow: 0 }, t, 0.001);
+  v.apply({ open, wide: 0.5, tilt: 0.5, brow: 0.3 }, t + 0.02, dur * 0.25);
+  v.stop(t + dur);
+}
+
+// ---------- Notes from keys ----------
+const held = new Map();   // source -> { v, rec, t0, d }
+let drone = null;
+function noteOn(src, d) {
+  const ctx = core.initAudio();
+  noteOff(src);
+  const v = makeVoice(core.voice, degToMidi(d), ctx.currentTime);
+  const rec = core.hit({ a: d, b: Math.round(ctl.open * 15) << 4 });
+  held.set(src, { v, rec, t0: ctx.currentTime, d }); litKeys();
+}
+function noteOff(src) {
+  const h = held.get(src); if (!h) return;
+  const ctx = core.ctx(), t = ctx.currentTime;
+  h.v.stop(t);
+  if (h.rec) h.rec.b = (h.rec.b & 0xf0) | (Math.max(1, Math.min(16, Math.round((t - h.t0) / core.stepDur()))) - 1);
+  held.delete(src); litKeys();
+}
+function applyAll() { const ctx = core.ctx(); if (!ctx) return; held.forEach(h => h.v.apply(ctl, ctx.currentTime)); }
+function buildKeys() {
+  const wrap = document.getElementById('keys'); wrap.innerHTML = '';
+  for (let i = 0; i < 8; i++) {
+    const k = document.createElement('div'); k.className = 'key'; k.dataset.d = i;
+    k.textContent = NOTE[((degToMidi(i) % 12) + 12) % 12];
+    k.addEventListener('pointerdown', (e) => { e.preventDefault(); k.releasePointerCapture && k.releasePointerCapture(e.pointerId); noteOn('p' + e.pointerId, i); });
+    k.addEventListener('pointerenter', (e) => { const h = held.get('p' + e.pointerId); if (h && h.d !== i) noteOn('p' + e.pointerId, i); });
+    wrap.appendChild(k);
+  }
+}
+['pointerup', 'pointercancel'].forEach(ev => document.addEventListener(ev, (e) => noteOff('p' + e.pointerId)));
+function litKeys() { const on = new Set([...held.values()].map(h => h.d)); document.querySelectorAll('.key').forEach(k => k.classList.toggle('lit', on.has(+k.dataset.d))); }
+document.addEventListener('keydown', (e) => { if (e.repeat || /INPUT|SELECT/.test(e.target.tagName)) return; const i = 'asdfghjk'.indexOf(e.key.toLowerCase()); if (i >= 0) { e.preventDefault(); noteOn('k' + i, i); } });
+document.addEventListener('keyup', (e) => { const i = 'asdfghjk'.indexOf(e.key.toLowerCase()); if (i >= 0) noteOff('k' + i); });
+document.getElementById('droneToggle').onchange = (e) => { if (e.target.checked) noteOn('drone', 0); else noteOff('drone'); };
+
+// ---------- Face tracking ----------
+const vid = document.getElementById('vid'), fcv = document.getElementById('faceCv'), fctx = fcv.getContext('2d');
+let faceMesh = null, camOn = false, stream = null, lastLm = null, base = null, calFrames = [];
+const D = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+function measure(lm) {
+  const faceH = D(lm[10], lm[152]), faceW = D(lm[234], lm[454]);
+  return {
+    open: D(lm[13], lm[14]) / faceH,
+    wide: D(lm[61], lm[291]) / faceW,
+    roll: Math.atan2(lm[263].y - lm[33].y, lm[263].x - lm[33].x),
+    brow: (D(lm[105], lm[159]) + D(lm[334], lm[386])) / 2 / faceH
+  };
+}
+function onFace(res) {
+  const lm = res.multiFaceLandmarks && res.multiFaceLandmarks[0];
+  lastLm = lm || null;
+  if (!lm) return;
+  const m = measure(lm);
+  if (!base) { calFrames.push(m); if (calFrames.length >= 15) { base = avg(calFrames); calFrames = []; core.toast('Got your normal face. Now make faces!'); } return; }
+  const cl = (x) => Math.max(0, Math.min(1, x));
+  const k = 0.5;   // smoothing
+  ctl.open = ctl.open * (1 - k) + cl((m.open - base.open) / 0.16) * k;
+  ctl.wide = ctl.wide * (1 - k) + cl(0.5 + (m.wide - base.wide) / 0.14) * k;
+  ctl.tilt = ctl.tilt * (1 - k) + cl(0.5 - (m.roll - base.roll) / 0.5) * k;   // mirrored: tilt right = up
+  ctl.brow = ctl.brow * (1 - k) + cl((m.brow - base.brow) / 0.035) * k;
+  applyAll();
+}
+function avg(arr) { const o = {}; Object.keys(arr[0]).forEach(k => o[k] = arr.reduce((s, m) => s + m[k], 0) / arr.length); return o; }
+async function startCam() {
+  const btn = document.getElementById('camBtn');
+  if (camOn) { camOn = false; stream.getTracks().forEach(t => t.stop()); vid.srcObject = null; lastLm = null; btn.textContent = '📷 Use my face'; return; }
+  if (!window.FaceMesh) { core.toast('Face tracking did not load (needs internet). Use the pad.'); return; }
+  core.initAudio();
+  try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 640 } }, audio: false }); }
+  catch (e) { core.toast('Camera blocked: use the purple pad instead'); return; }
+  vid.srcObject = stream; await vid.play().catch(() => {});
+  if (!faceMesh) {
+    faceMesh = new window.FaceMesh({ locateFile: (f) => `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh@0.4.1633559619/${f}` });
+    faceMesh.setOptions({ maxNumFaces: 1, refineLandmarks: false, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
+    faceMesh.onResults(onFace);
+  }
+  camOn = true; base = null; calFrames = []; btn.textContent = '⏹ Camera off';
+  core.toast('Look at the phone with a normal face…');
+  (async function pump() {
+    if (!camOn) return;
+    if (vid.readyState >= 2) { try { await faceMesh.send({ image: vid }); } catch (e) {} }
+    requestAnimationFrame(pump);
+  })();
+}
+document.getElementById('camBtn').onclick = startCam;
+document.getElementById('calBtn').onclick = () => { base = null; calFrames = []; ctl.open = 0; ctl.wide = 0.5; ctl.tilt = 0.5; ctl.brow = 0; core.toast(camOn ? 'Normal face, please…' : 'Reset'); };
+
+// ---------- XY pad fallback ----------
+const xy = document.getElementById('xy'), xcv = document.getElementById('xyCv'), xctx = xcv.getContext('2d');
+let xyDown = false;
+function xyAt(e) {
+  const r = xy.getBoundingClientRect();
+  ctl.wide = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+  ctl.open = Math.max(0, Math.min(1, 1 - (e.clientY - r.top) / r.height));
+  applyAll();
+}
+xy.addEventListener('pointerdown', (e) => { e.preventDefault(); xy.setPointerCapture(e.pointerId); xyDown = true; xyAt(e); if (!held.size) noteOn('xy', 0); });
+xy.addEventListener('pointermove', (e) => { if (xyDown) xyAt(e); });
+['pointerup', 'pointercancel'].forEach(ev => xy.addEventListener(ev, () => { xyDown = false; noteOff('xy'); }));
+
+// ---------- Drawing ----------
+function fit(cv) { const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight; if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); } const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h); return [c, w, h]; }
+const MOUTH = [61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291, 409, 270, 269, 267, 0, 37, 39, 40, 185];
+function draw() {
+  const col = VOICES[core.voice].color;
+  { // face view
+    const [c, w, h] = fit(fcv);
+    if (lastLm) {
+      // video uses object-fit: cover and is mirrored
+      const vw = vid.videoWidth || 3, vh = vid.videoHeight || 4, sc = Math.max(w / vw, h / vh), ox = (w - vw * sc) / 2, oy = (h - vh * sc) / 2;
+      const P = (p) => [w - (ox + p.x * vw * sc), oy + p.y * vh * sc];
+      c.fillStyle = col; c.globalAlpha = 0.25 + ctl.open * 0.6; c.beginPath();
+      MOUTH.forEach((i, k) => { const [x, y] = P(lastLm[i]); k ? c.lineTo(x, y) : c.moveTo(x, y); }); c.closePath(); c.fill();
+      c.globalAlpha = 1; c.strokeStyle = col; c.lineWidth = 2; c.stroke();
+      [105, 334].forEach(i => { const [x, y] = P(lastLm[i]); c.beginPath(); c.arc(x, y, 3 + ctl.brow * 6, 0, Math.PI * 2); c.fillStyle = '#fde047'; c.fill(); });
+    } else {
+      // cartoon face driven by the controls (pad or no camera)
+      const cx = w / 2, cy = h / 2, r = w * 0.36, tilt = (ctl.tilt - 0.5) * 0.6;
+      c.save(); c.translate(cx, cy); c.rotate(-tilt);
+      c.fillStyle = '#3b2550'; c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#fff'; [-1, 1].forEach(s => { c.beginPath(); c.arc(s * r * 0.38, -r * 0.2, r * 0.1, 0, Math.PI * 2); c.fill(); });
+      c.strokeStyle = '#fde047'; c.lineWidth = 3; [-1, 1].forEach(s => { c.beginPath(); c.moveTo(s * r * 0.55, -r * (0.42 + ctl.brow * 0.18)); c.lineTo(s * r * 0.22, -r * (0.45 + ctl.brow * 0.18)); c.stroke(); });
+      c.fillStyle = col; c.beginPath(); c.ellipse(0, r * 0.35, r * (0.16 + ctl.wide * 0.3), r * (0.04 + ctl.open * 0.3), 0, 0, Math.PI * 2); c.fill();
+      c.restore();
+    }
+  }
+  { // xy pad
+    const [c, w, h] = fit(xcv);
+    c.fillStyle = 'rgba(255,255,255,.35)'; c.font = '11px system-ui'; c.fillText('ooo', 8, h - 10); c.fillText('eee', w - 30, h - 10); c.fillText('wide open ↑', w / 2 - 32, 16);
+    c.fillStyle = col; c.beginPath(); c.arc(ctl.wide * w, (1 - ctl.open) * h, 12, 0, Math.PI * 2); c.fill();
+  }
+  [['mOpen', ctl.open], ['mWide', ctl.wide], ['mTilt', ctl.tilt], ['mBrow', ctl.brow]].forEach(([id, v]) => { document.getElementById(id).style.width = Math.round(v * 100) + '%'; });
+  requestAnimationFrame(draw);
+}
+
+// ---------- Controls + looper ----------
+const keySel = document.getElementById('keySel');
+NOTE.forEach((n, i) => keySel.add(new Option(n + ' blues', i)));
+keySel.onchange = () => { key = +keySel.value; buildKeys(); core.save(); };
+core = SonicCore.create({
+  id: 'mouthwah', accent: '#e879f9', voices: VOICES, bpm: 96, bars: 2, reverb: 0.2, echo: 0.15,
+  hello: 'Hold a key, make faces, then tap Record.',
+  play: (voice, ev, t) => loopNote(voice, ev, t),
+  onPlayed: (voice, ev) => { const k = document.querySelector(`.key[data-d="${ev.a}"]`); if (k) { k.classList.add('lit'); setTimeout(litKeys, 120); } },
+  evRow: (ev) => Math.min(1, ev.a / 7),
+  params: { get: () => ({ key }), set: (p) => { if (p.has('key')) key = Math.max(0, Math.min(11, +p.get('key') || 0)); } },
+  onLoad: () => { keySel.value = key; buildKeys(); },
+  shareText: (n) => n ? 'I played this solo with my face. Add a layer!' : 'Play a solo with your face!',
+  mount: { looper: document.getElementById('looperMount'), settings: document.getElementById('settingsMount') }
+});
+function buildVoices() {
+  const row = document.getElementById('voiceRow'); row.innerHTML = '';
+  VOICES.forEach((v, i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'b' + (i === core.voice ? ' on' : ''); b.textContent = v.name;
+    b.onclick = () => { core.voice = i; buildVoices(); const ctx = core.initAudio(); const vv = makeVoice(i, degToMidi(0), ctx.currentTime); vv.apply({ open: 0, wide: .5, tilt: .5, brow: 0 }, ctx.currentTime, 0.001); vv.apply({ open: 1, wide: .5, tilt: .5, brow: 0 }, ctx.currentTime + 0.02, 0.1); vv.stop(ctx.currentTime + 0.45); };
+    row.appendChild(b);
+  });
+}
+keySel.value = key; buildKeys(); buildVoices();
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>
