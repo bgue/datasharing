@@ -714,7 +714,7 @@
       }
       const wavBlob = encodeWavMono(samples, sr);
       const file = new File([wavBlob], `${card.slug}_stem.wav`, { type: 'audio/wav' });
-      const url = `https://sonic-suite.app/c/${card.slug}`;
+      const url = `${(/^https?:$/.test(location.protocol) ? location.origin : 'https://sonic-suite.app')}/c/${card.slug}`;
       if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
         try {
           await navigator.share({ title: `${card.name} Stem`, text: `${card.name} (${card.bpm} BPM, ${card.dna})`, url, files: [file] });
@@ -793,7 +793,7 @@
         <article class="tcg-card" data-element="${card.element}">${buildCardHtml(card)}</article>
       `;
       drawSynthUiPreview(content.querySelector('.ui-canvas'), card);
-      drawQr(content.querySelector('.qr-canvas'), `https://sonic-suite.app/c/${card.slug}`);
+      drawQr(content.querySelector('.qr-canvas'), `${(/^https?:$/.test(location.protocol) ? location.origin : 'https://sonic-suite.app')}/c/${card.slug}`);
       content.querySelector('.play-btn').addEventListener('click', () => playCardVibe(card));
       content.querySelector('.share-wav-btn').addEventListener('click', () => shareTrackWav(card));
       content.querySelector('.upload-shot-btn').addEventListener('click', () => {
@@ -836,7 +836,7 @@
         wrap.dataset.element = card.element;
         wrap.innerHTML = buildCardHtml(card);
         drawSynthUiPreview(wrap.querySelector('.ui-canvas'), card);
-        drawQr(wrap.querySelector('.qr-canvas'), `https://sonic-suite.app/c/${card.slug}`);
+        drawQr(wrap.querySelector('.qr-canvas'), `${(/^https?:$/.test(location.protocol) ? location.origin : 'https://sonic-suite.app')}/c/${card.slug}`);
         wrap.querySelector('.play-btn').addEventListener('click', () => playCardVibe(card));
         wrap.querySelector('.share-wav-btn').addEventListener('click', () => shareTrackWav(card));
         wrap.querySelector('.inspect-trigger').addEventListener('click', () => openInspector(card));

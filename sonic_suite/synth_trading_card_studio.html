@@ -523,7 +523,7 @@
       lockMode: 'open',
       passcode: 'FROG-LEMON',
       slug: 'k8mP3xQv9R',
-      hostUrl: 'https://sonic-suite.app/c',
+      hostUrl: (/^https?:$/.test(location.protocol) ? location.origin : 'https://sonic-suite.app') + '/c',
       proMode: false,
       customArtImg: null,
       artSeed: 1
@@ -553,7 +553,7 @@
     }
 
     function buildCardUrl() {
-      const base = (state.hostUrl || 'https://sonic-suite.app/c').replace(/\/+$/, '');
+      const base = (state.hostUrl || (/^https?:$/.test(location.protocol) ? location.origin : 'https://sonic-suite.app') + '/c').replace(/\/+$/, '');
       return `${base}/${state.slug}`;
     }
 

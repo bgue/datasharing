@@ -40,7 +40,8 @@
     '.sc-status{font:12px ui-monospace,Menlo,monospace;color:#94a3b8}' +
     '.sc-ctl{display:flex;align-items:center;gap:6px;font-size:12px;color:#94a3b8;background:#1f2430;border:1px solid rgba(203,213,225,.16);border-radius:10px;padding:6px 8px}' +
     '.sc-ctl select{background:transparent;color:#f1f5f9;border:0;font-size:13px;font-weight:600}.sc-ctl select option{background:#111827}' +
-    '.sc-toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#111827;color:#f1f5f9;border:1px solid rgba(203,213,225,.16);padding:10px 16px;border-radius:12px;font-size:13px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:60}.sc-toast.show{opacity:1}' +
+    '.sc-sheet{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center;z-index:70;padding:16px}.sc-sheet-card{background:#111827;color:#f1f5f9;border:1px solid rgba(203,213,225,.16);border-radius:18px;padding:16px;width:100%;max-width:420px;display:flex;flex-direction:column;gap:10px}.sc-sheet-url{font:12px ui-monospace,Menlo,monospace;color:#94a3b8;word-break:break-all}.sc-sheet-btns{display:flex;gap:8px}.sc-sheet-btns .sc-btn{flex:1}' +
+      '.sc-toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#111827;color:#f1f5f9;border:1px solid rgba(203,213,225,.16);padding:10px 16px;border-radius:12px;font-size:13px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:60}.sc-toast.show{opacity:1}' +
     '@media (max-width:560px){.sc-canvas{height:84px}.sc-looperBtns{display:grid;grid-template-columns:repeat(3,1fr);width:100%}.sc-looperBtns .sc-btn{padding:10px 6px}}';
 
   function h(html) { var d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstChild; }
@@ -298,11 +299,55 @@
       layers.forEach(function (L) { L.events = L.events.filter(function (e) { return e.step < total(); }); });
       return true;
     }
+    // Long links (e.g. a recorded sound in the hash) are stored on the suite's server and
+    // shared as a short /t/<id> link. No server (opened as a file, or another host) = the long link.
+    var SHORTEN_OVER = 1500;
+    function shorten(hash) {
+      if (!window.fetch || !/^https?:$/.test(location.protocol)) return Promise.resolve(null);
+      var file = location.pathname.split('/').pop() || 'index.html';
+      var ctl = window.AbortController ? new AbortController() : null, timer = setTimeout(function () { if (ctl) ctl.abort(); }, 5000);
+      return fetch('/api/tapes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'link', synth: file, hash: hash }), signal: ctl ? ctl.signal : undefined })
+        .then(function (r) { clearTimeout(timer); return r.ok ? r.json() : null; })
+        .then(function (j) {
+          if (!j || !j.url) return null;
+          try {   // keep delete tokens on this phone, for a future "delete my tapes"
+            var mine = JSON.parse(localStorage.getItem('sonic-my-tapes') || '[]');
+            mine.push({ id: j.id, deleteToken: j.deleteToken, synth: file, at: Date.now() }); localStorage.setItem('sonic-my-tapes', JSON.stringify(mine.slice(-200)));
+          } catch (e) {}
+          return j.url;
+        })
+        .catch(function () { clearTimeout(timer); return null; });
+    }
     function share() {
-      clearTimeout(hashTimer); history.replaceState(null, '', '#' + params());
+      clearTimeout(hashTimer);
+      var hash = params(); history.replaceState(null, '', '#' + hash);
       var url = location.href, text = o.shareText ? o.shareText(layers.length) : 'Add a layer!';
-      if (navigator.share) { navigator.share({ title: document.title, text: text, url: url }).catch(function (e) { if (!e || e.name !== 'AbortError') copy(url); }); return; }
-      copy(url);
+      if (url.length <= SHORTEN_OVER) { offer(url, text, true); return; }
+      E.share.disabled = true; status('Making a short link…');
+      shorten(hash).then(function (short) {
+        E.share.disabled = false; status(short ? 'Short link ready.' : 'Sending the full link (it is long).');
+        offer(short || url, text, false);
+      });
+    }
+    function offer(url, text, fresh) {
+      if (navigator.share) {
+        navigator.share({ title: document.title, text: text, url: url }).catch(function (e) {
+          if (e && e.name === 'AbortError') return;
+          if (!fresh) sheet(url, text); else copy(url);   // the wait used up the tap: ask for a fresh one
+        });
+        return;
+      }
+      if (fresh) copy(url); else sheet(url, text);
+    }
+    function sheet(url, text) {
+      var el = h('<div class="sc-sheet"><div class="sc-sheet-card"><b>Your link is ready</b><div class="sc-sheet-url"></div><div class="sc-sheet-btns"><button type="button" class="sc-btn sc-share">Share</button><button type="button" class="sc-btn">Copy</button><button type="button" class="sc-btn">Close</button></div></div></div>');
+      el.querySelector('.sc-sheet-url').textContent = url;
+      var b = el.querySelectorAll('button');
+      if (!navigator.share) b[0].style.display = 'none';
+      b[0].onclick = function () { navigator.share({ title: document.title, text: text, url: url }).catch(function () {}); el.remove(); };
+      b[1].onclick = function () { copy(url); el.remove(); };
+      b[2].onclick = function () { el.remove(); };
+      document.body.appendChild(el);
     }
     function copy(url) {
       if (navigator.clipboard) navigator.clipboard.writeText(url).then(function () { toast('Link copied — paste it in a message'); }, function () { prompt('Copy this link:', url); });

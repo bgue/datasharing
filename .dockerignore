@@ -1,0 +1,7 @@
+# Only the suite and its server go into the image.
+*
+!sonic_suite/
+!sonic_server/
+sonic_server/data/
+sonic_server/test.js
+sonic_server/README.md
