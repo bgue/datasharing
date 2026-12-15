@@ -1,0 +1,1165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Synth Trading Card Studio — Sonic Suite</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap');
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: #0b0f19;
+      color: #f1f5f9;
+    }
+    .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+
+    /* Trading Card 3D & Holo Foil */
+    .card-stage {
+      perspective: 1200px;
+    }
+    .tcg-card {
+      position: relative;
+      width: 100%;
+      max-width: 390px;
+      aspect-ratio: 5 / 7;
+      border-radius: 22px;
+      padding: 14px;
+      transform-style: preserve-3d;
+      transition: transform 0.16s ease-out, box-shadow 0.2s ease-out;
+      box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+      user-select: none;
+    }
+    .holo-sheen {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      border-radius: 22px;
+      background: radial-gradient(
+        circle at var(--mx, 50%) var(--my, 50%),
+        rgba(255, 255, 255, 0.24) 0%,
+        rgba(125, 211, 252, 0.12) 25%,
+        rgba(244, 114, 182, 0.08) 45%,
+        transparent 70%
+      );
+      mix-blend-mode: overlay;
+      z-index: 20;
+    }
+    .card-inner {
+      position: relative;
+      z-index: 10;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      border-radius: 14px;
+      padding: 12px;
+      background: rgba(10, 14, 24, 0.86);
+      border: 1.5px solid rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(8px);
+    }
+
+    /* Element Theme Gradients */
+    .theme-rhythm { background: linear-gradient(145deg, #f97316, #dc2626 48%, #7c2d12); }
+    .theme-air    { background: linear-gradient(145deg, #2dd4bf, #0284c7 48%, #0f172a); }
+    .theme-harm   { background: linear-gradient(145deg, #c084fc, #6366f1 48%, #1e1b4b); }
+    .theme-chaos  { background: linear-gradient(145deg, #facc15, #ec4899 50%, #3b0764); }
+
+    @media print {
+      body * { visibility: hidden !important; }
+      #printSheetArea, #printSheetArea * { visibility: visible !important; }
+      #printSheetArea {
+        position: fixed !important;
+        inset: 0 !important;
+        background: white !important;
+        padding: 12mm !important;
+        display: grid !important;
+        grid-template-columns: repeat(3, 1fr) !important;
+        gap: 6mm !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+  <!-- Top Header -->
+  <header class="border-b border-slate-800/80 bg-slate-950/80 backdrop-blur sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 via-pink-500 to-indigo-500 flex items-center justify-center text-lg shadow-lg">
+          🃏
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white">Synth Trading Card Studio</h1>
+          <p class="text-xs text-slate-400">Turn any Sonic Suite patch or multi-track tape into a scannable card</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="kidModeBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-500 text-white shadow transition">
+          Kid Mode
+        </button>
+        <button id="proModeBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 transition">
+          Pro Studio
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <!-- Left Controls -->
+    <section class="lg:col-span-7 space-y-4">
+      <!-- Preset & File Import -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-sm font-bold text-slate-200 uppercase tracking-wider">1. Pick a Synth or Drop a Tape</h2>
+          <label class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-sky-300 border border-slate-700 transition">
+            <span>📂 Import .synth.json</span>
+            <input id="fileInput" type="file" accept=".json,.synth.json" class="hidden" />
+          </label>
+        </div>
+
+        <div id="dropZone" class="border border-dashed border-slate-700 rounded-xl p-3 bg-slate-950/50 text-center text-xs text-slate-400 transition">
+          Drag &amp; drop any <span class="mono text-sky-300">.synth.json</span> file here, or pick a starter card below:
+        </div>
+
+        <div id="presetGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+      </div>
+
+      <!-- Card Identity & Element -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 space-y-3">
+        <h2 class="text-sm font-bold text-slate-200 uppercase tracking-wider">2. Customize Your Card</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="cardTitleInput" class="block text-xs font-semibold text-slate-400 mb-1">Card Name</label>
+            <input id="cardTitleInput" type="text" maxlength="24" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-400" />
+          </div>
+          <div>
+            <label for="creatorInput" class="block text-xs font-semibold text-slate-400 mb-1">Creator Nickname</label>
+            <input id="creatorInput" type="text" maxlength="18" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-400" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1" id="elementButtons"></div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+          <div>
+            <label for="rootNoteSelect" class="block text-xs font-semibold text-slate-400 mb-1">Key (Root)</label>
+            <select id="rootNoteSelect" class="w-full px-2.5 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs font-semibold text-white focus:outline-none focus:border-indigo-400">
+              <option value="C">C</option>
+              <option value="C# / Db">C# / Db</option>
+              <option value="D">D</option>
+              <option value="Eb">Eb</option>
+              <option value="E">E</option>
+              <option value="F">F</option>
+              <option value="F# / Gb">F# / Gb</option>
+              <option value="G">G</option>
+              <option value="Ab">Ab</option>
+              <option value="A">A</option>
+              <option value="Bb">Bb</option>
+              <option value="B">B</option>
+            </select>
+          </div>
+          <div>
+            <label for="scaleModeSelect" class="block text-xs font-semibold text-slate-400 mb-1">Scale Mode</label>
+            <select id="scaleModeSelect" class="w-full px-2.5 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs font-semibold text-white focus:outline-none focus:border-indigo-400">
+              <option value="Major">Major (Ionian)</option>
+              <option value="Minor">Minor (Aeolian)</option>
+              <option value="Dorian">Dorian</option>
+              <option value="Phrygian">Phrygian</option>
+              <option value="Lydian">Lydian</option>
+              <option value="Mixolydian">Mixolydian</option>
+              <option value="Pentatonic Minor">Pentatonic Minor</option>
+              <option value="Pentatonic Major">Pentatonic Major</option>
+            </select>
+          </div>
+          <div>
+            <label for="harmonicsSelect" class="block text-xs font-semibold text-slate-400 mb-1">Harmonics</label>
+            <select id="harmonicsSelect" class="w-full px-2.5 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs font-semibold text-white focus:outline-none focus:border-indigo-400">
+              <option value="Stacked Fifths">Stacked Fifths</option>
+              <option value="Harmonic Series">Harmonic Series</option>
+              <option value="Warm Baritone">Warm Baritone</option>
+              <option value="Shimmer Octave">Shimmer Octave</option>
+              <option value="19-TET Prism">19-TET Prism</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
+          <div>
+            <div class="flex justify-between text-xs mb-1"><span class="text-slate-400 font-semibold">Energy</span><span id="valEnergy" class="mono text-amber-300">72</span></div>
+            <input id="sliderEnergy" type="range" min="0" max="100" class="w-full accent-amber-400" />
+          </div>
+          <div>
+            <div class="flex justify-between text-xs mb-1"><span class="text-slate-400 font-semibold">Tension</span><span id="valTension" class="mono text-pink-300">40</span></div>
+            <input id="sliderTension" type="range" min="0" max="100" class="w-full accent-pink-400" />
+          </div>
+          <div>
+            <div class="flex justify-between text-xs mb-1"><span class="text-slate-400 font-semibold">Register</span><span id="valRegister" class="mono text-sky-300">55</span></div>
+            <input id="sliderRegister" type="range" min="0" max="100" class="w-full accent-sky-400" />
+          </div>
+          <div>
+            <div class="flex justify-between text-xs mb-1"><span class="text-slate-400 font-semibold">Balance</span><span id="valBalance" class="mono text-emerald-300">60</span></div>
+            <input id="sliderBalance" type="range" min="0" max="100" class="w-full accent-emerald-400" />
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <label class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700 transition">
+            <span>🖼️ Upload Custom Art</span>
+            <input id="artUploadInput" type="file" accept="image/*" class="hidden" />
+          </label>
+          <button id="resetArtBtn" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300 transition">
+            ✨ Regenerate Synth Art
+          </button>
+        </div>
+      </div>
+
+      <!-- Multiplayer & Passcode Lock -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold text-slate-200 uppercase tracking-wider">3. Multiplayer &amp; Card Lock</h2>
+          <span id="qrModeBadge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+            QR Ready
+          </span>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2" id="lockModeButtons">
+          <button type="button" data-lock="open" class="lock-btn p-2.5 rounded-xl border text-left transition">
+            <div class="text-xs font-bold">🔓 Open</div>
+            <div class="text-[11px] opacity-75">Scan &amp; play</div>
+          </button>
+          <button type="button" data-lock="edit" class="lock-btn p-2.5 rounded-xl border text-left transition">
+            <div class="text-xs font-bold">🛡️ Band Lock</div>
+            <div class="text-[11px] opacity-75">Code to layer</div>
+          </button>
+          <button type="button" data-lock="private" class="lock-btn p-2.5 rounded-xl border text-left transition">
+            <div class="text-xs font-bold">🔒 Private</div>
+            <div class="text-[11px] opacity-75">Code to open</div>
+          </button>
+        </div>
+
+        <div id="passcodePanel" class="hidden bg-slate-950/80 border border-slate-800 rounded-xl p-3 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">2-Word Card Passcode</div>
+            <div id="passcodeDisplay" class="mono text-base font-extrabold text-amber-300 tracking-wide">FROG-LEMON</div>
+          </div>
+          <button id="rerollPasscodeBtn" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-white border border-slate-700 transition">
+            🎲 New Code
+          </button>
+        </div>
+
+        <!-- Pro Studio Extra Settings -->
+        <div id="proPanel" class="hidden space-y-3 pt-2 border-t border-slate-800">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="bpmInput" class="block text-xs font-semibold text-slate-400 mb-1">BPM</label>
+              <input id="bpmInput" type="number" min="50" max="200" class="w-full px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs mono text-white" />
+            </div>
+            <div>
+              <label for="layersInput" class="block text-xs font-semibold text-slate-400 mb-1">Layers</label>
+              <input id="layersInput" type="number" min="1" max="8" class="w-full px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs mono text-white" />
+            </div>
+          </div>
+          <div>
+            <label for="hostUrlInput" class="block text-xs font-semibold text-slate-400 mb-1">Hosted Base URL (for QR)</label>
+            <input id="hostUrlInput" type="url" class="w-full px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs mono text-sky-300" />
+          </div>
+          <div class="bg-slate-950 rounded-xl p-2.5 border border-slate-800 text-[11px] mono text-slate-400 break-all">
+            <div class="text-slate-500 mb-1">QR Payload (<span id="qrByteCount">0</span> chars):</div>
+            <span id="qrUrlPreview" class="text-sky-300"></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Live Card Preview + Export -->
+    <section class="lg:col-span-5 flex flex-col items-center space-y-4">
+      <div class="card-stage w-full flex justify-center">
+        <div id="tcgCard" class="tcg-card theme-rhythm">
+          <div class="holo-sheen"></div>
+          <div class="card-inner">
+            <!-- Card Header -->
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-1.5">
+                <div class="min-w-0">
+                  <div id="cardSynthTag" class="text-[10px] font-bold uppercase tracking-widest text-amber-300/90 truncate">
+                    #01 TR-808 WORKSTATION
+                  </div>
+                  <h3 id="cardTitleDisplay" class="text-lg font-extrabold text-white leading-tight truncate">
+                    Neon Warehouse
+                  </h3>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <span id="cardBpmBadge" class="mono text-xs font-extrabold px-2 py-0.5 rounded-md bg-white/10 text-white border border-white/20">
+                    124 BPM
+                  </span>
+                  <span id="cardElementEmoji" class="w-7 h-7 rounded-full bg-white/15 border border-white/25 flex items-center justify-center text-sm">
+                    🔥
+                  </span>
+                </div>
+              </div>
+
+              <!-- Artwork Window -->
+              <div class="relative rounded-xl overflow-hidden border border-white/20 bg-slate-950 aspect-[16/10]">
+                <canvas id="artCanvas" width="480" height="300" class="w-full h-full block"></canvas>
+                <div id="cardLayerPill" class="absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded-full bg-black/70 border border-white/20 text-[10px] font-bold text-white backdrop-blur-sm">
+                  Layer 1/4 • A Minor
+                </div>
+              </div>
+            </div>
+
+            <!-- 4-Axis Stats -->
+            <div class="space-y-1.5 my-2">
+              <div class="grid grid-cols-12 items-center gap-2 text-[11px]">
+                <span class="col-span-3 font-bold text-slate-300 tracking-wide">ENERGY</span>
+                <div class="col-span-7 h-2 rounded-full bg-white/10 overflow-hidden">
+                  <div id="barEnergy" class="h-full rounded-full bg-gradient-to-r from-amber-400 to-orange-500 transition-all duration-200" style="width: 72%"></div>
+                </div>
+                <span id="numEnergy" class="col-span-2 text-right mono font-bold text-amber-300">72</span>
+              </div>
+              <div class="grid grid-cols-12 items-center gap-2 text-[11px]">
+                <span class="col-span-3 font-bold text-slate-300 tracking-wide">TENSION</span>
+                <div class="col-span-7 h-2 rounded-full bg-white/10 overflow-hidden">
+                  <div id="barTension" class="h-full rounded-full bg-gradient-to-r from-pink-400 to-rose-500 transition-all duration-200" style="width: 40%"></div>
+                </div>
+                <span id="numTension" class="col-span-2 text-right mono font-bold text-pink-300">40</span>
+              </div>
+              <div class="grid grid-cols-12 items-center gap-2 text-[11px]">
+                <span class="col-span-3 font-bold text-slate-300 tracking-wide">REGISTER</span>
+                <div class="col-span-7 h-2 rounded-full bg-white/10 overflow-hidden">
+                  <div id="barRegister" class="h-full rounded-full bg-gradient-to-r from-sky-400 to-indigo-500 transition-all duration-200" style="width: 55%"></div>
+                </div>
+                <span id="numRegister" class="col-span-2 text-right mono font-bold text-sky-300">55</span>
+              </div>
+              <div class="grid grid-cols-12 items-center gap-2 text-[11px]">
+                <span class="col-span-3 font-bold text-slate-300 tracking-wide">BALANCE</span>
+                <div class="col-span-7 h-2 rounded-full bg-white/10 overflow-hidden">
+                  <div id="barBalance" class="h-full rounded-full bg-gradient-to-r from-emerald-400 to-teal-500 transition-all duration-200" style="width: 60%"></div>
+                </div>
+                <span id="numBalance" class="col-span-2 text-right mono font-bold text-emerald-300">60</span>
+              </div>
+            </div>
+
+            <!-- Footer: Creator + Lock + Scannable QR -->
+            <div class="flex items-end justify-between gap-3 pt-2 border-t border-white/15">
+              <div class="min-w-0 space-y-1">
+                <div class="text-[11px] text-slate-300 truncate">
+                  By <span id="cardCreatorDisplay" class="font-bold text-white">Alex</span>
+                </div>
+                <div id="cardLockBadge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/10 border border-white/15 text-[10px] font-bold text-emerald-300">
+                  🔓 OPEN TRADE
+                </div>
+                <div id="cardPasscodeLine" class="hidden mono text-[11px] font-extrabold text-amber-300">
+                  CODE: FROG-LEMON
+                </div>
+                <div id="cardSlugLine" class="mono text-[10px] text-slate-400">
+                  ID: k8mP3xQv9R
+                </div>
+              </div>
+
+              <div class="bg-white p-1.5 rounded-lg shadow-md shrink-0">
+                <canvas id="qrCanvas" width="76" height="76" class="block"></canvas>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Card Action Buttons -->
+      <div class="w-full max-w-[390px] grid grid-cols-2 gap-2.5">
+        <button id="shareCardBtn" type="button" class="col-span-2 px-3 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-xs font-extrabold text-slate-950 shadow-lg transition flex items-center justify-center gap-1.5">
+          <span>📤 Send / Share Card (iOS &amp; Web)</span>
+        </button>
+        <button id="previewSoundBtn" type="button" class="px-3 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-extrabold text-white shadow-lg transition flex items-center justify-center gap-1.5">
+          <span>🔊 Play Card Vibe</span>
+        </button>
+        <button id="downloadPngBtn" type="button" class="px-3 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-extrabold text-white shadow-lg transition flex items-center justify-center gap-1.5">
+          <span>⬇️ Download PNG</span>
+        </button>
+        <button id="copyLinkBtn" type="button" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 border border-slate-700 transition">
+          🔗 Copy Trade Link
+        </button>
+        <button id="printSheetBtn" type="button" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 border border-slate-700 transition">
+          🖨️ Print 9-Card Sheet
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-slate-900 border border-indigo-500/50 text-xs font-bold text-white shadow-2xl opacity-0 pointer-events-none transition-opacity duration-200"></div>
+
+  <!-- Hidden 9-up Print Sheet -->
+  <div id="printSheetArea" class="hidden"></div>
+
+  <script>
+    const ROOT_HZ_MAP = {
+      'C': 65.41, 'C# / Db': 69.30, 'D': 73.42, 'Eb': 77.78,
+      'E': 82.41, 'F': 87.31, 'F# / Gb': 92.50, 'G': 98.00,
+      'Ab': 103.83, 'A': 110.00, 'Bb': 116.54, 'B': 123.47
+    };
+
+    const HARMONICS_RATIOS = {
+      'Stacked Fifths': [1, 1.5, 2.0, 2.25],
+      'Harmonic Series': [1, 2.0, 3.0, 4.0],
+      'Warm Baritone': [0.5, 1.0, 1.5, 2.0],
+      'Shimmer Octave': [1, 2.0, 2.5, 4.0],
+      '19-TET Prism': [1, Math.pow(2, 6/19), Math.pow(2, 11/19), Math.pow(2, 17/19)]
+    };
+
+    const PRESETS = [
+      {
+        id: 'tr808',
+        synthTag: '#01 TR-808 WORKSTATION',
+        title: 'Neon Warehouse',
+        creator: 'Alex',
+        element: 'rhythm',
+        bpm: 124,
+        rootNote: 'A',
+        scaleMode: 'Minor',
+        harmonics: 'Warm Baritone',
+        layers: 1,
+        energy: 86,
+        tension: 42,
+        register: 34,
+        balance: 58
+      },
+      {
+        id: 'wind_harp',
+        synthTag: '#13 WIND HARP & CANYON',
+        title: 'Canyon Ghost',
+        creator: 'Maya',
+        element: 'air',
+        bpm: 112,
+        rootNote: 'D',
+        scaleMode: 'Dorian',
+        harmonics: 'Harmonic Series',
+        layers: 2,
+        energy: 48,
+        tension: 30,
+        register: 74,
+        balance: 66
+      },
+      {
+        id: 'sonic_clay',
+        synthTag: '#04 SONIC CLAY v2',
+        title: 'Ferro Sphere',
+        creator: 'Leo',
+        element: 'harm',
+        bpm: 96,
+        rootNote: 'C',
+        scaleMode: 'Lydian',
+        harmonics: 'Stacked Fifths',
+        layers: 1,
+        energy: 64,
+        tension: 55,
+        register: 62,
+        balance: 50
+      },
+      {
+        id: 'bounce_box',
+        synthTag: '#15 BOUNCE BOX',
+        title: 'Pinball Arcade',
+        creator: 'Sam',
+        element: 'chaos',
+        bpm: 132,
+        rootNote: 'G',
+        scaleMode: 'Mixolydian',
+        harmonics: 'Shimmer Octave',
+        layers: 2,
+        energy: 91,
+        tension: 68,
+        register: 78,
+        balance: 72
+      },
+      {
+        id: 'counterpoint',
+        synthTag: '#17 COUNTERPOINT LOOM',
+        title: 'Bach & Bass',
+        creator: 'Nora',
+        element: 'harm',
+        bpm: 108,
+        rootNote: 'E',
+        scaleMode: 'Minor',
+        harmonics: 'Stacked Fifths',
+        layers: 3,
+        energy: 58,
+        tension: 62,
+        register: 48,
+        balance: 44
+      },
+      {
+        id: 'euclid',
+        synthTag: '#05 EUCLID COMPASS',
+        title: 'Golden Orbit',
+        creator: 'Zoe',
+        element: 'rhythm',
+        bpm: 118,
+        rootNote: 'F# / Gb',
+        scaleMode: 'Phrygian',
+        harmonics: '19-TET Prism',
+        layers: 2,
+        energy: 75,
+        tension: 71,
+        register: 60,
+        balance: 52
+      }
+    ];
+
+    const ELEMENTS = {
+      rhythm: { label: 'Rhythm', emoji: '🔥', themeClass: 'theme-rhythm', accent: '#fb923c' },
+      air:    { label: 'Air/String', emoji: '🌬️', themeClass: 'theme-air', accent: '#2dd4bf' },
+      harm:   { label: 'Harmonic', emoji: '🔮', themeClass: 'theme-harm', accent: '#c084fc' },
+      chaos:  { label: 'Chaos', emoji: '⚡', themeClass: 'theme-chaos', accent: '#f472b6' }
+    };
+
+    const WORDS_A = ['FROG', 'MOON', 'STAR', 'PINE', 'NEON', 'LYNX', 'TIDE', 'ECHO', 'COMET', 'SOLAR', 'FERN', 'FOX'];
+    const WORDS_B = ['LEMON', 'OTTER', 'PRISM', 'SPARK', 'CLOUD', 'DRUM', 'WAVE', 'CHIME', 'ORBIT', 'RIVER', 'BASS', 'BELL'];
+
+    const state = {
+      ...PRESETS[0],
+      lockMode: 'open',
+      passcode: 'FROG-LEMON',
+      slug: 'k8mP3xQv9R',
+      hostUrl: 'https://sonic-suite.app/c',
+      proMode: false,
+      customArtImg: null,
+      artSeed: 1
+    };
+
+    let audioCtx = null;
+
+    function randomSlug() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+      let out = '';
+      for (let i = 0; i < 10; i++) out += chars[Math.floor(Math.random() * chars.length)];
+      return out;
+    }
+
+    function randomPasscode() {
+      const a = WORDS_A[Math.floor(Math.random() * WORDS_A.length)];
+      const b = WORDS_B[Math.floor(Math.random() * WORDS_B.length)];
+      return a + '-' + b;
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('opacity-0');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => el.classList.add('opacity-0'), 2400);
+    }
+
+    function buildCardUrl() {
+      const base = (state.hostUrl || 'https://sonic-suite.app/c').replace(/\/+$/, '');
+      return `${base}/${state.slug}`;
+    }
+
+    function getMusicalDnaText() {
+      return `${state.rootNote} ${state.scaleMode} • ${state.harmonics}`;
+    }
+
+    function drawQrToCanvas(canvas, text) {
+      const ctx = canvas.getContext('2d');
+      const size = canvas.width;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, size, size);
+
+      if (typeof window.qrcode === 'function') {
+        try {
+          const qr = window.qrcode(0, 'M');
+          qr.addData(text);
+          qr.make();
+          const count = qr.getModuleCount();
+          const cell = size / count;
+          ctx.fillStyle = '#0f172a';
+          for (let r = 0; r < count; r++) {
+            for (let c = 0; c < count; c++) {
+              if (qr.isDark(r, c)) {
+                ctx.fillRect(Math.floor(c * cell), Math.floor(r * cell), Math.ceil(cell), Math.ceil(cell));
+              }
+            }
+          }
+          return;
+        } catch (err) {
+          // fallback below
+        }
+      }
+      // Deterministic visual fallback if CDN unavailable
+      ctx.fillStyle = '#0f172a';
+      const grid = 13;
+      const cell = size / grid;
+      for (let r = 0; r < grid; r++) {
+        for (let c = 0; c < grid; c++) {
+          const h = (text.charCodeAt((r * grid + c) % text.length) + r * 7 + c * 11) % 3;
+          if (h === 0 || (r < 3 && c < 3) || (r < 3 && c > grid - 4) || (r > grid - 4 && c < 3)) {
+            ctx.fillRect(c * cell, r * cell, cell - 0.5, cell - 0.5);
+          }
+        }
+      }
+    }
+
+    function drawProceduralArt(canvas) {
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      if (state.customArtImg) {
+        const img = state.customArtImg;
+        const scale = Math.max(w / img.width, h / img.height);
+        const dw = img.width * scale;
+        const dh = img.height * scale;
+        ctx.drawImage(img, (w - dw) / 2, (h - dh) / 2, dw, dh);
+        return;
+      }
+
+      const el = ELEMENTS[state.element];
+      const bg = ctx.createLinearGradient(0, 0, w, h);
+      bg.addColorStop(0, '#090d1a');
+      bg.addColorStop(1, '#161b33');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, w, h);
+
+      // Subtle grid
+      ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+      ctx.lineWidth = 1;
+      for (let x = 0; x < w; x += 30) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+      }
+      for (let y = 0; y < h; y += 30) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+      }
+
+      const energyNorm = state.energy / 100;
+      const tensionNorm = state.tension / 100;
+      const regNorm = state.register / 100;
+
+      // Procedural synth motif based on element
+      if (state.element === 'rhythm') {
+        const cols = 8;
+        const rows = 4;
+        const padX = 48;
+        const padY = 48;
+        const cellW = (w - padX * 2) / cols;
+        const cellH = (h - padY * 2) / rows;
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const active = ((c * 5 + r * 7 + state.artSeed + Math.round(energyNorm * 10)) % 3) === 0 || (r === 0 && c % 2 === 0);
+            ctx.fillStyle = active ? el.accent : 'rgba(255,255,255,0.08)';
+            ctx.beginPath();
+            ctx.roundRect(padX + c * cellW + 4, padY + r * cellH + 6, cellW - 8, cellH - 12, 6);
+            ctx.fill();
+          }
+        }
+      } else if (state.element === 'air') {
+        const lines = 7;
+        for (let i = 0; i < lines; i++) {
+          ctx.beginPath();
+          ctx.strokeStyle = i % 2 === 0 ? el.accent : 'rgba(56, 189, 248, 0.55)';
+          ctx.lineWidth = 2.5;
+          for (let x = 0; x <= w; x += 8) {
+            const y = h * 0.25 + i * 24 + Math.sin(x * 0.02 + i + state.artSeed) * (12 + energyNorm * 28) * Math.cos(x * 0.008 * (1 + tensionNorm));
+            if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+        }
+      } else if (state.element === 'harm') {
+        const cx = w / 2;
+        const cy = h / 2;
+        const rings = 5;
+        for (let r = 1; r <= rings; r++) {
+          const rad = 22 + r * 22;
+          const sides = 5 + (r % 3);
+          ctx.beginPath();
+          ctx.strokeStyle = r % 2 === 0 ? el.accent : 'rgba(129, 140, 248, 0.75)';
+          ctx.lineWidth = 2;
+          for (let s = 0; s <= sides; s++) {
+            const ang = (s / sides) * Math.PI * 2 + state.artSeed * 0.4 + r * tensionNorm;
+            const px = cx + Math.cos(ang) * rad;
+            const py = cy + Math.sin(ang) * rad * (0.7 + regNorm * 0.35);
+            if (s === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+          ctx.stroke();
+        }
+      } else {
+        // Chaos / Bounce
+        const count = 14 + Math.round(energyNorm * 16);
+        for (let i = 0; i < count; i++) {
+          const px = ((i * 73 + state.artSeed * 41) % (w - 60)) + 30;
+          const py = ((i * 47 + state.artSeed * 29) % (h - 60)) + 30;
+          const rad = 6 + ((i * 13) % 18);
+          ctx.fillStyle = i % 2 === 0 ? el.accent : 'rgba(250, 204, 21, 0.8)';
+          ctx.beginPath();
+          ctx.arc(px, py, rad, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    function render() {
+      const el = ELEMENTS[state.element];
+      const card = document.getElementById('tcgCard');
+      card.className = `tcg-card ${el.themeClass}`;
+
+      document.getElementById('cardSynthTag').textContent = state.synthTag;
+      document.getElementById('cardTitleDisplay').textContent = state.title || 'Untitled Patch';
+      document.getElementById('cardBpmBadge').textContent = `${state.bpm} BPM`;
+      document.getElementById('cardElementEmoji').textContent = el.emoji;
+      document.getElementById('cardLayerPill').textContent = `Layer ${state.layers}/4 • ${getMusicalDnaText()}`;
+      document.getElementById('cardCreatorDisplay').textContent = state.creator || 'Creator';
+      document.getElementById('cardSlugLine').textContent = `ID: ${state.slug}`;
+
+      // Bars
+      ['Energy', 'Tension', 'Register', 'Balance'].forEach(metric => {
+        const key = metric.toLowerCase();
+        const val = state[key];
+        document.getElementById(`bar${metric}`).style.width = `${val}%`;
+        document.getElementById(`num${metric}`).textContent = val;
+        document.getElementById(`val${metric}`).textContent = val;
+      });
+
+      // Lock badge & passcode
+      const lockBadge = document.getElementById('cardLockBadge');
+      const passLine = document.getElementById('cardPasscodeLine');
+      const passPanel = document.getElementById('passcodePanel');
+      if (state.lockMode === 'open') {
+        lockBadge.textContent = '🔓 OPEN TRADE';
+        lockBadge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/10 border border-white/15 text-[10px] font-bold text-emerald-300';
+        passLine.classList.add('hidden');
+        passPanel.classList.add('hidden');
+      } else if (state.lockMode === 'edit') {
+        lockBadge.textContent = '🛡️ BAND LOCK (CODE TO LAYER)';
+        lockBadge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/10 border border-white/15 text-[10px] font-bold text-amber-300';
+        passLine.textContent = `CODE: ${state.passcode}`;
+        passLine.classList.remove('hidden');
+        passPanel.classList.remove('hidden');
+      } else {
+        lockBadge.textContent = '🔒 PRIVATE CARD';
+        lockBadge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/10 border border-white/15 text-[10px] font-bold text-rose-300';
+        passLine.textContent = `CODE: ${state.passcode}`;
+        passLine.classList.remove('hidden');
+        passPanel.classList.remove('hidden');
+      }
+      document.getElementById('passcodeDisplay').textContent = state.passcode;
+
+      // Lock mode button active styling
+      document.querySelectorAll('.lock-btn').forEach(btn => {
+        const active = btn.dataset.lock === state.lockMode;
+        btn.className = active
+          ? 'lock-btn p-2.5 rounded-xl border text-left transition bg-indigo-500/20 border-indigo-400 text-white'
+          : 'lock-btn p-2.5 rounded-xl border text-left transition bg-slate-950/60 border-slate-800 text-slate-400 hover:border-slate-700';
+      });
+
+      // Element buttons
+      document.querySelectorAll('.el-btn').forEach(btn => {
+        const active = btn.dataset.el === state.element;
+        btn.className = active
+          ? 'el-btn px-2.5 py-2 rounded-xl border text-xs font-bold bg-indigo-500/20 border-indigo-400 text-white transition'
+          : 'el-btn px-2.5 py-2 rounded-xl border text-xs font-bold bg-slate-950/60 border-slate-800 text-slate-400 hover:border-slate-700 transition';
+      });
+
+      // QR + Pro info
+      const url = buildCardUrl();
+      drawQrToCanvas(document.getElementById('qrCanvas'), url);
+      drawProceduralArt(document.getElementById('artCanvas'));
+      document.getElementById('qrUrlPreview').textContent = url;
+      document.getElementById('qrByteCount').textContent = url.length;
+      document.getElementById('qrModeBadge').textContent = `Short Link QR (${url.length} chars)`;
+    }
+
+    function syncInputsFromState() {
+      document.getElementById('cardTitleInput').value = state.title;
+      document.getElementById('creatorInput').value = state.creator;
+      document.getElementById('sliderEnergy').value = state.energy;
+      document.getElementById('sliderTension').value = state.tension;
+      document.getElementById('sliderRegister').value = state.register;
+      document.getElementById('sliderBalance').value = state.balance;
+      document.getElementById('rootNoteSelect').value = state.rootNote;
+      document.getElementById('scaleModeSelect').value = state.scaleMode;
+      document.getElementById('harmonicsSelect').value = state.harmonics;
+      document.getElementById('bpmInput').value = state.bpm;
+      document.getElementById('layersInput').value = state.layers;
+      document.getElementById('hostUrlInput').value = state.hostUrl;
+    }
+
+    function buildPresetAndElementButtons() {
+      const pGrid = document.getElementById('presetGrid');
+      PRESETS.forEach(p => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'p-2.5 rounded-xl bg-slate-950/70 hover:bg-slate-800 border border-slate-800 text-left transition';
+        btn.innerHTML = `<div class="text-xs font-bold text-white truncate">${ELEMENTS[p.element].emoji} ${p.title}</div><div class="text-[10px] text-slate-400 truncate">${p.bpm} BPM • ${p.rootNote} ${p.scaleMode}</div>`;
+        btn.addEventListener('click', () => {
+          Object.assign(state, p, { customArtImg: null, slug: randomSlug(), artSeed: state.artSeed + 1 });
+          syncInputsFromState();
+          render();
+        });
+        pGrid.appendChild(btn);
+      });
+
+      const eWrap = document.getElementById('elementButtons');
+      Object.entries(ELEMENTS).forEach(([key, info]) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.el = key;
+        btn.className = 'el-btn';
+        btn.textContent = `${info.emoji} ${info.label}`;
+        btn.addEventListener('click', () => {
+          state.element = key;
+          render();
+        });
+        eWrap.appendChild(btn);
+      });
+    }
+
+    function handleSynthJson(rawText) {
+      try {
+        const data = JSON.parse(rawText);
+        const mc = data.musicalContext || {};
+        const um = data.universalMacros || {};
+        const origin = (data.lineage && data.lineage.originSynth) || 'sonic_suite';
+        state.id = origin;
+        state.synthTag = `#SUITE ${origin.replace(/_/g, ' ').toUpperCase()}`;
+        state.title = (data.room && data.room.code) ? `Room ${data.room.code}` : origin.replace(/_/g, ' ');
+        state.bpm = Math.round(mc.bpm || 112);
+        const modeMap = { ionian: 'Major', major: 'Major', aeolian: 'Minor', minor: 'Minor', dorian: 'Dorian', phrygian: 'Phrygian', lydian: 'Lydian', mixolydian: 'Mixolydian' };
+        state.scaleMode = modeMap[(mc.mode || '').toLowerCase()] || 'Dorian';
+        const nearestRoot = Object.entries(ROOT_HZ_MAP).reduce((best, cur) =>
+          Math.abs(cur[1] - (mc.rootHz || 110)) < Math.abs(best[1] - (mc.rootHz || 110)) ? cur : best
+        );
+        state.rootNote = nearestRoot[0];
+        state.harmonics = 'Stacked Fifths';
+        state.layers = Array.isArray(data.tracks) && data.tracks.length ? data.tracks.length : 1;
+        state.energy = Math.round((um.energy ?? 0.65) * 100);
+        state.tension = Math.round((um.tension ?? 0.35) * 100);
+        state.register = Math.round(((um.register ?? 1.0) - 0.5) / 1.5 * 100);
+        state.balance = Math.round(((um.balance ?? 0) + 1) * 50);
+        state.slug = (data.lineage && data.lineage.patchId) || randomSlug();
+        syncInputsFromState();
+        render();
+        showToast('Loaded .synth.json into card!');
+      } catch (e) {
+        showToast('Could not parse JSON file.');
+      }
+    }
+
+    function playCardVibe() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const now = audioCtx.currentTime;
+      const baseHz = ROOT_HZ_MAP[state.rootNote] || 110;
+      const root = baseHz * (1.0 + (state.register / 100) * 1.5);
+      const ratios = HARMONICS_RATIOS[state.harmonics] || [1, 1.5, 2.0, 2.25];
+      const master = audioCtx.createGain();
+      master.gain.setValueAtTime(0.001, now);
+      master.gain.exponentialRampToValueAtTime(0.18 + (state.energy / 100) * 0.14, now + 0.05);
+      master.gain.exponentialRampToValueAtTime(0.001, now + 1.8);
+
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(600 + (state.balance / 100) * 2800, now);
+      master.connect(filter);
+      filter.connect(audioCtx.destination);
+
+      ratios.forEach((r, idx) => {
+        const osc = audioCtx.createOscillator();
+        osc.type = state.element === 'rhythm' ? 'sawtooth' : (state.element === 'air' ? 'triangle' : 'sine');
+        osc.frequency.setValueAtTime(root * r, now + idx * 0.06);
+        osc.connect(master);
+        osc.start(now + idx * 0.06);
+        osc.stop(now + 1.85);
+      });
+    }
+
+    function renderCardCanvas() {
+      const out = document.createElement('canvas');
+      out.width = 750;
+      out.height = 1050;
+      const ctx = out.getContext('2d');
+
+      const palette = {
+        rhythm: ['#f97316', '#7c2d12'],
+        air:    ['#2dd4bf', '#0f172a'],
+        harm:   ['#c084fc', '#1e1b4b'],
+        chaos:  ['#facc15', '#3b0764']
+      }[state.element];
+
+      const grad = ctx.createLinearGradient(0, 0, 750, 1050);
+      grad.addColorStop(0, palette[0]);
+      grad.addColorStop(1, palette[1]);
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.roundRect(0, 0, 750, 1050, 42);
+      ctx.fill();
+
+      ctx.fillStyle = 'rgba(10, 14, 24, 0.9)';
+      ctx.beginPath();
+      ctx.roundRect(26, 26, 698, 998, 28);
+      ctx.fill();
+
+      ctx.fillStyle = '#fbbf24';
+      ctx.font = 'bold 20px Inter, sans-serif';
+      ctx.fillText(state.synthTag, 54, 72);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '800 38px Inter, sans-serif';
+      ctx.fillText(state.title || 'Untitled Patch', 54, 118);
+
+      ctx.fillStyle = 'rgba(255,255,255,0.14)';
+      ctx.beginPath();
+      ctx.roundRect(560, 62, 134, 48, 12);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 24px monospace';
+      ctx.fillText(`${state.bpm} BPM`, 578, 94);
+
+      // Artwork
+      const art = document.getElementById('artCanvas');
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(54, 148, 642, 400, 20);
+      ctx.clip();
+      ctx.drawImage(art, 54, 148, 642, 400);
+      ctx.restore();
+
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = 'bold 22px Inter, sans-serif';
+      ctx.fillText(`Layer ${state.layers}/4  •  ${getMusicalDnaText()}`, 54, 588);
+
+      // 4 Stat Bars
+      const stats = [
+        ['ENERGY', state.energy, '#f59e0b'],
+        ['TENSION', state.tension, '#ec4899'],
+        ['REGISTER', state.register, '#38bdf8'],
+        ['BALANCE', state.balance, '#10b981']
+      ];
+      stats.forEach(([label, val, col], i) => {
+        const y = 640 + i * 44;
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = 'bold 20px Inter, sans-serif';
+        ctx.fillText(label, 54, y);
+
+        ctx.fillStyle = 'rgba(255,255,255,0.12)';
+        ctx.beginPath();
+        ctx.roundRect(190, y - 16, 420, 18, 9);
+        ctx.fill();
+
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.roundRect(190, y - 16, Math.max(18, 4.2 * val), 18, 9);
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 20px monospace';
+        ctx.fillText(String(val), 634, y);
+      });
+
+      // Footer
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = 'bold 24px Inter, sans-serif';
+      ctx.fillText(`By ${state.creator || 'Creator'}`, 54, 880);
+
+      const lockTxt = state.lockMode === 'open'
+        ? 'OPEN TRADE'
+        : (state.lockMode === 'edit' ? `BAND LOCK • CODE: ${state.passcode}` : `PRIVATE • CODE: ${state.passcode}`);
+      ctx.fillStyle = state.lockMode === 'open' ? '#34d399' : '#fbbf24';
+      ctx.font = 'bold 20px monospace';
+      ctx.fillText(lockTxt, 54, 922);
+
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '18px monospace';
+      ctx.fillText(`ID: ${state.slug}`, 54, 960);
+
+      // QR Box
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.roundRect(536, 840, 160, 160, 14);
+      ctx.fill();
+      ctx.drawImage(document.getElementById('qrCanvas'), 548, 852, 136, 136);
+
+      return out;
+    }
+
+    function exportCardPng() {
+      const out = renderCardCanvas();
+      const dataUrl = out.toDataURL('image/png');
+      const link = document.createElement('a');
+      link.download = `synth_card_${state.slug}.png`;
+      link.href = dataUrl;
+      link.click();
+      showToast('Card PNG downloaded!');
+      return dataUrl;
+    }
+
+    async function shareCardNative() {
+      const url = buildCardUrl();
+      const lockNote = state.lockMode === 'open' ? '' : ` (Code: ${state.passcode})`;
+      const shareText = `Jam on my ${state.title} synth card (${state.bpm} BPM, ${state.rootNote} ${state.scaleMode})${lockNote}`;
+      const canvas = renderCardCanvas();
+
+      if (navigator.share) {
+        try {
+          const blob = await new Promise(res => canvas.toBlob(res, 'image/png'));
+          const file = blob ? new File([blob], `synth_card_${state.slug}.png`, { type: 'image/png' }) : null;
+          if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+            await navigator.share({ title: state.title, text: shareText, url, files: [file] });
+            showToast('Shared card via Share Sheet!');
+            return;
+          }
+          await navigator.share({ title: state.title, text: shareText, url });
+          showToast('Shared card link!');
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+      }
+      // Desktop / non-Web-Share fallback: copy link + download PNG
+      try { await navigator.clipboard.writeText(`${shareText} — ${url}`); } catch {}
+      showToast('Link copied! (Native Share Sheet activates on iOS/mobile Safari)');
+    }
+
+    // Event Wiring
+    window.addEventListener('DOMContentLoaded', () => {
+      buildPresetAndElementButtons();
+      syncInputsFromState();
+      render();
+
+      document.getElementById('kidModeBtn').addEventListener('click', () => {
+        state.proMode = false;
+        document.getElementById('proPanel').classList.add('hidden');
+        document.getElementById('kidModeBtn').className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-500 text-white shadow transition';
+        document.getElementById('proModeBtn').className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 transition';
+      });
+
+      document.getElementById('proModeBtn').addEventListener('click', () => {
+        state.proMode = true;
+        document.getElementById('proPanel').classList.remove('hidden');
+        document.getElementById('proModeBtn').className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-500 text-white shadow transition';
+        document.getElementById('kidModeBtn').className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 transition';
+      });
+
+      ['cardTitleInput', 'creatorInput', 'bpmInput', 'layersInput', 'hostUrlInput'].forEach(id => {
+        document.getElementById(id).addEventListener('input', e => {
+          if (id === 'cardTitleInput') state.title = e.target.value;
+          if (id === 'creatorInput') state.creator = e.target.value;
+          if (id === 'bpmInput') state.bpm = Math.max(40, Math.min(240, Number(e.target.value) || 120));
+          if (id === 'layersInput') state.layers = Math.max(1, Math.min(8, Number(e.target.value) || 1));
+          if (id === 'hostUrlInput') state.hostUrl = e.target.value;
+          render();
+        });
+      });
+
+      document.getElementById('rootNoteSelect').addEventListener('change', e => { state.rootNote = e.target.value; render(); });
+      document.getElementById('scaleModeSelect').addEventListener('change', e => { state.scaleMode = e.target.value; render(); });
+      document.getElementById('harmonicsSelect').addEventListener('change', e => { state.harmonics = e.target.value; render(); });
+      document.getElementById('shareCardBtn').addEventListener('click', shareCardNative);
+
+      ['Energy', 'Tension', 'Register', 'Balance'].forEach(metric => {
+        document.getElementById(`slider${metric}`).addEventListener('input', e => {
+          state[metric.toLowerCase()] = Number(e.target.value);
+          render();
+        });
+      });
+
+      document.querySelectorAll('.lock-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.lockMode = btn.dataset.lock;
+          render();
+        });
+      });
+
+      document.getElementById('rerollPasscodeBtn').addEventListener('click', () => {
+        state.passcode = randomPasscode();
+        render();
+      });
+
+      document.getElementById('resetArtBtn').addEventListener('click', () => {
+        state.customArtImg = null;
+        state.artSeed += 1;
+        render();
+      });
+
+      document.getElementById('artUploadInput').addEventListener('change', e => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const img = new Image();
+        img.onload = () => { state.customArtImg = img; render(); };
+        img.src = URL.createObjectURL(file);
+      });
+
+      document.getElementById('fileInput').addEventListener('change', e => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = ev => handleSynthJson(ev.target.result);
+        reader.readAsText(file);
+      });
+
+      const dz = document.getElementById('dropZone');
+      dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('border-sky-400', 'bg-sky-950/30'); });
+      dz.addEventListener('dragleave', () => dz.classList.remove('border-sky-400', 'bg-sky-950/30'));
+      dz.addEventListener('drop', e => {
+        e.preventDefault();
+        dz.classList.remove('border-sky-400', 'bg-sky-950/30');
+        const file = e.dataTransfer.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = ev => handleSynthJson(ev.target.result);
+        reader.readAsText(file);
+      });
+
+      // Holo 3D tilt
+      const card = document.getElementById('tcgCard');
+      card.addEventListener('pointermove', e => {
+        const rect = card.getBoundingClientRect();
+        const x = (e.clientX - rect.left) / rect.width;
+        const y = (e.clientY - rect.top) / rect.height;
+        const rx = (0.5 - y) * 14;
+        const ry = (x - 0.5) * 14;
+        card.style.transform = `rotateX(${rx}deg) rotateY(${ry}deg)`;
+        card.style.setProperty('--mx', `${x * 100}%`);
+        card.style.setProperty('--my', `${y * 100}%`);
+      });
+      card.addEventListener('pointerleave', () => {
+        card.style.transform = 'rotateX(0deg) rotateY(0deg)';
+      });
+
+      document.getElementById('previewSoundBtn').addEventListener('click', playCardVibe);
+      document.getElementById('downloadPngBtn').addEventListener('click', exportCardPng);
+
+      document.getElementById('copyLinkBtn').addEventListener('click', async () => {
+        const url = buildCardUrl();
+        try {
+          await navigator.clipboard.writeText(url);
+          showToast('Trade URL copied!');
+        } catch {
+          const ta = document.createElement('textarea');
+          ta.value = url;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          showToast('Trade URL copied!');
+        }
+      });
+
+      document.getElementById('printSheetBtn').addEventListener('click', () => {
+        const dataUrl = exportCardPng();
+        const sheet = document.getElementById('printSheetArea');
+        sheet.innerHTML = '';
+        for (let i = 0; i < 9; i++) {
+          const img = document.createElement('img');
+          img.src = dataUrl;
+          img.style.width = '100%';
+          img.style.borderRadius = '8px';
+          sheet.appendChild(img);
+        }
+        window.print();
+      });
+    });
+  </script>
+</body>
+</html>

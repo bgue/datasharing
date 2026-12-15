@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RCM Theory & Ear Training Studio — Flashcards, Grand Staff & Drills</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; background: #0a0d14; color: #f1f5f9; }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    .card-perspective { perspective: 1000px; }
+    .card-inner { transition: transform 0.45s cubic-bezier(0.4, 0, 0.2, 1); transform-style: preserve-3d; }
+    .card-inner.flipped { transform: rotateY(180deg); }
+    .card-face { backface-visibility: hidden; }
+    .card-back { transform: rotateY(180deg); }
+  </style>
+  <style id="sonic-suite-theme-tokens">
+    :root {
+      --synth-bg: #080c14;
+      --synth-panel: #101624;
+      --synth-panel-alt: #0c111c;
+      --synth-border: rgba(148, 163, 184, 0.18);
+      --synth-accent: #38bdf8;
+      --synth-accent-2: #a78bfa;
+      --synth-text: #f1f5f9;
+      --synth-muted: #94a3b8;
+      --synth-radius: 14px;
+      --font-ui: 'Inter', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-[#0a0d14] text-slate-100">
+  <!-- Header -->
+  <header class="border-b border-slate-800 bg-[#101522] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-400/60 flex items-center justify-center mono text-xs font-bold text-amber-300">
+        RCM
+      </div>
+      <div>
+        <h1 class="text-sm sm:text-base font-bold tracking-tight text-white">Conservatory Theory &amp; Ear Training Studio</h1>
+        <p class="text-[11px] text-slate-400">Interactive Grand Staff · Intervals, Chords, Cadences &amp; Modes · RCM Flashcards</p>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <div class="flex items-center gap-3 bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5 text-xs mono">
+        <span class="text-amber-300">Streak: <strong id="streakVal">0</strong></span>
+        <span class="text-emerald-300">Score: <strong id="scoreVal">0 / 0</strong></span>
+      </div>
+      <select id="levelSelect" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-cyan-300">
+        <option value="foundations">RCM Level: Prep – Grade 4</option>
+        <option value="advanced" selected>RCM Level: Grade 5 – ARCT</option>
+      </select>
+      <button id="syncRoomBtn" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-cyan-300 transition">
+        🌐 Sync Key to Synth Suite
+      </button>
+    </div>
+  </header>
+
+  <!-- Navigation Tabs -->
+  <nav class="bg-[#0d121d] border-b border-slate-800 px-4 py-2 flex flex-wrap gap-2">
+    <button data-tab="ear" class="tab-btn px-4 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 text-slate-950 transition">
+      🎧 Ear Training Lab
+    </button>
+    <button data-tab="staff" class="tab-btn px-4 py-1.5 rounded-lg text-xs font-medium bg-slate-800/80 text-slate-300 hover:bg-slate-800 transition">
+      🎼 Grand Staff &amp; Score Explorer
+    </button>
+    <button data-tab="cards" class="tab-btn px-4 py-1.5 rounded-lg text-xs font-medium bg-slate-800/80 text-slate-300 hover:bg-slate-800 transition">
+      🃏 RCM Theory Flashcards
+    </button>
+    <button data-tab="voice" class="tab-btn px-4 py-1.5 rounded-lg text-xs font-medium bg-slate-800/80 text-slate-300 hover:bg-slate-800 transition">
+      🎤 Voice Intonation Coach
+    </button>
+  </nav>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 p-4 max-w-6xl w-full mx-auto flex flex-col gap-4">
+    <!-- TAB 1: EAR TRAINING LAB -->
+    <section id="tab-ear" class="tab-panel grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div class="lg:col-span-8 flex flex-col gap-3">
+        <!-- Drill Mode Selector & Controls -->
+        <div class="rounded-xl border border-slate-800 bg-[#101522] p-3.5 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap gap-1.5">
+            <button data-drill="intervals" class="drill-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-cyan-500/25 border border-cyan-400 text-cyan-200">Intervals</button>
+            <button data-drill="chords" class="drill-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-slate-300 hover:bg-slate-700">Triads &amp; 7ths</button>
+            <button data-drill="cadences" class="drill-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-slate-300 hover:bg-slate-700">Cadences</button>
+            <button data-drill="modes" class="drill-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-slate-300 hover:bg-slate-700">Modes</button>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="playVoicingToggle" class="px-2.5 py-1.5 rounded-lg text-xs bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-300">
+              Style: Broken + Blocked
+            </button>
+          </div>
+        </div>
+
+        <!-- Question Card & Staff Preview -->
+        <div class="rounded-2xl border border-slate-800 bg-[#0d121d] p-4 flex flex-col gap-4 shadow-2xl">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 id="earPromptTitle" class="text-base font-bold text-white">Listen &amp; Identify the Interval</h2>
+              <p id="earFeedback" class="text-xs text-slate-400 mt-0.5">Press Play Question to hear the prompt, then choose below.</p>
+            </div>
+            <div class="flex gap-2">
+              <button id="playPromptBtn" class="px-4 py-2 rounded-lg text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-lg shadow-amber-500/20 transition">
+                🔊 Play Question
+              </button>
+              <button id="nextPromptBtn" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition">
+                Next →
+              </button>
+            </div>
+          </div>
+
+          <!-- Grand Staff SVG Display -->
+          <div class="rounded-xl border border-slate-800 bg-[#070a10] p-3 flex flex-col items-center">
+            <svg id="earStaffSvg" viewBox="0 0 640 160" class="w-full max-w-2xl h-36"></svg>
+            <div class="flex items-center justify-between w-full max-w-2xl mt-1 text-[11px] mono text-slate-400">
+              <span id="earStaffHint">Staff reveals notes after you answer (or click Reveal Hint)</span>
+              <button id="revealHintBtn" class="text-cyan-400 hover:text-cyan-300 underline">Reveal on Staff</button>
+            </div>
+          </div>
+
+          <!-- Answer Buttons Grid -->
+          <div id="earOptionsGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2"></div>
+        </div>
+      </div>
+
+      <!-- Right: Quick Reference & Ear Tips -->
+      <aside class="lg:col-span-4 flex flex-col gap-3">
+        <div class="rounded-xl border border-slate-800 bg-[#101522] p-4 flex flex-col gap-2.5">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-amber-400 border-b border-slate-800 pb-1.5">RCM Ear Reference</h3>
+          <ul class="text-xs text-slate-300 space-y-2 leading-relaxed">
+            <li><strong class="text-cyan-300">Intervals:</strong> Anchor P5 (3:2) and P4 (4:3) first; hear m3 vs. M3 by emotional color, and tritone (TT) as an unresolved tension pulling outward.</li>
+            <li><strong class="text-emerald-300">Cadences:</strong> Authentic (<span class="mono">V–I</span>) feels final; Plagal (<span class="mono">IV–I</span>) is the warm "Amen"; Half (<span class="mono">I–V</span>) pauses mid-sentence; Deceptive (<span class="mono">V–vi</span>) pivots unexpectedly minor.</li>
+            <li><strong class="text-purple-300">Modes:</strong> Lydian = Major with <span class="mono">#4</span>; Mixolydian = Major with <span class="mono">b7</span>; Dorian = Minor with <span class="mono">♮6</span>; Phrygian = Minor with <span class="mono">b2</span>.</li>
+          </ul>
+        </div>
+      </aside>
+    </section>
+
+    <!-- TAB 2: GRAND STAFF & SCORE EXPLORER -->
+    <section id="tab-staff" class="tab-panel hidden flex-col gap-4">
+      <div class="rounded-2xl border border-slate-800 bg-[#101522] p-4 flex flex-col gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-bold text-white">Interactive Grand Staff &amp; Key Signature Explorer</h2>
+            <p class="text-xs text-slate-400">Click keys below to see notes on the Treble/Bass staff, or stamp a chord/scale</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <select id="keySigSelect" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-amber-200">
+              <option value="0">Key: C Major / A Minor (0♯/♭)</option>
+              <option value="1">Key: G Major / E Minor (1♯)</option>
+              <option value="2">Key: D Major / B Minor (2♯)</option>
+              <option value="3">Key: A Major / F♯ Minor (3♯)</option>
+              <option value="-1">Key: F Major / D Minor (1♭)</option>
+              <option value="-2">Key: B♭ Major / G Minor (2♭)</option>
+            </select>
+            <button id="stampFifthsBtn" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 hover:bg-cyan-500/30">
+              Play Stacked Fifths
+            </button>
+            <button id="stampCadenceBtn" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/30">
+              Play V7 → I
+            </button>
+          </div>
+        </div>
+
+        <div class="rounded-xl border border-slate-800 bg-[#070a10] p-3 flex flex-col items-center">
+          <svg id="explorerStaffSvg" viewBox="0 0 720 220" class="w-full max-w-3xl h-52"></svg>
+          <span id="explorerNoteReadout" class="mono text-xs text-amber-300 mt-1">Click any piano key below to play and notate</span>
+        </div>
+
+        <!-- 2-Octave Interactive Piano Keyboard (C3 to B4) -->
+        <div id="pianoKeyboard" class="flex flex-wrap justify-center gap-1 pt-1"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: RCM THEORY FLASHCARDS -->
+    <section id="tab-cards" class="tab-panel hidden flex-col gap-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 bg-[#101522] border border-slate-800 rounded-xl p-3">
+        <div class="flex flex-wrap gap-1.5">
+          <button data-cat="all" class="cat-btn px-3 py-1 rounded-lg text-xs font-semibold bg-amber-500 text-slate-950">All Cards</button>
+          <button data-cat="intervals" class="cat-btn px-3 py-1 rounded-lg text-xs font-medium bg-slate-800 text-slate-300">Intervals &amp; Chords</button>
+          <button data-cat="keys" class="cat-btn px-3 py-1 rounded-lg text-xs font-medium bg-slate-800 text-slate-300">Keys &amp; Modes</button>
+          <button data-cat="cadences" class="cat-btn px-3 py-1 rounded-lg text-xs font-medium bg-slate-800 text-slate-300">Cadences &amp; Meter</button>
+        </div>
+        <span id="cardCounter" class="mono text-xs text-slate-400">Card 1 / 12 · Mastered: 0</span>
+      </div>
+
+      <div class="card-perspective max-w-2xl w-full mx-auto h-64 cursor-pointer" id="flashcardBox">
+        <div id="flashcardInner" class="card-inner relative w-full h-full">
+          <!-- Front -->
+          <div class="card-face absolute inset-0 rounded-2xl border border-slate-700 bg-[#121828] p-6 flex flex-col items-center justify-center text-center shadow-2xl">
+            <span id="cardCategory" class="text-[11px] mono uppercase tracking-widest text-amber-400 mb-2">RCM Harmony</span>
+            <h3 id="cardFrontText" class="text-lg sm:text-xl font-bold text-white"></h3>
+            <span class="text-xs text-slate-400 mt-4">Click card to flip</span>
+          </div>
+          <!-- Back -->
+          <div class="card-face card-back absolute inset-0 rounded-2xl border border-cyan-500/40 bg-[#0d1824] p-6 flex flex-col items-center justify-center text-center shadow-2xl">
+            <span class="text-[11px] mono uppercase tracking-widest text-cyan-400 mb-2">Answer &amp; Rule</span>
+            <p id="cardBackText" class="text-sm sm:text-base text-slate-100 leading-relaxed"></p>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-center gap-3">
+        <button id="prevCardBtn" class="px-4 py-2 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200">← Previous</button>
+        <button id="masterCardBtn" class="px-4 py-2 rounded-lg text-xs font-semibold bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/50 text-emerald-300">✓ Mark Mastered</button>
+        <button id="nextCardBtn" class="px-4 py-2 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200">Next →</button>
+      </div>
+    </section>
+
+    <!-- TAB 4: VOICE INTONATION COACH -->
+    <section id="tab-voice" class="tab-panel hidden flex-col gap-4">
+      <div class="rounded-2xl border border-slate-800 bg-[#101522] p-4 flex flex-col gap-4 shadow-2xl">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-white">Vocal Intonation &amp; Pitch-Match Coach</h2>
+            <p class="text-xs text-slate-400">Sing into your microphone to match target notes, fifths, and thirds within ±15 cents</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="micToggleBtn" class="px-4 py-1.5 rounded-lg text-xs font-semibold bg-rose-500 hover:bg-rose-400 text-white transition shadow-lg shadow-rose-500/20">
+              🎤 Enable Microphone
+            </button>
+            <select id="voiceRangeSelect" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-amber-200">
+              <option value="bass">Range: Baritone / Bass (C2–G3)</option>
+              <option value="alto" selected>Range: Tenor / Alto (G3–C5)</option>
+              <option value="soprano">Range: Soprano (C4–G5)</option>
+            </select>
+            <select id="voiceGoalSelect" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-cyan-300">
+              <option value="unison" selected>Drill: Match Target Note</option>
+              <option value="fifth">Drill: Hear Root → Sing Perfect 5th</option>
+              <option value="maj3">Drill: Hear Root → Sing Major 3rd</option>
+              <option value="tuner">Free Chromatic Tuner</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+          <!-- Left: Target & Live Cents Gauge -->
+          <div class="lg:col-span-5 rounded-xl border border-slate-800 bg-[#070a10] p-4 flex flex-col gap-3">
+            <div class="flex items-center justify-between">
+              <div>
+                <span class="text-[11px] uppercase tracking-wider text-slate-400">Target Pitch</span>
+                <div id="voiceTargetNote" class="text-2xl font-bold mono text-amber-300">D4 (293.7 Hz)</div>
+              </div>
+              <div class="text-right">
+                <span class="text-[11px] uppercase tracking-wider text-slate-400">Your Voice</span>
+                <div id="voiceDetectedNote" class="text-2xl font-bold mono text-cyan-300">--</div>
+              </div>
+            </div>
+
+            <!-- Cents Meter (-50 to +50) -->
+            <div class="flex flex-col gap-1">
+              <div class="flex justify-between text-[11px] mono text-slate-400">
+                <span>-50¢ Flat</span>
+                <span id="voiceCentsText" class="text-emerald-400 font-semibold">0.0¢</span>
+                <span>+50¢ Sharp</span>
+              </div>
+              <div class="relative h-4 bg-slate-900 rounded-full border border-slate-800 overflow-hidden">
+                <div class="absolute inset-y-0 left-1/2 -translate-x-1/2 w-12 bg-emerald-500/20 border-x border-emerald-500/40"></div>
+                <div id="voiceCentsNeedle" class="absolute top-0 bottom-0 w-1.5 bg-amber-400 rounded-full transition-all duration-75" style="left: 50%"></div>
+              </div>
+            </div>
+
+            <!-- Lock Progress -->
+            <div class="flex flex-col gap-1">
+              <div class="flex justify-between text-[11px] mono">
+                <span class="text-slate-400">Intonation Lock (±15¢)</span>
+                <span id="voiceLockStatus" class="text-amber-300">Sing to lock...</span>
+              </div>
+              <div class="w-full h-2 bg-slate-900 rounded-full overflow-hidden">
+                <div id="voiceLockBar" class="h-full bg-emerald-400 w-0 transition-all duration-75"></div>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap gap-2 pt-1">
+              <button id="playVoiceRefBtn" class="flex-1 px-3 py-2 rounded-lg text-xs font-semibold bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300">
+                🔊 Hear Reference
+              </button>
+              <button id="nextVoiceTargetBtn" class="px-3 py-2 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200">
+                New Note →
+              </button>
+            </div>
+            <label class="flex items-center justify-between text-xs text-slate-400 pt-1 border-t border-slate-800/80">
+              <span>Test Pitch Slider (No-Mic Fallback)</span>
+              <input id="voiceSimSlider" type="range" min="-50" max="50" step="1" value="0" class="w-32" />
+            </label>
+          </div>
+
+          <!-- Right: Live Rolling Pitch-Trace Canvas -->
+          <div class="lg:col-span-7 rounded-xl border border-slate-800 bg-[#070a10] p-3 flex flex-col gap-2">
+            <div class="flex justify-between text-[11px] mono text-slate-400">
+              <span>Rolling Pitch Contour (Green Band = ±15¢ Target Zone)</span>
+              <span id="micStatusText" class="text-slate-400">Mic: Off</span>
+            </div>
+            <div class="h-52 w-full relative">
+              <canvas id="voiceTraceCanvas" class="w-full h-full block"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. WEB AUDIO WARM ELECTRIC PIANO ENGINE
+    // =========================================================================
+    let audioCtx = null, masterGain, compressor;
+
+    function initAudio() {
+      if (audioCtx) { if (audioCtx.state === 'suspended') audioCtx.resume(); return; }
+      const AC = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AC();
+      compressor = audioCtx.createDynamicsCompressor();
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = 0.78;
+      compressor.connect(masterGain);
+      masterGain.connect(audioCtx.destination);
+    }
+
+    function midiToHz(midi) {
+      return 440 * Math.pow(2, (midi - 69) / 12);
+    }
+
+    const NOTE_NAMES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
+    function midiToName(midi) {
+      return NOTE_NAMES[midi % 12] + (Math.floor(midi / 12) - 1);
+    }
+
+    function playTone(midi, delaySec = 0, dur = 0.85, vel = 0.28) {
+      initAudio();
+      const t = audioCtx.currentTime + delaySec;
+      const hz = midiToHz(midi);
+      const osc1 = audioCtx.createOscillator();
+      const osc2 = audioCtx.createOscillator();
+      osc1.type = 'triangle';
+      osc2.type = 'sine';
+      osc1.frequency.setValueAtTime(hz, t);
+      osc2.frequency.setValueAtTime(hz * 2, t);
+
+      const g2 = audioCtx.createGain();
+      g2.gain.setValueAtTime(0.18, t);
+      g2.gain.exponentialRampToValueAtTime(0.01, t + dur * 0.4);
+
+      const filt = audioCtx.createBiquadFilter();
+      filt.type = 'lowpass';
+      filt.frequency.setValueAtTime(2400, t);
+      filt.frequency.exponentialRampToValueAtTime(550, t + dur);
+
+      const vca = audioCtx.createGain();
+      vca.gain.setValueAtTime(0.001, t);
+      vca.gain.linearRampToValueAtTime(vel, t + 0.012);
+      vca.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+
+      osc1.connect(filt);
+      osc2.connect(g2);
+      g2.connect(filt);
+      filt.connect(vca);
+      vca.connect(compressor);
+
+      osc1.start(t); osc2.start(t);
+      osc1.stop(t + dur + 0.05); osc2.stop(t + dur + 0.05);
+    }
+
+    // =========================================================================
+    // 2. SVG GRAND STAFF RENDERER
+    // =========================================================================
+    // Diatonic step index from C4 (MIDI 60): C4=0, D4=1, E4=2...
+    const PC_TO_DIATONIC = [0, 0, 1, 2, 2, 3, 3, 4, 5, 5, 6, 6];
+    const PC_IS_SHARP = [false, true, false, false, true, false, true, false, false, true, false, true];
+    const PC_IS_FLAT  = [false, false, false, true, false, false, false, false, true, false, true, false];
+
+    function midiToDiatonicStep(midi) {
+      const oct = Math.floor(midi / 12) - 5; // C4 = 60 -> oct = 0
+      return oct * 7 + PC_TO_DIATONIC[midi % 12];
+    }
+
+    function renderStaff(svgEl, notesMidi, keyFifths = 0, showClefs = true) {
+      const isTall = svgEl.id === 'explorerStaffSvg';
+      const trebleTop = isTall ? 45 : 38;
+      const stepPx = 6; // half-space
+
+      let html = '';
+      // Draw 5 Treble lines (E4=step 2 down to F5=step 10)
+      for (let i = 0; i < 5; i++) {
+        const y = trebleTop + i * (stepPx * 2);
+        html += `<line x1="30" y1="${y}" x2="95%" y2="${y}" stroke="#475569" stroke-width="1.2" />`;
+      }
+      if (isTall) {
+        // Bass staff lines below
+        const bassTop = trebleTop + 90;
+        for (let i = 0; i < 5; i++) {
+          const y = bassTop + i * (stepPx * 2);
+          html += `<line x1="30" y1="${y}" x2="95%" y2="${y}" stroke="#475569" stroke-width="1.2" />`;
+        }
+        html += `<line x1="30" y1="${trebleTop}" x2="30" y2="${bassTop + 48}" stroke="#94a3b8" stroke-width="2" />`;
+        html += `<text x="38" y="${trebleTop + 38}" fill="#f59e0b" font-size="38" font-family="serif">𝄞</text>`;
+        html += `<text x="38" y="${bassTop + 34}" fill="#38bdf8" font-size="32" font-family="serif">𝄢</text>`;
+      } else {
+        html += `<text x="34" y="${trebleTop + 38}" fill="#f59e0b" font-size="36" font-family="serif">𝄞</text>`;
+      }
+
+      // Draw key signature accidentals
+      const sharpSteps = [10, 7, 11, 8, 5, 9, 6]; // F5, C5, G5, D5, A4, E5, B4
+      const flatSteps  = [6, 9, 5, 8, 4, 7, 3];  // B4, E5, A4, D5, G4, C5, F4
+      const count = Math.abs(keyFifths);
+      for (let k = 0; k < count; k++) {
+        const st = keyFifths > 0 ? sharpSteps[k] : flatSteps[k];
+        const y = trebleTop + (10 - st) * stepPx + 4;
+        const sym = keyFifths > 0 ? '♯' : '♭';
+        html += `<text x="${74 + k * 12}" y="${y}" fill="#fbbf24" font-size="14">${sym}</text>`;
+      }
+
+      // Draw notes
+      const startX = 140;
+      const dx = notesMidi.length > 4 ? 52 : 76;
+      notesMidi.forEach((m, idx) => {
+        const dStep = midiToDiatonicStep(m);
+        const y = trebleTop + (10 - dStep) * stepPx;
+        const x = startX + idx * dx;
+
+        // Middle C ledger line
+        if (dStep === 0) {
+          html += `<line x1="${x - 12}" y1="${y}" x2="${x + 12}" y2="${y}" stroke="#94a3b8" stroke-width="1.5" />`;
+        }
+        const pc = m % 12;
+        if (PC_IS_SHARP[pc]) {
+          html += `<text x="${x - 18}" y="${y + 4}" fill="#38bdf8" font-size="15">♯</text>`;
+        } else if (PC_IS_FLAT[pc]) {
+          html += `<text x="${x - 18}" y="${y + 4}" fill="#38bdf8" font-size="15">♭</text>`;
+        }
+        html += `<ellipse cx="${x}" cy="${y}" rx="7.5" ry="5.5" transform="rotate(-15 ${x} ${y})" fill="#f59e0b" />`;
+        html += `<line x1="${x + 6.5}" y1="${y}" x2="${x + 6.5}" y2="${y - 28}" stroke="#f59e0b" stroke-width="1.6" />`;
+        html += `<text x="${x - 8}" y="${y + 20}" fill="#94a3b8" font-size="10" font-family="JetBrains Mono, monospace">${midiToName(m)}</text>`;
+      });
+
+      svgEl.innerHTML = html;
+    }
+
+    // =========================================================================
+    // 3. EAR TRAINING LAB LOGIC
+    // =========================================================================
+    const DRILL_BANK = {
+      intervals: [
+        { label: 'Minor 2nd', offsets: [0, 1], basic: false },
+        { label: 'Major 2nd', offsets: [0, 2], basic: true },
+        { label: 'Minor 3rd', offsets: [0, 3], basic: true },
+        { label: 'Major 3rd', offsets: [0, 4], basic: true },
+        { label: 'Perfect 4th', offsets: [0, 5], basic: true },
+        { label: 'Tritone', offsets: [0, 6], basic: false },
+        { label: 'Perfect 5th', offsets: [0, 7], basic: true },
+        { label: 'Minor 6th', offsets: [0, 8], basic: false },
+        { label: 'Major 6th', offsets: [0, 9], basic: true },
+        { label: 'Minor 7th', offsets: [0, 10], basic: false },
+        { label: 'Major 7th', offsets: [0, 11], basic: false },
+        { label: 'Perfect Octave', offsets: [0, 12], basic: true }
+      ],
+      chords: [
+        { label: 'Major Triad', offsets: [0, 4, 7], basic: true },
+        { label: 'Minor Triad', offsets: [0, 3, 7], basic: true },
+        { label: 'Diminished Triad', offsets: [0, 3, 6], basic: true },
+        { label: 'Augmented Triad', offsets: [0, 4, 8], basic: false },
+        { label: 'Dominant 7th', offsets: [0, 4, 7, 10], basic: false },
+        { label: 'Major 7th', offsets: [0, 4, 7, 11], basic: false },
+        { label: 'Minor 7th', offsets: [0, 3, 7, 10], basic: false }
+      ],
+      cadences: [
+        { label: 'Authentic (V → I)', chords: [[7, 11, 14], [0, 4, 7]], basic: true },
+        { label: 'Plagal (IV → I)', chords: [[5, 9, 12], [0, 4, 7]], basic: true },
+        { label: 'Half (I → V)', chords: [[0, 4, 7], [7, 11, 14]], basic: true },
+        { label: 'Deceptive (V → vi)', chords: [[7, 11, 14], [9, 12, 16]], basic: false }
+      ],
+      modes: [
+        { label: 'Ionian (Major)', offsets: [0, 2, 4, 5, 7, 9, 11, 12], basic: true },
+        { label: 'Dorian', offsets: [0, 2, 3, 5, 7, 9, 10, 12], basic: true },
+        { label: 'Phrygian', offsets: [0, 1, 3, 5, 7, 8, 10, 12], basic: false },
+        { label: 'Lydian', offsets: [0, 2, 4, 6, 7, 9, 11, 12], basic: false },
+        { label: 'Mixolydian', offsets: [0, 2, 4, 5, 7, 9, 10, 12], basic: true },
+        { label: 'Aeolian (Natural Minor)', offsets: [0, 2, 3, 5, 7, 8, 10, 12], basic: true }
+      ]
+    };
+
+    let currentDrill = 'intervals';
+    let voicingStyle = 'both';
+    let currentPrompt = null;
+    let promptAnswered = false;
+    let streak = 0, correctTotal = 0, attemptsTotal = 0;
+
+    function getActivePool() {
+      const lvl = document.getElementById('levelSelect').value;
+      const items = DRILL_BANK[currentDrill];
+      return lvl === 'foundations' ? items.filter(i => i.basic) : items;
+    }
+
+    function generatePrompt() {
+      const pool = getActivePool();
+      const item = pool[Math.floor(Math.random() * pool.length)];
+      const rootMidi = 60 + Math.floor(Math.random() * 7); // C4..F#4
+      currentPrompt = { item, rootMidi };
+      promptAnswered = false;
+      document.getElementById('earFeedback').textContent = 'Listen carefully and select your answer below.';
+      document.getElementById('earFeedback').className = 'text-xs text-slate-400 mt-0.5';
+      renderStaff(document.getElementById('earStaffSvg'), [rootMidi]);
+      renderEarOptions(pool);
+    }
+
+    function playCurrentPrompt() {
+      if (!currentPrompt) generatePrompt();
+      const { item, rootMidi } = currentPrompt;
+      if (currentDrill === 'cadences') {
+        item.chords.forEach((ch, cIdx) => {
+          ch.forEach(st => playTone(rootMidi + st, cIdx * 0.85, 0.78, 0.22));
+        });
+      } else if (currentDrill === 'modes') {
+        item.offsets.forEach((st, idx) => playTone(rootMidi + st, idx * 0.24, 0.45, 0.25));
+      } else {
+        // Broken then blocked
+        if (voicingStyle !== 'blocked') {
+          item.offsets.forEach((st, idx) => playTone(rootMidi + st, idx * 0.28, 0.65, 0.25));
+        }
+        if (voicingStyle !== 'broken') {
+          const offset = voicingStyle === 'both' ? item.offsets.length * 0.28 + 0.25 : 0;
+          item.offsets.forEach(st => playTone(rootMidi + st, offset, 0.9, 0.20));
+        }
+      }
+    }
+
+    function revealPromptOnStaff() {
+      if (!currentPrompt) return;
+      const { item, rootMidi } = currentPrompt;
+      const notes = currentDrill === 'cadences'
+        ? item.chords[0].map(s => rootMidi + s).concat(item.chords[1].map(s => rootMidi + s))
+        : item.offsets.map(s => rootMidi + s);
+      renderStaff(document.getElementById('earStaffSvg'), notes);
+    }
+
+    function renderEarOptions(pool) {
+      const grid = document.getElementById('earOptionsGrid');
+      grid.innerHTML = '';
+      pool.forEach(opt => {
+        const btn = document.createElement('button');
+        btn.className = 'px-3 py-2.5 rounded-xl border border-slate-700 bg-slate-900 hover:bg-slate-800 text-xs font-semibold text-slate-200 transition';
+        btn.textContent = opt.label;
+        btn.addEventListener('click', () => {
+          if (promptAnswered) return;
+          promptAnswered = true;
+          attemptsTotal++;
+          if (opt.label === currentPrompt.item.label) {
+            streak++;
+            correctTotal++;
+            btn.className = 'px-3 py-2.5 rounded-xl border border-emerald-400 bg-emerald-500/25 text-xs font-bold text-emerald-200';
+            document.getElementById('earFeedback').textContent = `✓ Correct! ${opt.label} from ${midiToName(currentPrompt.rootMidi)}.`;
+            document.getElementById('earFeedback').className = 'text-xs text-emerald-400 font-semibold mt-0.5';
+          } else {
+            streak = 0;
+            btn.className = 'px-3 py-2.5 rounded-xl border border-rose-500 bg-rose-500/25 text-xs font-bold text-rose-200';
+            document.getElementById('earFeedback').textContent = `✗ That was ${currentPrompt.item.label} (from ${midiToName(currentPrompt.rootMidi)}).`;
+            document.getElementById('earFeedback').className = 'text-xs text-rose-400 font-semibold mt-0.5';
+          }
+          document.getElementById('streakVal').textContent = streak;
+          document.getElementById('scoreVal').textContent = `${correctTotal} / ${attemptsTotal}`;
+          revealPromptOnStaff();
+        });
+        grid.appendChild(btn);
+      });
+    }
+
+    document.querySelectorAll('.drill-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        currentDrill = btn.dataset.drill;
+        document.querySelectorAll('.drill-btn').forEach(b => {
+          b.className = b === btn
+            ? 'drill-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-cyan-500/25 border border-cyan-400 text-cyan-200'
+            : 'drill-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-slate-300 hover:bg-slate-700';
+        });
+        generatePrompt();
+      });
+    });
+
+    document.getElementById('playPromptBtn').addEventListener('click', playCurrentPrompt);
+    document.getElementById('nextPromptBtn').addEventListener('click', () => { generatePrompt(); playCurrentPrompt(); });
+    document.getElementById('revealHintBtn').addEventListener('click', revealPromptOnStaff);
+    document.getElementById('playVoicingToggle').addEventListener('click', (e) => {
+      voicingStyle = voicingStyle === 'both' ? 'broken' : (voicingStyle === 'broken' ? 'blocked' : 'both');
+      e.target.textContent = `Style: ${voicingStyle === 'both' ? 'Broken + Blocked' : (voicingStyle === 'broken' ? 'Broken Only' : 'Blocked Only')}`;
+    });
+
+    // =========================================================================
+    // 4. GRAND STAFF & PIANO EXPLORER
+    // =========================================================================
+    let explorerNotes = [60, 64, 67];
+    function buildPiano() {
+      const kb = document.getElementById('pianoKeyboard');
+      kb.innerHTML = '';
+      for (let m = 60; m <= 84; m++) {
+        const isBlack = [1, 3, 6, 8, 10].includes(m % 12);
+        const btn = document.createElement('button');
+        btn.className = isBlack
+          ? 'px-2 py-4 rounded-b-lg bg-slate-950 border border-slate-700 text-[10px] mono text-cyan-300 hover:bg-slate-800'
+          : 'px-2.5 py-6 rounded-b-lg bg-slate-200 border border-slate-400 text-[10px] mono font-bold text-slate-900 hover:bg-amber-200';
+        btn.textContent = midiToName(m);
+        btn.addEventListener('click', () => {
+          playTone(m, 0, 0.75, 0.30);
+          explorerNotes.push(m);
+          if (explorerNotes.length > 6) explorerNotes.shift();
+          const keySig = Number(document.getElementById('keySigSelect').value);
+          renderStaff(document.getElementById('explorerStaffSvg'), explorerNotes, keySig);
+          document.getElementById('explorerNoteReadout').textContent = `Played ${midiToName(m)} (${midiToHz(m).toFixed(1)} Hz)`;
+        });
+        kb.appendChild(btn);
+      }
+    }
+
+    document.getElementById('keySigSelect').addEventListener('change', (e) => {
+      renderStaff(document.getElementById('explorerStaffSvg'), explorerNotes, Number(e.target.value));
+    });
+    document.getElementById('stampFifthsBtn').addEventListener('click', () => {
+      explorerNotes = [62, 69, 76, 83];
+      explorerNotes.forEach((m, i) => playTone(m, i * 0.14, 1.1, 0.24));
+      renderStaff(document.getElementById('explorerStaffSvg'), explorerNotes, Number(document.getElementById('keySigSelect').value));
+    });
+    document.getElementById('stampCadenceBtn').addEventListener('click', () => {
+      [67, 71, 74, 77].forEach(m => playTone(m, 0, 0.7, 0.20));
+      [60, 64, 67, 72].forEach(m => playTone(m, 0.75, 1.0, 0.22));
+      explorerNotes = [67, 71, 77, 60, 64, 72];
+      renderStaff(document.getElementById('explorerStaffSvg'), explorerNotes, Number(document.getElementById('keySigSelect').value));
+    });
+
+    // =========================================================================
+    // 5. RCM THEORY FLASHCARDS
+    // =========================================================================
+    const FLASHCARDS = [
+      { cat: 'intervals', q: 'What is the Rule of 9 for Interval Inversions?', a: 'An interval and its inversion always sum to 9, and qualities flip: Major ↔ Minor, Augmented ↔ Diminished, Perfect ↔ Perfect (e.g., M3 inverts to m6).' },
+      { cat: 'intervals', q: 'Why does a Perfect 5th (3:2) sound so stable in drones?', a: 'Its 3:2 frequency ratio aligns the 3rd harmonic of the root with the 2nd harmonic of the fifth, minimizing roughness/beating.' },
+      { cat: 'keys', q: 'Order of Sharps & Flats in Key Signatures?', a: 'Sharps: F–C–G–D–A–E–B ("Father Charles Goes Down And Ends Battle"). Flats: B–E–A–D–G–C–F (exact reverse).' },
+      { cat: 'keys', q: 'How do you build Dorian & Lydian from Major?', a: 'Dorian is Major with b3 and b7 (mode II). Lydian is Major with a raised #4 (mode IV), giving a bright floating lift.' },
+      { cat: 'cadences', q: 'Distinguish Authentic, Plagal, Half, and Deceptive Cadences.', a: 'Authentic: V(7) → I. Plagal: IV → I ("Amen"). Half: ends on V. Deceptive: V → vi (avoids expected tonic).' },
+      { cat: 'cadences', q: 'What defines Compound Meter (6/8, 9/8, 12/8)?', a: 'Each main beat divides into 3 equal subdivisions (dotted-quarter pulse). 6/8 has 2 dotted-quarter beats per bar; 3/4 has 3 quarter-note beats.' }
+    ];
+
+    let cardFilter = 'all';
+    let cardIdx = 0;
+    const masteredSet = new Set();
+
+    function getFilteredCards() {
+      return cardFilter === 'all' ? FLASHCARDS : FLASHCARDS.filter(c => c.cat === cardFilter);
+    }
+
+    function renderFlashcard() {
+      const list = getFilteredCards();
+      const card = list[cardIdx % list.length];
+      document.getElementById('flashcardInner').classList.remove('flipped');
+      document.getElementById('cardCategory').textContent = `RCM · ${card.cat.toUpperCase()}`;
+      document.getElementById('cardFrontText').textContent = card.q;
+      document.getElementById('cardBackText').textContent = card.a;
+      document.getElementById('cardCounter').textContent = `Card ${(cardIdx % list.length) + 1} / ${list.length} · Mastered: ${masteredSet.size}`;
+    }
+
+    document.getElementById('flashcardBox').addEventListener('click', () => {
+      document.getElementById('flashcardInner').classList.toggle('flipped');
+    });
+    document.getElementById('prevCardBtn').addEventListener('click', () => {
+      const len = getFilteredCards().length;
+      cardIdx = (cardIdx - 1 + len) % len;
+      renderFlashcard();
+    });
+    document.getElementById('nextCardBtn').addEventListener('click', () => {
+      cardIdx = (cardIdx + 1) % getFilteredCards().length;
+      renderFlashcard();
+    });
+    document.getElementById('masterCardBtn').addEventListener('click', () => {
+      const card = getFilteredCards()[cardIdx % getFilteredCards().length];
+      masteredSet.add(card.q);
+      cardIdx = (cardIdx + 1) % getFilteredCards().length;
+      renderFlashcard();
+    });
+    document.querySelectorAll('.cat-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        cardFilter = btn.dataset.cat;
+        cardIdx = 0;
+        document.querySelectorAll('.cat-btn').forEach(b => {
+          b.className = b === btn
+            ? 'cat-btn px-3 py-1 rounded-lg text-xs font-semibold bg-amber-500 text-slate-950'
+            : 'cat-btn px-3 py-1 rounded-lg text-xs font-medium bg-slate-800 text-slate-300';
+        });
+        renderFlashcard();
+      });
+    });
+
+    // =========================================================================
+    // 6. TAB SWITCHING & SYNTH SUITE BROADCAST SYNC
+    // =========================================================================
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.tab;
+        document.querySelectorAll('.tab-panel').forEach(p => {
+          p.classList.toggle('hidden', p.id !== `tab-${target}`);
+          if (p.id === `tab-${target}` && target !== 'ear') p.classList.add('flex');
+        });
+        document.querySelectorAll('.tab-btn').forEach(b => {
+          b.className = b === btn
+            ? 'tab-btn px-4 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 text-slate-950 transition'
+            : 'tab-btn px-4 py-1.5 rounded-lg text-xs font-medium bg-slate-800/80 text-slate-300 hover:bg-slate-800 transition';
+        });
+      });
+    });
+
+    document.getElementById('syncRoomBtn').addEventListener('click', (e) => {
+      try {
+        if (window.BroadcastChannel) {
+          const bc = new BroadcastChannel('sonic_suite_collab_bus');
+          bc.postMessage({
+            type: 'PATCH_STATE',
+            room: 'studio-alpha',
+            sender: 'rcm-theory-studio',
+            envelope: {
+              schemaVersion: '2.0.0',
+              musicalContext: { rootHz: 73.42, mode: 'fifths', bpm: 112 },
+              universalMacros: { energy: 0.65, tension: 0.35, register: 1.0, balance: 0.0 }
+            }
+          });
+          e.target.textContent = '✓ Synced D2 Fifths to Suite';
+          setTimeout(() => { e.target.textContent = '🌐 Sync Key to Synth Suite'; }, 2000);
+        }
+      } catch (_) {}
+    });
+
+    window.onload = () => {
+
+    // =========================================================================
+    // 7. VOICE INTONATION COACH (AUTOCORRELATION PITCH TRACKER)
+    // =========================================================================
+    const VOICE_RANGES = {
+      bass: [48, 55],    // C3..G3
+      alto: [55, 72],    // G3..C5
+      soprano: [60, 79]  // C4..G5
+    };
+    let voiceRootMidi = 62; // D4
+    let voiceTargetMidi = 62;
+    let micActive = false;
+    let micAnalyser = null;
+    let micStream = null;
+    let pitchHistory = [];
+    let lockProgress = 0;
+    let lockAwarded = false;
+
+    function pickNewVoiceTarget() {
+      const [lo, hi] = VOICE_RANGES[document.getElementById('voiceRangeSelect').value];
+      voiceRootMidi = lo + Math.floor(Math.random() * (hi - lo + 1));
+      const goal = document.getElementById('voiceGoalSelect').value;
+      const offset = goal === 'fifth' ? 7 : (goal === 'maj3' ? 4 : 0);
+      voiceTargetMidi = voiceRootMidi + offset;
+      lockProgress = 0;
+      lockAwarded = false;
+      document.getElementById('voiceLockBar').style.width = '0%';
+      document.getElementById('voiceLockStatus').textContent = 'Sing to lock...';
+      document.getElementById('voiceTargetNote').textContent =
+        `${midiToName(voiceTargetMidi)} (${midiToHz(voiceTargetMidi).toFixed(1)} Hz)`;
+    }
+
+    function autoCorrelate(buf, sampleRate) {
+      let rms = 0;
+      for (let i = 0; i < buf.length; i++) rms += buf[i] * buf[i];
+      rms = Math.sqrt(rms / buf.length);
+      if (rms < 0.015) return -1;
+
+      const minLag = Math.floor(sampleRate / 900);
+      const maxLag = Math.floor(sampleRate / 70);
+      let bestLag = -1, bestCorr = 0;
+      for (let lag = minLag; lag <= maxLag; lag++) {
+        let corr = 0;
+        for (let i = 0; i < buf.length - lag; i++) {
+          corr += buf[i] * buf[i + lag];
+        }
+        if (corr > bestCorr) { bestCorr = corr; bestLag = lag; }
+      }
+      return bestLag > 0 ? sampleRate / bestLag : -1;
+    }
+
+    async function toggleMic() {
+      const btn = document.getElementById('micToggleBtn');
+      if (micActive) {
+        micActive = false;
+        if (micStream) micStream.getTracks().forEach(t => t.stop());
+        btn.textContent = '🎤 Enable Microphone';
+        document.getElementById('micStatusText').textContent = 'Mic: Off';
+        return;
+      }
+      try {
+        initAudio();
+        micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const src = audioCtx.createMediaStreamSource(micStream);
+        micAnalyser = audioCtx.createAnalyser();
+        micAnalyser.fftSize = 2048;
+        src.connect(micAnalyser);
+        micActive = true;
+        btn.textContent = '🎤 Mute Microphone';
+        document.getElementById('micStatusText').textContent = 'Mic: Listening';
+      } catch (_) {
+        document.getElementById('micStatusText').textContent = 'Mic blocked — use Test Slider';
+      }
+    }
+
+    function updateVoiceReadout(centsDiff, detectedHz) {
+      const clamped = Math.max(-50, Math.min(50, centsDiff));
+      const detMidi = Math.round(69 + 12 * Math.log2(detectedHz / 440));
+      document.getElementById('voiceDetectedNote').textContent = `${midiToName(detMidi)} (${detectedHz.toFixed(1)} Hz)`;
+      document.getElementById('voiceCentsText').textContent = `${centsDiff >= 0 ? '+' : ''}${centsDiff.toFixed(1)}¢`;
+      document.getElementById('voiceCentsNeedle').style.left = `${50 + clamped}%`;
+
+      pitchHistory.push(clamped);
+      if (pitchHistory.length > 90) pitchHistory.shift();
+
+      if (Math.abs(centsDiff) <= 15 && document.getElementById('voiceGoalSelect').value !== 'tuner') {
+        lockProgress = Math.min(1, lockProgress + 0.045);
+        document.getElementById('voiceLockBar').style.width = `${lockProgress * 100}%`;
+        if (lockProgress >= 1 && !lockAwarded) {
+          lockAwarded = true;
+          streak++;
+          correctTotal++;
+          attemptsTotal++;
+          document.getElementById('streakVal').textContent = streak;
+          document.getElementById('scoreVal').textContent = `${correctTotal} / ${attemptsTotal}`;
+          document.getElementById('voiceLockStatus').textContent = '✓ Locked In Tune!';
+        }
+      } else {
+        lockProgress = Math.max(0, lockProgress - 0.02);
+        document.getElementById('voiceLockBar').style.width = `${lockProgress * 100}%`;
+      }
+    }
+
+    function drawVoiceTrace() {
+      const canvas = document.getElementById('voiceTraceCanvas');
+      if (canvas) {
+        const r = canvas.parentElement.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        if (r.width > 0 && canvas.width !== r.width * dpr) {
+          canvas.width = r.width * dpr;
+          canvas.height = r.height * dpr;
+        }
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const w = r.width, h = r.height;
+        ctx.clearRect(0, 0, w, h);
+
+        // ±15 cents green band
+        const bandH = (30 / 100) * h;
+        ctx.fillStyle = 'rgba(16, 185, 129, 0.14)';
+        ctx.fillRect(0, h / 2 - bandH / 2, w, bandH);
+        ctx.strokeStyle = 'rgba(16, 185, 129, 0.5)';
+        ctx.beginPath(); ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2); ctx.stroke();
+
+        if (micActive && micAnalyser) {
+          const buf = new Float32Array(micAnalyser.fftSize);
+          micAnalyser.getFloatTimeDomainData(buf);
+          const hz = autoCorrelate(buf, audioCtx.sampleRate);
+          if (hz > 60 && hz < 1000) {
+            const targetHz = midiToHz(voiceTargetMidi);
+            const cents = 1200 * Math.log2(hz / targetHz);
+            updateVoiceReadout(cents, hz);
+          }
+        }
+
+        if (pitchHistory.length > 1) {
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          pitchHistory.forEach((c, i) => {
+            const x = (i / 89) * w;
+            const y = h / 2 - (c / 100) * h;
+            i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+          });
+          ctx.stroke();
+        }
+      }
+      requestAnimationFrame(drawVoiceTrace);
+    }
+
+    document.getElementById('micToggleBtn').addEventListener('click', toggleMic);
+    document.getElementById('voiceRangeSelect').addEventListener('change', pickNewVoiceTarget);
+    document.getElementById('voiceGoalSelect').addEventListener('change', pickNewVoiceTarget);
+    document.getElementById('nextVoiceTargetBtn').addEventListener('click', pickNewVoiceTarget);
+    document.getElementById('playVoiceRefBtn').addEventListener('click', () => {
+      playTone(voiceRootMidi, 0, 0.9, 0.28);
+      if (voiceTargetMidi !== voiceRootMidi) {
+        setTimeout(() => playTone(voiceTargetMidi, 0, 0.7, 0.18), 700);
+      }
+    });
+    document.getElementById('voiceSimSlider').addEventListener('input', (e) => {
+      const c = Number(e.target.value);
+      const simHz = midiToHz(voiceTargetMidi) * Math.pow(2, c / 1200);
+      updateVoiceReadout(c, simHz);
+    });
+
+      generatePrompt();
+      buildPiano();
+      renderStaff(document.getElementById('explorerStaffSvg'), explorerNotes, 0);
+      renderFlashcard();
+      pickNewVoiceTarget();
+      requestAnimationFrame(drawVoiceTrace);
+    };
+  </script>
+</body>
+</html>

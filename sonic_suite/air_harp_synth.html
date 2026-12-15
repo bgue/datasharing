@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Air-Chord / Air Harp (#02) — Sonic Suite</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style id="sonic-suite-theme-tokens">
+    :root {
+      --synth-bg: #080c14;
+      --synth-panel: #101624;
+      --synth-panel-alt: #0c111c;
+      --synth-border: rgba(148, 163, 184, 0.18);
+      --synth-accent: #38bdf8;
+      --synth-accent-2: #a78bfa;
+      --synth-text: #f1f5f9;
+      --synth-muted: #94a3b8;
+      --synth-radius: 14px;
+      --font-ui: 'Inter', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    }
+    body {
+      font-family: var(--font-ui);
+      background: var(--synth-bg);
+      color: var(--synth-text);
+    }
+    .synth-panel {
+      background: var(--synth-panel);
+      border: 1px solid var(--synth-border);
+      border-radius: var(--synth-radius);
+    }
+    .mono { font-family: var(--font-mono); }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased">
+  <!-- Header -->
+  <header class="border-b border-slate-800/90 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3" style="background: var(--synth-panel-alt);">
+    <div class="flex items-center gap-2.5">
+      <span class="mono text-xs font-bold px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-400/30">#02</span>
+      <div>
+        <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-white">Air-Chord / Air Harp</h1>
+        <p class="text-[11px] text-slate-400">Swipe across the light beams to strum chords &amp; arpeggios</p>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <select id="rootSelect" class="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs font-semibold text-white">
+        <option value="130.81">C3</option>
+        <option value="146.83" selected>D3</option>
+        <option value="164.81">E3</option>
+        <option value="174.61">F3</option>
+        <option value="196.00">G3</option>
+        <option value="220.00">A3</option>
+      </select>
+      <select id="scaleSelect" class="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs font-semibold text-white">
+        <option value="major">Major (Ionian)</option>
+        <option value="dorian" selected>Dorian</option>
+        <option value="lydian">Lydian</option>
+        <option value="minor">Minor (Aeolian)</option>
+        <option value="pentatonic">Pentatonic</option>
+        <option value="fifths">Stacked Fifths</option>
+      </select>
+      <button id="arpeggioBtn" type="button" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-xs font-bold text-white transition">
+        ▶ Auto Sweep
+      </button>
+      <button id="cameraBtn" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition">
+        📷 Camera Strum
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-6xl w-full mx-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+    <!-- Interactive Light-Beam Stage -->
+    <section class="lg:col-span-9 synth-panel p-3 flex flex-col gap-2">
+      <div class="flex items-center justify-between text-xs text-slate-400 px-1">
+        <span>Drag pointer or finger across beams • Vertical height controls filter brightness</span>
+        <span id="lastNoteReadout" class="mono text-sky-300 font-bold">Ready</span>
+      </div>
+      <div class="relative flex-1 min-h-[340px] rounded-xl overflow-hidden bg-slate-950 border border-slate-800">
+        <video id="camVideo" playsinline autoplay muted class="hidden absolute inset-0 w-full h-full object-cover opacity-25 scale-x-[-1] pointer-events-none"></video>
+        <canvas id="harpCanvas" class="w-full h-full block touch-none cursor-crosshair"></canvas>
+      </div>
+    </section>
+
+    <!-- Controls Sidebar -->
+    <aside class="lg:col-span-3 synth-panel p-4 flex flex-col justify-between gap-4">
+      <div class="space-y-3.5">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">Harp Voicing</h2>
+
+        <div>
+          <div class="flex justify-between text-xs mb-1"><span class="text-slate-300">Beams</span><span id="valBeams" class="mono text-sky-300">10</span></div>
+          <input id="beamsSlider" type="range" min="6" max="14" value="10" class="w-full accent-sky-400" />
+        </div>
+
+        <div>
+          <div class="flex justify-between text-xs mb-1"><span class="text-slate-300">Sustain / Decay</span><span id="valDecay" class="mono text-sky-300">2.4s</span></div>
+          <input id="decaySlider" type="range" min="0.4" max="5.0" step="0.1" value="2.4" class="w-full accent-sky-400" />
+        </div>
+
+        <div>
+          <div class="flex justify-between text-xs mb-1"><span class="text-slate-300">Shimmer Echo</span><span id="valShimmer" class="mono text-violet-300">45%</span></div>
+          <input id="shimmerSlider" type="range" min="0" max="100" value="45" class="w-full accent-violet-400" />
+        </div>
+
+        <div>
+          <div class="flex justify-between text-xs mb-1"><span class="text-slate-300">Warmth (Filter)</span><span id="valWarmth" class="mono text-emerald-300">68%</span></div>
+          <input id="warmthSlider" type="range" min="10" max="100" value="68" class="w-full accent-emerald-400" />
+        </div>
+
+        <div>
+          <div class="flex justify-between text-xs mb-1"><span class="text-slate-300">BPM (Auto Sweep)</span><span id="valBpm" class="mono text-amber-300">108</span></div>
+          <input id="bpmSlider" type="range" min="60" max="160" value="108" class="w-full accent-amber-400" />
+        </div>
+      </div>
+
+      <div class="rounded-xl bg-slate-950/70 border border-slate-800 p-3 text-[11px] text-slate-400 space-y-1">
+        <div class="font-bold text-slate-200">Tips</div>
+        <p>Swipe slowly for dreamy harp rolls, or click <strong>Camera Strum</strong> to trigger beams with hand motion.</p>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Unified #synthInteropDock -->
+  <footer id="synthInteropDock" class="border-t border-slate-800/90 px-4 py-2 text-xs flex flex-wrap items-center justify-between gap-2" style="background: var(--synth-panel-alt);">
+    <div class="flex items-center gap-2">
+      <span class="mono text-[11px] text-sky-300 font-bold">Air-Chord #02</span>
+      <span id="interopStatus" class="text-[11px] text-slate-400">Room: studio-alpha</span>
+    </div>
+    <div class="flex flex-wrap items-center gap-1.5">
+      <button id="exportPatchBtn" type="button" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium transition">⬇ Export .synth.json</button>
+      <label class="cursor-pointer px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium transition">
+        ⬆ Import Patch
+        <input id="importPatchInput" type="file" accept=".json,.synth.json" class="hidden" />
+      </label>
+      <button id="exportMidiBtn" type="button" class="px-2.5 py-1 rounded bg-amber-600/80 hover:bg-amber-500 text-white font-semibold transition">🎹 Export .mid</button>
+    </div>
+  </footer>
+
+  <script>
+    const SCALES = {
+      major:      [0, 2, 4, 5, 7, 9, 11],
+      dorian:     [0, 2, 3, 5, 7, 9, 10],
+      lydian:     [0, 2, 4, 6, 7, 9, 11],
+      minor:      [0, 2, 3, 5, 7, 8, 10],
+      pentatonic: [0, 2, 4, 7, 9],
+      fifths:     [0, 7, 12, 14, 19, 24]
+    };
+
+    const state = {
+      rootHz: 146.83,
+      scale: 'dorian',
+      beamCount: 10,
+      decay: 2.4,
+      shimmer: 0.45,
+      warmth: 0.68,
+      bpm: 108,
+      autoSweep: false,
+      cameraOn: false
+    };
+
+    const beams = [];
+    const recentMidiNotes = [];
+    let audioCtx = null, masterGain = null, delayL = null, delayFb = null, wetGain = null;
+    let lastBeamIdx = -1, pointerDown = false, sweepTimer = null, sweepIdx = 0;
+    let camStream = null, camPrevFrame = null, camCanvas = null, camCtx = null;
+
+    const canvas = document.getElementById('harpCanvas');
+    const ctx = canvas.getContext('2d');
+    const bus = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('sonic_suite_collab_bus') : null;
+
+    function initAudio() {
+      if (audioCtx) { if (audioCtx.state === 'suspended') audioCtx.resume(); return; }
+      const AC = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AC();
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = 0.75;
+      delayL = audioCtx.createDelay(1.0);
+      delayL.delayTime.value = 0.34;
+      delayFb = audioCtx.createGain();
+      delayFb.gain.value = 0.42;
+      wetGain = audioCtx.createGain();
+      wetGain.gain.value = state.shimmer * 0.6;
+      delayL.connect(delayFb);
+      delayFb.connect(delayL);
+      delayL.connect(wetGain);
+      wetGain.connect(masterGain);
+      masterGain.connect(audioCtx.destination);
+    }
+
+    function rebuildBeams() {
+      beams.length = 0;
+      const sc = SCALES[state.scale] || SCALES.dorian;
+      for (let i = 0; i < state.beamCount; i++) {
+        const oct = Math.floor(i / sc.length);
+        const semi = sc[i % sc.length] + oct * 12;
+        const hz = state.rootHz * Math.pow(2, semi / 12);
+        const midi = Math.max(36, Math.min(108, Math.round(69 + 12 * Math.log2(hz / 440))));
+        beams.push({ idx: i, hz, midi, glow: 0, phase: 0 });
+      }
+    }
+
+    function pluckBeam(idx, yNorm = 0.5) {
+      if (idx < 0 || idx >= beams.length) return;
+      initAudio();
+      const b = beams[idx];
+      b.glow = 1.0;
+      b.phase = Math.PI * 2;
+      const now = audioCtx.currentTime;
+
+      const osc1 = audioCtx.createOscillator();
+      const osc2 = audioCtx.createOscillator();
+      osc1.type = 'triangle';
+      osc2.type = 'sine';
+      osc1.frequency.setValueAtTime(b.hz, now);
+      osc2.frequency.setValueAtTime(b.hz * 2, now);
+
+      const g2 = audioCtx.createGain();
+      g2.gain.value = 0.22 + (1 - yNorm) * 0.3;
+
+      const filt = audioCtx.createBiquadFilter();
+      filt.type = 'lowpass';
+      const cutoff = 500 + state.warmth * 3200 + (1 - yNorm) * 2600;
+      filt.frequency.setValueAtTime(cutoff, now);
+      filt.frequency.exponentialRampToValueAtTime(Math.max(260, cutoff * 0.25), now + state.decay);
+
+      const env = audioCtx.createGain();
+      env.gain.setValueAtTime(0.001, now);
+      env.gain.linearRampToValueAtTime(0.24, now + 0.012);
+      env.gain.exponentialRampToValueAtTime(0.0008, now + state.decay);
+
+      osc1.connect(filt);
+      osc2.connect(g2);
+      g2.connect(filt);
+      filt.connect(env);
+      env.connect(masterGain);
+      env.connect(delayL);
+
+      osc1.start(now); osc2.start(now);
+      osc1.stop(now + state.decay + 0.05); osc2.stop(now + state.decay + 0.05);
+
+      const noteNames = ['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'];
+      const label = noteNames[b.midi % 12] + (Math.floor(b.midi / 12) - 1);
+      document.getElementById('lastNoteReadout').textContent = `${label} (${Math.round(b.hz)} Hz)`;
+
+      recentMidiNotes.push({ midi: b.midi, t: performance.now() });
+      if (recentMidiNotes.length > 32) recentMidiNotes.shift();
+    }
+
+    function resize() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      canvas.width = Math.max(300, Math.floor(rect.width));
+      canvas.height = Math.max(260, Math.floor(rect.height));
+    }
+
+    function drawFrame() {
+      const w = canvas.width, h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      // Subtle radial backdrop
+      const bg = ctx.createLinearGradient(0, 0, 0, h);
+      bg.addColorStop(0, '#070b14');
+      bg.addColorStop(1, '#0d1526');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, w, h);
+
+      const pad = 34;
+      const step = beams.length > 1 ? (w - pad * 2) / (beams.length - 1) : 0;
+
+      beams.forEach((b, i) => {
+        const x = pad + i * step;
+        b.glow = Math.max(0, b.glow - 0.028);
+        const hue = 190 + (i / Math.max(1, beams.length - 1)) * 90;
+
+        // Beam glow
+        ctx.save();
+        ctx.strokeStyle = `hsla(${hue}, 90%, ${55 + b.glow * 35}%, ${0.28 + b.glow * 0.72})`;
+        ctx.lineWidth = 2 + b.glow * 7;
+        ctx.beginPath();
+        for (let y = 18; y <= h - 18; y += 16) {
+          const vib = b.glow > 0.02 ? Math.sin(y * 0.05 + b.phase * 6) * b.glow * 7 * Math.sin(((y - 18) / (h - 36)) * Math.PI) : 0;
+          if (y === 18) ctx.moveTo(x + vib, y); else ctx.lineTo(x + vib, y);
+        }
+        ctx.stroke();
+
+        // Emitter cap
+        ctx.fillStyle = `hsl(${hue}, 90%, 65%)`;
+        ctx.beginPath();
+        ctx.arc(x, h - 16, 4.5 + b.glow * 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+
+      if (state.cameraOn && camVideoReady()) detectCameraMotion();
+      requestAnimationFrame(drawFrame);
+    }
+
+    function camVideoReady() {
+      const v = document.getElementById('camVideo');
+      return v && v.readyState >= 2 && v.videoWidth > 0;
+    }
+
+    function detectCameraMotion() {
+      const v = document.getElementById('camVideo');
+      if (!camCanvas) {
+        camCanvas = document.createElement('canvas');
+        camCanvas.width = 64; camCanvas.height = 36;
+        camCtx = camCanvas.getContext('2d', { willReadFrequently: true });
+      }
+      camCtx.save();
+      camCtx.scale(-1, 1);
+      camCtx.drawImage(v, -64, 0, 64, 36);
+      camCtx.restore();
+      const frame = camCtx.getImageData(0, 0, 64, 36).data;
+      if (camPrevFrame) {
+        const colW = 64 / beams.length;
+        for (let i = 0; i < beams.length; i++) {
+          let diff = 0;
+          const xStart = Math.floor(i * colW), xEnd = Math.floor((i + 1) * colW);
+          for (let y = 4; y < 32; y += 2) {
+            for (let x = xStart; x < xEnd; x++) {
+              const p = (y * 64 + x) * 4;
+              diff += Math.abs(frame[p] - camPrevFrame[p]);
+            }
+          }
+          if (diff > 2400 && beams[i].glow < 0.25) pluckBeam(i, 0.4);
+        }
+      }
+      camPrevFrame = new Uint8ClampedArray(frame);
+    }
+
+    function handlePointer(e) {
+      const rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const yNorm = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+      const pad = 34;
+      const step = beams.length > 1 ? (rect.width - pad * 2) / (beams.length - 1) : 1;
+      const idx = Math.round((x - pad) / step);
+      if (idx >= 0 && idx < beams.length && idx !== lastBeamIdx) {
+        lastBeamIdx = idx;
+        pluckBeam(idx, yNorm);
+      }
+    }
+
+    function exportPatch() {
+      const patch = {
+        schemaVersion: '2.0.0',
+        lineage: { patchId: 'air_' + Date.now().toString(36), originSynth: 'air_harp', createdAt: new Date().toISOString(), history: ['air_harp'] },
+        musicalContext: { rootHz: state.rootHz, mode: state.scale, bpm: state.bpm, beatsPerBar: 4 },
+        universalMacros: { energy: 0.55, tension: 0.25, register: 1.2, balance: (state.warmth - 0.5) * 2 },
+        nativeEngines: { air_harp: { ...state } }
+      };
+      const blob = new Blob([JSON.stringify(patch, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `air_harp_${state.scale}.synth.json`;
+      a.click();
+    }
+
+    function exportMidi() {
+      const notes = recentMidiNotes.length >= 4 ? recentMidiNotes.map(n => n.midi) : beams.map(b => b.midi);
+      const ppq = 480, step = 240;
+      const mpqn = Math.round(60000000 / state.bpm);
+      const vlq = v => { let out = [v & 0x7f]; v >>= 7; while (v > 0) { out.unshift((v & 0x7f) | 0x80); v >>= 7; } return out; };
+      const trk = [0x00, 0xff, 0x51, 0x03, (mpqn >> 16) & 255, (mpqn >> 8) & 255, mpqn & 255];
+      notes.forEach((m, i) => {
+        trk.push(...vlq(i === 0 ? 0 : 0), 0x90, m, 92);
+        trk.push(...vlq(step), 0x80, m, 0);
+      });
+      trk.push(0x00, 0xff, 0x2f, 0x00);
+      const len = trk.length;
+      const bytes = new Uint8Array([
+        0x4d,0x54,0x68,0x64, 0,0,0,6, 0,0, 0,1, (ppq>>8)&255, ppq&255,
+        0x4d,0x54,0x72,0x6b, (len>>>24)&255, (len>>>16)&255, (len>>>8)&255, len&255,
+        ...trk
+      ]);
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([bytes], { type: 'audio/midi' }));
+      a.download = `air_harp_${state.scale}.mid`;
+      a.click();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      rebuildBeams();
+      resize();
+      window.addEventListener('resize', resize);
+      requestAnimationFrame(drawFrame);
+
+      canvas.addEventListener('pointerdown', e => { pointerDown = true; lastBeamIdx = -1; handlePointer(e); });
+      canvas.addEventListener('pointermove', e => { if (pointerDown) handlePointer(e); });
+      window.addEventListener('pointerup', () => { pointerDown = false; lastBeamIdx = -1; });
+
+      document.getElementById('rootSelect').addEventListener('change', e => { state.rootHz = Number(e.target.value); rebuildBeams(); });
+      document.getElementById('scaleSelect').addEventListener('change', e => { state.scale = e.target.value; rebuildBeams(); });
+      document.getElementById('beamsSlider').addEventListener('input', e => { state.beamCount = Number(e.target.value); document.getElementById('valBeams').textContent = state.beamCount; rebuildBeams(); });
+      document.getElementById('decaySlider').addEventListener('input', e => { state.decay = Number(e.target.value); document.getElementById('valDecay').textContent = `${state.decay.toFixed(1)}s`; });
+      document.getElementById('shimmerSlider').addEventListener('input', e => { state.shimmer = Number(e.target.value) / 100; document.getElementById('valShimmer').textContent = `${e.target.value}%`; if (wetGain) wetGain.gain.value = state.shimmer * 0.6; });
+      document.getElementById('warmthSlider').addEventListener('input', e => { state.warmth = Number(e.target.value) / 100; document.getElementById('valWarmth').textContent = `${e.target.value}%`; });
+      document.getElementById('bpmSlider').addEventListener('input', e => { state.bpm = Number(e.target.value); document.getElementById('valBpm').textContent = state.bpm; });
+
+      document.getElementById('arpeggioBtn').addEventListener('click', e => {
+        state.autoSweep = !state.autoSweep;
+        clearInterval(sweepTimer);
+        if (state.autoSweep) {
+          e.target.textContent = '⏹ Stop Sweep';
+          const ms = Math.round((60000 / state.bpm) / 2);
+          sweepTimer = setInterval(() => {
+            pluckBeam(sweepIdx % beams.length, 0.35);
+            sweepIdx++;
+          }, ms);
+        } else {
+          e.target.textContent = '▶ Auto Sweep';
+        }
+      });
+
+      document.getElementById('cameraBtn').addEventListener('click', async e => {
+        const vid = document.getElementById('camVideo');
+        if (!state.cameraOn) {
+          try {
+            camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } });
+            vid.srcObject = camStream;
+            vid.classList.remove('hidden');
+            state.cameraOn = true;
+            e.target.textContent = '⏹ Stop Camera';
+          } catch {
+            document.getElementById('lastNoteReadout').textContent = 'Camera unavailable — use touch/mouse';
+          }
+        } else {
+          if (camStream) camStream.getTracks().forEach(t => t.stop());
+          vid.classList.add('hidden');
+          state.cameraOn = false;
+          e.target.textContent = '📷 Camera Strum';
+        }
+      });
+
+      document.getElementById('exportPatchBtn').addEventListener('click', exportPatch);
+      document.getElementById('exportMidiBtn').addEventListener('click', exportMidi);
+      document.getElementById('importPatchInput').addEventListener('change', e => {
+        const f = e.target.files[0]; if (!f) return;
+        const r = new FileReader();
+        r.onload = ev => {
+          try {
+            const p = JSON.parse(ev.target.result);
+            if (p.musicalContext) {
+              state.rootHz = p.musicalContext.rootHz || state.rootHz;
+              if (SCALES[p.musicalContext.mode]) state.scale = p.musicalContext.mode;
+              state.bpm = p.musicalContext.bpm || state.bpm;
+              document.getElementById('scaleSelect').value = state.scale;
+              rebuildBeams();
+            }
+          } catch {}
+        };
+        r.readAsText(f);
+      });
+
+      if (bus) {
+        bus.onmessage = ev => {
+          if (ev.data && ev.data.musicalContext) {
+            state.bpm = ev.data.musicalContext.bpm || state.bpm;
+            document.getElementById('interopStatus').textContent = `Synced: ${state.bpm} BPM`;
+          }
+        };
+      }
+    });
+  </script>
+
+<!-- TRACKDECK_V3_START -->
+  <section id="trackDeckBar" class="border-t border-slate-800 bg-[#0b101b] px-3 py-2 text-xs">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span class="font-extrabold text-amber-300 uppercase tracking-wider text-[10px] mr-1">📼 TrackDeck</span>
+        <button id="tdRecBtn" type="button" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold transition">● Record Layer 1</button>
+        <button id="tdRedoBtn" type="button" class="hidden px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold transition">↻ Redo My Layer</button>
+        <button id="tdPlayBtn" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition">▶ Play Layers (0)</button>
+        <button id="tdSaveBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold transition">⬇ Save Tape</button>
+        <button id="tdShareBtn" type="button" class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-semibold transition">📤 Share Tape</button>
+        <label class="cursor-pointer px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 font-semibold transition">
+          📂 Load Tape
+          <input id="tdLoadInput" type="file" accept=".json,.tape.json,.synth.json" class="hidden" />
+        </label>
+      </div>
+      <span id="tdStatus" class="font-mono text-[11px] text-slate-400">Ready — record Layer 1 or load a friend's tape</span>
+    </div>
+    <div id="tdLayersRow" class="max-w-7xl mx-auto flex flex-wrap items-center gap-1.5 mt-1.5"></div>
+  </section>
+<!-- TRACKDECK_V3_END -->
+<script>
+/* TRACKDECK_V3_JS_START */
+    (function initTrackDeckV31() {
+      const tdTracks = [];
+      let tdPlaying = false, tdRecording = false, tdSources = [];
+      let tdRecNode = null, tdRecSink = null, tdChunks = [], tdCountdownTimer = null, tdStopTimer = null;
+      let tdLastMyTrackId = null, tdReplaceIdx = -1;
+
+      const elStatus = document.getElementById('tdStatus');
+      const elPlayBtn = document.getElementById('tdPlayBtn');
+      const elRecBtn = document.getElementById('tdRecBtn');
+      const elRedoBtn = document.getElementById('tdRedoBtn');
+      const elLayersRow = document.getElementById('tdLayersRow');
+
+      function getBpm() {
+        const el = Array.from(document.querySelectorAll('input')).find(i => i.id === 'bpmSlider' || i.id === 'bpmInput');
+        const v = el ? Number(el.value) : (typeof bpm !== 'undefined' ? Number(bpm) : 112);
+        return Math.max(50, Math.min(200, v || 112));
+      }
+
+      function getHostAudio() {
+        if (typeof initAudio === 'function') { try { initAudio(); } catch {} }
+        const ac = (typeof audioCtx !== 'undefined' && audioCtx) ? audioCtx : (window.__tdAc || (window.__tdAc = new (window.AudioContext || window.webkitAudioContext)()));
+        if (ac.state === 'suspended') ac.resume();
+        const bus = (typeof masterGain !== 'undefined' && masterGain) ? masterGain
+          : (typeof faderGain !== 'undefined' && faderGain) ? faderGain
+          : (typeof gain !== 'undefined' && gain) ? gain
+          : null;
+        return { ac, bus };
+      }
+
+      function encodeMonoWav(floatSamples, srcRate, targetRate = 22050) {
+        const ratio = srcRate / targetRate;
+        const outLen = Math.max(1, Math.floor(floatSamples.length / ratio));
+        let peak = 0.0001;
+        const down = new Float32Array(outLen);
+        for (let i = 0; i < outLen; i++) {
+          const v = floatSamples[Math.min(floatSamples.length - 1, Math.floor(i * ratio))];
+          down[i] = v;
+          const a = Math.abs(v);
+          if (a > peak) peak = a;
+        }
+        const norm = Math.min(4.0, 0.707 / peak);
+        const buf = new ArrayBuffer(44 + outLen * 2);
+        const view = new DataView(buf);
+        const ws = (o, s) => { for (let i = 0; i < s.length; i++) view.setUint8(o + i, s.charCodeAt(i)); };
+        ws(0, 'RIFF'); view.setUint32(4, 36 + outLen * 2, true);
+        ws(8, 'WAVE'); ws(12, 'fmt ');
+        view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+        view.setUint32(24, targetRate, true); view.setUint32(28, targetRate * 2, true);
+        view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+        ws(36, 'data'); view.setUint32(40, outLen * 2, true);
+        for (let i = 0; i < outLen; i++) {
+          const s = Math.max(-1, Math.min(1, down[i] * norm));
+          view.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+        }
+        return new Uint8Array(buf);
+      }
+
+      function u8ToBase64(u8) {
+        let bin = '';
+        for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+        return btoa(bin);
+      }
+
+      function b64ToAb(b64) {
+        const bin = atob(b64), u8 = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+        return u8.buffer;
+      }
+
+      function syncRecLabels() {
+        if (!tdRecording) {
+          elRecBtn.textContent = tdTracks.length > 0 ? '● Record Another Layer' : '● Record Layer 1';
+        }
+        const hasMy = tdLastMyTrackId && tdTracks.some(t => t.id === tdLastMyTrackId);
+        if (hasMy && !tdRecording) elRedoBtn.classList.remove('hidden');
+        else elRedoBtn.classList.add('hidden');
+      }
+
+      function renderLayers() {
+        elPlayBtn.textContent = tdPlaying ? `⏹ Stop Layers (${tdTracks.length})` : `▶ Play Layers (${tdTracks.length})`;
+        syncRecLabels();
+        elLayersRow.innerHTML = '';
+        tdTracks.forEach((tr, idx) => {
+          const pill = document.createElement('div');
+          pill.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-slate-900 border border-slate-700 text-[11px]';
+          pill.innerHTML = `
+            <span class="w-2 h-2 rounded-full" style="background:${tr.color}"></span>
+            <span class="font-semibold ${tr.muted ? 'line-through text-slate-500' : 'text-slate-200'}">L${idx + 1} • ${tr.label}</span>
+            <button type="button" class="td-mute text-[10px] px-1 rounded bg-slate-800 text-slate-300 hover:text-white">${tr.muted ? 'Unmute' : 'Mute'}</button>
+            <button type="button" class="td-redo-one text-[10px] px-1 rounded bg-slate-800 text-amber-300 hover:text-amber-200" title="Erase &amp; Re-record this layer">↻</button>
+            <button type="button" class="td-del text-[10px] px-1 rounded bg-slate-800 text-rose-300 hover:text-rose-200" title="Erase layer">✕</button>
+          `;
+          pill.querySelector('.td-mute').addEventListener('click', () => {
+            tr.muted = !tr.muted;
+            if (tdPlaying) { stopLayers(); startLayers(); }
+            renderLayers();
+          });
+          pill.querySelector('.td-redo-one').addEventListener('click', () => {
+            tdTracks.splice(idx, 1);
+            if (tdPlaying) stopLayers();
+            tdReplaceIdx = idx;
+            renderLayers();
+            startRecordingFlow();
+          });
+          pill.querySelector('.td-del').addEventListener('click', () => {
+            tdTracks.splice(idx, 1);
+            if (tdPlaying) { stopLayers(); if (tdTracks.length) startLayers(); }
+            renderLayers();
+          });
+          elLayersRow.appendChild(pill);
+        });
+      }
+
+      function stopLayers() {
+        tdSources.forEach(s => { try { s.stop(); } catch {} });
+        tdSources = [];
+        tdPlaying = false;
+        renderLayers();
+      }
+
+      function startLayers() {
+        if (!tdTracks.length) { elStatus.textContent = 'No layers yet — hit Record Layer 1 or Load Tape'; return; }
+        const { ac } = getHostAudio();
+        stopLayers();
+        const t0 = ac.currentTime + 0.05;
+        tdTracks.forEach(tr => {
+          if (tr.muted || !tr.audioBuffer) return;
+          const src = ac.createBufferSource();
+          src.buffer = tr.audioBuffer;
+          src.loop = true;
+          const g = ac.createGain();
+          g.gain.value = 0.82;
+          src.connect(g);
+          g.connect(ac.destination);
+          src.start(t0);
+          tdSources.push(src);
+        });
+        tdPlaying = true;
+        renderLayers();
+        elStatus.textContent = `Looping ${tdTracks.filter(t => !t.muted).length} layer(s)`;
+      }
+
+      function finishRecording(ac, bus) {
+        tdRecording = false;
+        clearTimeout(tdStopTimer);
+        if (tdRecNode) { try { if (bus) bus.disconnect(tdRecNode); tdRecNode.disconnect(); } catch {} tdRecNode = null; }
+        if (tdRecSink) { try { tdRecSink.disconnect(); } catch {} tdRecSink = null; }
+
+        const total = tdChunks.reduce((acc, c) => acc + c.length, 0);
+        if (total < 1024) { elStatus.textContent = 'Recording too short'; syncRecLabels(); return; }
+        const merged = new Float32Array(total);
+        let off = 0;
+        for (const c of tdChunks) { merged.set(c, off); off += c.length; }
+
+        const wavU8 = encodeMonoWav(merged, ac.sampleRate, 22050);
+        const dataUri = 'data:audio/wav;base64,' + u8ToBase64(wavU8);
+        const newId = 'trk_' + Date.now().toString(36);
+        ac.decodeAudioData(wavU8.buffer.slice(0), decoded => {
+          const entry = {
+            id: newId, label: "Air Harp", originSynth: "air_harp", color: "#38bdf8",
+            muted: false, dataUri, audioBuffer: decoded
+          };
+          if (tdReplaceIdx >= 0 && tdReplaceIdx <= tdTracks.length) {
+            tdTracks.splice(tdReplaceIdx, 0, entry);
+          } else {
+            tdTracks.push(entry);
+          }
+          tdReplaceIdx = -1;
+          tdLastMyTrackId = newId;
+          elStatus.textContent = `Saved Layer ${tdTracks.length} (${(wavU8.length / 1024).toFixed(0)} KB WAV)`;
+          renderLayers();
+          startLayers();
+        });
+      }
+
+      function startRecordingFlow() {
+        const { ac, bus } = getHostAudio();
+        if (tdRecording) { finishRecording(ac, bus); return; }
+        if (!bus) { elStatus.textContent = 'Play a note first to wake the synth audio engine, then tap Record'; return; }
+        const curBpm = getBpm();
+        const beatMs = 60000 / curBpm;
+        const loopMs = beatMs * 16;
+
+        let count = 4;
+        elRecBtn.textContent = `Countdown ${count}...`;
+        elStatus.textContent = `Count-in at ${curBpm} BPM — get ready!`;
+        clearInterval(tdCountdownTimer);
+        tdCountdownTimer = setInterval(() => {
+          count--;
+          if (count > 0) {
+            elRecBtn.textContent = `Countdown ${count}...`;
+          } else {
+            clearInterval(tdCountdownTimer);
+            tdRecording = true;
+            tdChunks = [];
+            elRecBtn.textContent = '⏹ Stop Rec (4 Bars)';
+            elRedoBtn.classList.add('hidden');
+            elStatus.textContent = `Recording 4 bars (${(loopMs / 1000).toFixed(1)}s)...`;
+            if (tdTracks.length) startLayers();
+            tdRecNode = ac.createScriptProcessor(2048, 1, 1);
+            tdRecSink = ac.createGain();
+            tdRecSink.gain.value = 0;
+            tdRecNode.onaudioprocess = ev => {
+              if (!tdRecording) return;
+              tdChunks.push(new Float32Array(ev.inputBuffer.getChannelData(0)));
+            };
+            bus.connect(tdRecNode);
+            tdRecNode.connect(tdRecSink);
+            tdRecSink.connect(ac.destination);
+            tdStopTimer = setTimeout(() => finishRecording(ac, bus), loopMs);
+          }
+        }, beatMs);
+      }
+
+      async function saveOrShareTape(shareMode) {
+        if (!tdTracks.length) { elStatus.textContent = 'Record at least 1 layer first!'; return; }
+        const curBpm = getBpm();
+        const bundle = {
+          schemaVersion: '3.0.0',
+          loopSpec: { bpm: curBpm, beatsPerBar: 4, loopBars: 4, sampleRate: 22050 },
+          musicalContext: { bpm: curBpm, beatsPerBar: 4 },
+          lineage: { originSynth: "air_harp", turnNumber: tdTracks.length },
+          tracks: tdTracks.map((t, i) => ({
+            trackId: t.id, layerIndex: i + 1, label: t.label, originSynth: t.originSynth,
+            color: t.color, muted: t.muted, stemAudio: { format: 'audio/wav', dataUri: t.dataUri }
+          }))
+        };
+        const jsonStr = JSON.stringify(bundle);
+        const fn = `sonic_tape_${tdTracks.length}layers_${curBpm}bpm.tape.json`;
+        const blob = new Blob([jsonStr], { type: 'application/json' });
+        if (shareMode && navigator.share) {
+          try {
+            const file = new File([blob], fn, { type: 'application/json' });
+            if (navigator.canShare && navigator.canShare({ files: [file] })) {
+              await navigator.share({ title: 'Sonic Suite Tape', text: `Add Layer ${tdTracks.length + 1} at ${curBpm} BPM!`, files: [file] });
+              elStatus.textContent = 'Shared tape via Share Sheet!';
+              return;
+            }
+          } catch (err) { if (err && err.name === 'AbortError') return; }
+        }
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = fn;
+        a.click();
+        elStatus.textContent = `Exported ${fn} (${(jsonStr.length / 1024).toFixed(0)} KB)`;
+      }
+
+      elRecBtn.addEventListener('click', startRecordingFlow);
+      elRedoBtn.addEventListener('click', () => {
+        const i = tdTracks.findIndex(t => t.id === tdLastMyTrackId);
+        if (i !== -1) {
+          tdTracks.splice(i, 1);
+          tdReplaceIdx = i;
+        }
+        if (tdPlaying) stopLayers();
+        renderLayers();
+        startRecordingFlow();
+      });
+      elPlayBtn.addEventListener('click', () => tdPlaying ? stopLayers() : startLayers());
+      document.getElementById('tdSaveBtn').addEventListener('click', () => saveOrShareTape(false));
+      document.getElementById('tdShareBtn').addEventListener('click', () => saveOrShareTape(true));
+
+      document.getElementById('tdLoadInput').addEventListener('change', e => {
+        const f = e.target.files[0]; if (!f) return;
+        const r = new FileReader();
+        r.onload = async ev => {
+          try {
+            const data = JSON.parse(ev.target.result);
+            if (!Array.isArray(data.tracks) || !data.tracks.length) { elStatus.textContent = 'No audio tracks[] in file'; return; }
+            const { ac } = getHostAudio();
+            stopLayers();
+            tdTracks.length = 0;
+            tdLastMyTrackId = null;
+            for (const tr of data.tracks) {
+              const uri = tr.stemAudio && tr.stemAudio.dataUri;
+              if (!uri || !uri.includes('base64,')) continue;
+              const decoded = await ac.decodeAudioData(b64ToAb(uri.split('base64,')[1]));
+              tdTracks.push({
+                id: tr.trackId || ('trk_' + Math.random().toString(36).slice(2, 7)),
+                label: tr.label || tr.originSynth || 'Layer',
+                originSynth: tr.originSynth || 'synth',
+                color: tr.color || '#38bdf8',
+                muted: !!tr.muted,
+                dataUri: uri,
+                audioBuffer: decoded
+              });
+            }
+            renderLayers();
+            elStatus.textContent = `Loaded ${tdTracks.length} layer(s) — tap Record Another Layer!`;
+          } catch { elStatus.textContent = 'Could not load tape file'; }
+        };
+        r.readAsText(f);
+        e.target.value = '';
+      });
+    })();
+/* TRACKDECK_V3_JS_END */
+</script>
+</body>
+</html>

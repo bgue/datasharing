@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cut &amp; Scratch Lab (#24) — Sonic Suite</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style id="sonic-suite-theme-tokens">
+    :root {
+      --synth-bg: #080a0f;
+      --synth-panel: #121620;
+      --synth-panel-alt: #0c0f17;
+      --synth-border: rgba(148, 163, 184, 0.2);
+      --synth-accent: #f43f5e;
+      --synth-accent-2: #38bdf8;
+      --synth-text: #f8fafc;
+      --synth-muted: #94a3b8;
+      --synth-radius: 14px;
+      --font-ui: 'Inter', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    }
+    body { font-family: var(--font-ui); background: var(--synth-bg); color: var(--synth-text); }
+    .synth-panel { background: var(--synth-panel); border: 1px solid var(--synth-border); border-radius: var(--synth-radius); }
+    .mono { font-family: var(--font-mono); }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased">
+  <header class="border-b border-slate-800/90 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3" style="background: var(--synth-panel-alt);">
+    <div class="flex items-center gap-2.5">
+      <span class="mono text-xs font-bold px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-400/30">#24</span>
+      <div>
+        <h1 class="text-sm sm:text-base font-extrabold text-white">Cut &amp; Scratch Lab</h1>
+        <p class="text-[11px] text-slate-400">Grab the vinyl platter to scratch a built-in synth break or drop in any friend’s WAV stem</p>
+      </div>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <button id="playPlatterBtn" type="button" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-xs font-bold text-white transition">▶ Spin Platter</button>
+      <label class="cursor-pointer px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-sky-300 transition">
+        📂 Load WAV Stem
+        <input id="wavInput" type="file" accept="audio/*" class="hidden" />
+      </label>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-5xl w-full mx-auto p-4 grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+    <!-- Vinyl Platter -->
+    <section class="md:col-span-7 synth-panel p-5 flex flex-col items-center gap-3">
+      <div class="w-full flex items-center justify-between text-xs text-slate-400">
+        <span id="deckLabel" class="mono text-slate-300">Loaded: Built-in Electro Scratch Loop</span>
+        <span id="speedReadout" class="mono text-rose-300 font-bold">1.00x</span>
+      </div>
+      <canvas id="platterCanvas" width="320" height="320" class="w-full max-w-[320px] aspect-square rounded-full touch-none cursor-grab active:cursor-grabbing"></canvas>
+      <p class="text-[11px] text-slate-400">Drag around the vinyl to scratch forward &amp; backward • Hold Spacebar to cut fader</p>
+    </section>
+
+    <!-- Mixer, Pitch & Hot Cues -->
+    <section class="md:col-span-5 synth-panel p-4 flex flex-col justify-between gap-4">
+      <div class="space-y-3">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">Hot Cue Pads</h2>
+        <div class="grid grid-cols-2 gap-2" id="cueGrid">
+          <button type="button" data-cue="0" class="cue-btn py-4 rounded-xl bg-slate-800 hover:bg-rose-600 border border-slate-700 text-xs font-extrabold text-white transition">CUE 1 (Beat 1)</button>
+          <button type="button" data-cue="0.25" class="cue-btn py-4 rounded-xl bg-slate-800 hover:bg-sky-600 border border-slate-700 text-xs font-extrabold text-white transition">CUE 2 (Snare)</button>
+          <button type="button" data-cue="0.5" class="cue-btn py-4 rounded-xl bg-slate-800 hover:bg-amber-600 border border-slate-700 text-xs font-extrabold text-white transition">CUE 3 (Drop)</button>
+          <button type="button" data-cue="0.75" class="cue-btn py-4 rounded-xl bg-slate-800 hover:bg-emerald-600 border border-slate-700 text-xs font-extrabold text-white transition">CUE 4 (Fill)</button>
+        </div>
+      </div>
+
+      <div class="space-y-3 pt-3 border-t border-slate-800">
+        <div>
+          <div class="flex justify-between text-xs mb-1"><span class="text-slate-300">Pitch Fader (±16%)</span><span id="valPitch" class="mono text-sky-300">0%</span></div>
+          <input id="pitchSlider" type="range" min="-16" max="16" value="0" class="w-full accent-sky-400" />
+        </div>
+        <div>
+          <div class="flex justify-between text-xs mb-1"><span class="text-slate-300">Scratch Crossfader (Cut)</span><span id="valFader" class="mono text-rose-300">OPEN</span></div>
+          <input id="faderSlider" type="range" min="0" max="100" value="100" class="w-full accent-rose-400" />
+        </div>
+        <button id="transformBtn" type="button" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-rose-600 border border-slate-700 text-xs font-extrabold text-white transition">
+          HOLD TO MUTE / TRANSFORM CUT
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <footer id="synthInteropDock" class="border-t border-slate-800/90 px-4 py-2 text-xs flex flex-wrap items-center justify-between gap-2" style="background: var(--synth-panel-alt);">
+    <span class="mono text-[11px] text-rose-300 font-bold">Cut &amp; Scratch Lab #24</span>
+    <button id="exportPatchBtn" type="button" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium transition">⬇ Export .synth.json</button>
+  </footer>
+
+  <script>
+    const state = { playing: false, pitchPct: 0, fader: 1.0, angle: 0, scratching: false, rate: 1.0 };
+    let audioCtx = null, loopBuf = null, revBuf = null, srcNode = null, faderGain = null;
+    let playPos = 0, lastFrameT = performance.now(), lastDragAngle = 0;
+
+    const canvas = document.getElementById('platterCanvas');
+    const ctx = canvas.getContext('2d');
+
+    function buildDefaultBreak(ac) {
+      const sr = ac.sampleRate;
+      const dur = 2.0; // 1 bar at 120 BPM
+      const buf = ac.createBuffer(1, Math.floor(sr * dur), sr);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) {
+        const t = i / sr;
+        const beat = (t * 2) % 1;
+        // Kick on 1 & 3, snare/clap on 2 & 4 + vocal-like scratch stab
+        const kick = Math.sin(2 * Math.PI * (120 * Math.exp(-beat * 18) + 42) * beat) * Math.exp(-beat * 9);
+        const snarePos = ((t * 2 + 0.5) % 1);
+        const snare = (Math.random() * 2 - 1) * Math.exp(-snarePos * 16) * 0.45;
+        const stab = Math.sin(2 * Math.PI * (220 + 110 * Math.floor(t * 2)) * t) * Math.sin(2 * Math.PI * 4 * t) * 0.25;
+        d[i] = Math.max(-0.95, Math.min(0.95, kick * 0.7 + snare + stab));
+      }
+      return buf;
+    }
+
+    function makeReverseBuffer(ac, src) {
+      const rev = ac.createBuffer(src.numberOfChannels, src.length, src.sampleRate);
+      for (let ch = 0; ch < src.numberOfChannels; ch++) {
+        const a = src.getChannelData(ch), b = rev.getChannelData(ch);
+        for (let i = 0; i < a.length; i++) b[i] = a[a.length - 1 - i];
+      }
+      return rev;
+    }
+
+    function initAudio() {
+      if (audioCtx) { if (audioCtx.state === 'suspended') audioCtx.resume(); return; }
+      const AC = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AC();
+      faderGain = audioCtx.createGain(); faderGain.gain.value = state.fader;
+      faderGain.connect(audioCtx.destination);
+      loopBuf = buildDefaultBreak(audioCtx);
+      revBuf = makeReverseBuffer(audioCtx, loopBuf);
+    }
+
+    function startPlayback(offsetSec, rate = 1.0) {
+      initAudio();
+      stopSource();
+      const useRev = rate < 0;
+      const buf = useRev ? revBuf : loopBuf;
+      const dur = buf.duration;
+      const normOff = ((offsetSec % dur) + dur) % dur;
+      const startOff = useRev ? (dur - normOff) : normOff;
+      srcNode = audioCtx.createBufferSource();
+      srcNode.buffer = buf;
+      srcNode.loop = true;
+      srcNode.playbackRate.value = Math.max(0.15, Math.min(3.5, Math.abs(rate)));
+      srcNode.connect(faderGain);
+      srcNode.start(0, startOff % dur);
+      state.rate = rate;
+    }
+
+    function stopSource() {
+      if (srcNode) { try { srcNode.stop(); } catch {} srcNode = null; }
+    }
+
+    function drawPlatter() {
+      const now = performance.now();
+      const dt = (now - lastFrameT) / 1000;
+      lastFrameT = now;
+
+      if (state.playing && !state.scratching && loopBuf) {
+        const baseRate = 1 + state.pitchPct / 100;
+        playPos = (playPos + dt * baseRate) % loopBuf.duration;
+        state.angle += dt * baseRate * 3.1;
+      }
+
+      const w = canvas.width, h = canvas.height, cx = w / 2, cy = h / 2, r = w * 0.46;
+      ctx.clearRect(0, 0, w, h);
+
+      // Vinyl disc
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(state.angle);
+
+      ctx.fillStyle = '#090b10';
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.08)'; ctx.lineWidth = 1.2;
+      for (let gr = 48; gr < r - 8; gr += 10) {
+        ctx.beginPath(); ctx.arc(0, 0, gr, 0, Math.PI * 2); ctx.stroke();
+      }
+
+      // Center label + cue marker stripe
+      ctx.fillStyle = '#f43f5e';
+      ctx.beginPath(); ctx.arc(0, 0, 44, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(-3, -r + 12, 6, r - 58);
+      ctx.fillStyle = '#090b10';
+      ctx.beginPath(); ctx.arc(0, 0, 7, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+
+      document.getElementById('speedReadout').textContent = `${state.rate.toFixed(2)}x`;
+      requestAnimationFrame(drawPlatter);
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      requestAnimationFrame(drawPlatter);
+
+      document.getElementById('playPlatterBtn').addEventListener('click', e => {
+        initAudio();
+        state.playing = !state.playing;
+        if (state.playing) {
+          e.target.textContent = '⏹ Stop Platter';
+          startPlayback(playPos, 1 + state.pitchPct / 100);
+        } else {
+          e.target.textContent = '▶ Spin Platter';
+          stopSource();
+        }
+      });
+
+      const getAngle = e => {
+        const rect = canvas.getBoundingClientRect();
+        return Math.atan2(e.clientY - (rect.top + rect.height / 2), e.clientX - (rect.left + rect.width / 2));
+      };
+
+      canvas.addEventListener('pointerdown', e => {
+        initAudio();
+        state.scratching = true;
+        canvas.setPointerCapture(e.pointerId);
+        lastDragAngle = getAngle(e);
+      });
+      canvas.addEventListener('pointermove', e => {
+        if (!state.scratching || !loopBuf) return;
+        const a = getAngle(e);
+        let da = a - lastDragAngle;
+        if (da > Math.PI) da -= Math.PI * 2;
+        if (da < -Math.PI) da += Math.PI * 2;
+        lastDragAngle = a;
+        state.angle += da;
+        playPos = (playPos + da * 0.25 + loopBuf.duration) % loopBuf.duration;
+        const scratchRate = Math.max(-3.0, Math.min(3.0, da * 18));
+        if (Math.abs(scratchRate) > 0.12) startPlayback(playPos, scratchRate);
+      });
+      canvas.addEventListener('pointerup', () => {
+        state.scratching = false;
+        if (state.playing) startPlayback(playPos, 1 + state.pitchPct / 100);
+        else stopSource();
+      });
+
+      document.querySelectorAll('.cue-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          initAudio();
+          playPos = Number(btn.dataset.cue) * loopBuf.duration;
+          state.playing = true;
+          document.getElementById('playPlatterBtn').textContent = '⏹ Stop Platter';
+          startPlayback(playPos, 1 + state.pitchPct / 100);
+        });
+      });
+
+      document.getElementById('pitchSlider').addEventListener('input', e => {
+        state.pitchPct = Number(e.target.value);
+        document.getElementById('valPitch').textContent = `${state.pitchPct > 0 ? '+' : ''}${state.pitchPct}%`;
+        if (srcNode && !state.scratching) {
+          state.rate = 1 + state.pitchPct / 100;
+          srcNode.playbackRate.value = state.rate;
+        }
+      });
+
+      document.getElementById('faderSlider').addEventListener('input', e => {
+        state.fader = Number(e.target.value) / 100;
+        document.getElementById('valFader').textContent = state.fader < 0.05 ? 'CUT' : 'OPEN';
+        if (faderGain) faderGain.gain.value = state.fader;
+      });
+
+      const muteCut = muted => {
+        if (faderGain) faderGain.gain.value = muted ? 0 : state.fader;
+        document.getElementById('valFader').textContent = muted ? 'CUT' : 'OPEN';
+      };
+      const tBtn = document.getElementById('transformBtn');
+      tBtn.addEventListener('pointerdown', () => muteCut(true));
+      tBtn.addEventListener('pointerup', () => muteCut(false));
+      document.addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); muteCut(true); } });
+      document.addEventListener('keyup', e => { if (e.code === 'Space') muteCut(false); });
+
+      document.getElementById('wavInput').addEventListener('change', async e => {
+        const f = e.target.files[0]; if (!f) return;
+        initAudio();
+        try {
+          const ab = await f.arrayBuffer();
+          loopBuf = await audioCtx.decodeAudioData(ab);
+          revBuf = makeReverseBuffer(audioCtx, loopBuf);
+          playPos = 0;
+          document.getElementById('deckLabel').textContent = `Loaded: ${f.name}`;
+          if (state.playing) startPlayback(0, 1 + state.pitchPct / 100);
+        } catch {
+          document.getElementById('deckLabel').textContent = 'Could not decode audio file';
+        }
+      });
+
+      document.getElementById('exportPatchBtn').addEventListener('click', () => {
+        const patch = { schemaVersion: '2.0.0', lineage: { patchId: 'scratch_' + Date.now().toString(36), originSynth: 'cut_scratch_lab' }, musicalContext: { rootHz: 110, mode: 'minor', bpm: Math.round(120 * (1 + state.pitchPct / 100)), beatsPerBar: 4 }, universalMacros: { energy: 0.85, tension: 0.6, register: 1.0, balance: 0.1 }, nativeEngines: { cut_scratch_lab: { pitchPct: state.pitchPct } } };
+        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(patch, null, 2)], { type: 'application/json' })); a.download = 'cut_scratch_lab.synth.json'; a.click();
+      });
+    });
+  </script>
+
+<!-- TRACKDECK_V3_START -->
+  <section id="trackDeckBar" class="border-t border-slate-800 bg-[#0b101b] px-3 py-2 text-xs">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span class="font-extrabold text-amber-300 uppercase tracking-wider text-[10px] mr-1">📼 TrackDeck</span>
+        <button id="tdRecBtn" type="button" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold transition">● Record Layer 1</button>
+        <button id="tdRedoBtn" type="button" class="hidden px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold transition">↻ Redo My Layer</button>
+        <button id="tdPlayBtn" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition">▶ Play Layers (0)</button>
+        <button id="tdSaveBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold transition">⬇ Save Tape</button>
+        <button id="tdShareBtn" type="button" class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-semibold transition">📤 Share Tape</button>
+        <label class="cursor-pointer px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 font-semibold transition">
+          📂 Load Tape
+          <input id="tdLoadInput" type="file" accept=".json,.tape.json,.synth.json" class="hidden" />
+        </label>
+      </div>
+      <span id="tdStatus" class="font-mono text-[11px] text-slate-400">Ready — record Layer 1 or load a friend's tape</span>
+    </div>
+    <div id="tdLayersRow" class="max-w-7xl mx-auto flex flex-wrap items-center gap-1.5 mt-1.5"></div>
+  </section>
+<!-- TRACKDECK_V3_END -->
+<script>
+/* TRACKDECK_V3_JS_START */
+    (function initTrackDeckV31() {
+      const tdTracks = [];
+      let tdPlaying = false, tdRecording = false, tdSources = [];
+      let tdRecNode = null, tdRecSink = null, tdChunks = [], tdCountdownTimer = null, tdStopTimer = null;
+      let tdLastMyTrackId = null, tdReplaceIdx = -1;
+
+      const elStatus = document.getElementById('tdStatus');
+      const elPlayBtn = document.getElementById('tdPlayBtn');
+      const elRecBtn = document.getElementById('tdRecBtn');
+      const elRedoBtn = document.getElementById('tdRedoBtn');
+      const elLayersRow = document.getElementById('tdLayersRow');
+
+      function getBpm() {
+        const el = Array.from(document.querySelectorAll('input')).find(i => i.id === 'bpmSlider' || i.id === 'bpmInput');
+        const v = el ? Number(el.value) : (typeof bpm !== 'undefined' ? Number(bpm) : 112);
+        return Math.max(50, Math.min(200, v || 112));
+      }
+
+      function getHostAudio() {
+        if (typeof initAudio === 'function') { try { initAudio(); } catch {} }
+        const ac = (typeof audioCtx !== 'undefined' && audioCtx) ? audioCtx : (window.__tdAc || (window.__tdAc = new (window.AudioContext || window.webkitAudioContext)()));
+        if (ac.state === 'suspended') ac.resume();
+        const bus = (typeof masterGain !== 'undefined' && masterGain) ? masterGain
+          : (typeof faderGain !== 'undefined' && faderGain) ? faderGain
+          : (typeof gain !== 'undefined' && gain) ? gain
+          : null;
+        return { ac, bus };
+      }
+
+      function encodeMonoWav(floatSamples, srcRate, targetRate = 22050) {
+        const ratio = srcRate / targetRate;
+        const outLen = Math.max(1, Math.floor(floatSamples.length / ratio));
+        let peak = 0.0001;
+        const down = new Float32Array(outLen);
+        for (let i = 0; i < outLen; i++) {
+          const v = floatSamples[Math.min(floatSamples.length - 1, Math.floor(i * ratio))];
+          down[i] = v;
+          const a = Math.abs(v);
+          if (a > peak) peak = a;
+        }
+        const norm = Math.min(4.0, 0.707 / peak);
+        const buf = new ArrayBuffer(44 + outLen * 2);
+        const view = new DataView(buf);
+        const ws = (o, s) => { for (let i = 0; i < s.length; i++) view.setUint8(o + i, s.charCodeAt(i)); };
+        ws(0, 'RIFF'); view.setUint32(4, 36 + outLen * 2, true);
+        ws(8, 'WAVE'); ws(12, 'fmt ');
+        view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+        view.setUint32(24, targetRate, true); view.setUint32(28, targetRate * 2, true);
+        view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+        ws(36, 'data'); view.setUint32(40, outLen * 2, true);
+        for (let i = 0; i < outLen; i++) {
+          const s = Math.max(-1, Math.min(1, down[i] * norm));
+          view.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+        }
+        return new Uint8Array(buf);
+      }
+
+      function u8ToBase64(u8) {
+        let bin = '';
+        for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+        return btoa(bin);
+      }
+
+      function b64ToAb(b64) {
+        const bin = atob(b64), u8 = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+        return u8.buffer;
+      }
+
+      function syncRecLabels() {
+        if (!tdRecording) {
+          elRecBtn.textContent = tdTracks.length > 0 ? '● Record Another Layer' : '● Record Layer 1';
+        }
+        const hasMy = tdLastMyTrackId && tdTracks.some(t => t.id === tdLastMyTrackId);
+        if (hasMy && !tdRecording) elRedoBtn.classList.remove('hidden');
+        else elRedoBtn.classList.add('hidden');
+      }
+
+      function renderLayers() {
+        elPlayBtn.textContent = tdPlaying ? `⏹ Stop Layers (${tdTracks.length})` : `▶ Play Layers (${tdTracks.length})`;
+        syncRecLabels();
+        elLayersRow.innerHTML = '';
+        tdTracks.forEach((tr, idx) => {
+          const pill = document.createElement('div');
+          pill.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-slate-900 border border-slate-700 text-[11px]';
+          pill.innerHTML = `
+            <span class="w-2 h-2 rounded-full" style="background:${tr.color}"></span>
+            <span class="font-semibold ${tr.muted ? 'line-through text-slate-500' : 'text-slate-200'}">L${idx + 1} • ${tr.label}</span>
+            <button type="button" class="td-mute text-[10px] px-1 rounded bg-slate-800 text-slate-300 hover:text-white">${tr.muted ? 'Unmute' : 'Mute'}</button>
+            <button type="button" class="td-redo-one text-[10px] px-1 rounded bg-slate-800 text-amber-300 hover:text-amber-200" title="Erase &amp; Re-record this layer">↻</button>
+            <button type="button" class="td-del text-[10px] px-1 rounded bg-slate-800 text-rose-300 hover:text-rose-200" title="Erase layer">✕</button>
+          `;
+          pill.querySelector('.td-mute').addEventListener('click', () => {
+            tr.muted = !tr.muted;
+            if (tdPlaying) { stopLayers(); startLayers(); }
+            renderLayers();
+          });
+          pill.querySelector('.td-redo-one').addEventListener('click', () => {
+            tdTracks.splice(idx, 1);
+            if (tdPlaying) stopLayers();
+            tdReplaceIdx = idx;
+            renderLayers();
+            startRecordingFlow();
+          });
+          pill.querySelector('.td-del').addEventListener('click', () => {
+            tdTracks.splice(idx, 1);
+            if (tdPlaying) { stopLayers(); if (tdTracks.length) startLayers(); }
+            renderLayers();
+          });
+          elLayersRow.appendChild(pill);
+        });
+      }
+
+      function stopLayers() {
+        tdSources.forEach(s => { try { s.stop(); } catch {} });
+        tdSources = [];
+        tdPlaying = false;
+        renderLayers();
+      }
+
+      function startLayers() {
+        if (!tdTracks.length) { elStatus.textContent = 'No layers yet — hit Record Layer 1 or Load Tape'; return; }
+        const { ac } = getHostAudio();
+        stopLayers();
+        const t0 = ac.currentTime + 0.05;
+        tdTracks.forEach(tr => {
+          if (tr.muted || !tr.audioBuffer) return;
+          const src = ac.createBufferSource();
+          src.buffer = tr.audioBuffer;
+          src.loop = true;
+          const g = ac.createGain();
+          g.gain.value = 0.82;
+          src.connect(g);
+          g.connect(ac.destination);
+          src.start(t0);
+          tdSources.push(src);
+        });
+        tdPlaying = true;
+        renderLayers();
+        elStatus.textContent = `Looping ${tdTracks.filter(t => !t.muted).length} layer(s)`;
+      }
+
+      function finishRecording(ac, bus) {
+        tdRecording = false;
+        clearTimeout(tdStopTimer);
+        if (tdRecNode) { try { if (bus) bus.disconnect(tdRecNode); tdRecNode.disconnect(); } catch {} tdRecNode = null; }
+        if (tdRecSink) { try { tdRecSink.disconnect(); } catch {} tdRecSink = null; }
+
+        const total = tdChunks.reduce((acc, c) => acc + c.length, 0);
+        if (total < 1024) { elStatus.textContent = 'Recording too short'; syncRecLabels(); return; }
+        const merged = new Float32Array(total);
+        let off = 0;
+        for (const c of tdChunks) { merged.set(c, off); off += c.length; }
+
+        const wavU8 = encodeMonoWav(merged, ac.sampleRate, 22050);
+        const dataUri = 'data:audio/wav;base64,' + u8ToBase64(wavU8);
+        const newId = 'trk_' + Date.now().toString(36);
+        ac.decodeAudioData(wavU8.buffer.slice(0), decoded => {
+          const entry = {
+            id: newId, label: "Cut Scratch", originSynth: "cut_scratch_lab", color: "#f43f5e",
+            muted: false, dataUri, audioBuffer: decoded
+          };
+          if (tdReplaceIdx >= 0 && tdReplaceIdx <= tdTracks.length) {
+            tdTracks.splice(tdReplaceIdx, 0, entry);
+          } else {
+            tdTracks.push(entry);
+          }
+          tdReplaceIdx = -1;
+          tdLastMyTrackId = newId;
+          elStatus.textContent = `Saved Layer ${tdTracks.length} (${(wavU8.length / 1024).toFixed(0)} KB WAV)`;
+          renderLayers();
+          startLayers();
+        });
+      }
+
+      function startRecordingFlow() {
+        const { ac, bus } = getHostAudio();
+        if (tdRecording) { finishRecording(ac, bus); return; }
+        if (!bus) { elStatus.textContent = 'Play a note first to wake the synth audio engine, then tap Record'; return; }
+        const curBpm = getBpm();
+        const beatMs = 60000 / curBpm;
+        const loopMs = beatMs * 16;
+
+        let count = 4;
+        elRecBtn.textContent = `Countdown ${count}...`;
+        elStatus.textContent = `Count-in at ${curBpm} BPM — get ready!`;
+        clearInterval(tdCountdownTimer);
+        tdCountdownTimer = setInterval(() => {
+          count--;
+          if (count > 0) {
+            elRecBtn.textContent = `Countdown ${count}...`;
+          } else {
+            clearInterval(tdCountdownTimer);
+            tdRecording = true;
+            tdChunks = [];
+            elRecBtn.textContent = '⏹ Stop Rec (4 Bars)';
+            elRedoBtn.classList.add('hidden');
+            elStatus.textContent = `Recording 4 bars (${(loopMs / 1000).toFixed(1)}s)...`;
+            if (tdTracks.length) startLayers();
+            tdRecNode = ac.createScriptProcessor(2048, 1, 1);
+            tdRecSink = ac.createGain();
+            tdRecSink.gain.value = 0;
+            tdRecNode.onaudioprocess = ev => {
+              if (!tdRecording) return;
+              tdChunks.push(new Float32Array(ev.inputBuffer.getChannelData(0)));
+            };
+            bus.connect(tdRecNode);
+            tdRecNode.connect(tdRecSink);
+            tdRecSink.connect(ac.destination);
+            tdStopTimer = setTimeout(() => finishRecording(ac, bus), loopMs);
+          }
+        }, beatMs);
+      }
+
+      async function saveOrShareTape(shareMode) {
+        if (!tdTracks.length) { elStatus.textContent = 'Record at least 1 layer first!'; return; }
+        const curBpm = getBpm();
+        const bundle = {
+          schemaVersion: '3.0.0',
+          loopSpec: { bpm: curBpm, beatsPerBar: 4, loopBars: 4, sampleRate: 22050 },
+          musicalContext: { bpm: curBpm, beatsPerBar: 4 },
+          lineage: { originSynth: "cut_scratch_lab", turnNumber: tdTracks.length },
+          tracks: tdTracks.map((t, i) => ({
+            trackId: t.id, layerIndex: i + 1, label: t.label, originSynth: t.originSynth,
+            color: t.color, muted: t.muted, stemAudio: { format: 'audio/wav', dataUri: t.dataUri }
+          }))
+        };
+        const jsonStr = JSON.stringify(bundle);
+        const fn = `sonic_tape_${tdTracks.length}layers_${curBpm}bpm.tape.json`;
+        const blob = new Blob([jsonStr], { type: 'application/json' });
+        if (shareMode && navigator.share) {
+          try {
+            const file = new File([blob], fn, { type: 'application/json' });
+            if (navigator.canShare && navigator.canShare({ files: [file] })) {
+              await navigator.share({ title: 'Sonic Suite Tape', text: `Add Layer ${tdTracks.length + 1} at ${curBpm} BPM!`, files: [file] });
+              elStatus.textContent = 'Shared tape via Share Sheet!';
+              return;
+            }
+          } catch (err) { if (err && err.name === 'AbortError') return; }
+        }
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = fn;
+        a.click();
+        elStatus.textContent = `Exported ${fn} (${(jsonStr.length / 1024).toFixed(0)} KB)`;
+      }
+
+      elRecBtn.addEventListener('click', startRecordingFlow);
+      elRedoBtn.addEventListener('click', () => {
+        const i = tdTracks.findIndex(t => t.id === tdLastMyTrackId);
+        if (i !== -1) {
+          tdTracks.splice(i, 1);
+          tdReplaceIdx = i;
+        }
+        if (tdPlaying) stopLayers();
+        renderLayers();
+        startRecordingFlow();
+      });
+      elPlayBtn.addEventListener('click', () => tdPlaying ? stopLayers() : startLayers());
+      document.getElementById('tdSaveBtn').addEventListener('click', () => saveOrShareTape(false));
+      document.getElementById('tdShareBtn').addEventListener('click', () => saveOrShareTape(true));
+
+      document.getElementById('tdLoadInput').addEventListener('change', e => {
+        const f = e.target.files[0]; if (!f) return;
+        const r = new FileReader();
+        r.onload = async ev => {
+          try {
+            const data = JSON.parse(ev.target.result);
+            if (!Array.isArray(data.tracks) || !data.tracks.length) { elStatus.textContent = 'No audio tracks[] in file'; return; }
+            const { ac } = getHostAudio();
+            stopLayers();
+            tdTracks.length = 0;
+            tdLastMyTrackId = null;
+            for (const tr of data.tracks) {
+              const uri = tr.stemAudio && tr.stemAudio.dataUri;
+              if (!uri || !uri.includes('base64,')) continue;
+              const decoded = await ac.decodeAudioData(b64ToAb(uri.split('base64,')[1]));
+              tdTracks.push({
+                id: tr.trackId || ('trk_' + Math.random().toString(36).slice(2, 7)),
+                label: tr.label || tr.originSynth || 'Layer',
+                originSynth: tr.originSynth || 'synth',
+                color: tr.color || '#38bdf8',
+                muted: !!tr.muted,
+                dataUri: uri,
+                audioBuffer: decoded
+              });
+            }
+            renderLayers();
+            elStatus.textContent = `Loaded ${tdTracks.length} layer(s) — tap Record Another Layer!`;
+          } catch { elStatus.textContent = 'Could not load tape file'; }
+        };
+        r.readAsText(f);
+        e.target.value = '';
+      });
+    })();
+/* TRACKDECK_V3_JS_END */
+</script>
+</body>
+</html>

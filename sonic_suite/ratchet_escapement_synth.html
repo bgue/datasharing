@@ -1,0 +1,1119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ratchet & Escapement — Clockwork Gear-Train Groovebox (#10)</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; background: #120f0b; color: #f5efe6; }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    input[type="range"] { accent-color: #eab308; cursor: pointer; }
+    canvas { touch-action: none; }
+  </style>
+  <style id="sonic-suite-theme-tokens">
+    :root {
+      --synth-bg: #080c14;
+      --synth-panel: #101624;
+      --synth-panel-alt: #0c111c;
+      --synth-border: rgba(148, 163, 184, 0.18);
+      --synth-accent: #38bdf8;
+      --synth-accent-2: #a78bfa;
+      --synth-text: #f1f5f9;
+      --synth-muted: #94a3b8;
+      --synth-radius: 14px;
+      --font-ui: 'Inter', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-[#120f0b] text-amber-50">
+  <header class="border-b border-amber-900/40 bg-[#1a1510] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-400/50 flex items-center justify-center mono text-xs font-bold text-amber-300">
+        #10
+      </div>
+      <div>
+        <h1 class="text-sm sm:text-base font-bold tracking-tight text-amber-100">Ratchet &amp; Escapement</h1>
+        <p class="text-[11px] text-amber-200/60">Interlocking Brass Gear Sequencer · Pawl Ratchet Bursts &amp; Sub Anchors</p>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <button id="windBtn" class="px-3.5 py-1.5 rounded-lg font-semibold text-xs bg-amber-500 hover:bg-amber-400 text-stone-950 transition shadow-lg shadow-amber-500/20">
+        ▶ Engage Mainspring
+      </button>
+      <button id="ratchetBurstBtn" class="px-3 py-1.5 rounded-lg font-semibold text-xs bg-rose-600 hover:bg-rose-500 text-white transition">
+        ⚙ Pull Ratchet Pawl (32nd Roll)
+      </button>
+      <select id="rootSelect" class="bg-stone-900 border border-amber-900/60 rounded-lg px-2 py-1.5 text-xs text-amber-200">
+        <option value="55">A1 (55 Hz)</option>
+        <option value="61.74" selected>B1 (61.7 Hz)</option>
+        <option value="73.42">D2 (73.4 Hz)</option>
+        <option value="82.41">E2 (82.4 Hz)</option>
+      </select>
+      <select id="modeSelect" class="bg-stone-900 border border-amber-900/60 rounded-lg px-2 py-1.5 text-xs text-amber-300">
+        <option value="fifths" selected>Ionian Stacked Fifths</option>
+        <option value="mixolydian">Mixolydian Open</option>
+        <option value="dorian">Dorian</option>
+        <option value="phrygian">Phrygian Dominant</option>
+      </select>
+    </div>
+  </header>
+
+  <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3 p-3 max-w-7xl w-full mx-auto">
+    <section class="lg:col-span-8 flex flex-col gap-3">
+      <div class="relative rounded-2xl border border-amber-900/40 bg-[#0d0a07] overflow-hidden shadow-2xl flex-1 min-h-[380px] sm:min-h-[450px]">
+        <canvas id="gearCanvas" class="w-full h-full block cursor-pointer"></canvas>
+        <div class="absolute top-3 left-3 pointer-events-none">
+          <span class="text-[11px] mono bg-stone-950/85 border border-amber-900/50 px-2.5 py-1 rounded text-amber-300">
+            Click any gear tooth to toggle active/missing tooth · Hold Ratchet Pawl for rapid burst
+          </span>
+        </div>
+
+        <!-- 4-Macro Telemetry HUD -->
+        <div class="absolute bottom-3 inset-x-3 grid grid-cols-2 sm:grid-cols-4 gap-2 pointer-events-none">
+          <div class="bg-stone-950/85 border border-amber-900/40 rounded-lg px-2.5 py-1.5">
+            <div class="flex justify-between text-[10px] uppercase text-amber-200/60"><span>Energy (Teeth)</span><span id="mEnergy" class="mono text-amber-400">0.68</span></div>
+            <div class="w-full h-1 bg-stone-800 rounded mt-1"><div id="bEnergy" class="h-full bg-amber-400 w-2/3"></div></div>
+          </div>
+          <div class="bg-stone-950/85 border border-amber-900/40 rounded-lg px-2.5 py-1.5">
+            <div class="flex justify-between text-[10px] uppercase text-amber-200/60"><span>Tension (Spring)</span><span id="mTension" class="mono text-rose-400">0.45</span></div>
+            <div class="w-full h-1 bg-stone-800 rounded mt-1"><div id="bTension" class="h-full bg-rose-400 w-1/2"></div></div>
+          </div>
+          <div class="bg-stone-950/85 border border-amber-900/40 rounded-lg px-2.5 py-1.5">
+            <div class="flex justify-between text-[10px] uppercase text-amber-200/60"><span>Register (Ratio)</span><span id="mRegister" class="mono text-emerald-400">1.50x</span></div>
+            <div class="w-full h-1 bg-stone-800 rounded mt-1"><div id="bRegister" class="h-full bg-emerald-400 w-3/5"></div></div>
+          </div>
+          <div class="bg-stone-950/85 border border-amber-900/40 rounded-lg px-2.5 py-1.5">
+            <div class="flex justify-between text-[10px] uppercase text-amber-200/60"><span>Swing Friction</span><span id="mBalance" class="mono text-cyan-400">0.20</span></div>
+            <div class="w-full h-1 bg-stone-800 rounded mt-1"><div id="bBalance" class="h-full bg-cyan-400 w-1/3"></div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="lg:col-span-4 flex flex-col gap-3">
+      <div class="rounded-xl border border-amber-900/40 bg-[#1a1510] p-3.5 flex flex-col gap-2.5">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-amber-400 border-b border-amber-900/30 pb-1.5">1 · Gear Train &amp; Escapement</h2>
+        <label class="flex flex-col gap-1 text-xs">
+          <span class="flex justify-between text-amber-100/80"><span>Mainspring RPM (BPM)</span><span id="bpmVal" class="mono text-amber-400">122 BPM</span></span>
+          <input id="bpmSlider" type="range" min="70" max="175" step="1" value="122" />
+        </label>
+        <label class="flex flex-col gap-1 text-xs">
+          <span class="flex justify-between text-amber-100/80"><span>Escapement Friction (Swing)</span><span id="swingVal" class="mono text-amber-400">20%</span></span>
+          <input id="swingSlider" type="range" min="0" max="0.65" step="0.01" value="0.20" />
+        </label>
+        <label class="flex flex-col gap-1 text-xs">
+          <span class="flex justify-between text-amber-100/80"><span>Pawl Bite (Filter Q &amp; Snap)</span><span id="biteVal" class="mono text-rose-400">55%</span></span>
+          <input id="biteSlider" type="range" min="0.1" max="1" step="0.02" value="0.55" />
+        </label>
+      </div>
+
+      <div class="rounded-xl border border-amber-900/40 bg-[#1a1510] p-3.5 flex flex-col gap-2.5">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-amber-400 border-b border-amber-900/30 pb-1.5">2 · Tooth Presets</h2>
+        <div class="grid grid-cols-2 gap-2">
+          <button data-preset="clockwork" class="preset-btn px-2.5 py-1.5 rounded bg-stone-800 hover:bg-stone-700 text-xs font-medium text-amber-200"> Precision Clock</button>
+          <button data-preset="syncopated" class="preset-btn px-2.5 py-1.5 rounded bg-stone-800 hover:bg-stone-700 text-xs font-medium text-amber-200">Broken Sprocket</button>
+          <button data-preset="kraut" class="preset-btn px-2.5 py-1.5 rounded bg-stone-800 hover:bg-stone-700 text-xs font-medium text-amber-200">Autobahn Drive</button>
+          <button data-preset="all" class="preset-btn px-2.5 py-1.5 rounded bg-stone-800 hover:bg-stone-700 text-xs font-medium text-amber-200">Full Teeth</button>
+        </div>
+      </div>
+
+      <div class="rounded-xl border border-amber-900/40 bg-[#1a1510] p-3.5 flex flex-col gap-2.5">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-emerald-400 border-b border-amber-900/30 pb-1.5">3 · Output &amp; Async Patch I/O</h2>
+        <label class="flex flex-col gap-1 text-xs">
+          <span class="flex justify-between text-amber-100/80"><span>Room Echo</span><span id="echoVal" class="mono text-amber-400">30%</span></span>
+          <input id="echoSlider" type="range" min="0" max="0.75" step="0.01" value="0.30" />
+        </label>
+        <label class="flex flex-col gap-1 text-xs">
+          <span class="flex justify-between text-amber-100/80"><span>Master Volume</span><span id="volVal" class="mono text-white">80%</span></span>
+          <input id="volSlider" type="range" min="0" max="1" step="0.01" value="0.80" />
+        </label>
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <button id="exportBtn" class="px-2.5 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 border border-amber-900/40 text-xs font-medium">⬇ Export .synth.json</button>
+          <label class="px-2.5 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 border border-amber-900/40 text-xs font-medium text-center cursor-pointer">
+            ⬆ Import .synth.json
+            <input id="importInput" type="file" accept=".json" class="hidden" />
+          </label>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const MODES = {
+      fifths: [1, 1.5, 2.0, 2.25, 3.0, 4.0],
+      mixolydian: [1, 1.5, 1.7778, 2.0, 2.25, 3.0],
+      dorian: [1, 1.2, 1.5, 1.7778, 2.0, 2.4],
+      phrygian: [1, 1.0667, 1.25, 1.5, 1.7778, 2.0]
+    };
+
+    let rootHz = 61.74;
+    let currentMode = 'fifths';
+    let isRunning = false;
+    let bpm = 122;
+    let swing = 0.20;
+    let pawlBite = 0.55;
+    let echoMix = 0.30;
+    let masterVol = 0.80;
+    let ratchetActive = false;
+
+    const gears = [
+      { id: 0, name: 'Driver (16T)', teethCount: 16, radius: 105, color: '#d97706', angle: 0, speed: 1, teeth: [], lastTooth: -1 },
+      { id: 1, name: 'Idler (12T)', teethCount: 12, radius: 80, color: '#eab308', angle: 0, speed: -16/12, teeth: [], lastTooth: -1 },
+      { id: 2, name: 'Pinion (8T)', teethCount: 8, radius: 56, color: '#38bdf8', angle: 0, speed: 16/8, teeth: [], lastTooth: -1 }
+    ];
+
+    gears[0].teeth = Array.from({ length: 16 }, (_, i) => i % 2 === 0);
+    gears[1].teeth = Array.from({ length: 12 }, (_, i) => i % 3 !== 1);
+    gears[2].teeth = Array.from({ length: 8 }, (_, i) => i % 2 === 0 || i === 7);
+
+    let audioCtx = null;
+    let compressor, masterGain, delayNode, delayFb, delayWet;
+
+    function initAudio() {
+      if (audioCtx) {
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        return;
+      }
+      const AC = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AC();
+      compressor = audioCtx.createDynamicsCompressor();
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = masterVol;
+
+      delayNode = audioCtx.createDelay(1.0);
+      delayNode.delayTime.value = (60 / bpm) * 0.75;
+      delayFb = audioCtx.createGain();
+      delayFb.gain.value = 0.38;
+      delayWet = audioCtx.createGain();
+      delayWet.gain.value = echoMix;
+
+      delayNode.connect(delayFb);
+      delayFb.connect(delayNode);
+      delayNode.connect(delayWet);
+      delayWet.connect(compressor);
+
+      compressor.connect(masterGain);
+      masterGain.connect(audioCtx.destination);
+    }
+
+    function triggerPawlTooth(gearId, toothIdx, isRatchet) {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const scale = MODES[currentMode];
+      const ratio = scale[(toothIdx + gearId) % scale.length];
+      const baseHz = rootHz * (gearId === 0 ? 1 : gearId === 1 ? 2 : 4) * ratio;
+
+      const osc = audioCtx.createOscillator();
+      const filt = audioCtx.createBiquadFilter();
+      const vca = audioCtx.createGain();
+
+      osc.type = gearId === 0 ? 'sawtooth' : (gearId === 1 ? 'square' : 'triangle');
+      osc.frequency.setValueAtTime(baseHz * (isRatchet ? 1.5 : 1.12), now);
+      osc.frequency.exponentialRampToValueAtTime(baseHz, now + 0.025);
+
+      filt.type = 'lowpass';
+      filt.Q.value = 2 + pawlBite * 12;
+      filt.frequency.setValueAtTime(baseHz * (3 + pawlBite * 8), now);
+      filt.frequency.exponentialRampToValueAtTime(Math.max(120, baseHz * 1.2), now + 0.16);
+
+      const dur = isRatchet ? 0.07 : 0.18;
+      vca.gain.setValueAtTime(0.001, now);
+      vca.gain.linearRampToValueAtTime(gearId === 0 ? 0.28 : 0.18, now + 0.003);
+      vca.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+      osc.connect(filt);
+      filt.connect(vca);
+      vca.connect(compressor);
+      if (gearId > 0) vca.connect(delayNode);
+
+      osc.start(now);
+      osc.stop(now + dur + 0.02);
+    }
+
+    document.getElementById('windBtn').addEventListener('click', (e) => {
+      initAudio();
+      isRunning = !isRunning;
+      e.target.textContent = isRunning ? '❚❚ Stop Mainspring' : '▶ Engage Mainspring';
+    });
+
+    const rBtn = document.getElementById('ratchetBurstBtn');
+    rBtn.addEventListener('pointerdown', () => { initAudio(); ratchetActive = true; });
+    window.addEventListener('pointerup', () => { ratchetActive = false; });
+
+    document.getElementById('rootSelect').addEventListener('change', (e) => { rootHz = Number(e.target.value); });
+    document.getElementById('modeSelect').addEventListener('change', (e) => { currentMode = e.target.value; });
+    document.getElementById('bpmSlider').addEventListener('input', (e) => {
+      bpm = Number(e.target.value);
+      document.getElementById('bpmVal').textContent = `${bpm} BPM`;
+    });
+    document.getElementById('swingSlider').addEventListener('input', (e) => {
+      swing = Number(e.target.value);
+      document.getElementById('swingVal').textContent = `${Math.round(swing * 100)}%`;
+    });
+    document.getElementById('biteSlider').addEventListener('input', (e) => {
+      pawlBite = Number(e.target.value);
+      document.getElementById('biteVal').textContent = `${Math.round(pawlBite * 100)}%`;
+    });
+    document.getElementById('echoSlider').addEventListener('input', (e) => {
+      echoMix = Number(e.target.value);
+      document.getElementById('echoVal').textContent = `${Math.round(echoMix * 100)}%`;
+      if (delayWet && audioCtx) delayWet.gain.setTargetAtTime(echoMix, audioCtx.currentTime, 0.03);
+    });
+    document.getElementById('volSlider').addEventListener('input', (e) => {
+      masterVol = Number(e.target.value);
+      document.getElementById('volVal').textContent = `${Math.round(masterVol * 100)}%`;
+      if (masterGain && audioCtx) masterGain.gain.setTargetAtTime(masterVol, audioCtx.currentTime, 0.03);
+    });
+
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const p = btn.dataset.preset;
+        gears.forEach(g => {
+          g.teeth = g.teeth.map((_, i) => {
+            if (p === 'all') return true;
+            if (p === 'clockwork') return i % 2 === 0;
+            if (p === 'syncopated') return (i * 3) % 5 < 3;
+            return i % 4 !== 3;
+          });
+        });
+      });
+    });
+
+    document.getElementById('exportBtn').addEventListener('click', () => {
+      const activeTeeth = gears.reduce((a, g) => a + g.teeth.filter(Boolean).length, 0);
+      const payload = {
+        schemaVersion: '2.0.0',
+        originSynth: 'ratchet-escapement',
+        musicalContext: { rootHz, mode: currentMode, bpm },
+        universalMacros: {
+          energy: activeTeeth / 36,
+          tension: pawlBite,
+          register: 1.5,
+          balance: swing
+        },
+        nativeEngines: { 'ratchet-escapement': { teeth: gears.map(g => g.teeth) } }
+      };
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
+      a.download = 'ratchet_escapement.synth.json';
+      a.click();
+    });
+
+    document.getElementById('importInput').addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const r = new FileReader();
+      r.onload = () => {
+        try {
+          const d = JSON.parse(r.result);
+          if (d.musicalContext?.rootHz) rootHz = Number(d.musicalContext.rootHz);
+          if (d.universalMacros?.tension !== undefined) pawlBite = Number(d.universalMacros.tension);
+        } catch (_) {}
+      };
+      r.readAsText(file);
+    });
+
+    // Gear Canvas & Tooth Click
+    const canvas = document.getElementById('gearCanvas');
+    const ctx = canvas.getContext('2d');
+    let toothHitBoxes = [];
+
+    function resize() {
+      const r = canvas.parentElement.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = r.width * dpr;
+      canvas.height = r.height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resize);
+
+    canvas.addEventListener('pointerdown', (e) => {
+      initAudio();
+      const r = canvas.getBoundingClientRect();
+      const px = e.clientX - r.left, py = e.clientY - r.top;
+      for (const hb of toothHitBoxes) {
+        if (Math.hypot(px - hb.x, py - hb.y) < 16) {
+          gears[hb.g].teeth[hb.t] = !gears[hb.g].teeth[hb.t];
+          return;
+        }
+      }
+    });
+
+    let lastT = performance.now();
+    function render(now) {
+      const dt = Math.min(0.04, (now - lastT) / 1000);
+      lastT = now;
+
+      const r = canvas.getBoundingClientRect();
+      const w = r.width, h = r.height;
+      ctx.clearRect(0, 0, w, h);
+
+      const centers = [
+        { x: w * 0.30, y: h * 0.48 },
+        { x: w * 0.57, y: h * 0.48 },
+        { x: w * 0.77, y: h * 0.48 }
+      ];
+
+      if (isRunning || ratchetActive) {
+        const baseOmega = (bpm / 60) * (Math.PI / 2) * (ratchetActive ? 3.0 : 1.0);
+        const swingMod = 1 + Math.sin(now * 0.012) * swing;
+        gears.forEach((g) => {
+          g.angle = (g.angle + baseOmega * g.speed * swingMod * dt) % (Math.PI * 2);
+          const stepA = (Math.PI * 2) / g.teethCount;
+          let normA = ((-g.angle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+          const curTooth = Math.floor(normA / stepA) % g.teethCount;
+          if (curTooth !== g.lastTooth) {
+            g.lastTooth = curTooth;
+            if (g.teeth[curTooth] || ratchetActive) {
+              triggerPawlTooth(g.id, curTooth, ratchetActive);
+            }
+          }
+        });
+      }
+
+      toothHitBoxes = [];
+
+      gears.forEach((g, idx) => {
+        const c = centers[idx];
+        ctx.strokeStyle = g.color;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(c.x, c.y, g.radius - 12, 0, Math.PI * 2);
+        ctx.stroke();
+
+        const stepA = (Math.PI * 2) / g.teethCount;
+        for (let t = 0; t < g.teethCount; t++) {
+          const a = g.angle + t * stepA;
+          const tx = c.x + Math.cos(a) * g.radius;
+          const ty = c.y + Math.sin(a) * g.radius;
+          toothHitBoxes.push({ g: idx, t, x: tx, y: ty });
+
+          ctx.beginPath();
+          ctx.arc(tx, ty, g.teeth[t] ? 7 : 3.5, 0, Math.PI * 2);
+          ctx.fillStyle = g.teeth[t] ? g.color : '#292524';
+          ctx.fill();
+        }
+
+        // Pawl indicator at top of each gear
+        ctx.fillStyle = '#f43f5e';
+        ctx.beginPath();
+        ctx.moveTo(c.x - 6, c.y - g.radius - 16);
+        ctx.lineTo(c.x + 6, c.y - g.radius - 16);
+        ctx.lineTo(c.x, c.y - g.radius - 4);
+        ctx.closePath();
+        ctx.fill();
+      });
+
+      const activeTeeth = gears.reduce((a, g) => a + g.teeth.filter(Boolean).length, 0);
+      const energy = activeTeeth / 36;
+      document.getElementById('mEnergy').textContent = energy.toFixed(2);
+      document.getElementById('bEnergy').style.width = `${energy * 100}%`;
+      document.getElementById('mTension').textContent = pawlBite.toFixed(2);
+      document.getElementById('bTension').style.width = `${pawlBite * 100}%`;
+      document.getElementById('mBalance').textContent = swing.toFixed(2);
+      document.getElementById('bBalance').style.width = `${swing * 100}%`;
+
+      requestAnimationFrame(render);
+    }
+
+    window.onload = () => { resize(); requestAnimationFrame(render); };
+  </script>
+
+  <!-- Unified SynthAsyncInterop v2 Dock: Patch Sharing, Lineage, Ghost Performer & Live Room Bus -->
+  <footer id="synthInteropDock" class="border-t border-slate-800/90 bg-[#080c14]/95 backdrop-blur px-3 py-2 z-30">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-slate-900 border border-slate-700 mono text-[11px] text-amber-300">
+          <span id="interopBusDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span id="interopLineageBadge">Ratchet & Escapement #10 · Lineage: Root</span>
+        </span>
+        <div class="flex items-center gap-1 bg-slate-900 border border-slate-800 rounded px-2 py-1">
+          <span class="text-[10px] uppercase text-slate-400 mono">Room</span>
+          <input id="interopRoomInput" type="text" value="studio-alpha" class="bg-transparent text-cyan-300 mono text-xs w-24 focus:outline-none" />
+        </div>
+        <button id="interopSyncToggleBtn" class="px-2.5 py-1 rounded bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-300 font-semibold transition">
+          🌐 Room Sync: ON
+        </button>
+        <button id="interopGhostBtn" class="px-2.5 py-1 rounded bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/40 text-purple-300 font-medium transition">
+          👻 Ghost Overdub: OFF
+        </button>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button id="interopShareUrlBtn" class="px-2.5 py-1 rounded bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 font-medium transition">
+          🔗 Copy Share URL
+        </button>
+        <button id="interopDownloadBtn" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium transition">
+          ⬇ Export .synth.json v2
+        </button>
+        <label class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium cursor-pointer transition">
+          ⬆ Import / Drop Patch
+          <input id="interopUploadInput" type="file" accept=".json" class="hidden" />
+        </label>
+        <span id="interopToast" class="hidden px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 mono text-[11px]">
+          Saved
+        </span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function() {
+      const SYNTH_ID = "ratchet-escapement";
+      const SYNTH_LABEL = "Ratchet & Escapement #10";
+      let roomName = "studio-alpha";
+      let roomSyncEnabled = true;
+      let ghostActive = false;
+      let ghostStep = 0;
+      let ghostTimer = null;
+
+      let patchLineage = {
+        patchId: Math.random().toString(36).slice(2, 8),
+        parentPatchId: null,
+        originSynth: SYNTH_ID,
+        history: [SYNTH_ID]
+      };
+
+      let importedMorphTimeline = [
+        { step: 0, energy: 0.35, tension: 0.20, register: 1.0, balance: -0.2 },
+        { step: 1, energy: 0.55, tension: 0.35, register: 1.1, balance: 0.0 },
+        { step: 2, energy: 0.80, tension: 0.65, register: 1.25, balance: 0.25 },
+        { step: 3, energy: 0.60, tension: 0.45, register: 1.15, balance: 0.1 },
+        { step: 4, energy: 0.90, tension: 0.80, register: 1.4, balance: -0.3 },
+        { step: 5, energy: 0.45, tension: 0.30, register: 0.9, balance: 0.2 },
+        { step: 6, energy: 0.70, tension: 0.55, register: 1.2, balance: -0.1 },
+        { step: 7, energy: 0.50, tension: 0.25, register: 1.0, balance: 0.0 }
+      ];
+
+      let preservedNativeEngines = {};
+
+      function findControlById(idName) {
+        const list = document.querySelectorAll('select, input');
+        for (let i = 0; i < list.length; i++) {
+          if (list[i].id === idName) return list[i];
+        }
+        return null;
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById('interopToast');
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.remove('hidden');
+        setTimeout(() => el.classList.add('hidden'), 2400);
+      }
+
+      function getRangeSliders() {
+        return Array.from(document.querySelectorAll('input[type="range"]'));
+      }
+
+      function readCurrentControls() {
+        const controls = {};
+        document.querySelectorAll('input[type="range"], select').forEach((el, idx) => {
+          const key = el.id || ('ctrl_' + idx);
+          controls[key] = el.value;
+        });
+        return controls;
+      }
+
+      function extractUniversalMacros() {
+        const sliders = getRangeSliders();
+        const norm = sliders.map(s => {
+          const min = parseFloat(s.min) || 0;
+          const max = parseFloat(s.max) || 1;
+          const val = parseFloat(s.value) || 0;
+          return max > min ? (val - min) / (max - min) : 0.5;
+        });
+        return {
+          energy: Number((norm[0] ?? 0.65).toFixed(3)),
+          tension: Number((norm[1] ?? 0.40).toFixed(3)),
+          register: Number((0.5 + (norm[2] ?? 0.5) * 1.5).toFixed(3)),
+          balance: Number((((norm[3] ?? 0.5) * 2) - 1).toFixed(3))
+        };
+      }
+
+      function extractMusicalContext() {
+        const rootEl = findControlById('rootSelect');
+        const modeEl = findControlById('modeSelect') || findControlById('scaleSelect') || findControlById('tuningSelect');
+        const bpmEl = findControlById('bpmSlider') || findControlById('morphSpeedSlider');
+        return {
+          rootHz: rootEl ? Number(rootEl.value) || 73.42 : 73.42,
+          mode: modeEl ? modeEl.value : 'fifths',
+          bpm: bpmEl ? Number(bpmEl.value) || 116 : 116
+        };
+      }
+
+      function buildEnvelope() {
+        const macros = extractUniversalMacros();
+        const ctx = extractMusicalContext();
+        const nextEngines = Object.assign({}, preservedNativeEngines);
+        nextEngines[SYNTH_ID] = {
+          controls: readCurrentControls(),
+          updatedAt: new Date().toISOString()
+        };
+        return {
+          schemaVersion: '2.0.0',
+          lineage: {
+            patchId: Math.random().toString(36).slice(2, 8),
+            parentPatchId: patchLineage.patchId,
+            originSynth: SYNTH_ID,
+            createdAt: new Date().toISOString(),
+            history: patchLineage.history.concat(
+              patchLineage.history[patchLineage.history.length - 1] === SYNTH_ID ? [] : [SYNTH_ID]
+            )
+          },
+          musicalContext: ctx,
+          universalMacros: macros,
+          morphTimeline: importedMorphTimeline,
+          nativeEngines: nextEngines
+        };
+      }
+
+      function applyUniversalMacrosToSliders(macros) {
+        if (!macros) return;
+        const sliders = getRangeSliders();
+        const targets = [
+          macros.energy ?? 0.6,
+          macros.tension ?? 0.4,
+          ((macros.register ?? 1.0) - 0.5) / 1.5,
+          ((macros.balance ?? 0.0) + 1) / 2
+        ];
+        targets.forEach((normVal, idx) => {
+          const s = sliders[idx];
+          if (!s) return;
+          const min = parseFloat(s.min) || 0;
+          const max = parseFloat(s.max) || 1;
+          const clamped = Math.max(0, Math.min(1, normVal));
+          s.value = String(min + clamped * (max - min));
+          s.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+      }
+
+      function applyEnvelope(data, fromRealtimeBus) {
+        if (!data || typeof data !== 'object') return;
+        if (data.nativeEngines && typeof data.nativeEngines === 'object') {
+          preservedNativeEngines = Object.assign({}, preservedNativeEngines, data.nativeEngines);
+        }
+        if (data.lineage) {
+          const h = Array.isArray(data.lineage.history) ? data.lineage.history.slice(-4) : [data.lineage.originSynth || SYNTH_ID];
+          patchLineage = {
+            patchId: data.lineage.patchId || patchLineage.patchId,
+            parentPatchId: data.lineage.parentPatchId || null,
+            originSynth: data.lineage.originSynth || SYNTH_ID,
+            history: h
+          };
+          const badge = document.getElementById('interopLineageBadge');
+          if (badge) {
+            badge.textContent = SYNTH_LABEL + ' · Lineage: ' + h.join(' → ');
+          }
+        }
+        if (Array.isArray(data.morphTimeline) && data.morphTimeline.length > 0) {
+          importedMorphTimeline = data.morphTimeline;
+        }
+        if (data.musicalContext) {
+          const rootEl = findControlById('rootSelect');
+          if (rootEl && data.musicalContext.rootHz) {
+            rootEl.value = String(data.musicalContext.rootHz);
+            rootEl.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+          const modeEl = findControlById('modeSelect') || findControlById('scaleSelect');
+          if (modeEl && data.musicalContext.mode) {
+            Array.from(modeEl.options).forEach(opt => {
+              if (opt.value === data.musicalContext.mode) {
+                modeEl.value = data.musicalContext.mode;
+                modeEl.dispatchEvent(new Event('change', { bubbles: true }));
+              }
+            });
+          }
+        }
+        if (!fromRealtimeBus && data.nativeEngines && data.nativeEngines[SYNTH_ID] && data.nativeEngines[SYNTH_ID].controls) {
+          const ctrls = data.nativeEngines[SYNTH_ID].controls;
+          Object.keys(ctrls).forEach(k => {
+            const el = findControlById(k);
+            if (el) {
+              el.value = ctrls[k];
+              el.dispatchEvent(new Event('input', { bubbles: true }));
+              el.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+          });
+        } else if (data.universalMacros) {
+          applyUniversalMacrosToSliders(data.universalMacros);
+        }
+        if (!fromRealtimeBus) {
+          showToast('Loaded Patch (' + (data.lineage?.originSynth || 'synth') + ')');
+        }
+      }
+
+      let bc = null;
+      try {
+        if (window.BroadcastChannel) {
+          bc = new BroadcastChannel('sonic_suite_collab_bus');
+          bc.onmessage = (ev) => {
+            const msg = ev.data;
+            if (!roomSyncEnabled || !msg || msg.room !== roomName || msg.sender === SYNTH_ID) return;
+            if (msg.type === 'PATCH_STATE' && msg.envelope) {
+              applyEnvelope(msg.envelope, true);
+              const dot = document.getElementById('interopBusDot');
+              if (dot) {
+                dot.className = 'w-2 h-2 rounded-full bg-cyan-400 shadow-[0_0_8px_#22d3ee]';
+                setTimeout(() => { dot.className = 'w-2 h-2 rounded-full bg-emerald-400'; }, 250);
+              }
+            }
+          };
+        }
+      } catch (_) {}
+
+      function broadcastState() {
+        if (!roomSyncEnabled) return;
+        const env = buildEnvelope();
+        try {
+          if (bc) bc.postMessage({ type: 'PATCH_STATE', room: roomName, sender: SYNTH_ID, envelope: env });
+        } catch (_) {}
+        try {
+          localStorage.setItem('sonic_room_' + roomName, JSON.stringify({ sender: SYNTH_ID, envelope: env, t: Date.now() }));
+        } catch (_) {}
+      }
+
+      let bcastTimeout = null;
+      document.addEventListener('input', (e) => {
+        if (e.target && e.target.id === 'interopRoomInput') {
+          roomName = e.target.value.trim() || 'studio-alpha';
+          return;
+        }
+        if (!e.isTrusted) return;
+        clearTimeout(bcastTimeout);
+        bcastTimeout = setTimeout(broadcastState, 90);
+      });
+
+      const syncBtn = document.getElementById('interopSyncToggleBtn');
+      if (syncBtn) {
+        syncBtn.addEventListener('click', () => {
+          roomSyncEnabled = !roomSyncEnabled;
+          syncBtn.textContent = roomSyncEnabled ? '🌐 Room Sync: ON' : '🌐 Room Sync: OFF';
+          syncBtn.className = roomSyncEnabled
+            ? 'px-2.5 py-1 rounded bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-300 font-semibold transition'
+            : 'px-2.5 py-1 rounded bg-slate-800 text-slate-400 border border-slate-700 font-medium transition';
+        });
+      }
+
+      const ghostBtn = document.getElementById('interopGhostBtn');
+      if (ghostBtn) {
+        ghostBtn.addEventListener('click', () => {
+          ghostActive = !ghostActive;
+          ghostBtn.textContent = ghostActive ? '👻 Ghost Overdub: ON' : '👻 Ghost Overdub: OFF';
+          ghostBtn.className = ghostActive
+            ? 'px-2.5 py-1 rounded bg-purple-500/30 border border-purple-400 text-purple-200 font-semibold transition shadow-md shadow-purple-500/20'
+            : 'px-2.5 py-1 rounded bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/40 text-purple-300 font-medium transition';
+          if (ghostTimer) clearInterval(ghostTimer);
+          if (ghostActive) {
+            ghostTimer = setInterval(() => {
+              const frame = importedMorphTimeline[ghostStep % importedMorphTimeline.length];
+              ghostStep = (ghostStep + 1) % importedMorphTimeline.length;
+              if (frame) applyUniversalMacrosToSliders(frame);
+            }, 650);
+          }
+        });
+      }
+
+      const dlBtn = document.getElementById('interopDownloadBtn');
+      if (dlBtn) {
+        dlBtn.addEventListener('click', () => {
+          const env = buildEnvelope();
+          const blob = new Blob([JSON.stringify(env, null, 2)], { type: 'application/json' });
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = SYNTH_ID + '_' + env.lineage.patchId + '.synth.json';
+          a.click();
+          showToast('Exported .synth.json');
+        });
+      }
+
+      const upInput = document.getElementById('interopUploadInput');
+      if (upInput) {
+        upInput.addEventListener('change', (e) => {
+          const f = e.target.files && e.target.files[0];
+          if (!f) return;
+          const r = new FileReader();
+          r.onload = () => {
+            try { applyEnvelope(JSON.parse(r.result), false); broadcastState(); } catch (_) {}
+          };
+          r.readAsText(f);
+        });
+      }
+
+      const shareBtn = document.getElementById('interopShareUrlBtn');
+      if (shareBtn) {
+        shareBtn.addEventListener('click', () => {
+          const env = buildEnvelope();
+          try {
+            const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(env))));
+            window.location.hash = 'patch=' + b64;
+            const shareText = window.location.href;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(shareText).catch(() => {});
+            } else {
+              const ta = document.createElement('textarea');
+              ta.value = shareText;
+              document.body.appendChild(ta);
+              ta.select();
+              document.execCommand('copy');
+              document.body.removeChild(ta);
+            }
+            showToast('Share URL Copied!');
+          } catch (_) {}
+        });
+      }
+
+      window.addEventListener('dragover', (e) => { e.preventDefault(); });
+      window.addEventListener('drop', (e) => {
+        e.preventDefault();
+        const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (!f) return;
+        const r = new FileReader();
+        r.onload = () => {
+          try { applyEnvelope(JSON.parse(r.result), false); broadcastState(); } catch (_) {}
+        };
+        r.readAsText(f);
+      });
+
+      function checkUrlHash() {
+        const h = window.location.hash || '';
+        if (h.startsWith('#patch=')) {
+          try {
+            const raw = decodeURIComponent(escape(atob(h.slice(7))));
+            applyEnvelope(JSON.parse(raw), false);
+          } catch (_) {}
+        }
+      }
+      window.addEventListener('hashchange', checkUrlHash);
+      setTimeout(checkUrlHash, 120);
+    })();
+  </script>
+
+
+<!-- TRACKDECK_V3_START -->
+  <section id="trackDeckBar" class="border-t border-slate-800 bg-[#0b101b] px-3 py-2 text-xs">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span class="font-extrabold text-amber-300 uppercase tracking-wider text-[10px] mr-1">📼 TrackDeck</span>
+        <button id="tdRecBtn" type="button" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold transition">● Record Layer 1</button>
+        <button id="tdRedoBtn" type="button" class="hidden px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold transition">↻ Redo My Layer</button>
+        <button id="tdPlayBtn" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition">▶ Play Layers (0)</button>
+        <button id="tdSaveBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold transition">⬇ Save Tape</button>
+        <button id="tdShareBtn" type="button" class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-semibold transition">📤 Share Tape</button>
+        <label class="cursor-pointer px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 font-semibold transition">
+          📂 Load Tape
+          <input id="tdLoadInput" type="file" accept=".json,.tape.json,.synth.json" class="hidden" />
+        </label>
+      </div>
+      <span id="tdStatus" class="font-mono text-[11px] text-slate-400">Ready — record Layer 1 or load a friend's tape</span>
+    </div>
+    <div id="tdLayersRow" class="max-w-7xl mx-auto flex flex-wrap items-center gap-1.5 mt-1.5"></div>
+  </section>
+<!-- TRACKDECK_V3_END -->
+<script>
+/* TRACKDECK_V3_JS_START */
+    (function initTrackDeckV31() {
+      const tdTracks = [];
+      let tdPlaying = false, tdRecording = false, tdSources = [];
+      let tdRecNode = null, tdRecSink = null, tdChunks = [], tdCountdownTimer = null, tdStopTimer = null;
+      let tdLastMyTrackId = null, tdReplaceIdx = -1;
+
+      const elStatus = document.getElementById('tdStatus');
+      const elPlayBtn = document.getElementById('tdPlayBtn');
+      const elRecBtn = document.getElementById('tdRecBtn');
+      const elRedoBtn = document.getElementById('tdRedoBtn');
+      const elLayersRow = document.getElementById('tdLayersRow');
+
+      function getBpm() {
+        const el = Array.from(document.querySelectorAll('input')).find(i => i.id === 'bpmSlider' || i.id === 'bpmInput');
+        const v = el ? Number(el.value) : (typeof bpm !== 'undefined' ? Number(bpm) : 112);
+        return Math.max(50, Math.min(200, v || 112));
+      }
+
+      function getHostAudio() {
+        if (typeof initAudio === 'function') { try { initAudio(); } catch {} }
+        const ac = (typeof audioCtx !== 'undefined' && audioCtx) ? audioCtx : (window.__tdAc || (window.__tdAc = new (window.AudioContext || window.webkitAudioContext)()));
+        if (ac.state === 'suspended') ac.resume();
+        const bus = (typeof masterGain !== 'undefined' && masterGain) ? masterGain
+          : (typeof faderGain !== 'undefined' && faderGain) ? faderGain
+          : (typeof gain !== 'undefined' && gain) ? gain
+          : null;
+        return { ac, bus };
+      }
+
+      function encodeMonoWav(floatSamples, srcRate, targetRate = 22050) {
+        const ratio = srcRate / targetRate;
+        const outLen = Math.max(1, Math.floor(floatSamples.length / ratio));
+        let peak = 0.0001;
+        const down = new Float32Array(outLen);
+        for (let i = 0; i < outLen; i++) {
+          const v = floatSamples[Math.min(floatSamples.length - 1, Math.floor(i * ratio))];
+          down[i] = v;
+          const a = Math.abs(v);
+          if (a > peak) peak = a;
+        }
+        const norm = Math.min(4.0, 0.707 / peak);
+        const buf = new ArrayBuffer(44 + outLen * 2);
+        const view = new DataView(buf);
+        const ws = (o, s) => { for (let i = 0; i < s.length; i++) view.setUint8(o + i, s.charCodeAt(i)); };
+        ws(0, 'RIFF'); view.setUint32(4, 36 + outLen * 2, true);
+        ws(8, 'WAVE'); ws(12, 'fmt ');
+        view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+        view.setUint32(24, targetRate, true); view.setUint32(28, targetRate * 2, true);
+        view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+        ws(36, 'data'); view.setUint32(40, outLen * 2, true);
+        for (let i = 0; i < outLen; i++) {
+          const s = Math.max(-1, Math.min(1, down[i] * norm));
+          view.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+        }
+        return new Uint8Array(buf);
+      }
+
+      function u8ToBase64(u8) {
+        let bin = '';
+        for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+        return btoa(bin);
+      }
+
+      function b64ToAb(b64) {
+        const bin = atob(b64), u8 = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+        return u8.buffer;
+      }
+
+      function syncRecLabels() {
+        if (!tdRecording) {
+          elRecBtn.textContent = tdTracks.length > 0 ? '● Record Another Layer' : '● Record Layer 1';
+        }
+        const hasMy = tdLastMyTrackId && tdTracks.some(t => t.id === tdLastMyTrackId);
+        if (hasMy && !tdRecording) elRedoBtn.classList.remove('hidden');
+        else elRedoBtn.classList.add('hidden');
+      }
+
+      function renderLayers() {
+        elPlayBtn.textContent = tdPlaying ? `⏹ Stop Layers (${tdTracks.length})` : `▶ Play Layers (${tdTracks.length})`;
+        syncRecLabels();
+        elLayersRow.innerHTML = '';
+        tdTracks.forEach((tr, idx) => {
+          const pill = document.createElement('div');
+          pill.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-slate-900 border border-slate-700 text-[11px]';
+          pill.innerHTML = `
+            <span class="w-2 h-2 rounded-full" style="background:${tr.color}"></span>
+            <span class="font-semibold ${tr.muted ? 'line-through text-slate-500' : 'text-slate-200'}">L${idx + 1} • ${tr.label}</span>
+            <button type="button" class="td-mute text-[10px] px-1 rounded bg-slate-800 text-slate-300 hover:text-white">${tr.muted ? 'Unmute' : 'Mute'}</button>
+            <button type="button" class="td-redo-one text-[10px] px-1 rounded bg-slate-800 text-amber-300 hover:text-amber-200" title="Erase &amp; Re-record this layer">↻</button>
+            <button type="button" class="td-del text-[10px] px-1 rounded bg-slate-800 text-rose-300 hover:text-rose-200" title="Erase layer">✕</button>
+          `;
+          pill.querySelector('.td-mute').addEventListener('click', () => {
+            tr.muted = !tr.muted;
+            if (tdPlaying) { stopLayers(); startLayers(); }
+            renderLayers();
+          });
+          pill.querySelector('.td-redo-one').addEventListener('click', () => {
+            tdTracks.splice(idx, 1);
+            if (tdPlaying) stopLayers();
+            tdReplaceIdx = idx;
+            renderLayers();
+            startRecordingFlow();
+          });
+          pill.querySelector('.td-del').addEventListener('click', () => {
+            tdTracks.splice(idx, 1);
+            if (tdPlaying) { stopLayers(); if (tdTracks.length) startLayers(); }
+            renderLayers();
+          });
+          elLayersRow.appendChild(pill);
+        });
+      }
+
+      function stopLayers() {
+        tdSources.forEach(s => { try { s.stop(); } catch {} });
+        tdSources = [];
+        tdPlaying = false;
+        renderLayers();
+      }
+
+      function startLayers() {
+        if (!tdTracks.length) { elStatus.textContent = 'No layers yet — hit Record Layer 1 or Load Tape'; return; }
+        const { ac } = getHostAudio();
+        stopLayers();
+        const t0 = ac.currentTime + 0.05;
+        tdTracks.forEach(tr => {
+          if (tr.muted || !tr.audioBuffer) return;
+          const src = ac.createBufferSource();
+          src.buffer = tr.audioBuffer;
+          src.loop = true;
+          const g = ac.createGain();
+          g.gain.value = 0.82;
+          src.connect(g);
+          g.connect(ac.destination);
+          src.start(t0);
+          tdSources.push(src);
+        });
+        tdPlaying = true;
+        renderLayers();
+        elStatus.textContent = `Looping ${tdTracks.filter(t => !t.muted).length} layer(s)`;
+      }
+
+      function finishRecording(ac, bus) {
+        tdRecording = false;
+        clearTimeout(tdStopTimer);
+        if (tdRecNode) { try { if (bus) bus.disconnect(tdRecNode); tdRecNode.disconnect(); } catch {} tdRecNode = null; }
+        if (tdRecSink) { try { tdRecSink.disconnect(); } catch {} tdRecSink = null; }
+
+        const total = tdChunks.reduce((acc, c) => acc + c.length, 0);
+        if (total < 1024) { elStatus.textContent = 'Recording too short'; syncRecLabels(); return; }
+        const merged = new Float32Array(total);
+        let off = 0;
+        for (const c of tdChunks) { merged.set(c, off); off += c.length; }
+
+        const wavU8 = encodeMonoWav(merged, ac.sampleRate, 22050);
+        const dataUri = 'data:audio/wav;base64,' + u8ToBase64(wavU8);
+        const newId = 'trk_' + Date.now().toString(36);
+        ac.decodeAudioData(wavU8.buffer.slice(0), decoded => {
+          const entry = {
+            id: newId, label: "Ratchet", originSynth: "ratchet_escapement", color: "#facc15",
+            muted: false, dataUri, audioBuffer: decoded
+          };
+          if (tdReplaceIdx >= 0 && tdReplaceIdx <= tdTracks.length) {
+            tdTracks.splice(tdReplaceIdx, 0, entry);
+          } else {
+            tdTracks.push(entry);
+          }
+          tdReplaceIdx = -1;
+          tdLastMyTrackId = newId;
+          elStatus.textContent = `Saved Layer ${tdTracks.length} (${(wavU8.length / 1024).toFixed(0)} KB WAV)`;
+          renderLayers();
+          startLayers();
+        });
+      }
+
+      function startRecordingFlow() {
+        const { ac, bus } = getHostAudio();
+        if (tdRecording) { finishRecording(ac, bus); return; }
+        if (!bus) { elStatus.textContent = 'Play a note first to wake the synth audio engine, then tap Record'; return; }
+        const curBpm = getBpm();
+        const beatMs = 60000 / curBpm;
+        const loopMs = beatMs * 16;
+
+        let count = 4;
+        elRecBtn.textContent = `Countdown ${count}...`;
+        elStatus.textContent = `Count-in at ${curBpm} BPM — get ready!`;
+        clearInterval(tdCountdownTimer);
+        tdCountdownTimer = setInterval(() => {
+          count--;
+          if (count > 0) {
+            elRecBtn.textContent = `Countdown ${count}...`;
+          } else {
+            clearInterval(tdCountdownTimer);
+            tdRecording = true;
+            tdChunks = [];
+            elRecBtn.textContent = '⏹ Stop Rec (4 Bars)';
+            elRedoBtn.classList.add('hidden');
+            elStatus.textContent = `Recording 4 bars (${(loopMs / 1000).toFixed(1)}s)...`;
+            if (tdTracks.length) startLayers();
+            tdRecNode = ac.createScriptProcessor(2048, 1, 1);
+            tdRecSink = ac.createGain();
+            tdRecSink.gain.value = 0;
+            tdRecNode.onaudioprocess = ev => {
+              if (!tdRecording) return;
+              tdChunks.push(new Float32Array(ev.inputBuffer.getChannelData(0)));
+            };
+            bus.connect(tdRecNode);
+            tdRecNode.connect(tdRecSink);
+            tdRecSink.connect(ac.destination);
+            tdStopTimer = setTimeout(() => finishRecording(ac, bus), loopMs);
+          }
+        }, beatMs);
+      }
+
+      async function saveOrShareTape(shareMode) {
+        if (!tdTracks.length) { elStatus.textContent = 'Record at least 1 layer first!'; return; }
+        const curBpm = getBpm();
+        const bundle = {
+          schemaVersion: '3.0.0',
+          loopSpec: { bpm: curBpm, beatsPerBar: 4, loopBars: 4, sampleRate: 22050 },
+          musicalContext: { bpm: curBpm, beatsPerBar: 4 },
+          lineage: { originSynth: "ratchet_escapement", turnNumber: tdTracks.length },
+          tracks: tdTracks.map((t, i) => ({
+            trackId: t.id, layerIndex: i + 1, label: t.label, originSynth: t.originSynth,
+            color: t.color, muted: t.muted, stemAudio: { format: 'audio/wav', dataUri: t.dataUri }
+          }))
+        };
+        const jsonStr = JSON.stringify(bundle);
+        const fn = `sonic_tape_${tdTracks.length}layers_${curBpm}bpm.tape.json`;
+        const blob = new Blob([jsonStr], { type: 'application/json' });
+        if (shareMode && navigator.share) {
+          try {
+            const file = new File([blob], fn, { type: 'application/json' });
+            if (navigator.canShare && navigator.canShare({ files: [file] })) {
+              await navigator.share({ title: 'Sonic Suite Tape', text: `Add Layer ${tdTracks.length + 1} at ${curBpm} BPM!`, files: [file] });
+              elStatus.textContent = 'Shared tape via Share Sheet!';
+              return;
+            }
+          } catch (err) { if (err && err.name === 'AbortError') return; }
+        }
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = fn;
+        a.click();
+        elStatus.textContent = `Exported ${fn} (${(jsonStr.length / 1024).toFixed(0)} KB)`;
+      }
+
+      elRecBtn.addEventListener('click', startRecordingFlow);
+      elRedoBtn.addEventListener('click', () => {
+        const i = tdTracks.findIndex(t => t.id === tdLastMyTrackId);
+        if (i !== -1) {
+          tdTracks.splice(i, 1);
+          tdReplaceIdx = i;
+        }
+        if (tdPlaying) stopLayers();
+        renderLayers();
+        startRecordingFlow();
+      });
+      elPlayBtn.addEventListener('click', () => tdPlaying ? stopLayers() : startLayers());
+      document.getElementById('tdSaveBtn').addEventListener('click', () => saveOrShareTape(false));
+      document.getElementById('tdShareBtn').addEventListener('click', () => saveOrShareTape(true));
+
+      document.getElementById('tdLoadInput').addEventListener('change', e => {
+        const f = e.target.files[0]; if (!f) return;
+        const r = new FileReader();
+        r.onload = async ev => {
+          try {
+            const data = JSON.parse(ev.target.result);
+            if (!Array.isArray(data.tracks) || !data.tracks.length) { elStatus.textContent = 'No audio tracks[] in file'; return; }
+            const { ac } = getHostAudio();
+            stopLayers();
+            tdTracks.length = 0;
+            tdLastMyTrackId = null;
+            for (const tr of data.tracks) {
+              const uri = tr.stemAudio && tr.stemAudio.dataUri;
+              if (!uri || !uri.includes('base64,')) continue;
+              const decoded = await ac.decodeAudioData(b64ToAb(uri.split('base64,')[1]));
+              tdTracks.push({
+                id: tr.trackId || ('trk_' + Math.random().toString(36).slice(2, 7)),
+                label: tr.label || tr.originSynth || 'Layer',
+                originSynth: tr.originSynth || 'synth',
+                color: tr.color || '#38bdf8',
+                muted: !!tr.muted,
+                dataUri: uri,
+                audioBuffer: decoded
+              });
+            }
+            renderLayers();
+            elStatus.textContent = `Loaded ${tdTracks.length} layer(s) — tap Record Another Layer!`;
+          } catch { elStatus.textContent = 'Could not load tape file'; }
+        };
+        r.readAsText(f);
+        e.target.value = '';
+      });
+    })();
+/* TRACKDECK_V3_JS_END */
+</script>
+</body>
+</html>

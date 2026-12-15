@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Glass Armonica — Spinning Crystal Spindle — Sonic Suite #18</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style id="sonic-suite-theme-tokens">
+    :root {
+      --synth-bg: #0c1218;
+      --synth-panel: #161f29;
+      --synth-border: #2a3a4a;
+      --synth-accent: #67e8f9;
+      --synth-accent-2: #fbbf24;
+      --synth-text: #f0f9ff;
+      --synth-muted: #94a3b8;
+      --synth-radius: 14px;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: radial-gradient(circle at 50% 0%, #172534 0%, #090d12 100%);
+      color: var(--synth-text);
+      font-family: Inter, system-ui, -apple-system, sans-serif;
+      overscroll-behavior: none;
+    }
+    #spindleCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <header class="px-4 py-2.5 flex items-center justify-between border-b border-cyan-500/20 bg-black/40 backdrop-blur-sm">
+    <div class="flex items-center gap-2.5">
+      <span class="w-2.5 h-2.5 rounded-full bg-cyan-300 shadow-[0_0_12px_#67e8f9]"></span>
+      <div>
+        <h1 class="text-sm sm:text-base font-bold tracking-wide text-cyan-50">GLASS ARMONICA</h1>
+        <p class="text-[11px] text-slate-400">Dip in the water trough, rub spinning crystal rims, or brake the brass flywheel</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-2">
+      <button id="scaleBtn" type="button" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-cyan-500/15 text-cyan-200 border border-cyan-400/30 hover:bg-cyan-500/25 transition">
+        Scale: C Major
+      </button>
+      <button id="mistBtn" type="button" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-amber-500/20 text-amber-200 border border-amber-400/30 hover:bg-amber-500/30 transition">
+        Auto-Mist: OFF
+      </button>
+    </div>
+  </header>
+
+  <main class="flex-1 flex flex-col items-center justify-center p-2 sm:p-4">
+    <div class="w-full max-w-4xl rounded-2xl overflow-hidden shadow-[0_24px_70px_rgba(0,0,0,0.75)] border border-cyan-900/60 bg-slate-950" style="aspect-ratio: 16 / 10; min-height: 430px; max-height: 76vh;">
+      <canvas id="spindleCanvas"></canvas>
+    </div>
+  </main>
+
+  <script>
+    let audioCtx = null;
+    let masterGain = null;
+    let bpm = 96;
+
+    const SCALES = [
+      { name: 'C Major',    notes: [523.25, 587.33, 659.25, 698.46, 783.99, 880.00, 987.77, 1046.50, 1174.66, 1318.51, 1396.91, 1567.98], labels: ['C5','D5','E5','F5','G5','A5','B5','C6','D6','E6','F6','G6'], gold: [0,0,0,0,0,0,0,0,0,0,0,0] },
+      { name: 'D Minor',    notes: [587.33, 659.25, 698.46, 783.99, 880.00, 932.33, 1046.50, 1174.66, 1318.51, 1396.91, 1567.98, 1760.00], labels: ['D5','E5','F5','G5','A5','Bb5','C6','D6','E6','F6','G6','A6'], gold: [0,0,0,0,0,1,0,0,0,0,0,0] },
+      { name: 'Chromatic',  notes: [523.25, 554.37, 587.33, 622.25, 659.25, 698.46, 739.99, 783.99, 830.61, 880.00, 932.33, 987.77], labels: ['C5','C#','D5','Eb','E5','F5','F#','G5','Ab','A5','Bb','B5'], gold: [0,1,0,1,0,0,1,0,1,0,1,0] }
+    ];
+
+    const state = {
+      scaleIdx: 0,
+      moisture: 0.85,      // 0..1 finger wetness
+      autoMist: false,
+      spindleAngle: 0,
+      spindleRpm: 1.0,     // 0.15..2.2
+      targetRpm: 1.0,
+      braking: false
+    };
+
+    const voices = []; // 12 persistent crystal glass resonators
+    const bowlGlow = new Float32Array(12);
+    const ripples = [];  // water & acoustic rings
+
+    function initAudio() {
+      if (audioCtx) {
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        return;
+      }
+      const AC = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AC();
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = 0.72;
+
+      // Ethereal hall shimmer delay
+      const d1 = audioCtx.createDelay(1.0); d1.delayTime.value = 0.27;
+      const d2 = audioCtx.createDelay(1.0); d2.delayTime.value = 0.41;
+      const fb = audioCtx.createGain(); fb.gain.value = 0.42;
+      const wet = audioCtx.createGain(); wet.gain.value = 0.45;
+      const lp = audioCtx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 4200;
+
+      const reverbIn = audioCtx.createGain();
+      reverbIn.connect(d1);
+      d1.connect(d2);
+      d2.connect(lp);
+      lp.connect(fb);
+      fb.connect(d1);
+      lp.connect(wet);
+      wet.connect(masterGain);
+      masterGain.connect(audioCtx.destination);
+
+      const sc = SCALES[state.scaleIdx];
+      for (let i = 0; i < 12; i++) {
+        const osc1 = audioCtx.createOscillator();
+        const osc2 = audioCtx.createOscillator(); // 2.756 glass overtone
+        const squeak = audioCtx.createOscillator(); // dry-finger friction partial
+        osc1.type = 'sine';
+        osc2.type = 'sine';
+        squeak.type = 'triangle';
+        osc1.frequency.value = sc.notes[i];
+        osc2.frequency.value = sc.notes[i] * 2.756;
+        squeak.frequency.value = sc.notes[i] * 4.02;
+
+        const g1 = audioCtx.createGain(); g1.gain.value = 0.0001;
+        const g2 = audioCtx.createGain(); g2.gain.value = 0.0001;
+        const gs = audioCtx.createGain(); gs.gain.value = 0.0001;
+
+        osc1.connect(g1); osc2.connect(g2); squeak.connect(gs);
+        g1.connect(masterGain); g1.connect(reverbIn);
+        g2.connect(masterGain); g2.connect(reverbIn);
+        gs.connect(masterGain);
+
+        osc1.start(); osc2.start(); squeak.start();
+        voices.push({ osc1, osc2, squeak, g1, g2, gs, active: false });
+      }
+    }
+
+    function playWaterDip() {
+      initAudio();
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(380, now);
+      osc.frequency.exponentialRampToValueAtTime(920, now + 0.09);
+      g.gain.setValueAtTime(0.14, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+      osc.connect(g); g.connect(masterGain);
+      osc.start(now); osc.stop(now + 0.13);
+    }
+
+    function retuneBowls() {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const sc = SCALES[state.scaleIdx];
+      const pitchBend = 0.94 + 0.06 * Math.min(1.4, state.spindleRpm);
+      voices.forEach((v, i) => {
+        v.osc1.frequency.setTargetAtTime(sc.notes[i] * pitchBend, now, 0.04);
+        v.osc2.frequency.setTargetAtTime(sc.notes[i] * 2.756 * pitchBend, now, 0.04);
+        v.squeak.frequency.setTargetAtTime(sc.notes[i] * 4.02 * pitchBend, now, 0.04);
+      });
+    }
+
+    // ===== Canvas & Layout =====
+    const canvas = document.getElementById('spindleCanvas');
+    const ctx = canvas.getContext('2d');
+    let W = 800, H = 500;
+
+    function resize() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = rect.width; H = rect.height;
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resize);
+
+    function getLayout() {
+      const cabX = W * 0.04, cabW = W * 0.78, cabY = H * 0.12, cabH = H * 0.56;
+      const spindleY = cabY + cabH * 0.52;
+      const bowlSpanX = cabW - 56;
+      const bowls = [];
+      for (let i = 0; i < 12; i++) {
+        const t = i / 11;
+        const x = cabX + 34 + t * bowlSpanX;
+        const r = Math.min(cabH * 0.44, 92) * (1.0 - t * 0.42);
+        const w = Math.max(16, bowlSpanX / 12.2);
+        bowls.push({ idx: i, x, y: spindleY, r, w });
+      }
+      const wheel = { x: W * 0.90, y: spindleY, r: Math.min(W * 0.08, H * 0.18, 66) };
+      const trough = { x: cabX + 12, y: H * 0.73, w: W * 0.92 - 24, h: H * 0.21 };
+      return { cabX, cabW, cabY, cabH, spindleY, bowls, wheel, trough };
+    }
+
+    const activePointers = new Map(); // pointerId -> { type: 'bowl'|'wheel'|'water', bowlIdx, lastAngle }
+
+    function updateVoicesFromPointers() {
+      const touched = new Set();
+      activePointers.forEach(p => {
+        if (p.type === 'bowl' && p.bowlIdx >= 0) touched.add(p.bowlIdx);
+      });
+
+      if (touched.size > 0 && !state.autoMist) {
+        state.moisture = Math.max(0.05, state.moisture - 0.0018 * touched.size);
+      } else if (state.autoMist) {
+        state.moisture = Math.min(1, state.moisture + 0.01);
+      }
+
+      if (audioCtx) {
+        const now = audioCtx.currentTime;
+        const spinFactor = Math.min(1.2, Math.max(0.15, state.spindleRpm));
+        voices.forEach((v, i) => {
+          const isOn = touched.has(i);
+          if (isOn) {
+            bowlGlow[i] = Math.min(1, bowlGlow[i] + 0.12);
+            const wetTone = 0.18 * (0.35 + 0.65 * state.moisture) * spinFactor;
+            const drySqueak = state.moisture < 0.28 ? (0.28 - state.moisture) * 0.22 : 0.0001;
+            v.g1.gain.setTargetAtTime(wetTone, now, 0.09);
+            v.g2.gain.setTargetAtTime(wetTone * 0.22, now, 0.11);
+            v.gs.gain.setTargetAtTime(drySqueak, now, 0.05);
+          } else {
+            bowlGlow[i] *= 0.94;
+            v.g1.gain.setTargetAtTime(0.0001, now, 0.35);
+            v.g2.gain.setTargetAtTime(0.0001, now, 0.28);
+            v.gs.gain.setTargetAtTime(0.0001, now, 0.04);
+          }
+        });
+      }
+    }
+
+    function render() {
+      // Smooth flywheel inertia
+      if (!state.braking) {
+        state.spindleRpm += (state.targetRpm - state.spindleRpm) * 0.04;
+      }
+      state.spindleAngle += 0.055 * state.spindleRpm;
+      updateVoicesFromPointers();
+      retuneBowls();
+
+      const L = getLayout();
+      const sc = SCALES[state.scaleIdx];
+      ctx.clearRect(0, 0, W, H);
+
+      // Mahogany cabinet frame
+      const wood = ctx.createLinearGradient(L.cabX, L.cabY, L.cabX, L.cabY + L.cabH);
+      wood.addColorStop(0, '#4a2515');
+      wood.addColorStop(0.5, '#2b140b');
+      wood.addColorStop(1, '#1c0c06');
+      ctx.fillStyle = wood;
+      ctx.strokeStyle = '#7c472b';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(L.cabX, L.cabY, L.cabW, L.cabH, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      // Horizontal steel spindle axle
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(L.cabX + 8, L.spindleY - 5, L.wheel.x - L.cabX, 10);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(L.cabX + 8, L.spindleY - 3, L.wheel.x - L.cabX, 3);
+
+      // Nested spinning crystal glass bowls
+      L.bowls.forEach((b, i) => {
+        const glow = bowlGlow[i];
+        const isGold = sc.gold[i] === 1;
+        const rimX = b.x;
+        const spinShift = Math.sin(state.spindleAngle + i * 0.6) * b.r * 0.32;
+
+        ctx.save();
+        // Bowl outer silhouette (translucent blown glass)
+        const glassGrad = ctx.createLinearGradient(rimX - b.w * 0.5, b.y - b.r, rimX + b.w * 0.5, b.y + b.r);
+        glassGrad.addColorStop(0, glow > 0.08 ? `rgba(103, 232, 249, ${0.28 + glow * 0.45})` : 'rgba(186, 230, 253, 0.16)');
+        glassGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.06)');
+        glassGrad.addColorStop(1, 'rgba(56, 189, 248, 0.18)');
+
+        ctx.beginPath();
+        ctx.ellipse(rimX, b.y, b.w * 0.58, b.r, 0, 0, Math.PI * 2);
+        ctx.fillStyle = glassGrad;
+        ctx.fill();
+
+        // Rim highlight (gold for accidentals, crystal cyan for naturals)
+        ctx.strokeStyle = glow > 0.1
+          ? '#67e8f9'
+          : (isGold ? 'rgba(251, 191, 36, 0.78)' : 'rgba(224, 242, 254, 0.55)');
+        ctx.lineWidth = glow > 0.1 ? 3 : 1.8;
+        ctx.stroke();
+
+        // Spinning specular glass glint moving vertically along rim
+        ctx.beginPath();
+        ctx.ellipse(rimX - b.w * 0.15, b.y + spinShift, 3.2, Math.max(7, b.r * 0.18), 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255,255,255,0.45)';
+        ctx.fill();
+
+        // Acoustic shimmer aura when singing
+        if (glow > 0.06) {
+          ctx.beginPath();
+          ctx.ellipse(rimX, b.y, b.w * 0.7 + glow * 8, b.r + glow * 10, 0, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(103, 232, 249, ${glow * 0.5})`;
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+
+        // Note label above bowl
+        ctx.font = '700 10px ui-monospace, monospace';
+        ctx.fillStyle = glow > 0.1 ? '#67e8f9' : (isGold ? '#fbbf24' : '#cbd5e1');
+        ctx.textAlign = 'center';
+        ctx.fillText(sc.labels[i], rimX, b.y - b.r - 8);
+        ctx.restore();
+      });
+
+      // Brass Flywheel on Right
+      ctx.save();
+      ctx.translate(L.wheel.x, L.wheel.y);
+      ctx.rotate(state.spindleAngle);
+      ctx.beginPath();
+      ctx.arc(0, 0, L.wheel.r, 0, Math.PI * 2);
+      ctx.strokeStyle = '#d97706';
+      ctx.lineWidth = 9;
+      ctx.stroke();
+      ctx.strokeStyle = '#fde68a';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // 5 brass spokes
+      for (let s = 0; s < 5; s++) {
+        const a = (s * Math.PI * 2) / 5;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(a) * (L.wheel.r - 4), Math.sin(a) * (L.wheel.r - 4));
+        ctx.strokeStyle = '#b45309';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+      }
+      // Handle knob on flywheel rim
+      ctx.beginPath();
+      ctx.arc(L.wheel.r * 0.72, 0, 8, 0, Math.PI * 2);
+      ctx.fillStyle = '#fef3c7';
+      ctx.fill();
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.font = '700 10px ui-monospace, monospace';
+      ctx.fillStyle = '#fde68a';
+      ctx.textAlign = 'center';
+      ctx.fillText('FLYWHEEL', L.wheel.x, L.wheel.y + L.wheel.r + 18);
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillText(Math.round(state.spindleRpm * 60) + ' RPM', L.wheel.x, L.wheel.y + L.wheel.r + 31);
+
+      // Slate-Blue Water Trough at Bottom
+      ctx.save();
+      const waterGrad = ctx.createLinearGradient(L.trough.x, L.trough.y, L.trough.x, L.trough.y + L.trough.h);
+      waterGrad.addColorStop(0, '#0c4a6e');
+      waterGrad.addColorStop(0.5, '#082f49');
+      waterGrad.addColorStop(1, '#041a2b');
+      ctx.fillStyle = waterGrad;
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(L.trough.x, L.trough.y, L.trough.w, L.trough.h, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      // Animated water ripples
+      for (let i = ripples.length - 1; i >= 0; i--) {
+        const rp = ripples[i];
+        rp.r += 1.8;
+        rp.alpha *= 0.94;
+        if (rp.alpha < 0.02) { ripples.splice(i, 1); continue; }
+        ctx.beginPath();
+        ctx.ellipse(rp.x, rp.y, rp.r * 1.6, rp.r * 0.55, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(125, 211, 252, ${rp.alpha})`;
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+      }
+
+      // Moisture Meter inside trough
+      const barW = Math.min(220, L.trough.w * 0.36);
+      const barX = L.trough.x + 16, barY = L.trough.y + L.trough.h / 2 - 6;
+      ctx.fillStyle = 'rgba(0,0,0,0.45)';
+      ctx.beginPath();
+      ctx.roundRect(barX, barY, barW, 12, 6);
+      ctx.fill();
+      ctx.fillStyle = state.moisture < 0.28 ? '#f59e0b' : '#38bdf8';
+      ctx.beginPath();
+      ctx.roundRect(barX, barY, barW * state.moisture, 12, 6);
+      ctx.fill();
+
+      ctx.font = '700 11px Inter, sans-serif';
+      ctx.fillStyle = '#e0f2fe';
+      ctx.textAlign = 'left';
+      ctx.fillText(`FINGER MOISTURE: ${Math.round(state.moisture * 100)}%`, barX, barY - 7);
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#7dd3fc';
+      ctx.fillText('TAP WATER TROUGH TO WET FINGERS', L.trough.x + L.trough.w - 16, L.trough.y + L.trough.h / 2 + 4);
+      ctx.restore();
+
+      requestAnimationFrame(render);
+    }
+
+    function hitBowl(p, L) {
+      for (let i = 0; i < L.bowls.length; i++) {
+        const b = L.bowls[i];
+        if (Math.abs(p.x - b.x) <= b.w * 0.55 && Math.abs(p.y - b.y) <= b.r + 12) return i;
+      }
+      return -1;
+    }
+
+    function getPos(e) {
+      const rect = canvas.getBoundingClientRect();
+      return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    }
+
+    canvas.addEventListener('pointerdown', e => {
+      initAudio();
+      canvas.setPointerCapture(e.pointerId);
+      const p = getPos(e);
+      const L = getLayout();
+
+      // Water trough dip
+      if (p.x >= L.trough.x && p.x <= L.trough.x + L.trough.w && p.y >= L.trough.y && p.y <= L.trough.y + L.trough.h) {
+        state.moisture = 1.0;
+        ripples.push({ x: p.x, y: p.y, r: 6, alpha: 0.9 });
+        playWaterDip();
+        activePointers.set(e.pointerId, { type: 'water', bowlIdx: -1 });
+        return;
+      }
+
+      // Flywheel grab/brake
+      if (Math.hypot(p.x - L.wheel.x, p.y - L.wheel.y) <= L.wheel.r + 16) {
+        state.braking = true;
+        const ang = Math.atan2(p.y - L.wheel.y, p.x - L.wheel.x);
+        activePointers.set(e.pointerId, { type: 'wheel', bowlIdx: -1, lastAngle: ang });
+        return;
+      }
+
+      // Crystal bowl rub
+      const bi = hitBowl(p, L);
+      activePointers.set(e.pointerId, { type: 'bowl', bowlIdx: bi });
+    });
+
+    canvas.addEventListener('pointermove', e => {
+      const rec = activePointers.get(e.pointerId);
+      if (!rec) return;
+      const p = getPos(e);
+      const L = getLayout();
+
+      if (rec.type === 'water') {
+        if (p.y >= L.trough.y) {
+          state.moisture = 1.0;
+          if (Math.random() < 0.25) ripples.push({ x: p.x, y: p.y, r: 5, alpha: 0.75 });
+        }
+        return;
+      }
+      if (rec.type === 'wheel') {
+        const ang = Math.atan2(p.y - L.wheel.y, p.x - L.wheel.x);
+        let da = ang - rec.lastAngle;
+        if (da > Math.PI) da -= Math.PI * 2;
+        if (da < -Math.PI) da += Math.PI * 2;
+        rec.lastAngle = ang;
+        state.spindleRpm = Math.max(0.15, Math.min(2.2, Math.abs(da) * 9 + 0.2));
+        state.targetRpm = Math.max(0.4, Math.min(1.8, state.spindleRpm));
+        return;
+      }
+      if (rec.type === 'bowl') {
+        rec.bowlIdx = hitBowl(p, L);
+      }
+    });
+
+    function clearPointer(e) {
+      const rec = activePointers.get(e.pointerId);
+      if (rec && rec.type === 'wheel') state.braking = false;
+      activePointers.delete(e.pointerId);
+    }
+    canvas.addEventListener('pointerup', clearPointer);
+    canvas.addEventListener('pointercancel', clearPointer);
+
+    document.getElementById('scaleBtn').addEventListener('click', () => {
+      initAudio();
+      state.scaleIdx = (state.scaleIdx + 1) % SCALES.length;
+      document.getElementById('scaleBtn').textContent = 'Scale: ' + SCALES[state.scaleIdx].name;
+      retuneBowls();
+    });
+    document.getElementById('mistBtn').addEventListener('click', () => {
+      state.autoMist = !state.autoMist;
+      document.getElementById('mistBtn').textContent = 'Auto-Mist: ' + (state.autoMist ? 'ON' : 'OFF');
+    });
+
+    window.addEventListener('load', () => {
+      resize();
+      render();
+    });
+  </script>
+
+<!-- TRACKDECK_V3_START -->
+  <section id="trackDeckBar" class="border-t border-slate-800 bg-[#0b101b] px-3 py-2 text-xs">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span class="font-extrabold text-amber-300 uppercase tracking-wider text-[10px] mr-1">📼 TrackDeck</span>
+        <button id="tdRecBtn" type="button" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold transition">● Record Layer 1</button>
+        <button id="tdRedoBtn" type="button" class="hidden px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold transition">↻ Redo My Layer</button>
+        <button id="tdPlayBtn" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition">▶ Play Layers (0)</button>
+        <button id="tdSaveBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold transition">⬇ Save Tape</button>
+        <button id="tdShareBtn" type="button" class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-semibold transition">📤 Share Tape</button>
+        <label class="cursor-pointer px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 font-semibold transition">
+          📂 Load Tape
+          <input id="tdLoadInput" type="file" accept=".json,.tape.json,.synth.json" class="hidden" />
+        </label>
+      </div>
+      <span id="tdStatus" class="font-mono text-[11px] text-slate-400">Ready — record Layer 1 or load a friend's tape</span>
+    </div>
+    <div id="tdLayersRow" class="max-w-7xl mx-auto flex flex-wrap items-center gap-1.5 mt-1.5"></div>
+  </section>
+<!-- TRACKDECK_V3_END -->
+<script>
+/* TRACKDECK_V3_JS_START */
+    (function initTrackDeckV31() {
+      const tdTracks = [];
+      let tdPlaying = false, tdRecording = false, tdSources = [];
+      let tdRecNode = null, tdRecSink = null, tdChunks = [], tdCountdownTimer = null, tdStopTimer = null;
+      let tdLastMyTrackId = null, tdReplaceIdx = -1;
+
+      const elStatus = document.getElementById('tdStatus');
+      const elPlayBtn = document.getElementById('tdPlayBtn');
+      const elRecBtn = document.getElementById('tdRecBtn');
+      const elRedoBtn = document.getElementById('tdRedoBtn');
+      const elLayersRow = document.getElementById('tdLayersRow');
+
+      function getBpm() {
+        const el = Array.from(document.querySelectorAll('input')).find(i => i.id === 'bpmSlider' || i.id === 'bpmInput');
+        const v = el ? Number(el.value) : (typeof bpm !== 'undefined' ? Number(bpm) : 112);
+        return Math.max(50, Math.min(200, v || 112));
+      }
+
+      function getHostAudio() {
+        if (typeof initAudio === 'function') { try { initAudio(); } catch {} }
+        const ac = (typeof audioCtx !== 'undefined' && audioCtx) ? audioCtx : (window.__tdAc || (window.__tdAc = new (window.AudioContext || window.webkitAudioContext)()));
+        if (ac.state === 'suspended') ac.resume();
+        const bus = (typeof masterGain !== 'undefined' && masterGain) ? masterGain
+          : (typeof faderGain !== 'undefined' && faderGain) ? faderGain
+          : (typeof gain !== 'undefined' && gain) ? gain
+          : null;
+        return { ac, bus };
+      }
+
+      function encodeMonoWav(floatSamples, srcRate, targetRate = 22050) {
+        const ratio = srcRate / targetRate;
+        const outLen = Math.max(1, Math.floor(floatSamples.length / ratio));
+        let peak = 0.0001;
+        const down = new Float32Array(outLen);
+        for (let i = 0; i < outLen; i++) {
+          const v = floatSamples[Math.min(floatSamples.length - 1, Math.floor(i * ratio))];
+          down[i] = v;
+          const a = Math.abs(v);
+          if (a > peak) peak = a;
+        }
+        const norm = Math.min(4.0, 0.707 / peak);
+        const buf = new ArrayBuffer(44 + outLen * 2);
+        const view = new DataView(buf);
+        const ws = (o, s) => { for (let i = 0; i < s.length; i++) view.setUint8(o + i, s.charCodeAt(i)); };
+        ws(0, 'RIFF'); view.setUint32(4, 36 + outLen * 2, true);
+        ws(8, 'WAVE'); ws(12, 'fmt ');
+        view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+        view.setUint32(24, targetRate, true); view.setUint32(28, targetRate * 2, true);
+        view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+        ws(36, 'data'); view.setUint32(40, outLen * 2, true);
+        for (let i = 0; i < outLen; i++) {
+          const s = Math.max(-1, Math.min(1, down[i] * norm));
+          view.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+        }
+        return new Uint8Array(buf);
+      }
+
+      function u8ToBase64(u8) {
+        let bin = '';
+        for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+        return btoa(bin);
+      }
+
+      function b64ToAb(b64) {
+        const bin = atob(b64), u8 = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+        return u8.buffer;
+      }
+
+      function syncRecLabels() {
+        if (!tdRecording) {
+          elRecBtn.textContent = tdTracks.length > 0 ? '● Record Another Layer' : '● Record Layer 1';
+        }
+        const hasMy = tdLastMyTrackId && tdTracks.some(t => t.id === tdLastMyTrackId);
+        if (hasMy && !tdRecording) elRedoBtn.classList.remove('hidden');
+        else elRedoBtn.classList.add('hidden');
+      }
+
+      function renderLayers() {
+        elPlayBtn.textContent = tdPlaying ? `⏹ Stop Layers (${tdTracks.length})` : `▶ Play Layers (${tdTracks.length})`;
+        syncRecLabels();
+        elLayersRow.innerHTML = '';
+        tdTracks.forEach((tr, idx) => {
+          const pill = document.createElement('div');
+          pill.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-slate-900 border border-slate-700 text-[11px]';
+          pill.innerHTML = `
+            <span class="w-2 h-2 rounded-full" style="background:${tr.color}"></span>
+            <span class="font-semibold ${tr.muted ? 'line-through text-slate-500' : 'text-slate-200'}">L${idx + 1} • ${tr.label}</span>
+            <button type="button" class="td-mute text-[10px] px-1 rounded bg-slate-800 text-slate-300 hover:text-white">${tr.muted ? 'Unmute' : 'Mute'}</button>
+            <button type="button" class="td-redo-one text-[10px] px-1 rounded bg-slate-800 text-amber-300 hover:text-amber-200" title="Erase &amp; Re-record this layer">↻</button>
+            <button type="button" class="td-del text-[10px] px-1 rounded bg-slate-800 text-rose-300 hover:text-rose-200" title="Erase layer">✕</button>
+          `;
+          pill.querySelector('.td-mute').addEventListener('click', () => {
+            tr.muted = !tr.muted;
+            if (tdPlaying) { stopLayers(); startLayers(); }
+            renderLayers();
+          });
+          pill.querySelector('.td-redo-one').addEventListener('click', () => {
+            tdTracks.splice(idx, 1);
+            if (tdPlaying) stopLayers();
+            tdReplaceIdx = idx;
+            renderLayers();
+            startRecordingFlow();
+          });
+          pill.querySelector('.td-del').addEventListener('click', () => {
+            tdTracks.splice(idx, 1);
+            if (tdPlaying) { stopLayers(); if (tdTracks.length) startLayers(); }
+            renderLayers();
+          });
+          elLayersRow.appendChild(pill);
+        });
+      }
+
+      function stopLayers() {
+        tdSources.forEach(s => { try { s.stop(); } catch {} });
+        tdSources = [];
+        tdPlaying = false;
+        renderLayers();
+      }
+
+      function startLayers() {
+        if (!tdTracks.length) { elStatus.textContent = 'No layers yet — hit Record Layer 1 or Load Tape'; return; }
+        const { ac } = getHostAudio();
+        stopLayers();
+        const t0 = ac.currentTime + 0.05;
+        tdTracks.forEach(tr => {
+          if (tr.muted || !tr.audioBuffer) return;
+          const src = ac.createBufferSource();
+          src.buffer = tr.audioBuffer;
+          src.loop = true;
+          const g = ac.createGain();
+          g.gain.value = 0.82;
+          src.connect(g);
+          g.connect(ac.destination);
+          src.start(t0);
+          tdSources.push(src);
+        });
+        tdPlaying = true;
+        renderLayers();
+        elStatus.textContent = `Looping ${tdTracks.filter(t => !t.muted).length} layer(s)`;
+      }
+
+      function finishRecording(ac, bus) {
+        tdRecording = false;
+        clearTimeout(tdStopTimer);
+        if (tdRecNode) { try { if (bus) bus.disconnect(tdRecNode); tdRecNode.disconnect(); } catch {} tdRecNode = null; }
+        if (tdRecSink) { try { tdRecSink.disconnect(); } catch {} tdRecSink = null; }
+
+        const total = tdChunks.reduce((acc, c) => acc + c.length, 0);
+        if (total < 1024) { elStatus.textContent = 'Recording too short'; syncRecLabels(); return; }
+        const merged = new Float32Array(total);
+        let off = 0;
+        for (const c of tdChunks) { merged.set(c, off); off += c.length; }
+
+        const wavU8 = encodeMonoWav(merged, ac.sampleRate, 22050);
+        const dataUri = 'data:audio/wav;base64,' + u8ToBase64(wavU8);
+        const newId = 'trk_' + Date.now().toString(36);
+        ac.decodeAudioData(wavU8.buffer.slice(0), decoded => {
+          const entry = {
+            id: newId, label: "Glass Armonica", originSynth: "glass_armonica", color: "#67e8f9",
+            muted: false, dataUri, audioBuffer: decoded
+          };
+          if (tdReplaceIdx >= 0 && tdReplaceIdx <= tdTracks.length) {
+            tdTracks.splice(tdReplaceIdx, 0, entry);
+          } else {
+            tdTracks.push(entry);
+          }
+          tdReplaceIdx = -1;
+          tdLastMyTrackId = newId;
+          elStatus.textContent = `Saved Layer ${tdTracks.length} (${(wavU8.length / 1024).toFixed(0)} KB WAV)`;
+          renderLayers();
+          startLayers();
+        });
+      }
+
+      function startRecordingFlow() {
+        const { ac, bus } = getHostAudio();
+        if (tdRecording) { finishRecording(ac, bus); return; }
+        if (!bus) { elStatus.textContent = 'Play a note first to wake the synth audio engine, then tap Record'; return; }
+        const curBpm = getBpm();
+        const beatMs = 60000 / curBpm;
+        const loopMs = beatMs * 16;
+
+        let count = 4;
+        elRecBtn.textContent = `Countdown ${count}...`;
+        elStatus.textContent = `Count-in at ${curBpm} BPM — get ready!`;
+        clearInterval(tdCountdownTimer);
+        tdCountdownTimer = setInterval(() => {
+          count--;
+          if (count > 0) {
+            elRecBtn.textContent = `Countdown ${count}...`;
+          } else {
+            clearInterval(tdCountdownTimer);
+            tdRecording = true;
+            tdChunks = [];
+            elRecBtn.textContent = '⏹ Stop Rec (4 Bars)';
+            elRedoBtn.classList.add('hidden');
+            elStatus.textContent = `Recording 4 bars (${(loopMs / 1000).toFixed(1)}s)...`;
+            if (tdTracks.length) startLayers();
+            tdRecNode = ac.createScriptProcessor(2048, 1, 1);
+            tdRecSink = ac.createGain();
+            tdRecSink.gain.value = 0;
+            tdRecNode.onaudioprocess = ev => {
+              if (!tdRecording) return;
+              tdChunks.push(new Float32Array(ev.inputBuffer.getChannelData(0)));
+            };
+            bus.connect(tdRecNode);
+            tdRecNode.connect(tdRecSink);
+            tdRecSink.connect(ac.destination);
+            tdStopTimer = setTimeout(() => finishRecording(ac, bus), loopMs);
+          }
+        }, beatMs);
+      }
+
+      async function saveOrShareTape(shareMode) {
+        if (!tdTracks.length) { elStatus.textContent = 'Record at least 1 layer first!'; return; }
+        const curBpm = getBpm();
+        const bundle = {
+          schemaVersion: '3.0.0',
+          loopSpec: { bpm: curBpm, beatsPerBar: 4, loopBars: 4, sampleRate: 22050 },
+          musicalContext: { bpm: curBpm, beatsPerBar: 4 },
+          lineage: { originSynth: "glass_armonica", turnNumber: tdTracks.length },
+          tracks: tdTracks.map((t, i) => ({
+            trackId: t.id, layerIndex: i + 1, label: t.label, originSynth: t.originSynth,
+            color: t.color, muted: t.muted, stemAudio: { format: 'audio/wav', dataUri: t.dataUri }
+          }))
+        };
+        const jsonStr = JSON.stringify(bundle);
+        const fn = `sonic_tape_${tdTracks.length}layers_${curBpm}bpm.tape.json`;
+        const blob = new Blob([jsonStr], { type: 'application/json' });
+        if (shareMode && navigator.share) {
+          try {
+            const file = new File([blob], fn, { type: 'application/json' });
+            if (navigator.canShare && navigator.canShare({ files: [file] })) {
+              await navigator.share({ title: 'Sonic Suite Tape', text: `Add Layer ${tdTracks.length + 1} at ${curBpm} BPM!`, files: [file] });
+              elStatus.textContent = 'Shared tape via Share Sheet!';
+              return;
+            }
+          } catch (err) { if (err && err.name === 'AbortError') return; }
+        }
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = fn;
+        a.click();
+        elStatus.textContent = `Exported ${fn} (${(jsonStr.length / 1024).toFixed(0)} KB)`;
+      }
+
+      elRecBtn.addEventListener('click', startRecordingFlow);
+      elRedoBtn.addEventListener('click', () => {
+        const i = tdTracks.findIndex(t => t.id === tdLastMyTrackId);
+        if (i !== -1) {
+          tdTracks.splice(i, 1);
+          tdReplaceIdx = i;
+        }
+        if (tdPlaying) stopLayers();
+        renderLayers();
+        startRecordingFlow();
+      });
+      elPlayBtn.addEventListener('click', () => tdPlaying ? stopLayers() : startLayers());
+      document.getElementById('tdSaveBtn').addEventListener('click', () => saveOrShareTape(false));
+      document.getElementById('tdShareBtn').addEventListener('click', () => saveOrShareTape(true));
+
+      document.getElementById('tdLoadInput').addEventListener('change', e => {
+        const f = e.target.files[0]; if (!f) return;
+        const r = new FileReader();
+        r.onload = async ev => {
+          try {
+            const data = JSON.parse(ev.target.result);
+            if (!Array.isArray(data.tracks) || !data.tracks.length) { elStatus.textContent = 'No audio tracks[] in file'; return; }
+            const { ac } = getHostAudio();
+            stopLayers();
+            tdTracks.length = 0;
+            tdLastMyTrackId = null;
+            for (const tr of data.tracks) {
+              const uri = tr.stemAudio && tr.stemAudio.dataUri;
+              if (!uri || !uri.includes('base64,')) continue;
+              const decoded = await ac.decodeAudioData(b64ToAb(uri.split('base64,')[1]));
+              tdTracks.push({
+                id: tr.trackId || ('trk_' + Math.random().toString(36).slice(2, 7)),
+                label: tr.label || tr.originSynth || 'Layer',
+                originSynth: tr.originSynth || 'synth',
+                color: tr.color || '#38bdf8',
+                muted: !!tr.muted,
+                dataUri: uri,
+                audioBuffer: decoded
+              });
+            }
+            renderLayers();
+            elStatus.textContent = `Loaded ${tdTracks.length} layer(s) — tap Record Another Layer!`;
+          } catch { elStatus.textContent = 'Could not load tape file'; }
+        };
+        r.readAsText(f);
+        e.target.value = '';
+      });
+    })();
+/* TRACKDECK_V3_JS_END */
+</script>
+</body>
+</html>

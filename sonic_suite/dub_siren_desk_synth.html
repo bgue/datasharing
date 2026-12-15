@@ -1,0 +1,1179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Dub Siren &amp; Spring Tank — Sonic Suite #20</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style id="sonic-suite-theme-tokens">
+    :root {
+      --synth-bg: #111315;
+      --synth-panel: #1b1f23;
+      --synth-border: #333940;
+      --synth-accent: #34d399;
+      --synth-accent-2: #f59e0b;
+      --synth-text: #f3f4f6;
+      --synth-muted: #9ca3af;
+      --synth-radius: 14px;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: radial-gradient(circle at 50% 0%, #1d2328 0%, #0d0f11 100%);
+      color: var(--synth-text);
+      font-family: Inter, system-ui, -apple-system, sans-serif;
+      overscroll-behavior: none;
+    }
+    #consoleCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: grab;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    #consoleCanvas:active { cursor: grabbing; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <header class="px-4 py-2.5 flex items-center justify-between border-b border-white/10 bg-black/40 backdrop-blur-sm">
+    <div class="flex items-center gap-2.5">
+      <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_10px_#34d399]"></span>
+      <div>
+        <h1 class="text-sm sm:text-base font-bold tracking-wide text-stone-100">DUB SIREN &amp; SPRING TANK</h1>
+        <p class="text-[11px] text-stone-400">Turn Bakelite knobs, flick chrome toggles, hold FIRE, or pluck &amp; kick the steel springs</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-2">
+      <button id="presetBtn" type="button" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-400/30 hover:bg-amber-500/30 transition">
+        Preset: King Tubby
+      </button>
+      <button id="kickBtn" type="button" class="px-2.5 py-1 rounded-md text-xs font-bold bg-rose-500/20 text-rose-300 border border-rose-400/40 hover:bg-rose-500/30 transition">
+        KICK TANK
+      </button>
+    </div>
+  </header>
+
+  <main class="flex-1 flex flex-col items-center justify-center p-2 sm:p-4">
+    <div id="stageWrap" class="w-full max-w-4xl rounded-2xl overflow-hidden shadow-[0_24px_70px_rgba(0,0,0,0.75)] border border-stone-700/70 bg-stone-900" style="aspect-ratio: 16 / 10; min-height: 430px; max-height: 76vh;">
+      <canvas id="consoleCanvas"></canvas>
+    </div>
+  </main>
+
+  <script>
+    // ===== Global Audio & State (TrackDeck v3.1 compatible) =====
+    let audioCtx = null;
+    let masterGain = null;
+    let bpm = 112;
+
+    let sirenOsc = null, sirenGain = null, lfoOsc = null, lfoGain = null;
+    let delayNode = null, delayFb = null, delayTone = null, wetGain = null;
+    let springInput = null, springWet = null;
+    let stepTimer = null, stepPhase = 0;
+
+    const state = {
+      pitch: 0.42,      // 110..980 Hz
+      lfoRate: 0.36,    // 0.4..18 Hz
+      lfoDepth: 0.55,   // 0..1
+      tapeTime: 0.44,   // 0.08..0.68 s
+      tapeFdbk: 0.56,   // 0.05..0.88
+      waveIdx: 0,       // 0=SQR, 1=RAMP, 2=TRI, 3=STEP
+      latch: false,
+      firing: false,
+      vuLevel: 0,
+      pilotGlow: 0,
+      tankShake: 0,
+      presetIdx: 0
+    };
+
+    const WAVES = ['SQR', 'RAMP', 'TRI', 'STEP'];
+    const PRESETS = [
+      { name: 'King Tubby',    pitch: 0.42, lfoRate: 0.36, lfoDepth: 0.55, tapeTime: 0.44, tapeFdbk: 0.58, waveIdx: 0 },
+      { name: 'Kingston Alarm',pitch: 0.68, lfoRate: 0.62, lfoDepth: 0.78, tapeTime: 0.31, tapeFdbk: 0.66, waveIdx: 1 },
+      { name: 'Laser Dub',     pitch: 0.80, lfoRate: 0.78, lfoDepth: 0.88, tapeTime: 0.24, tapeFdbk: 0.74, waveIdx: 3 },
+      { name: 'Sub Foghorn',   pitch: 0.16, lfoRate: 0.18, lfoDepth: 0.35, tapeTime: 0.58, tapeFdbk: 0.62, waveIdx: 2 }
+    ];
+
+    function initAudio() {
+      if (audioCtx) {
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        return;
+      }
+      const AC = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AC();
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = 0.72;
+
+      // Warm tape saturator into master
+      const sat = audioCtx.createWaveShaper();
+      const curve = new Float32Array(256);
+      for (let i = 0; i < 256; i++) {
+        const x = (i * 2) / 255 - 1;
+        curve[i] = Math.tanh(x * 1.9);
+      }
+      sat.curve = curve;
+      sat.connect(masterGain);
+      masterGain.connect(audioCtx.destination);
+
+      // Tape Echo Loop
+      delayNode = audioCtx.createDelay(1.2);
+      delayNode.delayTime.value = 0.34;
+      delayFb = audioCtx.createGain();
+      delayFb.gain.value = 0.56;
+      delayTone = audioCtx.createBiquadFilter();
+      delayTone.type = 'bandpass';
+      delayTone.frequency.value = 1350;
+      delayTone.Q.value = 0.75;
+      wetGain = audioCtx.createGain();
+      wetGain.gain.value = 0.68;
+
+      delayNode.connect(delayTone);
+      delayTone.connect(delayFb);
+      delayFb.connect(delayNode);
+      delayTone.connect(wetGain);
+      wetGain.connect(sat);
+
+      // Physical 3-Spring Reverb Network (3 resonant comb filters + metallic dispersion)
+      springInput = audioCtx.createGain();
+      springWet = audioCtx.createGain();
+      springWet.gain.value = 0.55;
+      const springTimes = [0.029, 0.041, 0.057];
+      const springFreqs = [920, 1480, 2150];
+      springTimes.forEach((dt, idx) => {
+        const d = audioCtx.createDelay(0.2);
+        d.delayTime.value = dt;
+        const bp = audioCtx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.value = springFreqs[idx];
+        bp.Q.value = 2.4;
+        const fb = audioCtx.createGain();
+        fb.gain.value = 0.78;
+        springInput.connect(d);
+        d.connect(bp);
+        bp.connect(fb);
+        fb.connect(d);
+        bp.connect(springWet);
+      });
+      springWet.connect(delayNode);
+      springWet.connect(sat);
+
+      // Dub Siren VCO + LFO
+      sirenOsc = audioCtx.createOscillator();
+      sirenOsc.type = 'sawtooth';
+      const sirenFilter = audioCtx.createBiquadFilter();
+      sirenFilter.type = 'lowpass';
+      sirenFilter.frequency.value = 2400;
+      sirenFilter.Q.value = 3.2;
+
+      sirenGain = audioCtx.createGain();
+      sirenGain.gain.value = 0.0001;
+
+      lfoOsc = audioCtx.createOscillator();
+      lfoGain = audioCtx.createGain();
+
+      lfoOsc.connect(lfoGain);
+      lfoGain.connect(sirenOsc.frequency);
+
+      sirenOsc.connect(sirenFilter);
+      sirenFilter.connect(sirenGain);
+      sirenGain.connect(sat);
+      sirenGain.connect(delayNode);
+      sirenGain.connect(springInput);
+
+      sirenOsc.start();
+      lfoOsc.start();
+      syncAudioParams();
+    }
+
+    function syncAudioParams() {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const baseHz = 110 * Math.pow(8.5, state.pitch);
+      const lfoHz = 0.45 * Math.pow(36, state.lfoRate);
+      const depthHz = baseHz * 0.72 * state.lfoDepth;
+      const dt = 0.08 + state.tapeTime * 0.62;
+      const fb = 0.05 + state.tapeFdbk * 0.82;
+
+      delayNode.delayTime.setTargetAtTime(dt, now, 0.03);
+      delayFb.gain.setTargetAtTime(fb, now, 0.03);
+
+      const wave = WAVES[state.waveIdx];
+      if (wave === 'STEP') {
+        lfoGain.gain.setTargetAtTime(0, now, 0.02);
+        if (!stepTimer) {
+          stepTimer = setInterval(() => {
+            if (!audioCtx) return;
+            stepPhase = (stepPhase + 1) % 4;
+            const ratios = [1, 1.25, 1.5, 2.0];
+            const b = 110 * Math.pow(8.5, state.pitch);
+            const target = b * (1 + (ratios[stepPhase] - 1) * state.lfoDepth);
+            sirenOsc.frequency.setTargetAtTime(target, audioCtx.currentTime, 0.008);
+          }, Math.max(45, Math.round(500 / (0.45 * Math.pow(36, state.lfoRate)))));
+        }
+      } else {
+        if (stepTimer) { clearInterval(stepTimer); stepTimer = null; }
+        lfoOsc.type = wave === 'SQR' ? 'square' : wave === 'RAMP' ? 'sawtooth' : 'triangle';
+        sirenOsc.frequency.setTargetAtTime(baseHz, now, 0.02);
+        lfoOsc.frequency.setTargetAtTime(lfoHz, now, 0.02);
+        lfoGain.gain.setTargetAtTime(depthHz, now, 0.02);
+      }
+
+      if (sirenGain) {
+        sirenGain.gain.setTargetAtTime(state.firing ? 0.36 : 0.0001, now, state.firing ? 0.012 : 0.04);
+      }
+    }
+
+    function playSwitchClick() {
+      initAudio();
+      const now = audioCtx.currentTime;
+      const buf = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate * 0.018), audioCtx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) {
+        d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (d.length * 0.22));
+      }
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const hp = audioCtx.createBiquadFilter();
+      hp.type = 'bandpass';
+      hp.frequency.value = 2600;
+      const g = audioCtx.createGain();
+      g.gain.value = 0.28;
+      src.connect(hp); hp.connect(g); g.connect(masterGain);
+      src.start(now);
+    }
+
+    function triggerSpringCrash(intensity = 1.0, coilIdx = -1) {
+      initAudio();
+      const now = audioCtx.currentTime;
+      const len = Math.floor(audioCtx.sampleRate * (0.14 + 0.16 * intensity));
+      const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+      const data = buf.getChannelData(0);
+      const baseFreq = coilIdx === 0 ? 185 : coilIdx === 1 ? 260 : coilIdx === 2 ? 345 : 220;
+      for (let i = 0; i < len; i++) {
+        const t = i / audioCtx.sampleRate;
+        const env = Math.exp(-t * (6.5 / Math.max(0.4, intensity)));
+        const chirp = Math.sin(2 * Math.PI * (baseFreq + 900 * Math.exp(-t * 14)) * t);
+        const clang = Math.sin(2 * Math.PI * (baseFreq * 2.73) * t) * 0.55;
+        const grit = (Math.random() * 2 - 1) * 0.45 * Math.exp(-t * 18);
+        data[i] = (chirp * 0.6 + clang + grit) * env;
+      }
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const g = audioCtx.createGain();
+      g.gain.value = Math.min(0.95, 0.45 * intensity);
+      src.connect(g);
+      g.connect(springInput);
+      g.connect(masterGain);
+      src.start(now);
+
+      // Excite visual springs
+      state.tankShake = Math.min(1.5, state.tankShake + 0.9 * intensity);
+      springs.forEach((sp, idx) => {
+        if (coilIdx === -1 || coilIdx === idx) {
+          const mid = Math.floor(sp.pts.length / 2);
+          for (let k = 2; k < sp.pts.length - 2; k++) {
+            const dist = Math.abs(k - mid) / sp.pts.length;
+            sp.vel[k] += (Math.random() * 2 - 1) * 18 * intensity * (1.2 - dist);
+          }
+        }
+      });
+    }
+
+    // ===== Physics Model for 3 Steel Reverb Springs =====
+    const SPRING_SEGS = 28;
+    const springs = [0, 1, 2].map(() => ({
+      pts: new Float32Array(SPRING_SEGS),
+      vel: new Float32Array(SPRING_SEGS)
+    }));
+
+    function stepSprings() {
+      const k = 0.24, damp = 0.955;
+      springs.forEach(sp => {
+        for (let i = 1; i < SPRING_SEGS - 1; i++) {
+          const force = (sp.pts[i - 1] + sp.pts[i + 1] - 2 * sp.pts[i]) * k;
+          sp.vel[i] = (sp.vel[i] + force) * damp;
+        }
+        // Subtle sympathetic vibration when siren fires
+        if (state.firing) {
+          const idx = 4 + Math.floor(Math.random() * (SPRING_SEGS - 8));
+          sp.vel[idx] += (Math.random() - 0.5) * 1.1;
+        }
+        for (let i = 1; i < SPRING_SEGS - 1; i++) {
+          sp.pts[i] += sp.vel[i];
+        }
+      });
+      state.tankShake *= 0.88;
+    }
+
+    // ===== Canvas Layout & Interactive Hitboxes =====
+    const canvas = document.getElementById('consoleCanvas');
+    const ctx = canvas.getContext('2d');
+    let W = 800, H = 500;
+
+    function resize() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = rect.width;
+      H = rect.height;
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resize);
+
+    function getLayout() {
+      const woodW = Math.max(14, W * 0.032);
+      const innerX = woodW + 10;
+      const innerW = W - (woodW + 10) * 2;
+      const topY = 16;
+      const knobRowY = H * 0.255;
+      const knobR = Math.min(W * 0.048, H * 0.092, 38);
+      const knobKeys = [
+        { key: 'pitch', label: 'PITCH', val: () => Math.round(110 * Math.pow(8.5, state.pitch)) + 'Hz' },
+        { key: 'lfoRate', label: 'MOD RATE', val: () => (0.45 * Math.pow(36, state.lfoRate)).toFixed(1) + 'Hz' },
+        { key: 'lfoDepth', label: 'DEPTH', val: () => Math.round(state.lfoDepth * 100) + '%' },
+        { key: 'tapeTime', label: 'ECHO TIME', val: () => Math.round((0.08 + state.tapeTime * 0.62) * 1000) + 'ms' },
+        { key: 'tapeFdbk', label: 'FEEDBACK', val: () => Math.round(state.tapeFdbk * 100) + '%' }
+      ];
+      const knobs = knobKeys.map((k, i) => ({
+        ...k,
+        x: innerX + innerW * (0.11 + i * 0.195),
+        y: knobRowY,
+        r: knobR
+      }));
+
+      const midY = H * 0.545;
+      const fireBtn = { x: innerX + innerW * 0.50, y: midY, r: Math.min(W * 0.078, H * 0.135, 56) };
+      const waveToggle = { x: innerX + innerW * 0.17, y: midY, w: 54, h: 64 };
+      const latchToggle = { x: innerX + innerW * 0.83, y: midY, w: 54, h: 64 };
+      const pilotLamp = { x: innerX + innerW * 0.33, y: midY, r: Math.min(18, W * 0.025) };
+
+      const tank = {
+        x: innerX + 12,
+        y: H * 0.72,
+        w: innerW - 24,
+        h: H * 0.22
+      };
+
+      return { woodW, innerX, innerW, topY, knobs, fireBtn, waveToggle, latchToggle, pilotLamp, tank };
+    }
+
+    // ===== Drawing Helpers =====
+    function drawScrew(x, y, r) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      const g = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, 1, x, y, r);
+      g.addColorStop(0, '#d6b87a');
+      g.addColorStop(1, '#5e4b24');
+      ctx.fillStyle = g;
+      ctx.fill();
+      ctx.strokeStyle = '#2a2212';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(x - r * 0.65, y - r * 0.35);
+      ctx.lineTo(x + r * 0.65, y + r * 0.35);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawDymoLabel(x, y, text) {
+      ctx.save();
+      ctx.font = `700 ${Math.max(9, Math.min(11, W * 0.014))}px Inter, sans-serif`;
+      const tw = ctx.measureText(text).width + 12;
+      const th = 16;
+      ctx.fillStyle = '#0c0d0e';
+      ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(x - tw / 2, y - th / 2, tw, th, 3);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#f3ebd8';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, x, y + 0.5);
+      ctx.restore();
+    }
+
+    function drawChickenHeadKnob(k) {
+      const val = state[k.key];
+      const angle = -Math.PI * 0.78 + val * Math.PI * 1.56;
+
+      // Dial ticks
+      ctx.save();
+      for (let i = 0; i <= 10; i++) {
+        const a = -Math.PI * 0.78 + (i / 10) * Math.PI * 1.56 - Math.PI / 2;
+        const r1 = k.r + 5;
+        const r2 = k.r + (i % 5 === 0 ? 11 : 8);
+        ctx.strokeStyle = i / 10 <= val ? '#34d399' : 'rgba(255,255,255,0.28)';
+        ctx.lineWidth = i % 5 === 0 ? 2 : 1.2;
+        ctx.beginPath();
+        ctx.moveTo(k.x + Math.cos(a) * r1, k.y + Math.sin(a) * r1);
+        ctx.lineTo(k.x + Math.cos(a) * r2, k.y + Math.sin(a) * r2);
+        ctx.stroke();
+      }
+
+      // Drop shadow
+      ctx.beginPath();
+      ctx.arc(k.x + 2, k.y + 5, k.r, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(0,0,0,0.55)';
+      ctx.fill();
+
+      // Bakelite skirt
+      const skirt = ctx.createRadialGradient(k.x - k.r * 0.3, k.y - k.r * 0.3, 2, k.x, k.y, k.r);
+      skirt.addColorStop(0, '#3a3f46');
+      skirt.addColorStop(0.7, '#1a1d21');
+      skirt.addColorStop(1, '#0c0d0f');
+      ctx.beginPath();
+      ctx.arc(k.x, k.y, k.r, 0, Math.PI * 2);
+      ctx.fillStyle = skirt;
+      ctx.fill();
+      ctx.strokeStyle = '#555d66';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      // Chicken-head pointer bar
+      ctx.translate(k.x, k.y);
+      ctx.rotate(angle);
+      ctx.fillStyle = '#141619';
+      ctx.strokeStyle = '#646c75';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(-k.r * 0.24, k.r * 0.62);
+      ctx.lineTo(-k.r * 0.14, -k.r * 0.88);
+      ctx.lineTo(0, -k.r * 1.02);
+      ctx.lineTo(k.r * 0.14, -k.r * 0.88);
+      ctx.lineTo(k.r * 0.24, k.r * 0.62);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Cream pointer inlay
+      ctx.fillStyle = '#f8f2e2';
+      ctx.fillRect(-2, -k.r * 0.90, 4, k.r * 0.52);
+      ctx.restore();
+
+      drawDymoLabel(k.x, k.y + k.r + 22, k.label);
+      ctx.save();
+      ctx.font = '600 10px ui-monospace, monospace';
+      ctx.fillStyle = '#34d399';
+      ctx.textAlign = 'center';
+      ctx.fillText(k.val(), k.x, k.y - k.r - 12);
+      ctx.restore();
+    }
+
+    function drawToggleSwitch(t, label, activeText, upRatio) {
+      ctx.save();
+      // Hex mounting nut
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3;
+        const px = t.x + Math.cos(a) * 16;
+        const py = t.y + Math.sin(a) * 16;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fillStyle = '#7c858f';
+      ctx.fill();
+      ctx.strokeStyle = '#2b3036';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Inner collar
+      ctx.beginPath();
+      ctx.arc(t.x, t.y, 10, 0, Math.PI * 2);
+      ctx.fillStyle = '#1e2226';
+      ctx.fill();
+
+      // Chrome bat handle angled up or down
+      const tipY = t.y - 24 * upRatio;
+      const tipX = t.x + 2;
+      const grad = ctx.createLinearGradient(t.x - 5, t.y, t.x + 8, tipY);
+      grad.addColorStop(0, '#cfd6de');
+      grad.addColorStop(0.5, '#ffffff');
+      grad.addColorStop(1, '#6c747d');
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = 8;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(t.x, t.y);
+      ctx.lineTo(tipX, tipY);
+      ctx.stroke();
+
+      // Specular tip
+      ctx.beginPath();
+      ctx.arc(tipX, tipY, 5.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#eef2f6';
+      ctx.fill();
+      ctx.restore();
+
+      drawDymoLabel(t.x, t.y + 34, label);
+      ctx.save();
+      ctx.font = '700 10px ui-monospace, monospace';
+      ctx.fillStyle = '#fbbf24';
+      ctx.textAlign = 'center';
+      ctx.fillText(activeText, t.x, t.y - 34);
+      ctx.restore();
+    }
+
+    function drawFireButton(b) {
+      ctx.save();
+      // Outer recessed bezel
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.r + 9, 0, Math.PI * 2);
+      const bz = ctx.createLinearGradient(b.x, b.y - b.r, b.x, b.y + b.r);
+      bz.addColorStop(0, '#0d0f11');
+      bz.addColorStop(1, '#4b525a');
+      ctx.fillStyle = bz;
+      ctx.fill();
+
+      const pressOffset = state.firing ? 4 : 0;
+      // Red button skirt shadow
+      ctx.beginPath();
+      ctx.arc(b.x, b.y + 5, b.r, 0, Math.PI * 2);
+      ctx.fillStyle = '#4c0711';
+      ctx.fill();
+
+      // Glossy red arcade cap
+      const cap = ctx.createRadialGradient(
+        b.x - b.r * 0.28, b.y + pressOffset - b.r * 0.3, b.r * 0.1,
+        b.x, b.y + pressOffset, b.r
+      );
+      cap.addColorStop(0, state.firing ? '#ff6b7a' : '#ff4d5e');
+      cap.addColorStop(0.65, state.firing ? '#e11d48' : '#be123c');
+      cap.addColorStop(1, '#7f0a21');
+      ctx.beginPath();
+      ctx.arc(b.x, b.y + pressOffset, b.r, 0, Math.PI * 2);
+      ctx.fillStyle = cap;
+      ctx.fill();
+
+      // Specular crescent
+      ctx.beginPath();
+      ctx.ellipse(b.x - b.r * 0.18, b.y + pressOffset - b.r * 0.38, b.r * 0.44, b.r * 0.22, -0.3, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,255,255,0.24)';
+      ctx.fill();
+
+      // Label on cap
+      ctx.fillStyle = '#fff5f5';
+      ctx.font = `800 ${Math.max(11, Math.round(b.r * 0.28))}px Inter, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(state.firing ? 'SIREN ON' : 'FIRE', b.x, b.y + pressOffset + 2);
+      ctx.restore();
+    }
+
+    function drawPilotLamp(p) {
+      ctx.save();
+      const pulse = state.firing ? (0.65 + 0.35 * Math.sin(performance.now() * 0.015)) : 0.15;
+      state.pilotGlow += (pulse - state.pilotGlow) * 0.2;
+
+      if (state.pilotGlow > 0.2) {
+        const halo = ctx.createRadialGradient(p.x, p.y, 2, p.x, p.y, p.r * 2.8);
+        halo.addColorStop(0, `rgba(251, 191, 36, ${0.55 * state.pilotGlow})`);
+        halo.addColorStop(1, 'rgba(251, 191, 36, 0)');
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r * 2.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Chrome bezel
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r + 3, 0, Math.PI * 2);
+      ctx.fillStyle = '#6f7780';
+      ctx.fill();
+
+      // Faceted amber jewel
+      const j = ctx.createRadialGradient(p.x - 3, p.y - 3, 1, p.x, p.y, p.r);
+      j.addColorStop(0, state.firing ? '#fef3c7' : '#926119');
+      j.addColorStop(0.6, state.firing ? '#f59e0b' : '#52340b');
+      j.addColorStop(1, '#2d1a04');
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = j;
+      ctx.fill();
+      ctx.restore();
+      drawDymoLabel(p.x, p.y + p.r + 18, 'MOD LAMP');
+    }
+
+    function drawSpringTank(tank) {
+      ctx.save();
+      const sx = (Math.random() - 0.5) * state.tankShake * 6;
+      const sy = (Math.random() - 0.5) * state.tankShake * 4;
+      ctx.translate(sx, sy);
+
+      // Recessed dark steel cavity
+      ctx.fillStyle = '#090b0d';
+      ctx.strokeStyle = '#3f464e';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(tank.x, tank.y, tank.w, tank.h, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      // Transducer magnets on left & right ends
+      const capW = Math.max(20, tank.w * 0.05);
+      ctx.fillStyle = '#252a30';
+      ctx.fillRect(tank.x + 2, tank.y + 4, capW, tank.h - 8);
+      ctx.fillRect(tank.x + tank.w - capW - 2, tank.y + 4, capW, tank.h - 8);
+
+      // Draw 3 coiled steel springs
+      const xStart = tank.x + capW + 4;
+      const xEnd = tank.x + tank.w - capW - 4;
+      const span = xEnd - xStart;
+
+      springs.forEach((sp, idx) => {
+        const baseY = tank.y + tank.h * (0.24 + idx * 0.26);
+        ctx.beginPath();
+        for (let i = 0; i < SPRING_SEGS; i++) {
+          const t = i / (SPRING_SEGS - 1);
+          const px = xStart + t * span;
+          const coilZig = (i > 0 && i < SPRING_SEGS - 1) ? ((i % 2 === 0 ? -1 : 1) * 4.5) : 0;
+          const py = baseY + sp.pts[i] + coilZig;
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        const energy = Math.min(1, Math.abs(sp.pts[Math.floor(SPRING_SEGS / 2)]) / 12);
+        ctx.strokeStyle = energy > 0.25 ? '#6ee7b7' : '#a7b2bd';
+        ctx.lineWidth = 2.1;
+        ctx.stroke();
+      });
+
+      // Acrylic glass glare & hint
+      const glare = ctx.createLinearGradient(tank.x, tank.y, tank.x, tank.y + tank.h * 0.45);
+      glare.addColorStop(0, 'rgba(255,255,255,0.09)');
+      glare.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = glare;
+      ctx.beginPath();
+      ctx.roundRect(tank.x + 2, tank.y + 2, tank.w - 4, tank.h * 0.45, 6);
+      ctx.fill();
+
+      ctx.font = '700 10px ui-monospace, monospace';
+      ctx.fillStyle = 'rgba(255,255,255,0.45)';
+      ctx.textAlign = 'center';
+      ctx.fillText('EXPOSED 3-SPRING REVERB TANK — PLUCK OR SWIPE TO CRASH', tank.x + tank.w / 2, tank.y + tank.h - 7);
+      ctx.restore();
+    }
+
+    function render() {
+      stepSprings();
+      const L = getLayout();
+      ctx.clearRect(0, 0, W, H);
+
+      // Walnut wooden side cheeks
+      const woodGrad = ctx.createLinearGradient(0, 0, L.woodW, 0);
+      woodGrad.addColorStop(0, '#3e2212');
+      woodGrad.addColorStop(0.5, '#5b341c');
+      woodGrad.addColorStop(1, '#2b160b');
+      ctx.fillStyle = woodGrad;
+      ctx.fillRect(0, 0, L.woodW, H);
+      ctx.fillRect(W - L.woodW, 0, L.woodW, H);
+
+      // Brushed gunmetal steel faceplate
+      const plate = ctx.createLinearGradient(0, 0, 0, H);
+      plate.addColorStop(0, '#2a2f35');
+      plate.addColorStop(0.5, '#1f2328');
+      plate.addColorStop(1, '#171a1e');
+      ctx.fillStyle = plate;
+      ctx.fillRect(L.woodW, 0, W - L.woodW * 2, H);
+
+      // Subtle brushed-metal horizontal grain
+      ctx.strokeStyle = 'rgba(255,255,255,0.025)';
+      ctx.lineWidth = 1;
+      for (let y = 4; y < H; y += 5) {
+        ctx.beginPath();
+        ctx.moveTo(L.woodW, y);
+        ctx.lineTo(W - L.woodW, y);
+        ctx.stroke();
+      }
+
+      // Corner brass screws
+      drawScrew(L.woodW + 14, 14, 5.5);
+      drawScrew(W - L.woodW - 14, 14, 5.5);
+      drawScrew(L.woodW + 14, H - 14, 5.5);
+      drawScrew(W - L.woodW - 14, H - 14, 5.5);
+
+      // Silkscreen divider line
+      ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(L.innerX + 12, H * 0.405);
+      ctx.lineTo(L.innerX + L.innerW - 12, H * 0.405);
+      ctx.stroke();
+
+      // Draw knobs
+      L.knobs.forEach(drawChickenHeadKnob);
+
+      // Draw toggles, pilot lamp, arcade fire button
+      const waveRatio = state.waveIdx % 2 === 0 ? 1 : -1;
+      drawToggleSwitch(L.waveToggle, 'LFO WAVE', WAVES[state.waveIdx], waveRatio);
+      drawToggleSwitch(L.latchToggle, 'HOLD MODE', state.latch ? 'LATCHED' : 'MOMENTARY', state.latch ? 1 : -1);
+      drawPilotLamp(L.pilotLamp);
+      drawFireButton(L.fireBtn);
+
+      // Exposed Spring Reverb Tank
+      drawSpringTank(L.tank);
+
+      requestAnimationFrame(render);
+    }
+
+    // ===== Pointer Interaction =====
+    let activeKnob = null, knobStartY = 0, knobStartVal = 0;
+    let draggingSpring = false, lastSpringY = 0;
+
+    function getPos(e) {
+      const rect = canvas.getBoundingClientRect();
+      return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    }
+
+    canvas.addEventListener('pointerdown', e => {
+      initAudio();
+      canvas.setPointerCapture(e.pointerId);
+      const p = getPos(e);
+      const L = getLayout();
+
+      // Check knobs
+      for (const k of L.knobs) {
+        if (Math.hypot(p.x - k.x, p.y - k.y) <= k.r + 12) {
+          activeKnob = k;
+          knobStartY = p.y;
+          knobStartVal = state[k.key];
+          return;
+        }
+      }
+
+      // Check Fire Button
+      if (Math.hypot(p.x - L.fireBtn.x, p.y - L.fireBtn.y) <= L.fireBtn.r + 10) {
+        if (state.latch) {
+          state.firing = !state.firing;
+        } else {
+          state.firing = true;
+        }
+        playSwitchClick();
+        syncAudioParams();
+        return;
+      }
+
+      // Check Wave Toggle
+      if (Math.hypot(p.x - L.waveToggle.x, p.y - L.waveToggle.y) <= 34) {
+        state.waveIdx = (state.waveIdx + 1) % WAVES.length;
+        playSwitchClick();
+        syncAudioParams();
+        return;
+      }
+
+      // Check Latch Toggle
+      if (Math.hypot(p.x - L.latchToggle.x, p.y - L.latchToggle.y) <= 34) {
+        state.latch = !state.latch;
+        if (!state.latch && state.firing) state.firing = false;
+        playSwitchClick();
+        syncAudioParams();
+        return;
+      }
+
+      // Check Spring Tank
+      if (p.x >= L.tank.x && p.x <= L.tank.x + L.tank.w && p.y >= L.tank.y && p.y <= L.tank.y + L.tank.h) {
+        draggingSpring = true;
+        lastSpringY = p.y;
+        const relY = (p.y - L.tank.y) / L.tank.h;
+        const coil = Math.min(2, Math.max(0, Math.floor(relY * 3)));
+        triggerSpringCrash(0.75, coil);
+      }
+    });
+
+    canvas.addEventListener('pointermove', e => {
+      const p = getPos(e);
+      if (activeKnob) {
+        const dy = knobStartY - p.y;
+        state[activeKnob.key] = Math.max(0, Math.min(1, knobStartVal + dy / 150));
+        syncAudioParams();
+        return;
+      }
+      if (draggingSpring) {
+        const L = getLayout();
+        if (p.x >= L.tank.x && p.x <= L.tank.x + L.tank.w && p.y >= L.tank.y && p.y <= L.tank.y + L.tank.h) {
+          const speed = Math.abs(p.y - lastSpringY);
+          if (speed > 7) {
+            const relY = (p.y - L.tank.y) / L.tank.h;
+            const coil = Math.min(2, Math.max(0, Math.floor(relY * 3)));
+            triggerSpringCrash(Math.min(1.2, speed / 22), coil);
+            lastSpringY = p.y;
+          }
+        }
+      }
+    });
+
+    function endPointer() {
+      activeKnob = null;
+      draggingSpring = false;
+      if (!state.latch && state.firing) {
+        state.firing = false;
+        syncAudioParams();
+      }
+    }
+    canvas.addEventListener('pointerup', endPointer);
+    canvas.addEventListener('pointercancel', endPointer);
+
+    // Header buttons
+    document.getElementById('kickBtn').addEventListener('click', () => {
+      triggerSpringCrash(1.35, -1);
+    });
+    document.getElementById('presetBtn').addEventListener('click', () => {
+      initAudio();
+      playSwitchClick();
+      state.presetIdx = (state.presetIdx + 1) % PRESETS.length;
+      const pr = PRESETS[state.presetIdx];
+      state.pitch = pr.pitch;
+      state.lfoRate = pr.lfoRate;
+      state.lfoDepth = pr.lfoDepth;
+      state.tapeTime = pr.tapeTime;
+      state.tapeFdbk = pr.tapeFdbk;
+      state.waveIdx = pr.waveIdx;
+      document.getElementById('presetBtn').textContent = 'Preset: ' + pr.name;
+      syncAudioParams();
+    });
+
+    // Keyboard spacebar fires siren
+    window.addEventListener('keydown', e => {
+      if (e.code === 'Space' && !e.repeat) {
+        e.preventDefault();
+        initAudio();
+        state.firing = true;
+        syncAudioParams();
+      }
+    });
+    window.addEventListener('keyup', e => {
+      if (e.code === 'Space' && !state.latch) {
+        state.firing = false;
+        syncAudioParams();
+      }
+    });
+
+    window.addEventListener('load', () => {
+      resize();
+      render();
+    });
+  </script>
+
+<!-- TRACKDECK_V3_START -->
+  <section id="trackDeckBar" class="border-t border-slate-800 bg-[#0b101b] px-3 py-2 text-xs">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span class="font-extrabold text-amber-300 uppercase tracking-wider text-[10px] mr-1">📼 TrackDeck</span>
+        <button id="tdRecBtn" type="button" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold transition">● Record Layer 1</button>
+        <button id="tdRedoBtn" type="button" class="hidden px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold transition">↻ Redo My Layer</button>
+        <button id="tdPlayBtn" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition">▶ Play Layers (0)</button>
+        <button id="tdSaveBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold transition">⬇ Save Tape</button>
+        <button id="tdShareBtn" type="button" class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-semibold transition">📤 Share Tape</button>
+        <label class="cursor-pointer px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 font-semibold transition">
+          📂 Load Tape
+          <input id="tdLoadInput" type="file" accept=".json,.tape.json,.synth.json" class="hidden" />
+        </label>
+      </div>
+      <span id="tdStatus" class="font-mono text-[11px] text-slate-400">Ready — record Layer 1 or load a friend's tape</span>
+    </div>
+    <div id="tdLayersRow" class="max-w-7xl mx-auto flex flex-wrap items-center gap-1.5 mt-1.5"></div>
+  </section>
+<!-- TRACKDECK_V3_END -->
+<script>
+/* TRACKDECK_V3_JS_START */
+    (function initTrackDeckV31() {
+      const tdTracks = [];
+      let tdPlaying = false, tdRecording = false, tdSources = [];
+      let tdRecNode = null, tdRecSink = null, tdChunks = [], tdCountdownTimer = null, tdStopTimer = null;
+      let tdLastMyTrackId = null, tdReplaceIdx = -1;
+
+      const elStatus = document.getElementById('tdStatus');
+      const elPlayBtn = document.getElementById('tdPlayBtn');
+      const elRecBtn = document.getElementById('tdRecBtn');
+      const elRedoBtn = document.getElementById('tdRedoBtn');
+      const elLayersRow = document.getElementById('tdLayersRow');
+
+      function getBpm() {
+        const el = Array.from(document.querySelectorAll('input')).find(i => i.id === 'bpmSlider' || i.id === 'bpmInput');
+        const v = el ? Number(el.value) : (typeof bpm !== 'undefined' ? Number(bpm) : 112);
+        return Math.max(50, Math.min(200, v || 112));
+      }
+
+      function getHostAudio() {
+        if (typeof initAudio === 'function') { try { initAudio(); } catch {} }
+        const ac = (typeof audioCtx !== 'undefined' && audioCtx) ? audioCtx : (window.__tdAc || (window.__tdAc = new (window.AudioContext || window.webkitAudioContext)()));
+        if (ac.state === 'suspended') ac.resume();
+        const bus = (typeof masterGain !== 'undefined' && masterGain) ? masterGain
+          : (typeof faderGain !== 'undefined' && faderGain) ? faderGain
+          : (typeof gain !== 'undefined' && gain) ? gain
+          : null;
+        return { ac, bus };
+      }
+
+      function encodeMonoWav(floatSamples, srcRate, targetRate = 22050) {
+        const ratio = srcRate / targetRate;
+        const outLen = Math.max(1, Math.floor(floatSamples.length / ratio));
+        let peak = 0.0001;
+        const down = new Float32Array(outLen);
+        for (let i = 0; i < outLen; i++) {
+          const v = floatSamples[Math.min(floatSamples.length - 1, Math.floor(i * ratio))];
+          down[i] = v;
+          const a = Math.abs(v);
+          if (a > peak) peak = a;
+        }
+        const norm = Math.min(4.0, 0.707 / peak);
+        const buf = new ArrayBuffer(44 + outLen * 2);
+        const view = new DataView(buf);
+        const ws = (o, s) => { for (let i = 0; i < s.length; i++) view.setUint8(o + i, s.charCodeAt(i)); };
+        ws(0, 'RIFF'); view.setUint32(4, 36 + outLen * 2, true);
+        ws(8, 'WAVE'); ws(12, 'fmt ');
+        view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+        view.setUint32(24, targetRate, true); view.setUint32(28, targetRate * 2, true);
+        view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+        ws(36, 'data'); view.setUint32(40, outLen * 2, true);
+        for (let i = 0; i < outLen; i++) {
+          const s = Math.max(-1, Math.min(1, down[i] * norm));
+          view.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+        }
+        return new Uint8Array(buf);
+      }
+
+      function u8ToBase64(u8) {
+        let bin = '';
+        for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+        return btoa(bin);
+      }
+
+      function b64ToAb(b64) {
+        const bin = atob(b64), u8 = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+        return u8.buffer;
+      }
+
+      function syncRecLabels() {
+        if (!tdRecording) {
+          elRecBtn.textContent = tdTracks.length > 0 ? '● Record Another Layer' : '● Record Layer 1';
+        }
+        const hasMy = tdLastMyTrackId && tdTracks.some(t => t.id === tdLastMyTrackId);
+        if (hasMy && !tdRecording) elRedoBtn.classList.remove('hidden');
+        else elRedoBtn.classList.add('hidden');
+      }
+
+      function renderLayers() {
+        elPlayBtn.textContent = tdPlaying ? `⏹ Stop Layers (${tdTracks.length})` : `▶ Play Layers (${tdTracks.length})`;
+        syncRecLabels();
+        elLayersRow.innerHTML = '';
+        tdTracks.forEach((tr, idx) => {
+          const pill = document.createElement('div');
+          pill.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-slate-900 border border-slate-700 text-[11px]';
+          pill.innerHTML = `
+            <span class="w-2 h-2 rounded-full" style="background:${tr.color}"></span>
+            <span class="font-semibold ${tr.muted ? 'line-through text-slate-500' : 'text-slate-200'}">L${idx + 1} • ${tr.label}</span>
+            <button type="button" class="td-mute text-[10px] px-1 rounded bg-slate-800 text-slate-300 hover:text-white">${tr.muted ? 'Unmute' : 'Mute'}</button>
+            <button type="button" class="td-redo-one text-[10px] px-1 rounded bg-slate-800 text-amber-300 hover:text-amber-200" title="Erase &amp; Re-record this layer">↻</button>
+            <button type="button" class="td-del text-[10px] px-1 rounded bg-slate-800 text-rose-300 hover:text-rose-200" title="Erase layer">✕</button>
+          `;
+          pill.querySelector('.td-mute').addEventListener('click', () => {
+            tr.muted = !tr.muted;
+            if (tdPlaying) { stopLayers(); startLayers(); }
+            renderLayers();
+          });
+          pill.querySelector('.td-redo-one').addEventListener('click', () => {
+            tdTracks.splice(idx, 1);
+            if (tdPlaying) stopLayers();
+            tdReplaceIdx = idx;
+            renderLayers();
+            startRecordingFlow();
+          });
+          pill.querySelector('.td-del').addEventListener('click', () => {
+            tdTracks.splice(idx, 1);
+            if (tdPlaying) { stopLayers(); if (tdTracks.length) startLayers(); }
+            renderLayers();
+          });
+          elLayersRow.appendChild(pill);
+        });
+      }
+
+      function stopLayers() {
+        tdSources.forEach(s => { try { s.stop(); } catch {} });
+        tdSources = [];
+        tdPlaying = false;
+        renderLayers();
+      }
+
+      function startLayers() {
+        if (!tdTracks.length) { elStatus.textContent = 'No layers yet — hit Record Layer 1 or Load Tape'; return; }
+        const { ac } = getHostAudio();
+        stopLayers();
+        const t0 = ac.currentTime + 0.05;
+        tdTracks.forEach(tr => {
+          if (tr.muted || !tr.audioBuffer) return;
+          const src = ac.createBufferSource();
+          src.buffer = tr.audioBuffer;
+          src.loop = true;
+          const g = ac.createGain();
+          g.gain.value = 0.82;
+          src.connect(g);
+          g.connect(ac.destination);
+          src.start(t0);
+          tdSources.push(src);
+        });
+        tdPlaying = true;
+        renderLayers();
+        elStatus.textContent = `Looping ${tdTracks.filter(t => !t.muted).length} layer(s)`;
+      }
+
+      function finishRecording(ac, bus) {
+        tdRecording = false;
+        clearTimeout(tdStopTimer);
+        if (tdRecNode) { try { if (bus) bus.disconnect(tdRecNode); tdRecNode.disconnect(); } catch {} tdRecNode = null; }
+        if (tdRecSink) { try { tdRecSink.disconnect(); } catch {} tdRecSink = null; }
+
+        const total = tdChunks.reduce((acc, c) => acc + c.length, 0);
+        if (total < 1024) { elStatus.textContent = 'Recording too short'; syncRecLabels(); return; }
+        const merged = new Float32Array(total);
+        let off = 0;
+        for (const c of tdChunks) { merged.set(c, off); off += c.length; }
+
+        const wavU8 = encodeMonoWav(merged, ac.sampleRate, 22050);
+        const dataUri = 'data:audio/wav;base64,' + u8ToBase64(wavU8);
+        const newId = 'trk_' + Date.now().toString(36);
+        ac.decodeAudioData(wavU8.buffer.slice(0), decoded => {
+          const entry = {
+            id: newId, label: "Dub Siren", originSynth: "dub_siren_desk", color: "#34d399",
+            muted: false, dataUri, audioBuffer: decoded
+          };
+          if (tdReplaceIdx >= 0 && tdReplaceIdx <= tdTracks.length) {
+            tdTracks.splice(tdReplaceIdx, 0, entry);
+          } else {
+            tdTracks.push(entry);
+          }
+          tdReplaceIdx = -1;
+          tdLastMyTrackId = newId;
+          elStatus.textContent = `Saved Layer ${tdTracks.length} (${(wavU8.length / 1024).toFixed(0)} KB WAV)`;
+          renderLayers();
+          startLayers();
+        });
+      }
+
+      function startRecordingFlow() {
+        const { ac, bus } = getHostAudio();
+        if (tdRecording) { finishRecording(ac, bus); return; }
+        if (!bus) { elStatus.textContent = 'Play a note first to wake the synth audio engine, then tap Record'; return; }
+        const curBpm = getBpm();
+        const beatMs = 60000 / curBpm;
+        const loopMs = beatMs * 16;
+
+        let count = 4;
+        elRecBtn.textContent = `Countdown ${count}...`;
+        elStatus.textContent = `Count-in at ${curBpm} BPM — get ready!`;
+        clearInterval(tdCountdownTimer);
+        tdCountdownTimer = setInterval(() => {
+          count--;
+          if (count > 0) {
+            elRecBtn.textContent = `Countdown ${count}...`;
+          } else {
+            clearInterval(tdCountdownTimer);
+            tdRecording = true;
+            tdChunks = [];
+            elRecBtn.textContent = '⏹ Stop Rec (4 Bars)';
+            elRedoBtn.classList.add('hidden');
+            elStatus.textContent = `Recording 4 bars (${(loopMs / 1000).toFixed(1)}s)...`;
+            if (tdTracks.length) startLayers();
+            tdRecNode = ac.createScriptProcessor(2048, 1, 1);
+            tdRecSink = ac.createGain();
+            tdRecSink.gain.value = 0;
+            tdRecNode.onaudioprocess = ev => {
+              if (!tdRecording) return;
+              tdChunks.push(new Float32Array(ev.inputBuffer.getChannelData(0)));
+            };
+            bus.connect(tdRecNode);
+            tdRecNode.connect(tdRecSink);
+            tdRecSink.connect(ac.destination);
+            tdStopTimer = setTimeout(() => finishRecording(ac, bus), loopMs);
+          }
+        }, beatMs);
+      }
+
+      async function saveOrShareTape(shareMode) {
+        if (!tdTracks.length) { elStatus.textContent = 'Record at least 1 layer first!'; return; }
+        const curBpm = getBpm();
+        const bundle = {
+          schemaVersion: '3.0.0',
+          loopSpec: { bpm: curBpm, beatsPerBar: 4, loopBars: 4, sampleRate: 22050 },
+          musicalContext: { bpm: curBpm, beatsPerBar: 4 },
+          lineage: { originSynth: "dub_siren_desk", turnNumber: tdTracks.length },
+          tracks: tdTracks.map((t, i) => ({
+            trackId: t.id, layerIndex: i + 1, label: t.label, originSynth: t.originSynth,
+            color: t.color, muted: t.muted, stemAudio: { format: 'audio/wav', dataUri: t.dataUri }
+          }))
+        };
+        const jsonStr = JSON.stringify(bundle);
+        const fn = `sonic_tape_${tdTracks.length}layers_${curBpm}bpm.tape.json`;
+        const blob = new Blob([jsonStr], { type: 'application/json' });
+        if (shareMode && navigator.share) {
+          try {
+            const file = new File([blob], fn, { type: 'application/json' });
+            if (navigator.canShare && navigator.canShare({ files: [file] })) {
+              await navigator.share({ title: 'Sonic Suite Tape', text: `Add Layer ${tdTracks.length + 1} at ${curBpm} BPM!`, files: [file] });
+              elStatus.textContent = 'Shared tape via Share Sheet!';
+              return;
+            }
+          } catch (err) { if (err && err.name === 'AbortError') return; }
+        }
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = fn;
+        a.click();
+        elStatus.textContent = `Exported ${fn} (${(jsonStr.length / 1024).toFixed(0)} KB)`;
+      }
+
+      elRecBtn.addEventListener('click', startRecordingFlow);
+      elRedoBtn.addEventListener('click', () => {
+        const i = tdTracks.findIndex(t => t.id === tdLastMyTrackId);
+        if (i !== -1) {
+          tdTracks.splice(i, 1);
+          tdReplaceIdx = i;
+        }
+        if (tdPlaying) stopLayers();
+        renderLayers();
+        startRecordingFlow();
+      });
+      elPlayBtn.addEventListener('click', () => tdPlaying ? stopLayers() : startLayers());
+      document.getElementById('tdSaveBtn').addEventListener('click', () => saveOrShareTape(false));
+      document.getElementById('tdShareBtn').addEventListener('click', () => saveOrShareTape(true));
+
+      document.getElementById('tdLoadInput').addEventListener('change', e => {
+        const f = e.target.files[0]; if (!f) return;
+        const r = new FileReader();
+        r.onload = async ev => {
+          try {
+            const data = JSON.parse(ev.target.result);
+            if (!Array.isArray(data.tracks) || !data.tracks.length) { elStatus.textContent = 'No audio tracks[] in file'; return; }
+            const { ac } = getHostAudio();
+            stopLayers();
+            tdTracks.length = 0;
+            tdLastMyTrackId = null;
+            for (const tr of data.tracks) {
+              const uri = tr.stemAudio && tr.stemAudio.dataUri;
+              if (!uri || !uri.includes('base64,')) continue;
+              const decoded = await ac.decodeAudioData(b64ToAb(uri.split('base64,')[1]));
+              tdTracks.push({
+                id: tr.trackId || ('trk_' + Math.random().toString(36).slice(2, 7)),
+                label: tr.label || tr.originSynth || 'Layer',
+                originSynth: tr.originSynth || 'synth',
+                color: tr.color || '#38bdf8',
+                muted: !!tr.muted,
+                dataUri: uri,
+                audioBuffer: decoded
+              });
+            }
+            renderLayers();
+            elStatus.textContent = `Loaded ${tdTracks.length} layer(s) — tap Record Another Layer!`;
+          } catch { elStatus.textContent = 'Could not load tape file'; }
+        };
+        r.readAsText(f);
+        e.target.value = '';
+      });
+    })();
+/* TRACKDECK_V3_JS_END */
+</script>
+</body>
+</html>

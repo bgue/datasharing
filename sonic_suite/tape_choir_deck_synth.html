@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Tape Choir Deck — Open-Reel Mellotron — Sonic Suite #22</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style id="sonic-suite-theme-tokens">
+    :root {
+      --synth-bg: #121314;
+      --synth-panel: #1c1e21;
+      --synth-border: #383c42;
+      --synth-accent: #a3e635;
+      --synth-accent-2: #f59e0b;
+      --synth-text: #f4f4f5;
+      --synth-muted: #9ca3af;
+      --synth-radius: 14px;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: radial-gradient(circle at 50% 0%, #23262a 0%, #0d0e10 100%);
+      color: var(--synth-text);
+      font-family: Inter, system-ui, -apple-system, sans-serif;
+      overscroll-behavior: none;
+    }
+    #deckCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <header class="px-4 py-2.5 flex items-center justify-between border-b border-lime-500/20 bg-black/40 backdrop-blur-sm">
+    <div class="flex items-center gap-2.5">
+      <span class="w-2.5 h-2.5 rounded-full bg-lime-400 shadow-[0_0_10px_#a3e635]"></span>
+      <div>
+        <h1 class="text-sm sm:text-base font-bold tracking-wide text-stone-100">TAPE CHOIR DECK</h1>
+        <p class="text-[11px] text-stone-400">Hold ivory tape keys, press your thumb on the spinning aluminum reels to warp pitch</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-2">
+      <button id="cartBtn" type="button" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-lime-500/20 text-lime-200 border border-lime-400/30 hover:bg-lime-500/30 transition">
+        Tape: 8-Voice Choir
+      </button>
+      <button id="ageBtn" type="button" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-amber-500/20 text-amber-200 border border-amber-400/30 hover:bg-amber-500/30 transition">
+        Tape Age: Vintage
+      </button>
+    </div>
+  </header>
+
+  <main class="flex-1 flex flex-col items-center justify-center p-2 sm:p-4">
+    <div class="w-full max-w-4xl rounded-2xl overflow-hidden shadow-[0_24px_70px_rgba(0,0,0,0.75)] border border-stone-700/70 bg-stone-950" style="aspect-ratio: 16 / 10; min-height: 430px; max-height: 76vh;">
+      <canvas id="deckCanvas"></canvas>
+    </div>
+  </main>
+
+  <script>
+    let audioCtx = null;
+    let masterGain = null;
+    let tapeBus = null, tapeLp = null, hissGain = null;
+    let bpm = 92;
+
+    const CARTRIDGES = [
+      { name: '8-Voice Choir', wave: 'sawtooth', f1: 580, f2: 1220, q: 3.4, detune: 9 },
+      { name: 'String Tape',   wave: 'sawtooth', f1: 950, f2: 2400, q: 1.4, detune: 14 },
+      { name: 'Hollow Flute',  wave: 'triangle', f1: 720, f2: 1850, q: 2.2, detune: 4 },
+      { name: 'Brass Tape',    wave: 'sawtooth', f1: 640, f2: 1680, q: 2.8, detune: 7 }
+    ];
+
+    const KEYS = [
+      { label: 'C3', hz: 130.81 },
+      { label: 'D3', hz: 146.83 },
+      { label: 'Eb3', hz: 155.56 },
+      { label: 'F3', hz: 174.61 },
+      { label: 'G3', hz: 196.00 },
+      { label: 'Ab3', hz: 207.65 },
+      { label: 'Bb3', hz: 233.08 },
+      { label: 'C4', hz: 261.63 },
+      { label: 'D4', hz: 293.66 },
+      { label: 'Eb4', hz: 311.13 }
+    ];
+
+    const state = {
+      cartIdx: 0,
+      vintageAge: true,
+      reelAngle: 0,
+      tapeSpeed: 1.0,       // 0.35..1.45 (thumb braking drags this down!)
+      brakingReel: false,
+      tapeTension: 0,       // scrub wobble
+      vuNeedle: 0.12,
+      heldKeys: new Set()
+    };
+
+    const voices = new Map(); // keyIdx -> { osc1, osc2, g, f1, f2 }
+
+    function initAudio() {
+      if (audioCtx) {
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        return;
+      }
+      const AC = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AC();
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = 0.76;
+
+      // Warm oxide tape saturation + lowpass
+      const sat = audioCtx.createWaveShaper();
+      const curve = new Float32Array(256);
+      for (let i = 0; i < 256; i++) {
+        const x = (i * 2) / 255 - 1;
+        curve[i] = Math.tanh(x * 1.75);
+      }
+      sat.curve = curve;
+
+      tapeLp = audioCtx.createBiquadFilter();
+      tapeLp.type = 'lowpass';
+      tapeLp.frequency.value = 2800;
+
+      tapeBus = audioCtx.createGain();
+      tapeBus.connect(sat);
+      sat.connect(tapeLp);
+      tapeLp.connect(masterGain);
+      masterGain.connect(audioCtx.destination);
+
+      // Gentle magnetic tape hiss bed
+      const hLen = audioCtx.sampleRate * 2;
+      const hBuf = audioCtx.createBuffer(1, hLen, audioCtx.sampleRate);
+      const hd = hBuf.getChannelData(0);
+      for (let i = 0; i < hLen; i++) hd[i] = (Math.random() * 2 - 1) * 0.25;
+      const hSrc = audioCtx.createBufferSource();
+      hSrc.buffer = hBuf;
+      hSrc.loop = true;
+      const hBp = audioCtx.createBiquadFilter();
+      hBp.type = 'bandpass';
+      hBp.frequency.value = 3400;
+      hissGain = audioCtx.createGain();
+      hissGain.gain.value = 0.0001;
+      hSrc.connect(hBp); hBp.connect(hissGain); hissGain.connect(masterGain);
+      hSrc.start();
+    }
+
+    function startKeyVoice(keyIdx) {
+      initAudio();
+      if (voices.has(keyIdx)) return;
+      const now = audioCtx.currentTime;
+      const c = CARTRIDGES[state.cartIdx];
+      const baseHz = KEYS[keyIdx].hz * state.tapeSpeed;
+
+      const osc1 = audioCtx.createOscillator();
+      const osc2 = audioCtx.createOscillator();
+      osc1.type = c.wave;
+      osc2.type = c.wave;
+      osc1.frequency.value = baseHz;
+      osc2.frequency.value = baseHz * 2; // octave harmonic choir blend
+      osc1.detune.value = -c.detune;
+      osc2.detune.value = c.detune;
+
+      const f1 = audioCtx.createBiquadFilter();
+      f1.type = 'bandpass'; f1.frequency.value = c.f1; f1.Q.value = c.q;
+      const f2 = audioCtx.createBiquadFilter();
+      f2.type = 'bandpass'; f2.frequency.value = c.f2; f2.Q.value = c.q;
+
+      const g = audioCtx.createGain();
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(0.24, now + 0.14);
+
+      osc1.connect(f1); osc1.connect(f2);
+      osc2.connect(f1); osc2.connect(f2);
+      f1.connect(g); f2.connect(g);
+      g.connect(tapeBus);
+
+      osc1.start(now); osc2.start(now);
+      voices.set(keyIdx, { osc1, osc2, f1, f2, g });
+    }
+
+    function stopKeyVoice(keyIdx) {
+      const v = voices.get(keyIdx);
+      if (!v || !audioCtx) return;
+      const now = audioCtx.currentTime;
+      v.g.gain.cancelScheduledValues(now);
+      v.g.gain.setTargetAtTime(0.0001, now, 0.12);
+      v.osc1.stop(now + 0.55);
+      v.osc2.stop(now + 0.55);
+      voices.delete(keyIdx);
+    }
+
+    function updateTapePitch() {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const wow = state.vintageAge ? Math.sin(performance.now() * 0.0055) * 0.012 : 0.002;
+      const effSpeed = Math.max(0.25, state.tapeSpeed + wow + state.tapeTension * 0.12);
+
+      voices.forEach((v, kIdx) => {
+        const hz = KEYS[kIdx].hz * effSpeed;
+        v.osc1.frequency.setTargetAtTime(hz, now, 0.02);
+        v.osc2.frequency.setTargetAtTime(hz * 2, now, 0.02);
+      });
+      if (tapeLp) tapeLp.frequency.setTargetAtTime(1200 + effSpeed * 1900, now, 0.04);
+      if (hissGain) {
+        const targetHiss = (voices.size > 0 && state.vintageAge) ? 0.045 : 0.0001;
+        hissGain.gain.setTargetAtTime(targetHiss, now, 0.08);
+      }
+    }
+
+    // ===== Canvas & Layout =====
+    const canvas = document.getElementById('deckCanvas');
+    const ctx = canvas.getContext('2d');
+    let W = 800, H = 500;
+
+    function resize() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = rect.width; H = rect.height;
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resize);
+
+    function getLayout() {
+      const woodW = Math.max(12, W * 0.026);
+      const reelR = Math.min(W * 0.155, H * 0.23, 108);
+      const reelY = H * 0.295;
+      const leftReel = { x: W * 0.28, y: reelY, r: reelR };
+      const rightReel = { x: W * 0.72, y: reelY, r: reelR };
+      const vu = { x: W * 0.50, y: reelY - 12, w: Math.min(130, W * 0.18), h: 66 };
+      const headY = H * 0.575;
+      const headBlock = { x: W * 0.50, y: headY, w: 224, h: 34 };
+
+      const keyAreaX = woodW + 18;
+      const keyAreaW = W - (woodW + 18) * 2;
+      const keyY = H * 0.67;
+      const keyH = H * 0.29;
+      const keyW = keyAreaW / KEYS.length;
+      const keys = KEYS.map((k, i) => ({
+        idx: i, label: k.label,
+        x: keyAreaX + i * keyW + 2, y: keyY, w: keyW - 4, h: keyH
+      }));
+      return { woodW, leftReel, rightReel, vu, headY, headBlock, keys };
+    }
+
+    function drawReel(r, angle, isBraked) {
+      ctx.save();
+      ctx.translate(r.x, r.y);
+
+      // Dark brown magnetic tape pack wound inside reel
+      ctx.beginPath();
+      ctx.arc(0, 0, r.r * 0.84, 0, Math.PI * 2);
+      ctx.fillStyle = '#2e1d14';
+      ctx.fill();
+
+      // Rotating brushed aluminum flange
+      ctx.rotate(angle);
+      const alum = ctx.createRadialGradient(-r.r * 0.2, -r.r * 0.2, 6, 0, 0, r.r);
+      alum.addColorStop(0, isBraked ? '#fde68a' : '#e5e7eb');
+      alum.addColorStop(0.6, '#9ca3af');
+      alum.addColorStop(1, '#52525b');
+
+      ctx.beginPath();
+      ctx.arc(0, 0, r.r, 0, Math.PI * 2);
+      ctx.fillStyle = alum;
+      ctx.fill();
+      ctx.strokeStyle = isBraked ? '#a3e635' : '#3f3f46';
+      ctx.lineWidth = isBraked ? 3 : 2;
+      ctx.stroke();
+
+      // 3 classic NAB cutout windows showing brown tape underneath
+      for (let i = 0; i < 3; i++) {
+        const a0 = (i * Math.PI * 2) / 3 + 0.25;
+        const a1 = a0 + 1.35;
+        ctx.beginPath();
+        ctx.arc(0, 0, r.r * 0.84, a0, a1);
+        ctx.arc(0, 0, r.r * 0.36, a1, a0, true);
+        ctx.closePath();
+        ctx.fillStyle = '#2b180e';
+        ctx.fill();
+        ctx.strokeStyle = '#3f3f46';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+
+      // Center NAB hub & chrome cap
+      ctx.beginPath();
+      ctx.arc(0, 0, r.r * 0.22, 0, Math.PI * 2);
+      ctx.fillStyle = '#18181b';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(0, 0, r.r * 0.11, 0, Math.PI * 2);
+      ctx.fillStyle = '#e4e4e7';
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function render() {
+      const L = getLayout();
+      if (!state.brakingReel) {
+        state.tapeSpeed += (1.0 - state.tapeSpeed) * 0.07;
+      }
+      state.tapeTension *= 0.88;
+      const spinStep = (voices.size > 0 ? 0.052 : 0.012) * state.tapeSpeed;
+      state.reelAngle += spinStep;
+      updateTapePitch();
+
+      const targetVu = voices.size > 0 ? Math.min(0.95, 0.32 + voices.size * 0.18 + Math.random() * 0.06) : 0.08;
+      state.vuNeedle += (targetVu - state.vuNeedle) * 0.15;
+
+      ctx.clearRect(0, 0, W, H);
+
+      // Walnut side cheeks
+      ctx.fillStyle = '#472512';
+      ctx.fillRect(0, 0, L.woodW, H);
+      ctx.fillRect(W - L.woodW, 0, L.woodW, H);
+
+      // Matte charcoal deck faceplate
+      const plate = ctx.createLinearGradient(0, 0, 0, H);
+      plate.addColorStop(0, '#26292e');
+      plate.addColorStop(0.55, '#191b1f');
+      plate.addColorStop(1, '#121316');
+      ctx.fillStyle = plate;
+      ctx.fillRect(L.woodW, 0, W - L.woodW * 2, H);
+
+      // Tape path ribbon threading from left reel -> guide -> playhead -> guide -> right reel
+      ctx.strokeStyle = '#5c3317';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(L.leftReel.x - L.leftReel.r * 0.5, L.leftReel.y + L.leftReel.r * 0.65);
+      ctx.lineTo(L.leftReel.x - L.leftReel.r * 0.25, L.headY);
+      ctx.lineTo(L.rightReel.x + L.rightReel.r * 0.25, L.headY);
+      ctx.lineTo(L.rightReel.x + L.rightReel.r * 0.5, L.rightReel.y + L.rightReel.r * 0.65);
+      ctx.stroke();
+
+      // Draw both aluminum NAB reels
+      drawReel(L.leftReel, state.reelAngle, state.brakingReel);
+      drawReel(L.rightReel, state.reelAngle * 1.04, state.brakingReel);
+
+      // Warm Amber Analog VU Meter between reels
+      ctx.save();
+      const vx = L.vu.x - L.vu.w / 2, vy = L.vu.y - L.vu.h / 2;
+      ctx.fillStyle = '#fef3c7';
+      ctx.strokeStyle = '#3f3f46';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(vx, vy, L.vu.w, L.vu.h, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      // VU scale arc
+      ctx.beginPath();
+      ctx.arc(L.vu.x, vy + L.vu.h + 12, L.vu.h * 0.9, -Math.PI * 0.72, -Math.PI * 0.28);
+      ctx.strokeStyle = '#18181b';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(L.vu.x, vy + L.vu.h + 12, L.vu.h * 0.9, -Math.PI * 0.40, -Math.PI * 0.28);
+      ctx.strokeStyle = '#dc2626';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      // Swinging needle
+      const nAng = -Math.PI * 0.72 + state.vuNeedle * Math.PI * 0.44;
+      ctx.beginPath();
+      ctx.moveTo(L.vu.x, vy + L.vu.h - 2);
+      ctx.lineTo(L.vu.x + Math.cos(nAng) * (L.vu.h * 0.85), vy + L.vu.h + 12 + Math.sin(nAng) * (L.vu.h * 0.85));
+      ctx.strokeStyle = '#b91c1c';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.font = '700 9px ui-monospace, monospace';
+      ctx.fillStyle = '#451a03';
+      ctx.textAlign = 'center';
+      ctx.fillText(`VU  ${Math.round(state.tapeSpeed * 100)}%`, L.vu.x, vy + 14);
+      ctx.restore();
+
+      // Chrome Tape Head Block & Brass Guide Rollers
+      ctx.fillStyle = '#3f3f46';
+      ctx.strokeStyle = '#71717a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(L.headBlock.x - L.headBlock.w / 2, L.headBlock.y - L.headBlock.h / 2, L.headBlock.w, L.headBlock.h, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.font = '700 9px ui-monospace, monospace';
+      ctx.fillStyle = voices.size > 0 ? '#a3e635' : '#9ca3af';
+      ctx.textAlign = 'center';
+      ctx.fillText(state.brakingReel ? 'THUMB BRAKE!' : 'PLAYHEAD — TOUCH REELS TO WARP', L.headBlock.x, L.headBlock.y + 4);
+
+      // 10 Vintage Ivory Mellotron Tape Keys
+      L.keys.forEach(k => {
+        const down = state.heldKeys.has(k.idx);
+        const yOff = down ? 4 : 0;
+        ctx.fillStyle = down ? '#bef264' : '#f4efe6';
+        ctx.strokeStyle = down ? '#65a30d' : '#52525b';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(k.x, k.y + yOff, k.w, k.h - yOff, 6);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.font = '800 11px ui-monospace, monospace';
+        ctx.fillStyle = '#18181b';
+        ctx.textAlign = 'center';
+        ctx.fillText(k.label, k.x + k.w / 2, k.y + k.h - 14);
+      });
+
+      requestAnimationFrame(render);
+    }
+
+    // ===== Multi-Touch Pointer Events (Play keys + Brake reels simultaneously!) =====
+    const active = new Map(); // pointerId -> { mode: 'key'|'reel', keyIdx, lastX }
+
+    function getPos(e) {
+      const rect = canvas.getBoundingClientRect();
+      return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    }
+
+    function hitKey(p, L) {
+      for (const k of L.keys) {
+        if (p.x >= k.x && p.x <= k.x + k.w && p.y >= k.y && p.y <= k.y + k.h) return k.idx;
+      }
+      return -1;
+    }
+
+    canvas.addEventListener('pointerdown', e => {
+      initAudio();
+      canvas.setPointerCapture(e.pointerId);
+      const p = getPos(e);
+      const L = getLayout();
+
+      // Check Aluminum Reels (Thumb Brake / Speed Warp)
+      const onLeft = Math.hypot(p.x - L.leftReel.x, p.y - L.leftReel.y) <= L.leftReel.r + 12;
+      const onRight = Math.hypot(p.x - L.rightReel.x, p.y - L.rightReel.y) <= L.rightReel.r + 12;
+      if (onLeft || onRight) {
+        state.brakingReel = true;
+        state.tapeSpeed = 0.72;
+        active.set(e.pointerId, { mode: 'reel', lastX: p.x, lastY: p.y });
+        return;
+      }
+
+      // Check Ivory Keys
+      const ki = hitKey(p, L);
+      if (ki >= 0) {
+        state.heldKeys.add(ki);
+        startKeyVoice(ki);
+        active.set(e.pointerId, { mode: 'key', keyIdx: ki });
+      }
+    });
+
+    canvas.addEventListener('pointermove', e => {
+      const rec = active.get(e.pointerId);
+      if (!rec) return;
+      const p = getPos(e);
+      const L = getLayout();
+
+      if (rec.mode === 'reel') {
+        const dx = p.x - rec.lastX;
+        rec.lastX = p.x;
+        state.tapeSpeed = Math.max(0.32, Math.min(1.42, state.tapeSpeed + dx * 0.008));
+        return;
+      }
+
+      if (rec.mode === 'key') {
+        const ki = hitKey(p, L);
+        if (ki !== rec.keyIdx) {
+          if (rec.keyIdx >= 0) {
+            state.heldKeys.delete(rec.keyIdx);
+            stopKeyVoice(rec.keyIdx);
+          }
+          rec.keyIdx = ki;
+          if (ki >= 0) {
+            state.heldKeys.add(ki);
+            startKeyVoice(ki);
+          }
+        }
+      }
+    });
+
+    function endTouch(e) {
+      const rec = active.get(e.pointerId);
+      if (!rec) return;
+      active.delete(e.pointerId);
+      if (rec.mode === 'reel') {
+        let stillBraking = false;
+        active.forEach(v => { if (v.mode === 'reel') stillBraking = true; });
+        if (!stillBraking) state.brakingReel = false;
+      } else if (rec.mode === 'key' && rec.keyIdx >= 0) {
+        state.heldKeys.delete(rec.keyIdx);
+        stopKeyVoice(rec.keyIdx);
+      }
+    }
+    canvas.addEventListener('pointerup', endTouch);
+    canvas.addEventListener('pointercancel', endTouch);
+
+    document.getElementById('cartBtn').addEventListener('click', () => {
+      initAudio();
+      state.cartIdx = (state.cartIdx + 1) % CARTRIDGES.length;
+      document.getElementById('cartBtn').textContent = 'Tape: ' + CARTRIDGES[state.cartIdx].name;
+    });
+    document.getElementById('ageBtn').addEventListener('click', () => {
+      state.vintageAge = !state.vintageAge;
+      document.getElementById('ageBtn').textContent = 'Tape Age: ' + (state.vintageAge ? 'Vintage' : 'Clean');
+    });
+
+    window.addEventListener('load', () => {
+      resize();
+      render();
+    });
+  </script>
+
+<!-- TRACKDECK_V3_START -->
+  <section id="trackDeckBar" class="border-t border-slate-800 bg-[#0b101b] px-3 py-2 text-xs">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span class="font-extrabold text-amber-300 uppercase tracking-wider text-[10px] mr-1">📼 TrackDeck</span>
+        <button id="tdRecBtn" type="button" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold transition">● Record Layer 1</button>
+        <button id="tdRedoBtn" type="button" class="hidden px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold transition">↻ Redo My Layer</button>
+        <button id="tdPlayBtn" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition">▶ Play Layers (0)</button>
+        <button id="tdSaveBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold transition">⬇ Save Tape</button>
+        <button id="tdShareBtn" type="button" class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-semibold transition">📤 Share Tape</button>
+        <label class="cursor-pointer px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 font-semibold transition">
+          📂 Load Tape
+          <input id="tdLoadInput" type="file" accept=".json,.tape.json,.synth.json" class="hidden" />
+        </label>
+      </div>
+      <span id="tdStatus" class="font-mono text-[11px] text-slate-400">Ready — record Layer 1 or load a friend's tape</span>
+    </div>
+    <div id="tdLayersRow" class="max-w-7xl mx-auto flex flex-wrap items-center gap-1.5 mt-1.5"></div>
+  </section>
+<!-- TRACKDECK_V3_END -->
+<script>
+/* TRACKDECK_V3_JS_START */
+    (function initTrackDeckV31() {
+      const tdTracks = [];
+      let tdPlaying = false, tdRecording = false, tdSources = [];
+      let tdRecNode = null, tdRecSink = null, tdChunks = [], tdCountdownTimer = null, tdStopTimer = null;
+      let tdLastMyTrackId = null, tdReplaceIdx = -1;
+
+      const elStatus = document.getElementById('tdStatus');
+      const elPlayBtn = document.getElementById('tdPlayBtn');
+      const elRecBtn = document.getElementById('tdRecBtn');
+      const elRedoBtn = document.getElementById('tdRedoBtn');
+      const elLayersRow = document.getElementById('tdLayersRow');
+
+      function getBpm() {
+        const el = Array.from(document.querySelectorAll('input')).find(i => i.id === 'bpmSlider' || i.id === 'bpmInput');
+        const v = el ? Number(el.value) : (typeof bpm !== 'undefined' ? Number(bpm) : 112);
+        return Math.max(50, Math.min(200, v || 112));
+      }
+
+      function getHostAudio() {
+        if (typeof initAudio === 'function') { try { initAudio(); } catch {} }
+        const ac = (typeof audioCtx !== 'undefined' && audioCtx) ? audioCtx : (window.__tdAc || (window.__tdAc = new (window.AudioContext || window.webkitAudioContext)()));
+        if (ac.state === 'suspended') ac.resume();
+        const bus = (typeof masterGain !== 'undefined' && masterGain) ? masterGain
+          : (typeof faderGain !== 'undefined' && faderGain) ? faderGain
+          : (typeof gain !== 'undefined' && gain) ? gain
+          : null;
+        return { ac, bus };
+      }
+
+      function encodeMonoWav(floatSamples, srcRate, targetRate = 22050) {
+        const ratio = srcRate / targetRate;
+        const outLen = Math.max(1, Math.floor(floatSamples.length / ratio));
+        let peak = 0.0001;
+        const down = new Float32Array(outLen);
+        for (let i = 0; i < outLen; i++) {
+          const v = floatSamples[Math.min(floatSamples.length - 1, Math.floor(i * ratio))];
+          down[i] = v;
+          const a = Math.abs(v);
+          if (a > peak) peak = a;
+        }
+        const norm = Math.min(4.0, 0.707 / peak);
+        const buf = new ArrayBuffer(44 + outLen * 2);
+        const view = new DataView(buf);
+        const ws = (o, s) => { for (let i = 0; i < s.length; i++) view.setUint8(o + i, s.charCodeAt(i)); };
+        ws(0, 'RIFF'); view.setUint32(4, 36 + outLen * 2, true);
+        ws(8, 'WAVE'); ws(12, 'fmt ');
+        view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+        view.setUint32(24, targetRate, true); view.setUint32(28, targetRate * 2, true);
+        view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+        ws(36, 'data'); view.setUint32(40, outLen * 2, true);
+        for (let i = 0; i < outLen; i++) {
+          const s = Math.max(-1, Math.min(1, down[i] * norm));
+          view.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+        }
+        return new Uint8Array(buf);
+      }
+
+      function u8ToBase64(u8) {
+        let bin = '';
+        for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+        return btoa(bin);
+      }
+
+      function b64ToAb(b64) {
+        const bin = atob(b64), u8 = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+        return u8.buffer;
+      }
+
+      function syncRecLabels() {
+        if (!tdRecording) {
+          elRecBtn.textContent = tdTracks.length > 0 ? '● Record Another Layer' : '● Record Layer 1';
+        }
+        const hasMy = tdLastMyTrackId && tdTracks.some(t => t.id === tdLastMyTrackId);
+        if (hasMy && !tdRecording) elRedoBtn.classList.remove('hidden');
+        else elRedoBtn.classList.add('hidden');
+      }
+
+      function renderLayers() {
+        elPlayBtn.textContent = tdPlaying ? `⏹ Stop Layers (${tdTracks.length})` : `▶ Play Layers (${tdTracks.length})`;
+        syncRecLabels();
+        elLayersRow.innerHTML = '';
+        tdTracks.forEach((tr, idx) => {
+          const pill = document.createElement('div');
+          pill.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-slate-900 border border-slate-700 text-[11px]';
+          pill.innerHTML = `
+            <span class="w-2 h-2 rounded-full" style="background:${tr.color}"></span>
+            <span class="font-semibold ${tr.muted ? 'line-through text-slate-500' : 'text-slate-200'}">L${idx + 1} • ${tr.label}</span>
+            <button type="button" class="td-mute text-[10px] px-1 rounded bg-slate-800 text-slate-300 hover:text-white">${tr.muted ? 'Unmute' : 'Mute'}</button>
+            <button type="button" class="td-redo-one text-[10px] px-1 rounded bg-slate-800 text-amber-300 hover:text-amber-200" title="Erase &amp; Re-record this layer">↻</button>
+            <button type="button" class="td-del text-[10px] px-1 rounded bg-slate-800 text-rose-300 hover:text-rose-200" title="Erase layer">✕</button>
+          `;
+          pill.querySelector('.td-mute').addEventListener('click', () => {
+            tr.muted = !tr.muted;
+            if (tdPlaying) { stopLayers(); startLayers(); }
+            renderLayers();
+          });
+          pill.querySelector('.td-redo-one').addEventListener('click', () => {
+            tdTracks.splice(idx, 1);
+            if (tdPlaying) stopLayers();
+            tdReplaceIdx = idx;
+            renderLayers();
+            startRecordingFlow();
+          });
+          pill.querySelector('.td-del').addEventListener('click', () => {
+            tdTracks.splice(idx, 1);
+            if (tdPlaying) { stopLayers(); if (tdTracks.length) startLayers(); }
+            renderLayers();
+          });
+          elLayersRow.appendChild(pill);
+        });
+      }
+
+      function stopLayers() {
+        tdSources.forEach(s => { try { s.stop(); } catch {} });
+        tdSources = [];
+        tdPlaying = false;
+        renderLayers();
+      }
+
+      function startLayers() {
+        if (!tdTracks.length) { elStatus.textContent = 'No layers yet — hit Record Layer 1 or Load Tape'; return; }
+        const { ac } = getHostAudio();
+        stopLayers();
+        const t0 = ac.currentTime + 0.05;
+        tdTracks.forEach(tr => {
+          if (tr.muted || !tr.audioBuffer) return;
+          const src = ac.createBufferSource();
+          src.buffer = tr.audioBuffer;
+          src.loop = true;
+          const g = ac.createGain();
+          g.gain.value = 0.82;
+          src.connect(g);
+          g.connect(ac.destination);
+          src.start(t0);
+          tdSources.push(src);
+        });
+        tdPlaying = true;
+        renderLayers();
+        elStatus.textContent = `Looping ${tdTracks.filter(t => !t.muted).length} layer(s)`;
+      }
+
+      function finishRecording(ac, bus) {
+        tdRecording = false;
+        clearTimeout(tdStopTimer);
+        if (tdRecNode) { try { if (bus) bus.disconnect(tdRecNode); tdRecNode.disconnect(); } catch {} tdRecNode = null; }
+        if (tdRecSink) { try { tdRecSink.disconnect(); } catch {} tdRecSink = null; }
+
+        const total = tdChunks.reduce((acc, c) => acc + c.length, 0);
+        if (total < 1024) { elStatus.textContent = 'Recording too short'; syncRecLabels(); return; }
+        const merged = new Float32Array(total);
+        let off = 0;
+        for (const c of tdChunks) { merged.set(c, off); off += c.length; }
+
+        const wavU8 = encodeMonoWav(merged, ac.sampleRate, 22050);
+        const dataUri = 'data:audio/wav;base64,' + u8ToBase64(wavU8);
+        const newId = 'trk_' + Date.now().toString(36);
+        ac.decodeAudioData(wavU8.buffer.slice(0), decoded => {
+          const entry = {
+            id: newId, label: "Tape Choir", originSynth: "tape_choir_deck", color: "#a3e635",
+            muted: false, dataUri, audioBuffer: decoded
+          };
+          if (tdReplaceIdx >= 0 && tdReplaceIdx <= tdTracks.length) {
+            tdTracks.splice(tdReplaceIdx, 0, entry);
+          } else {
+            tdTracks.push(entry);
+          }
+          tdReplaceIdx = -1;
+          tdLastMyTrackId = newId;
+          elStatus.textContent = `Saved Layer ${tdTracks.length} (${(wavU8.length / 1024).toFixed(0)} KB WAV)`;
+          renderLayers();
+          startLayers();
+        });
+      }
+
+      function startRecordingFlow() {
+        const { ac, bus } = getHostAudio();
+        if (tdRecording) { finishRecording(ac, bus); return; }
+        if (!bus) { elStatus.textContent = 'Play a note first to wake the synth audio engine, then tap Record'; return; }
+        const curBpm = getBpm();
+        const beatMs = 60000 / curBpm;
+        const loopMs = beatMs * 16;
+
+        let count = 4;
+        elRecBtn.textContent = `Countdown ${count}...`;
+        elStatus.textContent = `Count-in at ${curBpm} BPM — get ready!`;
+        clearInterval(tdCountdownTimer);
+        tdCountdownTimer = setInterval(() => {
+          count--;
+          if (count > 0) {
+            elRecBtn.textContent = `Countdown ${count}...`;
+          } else {
+            clearInterval(tdCountdownTimer);
+            tdRecording = true;
+            tdChunks = [];
+            elRecBtn.textContent = '⏹ Stop Rec (4 Bars)';
+            elRedoBtn.classList.add('hidden');
+            elStatus.textContent = `Recording 4 bars (${(loopMs / 1000).toFixed(1)}s)...`;
+            if (tdTracks.length) startLayers();
+            tdRecNode = ac.createScriptProcessor(2048, 1, 1);
+            tdRecSink = ac.createGain();
+            tdRecSink.gain.value = 0;
+            tdRecNode.onaudioprocess = ev => {
+              if (!tdRecording) return;
+              tdChunks.push(new Float32Array(ev.inputBuffer.getChannelData(0)));
+            };
+            bus.connect(tdRecNode);
+            tdRecNode.connect(tdRecSink);
+            tdRecSink.connect(ac.destination);
+            tdStopTimer = setTimeout(() => finishRecording(ac, bus), loopMs);
+          }
+        }, beatMs);
+      }
+
+      async function saveOrShareTape(shareMode) {
+        if (!tdTracks.length) { elStatus.textContent = 'Record at least 1 layer first!'; return; }
+        const curBpm = getBpm();
+        const bundle = {
+          schemaVersion: '3.0.0',
+          loopSpec: { bpm: curBpm, beatsPerBar: 4, loopBars: 4, sampleRate: 22050 },
+          musicalContext: { bpm: curBpm, beatsPerBar: 4 },
+          lineage: { originSynth: "tape_choir_deck", turnNumber: tdTracks.length },
+          tracks: tdTracks.map((t, i) => ({
+            trackId: t.id, layerIndex: i + 1, label: t.label, originSynth: t.originSynth,
+            color: t.color, muted: t.muted, stemAudio: { format: 'audio/wav', dataUri: t.dataUri }
+          }))
+        };
+        const jsonStr = JSON.stringify(bundle);
+        const fn = `sonic_tape_${tdTracks.length}layers_${curBpm}bpm.tape.json`;
+        const blob = new Blob([jsonStr], { type: 'application/json' });
+        if (shareMode && navigator.share) {
+          try {
+            const file = new File([blob], fn, { type: 'application/json' });
+            if (navigator.canShare && navigator.canShare({ files: [file] })) {
+              await navigator.share({ title: 'Sonic Suite Tape', text: `Add Layer ${tdTracks.length + 1} at ${curBpm} BPM!`, files: [file] });
+              elStatus.textContent = 'Shared tape via Share Sheet!';
+              return;
+            }
+          } catch (err) { if (err && err.name === 'AbortError') return; }
+        }
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = fn;
+        a.click();
+        elStatus.textContent = `Exported ${fn} (${(jsonStr.length / 1024).toFixed(0)} KB)`;
+      }
+
+      elRecBtn.addEventListener('click', startRecordingFlow);
+      elRedoBtn.addEventListener('click', () => {
+        const i = tdTracks.findIndex(t => t.id === tdLastMyTrackId);
+        if (i !== -1) {
+          tdTracks.splice(i, 1);
+          tdReplaceIdx = i;
+        }
+        if (tdPlaying) stopLayers();
+        renderLayers();
+        startRecordingFlow();
+      });
+      elPlayBtn.addEventListener('click', () => tdPlaying ? stopLayers() : startLayers());
+      document.getElementById('tdSaveBtn').addEventListener('click', () => saveOrShareTape(false));
+      document.getElementById('tdShareBtn').addEventListener('click', () => saveOrShareTape(true));
+
+      document.getElementById('tdLoadInput').addEventListener('change', e => {
+        const f = e.target.files[0]; if (!f) return;
+        const r = new FileReader();
+        r.onload = async ev => {
+          try {
+            const data = JSON.parse(ev.target.result);
+            if (!Array.isArray(data.tracks) || !data.tracks.length) { elStatus.textContent = 'No audio tracks[] in file'; return; }
+            const { ac } = getHostAudio();
+            stopLayers();
+            tdTracks.length = 0;
+            tdLastMyTrackId = null;
+            for (const tr of data.tracks) {
+              const uri = tr.stemAudio && tr.stemAudio.dataUri;
+              if (!uri || !uri.includes('base64,')) continue;
+              const decoded = await ac.decodeAudioData(b64ToAb(uri.split('base64,')[1]));
+              tdTracks.push({
+                id: tr.trackId || ('trk_' + Math.random().toString(36).slice(2, 7)),
+                label: tr.label || tr.originSynth || 'Layer',
+                originSynth: tr.originSynth || 'synth',
+                color: tr.color || '#38bdf8',
+                muted: !!tr.muted,
+                dataUri: uri,
+                audioBuffer: decoded
+              });
+            }
+            renderLayers();
+            elStatus.textContent = `Loaded ${tdTracks.length} layer(s) — tap Record Another Layer!`;
+          } catch { elStatus.textContent = 'Could not load tape file'; }
+        };
+        r.readAsText(f);
+        e.target.value = '';
+      });
+    })();
+/* TRACKDECK_V3_JS_END */
+</script>
+</body>
+</html>

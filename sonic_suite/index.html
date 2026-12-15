@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sonic Suite — Mobile Synth Launcher</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style id="sonic-suite-theme-tokens">
+    :root {
+      --synth-bg: #080c14;
+      --synth-panel: #111623;
+      --synth-border: rgba(148, 163, 184, 0.18);
+      --synth-text: #f1f5f9;
+      --font-ui: 'Inter', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    }
+    body { font-family: var(--font-ui); background: var(--synth-bg); color: var(--synth-text); }
+    .mono { font-family: var(--font-mono); }
+  </style>
+</head>
+<body class="min-h-screen antialiased pb-10">
+  <header class="sticky top-0 z-20 border-b border-slate-800/90 bg-[#080c14]/90 backdrop-blur px-4 py-3">
+    <div class="max-w-5xl mx-auto space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h1 class="text-lg font-extrabold tracking-tight text-white">Sonic Suite</h1>
+          <p class="text-xs text-slate-400">24 browser synths, RCM theory &amp; voice lab, and trading cards</p>
+        </div>
+        <span class="mono text-[11px] px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-400/30">
+          iPhone: flip Silent switch OFF for audio
+        </span>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <input id="searchBox" type="search" placeholder="Search synths (e.g. 808, harp, scratch, dub)..." class="flex-1 min-w-[200px] px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-sky-400" />
+        <div id="filterRow" class="flex flex-wrap gap-1.5"></div>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-4 pt-5">
+    <div id="grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+  </main>
+
+  <script>
+    const ITEMS = [{"num": "#01", "name": "TR-808 Workstation", "file": "tr808_workstation_synth.html", "cat": "rhythm", "desc": "6-channel drum matrix + 4 synth lanes + .mid export"}, {"num": "#02", "name": "Air-Chord / Air Harp", "file": "air_harp_synth.html", "cat": "air", "desc": "Swipeable light beams + optional camera strum"}, {"num": "#03", "name": "OmniNote Studio", "file": "omninote_studio_synth.html", "cat": "harm", "desc": "Circle-of-Fifths chord pads + 3-octave strumplate"}, {"num": "#04", "name": "SONIC CLAY v2", "file": "sonic_clay_v2_synth.html", "cat": "harm", "desc": "3D ferro-sphere sculpture + 6-voice drone"}, {"num": "#05", "name": "Euclid's Compass", "file": "euclids_compass_synth.html", "cat": "rhythm", "desc": "3 concentric Euclidean polygons + FM bells"}, {"num": "#06", "name": "Lipstick & Tape", "file": "lipstick_and_tape_synth.html", "cat": "air", "desc": "4-string baritone guitar + tape capstan + spring tank"}, {"num": "#07", "name": "Shortwave Heterodyne", "file": "shortwave_heterodyne_synth.html", "cat": "chaos", "desc": "5\u201315 MHz flywheel radio dial + BFO + formants"}, {"num": "#08", "name": "Cellular Groovebox", "file": "cellular_groovebox_synth.html", "cat": "chaos", "desc": "Game of Life 24\u00d716 grid + 303 acid filter"}, {"num": "#09", "name": "Pendulum Phase Loom", "file": "pendulum_phase_loom_synth.html", "cat": "rhythm", "desc": "3 coupled pendulums crossing an optical gate"}, {"num": "#10", "name": "Ratchet & Escapement", "file": "ratchet_escapement_synth.html", "cat": "rhythm", "desc": "3 brass clockwork gears + 32nd-note ratchet pawl"}, {"num": "#11", "name": "Pedal Steel Prism", "file": "pedal_steel_prism_synth.html", "cat": "air", "desc": "6-string slide glissando + Pedals A/B/C & levers"}, {"num": "#12", "name": "Bow & Rosin", "file": "bow_and_rosin_synth.html", "cat": "air", "desc": "Bowed cello string physics + harmonic nodes"}, {"num": "#13", "name": "Wind Harp & Canyon", "file": "wind_harp_canyon_synth.html", "cat": "air", "desc": "Aeolian canyon wires + draggable wind cliffs"}, {"num": "#14", "name": "Tape Orchard", "file": "tape_orchard_synth.html", "cat": "harm", "desc": "4 prime-length Frippertronics tape loops"}, {"num": "#15", "name": "Bounce Box", "file": "bounce_box_synth.html", "cat": "chaos", "desc": "Drawable trampolines + gravity multiball FM plucks"}, {"num": "#16", "name": "Spectral Prism", "file": "spectral_prism_synth.html", "cat": "harm", "desc": "16 paintable partials + 19-TET / 31-TET / BP"}, {"num": "#17", "name": "Counterpoint Loom", "file": "counterpoint_loom_synth.html", "cat": "harm", "desc": "2-voice Cantus Firmus & Counterpoint + .mid export"}, {"num": "#18", "name": "Glass Armonica & Bells", "file": "glass_armonica_synth.html", "cat": "air", "desc": "12 tunable water glasses + mallet & rim-rub modes"}, {"num": "#19", "name": "Vowel Choir & Talkbox", "file": "vowel_choir_talkbox_synth.html", "cat": "harm", "desc": "2D A\u2013E\u2013I\u2013O\u2013U formant pad + detuned choir"}, {"num": "#20", "name": "Dub Siren & Tape Desk", "file": "dub_siren_desk_synth.html", "cat": "chaos", "desc": "LFO siren, laser drop, skank & runaway tape echo"}, {"num": "#21", "name": "Mbira & Thumb Piano", "file": "mbira_thumb_piano_synth.html", "cat": "rhythm", "desc": "13 alternating tines + bottle-cap buzz + ostinato"}, {"num": "#22", "name": "Tape Choir & Flute Deck", "file": "tape_choir_deck_synth.html", "cat": "harm", "desc": "Mellotron-style 3-tape keyboard + 8s strip runout"}, {"num": "#23", "name": "Brass Slide & Plunger", "file": "brass_slide_mute_synth.html", "cat": "air", "desc": "7-position brass slide + Open/Straight/Harmon/Plunger"}, {"num": "#24", "name": "Cut & Scratch Lab", "file": "cut_scratch_lab_synth.html", "cat": "rhythm", "desc": "Interactive vinyl scratcher + hot cues + WAV loader"}, {"num": "\u2605 RCM", "name": "RCM Ear & Voice Studio", "file": "rcm_ear_and_theory_studio.html", "cat": "tools", "desc": "Intervals, grand staff, flashcards & mic pitch coach"}, {"num": "\ud83c\udccf DECK", "name": "25-Card Synth Deck", "file": "sonic_suite_card_deck.html", "cat": "tools", "desc": "All 25 trading cards with QR codes & WAV track share"}, {"num": "\ud83d\udee0\ufe0f CARD", "name": "Trading Card Studio", "file": "synth_trading_card_studio.html", "cat": "tools", "desc": "Customize & export PNG trading cards + iOS Share"}];
+    const CATS = [
+      ['all', 'All (27)'],
+      ['rhythm', 'Rhythm'],
+      ['air', 'Air/String'],
+      ['harm', 'Harmonic'],
+      ['chaos', 'Generative'],
+      ['tools', 'Studio & Cards']
+    ];
+    const ACCENTS = {
+      rhythm: 'border-l-orange-500 text-orange-300',
+      air: 'border-l-teal-400 text-teal-300',
+      harm: 'border-l-violet-400 text-violet-300',
+      chaos: 'border-l-pink-500 text-pink-300',
+      tools: 'border-l-emerald-400 text-emerald-300'
+    };
+
+    let activeCat = 'all';
+    let query = '';
+
+    function renderFilters() {
+      const row = document.getElementById('filterRow');
+      row.innerHTML = '';
+      CATS.forEach(([k, lbl]) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = lbl;
+        b.className = activeCat === k
+          ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-600 text-white'
+          : 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-slate-300 border border-slate-800 hover:bg-slate-800';
+        b.addEventListener('click', () => { activeCat = k; renderFilters(); renderGrid(); });
+        row.appendChild(b);
+      });
+    }
+
+    function renderGrid() {
+      const grid = document.getElementById('grid');
+      grid.innerHTML = '';
+      const q = query.trim().toLowerCase();
+      const filtered = ITEMS.filter(it =>
+        (activeCat === 'all' || it.cat === activeCat) &&
+        (!q || it.name.toLowerCase().includes(q) || it.desc.toLowerCase().includes(q) || it.num.toLowerCase().includes(q))
+      );
+      filtered.forEach(it => {
+        const a = document.createElement('a');
+        a.href = it.file;
+        const acc = ACCENTS[it.cat] || 'border-l-sky-400 text-sky-300';
+        a.className = `block rounded-2xl bg-[#111623] hover:bg-[#171e2f] border border-slate-800 border-l-4 ${acc.split(' ')[0]} p-4 transition active:scale-[0.99]`;
+        a.innerHTML = `
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <span class="mono text-[11px] font-bold ${acc.split(' ')[1]}">${it.num}</span>
+            <span class="text-[10px] text-slate-500">Open →</span>
+          </div>
+          <div class="text-sm font-extrabold text-white mb-1">${it.name}</div>
+          <p class="text-xs text-slate-400 leading-snug">${it.desc}</p>
+        `;
+        grid.appendChild(a);
+      });
+    }
+
+    document.getElementById('searchBox').addEventListener('input', e => { query = e.target.value; renderGrid(); });
+    renderFilters();
+    renderGrid();
+  </script>
+</body>
+</html>

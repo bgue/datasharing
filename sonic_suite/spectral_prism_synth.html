@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Spectral Prism — 16-Partial Additive & Microtonal Choir Organ (#16)</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; background: #070910; color: #f8fafc; }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    input[type="range"] { accent-color: #a855f7; cursor: pointer; }
+    canvas { touch-action: none; }
+  </style>
+  <style id="sonic-suite-theme-tokens">
+    :root {
+      --synth-bg: #080c14;
+      --synth-panel: #101624;
+      --synth-panel-alt: #0c111c;
+      --synth-border: rgba(148, 163, 184, 0.18);
+      --synth-accent: #38bdf8;
+      --synth-accent-2: #a78bfa;
+      --synth-text: #f1f5f9;
+      --synth-muted: #94a3b8;
+      --synth-radius: 14px;
+      --font-ui: 'Inter', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-[#070910] text-slate-100">
+  <header class="border-b border-slate-800 bg-[#0d101b] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-rose-500 via-amber-400 to-cyan-400 p-0.5">
+        <div class="w-full h-full bg-[#0d101b] rounded-[10px] flex items-center justify-center mono text-xs font-bold text-white">#16</div>
+      </div>
+      <div>
+        <h1 class="text-sm sm:text-base font-bold tracking-tight text-white">Spectral Prism</h1>
+        <p class="text-[11px] text-slate-400">16-Partial Rainbow Additive Organ · 19-TET / 31-TET / Bohlen-Pierce / Harmonic Series</p>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <button id="organBtn" class="px-3.5 py-1.5 rounded-lg font-semibold text-xs bg-purple-500 hover:bg-purple-400 text-white transition shadow-lg shadow-purple-500/20">
+        ▶ Sound Organ
+      </button>
+      <select id="rootSelect" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-amber-200">
+        <option value="55">A1 (55 Hz)</option>
+        <option value="65.41">C2 (65.4 Hz)</option>
+        <option value="73.42" selected>D2 (73.4 Hz)</option>
+        <option value="110.00">A2 (110 Hz)</option>
+      </select>
+      <select id="tuningSelect" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-cyan-300">
+        <option value="harmonic" selected>Tuning: Pure Harmonic Series (1–16)</option>
+        <option value="19tet">Tuning: 19-TET Microtonal</option>
+        <option value="31tet">Tuning: 31-TET Meantone</option>
+        <option value="bohlen">Tuning: Bohlen-Pierce (3:1 Tritave)</option>
+      </select>
+    </div>
+  </header>
+
+  <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3 p-3 max-w-7xl w-full mx-auto">
+    <section class="lg:col-span-8 flex flex-col gap-3">
+      <div class="relative rounded-2xl border border-slate-800 bg-[#04050a] overflow-hidden shadow-2xl flex-1 min-h-[380px] sm:min-h-[450px]">
+        <canvas id="prismCanvas" class="w-full h-full block cursor-crosshair"></canvas>
+        <div class="absolute top-3 left-3 pointer-events-none flex flex-col gap-1">
+          <span class="text-[11px] mono bg-slate-950/85 border border-slate-800 px-2.5 py-1 rounded text-purple-300">
+            Paint across the 16 rainbow harmonic bars · Click microtonal keyboard below for interval &amp; cents readout
+          </span>
+          <span id="centsReadout" class="text-[11px] mono bg-slate-950/85 border border-slate-800 px-2.5 py-0.5 rounded text-emerald-300 w-fit">
+            Fundamental: 73.42 Hz · Cent Deviation: 0.0¢
+          </span>
+        </div>
+
+        <!-- 4-Macro Telemetry HUD -->
+        <div class="absolute bottom-3 inset-x-3 grid grid-cols-2 sm:grid-cols-4 gap-2 pointer-events-none">
+          <div class="bg-slate-950/85 border border-slate-800 rounded-lg px-2.5 py-1.5">
+            <div class="flex justify-between text-[10px] uppercase text-slate-400"><span>Energy (Tilt)</span><span id="mEnergy" class="mono text-purple-400">0.65</span></div>
+            <div class="w-full h-1 bg-slate-800 rounded mt-1"><div id="bEnergy" class="h-full bg-purple-400 w-2/3"></div></div>
+          </div>
+          <div class="bg-slate-950/85 border border-slate-800 rounded-lg px-2.5 py-1.5">
+            <div class="flex justify-between text-[10px] uppercase text-slate-400"><span>Tension (Stretch)</span><span id="mTension" class="mono text-amber-400">0.00</span></div>
+            <div class="w-full h-1 bg-slate-800 rounded mt-1"><div id="bTension" class="h-full bg-amber-400 w-0"></div></div>
+          </div>
+          <div class="bg-slate-950/85 border border-slate-800 rounded-lg px-2.5 py-1.5">
+            <div class="flex justify-between text-[10px] uppercase text-slate-400"><span>Register (Step)</span><span id="mRegister" class="mono text-cyan-400">1.00x</span></div>
+            <div class="w-full h-1 bg-slate-800 rounded mt-1"><div id="bRegister" class="h-full bg-cyan-400 w-1/3"></div></div>
+          </div>
+          <div class="bg-slate-950/85 border border-slate-800 rounded-lg px-2.5 py-1.5">
+            <div class="flex justify-between text-[10px] uppercase text-slate-400"><span>Odd/Even Mix</span><span id="mBalance" class="mono text-emerald-400">0.00</span></div>
+            <div class="w-full h-1 bg-slate-800 rounded mt-1"><div id="bBalance" class="h-full bg-emerald-400 w-1/2"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 12-Pad Playable Degree Strip -->
+      <div id="degreePadRow" class="grid grid-cols-6 sm:grid-cols-12 gap-1.5 bg-[#0d101b] border border-slate-800 rounded-xl p-2.5"></div>
+    </section>
+
+    <section class="lg:col-span-4 flex flex-col gap-3">
+      <div class="rounded-xl border border-slate-800 bg-[#0d101b] p-3.5 flex flex-col gap-2.5">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-purple-400 border-b border-slate-800 pb-1.5">1 · Spectral &amp; Vowel Controls</h2>
+        <label class="flex flex-col gap-1 text-xs">
+          <span class="flex justify-between text-slate-300"><span>Spectral Tilt (Dark → Bright)</span><span id="tiltVal" class="mono text-purple-400">65%</span></span>
+          <input id="tiltSlider" type="range" min="0.1" max="1" step="0.02" value="0.65" />
+        </label>
+        <label class="flex flex-col gap-1 text-xs">
+          <span class="flex justify-between text-slate-300"><span>Inharmonicity Stretch (Bell)</span><span id="stretchVal" class="mono text-amber-400">0%</span></span>
+          <input id="stretchSlider" type="range" min="0" max="0.35" step="0.01" value="0" />
+        </label>
+        <label class="flex flex-col gap-1 text-xs">
+          <span class="flex justify-between text-slate-300"><span>Choir Vowel Morph (U–O–A–E–I)</span><span id="vowelVal" class="mono text-cyan-400">A</span></span>
+          <input id="vowelSlider" type="range" min="0" max="4" step="0.02" value="2.0" />
+        </label>
+        <label class="flex flex-col gap-1 text-xs">
+          <span class="flex justify-between text-slate-300"><span>Cathedral Space</span><span id="spaceVal" class="mono text-emerald-400">50%</span></span>
+          <input id="spaceSlider" type="range" min="0" max="0.85" step="0.02" value="0.50" />
+        </label>
+        <label class="flex flex-col gap-1 text-xs">
+          <span class="flex justify-between text-slate-300"><span>Master Volume</span><span id="volVal" class="mono text-white">80%</span></span>
+          <input id="volSlider" type="range" min="0" max="1" step="0.01" value="0.80" />
+        </label>
+      </div>
+
+      <div class="rounded-xl border border-slate-800 bg-[#0d101b] p-3.5 flex flex-col gap-2">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-cyan-400 border-b border-slate-800 pb-1.5">2 · Spectrum Presets</h2>
+        <div class="grid grid-cols-2 gap-2">
+          <button data-spec="organ" class="spec-btn px-2.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-xs font-medium text-amber-300">Drawbar Organ</button>
+          <button data-spec="hollow" class="spec-btn px-2.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-xs font-medium text-cyan-300">Hollow Clarinet (Odd)</button>
+          <button data-spec="saw" class="spec-btn px-2.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-xs font-medium text-purple-300">1/N Saw Choir</button>
+          <button data-spec="bell" class="spec-btn px-2.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-xs font-medium text-emerald-300">Spectral Bell</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const VOWELS = [
+      { name: 'U', f: 320 }, { name: 'O', f: 570 }, { name: 'A', f: 780 }, { name: 'E', f: 1450 }, { name: 'I', f: 2200 }
+    ];
+    let rootHz = 73.42;
+    let tuningSystem = 'harmonic';
+    let stepIndex = 0;
+    let tilt = 0.65;
+    let inharm = 0.0;
+    let vowelPos = 2.0;
+    let spaceMix = 0.50;
+    let masterVol = 0.80;
+    let isPlaying = false;
+
+    const partials = Array.from({ length: 16 }, (_, i) => Math.max(0.05, 1 / (i + 1)));
+
+    let audioCtx = null;
+    let partialOscs = [];
+    let partialGains = [];
+    let vowelFilter, delayNode, delayFb, spaceWet, compressor, masterGain;
+
+    function getStepRatio(deg) {
+      if (tuningSystem === 'harmonic') return [1, 9/8, 5/4, 4/3, 3/2, 5/3, 7/4, 2, 9/4, 5/2, 3, 4][deg % 12];
+      if (tuningSystem === '19tet') return Math.pow(2, deg / 19);
+      if (tuningSystem === '31tet') return Math.pow(2, deg / 31);
+      return Math.pow(3, deg / 13); // Bohlen-Pierce
+    }
+
+    function initAudio() {
+      if (audioCtx) {
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        return;
+      }
+      const AC = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AC();
+      compressor = audioCtx.createDynamicsCompressor();
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = 0;
+
+      vowelFilter = audioCtx.createBiquadFilter();
+      vowelFilter.type = 'bandpass';
+      vowelFilter.Q.value = 1.6;
+      vowelFilter.frequency.value = 780;
+
+      delayNode = audioCtx.createDelay(1.5);
+      delayNode.delayTime.value = 0.35;
+      delayFb = audioCtx.createGain();
+      delayFb.gain.value = 0.45;
+      spaceWet = audioCtx.createGain();
+      spaceWet.gain.value = spaceMix;
+
+      for (let i = 0; i < 16; i++) {
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = 'sine';
+        g.gain.value = 0.05;
+        osc.connect(g);
+        g.connect(vowelFilter);
+        osc.start();
+        partialOscs.push(osc);
+        partialGains.push(g);
+      }
+
+      vowelFilter.connect(compressor);
+      vowelFilter.connect(delayNode);
+      delayNode.connect(delayFb);
+      delayFb.connect(delayNode);
+      delayNode.connect(spaceWet);
+      spaceWet.connect(compressor);
+      compressor.connect(masterGain);
+      masterGain.connect(audioCtx.destination);
+      updateSpectrum();
+    }
+
+    function updateSpectrum() {
+      const ratio = getStepRatio(stepIndex);
+      const fundHz = rootHz * ratio * 2;
+      const centsFrom12TET = (1200 * Math.log2(ratio) - Math.round(12 * Math.log2(ratio)) * 100).toFixed(1);
+      document.getElementById('centsReadout').textContent = `Fund: ${fundHz.toFixed(2)} Hz · Ratio: ${ratio.toFixed(3)} · 12-TET Δ: ${centsFrom12TET}¢`;
+      document.getElementById('mRegister').textContent = `${ratio.toFixed(2)}x`;
+      document.getElementById('bRegister').style.width = `${Math.min(100, (ratio / 3) * 100)}%`;
+
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const vIdx = Math.min(3, Math.floor(vowelPos));
+      const vF = VOWELS[vIdx].f + (VOWELS[vIdx + 1].f - VOWELS[vIdx].f) * (vowelPos - vIdx);
+      vowelFilter.frequency.setTargetAtTime(vF, now, 0.04);
+
+      partialOscs.forEach((osc, i) => {
+        const n = i + 1;
+        const hz = fundHz * Math.pow(n, 1 + inharm);
+        osc.frequency.setTargetAtTime(Math.min(14000, hz), now, 0.03);
+        const tiltWeight = Math.pow(tilt, i * 0.22);
+        partialGains[i].gain.setTargetAtTime((partials[i] * tiltWeight) / 4.2, now, 0.03);
+      });
+    }
+
+    function renderDegreePads() {
+      const row = document.getElementById('degreePadRow');
+      row.innerHTML = '';
+      for (let d = 0; d < 12; d++) {
+        const btn = document.createElement('button');
+        btn.className = `py-2 rounded-lg text-xs mono font-semibold border transition ${
+          d === stepIndex ? 'bg-purple-500 border-purple-300 text-white' : 'bg-slate-900 border-slate-800 text-slate-300 hover:bg-slate-800'
+        }`;
+        btn.textContent = `#${d + 1}`;
+        btn.addEventListener('click', () => {
+          initAudio();
+          if (!isPlaying) document.getElementById('organBtn').click();
+          stepIndex = d;
+          renderDegreePads();
+          updateSpectrum();
+        });
+        row.appendChild(btn);
+      }
+    }
+
+    document.getElementById('organBtn').addEventListener('click', (e) => {
+      initAudio();
+      isPlaying = !isPlaying;
+      e.target.textContent = isPlaying ? '❚❚ Mute Organ' : '▶ Sound Organ';
+      masterGain.gain.setTargetAtTime(isPlaying ? masterVol : 0, audioCtx.currentTime, 0.05);
+    });
+    document.getElementById('rootSelect').addEventListener('change', (e) => { rootHz = Number(e.target.value); updateSpectrum(); });
+    document.getElementById('tuningSelect').addEventListener('change', (e) => { tuningSystem = e.target.value; updateSpectrum(); });
+
+    document.getElementById('tiltSlider').addEventListener('input', (e) => {
+      tilt = Number(e.target.value);
+      document.getElementById('tiltVal').textContent = `${Math.round(tilt * 100)}%`;
+      document.getElementById('mEnergy').textContent = tilt.toFixed(2);
+      document.getElementById('bEnergy').style.width = `${tilt * 100}%`;
+      updateSpectrum();
+    });
+    document.getElementById('stretchSlider').addEventListener('input', (e) => {
+      inharm = Number(e.target.value);
+      document.getElementById('stretchVal').textContent = `${Math.round(inharm * 100)}%`;
+      document.getElementById('mTension').textContent = (inharm / 0.35).toFixed(2);
+      document.getElementById('bTension').style.width = `${(inharm / 0.35) * 100}%`;
+      updateSpectrum();
+    });
+    document.getElementById('vowelSlider').addEventListener('input', (e) => {
+      vowelPos = Number(e.target.value);
+      document.getElementById('vowelVal').textContent = VOWELS[Math.round(vowelPos)].name;
+      updateSpectrum();
+    });
+    document.getElementById('spaceSlider').addEventListener('input', (e) => {
+      spaceMix = Number(e.target.value);
+      document.getElementById('spaceVal').textContent = `${Math.round(spaceMix * 100)}%`;
+      if (spaceWet && audioCtx) spaceWet.gain.setTargetAtTime(spaceMix, audioCtx.currentTime, 0.03);
+    });
+    document.getElementById('volSlider').addEventListener('input', (e) => {
+      masterVol = Number(e.target.value);
+      document.getElementById('volVal').textContent = `${Math.round(masterVol * 100)}%`;
+      if (masterGain && audioCtx && isPlaying) masterGain.gain.setTargetAtTime(masterVol, audioCtx.currentTime, 0.03);
+    });
+
+    document.querySelectorAll('.spec-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const s = btn.dataset.spec;
+        for (let i = 0; i < 16; i++) {
+          if (s === 'organ') partials[i] = [0, 1, 2, 3, 5, 7].includes(i) ? 0.85 : 0.08;
+          else if (s === 'hollow') partials[i] = i % 2 === 0 ? 1 / (i + 1) : 0.02;
+          else if (s === 'saw') partials[i] = 1 / (i + 1);
+          else partials[i] = Math.exp(-i * 0.14);
+        }
+        updateSpectrum();
+      });
+    });
+
+    // Rainbow Harmonic Canvas
+    const canvas = document.getElementById('prismCanvas');
+    const ctx = canvas.getContext('2d');
+    let painting = false;
+
+    function resize() {
+      const r = canvas.parentElement.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = r.width * dpr;
+      canvas.height = r.height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resize);
+
+    function paintPartial(e) {
+      const r = canvas.getBoundingClientRect();
+      const idx = Math.min(15, Math.max(0, Math.floor(((e.clientX - r.left) / r.width) * 16)));
+      const val = Math.max(0.02, Math.min(1, 1 - (e.clientY - r.top) / r.height));
+      partials[idx] = val;
+      updateSpectrum();
+    }
+
+    canvas.addEventListener('pointerdown', (e) => { initAudio(); painting = true; canvas.setPointerCapture(e.pointerId); paintPartial(e); });
+    canvas.addEventListener('pointermove', (e) => { if (painting) paintPartial(e); });
+    canvas.addEventListener('pointerup', () => { painting = false; });
+
+    function draw() {
+      const r = canvas.getBoundingClientRect();
+      const w = r.width, h = r.height;
+      ctx.clearRect(0, 0, w, h);
+      const bw = w / 16;
+      for (let i = 0; i < 16; i++) {
+        const hue = (i / 16) * 300;
+        const barH = partials[i] * (h - 60);
+        ctx.fillStyle = `hsla(${hue}, 85%, 60%, 0.78)`;
+        ctx.fillRect(i * bw + 4, h - 46 - barH, bw - 8, barH);
+        ctx.fillStyle = 'rgba(226, 232, 240, 0.7)';
+        ctx.font = '600 10px JetBrains Mono, monospace';
+        ctx.fillText(`H${i + 1}`, i * bw + 8, h - 52 - barH);
+      }
+      requestAnimationFrame(draw);
+    }
+
+    window.onload = () => { renderDegreePads(); resize(); requestAnimationFrame(draw); };
+  </script>
+
+  <!-- Unified SynthAsyncInterop v2 Dock -->
+  <footer id="synthInteropDock" class="border-t border-slate-800/90 bg-[#080c14]/95 backdrop-blur px-3 py-2 z-30">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-slate-900 border border-slate-700 mono text-[11px] text-amber-300">
+          <span id="interopBusDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span id="interopLineageBadge">Spectral Prism #16 · Lineage: Root</span>
+        </span>
+        <div class="flex items-center gap-1 bg-slate-900 border border-slate-800 rounded px-2 py-1">
+          <span class="text-[10px] uppercase text-slate-400 mono">Room</span>
+          <input id="interopRoomInput" type="text" value="studio-alpha" class="bg-transparent text-cyan-300 mono text-xs w-24 focus:outline-none" />
+        </div>
+        <button id="interopSyncToggleBtn" class="px-2.5 py-1 rounded bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-300 font-semibold transition">🌐 Room Sync: ON</button>
+        <button id="interopGhostBtn" class="px-2.5 py-1 rounded bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/40 text-purple-300 font-medium transition">👻 Ghost Overdub: OFF</button>
+      </div>
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button id="interopShareUrlBtn" class="px-2.5 py-1 rounded bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 font-medium transition">🔗 Copy Share URL</button>
+        <button id="interopDownloadBtn" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium transition">⬇ Export .synth.json v2</button>
+        <label class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium cursor-pointer transition">
+          ⬆ Import / Drop Patch
+          <input id="interopUploadInput" type="file" accept=".json" class="hidden" />
+        </label>
+        <span id="interopToast" class="hidden px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 mono text-[11px]">Saved</span>
+      </div>
+    </div>
+  </footer>
+  <script>
+    (function() {
+      const SYNTH_ID = "spectral-prism", SYNTH_LABEL = "Spectral Prism #16";
+      let roomName = "studio-alpha", roomSyncEnabled = true, ghostActive = false, ghostStep = 0, ghostTimer = null;
+      let patchLineage = { patchId: Math.random().toString(36).slice(2, 8), parentPatchId: null, originSynth: SYNTH_ID, history: [SYNTH_ID] };
+      let importedMorphTimeline = [{ step: 0, energy: 0.4, tension: 0.1, register: 1.0, balance: 0 }, { step: 1, energy: 0.85, tension: 0.3, register: 1.4, balance: 0.2 }];
+      let preservedNativeEngines = {};
+      function findControlById(idName) { const list = document.querySelectorAll('select, input'); for (let i = 0; i < list.length; i++) if (list[i].id === idName) return list[i]; return null; }
+      function showToast(msg) { const el = document.getElementById('interopToast'); if (!el) return; el.textContent = msg; el.classList.remove('hidden'); setTimeout(() => el.classList.add('hidden'), 2400); }
+      function getRangeSliders() { return Array.from(document.querySelectorAll('input[type="range"]')); }
+      function buildEnvelope() {
+        const sliders = getRangeSliders(), norm = sliders.map(s => { const min = parseFloat(s.min) || 0, max = parseFloat(s.max) || 1, val = parseFloat(s.value) || 0; return max > min ? (val - min) / (max - min) : 0.5; });
+        const rootEl = findControlById('rootSelect');
+        const nextEngines = Object.assign({}, preservedNativeEngines); nextEngines[SYNTH_ID] = { updatedAt: new Date().toISOString() };
+        return {
+          schemaVersion: '2.0.0',
+          lineage: { patchId: Math.random().toString(36).slice(2, 8), parentPatchId: patchLineage.patchId, originSynth: SYNTH_ID, createdAt: new Date().toISOString(), history: patchLineage.history.concat(patchLineage.history[patchLineage.history.length - 1] === SYNTH_ID ? [] : [SYNTH_ID]) },
+          musicalContext: { rootHz: rootEl ? Number(rootEl.value) : 73.42, mode: 'fifths', bpm: 116 },
+          universalMacros: { energy: Number((norm[0] ?? 0.65).toFixed(3)), tension: Number((norm[1] ?? 0.20).toFixed(3)), register: Number((0.5 + (norm[2] ?? 0.5) * 1.5).toFixed(3)), balance: Number((((norm[3] ?? 0.5) * 2) - 1).toFixed(3)) },
+          morphTimeline: importedMorphTimeline, nativeEngines: nextEngines
+        };
+      }
+      function applyMacros(macros) {
+        if (!macros) return; const sliders = getRangeSliders();
+        [macros.energy ?? 0.6, macros.tension ?? 0.2, ((macros.register ?? 1.0) - 0.5) / 1.5, ((macros.balance ?? 0) + 1) / 2].forEach((n, idx) => {
+          const s = sliders[idx]; if (!s) return; const min = parseFloat(s.min) || 0, max = parseFloat(s.max) || 1;
+          s.value = String(min + Math.max(0, Math.min(1, n)) * (max - min)); s.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+      }
+      function applyEnvelope(data, fromBus) {
+        if (!data || typeof data !== 'object') return;
+        if (data.nativeEngines) preservedNativeEngines = Object.assign({}, preservedNativeEngines, data.nativeEngines);
+        if (data.lineage) {
+          const h = Array.isArray(data.lineage.history) ? data.lineage.history.slice(-4) : [data.lineage.originSynth || SYNTH_ID];
+          patchLineage = { patchId: data.lineage.patchId || patchLineage.patchId, parentPatchId: data.lineage.parentPatchId || null, originSynth: data.lineage.originSynth || SYNTH_ID, history: h };
+          const badge = document.getElementById('interopLineageBadge'); if (badge) badge.textContent = SYNTH_LABEL + ' · Lineage: ' + h.join(' → ');
+        }
+        if (Array.isArray(data.morphTimeline) && data.morphTimeline.length) importedMorphTimeline = data.morphTimeline;
+        if (data.musicalContext) { const r = findControlById('rootSelect'); if (r && data.musicalContext.rootHz) { r.value = String(data.musicalContext.rootHz); r.dispatchEvent(new Event('change', { bubbles: true })); } }
+        if (data.universalMacros) applyMacros(data.universalMacros);
+        if (!fromBus) showToast('Loaded Patch');
+      }
+      let bc = null; try { if (window.BroadcastChannel) { bc = new BroadcastChannel('sonic_suite_collab_bus'); bc.onmessage = (ev) => { const msg = ev.data; if (roomSyncEnabled && msg && msg.room === roomName && msg.sender !== SYNTH_ID && msg.type === 'PATCH_STATE') applyEnvelope(msg.envelope, true); }; } } catch (_) {}
+      function broadcastState() { if (roomSyncEnabled && bc) try { bc.postMessage({ type: 'PATCH_STATE', room: roomName, sender: SYNTH_ID, envelope: buildEnvelope() }); } catch (_) {} }
+      document.getElementById('interopSyncToggleBtn').addEventListener('click', (e) => { roomSyncEnabled = !roomSyncEnabled; e.target.textContent = roomSyncEnabled ? '🌐 Room Sync: ON' : '🌐 Room Sync: OFF'; });
+      document.getElementById('interopGhostBtn').addEventListener('click', (e) => {
+        ghostActive = !ghostActive; e.target.textContent = ghostActive ? '👻 Ghost Overdub: ON' : '👻 Ghost Overdub: OFF';
+        if (ghostTimer) clearInterval(ghostTimer);
+        if (ghostActive) ghostTimer = setInterval(() => { applyMacros(importedMorphTimeline[ghostStep % importedMorphTimeline.length]); ghostStep = (ghostStep + 1) % importedMorphTimeline.length; }, 650);
+      });
+      document.getElementById('interopDownloadBtn').addEventListener('click', () => {
+        const env = buildEnvelope(); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(env, null, 2)], { type: 'application/json' })); a.download = SYNTH_ID + '_' + env.lineage.patchId + '.synth.json'; a.click(); showToast('Exported .synth.json');
+      });
+      document.getElementById('interopUploadInput').addEventListener('change', (e) => {
+        const f = e.target.files && e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { try { applyEnvelope(JSON.parse(r.result), false); broadcastState(); } catch (_) {} }; r.readAsText(f);
+      });
+      document.getElementById('interopShareUrlBtn').addEventListener('click', () => {
+        try { const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(buildEnvelope())))); window.location.hash = 'patch=' + b64; if (navigator.clipboard) navigator.clipboard.writeText(window.location.href).catch(() => {}); showToast('Share URL Copied!'); } catch (_) {}
+      });
+    })();
+  </script>
+
+<!-- TRACKDECK_V3_START -->
+  <section id="trackDeckBar" class="border-t border-slate-800 bg-[#0b101b] px-3 py-2 text-xs">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span class="font-extrabold text-amber-300 uppercase tracking-wider text-[10px] mr-1">📼 TrackDeck</span>
+        <button id="tdRecBtn" type="button" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold transition">● Record Layer 1</button>
+        <button id="tdRedoBtn" type="button" class="hidden px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold transition">↻ Redo My Layer</button>
+        <button id="tdPlayBtn" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition">▶ Play Layers (0)</button>
+        <button id="tdSaveBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold transition">⬇ Save Tape</button>
+        <button id="tdShareBtn" type="button" class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-semibold transition">📤 Share Tape</button>
+        <label class="cursor-pointer px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 font-semibold transition">
+          📂 Load Tape
+          <input id="tdLoadInput" type="file" accept=".json,.tape.json,.synth.json" class="hidden" />
+        </label>
+      </div>
+      <span id="tdStatus" class="font-mono text-[11px] text-slate-400">Ready — record Layer 1 or load a friend's tape</span>
+    </div>
+    <div id="tdLayersRow" class="max-w-7xl mx-auto flex flex-wrap items-center gap-1.5 mt-1.5"></div>
+  </section>
+<!-- TRACKDECK_V3_END -->
+<script>
+/* TRACKDECK_V3_JS_START */
+    (function initTrackDeckV31() {
+      const tdTracks = [];
+      let tdPlaying = false, tdRecording = false, tdSources = [];
+      let tdRecNode = null, tdRecSink = null, tdChunks = [], tdCountdownTimer = null, tdStopTimer = null;
+      let tdLastMyTrackId = null, tdReplaceIdx = -1;
+
+      const elStatus = document.getElementById('tdStatus');
+      const elPlayBtn = document.getElementById('tdPlayBtn');
+      const elRecBtn = document.getElementById('tdRecBtn');
+      const elRedoBtn = document.getElementById('tdRedoBtn');
+      const elLayersRow = document.getElementById('tdLayersRow');
+
+      function getBpm() {
+        const el = Array.from(document.querySelectorAll('input')).find(i => i.id === 'bpmSlider' || i.id === 'bpmInput');
+        const v = el ? Number(el.value) : (typeof bpm !== 'undefined' ? Number(bpm) : 112);
+        return Math.max(50, Math.min(200, v || 112));
+      }
+
+      function getHostAudio() {
+        if (typeof initAudio === 'function') { try { initAudio(); } catch {} }
+        const ac = (typeof audioCtx !== 'undefined' && audioCtx) ? audioCtx : (window.__tdAc || (window.__tdAc = new (window.AudioContext || window.webkitAudioContext)()));
+        if (ac.state === 'suspended') ac.resume();
+        const bus = (typeof masterGain !== 'undefined' && masterGain) ? masterGain
+          : (typeof faderGain !== 'undefined' && faderGain) ? faderGain
+          : (typeof gain !== 'undefined' && gain) ? gain
+          : null;
+        return { ac, bus };
+      }
+
+      function encodeMonoWav(floatSamples, srcRate, targetRate = 22050) {
+        const ratio = srcRate / targetRate;
+        const outLen = Math.max(1, Math.floor(floatSamples.length / ratio));
+        let peak = 0.0001;
+        const down = new Float32Array(outLen);
+        for (let i = 0; i < outLen; i++) {
+          const v = floatSamples[Math.min(floatSamples.length - 1, Math.floor(i * ratio))];
+          down[i] = v;
+          const a = Math.abs(v);
+          if (a > peak) peak = a;
+        }
+        const norm = Math.min(4.0, 0.707 / peak);
+        const buf = new ArrayBuffer(44 + outLen * 2);
+        const view = new DataView(buf);
+        const ws = (o, s) => { for (let i = 0; i < s.length; i++) view.setUint8(o + i, s.charCodeAt(i)); };
+        ws(0, 'RIFF'); view.setUint32(4, 36 + outLen * 2, true);
+        ws(8, 'WAVE'); ws(12, 'fmt ');
+        view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+        view.setUint32(24, targetRate, true); view.setUint32(28, targetRate * 2, true);
+        view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+        ws(36, 'data'); view.setUint32(40, outLen * 2, true);
+        for (let i = 0; i < outLen; i++) {
+          const s = Math.max(-1, Math.min(1, down[i] * norm));
+          view.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+        }
+        return new Uint8Array(buf);
+      }
+
+      function u8ToBase64(u8) {
+        let bin = '';
+        for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+        return btoa(bin);
+      }
+
+      function b64ToAb(b64) {
+        const bin = atob(b64), u8 = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+        return u8.buffer;
+      }
+
+      function syncRecLabels() {
+        if (!tdRecording) {
+          elRecBtn.textContent = tdTracks.length > 0 ? '● Record Another Layer' : '● Record Layer 1';
+        }
+        const hasMy = tdLastMyTrackId && tdTracks.some(t => t.id === tdLastMyTrackId);
+        if (hasMy && !tdRecording) elRedoBtn.classList.remove('hidden');
+        else elRedoBtn.classList.add('hidden');
+      }
+
+      function renderLayers() {
+        elPlayBtn.textContent = tdPlaying ? `⏹ Stop Layers (${tdTracks.length})` : `▶ Play Layers (${tdTracks.length})`;
+        syncRecLabels();
+        elLayersRow.innerHTML = '';
+        tdTracks.forEach((tr, idx) => {
+          const pill = document.createElement('div');
+          pill.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-slate-900 border border-slate-700 text-[11px]';
+          pill.innerHTML = `
+            <span class="w-2 h-2 rounded-full" style="background:${tr.color}"></span>
+            <span class="font-semibold ${tr.muted ? 'line-through text-slate-500' : 'text-slate-200'}">L${idx + 1} • ${tr.label}</span>
+            <button type="button" class="td-mute text-[10px] px-1 rounded bg-slate-800 text-slate-300 hover:text-white">${tr.muted ? 'Unmute' : 'Mute'}</button>
+            <button type="button" class="td-redo-one text-[10px] px-1 rounded bg-slate-800 text-amber-300 hover:text-amber-200" title="Erase &amp; Re-record this layer">↻</button>
+            <button type="button" class="td-del text-[10px] px-1 rounded bg-slate-800 text-rose-300 hover:text-rose-200" title="Erase layer">✕</button>
+          `;
+          pill.querySelector('.td-mute').addEventListener('click', () => {
+            tr.muted = !tr.muted;
+            if (tdPlaying) { stopLayers(); startLayers(); }
+            renderLayers();
+          });
+          pill.querySelector('.td-redo-one').addEventListener('click', () => {
+            tdTracks.splice(idx, 1);
+            if (tdPlaying) stopLayers();
+            tdReplaceIdx = idx;
+            renderLayers();
+            startRecordingFlow();
+          });
+          pill.querySelector('.td-del').addEventListener('click', () => {
+            tdTracks.splice(idx, 1);
+            if (tdPlaying) { stopLayers(); if (tdTracks.length) startLayers(); }
+            renderLayers();
+          });
+          elLayersRow.appendChild(pill);
+        });
+      }
+
+      function stopLayers() {
+        tdSources.forEach(s => { try { s.stop(); } catch {} });
+        tdSources = [];
+        tdPlaying = false;
+        renderLayers();
+      }
+
+      function startLayers() {
+        if (!tdTracks.length) { elStatus.textContent = 'No layers yet — hit Record Layer 1 or Load Tape'; return; }
+        const { ac } = getHostAudio();
+        stopLayers();
+        const t0 = ac.currentTime + 0.05;
+        tdTracks.forEach(tr => {
+          if (tr.muted || !tr.audioBuffer) return;
+          const src = ac.createBufferSource();
+          src.buffer = tr.audioBuffer;
+          src.loop = true;
+          const g = ac.createGain();
+          g.gain.value = 0.82;
+          src.connect(g);
+          g.connect(ac.destination);
+          src.start(t0);
+          tdSources.push(src);
+        });
+        tdPlaying = true;
+        renderLayers();
+        elStatus.textContent = `Looping ${tdTracks.filter(t => !t.muted).length} layer(s)`;
+      }
+
+      function finishRecording(ac, bus) {
+        tdRecording = false;
+        clearTimeout(tdStopTimer);
+        if (tdRecNode) { try { if (bus) bus.disconnect(tdRecNode); tdRecNode.disconnect(); } catch {} tdRecNode = null; }
+        if (tdRecSink) { try { tdRecSink.disconnect(); } catch {} tdRecSink = null; }
+
+        const total = tdChunks.reduce((acc, c) => acc + c.length, 0);
+        if (total < 1024) { elStatus.textContent = 'Recording too short'; syncRecLabels(); return; }
+        const merged = new Float32Array(total);
+        let off = 0;
+        for (const c of tdChunks) { merged.set(c, off); off += c.length; }
+
+        const wavU8 = encodeMonoWav(merged, ac.sampleRate, 22050);
+        const dataUri = 'data:audio/wav;base64,' + u8ToBase64(wavU8);
+        const newId = 'trk_' + Date.now().toString(36);
+        ac.decodeAudioData(wavU8.buffer.slice(0), decoded => {
+          const entry = {
+            id: newId, label: "Spectral Prism", originSynth: "spectral_prism", color: "#818cf8",
+            muted: false, dataUri, audioBuffer: decoded
+          };
+          if (tdReplaceIdx >= 0 && tdReplaceIdx <= tdTracks.length) {
+            tdTracks.splice(tdReplaceIdx, 0, entry);
+          } else {
+            tdTracks.push(entry);
+          }
+          tdReplaceIdx = -1;
+          tdLastMyTrackId = newId;
+          elStatus.textContent = `Saved Layer ${tdTracks.length} (${(wavU8.length / 1024).toFixed(0)} KB WAV)`;
+          renderLayers();
+          startLayers();
+        });
+      }
+
+      function startRecordingFlow() {
+        const { ac, bus } = getHostAudio();
+        if (tdRecording) { finishRecording(ac, bus); return; }
+        if (!bus) { elStatus.textContent = 'Play a note first to wake the synth audio engine, then tap Record'; return; }
+        const curBpm = getBpm();
+        const beatMs = 60000 / curBpm;
+        const loopMs = beatMs * 16;
+
+        let count = 4;
+        elRecBtn.textContent = `Countdown ${count}...`;
+        elStatus.textContent = `Count-in at ${curBpm} BPM — get ready!`;
+        clearInterval(tdCountdownTimer);
+        tdCountdownTimer = setInterval(() => {
+          count--;
+          if (count > 0) {
+            elRecBtn.textContent = `Countdown ${count}...`;
+          } else {
+            clearInterval(tdCountdownTimer);
+            tdRecording = true;
+            tdChunks = [];
+            elRecBtn.textContent = '⏹ Stop Rec (4 Bars)';
+            elRedoBtn.classList.add('hidden');
+            elStatus.textContent = `Recording 4 bars (${(loopMs / 1000).toFixed(1)}s)...`;
+            if (tdTracks.length) startLayers();
+            tdRecNode = ac.createScriptProcessor(2048, 1, 1);
+            tdRecSink = ac.createGain();
+            tdRecSink.gain.value = 0;
+            tdRecNode.onaudioprocess = ev => {
+              if (!tdRecording) return;
+              tdChunks.push(new Float32Array(ev.inputBuffer.getChannelData(0)));
+            };
+            bus.connect(tdRecNode);
+            tdRecNode.connect(tdRecSink);
+            tdRecSink.connect(ac.destination);
+            tdStopTimer = setTimeout(() => finishRecording(ac, bus), loopMs);
+          }
+        }, beatMs);
+      }
+
+      async function saveOrShareTape(shareMode) {
+        if (!tdTracks.length) { elStatus.textContent = 'Record at least 1 layer first!'; return; }
+        const curBpm = getBpm();
+        const bundle = {
+          schemaVersion: '3.0.0',
+          loopSpec: { bpm: curBpm, beatsPerBar: 4, loopBars: 4, sampleRate: 22050 },
+          musicalContext: { bpm: curBpm, beatsPerBar: 4 },
+          lineage: { originSynth: "spectral_prism", turnNumber: tdTracks.length },
+          tracks: tdTracks.map((t, i) => ({
+            trackId: t.id, layerIndex: i + 1, label: t.label, originSynth: t.originSynth,
+            color: t.color, muted: t.muted, stemAudio: { format: 'audio/wav', dataUri: t.dataUri }
+          }))
+        };
+        const jsonStr = JSON.stringify(bundle);
+        const fn = `sonic_tape_${tdTracks.length}layers_${curBpm}bpm.tape.json`;
+        const blob = new Blob([jsonStr], { type: 'application/json' });
+        if (shareMode && navigator.share) {
+          try {
+            const file = new File([blob], fn, { type: 'application/json' });
+            if (navigator.canShare && navigator.canShare({ files: [file] })) {
+              await navigator.share({ title: 'Sonic Suite Tape', text: `Add Layer ${tdTracks.length + 1} at ${curBpm} BPM!`, files: [file] });
+              elStatus.textContent = 'Shared tape via Share Sheet!';
+              return;
+            }
+          } catch (err) { if (err && err.name === 'AbortError') return; }
+        }
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = fn;
+        a.click();
+        elStatus.textContent = `Exported ${fn} (${(jsonStr.length / 1024).toFixed(0)} KB)`;
+      }
+
+      elRecBtn.addEventListener('click', startRecordingFlow);
+      elRedoBtn.addEventListener('click', () => {
+        const i = tdTracks.findIndex(t => t.id === tdLastMyTrackId);
+        if (i !== -1) {
+          tdTracks.splice(i, 1);
+          tdReplaceIdx = i;
+        }
+        if (tdPlaying) stopLayers();
+        renderLayers();
+        startRecordingFlow();
+      });
+      elPlayBtn.addEventListener('click', () => tdPlaying ? stopLayers() : startLayers());
+      document.getElementById('tdSaveBtn').addEventListener('click', () => saveOrShareTape(false));
+      document.getElementById('tdShareBtn').addEventListener('click', () => saveOrShareTape(true));
+
+      document.getElementById('tdLoadInput').addEventListener('change', e => {
+        const f = e.target.files[0]; if (!f) return;
+        const r = new FileReader();
+        r.onload = async ev => {
+          try {
+            const data = JSON.parse(ev.target.result);
+            if (!Array.isArray(data.tracks) || !data.tracks.length) { elStatus.textContent = 'No audio tracks[] in file'; return; }
+            const { ac } = getHostAudio();
+            stopLayers();
+            tdTracks.length = 0;
+            tdLastMyTrackId = null;
+            for (const tr of data.tracks) {
+              const uri = tr.stemAudio && tr.stemAudio.dataUri;
+              if (!uri || !uri.includes('base64,')) continue;
+              const decoded = await ac.decodeAudioData(b64ToAb(uri.split('base64,')[1]));
+              tdTracks.push({
+                id: tr.trackId || ('trk_' + Math.random().toString(36).slice(2, 7)),
+                label: tr.label || tr.originSynth || 'Layer',
+                originSynth: tr.originSynth || 'synth',
+                color: tr.color || '#38bdf8',
+                muted: !!tr.muted,
+                dataUri: uri,
+                audioBuffer: decoded
+              });
+            }
+            renderLayers();
+            elStatus.textContent = `Loaded ${tdTracks.length} layer(s) — tap Record Another Layer!`;
+          } catch { elStatus.textContent = 'Could not load tape file'; }
+        };
+        r.readAsText(f);
+        e.target.value = '';
+      });
+    })();
+/* TRACKDECK_V3_JS_END */
+</script>
+</body>
+</html>

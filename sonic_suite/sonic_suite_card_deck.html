@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sonic Suite — Synth Trading Cards (25 Cards)</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap');
+
+    /* === Theme-Ready Design Tokens (Swap here to restyle the whole deck) === */
+    :root {
+      --font-ui: 'Inter', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+      --page-bg: #0b0e14;
+      --surface-header: rgba(11, 14, 20, 0.9);
+      --card-shell: #141923;
+      --card-inner-bg: #0f131b;
+      --card-border: rgba(255, 255, 255, 0.12);
+      --card-radius: 16px;
+      --card-inner-radius: 11px;
+      --art-aspect: 16 / 10;
+
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+
+      --accent-rhythm: #f97316;
+      --accent-air: #14b8a6;
+      --accent-harm: #8b5cf6;
+      --accent-chaos: #ec4899;
+      --accent-trainer: #10b981;
+    }
+
+    body {
+      font-family: var(--font-ui);
+      background: var(--page-bg);
+      color: var(--text-main);
+    }
+    .mono { font-family: var(--font-mono); }
+
+    .tcg-card {
+      position: relative;
+      border-radius: var(--card-radius);
+      padding: 6px;
+      background: var(--card-shell);
+      border: 1px solid var(--card-border);
+      transition: transform 0.16s ease, border-color 0.16s ease;
+      overflow: hidden;
+    }
+    .tcg-card:hover {
+      transform: translateY(-3px);
+      border-color: rgba(255, 255, 255, 0.28);
+    }
+    .tcg-card[data-element="rhythm"]  { border-top: 3px solid var(--accent-rhythm); }
+    .tcg-card[data-element="air"]     { border-top: 3px solid var(--accent-air); }
+    .tcg-card[data-element="harm"]    { border-top: 3px solid var(--accent-harm); }
+    .tcg-card[data-element="chaos"]   { border-top: 3px solid var(--accent-chaos); }
+    .tcg-card[data-element="trainer"] { border-top: 3px solid var(--accent-trainer); }
+
+    .card-inner {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      border-radius: var(--card-inner-radius);
+      padding: 12px;
+      background: var(--card-inner-bg);
+    }
+
+    .art-frame {
+      aspect-ratio: var(--art-aspect);
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: #070a10;
+    }
+
+    @media print {
+      body { background: #ffffff !important; color: #0f172a !important; }
+      header, .no-print, #inspectModal { display: none !important; }
+      #deckGrid {
+        display: grid !important;
+        grid-template-columns: repeat(3, 1fr) !important;
+        gap: 6mm !important;
+      }
+      .tcg-card { break-inside: avoid; border: 1px solid #cbd5e1 !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+  <header class="sticky top-0 z-30 border-b border-slate-800/90 backdrop-blur" style="background: var(--surface-header);">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white">Sonic Suite — Synth Trading Cards</h1>
+        <p class="text-xs text-slate-400">Live UI previews (click 📷 on any card to swap in a real screenshot), short-link QR &amp; WAV track share</p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="printDeckBtn" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-white border border-slate-700 transition">
+          🖨️ Print Sheet
+        </button>
+      </div>
+    </div>
+
+    <div class="max-w-7xl mx-auto px-4 pb-3 flex flex-wrap items-center justify-between gap-2">
+      <div id="filterBar" class="flex flex-wrap items-center gap-1.5"></div>
+      <div id="deckCount" class="text-xs mono text-slate-400">25 cards</div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 py-6">
+    <div id="deckGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5"></div>
+  </main>
+
+  <!-- Hidden Screenshot Uploader -->
+  <input id="screenshotUpload" type="file" accept="image/*" class="hidden" />
+
+  <!-- Card Inspector Modal -->
+  <div id="inspectModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div id="inspectContent" class="w-full max-w-md relative"></div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="no-print fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs font-semibold text-white shadow-2xl opacity-0 pointer-events-none transition-opacity duration-200"></div>
+
+  <script>
+    const ELEMENTS = {
+      rhythm:  { label: 'Rhythm',     color: '#f97316' },
+      air:     { label: 'Air/String', color: '#14b8a6' },
+      harm:    { label: 'Harmonic',   color: '#8b5cf6' },
+      chaos:   { label: 'Generative', color: '#ec4899' },
+      trainer: { label: 'Trainer',    color: '#10b981' }
+    };
+
+    const CARDS = [
+      {
+        num: '#01', slug: 'tr808-work', name: 'TR-808 Workstation', element: 'rhythm',
+        bpm: 124, dna: 'A Minor • 4/4 & 6/8', rootHz: 110, ratios: [0.5, 1, 1.5, 2],
+        stats: [88, 42, 32, 60],
+        does: '6-channel drum step sequencer + 4 modal synth lanes with 2-bar loops, accents, and soft-clipping bus.',
+        roots: 'Roland TR-808 (1980), Kraftwerk, Daft Punk, LCD Soundsystem.',
+        goodFor: 'Building the main drum groove first before sending the track to a friend for overdubs.'
+      },
+      {
+        num: '#02', slug: 'air-harp02', name: 'Air-Chord / Air Harp', element: 'air',
+        bpm: 108, dna: 'D Dorian • Light Beams', rootHz: 146.83, ratios: [1, 1.2, 1.5, 2],
+        stats: [56, 30, 74, 68],
+        does: 'Strum across 6–14 glowing vertical light beams with mouse, touch, or optional webcam motion detection.',
+        roots: 'Jean-Michel Jarre laser harp (1981) & optical Theremin controllers.',
+        goodFor: 'Dreamy chord sweeps, shimmering arpeggios, and hands-free gesture playing.'
+      },
+      {
+        num: '#03', slug: 'omninote03', name: 'OmniNote Studio', element: 'harm',
+        bpm: 104, dna: 'C Major • Strumplate', rootHz: 130.81, ratios: [1, 1.25, 1.5, 2],
+        stats: [60, 26, 62, 66],
+        does: 'Circle-of-Fifths chord buttons (Major/Minor/7th) paired with a 3-octave swipeable strumplate and auto-bass pulse.',
+        roots: '1981 Suzuki Omnichord & Autoharp chord-bar accompaniment.',
+        goodFor: 'Fast songwriting progressions and effortless sing-along chord strumming.'
+      },
+      {
+        num: '#04', slug: 'sonic-clay', name: 'SONIC CLAY v2', element: 'harm',
+        bpm: 96, dna: 'C Lydian • Stacked Fifths', rootHz: 130.81, ratios: [1, 1.5, 2, 2.25],
+        stats: [64, 54, 62, 52],
+        does: '3D icosahedron you push, pull, and snap-release with mouse or hand tracking to morph a 6-voice drone.',
+        roots: 'Theremin (1920), Buchla touch-plate controllers.',
+        goodFor: 'Warm, consonant harmonic beds and live expressive swells.'
+      },
+      {
+        num: '#05', slug: 'euclid-cmp', name: "Euclid's Compass", element: 'rhythm',
+        bpm: 118, dna: 'D Dorian • Polyrhythm', rootHz: 146.83, ratios: [1, 1.5, 2, 3],
+        stats: [76, 58, 60, 56],
+        does: 'Three concentric rotating polygons spaced by Bjorklund’s Euclidean algorithm triggering FM bells.',
+        roots: 'Euclid’s algorithm & Godfried Toussaint’s Euclidean rhythms paper (2005).',
+        goodFor: 'Tight polyrhythmic percussion and interlocking bell parts over a steady kick.'
+      },
+      {
+        num: '#06', slug: 'lip-tape06', name: 'Lipstick & Tape', element: 'air',
+        bpm: 104, dna: 'B Minor • Baritone', rootHz: 61.74, ratios: [1, 1.5, 2, 2.5],
+        stats: [62, 48, 38, 46],
+        does: '4-string Karplus-Strong baritone guitar with lipstick pickup EQ, draggable tape capstan, and kickable spring tank.',
+        roots: '1950s Danelectro baritone guitars & Roland RE-201 Space Echo.',
+        goodFor: 'Indie rock / vintage country basslines, surf riffs, and lo-fi plucked hooks.'
+      },
+      {
+        num: '#07', slug: 'sw-hetero7', name: 'Shortwave Heterodyne', element: 'chaos',
+        bpm: 90, dna: 'E Phrygian • 5–15 MHz', rootHz: 82.41, ratios: [1, 1.41, 1.88, 2.66],
+        stats: [52, 82, 74, 40],
+        does: 'Flywheel shortwave tuner with BFO heterodyne beating, vowel formants, AM static, and speaker cabinets.',
+        roots: '1940s Hallicrafters receivers & BBC Radiophonic Workshop.',
+        goodFor: 'Intro textures, radio transitions, and eerie background layers.'
+      },
+      {
+        num: '#08', slug: 'cell-grv08', name: 'Cellular Groovebox', element: 'chaos',
+        bpm: 128, dna: 'G Minor • 24×16 Grid', rootHz: 98.0, ratios: [1, 1.2, 1.5, 2],
+        stats: [84, 72, 54, 62],
+        does: 'Wrap-around Game of Life / HighLife / Seeds grid driving a resonant 303 acid filter and electro drums.',
+        roots: 'Conway’s Game of Life (1970) & Roland TB-303 acid basslines.',
+        goodFor: 'Self-mutating acid bass patterns and unexpected electro grooves.'
+      },
+      {
+        num: '#09', slug: 'pend-loom9', name: 'Pendulum Phase Loom', element: 'rhythm',
+        bpm: 100, dna: 'D Major • 3 Pendulums', rootHz: 146.83, ratios: [1, 1.25, 1.5, 2],
+        stats: [46, 36, 68, 64],
+        does: 'Three coupled pendulums crossing an optical trigger line to produce slowly drifting phase patterns.',
+        roots: 'Steve Reich’s Pendulum Music (1968).',
+        goodFor: 'Minimalist mallet pulses that drift in and out of phase.'
+      },
+      {
+        num: '#10', slug: 'ratchet-10', name: 'Ratchet & Escapement', element: 'rhythm',
+        bpm: 116, dna: 'A Minor • 3 Gears', rootHz: 110.0, ratios: [1, 1.5, 2.25, 3],
+        stats: [80, 64, 52, 58],
+        does: 'Three interlocking gears with toggleable teeth and a 32nd-note mechanical ratchet burst lever.',
+        roots: 'Mechanical clockwork, Conlon Nancarrow, Berlin-school ratcheting.',
+        goodFor: 'Syncopated hi-hat fills, stuttering top-end percussion, and IDM micro-beats.'
+      },
+      {
+        num: '#11', slug: 'pedal-st11', name: 'Pedal Steel Prism', element: 'air',
+        bpm: 84, dna: 'G Major • 6 Strings', rootHz: 98.0, ratios: [1, 1.25, 1.5, 2],
+        stats: [44, 28, 72, 70],
+        does: '6-string slide glissando with Pedals A/B/C and Knee Levers (1/2/3/Q/W) for smooth chord bends.',
+        roots: '1950s Sho-Bud pedal steel & Brian Eno / Daniel Lanois (Apollo, 1983).',
+        goodFor: 'Floating ambient swells and warm top-layer chords over slow beats.'
+      },
+      {
+        num: '#12', slug: 'bow-rosn12', name: 'Bow & Rosin', element: 'air',
+        bpm: 88, dna: 'D Minor • Bowed String', rootHz: 73.42, ratios: [1, 2, 3, 4],
+        stats: [56, 60, 64, 48],
+        does: 'Stick-slip bowed string model with bow speed/pressure control and left-hand natural harmonic nodes.',
+        roots: 'Helmholtz bowed-string acoustics (1863) & Ondes Martenot.',
+        goodFor: 'Expressive cello-like solo leads and glassy harmonic overtones.'
+      },
+      {
+        num: '#13', slug: 'wind-hrp13', name: 'Wind Harp & Canyon', element: 'air',
+        bpm: 112, dna: 'D Dorian • Aeolian', rootHz: 146.83, ratios: [1, 1.5, 2, 3],
+        stats: [48, 30, 76, 68],
+        does: 'Aeolian wires driven by wind flow through draggable canyon walls that speed up air gusts.',
+        roots: 'Ancient Greek Aeolian wind harps & Alvin Lucier sound installations.',
+        goodFor: 'Easy ambient top layers recorded over an 808 or Euclidean beat.'
+      },
+      {
+        num: '#14', slug: 'tape-orc14', name: 'Tape Orchard', element: 'harm',
+        bpm: 92, dna: 'F Lydian • 4 Loops', rootHz: 87.31, ratios: [1, 1.5, 2, 2.5],
+        stats: [38, 24, 66, 54],
+        does: 'Four prime-length tape loops (3.7s, 5.3s, 7.9s, 11.3s) that layer and decay without rigid bar repetition.',
+        roots: 'Fripp & Eno Frippertronics (1973) & Terry Riley tape delays.',
+        goodFor: 'Long, evolving ambient backdrops behind solo instruments.'
+      },
+      {
+        num: '#15', slug: 'bounce-b15', name: 'Bounce Box', element: 'chaos',
+        bpm: 132, dna: 'G Mixolydian • Physics', rootHz: 98.0, ratios: [1, 1.25, 1.5, 2],
+        stats: [92, 66, 78, 74],
+        does: 'Draw elastic trampolines and drop bouncing balls that trigger FM plucks on every collision.',
+        roots: 'Toshio Iwai’s Electroplankton (2005) & musical physics toys.',
+        goodFor: 'Fast, kid-friendly melody sketching and playful counter-melodies.'
+      },
+      {
+        num: '#16', slug: 'spec-prs16', name: 'Spectral Prism', element: 'harm',
+        bpm: 100, dna: 'C Major • 16 Partials', rootHz: 130.81, ratios: [1, 1.5, 2, 2.5],
+        stats: [58, 50, 82, 76],
+        does: 'Paint 16 additive overtone bars across Harmonic Series, 19-TET, 31-TET, and Bohlen-Pierce with cent readouts.',
+        roots: 'Hammond organ drawbars (1935) & Wendy Carlos microtonal synthesis.',
+        goodFor: 'Custom organ/bell timbres and exploring non-standard tunings.'
+      },
+      {
+        num: '#17', slug: 'cntrpt-17', name: 'Counterpoint Loom', element: 'harm',
+        bpm: 108, dna: 'E Minor • 2-Voice', rootHz: 82.41, ratios: [1, 1.2, 1.5, 2],
+        stats: [60, 62, 50, 48],
+        does: '8-step Cantus Firmus & Counterpoint grid with Invert, Retrograde, 1st/2nd species, and dyad interval badges.',
+        roots: 'Fux Gradus ad Parnassum (1725) & J.S. Bach canons.',
+        goodFor: 'Two-part melody writing, game riffs, and exporting clean 2-track .mid files.'
+      },
+      {
+        num: '#18', slug: 'glass-arm18', name: 'Glass Armonica & Bells', element: 'air',
+        bpm: 100, dna: 'G Lydian • 12 Glasses', rootHz: 392.0, ratios: [1, 1.5, 2, 2.756],
+        stats: [42, 24, 86, 72],
+        does: '12 virtual water glasses—drag water levels to tune each glass, then switch between mallet taps and singing rim rubs.',
+        roots: 'Benjamin Franklin’s glass armonica (1761) & tuned water percussion.',
+        goodFor: 'Delicate crystalline top melodies and hands-on pitch tuning.'
+      },
+      {
+        num: '#19', slug: 'vowel-chr19', name: 'Vowel Choir & Talkbox', element: 'harm',
+        bpm: 112, dna: 'C Minor • A-E-I-O-U', rootHz: 130.81, ratios: [1, 1.2, 1.5, 2],
+        stats: [66, 46, 62, 58],
+        does: 'Play detuned choir chords while dragging across a 2D A–E–I–O–U parallel formant filter pad.',
+        roots: 'Korg VC-10 vocoder (1978), Laurie Anderson, and Daft Punk.',
+        goodFor: 'Robotic vocal hooks and talking synth pads over 808 beats.'
+      },
+      {
+        num: '#20', slug: 'dub-siren20', name: 'Dub Siren & Tape Desk', element: 'chaos',
+        bpm: 138, dna: 'D Minor • Tape Echo', rootHz: 73.42, ratios: [1, 1.5, 2, 3],
+        stats: [82, 68, 54, 48],
+        does: 'Sound-system trigger pads (LFO siren, laser drop, skank chord, sub stab) feeding a bendable tape delay.',
+        roots: 'King Tubby & Lee “Scratch” Perry’s 1970s Jamaican dub studios.',
+        goodFor: 'Spacey echoing drops, transitions, and live dub remixes.'
+      },
+      {
+        num: '#21', slug: 'mbira-21', name: 'Mbira & Thumb Piano', element: 'rhythm',
+        bpm: 116, dna: 'G Major • 13 Tines', rootHz: 196.0, ratios: [1, 1.25, 1.5, 2],
+        stats: [58, 22, 66, 64],
+        does: 'Alternating metal tines with a bottle-cap buzz slider, gourd-body resonance EQ, and interlocking ostinato mode.',
+        roots: 'Zimbabwean Shona mbira & Hugh Tracey’s kalimba (1950s).',
+        goodFor: 'Warm woody plucked ostinatos between bass and ambient pads.'
+      },
+      {
+        num: '#22', slug: 'tape-chr22', name: 'Tape Choir & Flute Deck', element: 'harm',
+        bpm: 92, dna: 'G Major • 8s Tape', rootHz: 196.0, ratios: [1, 1.25, 1.5, 2],
+        stats: [46, 36, 58, 44],
+        does: '3-tape keyboard (Flute, Strings, 8-Voice Choir) with authentic 8-second strip runout, wow/flutter, and half-speed switch.',
+        roots: '1963 Mellotron Mk II (Strawberry Fields Forever, Radiohead).',
+        goodFor: 'Nostalgic, slightly warbly indie chords and film textures.'
+      },
+      {
+        num: '#23', slug: 'brass-sld23', name: 'Brass Slide & Plunger', element: 'air',
+        bpm: 98, dna: 'Bb Dorian • 4 Mutes', rootHz: 116.54, ratios: [1, 1.5, 2, 2.5],
+        stats: [74, 44, 52, 56],
+        does: 'Continuous 7-position brass slide ribbon with Open, Straight, Harmon, and vertical Plunger Wah mutes.',
+        roots: 'Miles Davis’s Harmon mute & big-band plunger brass.',
+        goodFor: 'Expressive horn solos, jazzy stabs, and low tuba swells.'
+      },
+      {
+        num: '#24', slug: 'scratch-24', name: 'Cut & Scratch Lab', element: 'rhythm',
+        bpm: 120, dna: 'Vinyl • WAV Stem', rootHz: 110.0, ratios: [0.5, 1, 1.5, 2],
+        stats: [88, 62, 54, 60],
+        does: 'Interactive forward/reverse vinyl platter with hot cues, ±16% pitch fader, transform cut, and WAV stem loading.',
+        roots: 'Technics SL-1200 (1972), Grandmaster Flash, and Kid Koala.',
+        goodFor: 'Scratching and remixing a friend’s exported WAV track live.'
+      },
+      {
+        num: '★ TRN', slug: 'rcm-studio', name: 'RCM Ear & Voice Studio', element: 'trainer',
+        bpm: 100, dna: 'C Major • Ear + Mic', rootHz: 130.81, ratios: [1, 1.25, 1.5, 2],
+        stats: [50, 35, 65, 65],
+        does: 'Interval/chord/cadence ear lab, interactive grand staff, RCM flashcards, and live mic pitch-intonation coach.',
+        roots: 'Royal Conservatory of Music (est. 1886) theory & ear-training curriculum.',
+        goodFor: 'Practicing intervals, sight-reading, and singing in tune alongside the synths.'
+      }
+    ];
+
+    const customScreenshots = {};
+    let activeFilter = 'all';
+    let pendingUploadSlug = null;
+    let audioCtx = null;
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('opacity-0');
+      clearTimeout(window.__t);
+      window.__t = setTimeout(() => el.classList.add('opacity-0'), 2400);
+    }
+
+    function drawQr(canvas, url) {
+      const ctx = canvas.getContext('2d');
+      const s = canvas.width;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, s, s);
+      if (typeof window.qrcode === 'function') {
+        try {
+          const qr = window.qrcode(0, 'M');
+          qr.addData(url);
+          qr.make();
+          const n = qr.getModuleCount();
+          const cell = s / n;
+          ctx.fillStyle = '#0f172a';
+          for (let r = 0; r < n; r++) {
+            for (let c = 0; c < n; c++) {
+              if (qr.isDark(r, c)) {
+                ctx.fillRect(Math.floor(c * cell), Math.floor(r * cell), Math.ceil(cell), Math.ceil(cell));
+              }
+            }
+          }
+          return;
+        } catch {}
+      }
+      ctx.fillStyle = '#0f172a';
+      const grid = 13, cell = s / grid;
+      for (let r = 0; r < grid; r++) {
+        for (let c = 0; c < grid; c++) {
+          const corner = (r < 3 && c < 3) || (r < 3 && c > grid - 4) || (r > grid - 4 && c < 3);
+          const h = (url.charCodeAt((r * grid + c) % url.length) + r * 7 + c * 11) % 3;
+          if (corner || h === 0) ctx.fillRect(c * cell, r * cell, Math.max(1, cell - 0.4), Math.max(1, cell - 0.4));
+        }
+      }
+    }
+
+    // Draws an accurate miniature UI screenshot of each synth's actual interface
+    function drawSynthUiPreview(canvas, card) {
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width, h = canvas.height;
+      ctx.fillStyle = '#090c12';
+      ctx.fillRect(0, 0, w, h);
+
+      if (customScreenshots[card.slug]) {
+        const img = customScreenshots[card.slug];
+        const scale = Math.max(w / img.width, h / img.height);
+        const dw = img.width * scale, dh = img.height * scale;
+        ctx.drawImage(img, (w - dw) / 2, (h - dh) / 2, dw, dh);
+        return;
+      }
+
+      // Subtle synth top toolbar chrome
+      ctx.fillStyle = '#111622';
+      ctx.fillRect(0, 0, w, 24);
+      ctx.fillStyle = 'rgba(255,255,255,0.12)';
+      ctx.fillRect(0, 24, w, 1);
+      ctx.fillStyle = ELEMENTS[card.element].color;
+      ctx.beginPath(); ctx.arc(14, 12, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = 'bold 9px monospace';
+      ctx.fillText(card.name.toUpperCase(), 24, 15);
+      ctx.fillText(`${card.bpm} BPM`, w - 50, 15);
+
+      const y0 = 32, ph = h - 42;
+
+      if (card.slug === 'tr808-work') {
+        // Oscilloscope bar
+        ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        for (let x = 14; x < w - 14; x += 4) {
+          const y = y0 + 16 + Math.sin(x * 0.08) * 9 * Math.cos(x * 0.02);
+          x === 14 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+        // 6x16 808 step grid
+        const colors = ['#ef4444', '#fb923c', '#f59e0b', '#fde047', '#a3e635', '#22d3ee'];
+        for (let r = 0; r < 6; r++) {
+          for (let c = 0; c < 16; c++) {
+            const on = (r === 0 && c % 4 === 0) || (r === 1 && (c === 4 || c === 12)) || (r === 3 && c % 2 === 0) || ((r * 5 + c * 3) % 7 === 0);
+            ctx.fillStyle = on ? colors[r] : '#1e2433';
+            ctx.fillRect(14 + c * 18.2, y0 + 36 + r * 18, 14, 12);
+          }
+        }
+      } else if (card.slug === 'air-harp02') {
+        for (let i = 0; i < 10; i++) {
+          const x = 24 + i * 30;
+          ctx.strokeStyle = `hsla(${190 + i * 9}, 88%, 62%, ${i % 3 === 0 ? 0.95 : 0.45})`;
+          ctx.lineWidth = i % 3 === 0 ? 3 : 1.5;
+          ctx.beginPath(); ctx.moveTo(x, y0 + 8); ctx.lineTo(x, h - 14); ctx.stroke();
+          ctx.fillStyle = '#38bdf8';
+          ctx.beginPath(); ctx.arc(x, h - 14, 3.5, 0, Math.PI * 2); ctx.fill();
+        }
+      } else if (card.slug === 'omninote03') {
+        // Chord buttons on left + strumplate bars on right
+        for (let r = 0; r < 3; r++) {
+          for (let c = 0; c < 6; c++) {
+            ctx.fillStyle = (r === 0 && c === 3) ? '#f59e0b' : '#1e293b';
+            ctx.fillRect(14 + c * 28, y0 + 22 + r * 32, 23, 24);
+          }
+        }
+        for (let z = 0; z < 9; z++) {
+          ctx.fillStyle = z === 4 ? 'rgba(245,158,11,0.55)' : '#131b2b';
+          ctx.fillRect(198, y0 + 14 + z * 15, 104, 11);
+        }
+      } else if (card.slug === 'sonic-clay') {
+        // 3D wireframe icosahedron
+        const cx = w / 2, cy = y0 + ph / 2;
+        ctx.strokeStyle = '#8b5cf6'; ctx.lineWidth = 1.4;
+        for (let ring = 1; ring <= 3; ring++) {
+          const rad = 18 + ring * 18;
+          ctx.beginPath();
+          for (let i = 0; i <= 6; i++) {
+            const a = (i / 6) * Math.PI * 2 + ring * 0.25;
+            const px = cx + Math.cos(a) * rad, py = cy + Math.sin(a) * rad * 0.85;
+            i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+          }
+          ctx.stroke();
+        }
+        ctx.fillStyle = '#38bdf8';
+        [[cx - 70, cy], [cx + 70, cy - 12]].forEach(([x, y]) => {
+          ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fill();
+        });
+      } else if (card.slug === 'euclid-cmp') {
+        const cx = w / 2, cy = y0 + ph / 2;
+        const specs = [[26, 3, '#fb923c'], [46, 5, '#38bdf8'], [66, 7, '#a78bfa']];
+        specs.forEach(([rad, sides, col]) => {
+          ctx.strokeStyle = 'rgba(255,255,255,0.14)'; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = col; ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          for (let i = 0; i <= sides; i++) {
+            const a = (i / sides) * Math.PI * 2 - Math.PI / 2;
+            const px = cx + Math.cos(a) * rad, py = cy + Math.sin(a) * rad;
+            i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+          }
+          ctx.stroke();
+        });
+      } else if (card.slug === 'lip-tape06') {
+        // 4 baritone strings + pickup + tape reels
+        for (let i = 0; i < 4; i++) {
+          const y = y0 + 20 + i * 20;
+          ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1.2 + i * 0.35;
+          ctx.beginPath(); ctx.moveTo(16, y); ctx.lineTo(w - 100, y); ctx.stroke();
+        }
+        ctx.fillStyle = '#e2e8f0'; ctx.fillRect(w - 132, y0 + 12, 16, 76);
+        [w - 58, w - 26].forEach(x => {
+          ctx.strokeStyle = '#14b8a6'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(x, y0 + 50, 14, 0, Math.PI * 2); ctx.stroke();
+        });
+      } else if (card.slug === 'sw-hetero7') {
+        // Shortwave frequency dial
+        ctx.fillStyle = '#131c18'; ctx.fillRect(16, y0 + 16, w - 32, 46);
+        ctx.strokeStyle = '#34d399'; ctx.lineWidth = 1;
+        for (let x = 24; x < w - 24; x += 10) {
+          const tick = (x % 30 === 0) ? 16 : 8;
+          ctx.beginPath(); ctx.moveTo(x, y0 + 62); ctx.lineTo(x, y0 + 62 - tick); ctx.stroke();
+        }
+        ctx.strokeStyle = '#f43f5e'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(w * 0.58, y0 + 14); ctx.lineTo(w * 0.58, y0 + 64); ctx.stroke();
+        ctx.fillStyle = '#34d399'; ctx.font = 'bold 11px monospace';
+        ctx.fillText('11.425 MHz  •  BFO +420 Hz', 24, y0 + 96);
+      } else if (card.slug === 'cell-grv08') {
+        // 24x12 Game of Life grid
+        for (let r = 0; r < 10; r++) {
+          for (let c = 0; c < 20; c++) {
+            const live = ((r * 7 + c * 11) % 5 === 0) || (r === 4 && c > 6 && c < 11);
+            ctx.fillStyle = live ? (c % 2 === 0 ? '#ec4899' : '#a3e635') : '#151b28';
+            ctx.fillRect(16 + c * 14.4, y0 + 8 + r * 14, 11.5, 11.5);
+          }
+        }
+      } else if (card.slug === 'pend-loom9') {
+        // Optical gate + 3 pendulums
+        ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(16, y0 + 96); ctx.lineTo(w - 16, y0 + 96); ctx.stroke();
+        [[80, -0.45, '#fb923c'], [160, 0.12, '#38bdf8'], [240, 0.52, '#a78bfa']].forEach(([px, ang, col]) => {
+          const bx = px + Math.sin(ang) * 95, by = y0 + 10 + Math.cos(ang) * 95;
+          ctx.strokeStyle = '#64748b'; ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.moveTo(px, y0 + 10); ctx.lineTo(bx, by); ctx.stroke();
+          ctx.fillStyle = col;
+          ctx.beginPath(); ctx.arc(bx, by, 9, 0, Math.PI * 2); ctx.fill();
+        });
+      } else if (card.slug === 'ratchet-10') {
+        [[92, y0 + 74, 34, '#f59e0b'], [162, y0 + 74, 28, '#fb923c'], [224, y0 + 74, 24, '#38bdf8']].forEach(([cx, cy, r, col]) => {
+          ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.setLineDash([5, 4]);
+          ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.beginPath(); ctx.arc(cx, cy, r * 0.35, 0, Math.PI * 2); ctx.stroke();
+        });
+      } else if (card.slug === 'pedal-st11') {
+        for (let i = 0; i < 6; i++) {
+          const y = y0 + 16 + i * 16;
+          ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.moveTo(16, y); ctx.lineTo(w - 16, y); ctx.stroke();
+        }
+        ctx.fillStyle = 'rgba(45,212,191,0.55)'; ctx.fillRect(148, y0 + 8, 16, 102);
+        ['A', 'B', 'C', 'LKL', 'RKR'].forEach((p, i) => {
+          ctx.fillStyle = i < 2 ? '#14b8a6' : '#1e293b';
+          ctx.fillRect(40 + i * 50, y0 + 122, 38, 20);
+          ctx.fillStyle = '#fff'; ctx.font = 'bold 9px monospace';
+          ctx.fillText(p, 52 + i * 50, y0 + 135);
+        });
+      } else if (card.slug === 'bow-rosn12') {
+        // Vibrating string + harmonic nodes + bow bar
+        ctx.strokeStyle = '#14b8a6'; ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let x = 20; x <= w - 20; x += 6) {
+          const env = Math.sin(((x - 20) / (w - 40)) * Math.PI * 2);
+          const y = y0 + 74 + env * 18;
+          x === 20 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+        ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(210, y0 + 22); ctx.lineTo(240, y0 + 126); ctx.stroke();
+      } else if (card.slug === 'wind-hrp13') {
+        // Canyon walls + vertical Aeolian wires
+        ctx.fillStyle = '#33221a';
+        ctx.beginPath(); ctx.moveTo(0, y0); ctx.lineTo(75, y0 + 50); ctx.lineTo(55, h); ctx.lineTo(0, h); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(w, y0); ctx.lineTo(w - 75, y0 + 50); ctx.lineTo(w - 55, h); ctx.lineTo(w, h); ctx.fill();
+        for (let i = 0; i < 6; i++) {
+          const x = 100 + i * 24;
+          ctx.strokeStyle = '#2dd4bf'; ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.moveTo(x, y0 + 12); ctx.lineTo(x, h - 12); ctx.stroke();
+        }
+      } else if (card.slug === 'tape-orc14') {
+        ['3.7s', '5.3s', '7.9s', '11.3s'].forEach((lbl, i) => {
+          const y = y0 + 18 + i * 32;
+          ctx.strokeStyle = '#8b5cf6'; ctx.lineWidth = 2;
+          ctx.strokeRect(20, y, w - 40, 20);
+          ctx.fillStyle = 'rgba(139,92,246,0.35)';
+          ctx.fillRect(22, y + 2, (w - 44) * (0.25 + i * 0.18), 16);
+          ctx.fillStyle = '#e2e8f0'; ctx.font = 'bold 9px monospace';
+          ctx.fillText(lbl, 28, y + 13);
+        });
+      } else if (card.slug === 'bounce-b15') {
+        ctx.strokeStyle = '#ec4899'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(30, y0 + 95); ctx.lineTo(130, y0 + 120); ctx.stroke();
+        ctx.strokeStyle = '#22d3ee';
+        ctx.beginPath(); ctx.moveTo(155, y0 + 118); ctx.lineTo(280, y0 + 82); ctx.stroke();
+        [[80, y0 + 50, '#facc15'], [195, y0 + 44, '#34d399'], [235, y0 + 68, '#f472b6']].forEach(([x, y, c]) => {
+          ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2); ctx.fill();
+        });
+      } else if (card.slug === 'spec-prs16') {
+        // 16 rainbow partial bars
+        for (let i = 0; i < 16; i++) {
+          const bh = 24 + ((16 - i) * 6 + (i % 3) * 14) % 95;
+          ctx.fillStyle = `hsl(${i * 20}, 82%, 60%)`;
+          ctx.fillRect(16 + i * 18.2, h - 14 - bh, 13, bh);
+        }
+      } else if (card.slug === 'cntrpt-17') {
+        // 8-step Cantus Firmus & Counterpoint grid
+        const cf = [2, 3, 4, 3, 5, 4, 2, 2], cp = [5, 6, 7, 6, 7, 6, 5, 5];
+        for (let c = 0; c < 8; c++) {
+          ctx.fillStyle = '#38bdf8'; ctx.fillRect(24 + c * 34, h - 22 - cf[c] * 14, 26, 11);
+          ctx.fillStyle = '#a78bfa'; ctx.fillRect(24 + c * 34, h - 22 - cp[c] * 14, 26, 11);
+        }
+      } else if (card.slug === 'glass-arm18') {
+        for (let i = 0; i < 10; i++) {
+          const x = 16 + i * 29;
+          ctx.strokeStyle = 'rgba(148,163,184,0.45)'; ctx.strokeRect(x, y0 + 18, 22, 118);
+          const fh = 104 - i * 8;
+          ctx.fillStyle = 'rgba(56,189,248,0.55)'; ctx.fillRect(x + 1, y0 + 135 - fh, 20, fh);
+        }
+      } else if (card.slug === 'vowel-chr19') {
+        ctx.strokeStyle = 'rgba(236,72,153,0.35)'; ctx.strokeRect(20, y0 + 12, w - 40, 118);
+        ctx.fillStyle = '#f472b6'; ctx.font = 'bold 10px monospace';
+        ctx.fillText('EE', 30, y0 + 28); ctx.fillText('OO', w - 48, y0 + 28);
+        ctx.fillText('EH', 30, y0 + 120); ctx.fillText('AH', w - 48, y0 + 120);
+        ctx.beginPath(); ctx.arc(w * 0.56, y0 + 72, 10, 0, Math.PI * 2); ctx.fill();
+      } else if (card.slug === 'dub-siren20') {
+        [['#16a34a', 20, y0 + 16], ['#f59e0b', 166, y0 + 16], ['#334155', 20, y0 + 82], ['#1e293b', 166, y0 + 82]].forEach(([c, x, y]) => {
+          ctx.fillStyle = c; ctx.fillRect(x, y, 134, 54);
+        });
+      } else if (card.slug === 'mbira-21') {
+        for (let i = 0; i < 11; i++) {
+          const dist = Math.abs(i - 5);
+          const th = 108 - dist * 11;
+          ctx.fillStyle = i === 5 ? '#f59e0b' : '#a8a29e';
+          ctx.fillRect(36 + i * 23, y0 + 14, 16, th);
+        }
+      } else if (card.slug === 'tape-chr22') {
+        ctx.fillStyle = '#eab308'; ctx.fillRect(20, y0 + 12, 200, 10);
+        for (let i = 0; i < 12; i++) {
+          ctx.fillStyle = (i === 4) ? '#facc15' : '#e2e8f0';
+          ctx.fillRect(16 + i * 24, y0 + 36, 20, 104);
+        }
+      } else if (card.slug === 'brass-sld23') {
+        ctx.fillStyle = 'rgba(245,158,11,0.16)'; ctx.fillRect(16, y0 + 26, w - 32, 92);
+        for (let i = 1; i < 7; i++) {
+          ctx.strokeStyle = 'rgba(245,158,11,0.3)'; ctx.beginPath(); ctx.moveTo(16 + i * 41, y0 + 26); ctx.lineTo(16 + i * 41, y0 + 118); ctx.stroke();
+        }
+        ctx.fillStyle = '#f59e0b'; ctx.fillRect(156, y0 + 26, 4, 92);
+      } else if (card.slug === 'scratch-24') {
+        const cx = 110, cy = y0 + 74;
+        ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 1.5;
+        [52, 40, 28].forEach(r => { ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke(); });
+        ctx.fillStyle = '#f43f5e'; ctx.beginPath(); ctx.arc(cx, cy, 16, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#38bdf8'; ctx.fillRect(195, y0 + 24, 98, 22);
+        ctx.fillStyle = '#f43f5e'; ctx.fillRect(195, y0 + 56, 98, 22);
+        ctx.fillStyle = '#f59e0b'; ctx.fillRect(195, y0 + 88, 98, 22);
+      } else {
+        // RCM Studio: staff + pitch meter
+        ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 1;
+        for (let i = 0; i < 5; i++) {
+          ctx.beginPath(); ctx.moveTo(20, y0 + 20 + i * 12); ctx.lineTo(w - 20, y0 + 20 + i * 12); ctx.stroke();
+        }
+        ctx.fillStyle = 'rgba(16,185,129,0.25)'; ctx.fillRect(110, y0 + 96, 100, 26);
+        ctx.strokeStyle = '#10b981'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.moveTo(160, y0 + 94); ctx.lineTo(160, y0 + 124); ctx.stroke();
+        ctx.fillStyle = '#34d399'; ctx.font = 'bold 10px monospace';
+        ctx.fillText('±15¢ LOCKED • A4 440 Hz', 88, y0 + 140);
+      }
+    }
+
+    function playCardVibe(card) {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const now = audioCtx.currentTime;
+      const master = audioCtx.createGain();
+      master.gain.setValueAtTime(0.001, now);
+      master.gain.exponentialRampToValueAtTime(0.2, now + 0.04);
+      master.gain.exponentialRampToValueAtTime(0.001, now + 1.4);
+      const lp = audioCtx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(800 + card.stats[3] * 24, now);
+      master.connect(lp);
+      lp.connect(audioCtx.destination);
+      card.ratios.forEach((r, i) => {
+        const osc = audioCtx.createOscillator();
+        osc.type = card.element === 'rhythm' ? 'sawtooth' : (card.element === 'air' ? 'triangle' : 'sine');
+        osc.frequency.setValueAtTime(card.rootHz * r * 1.5, now + i * 0.05);
+        osc.connect(master);
+        osc.start(now + i * 0.05);
+        osc.stop(now + 1.45);
+      });
+      showToast(`Previewing ${card.name} (${card.dna})`);
+    }
+
+    function encodeWavMono(samples, sampleRate) {
+      const buf = new ArrayBuffer(44 + samples.length * 2);
+      const view = new DataView(buf);
+      const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i)); };
+      writeStr(0, 'RIFF'); view.setUint32(4, 36 + samples.length * 2, true);
+      writeStr(8, 'WAVE'); writeStr(12, 'fmt ');
+      view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+      view.setUint32(24, sampleRate, true); view.setUint32(28, sampleRate * 2, true);
+      view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+      writeStr(36, 'data'); view.setUint32(40, samples.length * 2, true);
+      for (let i = 0; i < samples.length; i++) {
+        const s = Math.max(-1, Math.min(1, samples[i]));
+        view.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+      }
+      return new Blob([buf], { type: 'audio/wav' });
+    }
+
+    async function shareTrackWav(card) {
+      const sr = 22050, dur = 2.0, n = Math.floor(sr * dur);
+      const samples = new Float32Array(n);
+      for (let i = 0; i < n; i++) {
+        const t = i / sr;
+        const env = Math.min(1, t / 0.04) * Math.exp(-t * 1.4);
+        let v = 0;
+        card.ratios.forEach(r => { v += Math.sin(2 * Math.PI * card.rootHz * r * 1.5 * t); });
+        samples[i] = (v / card.ratios.length) * env * 0.65;
+      }
+      const wavBlob = encodeWavMono(samples, sr);
+      const file = new File([wavBlob], `${card.slug}_stem.wav`, { type: 'audio/wav' });
+      const url = `https://sonic-suite.app/c/${card.slug}`;
+      if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({ title: `${card.name} Stem`, text: `${card.name} (${card.bpm} BPM, ${card.dna})`, url, files: [file] });
+          showToast(`Shared ${card.name} WAV stem`);
+          return;
+        } catch (err) { if (err && err.name === 'AbortError') return; }
+      }
+      const dl = document.createElement('a');
+      dl.href = URL.createObjectURL(wavBlob);
+      dl.download = `${card.slug}_stem.wav`;
+      dl.click();
+      showToast(`Downloaded ${card.slug}_stem.wav`);
+    }
+
+    function buildCardHtml(card) {
+      const el = ELEMENTS[card.element];
+      return `
+        <div class="card-inner gap-2.5">
+          <div>
+            <div class="flex items-start justify-between gap-2 mb-2">
+              <div class="min-w-0">
+                <div class="text-[10px] font-bold uppercase tracking-wider" style="color: ${el.color};">${card.num} • ${el.label}</div>
+                <h2 class="text-sm font-extrabold text-white leading-tight truncate">${card.name}</h2>
+              </div>
+              <span class="mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-800 text-slate-200 border border-slate-700 shrink-0">${card.bpm} BPM</span>
+            </div>
+
+            <div class="art-frame relative mb-2.5 group">
+              <canvas class="ui-canvas w-full h-full block cursor-pointer inspect-trigger" width="320" height="200"></canvas>
+              <button type="button" class="upload-shot-btn no-print absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/75 hover:bg-black text-[10px] font-semibold text-slate-200 border border-white/15 opacity-90 transition" title="Replace with real screenshot">
+                📷 Shot
+              </button>
+              <div class="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded bg-black/80 text-[9.5px] font-semibold text-slate-200 border border-white/10">
+                ${card.dna}
+              </div>
+            </div>
+
+            <div class="space-y-1.5 text-[11px] leading-snug text-slate-300">
+              <p><span class="font-semibold text-white">What it does:</span> ${card.does}</p>
+              <p><span class="font-semibold text-slate-200">Roots:</span> ${card.roots}</p>
+              <p><span class="font-semibold text-emerald-300">Good for:</span> ${card.goodFor}</p>
+            </div>
+          </div>
+
+          <div class="space-y-2 pt-2 border-t border-slate-800">
+            <div class="grid grid-cols-4 gap-1 text-center text-[9px] mono">
+              <div class="bg-slate-900 rounded py-0.5 border border-slate-800"><div class="text-slate-500">ENR</div><div class="font-bold text-slate-200">${card.stats[0]}</div></div>
+              <div class="bg-slate-900 rounded py-0.5 border border-slate-800"><div class="text-slate-500">TNS</div><div class="font-bold text-slate-200">${card.stats[1]}</div></div>
+              <div class="bg-slate-900 rounded py-0.5 border border-slate-800"><div class="text-slate-500">REG</div><div class="font-bold text-slate-200">${card.stats[2]}</div></div>
+              <div class="bg-slate-900 rounded py-0.5 border border-slate-800"><div class="text-slate-500">BAL</div><div class="font-bold text-slate-200">${card.stats[3]}</div></div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex flex-col gap-1.5 flex-1 no-print">
+                <button type="button" class="play-btn w-full px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-semibold text-white transition">
+                  ▶ Play Vibe
+                </button>
+                <button type="button" class="share-wav-btn w-full px-2 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-[11px] font-semibold text-white transition">
+                  📤 Share Track (.wav)
+                </button>
+              </div>
+              <div class="bg-white p-1 rounded-md shrink-0">
+                <canvas class="qr-canvas block" width="54" height="54"></canvas>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function openInspector(card) {
+      const modal = document.getElementById('inspectModal');
+      const content = document.getElementById('inspectContent');
+      content.innerHTML = `
+        <button id="closeModalBtn" type="button" class="absolute -top-3 -right-3 z-30 w-8 h-8 rounded-full bg-slate-900 border border-slate-600 text-white font-bold text-sm hover:bg-slate-800 shadow-lg">✕</button>
+        <article class="tcg-card" data-element="${card.element}">${buildCardHtml(card)}</article>
+      `;
+      drawSynthUiPreview(content.querySelector('.ui-canvas'), card);
+      drawQr(content.querySelector('.qr-canvas'), `https://sonic-suite.app/c/${card.slug}`);
+      content.querySelector('.play-btn').addEventListener('click', () => playCardVibe(card));
+      content.querySelector('.share-wav-btn').addEventListener('click', () => shareTrackWav(card));
+      content.querySelector('.upload-shot-btn').addEventListener('click', () => {
+        pendingUploadSlug = card.slug;
+        document.getElementById('screenshotUpload').click();
+      });
+      content.querySelector('#closeModalBtn').addEventListener('click', () => modal.classList.add('hidden'));
+      modal.classList.remove('hidden');
+    }
+
+    function renderFilters() {
+      const bar = document.getElementById('filterBar');
+      bar.innerHTML = '';
+      const opts = [['all', 'All (25)'], ...Object.entries(ELEMENTS).map(([k, v]) => [k, v.label])];
+      opts.forEach(([key, label]) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = label;
+        btn.className = activeFilter === key
+          ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-600 text-white transition'
+          : 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-slate-300 border border-slate-800 hover:bg-slate-800 transition';
+        btn.addEventListener('click', () => {
+          activeFilter = key;
+          renderFilters();
+          renderDeck();
+        });
+        bar.appendChild(btn);
+      });
+    }
+
+    function renderDeck() {
+      const grid = document.getElementById('deckGrid');
+      grid.innerHTML = '';
+      const list = activeFilter === 'all' ? CARDS : CARDS.filter(c => c.element === activeFilter);
+      document.getElementById('deckCount').textContent = `${list.length} card${list.length === 1 ? '' : 's'}`;
+
+      list.forEach(card => {
+        const wrap = document.createElement('article');
+        wrap.className = 'tcg-card';
+        wrap.dataset.element = card.element;
+        wrap.innerHTML = buildCardHtml(card);
+        drawSynthUiPreview(wrap.querySelector('.ui-canvas'), card);
+        drawQr(wrap.querySelector('.qr-canvas'), `https://sonic-suite.app/c/${card.slug}`);
+        wrap.querySelector('.play-btn').addEventListener('click', () => playCardVibe(card));
+        wrap.querySelector('.share-wav-btn').addEventListener('click', () => shareTrackWav(card));
+        wrap.querySelector('.inspect-trigger').addEventListener('click', () => openInspector(card));
+        wrap.querySelector('.upload-shot-btn').addEventListener('click', e => {
+          e.stopPropagation();
+          pendingUploadSlug = card.slug;
+          document.getElementById('screenshotUpload').click();
+        });
+        grid.appendChild(wrap);
+      });
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      renderFilters();
+      renderDeck();
+      document.getElementById('printDeckBtn').addEventListener('click', () => window.print());
+      document.getElementById('inspectModal').addEventListener('click', e => {
+        if (e.target.id === 'inspectModal') e.currentTarget.classList.add('hidden');
+      });
+      document.getElementById('screenshotUpload').addEventListener('change', e => {
+        const file = e.target.files[0];
+        if (!file || !pendingUploadSlug) return;
+        const img = new Image();
+        img.onload = () => {
+          customScreenshots[pendingUploadSlug] = img;
+          renderDeck();
+          showToast('Updated card with your screenshot!');
+        };
+        img.src = URL.createObjectURL(file);
+        e.target.value = '';
+      });
+    });
+  </script>
+</body>
+</html>
