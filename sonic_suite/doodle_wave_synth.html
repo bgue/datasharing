@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>Doodle Wave — Sonic Suite #36</title>
+<style>
+  :root { --bg: #0d0b12; --panel: #17141f; --panel2: #221e2d; --line: rgba(203,213,225,.16); --text: #f8fafc; --dim: #a1a1aa; --accent: #facc15; --a: #fb7185; --b: #34d399; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+  body { padding: env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + 8px); }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; }
+  header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+  h1 { font-size: 18px; margin: 0; } h1 small { display: block; font-size: 11px; color: var(--dim); font-weight: 500; }
+  .badge { font: 600 11px ui-monospace, Menlo, monospace; padding: 3px 8px; border-radius: 999px; background: rgba(250,204,21,.15); color: var(--accent); border: 1px solid rgba(250,204,21,.35); }
+  a.home { color: var(--dim); font-size: 12px; text-decoration: none; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 10px; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  button.b { font: inherit; cursor: pointer; border-radius: 12px; padding: 8px 11px; font-weight: 700; font-size: 12px; color: var(--text); background: var(--panel2); border: 1px solid var(--line); touch-action: manipulation; }
+  button.b.on { outline: 2px solid var(--accent); }
+  .pads2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .draw { position: relative; }
+  .draw canvas { width: 100%; height: 150px; display: block; border-radius: 12px; background: #0b0a10; touch-action: none; }
+  .draw .lab { position: absolute; left: 8px; top: 6px; font-size: 12px; font-weight: 800; pointer-events: none; }
+  .draw .tools { display: flex; gap: 4px; margin-top: 6px; flex-wrap: wrap; }
+  .draw .tools button { font: 600 11px system-ui; padding: 5px 7px; border-radius: 8px; border: 1px solid var(--line); background: #11101a; color: var(--text); cursor: pointer; }
+  .morph { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 12px; color: var(--dim); }
+  .morph input { flex: 1; accent-color: var(--accent); height: 28px; }
+  .keys { display: grid; gap: 5px; margin-top: 10px; }
+  .key { border-radius: 12px; height: 74px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 6px; font-weight: 800; font-size: 13px; background: linear-gradient(#2a2536, #1a1724); border: 1px solid var(--line); user-select: none; -webkit-user-select: none; touch-action: none; cursor: pointer; }
+  .key.root { background: linear-gradient(#3b2f12, #1f1a0d); }
+  .key.lit { background: linear-gradient(#facc15, #a16207); color: #111; }
+  label.t { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dim); background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; }
+  label.t select { background: #0f0d15; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px; font: inherit; font-size: 13px; }
+  .hint { font-size: 12px; color: var(--dim); margin: 6px 0 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Doodle Wave <small>Draw a wave, hear the wave. Every scribble has its own sound.</small></h1>
+    <div class="row"><span class="badge">#36</span><a class="home" href="index.html">← All synths</a></div>
+  </header>
+
+  <section class="panel">
+    <div class="pads2">
+      <div class="draw"><canvas id="cvA" aria-label="Draw shape A"></canvas><span class="lab" style="color: var(--a)">A</span><div class="tools" data-w="0"></div></div>
+      <div class="draw"><canvas id="cvB" aria-label="Draw shape B"></canvas><span class="lab" style="color: var(--b)">B</span><div class="tools" data-w="1"></div></div>
+    </div>
+    <div class="morph"><b style="color: var(--a)">A</b><input id="morph" type="range" min="0" max="15" step="1" value="0" aria-label="Slide between A and B" /><b style="color: var(--b)">B</b></div>
+    <div class="keys" id="keys"></div>
+    <p class="hint">Draw across each box left to right. Smooth curves sound soft, sharp zigzags sound buzzy. Slide A→B while you hold a note.</p>
+  </section>
+
+  <section class="panel row">
+    <div class="row" id="voiceRow"></div>
+    <label class="t">Key <select id="keySel"></select></label>
+    <label class="t">Scale <select id="scaleSel"></select></label>
+  </section>
+
+  <section class="panel" id="looperMount" aria-label="Looper"></section>
+  <section class="panel row" id="settingsMount" aria-label="Tempo"></section>
+</div>
+
+<script src="sonic-core.js"></script>
+<script>
+/* ============================================================
+   Doodle Wave — Sonic Suite #36
+   Each drawing is 32 points of one wave cycle. Its Fourier
+   series (32 harmonics) becomes a PeriodicWave, so the drawing
+   IS the sound. A and B play together; the slider crossfades.
+   Both drawings travel in the link (32 bytes each).
+   Loop event: a = scale degree, b = (morph << 4) | (length-1).
+   ============================================================ */
+const N = 32, H = 32;
+const NOTE = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
+const SCALES = [
+  { id: 'major', name: 'Major', s: [0, 2, 4, 5, 7, 9, 11] },
+  { id: 'minor', name: 'Minor', s: [0, 2, 3, 5, 7, 8, 10] },
+  { id: 'pent', name: 'Pentatonic', s: [0, 2, 4, 7, 9] },
+  { id: 'mpent', name: 'Minor pentatonic', s: [0, 3, 5, 7, 10] }
+];
+const VOICES = [
+  { name: '🎹 Keys', color: '#facc15', a: 0.005, r: 0.35, lp: 6000, oct: 0 },
+  { name: '🫧 Pad', color: '#a78bfa', a: 0.25, r: 0.9, lp: 2500, oct: 0 },
+  { name: '🎸 Bass', color: '#fb7185', a: 0.005, r: 0.15, lp: 900, oct: -1 },
+  { name: '✨ Pluck', color: '#34d399', a: 0.002, r: 0.08, lp: 4500, oct: 1, pluck: true }
+];
+const PRESETS = {
+  '∿': (x) => Math.sin(2 * Math.PI * x),
+  '◺': (x) => 1 - 2 * x,
+  '⊓': (x) => x < 0.5 ? 0.8 : -0.8,
+  '⋀': (x) => x < 0.5 ? 4 * x - 1 : 3 - 4 * x,
+  '🎲': null
+};
+let key = 0, scaleI = 2, morph = 0;
+const shapes = [new Float32Array(N), new Float32Array(N)];
+for (let i = 0; i < N; i++) { shapes[0][i] = Math.sin(2 * Math.PI * i / N); shapes[1][i] = i < N / 2 ? 0.8 : -0.8; }
+
+// ---------- Shapes <-> link ----------
+function enc(s) { let b = ''; for (let i = 0; i < N; i++) b += String.fromCharCode(Math.round((Math.max(-1, Math.min(1, s[i])) + 1) * 127.5)); return btoa(b).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+function dec(str, into) {
+  try {
+    const b = atob(str.replace(/-/g, '+').replace(/_/g, '/'));
+    if (b.length !== N) return false;
+    for (let i = 0; i < N; i++) into[i] = b.charCodeAt(i) / 127.5 - 1;
+    return true;
+  } catch (e) { return false; }
+}
+
+// ---------- Waves ----------
+let core, waves = [null, null];
+function buildWave(s) {
+  const ctx = core.ctx(); if (!ctx) return null;
+  const re = new Float32Array(H + 1), im = new Float32Array(H + 1);
+  let mean = 0; for (let i = 0; i < N; i++) mean += s[i]; mean /= N;
+  for (let k = 1; k <= H; k++) {
+    let c = 0, d = 0;
+    for (let i = 0; i < N; i++) { const ph = 2 * Math.PI * k * i / N, v = s[i] - mean; c += v * Math.cos(ph); d += v * Math.sin(ph); }
+    // soften the top harmonics a little so jagged drawings don't alias harshly
+    const soft = k > 16 ? Math.pow(16 / k, 1.5) : 1;
+    re[k] = c / N * 2 * soft; im[k] = d / N * 2 * soft;
+  }
+  return ctx.createPeriodicWave(re, im);
+}
+function rebuild(i) { if (core.ctx()) waves[i] = buildWave(shapes[i]); }
+function ensureWaves() { core.initAudio(); if (!waves[0]) rebuild(0); if (!waves[1]) rebuild(1); }
+
+// ---------- Notes ----------
+function scale() { return SCALES[scaleI].s; }
+function degToMidi(d) { const s = scale(), n = s.length; return 48 + key + Math.floor(d / n) * 12 + s[((d % n) + n) % n]; }
+const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+function makeNote(voice, d, t, m0) {
+  ensureWaves();
+  const ctx = core.ctx(), V = VOICES[voice], f = hz(degToMidi(d) + V.oct * 12);
+  const oA = ctx.createOscillator(), oB = ctx.createOscillator(), gA = ctx.createGain(), gB = ctx.createGain(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
+  oA.setPeriodicWave(waves[0]); oB.setPeriodicWave(waves[1]);
+  oA.frequency.value = f; oB.frequency.value = f; oB.detune.value = 3;
+  const x = m0 / 15; gA.gain.value = Math.cos(x * Math.PI / 2); gB.gain.value = Math.sin(x * Math.PI / 2);
+  lp.type = 'lowpass'; lp.frequency.value = V.lp; lp.Q.value = 0.8;
+  oA.connect(gA); oB.connect(gB); gA.connect(lp); gB.connect(lp); lp.connect(g); g.connect(core.out());
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.28, t + V.a);
+  if (V.pluck) { g.gain.setTargetAtTime(0.0001, t + V.a, 0.12); lp.frequency.setValueAtTime(V.lp, t); lp.frequency.setTargetAtTime(600, t, 0.08); }
+  else g.gain.setTargetAtTime(0.2, t + V.a, 0.15);
+  oA.start(t); oB.start(t);
+  return {
+    setMorph(m, tt) { const xx = m / 15; gA.gain.setTargetAtTime(Math.cos(xx * Math.PI / 2), tt, 0.03); gB.gain.setTargetAtTime(Math.sin(xx * Math.PI / 2), tt, 0.03); },
+    release(tt) { g.gain.cancelScheduledValues(tt); g.gain.setValueAtTime(g.gain.value, tt); g.gain.setTargetAtTime(0, tt, V.r / 4); oA.stop(tt + V.r * 1.5 + 0.05); oB.stop(tt + V.r * 1.5 + 0.05); }
+  };
+}
+function playLoopNote(voice, ev, t) {
+  if (!core.ctx()) return;
+  t = Math.max(t, core.ctx().currentTime);
+  const n = makeNote(voice, ev.a, t, ev.b >> 4);
+  n.release(t + ((ev.b & 15) + 1) * core.stepDur());
+}
+
+// Held notes from the keys (multi-touch)
+const held = new Map();   // pointerId -> { d, note, rec, t0 }
+function down(id, d) {
+  const ctx = core.initAudio();
+  up(id);
+  const note = makeNote(core.voice, d, ctx.currentTime, morph);
+  const rec = core.hit({ a: d, b: (morph << 4) }, 0);
+  held.set(id, { d, note, rec, t0: ctx.currentTime });
+  litKeys();
+}
+function up(id) {
+  const h = held.get(id); if (!h) return;
+  const ctx = core.ctx(), t = ctx.currentTime;
+  h.note.release(t);
+  if (h.rec) h.rec.b = (h.rec.b & 0xf0) | (Math.max(1, Math.min(16, Math.round((t - h.t0) / core.stepDur()))) - 1);
+  held.delete(id); litKeys();
+}
+
+// ---------- Drawing ----------
+const cvs = [document.getElementById('cvA'), document.getElementById('cvB')];
+const COLORS = ['#fb7185', '#34d399'];
+function drawShape(i) {
+  const cv = cvs[i], dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+  c.strokeStyle = 'rgba(255,255,255,.08)'; c.beginPath(); c.moveTo(0, h / 2); c.lineTo(w, h / 2); c.stroke();
+  const s = shapes[i], amt = i ? morph / 15 : 1 - morph / 15;
+  c.strokeStyle = COLORS[i]; c.lineWidth = 3; c.globalAlpha = 0.35 + 0.65 * amt; c.lineJoin = 'round'; c.beginPath();
+  for (let k = 0; k <= N; k++) { const x = k / N * w, y = h / 2 - s[k % N] * h * 0.42; k ? c.lineTo(x, y) : c.moveTo(x, y); }
+  c.stroke(); c.globalAlpha = 1;
+}
+cvs.forEach((cv, i) => {
+  let last = null;
+  const at = (e) => { const r = cv.getBoundingClientRect(); return { k: Math.max(0, Math.min(N - 1, Math.floor((e.clientX - r.left) / r.width * N))), v: Math.max(-1, Math.min(1, (r.height / 2 - (e.clientY - r.top)) / (r.height * 0.42))) }; };
+  const paint = (p) => {
+    if (last) { const a = Math.min(last.k, p.k), b = Math.max(last.k, p.k); for (let k = a; k <= b; k++) { const tt = b === a ? 1 : (k - last.k) / (p.k - last.k); shapes[i][k] = last.v + (p.v - last.v) * Math.max(0, Math.min(1, tt)); } }
+    else shapes[i][p.k] = p.v;
+    last = p; drawShape(i);
+  };
+  cv.addEventListener('pointerdown', (e) => { e.preventDefault(); cv.setPointerCapture(e.pointerId); last = null; paint(at(e)); });
+  cv.addEventListener('pointermove', (e) => { if (last) paint(at(e)); });
+  const end = () => { if (!last) return; last = null; rebuild(i); core.save(); preview(); };
+  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+});
+function preview() { const ctx = core.initAudio(); ensureWaves(); const n = makeNote(core.voice, scale().length, ctx.currentTime, morph); n.release(ctx.currentTime + 0.25); }
+
+document.querySelectorAll('.tools').forEach(t => {
+  const i = +t.dataset.w;
+  Object.keys(PRESETS).forEach(name => {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = name;
+    b.onclick = () => {
+      const fn = PRESETS[name];
+      if (fn) for (let k = 0; k < N; k++) shapes[i][k] = fn(k / N);
+      else { let v = 0; for (let k = 0; k < N; k++) { v = Math.max(-1, Math.min(1, v * 0.6 + (Math.random() * 2 - 1) * 0.8)); shapes[i][k] = v; } }
+      drawShape(i); rebuild(i); core.save(); preview();
+    };
+    t.appendChild(b);
+  });
+});
+
+// ---------- Keys ----------
+function buildKeys() {
+  const wrap = document.getElementById('keys'); wrap.innerHTML = '';
+  const n = scale().length, count = n === 7 ? 8 : 6;
+  const cols = Math.min(count, 8); wrap.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+  for (let row = 1; row >= 0; row--) for (let i = 0; i < count; i++) {
+    const d = (2 + row) * n + i;   // bottom row from the root (C4 in C), top row an octave up
+    const k = document.createElement('div'); k.className = 'key' + (i % n === 0 ? ' root' : ''); k.dataset.d = d;
+    k.textContent = NOTE[(degToMidi(d) % 12 + 12) % 12];
+    k.addEventListener('pointerdown', (e) => { e.preventDefault(); k.releasePointerCapture && k.releasePointerCapture(e.pointerId); down(e.pointerId, +k.dataset.d); });
+    k.addEventListener('pointerenter', (e) => { if (held.has(e.pointerId) && held.get(e.pointerId).d !== +k.dataset.d) down(e.pointerId, +k.dataset.d); });
+    wrap.appendChild(k);
+  }
+}
+['pointerup', 'pointercancel'].forEach(ev => document.addEventListener(ev, (e) => up(e.pointerId)));
+function litKeys() { const on = new Set([...held.values()].map(h => h.d)); document.querySelectorAll('.key').forEach(k => k.classList.toggle('lit', on.has(+k.dataset.d))); }
+
+document.getElementById('morph').oninput = (e) => {
+  morph = +e.target.value; const t = core.ctx() ? core.ctx().currentTime : 0;
+  held.forEach(h => h.note.setMorph(morph, t)); drawShape(0); drawShape(1);
+};
+document.getElementById('morph').onchange = () => core.save();
+
+const KB = 'asdfghjk';
+document.addEventListener('keydown', (e) => {
+  if (e.repeat || /INPUT|SELECT/.test(e.target.tagName)) return;
+  const i = KB.indexOf(e.key.toLowerCase()); if (i < 0) return;
+  e.preventDefault(); down('k' + i, scale().length * 2 + i);
+});
+document.addEventListener('keyup', (e) => { const i = KB.indexOf(e.key.toLowerCase()); if (i >= 0) up('k' + i); });
+
+// ---------- Controls ----------
+const keySel = document.getElementById('keySel'), scaleSel = document.getElementById('scaleSel');
+NOTE.forEach((n, i) => keySel.add(new Option(n, i)));
+SCALES.forEach((s, i) => scaleSel.add(new Option(s.name, i)));
+function syncSel() { keySel.value = key; scaleSel.value = scaleI; document.getElementById('morph').value = morph; }
+keySel.onchange = () => { key = +keySel.value; buildKeys(); core.save(); };
+scaleSel.onchange = () => { scaleI = +scaleSel.value; buildKeys(); core.save(); };
+
+// ---------- Looper ----------
+core = SonicCore.create({
+  id: 'doodle', accent: '#facc15', voices: VOICES, bpm: 100, bars: 2, reverb: 0.22, echo: 0.14,
+  hello: 'Draw two waves, play the keys, then tap Record.',
+  play: (voice, ev, t) => playLoopNote(voice, ev, t),
+  onPlayed: (voice, ev) => { const k = document.querySelector(`.key[data-d="${ev.a}"]`); if (k) { k.classList.add('lit'); setTimeout(litKeys, 120); } },
+  evRow: (ev) => Math.max(0, Math.min(1, (ev.a - scale().length * 2) / (scale().length * 2 + 1))),
+  params: {
+    get: () => ({ key, scale: SCALES[scaleI].id, wa: enc(shapes[0]), wb: enc(shapes[1]), m: morph }),
+    set: (p) => {
+      if (p.has('key')) key = Math.max(0, Math.min(11, +p.get('key') || 0));
+      const si = SCALES.findIndex(s => s.id === p.get('scale')); if (si >= 0) scaleI = si;
+      if (p.get('wa')) dec(p.get('wa'), shapes[0]);
+      if (p.get('wb')) dec(p.get('wb'), shapes[1]);
+      if (p.has('m')) morph = Math.max(0, Math.min(15, +p.get('m') || 0));
+      waves = [null, null];
+    }
+  },
+  onLoad: () => { syncSel(); buildKeys(); drawShape(0); drawShape(1); },
+  shareText: (n) => n ? 'I drew this sound. Add a layer!' : 'Draw a sound with me!',
+  mount: { looper: document.getElementById('looperMount'), settings: document.getElementById('settingsMount') }
+});
+function buildVoices() {
+  const row = document.getElementById('voiceRow'); row.innerHTML = '';
+  VOICES.forEach((v, i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'b' + (i === core.voice ? ' on' : ''); b.textContent = v.name;
+    b.onclick = () => { core.voice = i; buildVoices(); preview(); };
+    row.appendChild(b);
+  });
+}
+syncSel(); buildKeys(); buildVoices();
+requestAnimationFrame(() => { drawShape(0); drawShape(1); });
+window.addEventListener('resize', () => { drawShape(0); drawShape(1); });
+</script>
+</body>
+</html>

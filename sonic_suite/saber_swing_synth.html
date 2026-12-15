@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>Saber Swing — Sonic Suite #35</title>
+<style>
+  :root { --bg: #05060a; --panel: #10121a; --panel2: #1a1e2a; --line: rgba(203,213,225,.16); --text: #f1f5f9; --dim: #94a3b8; --accent: #60a5fa; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+  body { padding: env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + 8px); }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; }
+  header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+  h1 { font-size: 18px; margin: 0; } h1 small { display: block; font-size: 11px; color: var(--dim); font-weight: 500; }
+  .badge { font: 600 11px ui-monospace, Menlo, monospace; padding: 3px 8px; border-radius: 999px; background: rgba(96,165,250,.15); color: var(--accent); border: 1px solid rgba(96,165,250,.35); }
+  a.home { color: var(--dim); font-size: 12px; text-decoration: none; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 10px; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  button.b { font: inherit; cursor: pointer; border-radius: 12px; padding: 9px 12px; font-weight: 700; font-size: 13px; color: var(--text); background: var(--panel2); border: 1px solid var(--line); touch-action: manipulation; }
+  button.b.on { outline: 2px solid var(--accent); }
+  #igniteBtn { font-size: 16px; padding: 13px 18px; background: #1d4ed8; border-color: transparent; }
+  #igniteBtn.lit { background: #334155; }
+  .arena { position: relative; width: 100%; height: 340px; border-radius: 16px; overflow: hidden; background: radial-gradient(ellipse at 50% 80%, #111827, #020308); touch-action: none; user-select: none; -webkit-user-select: none; margin-top: 8px; }
+  .arena canvas { width: 100%; height: 100%; display: block; }
+  .arena .msg { position: absolute; left: 0; right: 0; top: 10px; text-align: center; font-size: 12px; color: rgba(241,245,249,.75); pointer-events: none; }
+  .meters { font: 12px ui-monospace, Menlo, monospace; color: var(--dim); }
+  .hint { font-size: 12px; color: var(--dim); margin: 6px 0 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Saber Swing <small>Swing your phone like a laser sword. Hold on tight!</small></h1>
+    <div class="row"><span class="badge">#35</span><a class="home" href="index.html">← All synths</a></div>
+  </header>
+
+  <section class="panel">
+    <div class="row" style="justify-content: space-between;">
+      <button class="b" id="igniteBtn" type="button">⚡ Ignite</button>
+      <div class="row" id="bladeRow"></div>
+    </div>
+    <div class="arena" id="arena">
+      <canvas id="cv" aria-label="Saber: drag to swing, tap to clash"></canvas>
+      <div class="msg" id="msg">Tap Ignite, then swing the phone. No motion sensor? Drag here to swing, tap to clash.</div>
+    </div>
+    <div class="row" style="justify-content: space-between; margin-top: 6px;">
+      <span class="meters" id="meters">—</span>
+      <div class="row">
+        <button class="b" id="clashBtn" type="button">💥 Clash</button>
+        <button class="b" id="shakeBtn" type="button">🫨 Shaker</button>
+      </div>
+    </div>
+    <p class="hint">Fast swing = whoosh with a note (tilt the phone up for higher notes). Sudden stop = clash. Shake without turning = shaker. Use a wrist strap, keep a firm grip, and give yourself space.</p>
+  </section>
+
+  <section class="panel" id="looperMount" aria-label="Looper"></section>
+  <section class="panel row" id="settingsMount" aria-label="Tempo"></section>
+</div>
+
+<script src="sonic-core.js"></script>
+<script>
+/* ============================================================
+   Saber Swing — Sonic Suite #35
+   Gyro speed drives a continuous hum (pitch + brightness) and a
+   noise whoosh. Swings, clashes and shakes are events that go
+   into the looper: a = 0..7 swing note, 8 clash, 9 shaker.
+   ============================================================ */
+const BLADES = [
+  { name: '🔵 Blue',   color: '#60a5fa', hum: 'saw',   root: 45 },
+  { name: '🔴 Red',    color: '#f87171', hum: 'grit',  root: 40 },
+  { name: '🟢 Green',  color: '#4ade80', hum: 'smooth',root: 47 },
+  { name: '🟣 Purple', color: '#c084fc', hum: 'chord', root: 43 }
+];
+const PENT = [0, 3, 5, 7, 10, 12, 15, 17];   // minor pentatonic across 8 notes
+const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+let core, lit = false;
+
+// ---------- Continuous hum ----------
+let hum = null;
+function makeHum(i) {
+  const ctx = core.initAudio(), b = BLADES[i], g = ctx.createGain(), f = ctx.createBiquadFilter(), oscs = [];
+  g.gain.value = 0; f.type = 'lowpass'; f.frequency.value = 500; f.Q.value = 4;
+  const base = hz(b.root - 12);
+  const add = (type, mul, det) => { const o = ctx.createOscillator(); o.type = type; o.frequency.value = base * mul; o.detune.value = det; o._d = det; o.connect(f); oscs.push(o); };
+  if (b.hum === 'saw') { add('sawtooth', 1, -6); add('sawtooth', 1, 6); add('square', 0.5, 0); }
+  else if (b.hum === 'grit') { add('sawtooth', 1, -14); add('sawtooth', 1.003, 11); add('square', 0.5, 0); }
+  else if (b.hum === 'smooth') { add('triangle', 1, 0); add('sawtooth', 2, 4); add('sine', 0.5, 0); }
+  else { add('sawtooth', 1, 0); add('sawtooth', 1.5, 0); add('sawtooth', 1.2, 0); add('sine', 0.5, 0); }
+  let tail = f;
+  if (b.hum === 'grit') {   // crackle: waveshaper distortion
+    const ws = ctx.createWaveShaper(), n = 512, curve = new Float32Array(n);
+    for (let k = 0; k < n; k++) { const x = k / (n - 1) * 2 - 1; curve[k] = Math.tanh(x * 4); }
+    ws.curve = curve; f.connect(ws); tail = ws;
+  }
+  // a slow wobble so it feels alive
+  const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = 0.7; lg.gain.value = 60; lfo.connect(lg); lg.connect(f.frequency);
+  tail.connect(g); g.connect(core.out());
+  // whoosh noise follows swing speed
+  const ns = ctx.createBufferSource(), nf = ctx.createBiquadFilter(), ng = ctx.createGain();
+  ns.buffer = core.noise(); ns.loop = true; nf.type = 'bandpass'; nf.Q.value = 1.4; nf.frequency.value = 600; ng.gain.value = 0;
+  ns.connect(nf); nf.connect(ng); ng.connect(core.out());
+  const t = ctx.currentTime;
+  oscs.forEach(o => o.start(t)); lfo.start(t); ns.start(t);
+  return { g, f, oscs, base, lfo, ns, nf, ng, idx: i };
+}
+function ignite() {
+  const ctx = core.initAudio();
+  if (lit) { extinguish(); return; }
+  lit = true; hum = makeHum(core.voice);
+  const t = ctx.currentTime;
+  hum.g.gain.setValueAtTime(0, t); hum.g.gain.linearRampToValueAtTime(0.35, t + 0.05); hum.g.gain.setTargetAtTime(0.16, t + 0.08, 0.2);
+  hum.f.frequency.setValueAtTime(3000, t); hum.f.frequency.setTargetAtTime(500, t + 0.05, 0.25);
+  document.getElementById('igniteBtn').textContent = '⏻ Off'; document.getElementById('igniteBtn').classList.add('lit');
+  extend = 0;
+  startMotion();
+}
+function extinguish() {
+  if (!hum) { lit = false; return; }
+  const ctx = core.ctx(), t = ctx.currentTime, h = hum;
+  h.f.frequency.setTargetAtTime(150, t, 0.1); h.g.gain.setTargetAtTime(0, t + 0.05, 0.08); h.ng.gain.setTargetAtTime(0, t, 0.05);
+  h.oscs.concat([h.lfo, h.ns]).forEach(o => o.stop(t + 0.6));
+  hum = null; lit = false;
+  document.getElementById('igniteBtn').textContent = '⚡ Ignite'; document.getElementById('igniteBtn').classList.remove('lit');
+}
+function setSpeed(sp, twist) {   // sp: 0..1 swing speed, twist: -1..1
+  if (!hum) return;
+  const t = core.ctx().currentTime;
+  hum.g.gain.setTargetAtTime(0.16 + sp * 0.22, t, 0.03);
+  hum.f.frequency.setTargetAtTime(450 + sp * 2600, t, 0.03);
+  const bend = Math.pow(2, (twist * 3 + sp * 2) / 12);
+  hum.oscs.forEach(o => o.detune.setTargetAtTime(Math.log2(bend) * 1200 + (o._d || 0), t, 0.04));
+  hum.ng.gain.setTargetAtTime(sp * sp * 0.5, t, 0.03);
+  hum.nf.frequency.setTargetAtTime(300 + sp * 2500, t, 0.03);
+}
+
+// ---------- One-shot sounds (also used by the looper) ----------
+function env(g, t, pk, dc, at) { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(pk, t + (at || 0.004)); g.gain.exponentialRampToValueAtTime(0.0001, t + dc); }
+function swingSound(blade, note, t, vel) {
+  const ctx = core.ctx(), b = BLADES[blade], m = b.root + 12 + PENT[note];
+  // whoosh: noise through a sweeping bandpass
+  const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+  s.buffer = core.noise(); f.type = 'bandpass'; f.Q.value = 2;
+  f.frequency.setValueAtTime(300, t); f.frequency.exponentialRampToValueAtTime(2800, t + 0.12); f.frequency.exponentialRampToValueAtTime(500, t + 0.35);
+  env(g, t, 0.5 * vel, 0.38, 0.06); s.connect(f); f.connect(g); g.connect(core.out()); s.start(t, Math.random()); s.stop(t + 0.42);
+  // the note: a buzzy blade tone that dips into pitch
+  const o = ctx.createOscillator(), o2 = ctx.createOscillator(), lp = ctx.createBiquadFilter(), og = ctx.createGain();
+  o.type = 'sawtooth'; o2.type = b.hum === 'smooth' ? 'triangle' : 'square';
+  o.frequency.setValueAtTime(hz(m + 5), t); o.frequency.exponentialRampToValueAtTime(hz(m), t + 0.07);
+  o2.frequency.setValueAtTime(hz(m - 12 + 5), t); o2.frequency.exponentialRampToValueAtTime(hz(m - 12), t + 0.07);
+  lp.type = 'lowpass'; lp.Q.value = 6; lp.frequency.setValueAtTime(600, t); lp.frequency.exponentialRampToValueAtTime(3500, t + 0.1); lp.frequency.exponentialRampToValueAtTime(700, t + 0.45);
+  env(og, t, 0.2 * vel, 0.5, 0.03);
+  o.connect(lp); o2.connect(lp); lp.connect(og); og.connect(core.out());
+  if (b.hum === 'chord') { const o3 = ctx.createOscillator(); o3.type = 'sawtooth'; o3.frequency.setValueAtTime(hz(m + 7), t); o3.connect(lp); o3.start(t); o3.stop(t + 0.55); }
+  o.start(t); o2.start(t); o.stop(t + 0.55); o2.stop(t + 0.55);
+}
+function clashSound(blade, t, vel) {
+  const ctx = core.ctx();
+  const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+  s.buffer = core.noise(); f.type = 'highpass'; f.frequency.value = 1200; env(g, t, 0.9 * vel, 0.35, 0.001);
+  s.connect(f); f.connect(g); g.connect(core.out()); s.start(t, Math.random()); s.stop(t + 0.4);
+  [1, 2.76, 5.4, 8.93].forEach((r, i) => {   // metallic ring
+    const o = ctx.createOscillator(), og = ctx.createGain(); o.type = 'square'; o.frequency.value = 330 * r * (blade === 1 ? 0.9 : 1);
+    env(og, t, 0.08 * vel / (i + 1), 0.25 + 0.2 / (i + 1), 0.001); o.connect(og); og.connect(core.out()); o.start(t); o.stop(t + 0.5);
+  });
+  // crackle
+  for (let k = 0; k < 6; k++) {
+    const tt = t + 0.02 + Math.random() * 0.2, cs = ctx.createBufferSource(), cg = ctx.createGain();
+    cs.buffer = core.noise(); env(cg, tt, 0.25 * vel, 0.012, 0.001); cs.connect(cg); cg.connect(core.out()); cs.start(tt, Math.random()); cs.stop(tt + 0.02);
+  }
+}
+function shakerSound(t, vel) {
+  const ctx = core.ctx();
+  [0, 0.045].forEach((d, i) => {
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    s.buffer = core.noise(); f.type = 'bandpass'; f.frequency.value = 6500; f.Q.value = 1.2;
+    env(g, t + d, (i ? 0.35 : 0.55) * vel, 0.07, 0.012); s.connect(f); f.connect(g); g.connect(core.out()); s.start(t + d, Math.random()); s.stop(t + d + 0.1);
+  });
+}
+function sound(blade, a, t, vel) {
+  if (!core.ctx()) return;
+  t = Math.max(t, core.ctx().currentTime);
+  if (a < 8) swingSound(blade, a, t, vel); else if (a === 8) clashSound(blade, t, vel); else shakerSound(t, vel);
+}
+
+// ---------- Player actions ----------
+const sparks = [];
+function fire(a, vel) {
+  const ctx = core.initAudio();
+  sound(core.voice, a, ctx.currentTime, vel);
+  core.hit({ a, b: Math.max(1, Math.min(31, Math.round(vel * 31))) }, 0.02);
+  sparks.push({ a, t: performance.now(), color: BLADES[core.voice].color, angle: bladeAngle });
+  if (sparks.length > 20) sparks.shift();
+}
+function noteFromTilt() { return Math.max(0, Math.min(7, Math.round((tiltUp + 1) / 2 * 7))); }
+
+// ---------- Motion sensors ----------
+let motionOn = false, gyro = 0, tiltUp = 0, twist = 0, bladeAngle = -Math.PI / 2, extend = 0;
+let swingArmed = true, lastSwing = 0, lastClash = 0, lastShake = 0, peakGyro = 0, gotMotion = false;
+function onMotion(e) {
+  gotMotion = true;
+  const r = e.rotationRate || {}, a = e.acceleration || {};
+  const g = Math.sqrt((r.alpha || 0) ** 2 + (r.beta || 0) ** 2 + (r.gamma || 0) ** 2);   // deg/s
+  const acc = Math.sqrt((a.x || 0) ** 2 + (a.y || 0) ** 2 + (a.z || 0) ** 2);           // m/s², no gravity
+  gyro = gyro * 0.6 + g * 0.4;
+  const now = performance.now();
+  twist = Math.max(-1, Math.min(1, (r.beta || 0) / 400));
+  if (lit) setSpeed(Math.min(1, gyro / 700), twist);
+  // swing: gyro crosses 260 deg/s rising
+  if (swingArmed && g > 260 && now - lastSwing > 180) { swingArmed = false; lastSwing = now; peakGyro = g; fire(noteFromTilt(), Math.min(1, 0.45 + g / 1400)); }
+  if (!swingArmed) peakGyro = Math.max(peakGyro, g);
+  if (g < 120) swingArmed = true;
+  // clash: a big jolt (sudden stop or hit)
+  if (acc > 28 && now - lastClash > 300) { lastClash = now; fire(8, Math.min(1, acc / 50)); }
+  // shake: linear jolt without much turning
+  else if (acc > 11 && g < 160 && now - lastShake > 110 && now - lastClash > 300) { lastShake = now; fire(9, Math.min(1, 0.4 + acc / 30)); }
+}
+function onOrient(e) {
+  if (e.beta == null) return;
+  tiltUp = Math.max(-1, Math.min(1, ((e.beta || 0) - 45) / 45));   // upright ~90 = high, flat ~0 = low
+  bladeAngle = -Math.PI / 2 + Math.max(-1.2, Math.min(1.2, (e.gamma || 0) / 50));
+}
+async function startMotion() {
+  if (motionOn) return;
+  try {
+    if (window.DeviceMotionEvent && typeof DeviceMotionEvent.requestPermission === 'function') {
+      const p = await DeviceMotionEvent.requestPermission();
+      if (p !== 'granted') { msg('Motion blocked: drag on the screen to swing instead.'); return; }
+      if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function') await DeviceOrientationEvent.requestPermission().catch(() => {});
+    }
+  } catch (e) { msg('Motion not available: drag on the screen to swing.'); return; }
+  window.addEventListener('devicemotion', onMotion);
+  window.addEventListener('deviceorientation', onOrient);
+  motionOn = true;
+  setTimeout(() => { if (!gotMotion) msg('No motion sensor here: drag on the screen to swing, tap to clash.'); else msg('Swing away!'); }, 800);
+}
+function msg(t) { document.getElementById('msg').textContent = t; }
+
+// ---------- Touch fallback: drag = swing, tap = clash ----------
+const arena = document.getElementById('arena');
+let drag = null;
+arena.addEventListener('pointerdown', (e) => {
+  core.initAudio(); arena.setPointerCapture(e.pointerId);
+  drag = { x: e.clientX, y: e.clientY, t: performance.now(), moved: 0, armed: true, x0: e.clientX, y0: e.clientY };
+});
+arena.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  const now = performance.now(), dt = Math.max(8, now - drag.t), dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  const v = Math.sqrt(dx * dx + dy * dy) / dt;   // px/ms
+  drag.moved += Math.abs(dx) + Math.abs(dy);
+  const r = arena.getBoundingClientRect();
+  bladeAngle = Math.atan2((e.clientY - r.bottom), (e.clientX - (r.left + r.width / 2)));
+  tiltUp = 1 - 2 * (e.clientY - r.top) / r.height;
+  if (lit) setSpeed(Math.min(1, v / 3), (dx / dt) / 3);
+  if (drag.armed && v > 1.6) { drag.armed = false; fire(noteFromTilt(), Math.min(1, 0.4 + v / 6)); }
+  if (v < 0.5) drag.armed = true;
+  drag.x = e.clientX; drag.y = e.clientY; drag.t = now;
+});
+function endDrag() { if (drag && drag.moved < 12) fire(8, 0.85); drag = null; if (lit) setSpeed(0, 0); }
+arena.addEventListener('pointerup', endDrag);
+arena.addEventListener('pointercancel', () => { drag = null; });
+
+document.getElementById('igniteBtn').onclick = ignite;
+document.getElementById('clashBtn').onclick = () => fire(8, 0.9);
+document.getElementById('shakeBtn').onclick = () => fire(9, 0.8);
+document.addEventListener('keydown', (e) => {
+  if (e.repeat || /INPUT|SELECT/.test(e.target.tagName)) return;
+  const k = e.key.toLowerCase();
+  if ('12345678'.includes(k)) fire(+k - 1, 0.85); else if (k === 'c') fire(8, 0.9); else if (k === 's') fire(9, 0.8); else if (k === ' ') { e.preventDefault(); ignite(); }
+});
+
+// ---------- Drawing ----------
+const cv = document.getElementById('cv'), cx = cv.getContext('2d');
+const loopSparks = [];
+function draw() {
+  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, w, h);
+  const now = performance.now(), col = BLADES[core.voice].color;
+  extend = lit ? Math.min(1, extend + 0.08) : Math.max(0, extend - 0.1);
+  const hx = w / 2, hy = h - 20, len = (h - 50) * extend;
+  const sp = Math.min(1, gyro / 700);
+  // swing trail
+  if (extend > 0) {
+    cx.save(); cx.lineCap = 'round';
+    const ex = hx + Math.cos(bladeAngle) * len, ey = hy + Math.sin(bladeAngle) * len;
+    cx.shadowColor = col; cx.shadowBlur = 30 + sp * 40;
+    cx.strokeStyle = col; cx.lineWidth = 16 + sp * 6; cx.globalAlpha = 0.55; cx.beginPath(); cx.moveTo(hx, hy); cx.lineTo(ex, ey); cx.stroke();
+    cx.globalAlpha = 1; cx.strokeStyle = '#ffffff'; cx.lineWidth = 6; cx.beginPath(); cx.moveTo(hx, hy); cx.lineTo(ex, ey); cx.stroke();
+    cx.restore();
+  }
+  // hilt
+  cx.fillStyle = '#94a3b8'; cx.fillRect(hx - 7, hy - 4, 14, 26); cx.fillStyle = '#334155'; cx.fillRect(hx - 9, hy - 6, 18, 6);
+  // sparks
+  sparks.concat(loopSparks).forEach(s => {
+    const age = (now - s.t) / 420; if (age > 1) return;
+    cx.globalAlpha = 1 - age; cx.fillStyle = s.a === 8 ? '#fde68a' : s.color;
+    if (s.a === 8) { for (let k = 0; k < 10; k++) { const an = k / 10 * Math.PI * 2 + s.t, r = 20 + age * 90; cx.fillRect(hx + Math.cos(an) * r, h * 0.35 + Math.sin(an) * r, 4, 4); } }
+    else if (s.a === 9) { for (let k = 0; k < 6; k++) { cx.beginPath(); cx.arc(hx + (k - 2.5) * 26, h * 0.5 + Math.sin(age * 20 + k) * 10, 4, 0, Math.PI * 2); cx.fill(); } }
+    else { cx.strokeStyle = s.color; cx.lineWidth = 3; cx.beginPath(); cx.arc(hx, hy, (h - 60) * (0.6 + age * 0.4), (s.angle || -Math.PI / 2) - 0.5, (s.angle || -Math.PI / 2) + 0.5); cx.stroke(); cx.font = '700 16px system-ui'; cx.fillText('♪', hx + Math.cos(s.angle || -1.57) * (h - 80) * 0.8 + 10, h * 0.25 - age * 30 + (7 - (s.a || 0)) * 8); }
+  });
+  cx.globalAlpha = 1;
+  for (let i = loopSparks.length - 1; i >= 0; i--) if (now - loopSparks[i].t > 500) loopSparks.splice(i, 1);
+  for (let i = sparks.length - 1; i >= 0; i--) if (now - sparks[i].t > 500) sparks.splice(i, 1);
+  if (!motionOn || !gotMotion) gyro *= 0.9;
+  document.getElementById('meters').textContent = motionOn && gotMotion ? `swing ${Math.round(gyro)}°/s · note ${noteFromTilt() + 1}/8` : `note ${noteFromTilt() + 1}/8 (height of your drag)`;
+  requestAnimationFrame(draw);
+}
+
+// ---------- Looper ----------
+core = SonicCore.create({
+  id: 'saber', accent: '#60a5fa', voices: BLADES, bpm: 100, bars: 2, reverb: 0.3, echo: 0.12, reverbSeconds: 2,
+  hello: 'Swing a rhythm, then tap Record.',
+  play: (voice, ev, t) => sound(voice, ev.a, t, ev.b / 31),
+  onPlayed: (voice, ev, color) => loopSparks.push({ a: ev.a, t: performance.now(), color, angle: -Math.PI / 2 + (ev.a - 3.5) * 0.25 }),
+  evRow: (ev) => ev.a >= 8 ? (ev.a === 8 ? 1 : 0) : 0.1 + ev.a / 7 * 0.8,
+  shareText: (n) => n ? 'I made this by swinging my phone. Add a layer!' : 'Swing with me!',
+  mount: { looper: document.getElementById('looperMount'), settings: document.getElementById('settingsMount') }
+});
+function buildBlades() {
+  const row = document.getElementById('bladeRow'); row.innerHTML = '';
+  BLADES.forEach((b, i) => {
+    const el = document.createElement('button'); el.type = 'button'; el.className = 'b' + (i === core.voice ? ' on' : ''); el.textContent = b.name;
+    el.onclick = () => { core.voice = i; buildBlades(); if (lit) { extinguish(); ignite(); } else fire(3, 0.8); };
+    row.appendChild(el);
+  });
+}
+buildBlades();
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>
