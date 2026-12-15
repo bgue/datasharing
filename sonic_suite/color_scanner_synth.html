@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>Color Scanner — Sonic Suite #33</title>
+<style>
+  :root { --bg: #0b0b0b; --panel: #161616; --panel2: #222; --line: rgba(229,231,235,.16); --text: #fafafa; --dim: #a3a3a3; --accent: #f43f5e; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+  body { padding: env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + 8px); }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; }
+  header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+  h1 { font-size: 18px; margin: 0; } h1 small { display: block; font-size: 11px; color: var(--dim); font-weight: 500; }
+  .badge { font: 600 11px ui-monospace, Menlo, monospace; padding: 3px 8px; border-radius: 999px; background: rgba(244,63,94,.15); color: var(--accent); border: 1px solid rgba(244,63,94,.35); }
+  a.home { color: var(--dim); font-size: 12px; text-decoration: none; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 10px; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  button.b, label.b { font: inherit; cursor: pointer; border-radius: 12px; padding: 9px 12px; font-weight: 700; font-size: 13px; color: var(--text); background: var(--panel2); border: 1px solid var(--line); touch-action: manipulation; }
+  button.b.on { outline: 2px solid var(--accent); }
+  #scanBtn { background: linear-gradient(90deg, #ef4444, #f59e0b, #22c55e, #3b82f6, #a855f7); border: none; font-size: 15px; padding: 12px 18px; text-shadow: 0 1px 2px #000; }
+  .view { position: relative; width: 100%; aspect-ratio: 4 / 3; max-height: 380px; border-radius: 16px; overflow: hidden; background: repeating-linear-gradient(45deg, #151515 0 12px, #1a1a1a 12px 24px); }
+  .view video, .view img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .view canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .view .msg { position: absolute; left: 0; right: 0; top: 40%; text-align: center; font-size: 13px; color: var(--dim); padding: 0 20px; pointer-events: none; }
+  .cells { display: grid; grid-template-columns: repeat(16, 1fr); gap: 3px; margin-top: 10px; }
+  .cell { aspect-ratio: 1 / 1.6; border-radius: 6px; border: 2px solid transparent; cursor: pointer; display: flex; align-items: flex-end; justify-content: center; font: 700 9px system-ui; color: rgba(0,0,0,.65); padding-bottom: 2px; touch-action: manipulation; }
+  .cell.rest { background: #262626 !important; color: #666; }
+  .cell.now { border-color: #fff; }
+  label.t { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dim); background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; }
+  label.t select { background: #111; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px; font: inherit; font-size: 13px; }
+  .hint { font-size: 12px; color: var(--dim); margin: 6px 0 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Color Scanner <small>Point the camera at a row of colorful things. Hear them as a loop.</small></h1>
+    <div class="row"><span class="badge">#33</span><a class="home" href="index.html">← All synths</a></div>
+  </header>
+
+  <section class="panel">
+    <div class="view" id="view">
+      <video id="vid" playsinline muted></video>
+      <img id="photo" alt="" hidden />
+      <canvas id="overlay"></canvas>
+      <div class="msg" id="msg">Line up Lego, markers, sneakers or a drawing across the middle strip.</div>
+    </div>
+    <div class="row" style="margin-top: 8px; justify-content: space-between;">
+      <div class="row">
+        <button class="b" id="camBtn" type="button">📷 Camera</button>
+        <label class="b" for="file">🖼️ Photo<input id="file" type="file" accept="image/*" hidden /></label>
+      </div>
+      <div class="row">
+        <label class="t"><input type="checkbox" id="liveToggle" /> Live: rescan every loop</label>
+        <button class="b" id="scanBtn" type="button">🌈 Scan</button>
+      </div>
+    </div>
+    <div class="cells" id="cells" aria-label="Scanned pattern: tap a cell to change it"></div>
+    <p class="hint">Each of the 16 slots becomes a note: the color picks which note (red is the home note, round the rainbow to violet), brightness picks high or low, and grey or black is a rest. Tap a slot to change it.</p>
+  </section>
+
+  <section class="panel row">
+    <div class="row" id="voiceRow"></div>
+    <label class="t">Key <select id="keySel"></select></label>
+    <label class="t">Scale <select id="scaleSel"></select></label>
+  </section>
+
+  <section class="panel" id="looperMount" aria-label="Looper"></section>
+  <section class="panel row" id="settingsMount" aria-label="Tempo"></section>
+</div>
+
+<script src="sonic-core.js"></script>
+<script src="sonic-drums.js"></script>
+<script>
+/* ============================================================
+   Color Scanner — Sonic Suite #33
+   16 slots across the middle strip of the camera image.
+   Per slot: average color -> hue/saturation/brightness.
+   Low saturation or very dark = rest. Hue (7 rainbow sectors)
+   = scale degree; brightness = octave (0, 1 or 2).
+   Event a = octave*8 + hueSector, b = velocity.
+   ============================================================ */
+const NOTE = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
+const SCALES = [
+  { id: 'pent', name: 'Pentatonic', s: [0, 2, 4, 7, 9] },
+  { id: 'major', name: 'Major', s: [0, 2, 4, 5, 7, 9, 11] },
+  { id: 'minor', name: 'Minor', s: [0, 2, 3, 5, 7, 8, 10] },
+  { id: 'mpent', name: 'Minor pentatonic', s: [0, 3, 5, 7, 10] }
+];
+const VOICES = [
+  { name: '🪵 Marimba', color: '#f59e0b' },
+  { name: '🔔 Bells', color: '#38bdf8' },
+  { name: '🎛️ Synth', color: '#a855f7' },
+  { name: '🥁 Drums', color: '#f43f5e' }
+];
+const DRUMS = ['kick', 'snare', 'hat', 'clap', 'tom1', 'tom2', 'openhat'];
+const SECTOR_HUES = [0, 30, 55, 120, 185, 230, 280];   // red, orange, yellow, green, cyan, blue, violet
+const SLOTS = 16;
+let key = 0, scaleI = 0;
+let slots = new Array(SLOTS).fill(null);   // null = rest, else { sector, oct, vel, rgb }
+
+// ---------- Color -> slot ----------
+function hsv(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+  let h = 0;
+  if (d) h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return { h: (h * 60 + 360) % 360, s: mx ? d / mx : 0, v: mx };
+}
+function slotFromRgb(rgb) {
+  const c = hsv(rgb[0], rgb[1], rgb[2]);
+  if (c.v < 0.16 || c.s < 0.22) return null;
+  let best = 0, bd = 999;
+  SECTOR_HUES.forEach((h, i) => { const d = Math.min(Math.abs(c.h - h), 360 - Math.abs(c.h - h)); if (d < bd) { bd = d; best = i; } });
+  if (c.h > 320) best = 0;   // magenta-red wraps to red
+  return { sector: best, oct: c.v > 0.78 ? 2 : c.v > 0.45 ? 1 : 0, vel: Math.min(1, 0.45 + c.s * 0.6), rgb };
+}
+function slotToEvent(sl) { return { a: sl.oct * 8 + sl.sector, b: Math.max(1, Math.min(31, Math.round(sl.vel * 31))) }; }
+function eventToRgb(a) { const h = SECTOR_HUES[a % 8] || 0, v = [0.4, 0.65, 0.95][a >> 3] || 0.65; return hsvToRgb(h, 0.85, v); }
+function hsvToRgb(h, s, v) {
+  const f = (n) => { const k = (n + h / 60) % 6; return Math.round(255 * (v - v * s * Math.max(0, Math.min(k, 4 - k, 1)))); };
+  return [f(5), f(3), f(1)];
+}
+
+// ---------- Scanning ----------
+const vid = document.getElementById('vid'), photo = document.getElementById('photo');
+const grab = document.createElement('canvas'); grab.width = 160; grab.height = 120;
+const gctx = grab.getContext('2d', { willReadFrequently: true });
+let source = null, stream = null;   // 'cam' | 'photo'
+function drawCover(img, iw, ih) {   // same crop as object-fit: cover on a 4:3 box
+  const ar = 4 / 3, sar = iw / ih; let sx = 0, sy = 0, sw = iw, sh = ih;
+  if (sar > ar) { sw = ih * ar; sx = (iw - sw) / 2; } else { sh = iw / ar; sy = (ih - sh) / 2; }
+  gctx.drawImage(img, sx, sy, sw, sh, 0, 0, 160, 120);
+}
+function scan() {
+  if (source === 'cam' && vid.readyState >= 2) drawCover(vid, vid.videoWidth, vid.videoHeight);
+  else if (source === 'photo' && photo.complete && photo.naturalWidth) drawCover(photo, photo.naturalWidth, photo.naturalHeight);
+  else { core.toast('Start the camera or pick a photo first'); return false; }
+  const y0 = 48, y1 = 72, px = gctx.getImageData(0, y0, 160, y1 - y0).data;
+  for (let i = 0; i < SLOTS; i++) {
+    const x0 = Math.floor(i * 10) + 2, x1 = x0 + 6; let r = 0, g = 0, b = 0, n = 0;
+    for (let y = 0; y < y1 - y0; y++) for (let x = x0; x < x1; x++) { const k = (y * 160 + x) * 4; r += px[k]; g += px[k + 1]; b += px[k + 2]; n++; }
+    slots[i] = slotFromRgb([r / n, g / n, b / n]);
+  }
+  renderCells(); flashScan = performance.now();
+  return true;
+}
+let scanIdx = -1;   // index of the layer our last scan made; replaced while it is still the newest
+function commit(replace) {
+  const T = core.totalSteps(), per = T / SLOTS, evs = [];
+  slots.forEach((sl, i) => { if (sl) evs.push(Object.assign({ step: Math.round(i * per) }, slotToEvent(sl))); });
+  if (!evs.length) { core.toast('All rests: try brighter, more colorful things'); return; }
+  const L = core.layers().length;
+  core.addLayer(core.voice, evs, replace && scanIdx === L - 1 && L > 0);
+  scanIdx = core.layers().length - 1;
+  if (!core.isPlaying()) document.querySelector('.sc-play').click();
+  core.status('Scanned into a layer. Scan again to replace it, or Overdub on top.');
+}
+document.getElementById('scanBtn').onclick = () => { core.initAudio(); if (scan()) commit(true); };
+
+async function startCam() {
+  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; source = photo.hidden ? null : 'photo'; vid.srcObject = null; document.getElementById('camBtn').textContent = '📷 Camera'; return; }
+  try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 640 }, height: { ideal: 480 } }, audio: false }); }
+  catch (e) { core.toast('Camera blocked: allow it, or use a photo'); return; }
+  vid.srcObject = stream; await vid.play().catch(() => {});
+  photo.hidden = true; source = 'cam'; document.getElementById('msg').hidden = true;
+  document.getElementById('camBtn').textContent = '⏹ Camera';
+}
+document.getElementById('camBtn').onclick = () => { core.initAudio(); startCam(); };
+document.getElementById('file').onchange = (e) => {
+  const f = e.target.files && e.target.files[0]; if (!f) return;
+  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; vid.srcObject = null; document.getElementById('camBtn').textContent = '📷 Camera'; }
+  photo.onload = () => { photo.hidden = false; source = 'photo'; document.getElementById('msg').hidden = true; if (scan()) commit(true); };
+  photo.src = URL.createObjectURL(f);
+};
+
+// Live mode: rescan at the start of every loop
+let lastLoopIdx = -1;
+function liveTick() {
+  const n = core.nowAbs ? core.nowAbs() : null;
+  if (document.getElementById('liveToggle').checked && n != null && n >= 0 && source) {
+    const idx = Math.floor((n + 1) / core.totalSteps());   // a step early, so the new pattern is ready on the downbeat
+    if (idx !== lastLoopIdx) { lastLoopIdx = idx; if (scan()) commit(true); }
+  }
+}
+
+// ---------- Sounds ----------
+let core;
+function scale() { return SCALES[scaleI].s; }
+function noteOf(a) { const s = scale(), sec = a % 8, oct = a >> 3; const deg = sec % s.length, up = Math.floor(sec / s.length); return 48 + key + (oct + up) * 12 + s[deg]; }
+const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+function play(voice, a, t, vel) {
+  const ctx = core.ctx(); if (!ctx) return;
+  t = Math.max(t, ctx.currentTime);
+  if (voice === 3) { SonicDrums.play(core, 0, DRUMS[a % 8] || 'rim', t, vel * (a >> 3 ? 1 : 0.8), ((a % 8) - 3) / 6); return; }
+  const f = hz(noteOf(a)), out = ctx.createGain(); out.gain.value = vel * 0.5; out.connect(core.out());
+  const tone = (type, fr, pk, dc, at) => {
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.value = fr;
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(pk, t + (at || 0.003)); g.gain.exponentialRampToValueAtTime(0.0001, t + dc);
+    o.connect(g); g.connect(out); o.start(t); o.stop(t + dc + 0.05); return o;
+  };
+  if (voice === 0) { tone('sine', f, 0.8, 0.55); tone('sine', f * 3.99, 0.18, 0.12); tone('sine', f * 9.2, 0.05, 0.04); }
+  else if (voice === 1) {
+    const mod = ctx.createOscillator(), mg = ctx.createGain(); mod.frequency.value = f * 3.5; mg.gain.setValueAtTime(f * 2, t); mg.gain.exponentialRampToValueAtTime(1, t + 1.2);
+    const car = tone('sine', f * 2, 0.5, 1.6); mod.connect(mg); mg.connect(car.frequency); mod.start(t); mod.stop(t + 1.7);
+  } else {
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 7; lp.frequency.setValueAtTime(3500, t); lp.frequency.exponentialRampToValueAtTime(400, t + 0.25);
+    lp.connect(out);
+    ['sawtooth', 'square'].forEach((ty, i) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = ty; o.frequency.value = f; o.detune.value = i ? 7 : -7; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.3, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35); o.connect(g); g.connect(lp); o.start(t); o.stop(t + 0.4); });
+  }
+}
+
+// ---------- Cells ----------
+function renderCells() {
+  const wrap = document.getElementById('cells'); wrap.innerHTML = '';
+  slots.forEach((sl, i) => {
+    const c = document.createElement('div'); c.className = 'cell' + (sl ? '' : ' rest'); c.dataset.i = i;
+    if (sl) { const rgb = sl.rgb || eventToRgb(slotToEvent(sl).a); c.style.background = `rgb(${rgb.map(Math.round).join(',')})`; c.textContent = core.voice === 3 ? '' : NOTE[noteOf(slotToEvent(sl).a) % 12]; }
+    c.onclick = () => {   // cycle: rest -> red .. violet -> rest
+      const cur = slots[i];
+      if (!cur) slots[i] = { sector: 0, oct: 1, vel: 0.85 };
+      else if (cur.sector < 6) slots[i] = { sector: cur.sector + 1, oct: cur.oct, vel: cur.vel };
+      else slots[i] = null;
+      if (slots[i]) { slots[i].rgb = eventToRgb(slotToEvent(slots[i]).a); play(core.voice, slotToEvent(slots[i]).a, core.initAudio().currentTime, 0.8); }
+      renderCells(); commit(true);
+    };
+    wrap.appendChild(c);
+  });
+}
+function slotsFromLayer() {   // show the newest layer's pattern in the cells after a link opens
+  const L = core.layers(); if (!L.length) return;
+  const T = core.totalSteps(), per = T / SLOTS; slots = new Array(SLOTS).fill(null);
+  L[L.length - 1].events.forEach(e => { const i = Math.round(e.step / per); if (i < SLOTS && e.step % per === 0) slots[i] = { sector: e.a % 8, oct: e.a >> 3, vel: e.b / 31, rgb: eventToRgb(e.a) }; });
+  renderCells();
+}
+
+// ---------- Overlay: scan strip, slots and playhead ----------
+const ov = document.getElementById('overlay'), octx = ov.getContext('2d');
+let flashScan = 0;
+function draw() {
+  const dpr = window.devicePixelRatio || 1, w = ov.clientWidth, h = ov.clientHeight;
+  if (ov.width !== Math.round(w * dpr)) { ov.width = Math.round(w * dpr); ov.height = Math.round(h * dpr); }
+  octx.setTransform(dpr, 0, 0, dpr, 0, 0); octx.clearRect(0, 0, w, h);
+  const y0 = h * 0.4, y1 = h * 0.6;
+  octx.fillStyle = 'rgba(0,0,0,.35)'; octx.fillRect(0, 0, w, y0); octx.fillRect(0, y1, w, h - y1);
+  const fl = Math.max(0, 1 - (performance.now() - flashScan) / 400);
+  octx.strokeStyle = `rgba(255,255,255,${0.5 + fl * 0.5})`; octx.lineWidth = 2 + fl * 3; octx.strokeRect(1, y0, w - 2, y1 - y0);
+  const n = core.nowAbs(), T = core.totalSteps(), cur = n != null && n >= 0 ? Math.floor(((n % T) + T) % T / (T / SLOTS)) : -1;
+  for (let i = 0; i < SLOTS; i++) {
+    const x = i * w / SLOTS;
+    octx.strokeStyle = 'rgba(255,255,255,.35)'; octx.lineWidth = 1; octx.strokeRect(x + 2, y0 + 3, w / SLOTS - 4, y1 - y0 - 6);
+    if (i === cur) { octx.fillStyle = 'rgba(255,255,255,.28)'; octx.fillRect(x + 2, y0 + 3, w / SLOTS - 4, y1 - y0 - 6); }
+  }
+  document.querySelectorAll('.cell').forEach((c, i) => c.classList.toggle('now', i === cur));
+  liveTick();
+  requestAnimationFrame(draw);
+}
+
+// ---------- Controls ----------
+const keySel = document.getElementById('keySel'), scaleSel = document.getElementById('scaleSel');
+NOTE.forEach((n, i) => keySel.add(new Option(n, i)));
+SCALES.forEach((s, i) => scaleSel.add(new Option(s.name, i)));
+function syncSel() { keySel.value = key; scaleSel.value = scaleI; }
+keySel.onchange = () => { key = +keySel.value; renderCells(); core.save(); };
+scaleSel.onchange = () => { scaleI = +scaleSel.value; renderCells(); core.save(); };
+
+core = SonicCore.create({
+  id: 'scanner', accent: '#f43f5e', voices: VOICES, bpm: 100, bars: 2, reverb: 0.2, echo: 0.12,
+  hello: 'Scan something colorful, or tap the slots to make a pattern.',
+  play: (voice, ev, t) => play(voice, ev.a, t, ev.b / 31),
+  evRow: (ev) => Math.min(1, ((ev.a >> 3) * 7 + (ev.a % 8)) / 20),
+  params: {
+    get: () => ({ key, scale: SCALES[scaleI].id }),
+    set: (p) => { if (p.has('key')) key = Math.max(0, Math.min(11, +p.get('key') || 0)); const si = SCALES.findIndex(s => s.id === p.get('scale')); if (si >= 0) scaleI = si; }
+  },
+  onLoad: () => { syncSel(); slotsFromLayer(); },
+  shareText: (n) => n ? 'I scanned this loop with my camera. Add a layer!' : 'Scan colors into music!',
+  mount: { looper: document.getElementById('looperMount'), settings: document.getElementById('settingsMount') }
+});
+function buildVoices() {
+  const row = document.getElementById('voiceRow'); row.innerHTML = '';
+  VOICES.forEach((v, i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'b' + (i === core.voice ? ' on' : ''); b.textContent = v.name;
+    b.onclick = () => { core.voice = i; buildVoices(); renderCells(); if (scanIdx >= 0 && slots.some(Boolean)) commit(true); else play(i, 8, core.initAudio().currentTime, 0.8); };
+    row.appendChild(b);
+  });
+}
+syncSel(); buildVoices();
+if (core.layers().length) slotsFromLayer(); else renderCells();
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>
