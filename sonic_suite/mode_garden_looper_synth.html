@@ -1,0 +1,1072 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>Mode Garden Looper — Sonic Suite #25</title>
+<style>
+  :root {
+    --bg: #0b1020; --panel: #131a2e; --panel2: #1a2340; --line: rgba(148,163,184,.18);
+    --text: #eef2ff; --dim: #94a3b8; --accent: #a78bfa; --accent2: #34d399; --rec: #f43f5e; --warm: #fbbf24;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+  body { padding: env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + 8px); }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; }
+  header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+  h1 { font-size: 18px; margin: 0; letter-spacing: -.01em; }
+  h1 small { display: block; font-size: 11px; color: var(--dim); font-weight: 500; letter-spacing: 0; }
+  .badge { font: 600 11px ui-monospace, Menlo, monospace; padding: 3px 8px; border-radius: 999px; background: rgba(167,139,250,.15); color: var(--accent); border: 1px solid rgba(167,139,250,.35); }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 10px; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  label.ctl { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dim); background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; }
+  select, input[type=range] { accent-color: var(--accent); }
+  select { background: transparent; color: var(--text); border: 0; font-size: 13px; font-weight: 600; outline: none; }
+  select option { background: #111827; }
+  .mood { font-size: 11px; color: var(--warm); font-weight: 600; }
+  button { font: inherit; cursor: pointer; border: 0; border-radius: 12px; padding: 10px 14px; font-weight: 700; font-size: 14px; color: var(--text); background: var(--panel2); border: 1px solid var(--line); touch-action: manipulation; }
+  button:active { transform: scale(.97); }
+  .big { min-width: 108px; }
+  #recBtn { background: var(--rec); border-color: transparent; }
+  #recBtn.armed { animation: blink .5s steps(2) infinite; }
+  #recBtn.rolling { background: #be123c; box-shadow: 0 0 0 3px rgba(244,63,94,.35); }
+  #playBtn { background: #059669; border-color: transparent; }
+  #shareBtn { background: #2563eb; border-color: transparent; }
+  @keyframes blink { 50% { opacity: .55; } }
+  .voices { display: flex; gap: 6px; flex-wrap: wrap; }
+  .voices button { padding: 8px 12px; font-size: 13px; }
+  .voices button.on { outline: 2px solid var(--accent); background: rgba(167,139,250,.18); }
+  /* Loop view */
+  #loopCanvas { width: 100%; height: 132px; display: block; border-radius: 12px; background: #070b16; border: 1px solid var(--line); }
+  #beatLights { display: flex; gap: 6px; align-items: center; }
+  #beatLights span { width: 12px; height: 12px; border-radius: 99px; background: #1f2937; transition: background .04s; }
+  #beatLights span.on { background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+  #beatLights span.on.down { background: var(--warm); box-shadow: 0 0 12px var(--warm); }
+  #status { font: 12px ui-monospace, Menlo, monospace; color: var(--dim); }
+  #barReadout { font: 700 13px ui-monospace, Menlo, monospace; color: var(--warm); min-width: 54px; }
+  .layers { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px 4px 10px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--line); font-size: 12px; font-weight: 600; }
+  .chip .dot { width: 9px; height: 9px; border-radius: 99px; }
+  .chip.muted { opacity: .45; text-decoration: line-through; }
+  .chip button { padding: 2px 8px; font-size: 11px; border-radius: 99px; }
+  /* Pads */
+  #pads { display: grid; gap: 7px; user-select: none; -webkit-user-select: none; touch-action: none; }
+  .pad { height: 62px; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 800; font-size: 15px; border: 1px solid rgba(255,255,255,.08); transition: transform .06s, filter .12s, box-shadow .12s; position: relative; }
+  .pad small { font-size: 10px; font-weight: 600; opacity: .75; }
+  .pad.root::after { content: ''; position: absolute; top: 6px; right: 7px; width: 6px; height: 6px; border-radius: 99px; background: rgba(255,255,255,.85); }
+  .pad.hit { transform: scale(.94); filter: brightness(1.6) saturate(1.2); box-shadow: 0 0 18px currentColor; }
+  .pad.ghost { filter: brightness(1.35); box-shadow: 0 0 14px currentColor; }
+  .hint { font-size: 12px; color: var(--dim); margin: 0; }
+  #toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: #111827; border: 1px solid var(--line); padding: 10px 16px; border-radius: 12px; font-size: 13px; opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 50; }
+  #toast.show { opacity: 1; }
+  a.home { color: var(--dim); font-size: 12px; text-decoration: none; }
+  /* TrackDeck (audio tape) bar */
+  #trackDeckBar { font-size: 12px; }
+  #trackDeckBar button { padding: 6px 10px; font-size: 12px; border-radius: 9px; }
+  #tdRecBtn { background: #9f1239; } #tdPlayBtn { background: #065f46; } #tdShareBtn { background: #1d4ed8; }
+  .hidden { display: none !important; }
+  #tdLayersRow { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  #tdLayersRow > div { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 99px; background: var(--panel2); border: 1px solid var(--line); font-size: 11px; }
+  #tdLayersRow > div > span:first-child { width: 8px; height: 8px; border-radius: 99px; display: inline-block; }
+  #tdLayersRow button { padding: 1px 6px; font-size: 10px; border-radius: 6px; }
+  .tdlabel { font-weight: 800; color: var(--warm); text-transform: uppercase; letter-spacing: .06em; font-size: 10px; }
+  .filebtn { display: inline-block; padding: 6px 10px; border-radius: 9px; background: var(--panel2); border: 1px solid var(--line); font-weight: 700; cursor: pointer; }
+  .looperBtns { display: flex; flex-wrap: wrap; gap: 8px; }
+  @media (max-width: 560px) {
+    .pad { height: 54px; font-size: 13px; }
+    #loopCanvas { height: 96px; }
+    .looperBtns { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; }
+    .looperBtns button { padding: 10px 6px; }
+    .big { min-width: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Mode Garden Looper <small>Every pad is in key. Tap a groove, loop it, layer it, send it.</small></h1>
+    </div>
+    <div class="row">
+      <span class="badge">#25</span>
+      <a class="home" href="index.html">← All synths</a>
+    </div>
+  </header>
+
+
+  <section class="panel" aria-label="Looper">
+    <div class="row" style="justify-content: space-between; margin-bottom: 8px;">
+      <div class="looperBtns">
+        <button id="recBtn" class="big">● Record</button>
+        <button id="playBtn" class="big">▶ Play</button>
+        <button id="shareBtn">🔗 Send loop</button>
+        <button id="undoBtn">↶ Undo</button>
+        <button id="clearBtn">✕ Clear</button>
+      </div>
+      <div class="row">
+        <span id="barReadout">1.1</span>
+        <div id="beatLights" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+      </div>
+    </div>
+    <canvas id="loopCanvas" aria-label="Loop view: notes in each layer and the playhead"></canvas>
+    <div class="row" style="justify-content: space-between; margin-top: 8px;">
+      <div id="layers" class="layers"></div>
+      <span id="status">Pick a sound, then tap the pads.</span>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="row" style="justify-content: space-between; margin-bottom: 8px;">
+      <div class="voices" id="voiceRow"></div>
+      <p class="hint">Hold a pad for longer notes. Keys 1–7 / Q–U / A–J play too.</p>
+    </div>
+    <div id="pads"></div>
+  </section>
+
+  <section class="panel row" aria-label="Key, mode and tempo">
+    <label class="ctl">Key <select id="rootSelect"></select></label>
+    <label class="ctl">Mode <select id="modeSelect"></select> <span id="moodLabel" class="mood"></span></label>
+    <label class="ctl">Tuning <select id="tuneSelect"><option value="just">Pure (just)</option><option value="equal">Piano (equal)</option></select></label>
+    <label class="ctl">BPM <input id="bpmSlider" type="range" min="60" max="140" value="84" /> <b id="bpmVal">84</b></label>
+    <label class="ctl">Loop <select id="barsSelect"><option value="2">2 bars</option><option value="4" selected>4 bars</option></select></label>
+    <label class="ctl"><input id="clickToggle" type="checkbox" /> Click</label>
+    <label class="ctl"><input id="droneToggle" type="checkbox" /> Drone</label>
+  </section>
+
+<!-- TRACKDECK_V3_START -->
+  <section id="trackDeckBar" class="panel">
+    <div class="row" style="justify-content: space-between;">
+      <div class="row">
+        <span class="tdlabel">📼 Audio tape</span>
+        <button id="tdRecBtn" type="button">● Record Layer 1</button>
+        <button id="tdRedoBtn" type="button" class="hidden">↻ Redo My Layer</button>
+        <button id="tdPlayBtn" type="button">▶ Play Layers (0)</button>
+        <button id="tdSaveBtn" type="button">⬇ Save Tape</button>
+        <button id="tdShareBtn" type="button">📤 Share Tape</button>
+        <label class="filebtn">📂 Load Tape <input id="tdLoadInput" type="file" accept=".json,.tape.json,.synth.json" class="hidden" /></label>
+      </div>
+      <span id="tdStatus" style="font: 11px ui-monospace, Menlo, monospace; color: var(--dim);">Ready — record Layer 1 or load a friend's tape</span>
+    </div>
+    <div id="tdLayersRow"></div>
+  </section>
+<!-- TRACKDECK_V3_END -->
+</div>
+<div id="toast"></div>
+
+<script>
+/* ============================================================
+   Mode Garden Looper — Sonic Suite #25
+   A mode-locked pad synth with a tempo-synced note looper.
+   Loops store scale degrees, not pitches or audio, so:
+     - changing key/mode/tuning re-harmonizes every layer,
+     - a whole multi-layer loop fits in a share link.
+   ============================================================ */
+
+// ---------- Musical tables ----------
+const NOTE_NAMES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
+// 5-limit just ratios per semitone above the root
+const JUST = [1, 16/15, 9/8, 6/5, 5/4, 4/3, 45/32, 3/2, 8/5, 5/3, 9/5, 15/8];
+const MODES = {
+  lydian:     { name: 'Lydian',          mood: 'dreamy',     steps: [0, 2, 4, 6, 7, 9, 11] },
+  ionian:     { name: 'Ionian (major)',  mood: 'bright',     steps: [0, 2, 4, 5, 7, 9, 11] },
+  mixolydian: { name: 'Mixolydian',      mood: 'sunny',      steps: [0, 2, 4, 5, 7, 9, 10] },
+  dorian:     { name: 'Dorian',          mood: 'chill',      steps: [0, 2, 3, 5, 7, 9, 10] },
+  aeolian:    { name: 'Aeolian (minor)', mood: 'moody',      steps: [0, 2, 3, 5, 7, 8, 10] },
+  phrygian:   { name: 'Phrygian',        mood: 'mysterious', steps: [0, 1, 3, 5, 7, 8, 10] },
+  majpenta:   { name: 'Major pentatonic', mood: "can't miss", steps: [0, 2, 4, 7, 9] },
+  minpenta:   { name: 'Minor pentatonic', mood: 'bluesy',    steps: [0, 3, 5, 7, 10] },
+  hirajoshi:  { name: 'Hirajoshi',       mood: 'misty',      steps: [0, 2, 3, 7, 8] }
+};
+const MODE_KEYS = Object.keys(MODES);
+const ROWS = 3;                         // octaves of pads
+const C3 = 130.8128;
+
+const VOICES = [
+  { id: 'bell',  name: '🔔 Glass Bell', color: '#a78bfa' },
+  { id: 'keys',  name: '🎹 Soft Keys',  color: '#34d399' },
+  { id: 'pad',   name: '☁️ Cloud Pad',  color: '#60a5fa' },
+  { id: 'pluck', name: '🪕 Low Pluck',  color: '#fbbf24' }
+];
+
+// ---------- State ----------
+const state = {
+  root: 2, mode: 'dorian', tune: 'just', bpm: 84, bars: 4,
+  voice: 0, click: false, drone: false
+};
+let layers = [];          // { voice, color, muted, events: [{ step, deg, len }] }
+let recLayer = null;      // layer being recorded
+let recStartAbs = 0, recEndAbs = 0;
+let isPlaying = false, recArmed = false;
+
+const STEPS_PER_BAR = 16;
+function totalSteps() { return state.bars * STEPS_PER_BAR; }
+function stepDur() { return 60 / state.bpm / 4; }
+
+function degreesPerRow() { return MODES[state.mode].steps.length; }
+function degToHz(deg, octaveShift) {
+  const steps = MODES[state.mode].steps;
+  const n = steps.length;
+  const oct = Math.floor(deg / n) + (octaveShift || 0);
+  const semi = steps[((deg % n) + n) % n];
+  const rootHz = C3 * Math.pow(2, state.root / 12);
+  const ratio = state.tune === 'just' ? JUST[semi] : Math.pow(2, semi / 12);
+  return rootHz * ratio * Math.pow(2, oct);
+}
+// A recorded degree is stored as (row, index-in-row) so it survives mode
+// changes between 5- and 7-note scales: we keep it as a fraction of the row.
+function degFromStored(d) {
+  const n = degreesPerRow();
+  const row = Math.floor(d / 8), idx = Math.min(6, d % 8);   // stored as row*8 + idx on a 7-slot row
+  return row * n + Math.min(n - 1, Math.round(idx * (n - 1) / 6));
+}
+function storedFromDeg(deg) {
+  const n = degreesPerRow();
+  const row = Math.floor(deg / n), idx = deg % n;
+  return row * 8 + Math.round(idx * 6 / (n - 1));
+}
+
+// ---------- Audio engine ----------
+let audioCtx = null, masterGain = null, preFilter = null, reverb = null, revGain = null, delay = null, delayGain = null, comp = null;
+let droneNodes = null;
+
+function makeImpulse(ctx, seconds, decay) {
+  const len = Math.floor(ctx.sampleRate * seconds);
+  const buf = ctx.createBuffer(2, len, ctx.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = buf.getChannelData(ch);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay);
+  }
+  return buf;
+}
+
+function initAudio() {
+  if (audioCtx) { if (audioCtx.state === 'suspended') audioCtx.resume(); return; }
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  // Older iOS: a playing <audio> element lets Web Audio ignore the silent switch.
+  if (!navigator.audioSession) {
+    try {
+      const a = document.createElement('audio');
+      a.setAttribute('x-webkit-airplay', 'deny');
+      a.loop = true; a.preload = 'auto';
+      a.src = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAAAAAAAA';
+      a.play().catch(function () {});
+    } catch (e) {}
+  }
+  comp = audioCtx.createDynamicsCompressor();
+  comp.threshold.value = -14; comp.knee.value = 12; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.2;
+  masterGain = audioCtx.createGain(); masterGain.gain.value = 0.85;
+  preFilter = audioCtx.createBiquadFilter(); preFilter.type = 'lowpass'; preFilter.frequency.value = 7200; preFilter.Q.value = 0.3;
+  reverb = audioCtx.createConvolver(); reverb.buffer = makeImpulse(audioCtx, 3.2, 2.6);
+  revGain = audioCtx.createGain(); revGain.gain.value = 0.34;
+  delay = audioCtx.createDelay(2); delay.delayTime.value = stepDur() * 3;
+  const fb = audioCtx.createGain(); fb.gain.value = 0.32;
+  const dlp = audioCtx.createBiquadFilter(); dlp.type = 'lowpass'; dlp.frequency.value = 2400;
+  delayGain = audioCtx.createGain(); delayGain.gain.value = 0.22;
+  const panL = audioCtx.createStereoPanner ? audioCtx.createStereoPanner() : null;
+  preFilter.connect(comp);
+  preFilter.connect(reverb); reverb.connect(revGain); revGain.connect(comp);
+  preFilter.connect(delay); delay.connect(dlp); dlp.connect(fb); fb.connect(delay);
+  if (panL) { panL.pan.value = -0.45; dlp.connect(panL); panL.connect(delayGain); } else { dlp.connect(delayGain); }
+  delayGain.connect(comp);
+  comp.connect(masterGain); masterGain.connect(audioCtx.destination);
+  setDrone(state.drone);
+}
+
+let activeVoices = [];
+function track(nodes, endTime) {
+  activeVoices.push({ nodes, endTime });
+  const now = audioCtx.currentTime;
+  activeVoices = activeVoices.filter(v => v.endTime > now);
+  if (activeVoices.length > 28) {
+    const old = activeVoices.shift();
+    old.nodes.forEach(n => { try { n.stop(); } catch (e) {} });
+  }
+}
+
+function env(g, t, a, peak, d, sustain, rel, dur) {
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(peak, t + a);
+  g.gain.exponentialRampToValueAtTime(Math.max(0.0001, peak * sustain), t + a + d);
+  const off = Math.max(t + a + d, t + dur);
+  g.gain.setValueAtTime(Math.max(0.0001, peak * sustain), off);
+  g.gain.exponentialRampToValueAtTime(0.0001, off + rel);
+  return off + rel + 0.05;
+}
+
+function playNote(voiceIdx, deg, time, lenSteps) {
+  if (!audioCtx) return;
+  const t = Math.max(time, audioCtx.currentTime);
+  const dur = Math.max(1, lenSteps || 1) * stepDur();
+  const v = VOICES[voiceIdx].id;
+  const out = audioCtx.createGain();
+  const pan = audioCtx.createStereoPanner ? audioCtx.createStereoPanner() : null;
+  const n = degreesPerRow();
+  if (pan) { pan.pan.value = ((deg % n) / Math.max(1, n - 1) - 0.5) * 0.6; out.connect(pan); pan.connect(preFilter); } else out.connect(preFilter);
+
+  if (v === 'bell') {
+    const f = degToHz(deg, 1);
+    const car = audioCtx.createOscillator(), mod = audioCtx.createOscillator(), mg = audioCtx.createGain();
+    car.frequency.value = f; mod.frequency.value = f * 2;
+    mg.gain.setValueAtTime(f * 2.2, t); mg.gain.exponentialRampToValueAtTime(f * 0.08, t + 1.1);
+    mod.connect(mg); mg.connect(car.frequency); car.connect(out);
+    const end = env(out, t, 0.004, 0.22, 2.2, 0.0006, 0.3, 0);
+    car.start(t); mod.start(t); car.stop(end); mod.stop(end);
+    track([car, mod], end);
+  } else if (v === 'keys') {
+    const f = degToHz(deg, 0);
+    const o1 = audioCtx.createOscillator(), o2 = audioCtx.createOscillator(), mod = audioCtx.createOscillator(), mg = audioCtx.createGain(), lp = audioCtx.createBiquadFilter();
+    o1.type = 'sine'; o2.type = 'triangle'; o1.frequency.value = f; o2.frequency.value = f * 2; o2.detune.value = 4;
+    mod.frequency.value = f; mg.gain.setValueAtTime(f * 1.2, t); mg.gain.exponentialRampToValueAtTime(f * 0.05, t + 0.35);
+    mod.connect(mg); mg.connect(o1.frequency);
+    const g2 = audioCtx.createGain(); g2.gain.value = 0.18;
+    lp.type = 'lowpass'; lp.frequency.setValueAtTime(3800, t); lp.frequency.exponentialRampToValueAtTime(900, t + 1.2);
+    o1.connect(lp); o2.connect(g2); g2.connect(lp); lp.connect(out);
+    const end = env(out, t, 0.006, 0.24, 1.4, 0.25, 0.45, dur);
+    [o1, o2, mod].forEach(o => { o.start(t); o.stop(end); });
+    track([o1, o2, mod], end);
+  } else if (v === 'pad') {
+    const f = degToHz(deg, 0);
+    const lp = audioCtx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.6;
+    lp.frequency.setValueAtTime(500, t); lp.frequency.linearRampToValueAtTime(1600, t + 0.6);
+    const oscs = [-9, 0, 9].map(c => { const o = audioCtx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = c; o.connect(lp); return o; });
+    const sub = audioCtx.createOscillator(); sub.type = 'sine'; sub.frequency.value = f / 2; const sg = audioCtx.createGain(); sg.gain.value = 0.6; sub.connect(sg); sg.connect(lp);
+    lp.connect(out);
+    const end = env(out, t, 0.35, 0.075, 0.4, 0.8, 1.4, Math.max(dur, 0.5));
+    oscs.concat([sub]).forEach(o => { o.start(t); o.stop(end); });
+    track(oscs.concat([sub]), end);
+  } else { // pluck: soft bass, an octave down
+    const f = degToHz(deg, -1);
+    const o = audioCtx.createOscillator(), o2 = audioCtx.createOscillator(), lp = audioCtx.createBiquadFilter();
+    o.type = 'sawtooth'; o2.type = 'sine'; o.frequency.value = f; o2.frequency.value = f;
+    lp.type = 'lowpass'; lp.Q.value = 4;
+    lp.frequency.setValueAtTime(f * 9, t); lp.frequency.exponentialRampToValueAtTime(f * 1.5, t + 0.28);
+    const g2 = audioCtx.createGain(); g2.gain.value = 0.7;
+    o.connect(lp); o2.connect(g2); g2.connect(out); lp.connect(out);
+    const end = env(out, t, 0.004, 0.2, 0.5, 0.2, 0.18, dur);
+    o.start(t); o2.start(t); o.stop(end); o2.stop(end);
+    track([o, o2], end);
+  }
+}
+
+function playClick(time, down) {
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.frequency.value = down ? 1760 : 1175;
+  g.gain.setValueAtTime(0.0001, time); g.gain.linearRampToValueAtTime(down ? 0.16 : 0.09, time + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, time + 0.05);
+  o.connect(g); g.connect(comp); o.start(time); o.stop(time + 0.06);
+}
+
+function setDrone(on) {
+  state.drone = on;
+  if (!audioCtx) return;
+  const now = audioCtx.currentTime;
+  if (droneNodes) {
+    const d = droneNodes; droneNodes = null;
+    d.g.gain.cancelScheduledValues(now); d.g.gain.setTargetAtTime(0.0001, now, 0.4);
+    setTimeout(() => d.oscs.forEach(o => { try { o.stop(); } catch (e) {} }), 2500);
+  }
+  if (!on) return;
+  const g = audioCtx.createGain(); g.gain.value = 0.0001; g.gain.setTargetAtTime(0.05, now, 0.8);
+  const lp = audioCtx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 700;
+  const lfo = audioCtx.createOscillator(), lg = audioCtx.createGain(); lfo.frequency.value = 0.07; lg.gain.value = 250; lfo.connect(lg); lg.connect(lp.frequency);
+  const r = degToHz(0, -1), fifth = r * (state.tune === 'just' ? 1.5 : Math.pow(2, 7 / 12));
+  const oscs = [[r, -5], [r, 5], [fifth, 0], [r * 2, 3]].map(([f, c]) => { const o = audioCtx.createOscillator(); o.type = 'triangle'; o.frequency.value = f; o.detune.value = c; o.connect(lp); o.start(); return o; });
+  lfo.start(); oscs.push(lfo);
+  lp.connect(g); g.connect(preFilter);
+  droneNodes = { g, oscs };
+}
+
+// ---------- Transport: lookahead scheduler on the audio clock ----------
+let absStep = 0, nextStepTime = 0, schedTimer = null;
+const visualQueue = [];   // { time, abs } — drawn when the audio actually plays
+
+function stepOf(abs) { const t = totalSteps(); return ((abs % t) + t) % t; }
+
+function startTransport(countIn) {
+  initAudio();
+  absStep = countIn ? -STEPS_PER_BAR : 0;
+  nextStepTime = audioCtx.currentTime + 0.08;
+  isPlaying = true;
+  clearInterval(schedTimer);
+  schedTimer = setInterval(scheduler, 25);
+  scheduler();
+  syncButtons();
+}
+function stopTransport() {
+  isPlaying = false; clearInterval(schedTimer); schedTimer = null;
+  if (recLayer) finishRecording(false);
+  recArmed = false;
+  visualQueue.length = 0;
+  lastDrawnAbs = null;
+  syncButtons(); showBeat(null);
+}
+
+function scheduler() {
+  if (!isPlaying) return;
+  while (nextStepTime < audioCtx.currentTime + 0.12) {
+    scheduleStep(absStep, nextStepTime);
+    nextStepTime += stepDur();
+    absStep++;
+  }
+}
+
+function scheduleStep(abs, time) {
+  const inCountIn = abs < 0;
+  const s = stepOf(abs);
+  if ((state.click || inCountIn || recLayer) && s % 4 === 0) playClick(time, s % STEPS_PER_BAR === 0);
+  if (!inCountIn) {
+    const all = recLayer ? layers.concat([recLayer]) : layers;
+    all.forEach((L) => {
+      if (L.muted) return;
+      L.events.forEach(ev => {
+        if (ev.step !== s || ev.skipAbs === abs) return;
+        playNote(L.voice, degFromStored(ev.deg), time, ev.len);
+        visualQueue.push({ time, abs, pad: degFromStored(ev.deg), color: L.color });
+      });
+    });
+  }
+  // Recording starts on bar 1 after the count-in and lasts exactly one loop.
+  if (recArmed && abs === 0 && !recLayer) beginRecording(0);
+  // Commit one step after the loop closes, so notes played right on the seam are kept.
+  if (recLayer && abs === recEndAbs + 1) finishRecording(true);
+  visualQueue.push({ time, abs, beat: true });
+}
+
+// ---------- Recording ----------
+function beginRecording(startAbs) {
+  recArmed = false;
+  recLayer = { voice: state.voice, color: VOICES[state.voice].color, muted: false, events: [] };
+  recStartAbs = startAbs; recEndAbs = startAbs + totalSteps();
+  setStatus(`Recording ${state.bars} bars of ${VOICES[state.voice].name.replace(/^\S+ /, '')}…`);
+  syncButtons();
+}
+function finishRecording(keep) {
+  const L = recLayer; recLayer = null;
+  if (keep && L && L.events.length) {
+    L.events.forEach(e => { delete e.skipAbs; });
+    layers.push(L);
+    setStatus(`Layer ${layers.length} added. Switch sound and tap Overdub to add another.`);
+  } else if (keep) {
+    setStatus('No notes that time. Tap Overdub and play along.');
+  }
+  syncButtons(); renderLayers(); updateHash();
+}
+
+// Current position in absolute steps (fractional), based on the audio clock.
+function nowAbs() {
+  if (!isPlaying || !audioCtx) return null;
+  return absStep - (nextStepTime - audioCtx.currentTime) / stepDur();
+}
+
+const held = new Map();   // pointerId/key -> { deg, ev, startAbs }
+function padDown(id, deg) {
+  initAudio();
+  playNote(state.voice, deg, audioCtx.currentTime, 2);
+  flashPad(deg, VOICES[state.voice].color, true);
+  if (recLayer) {
+    const a = nowAbs();
+    const q = Math.round(a);
+    if (q >= recStartAbs && q <= recEndAbs) {
+      const ev = { step: stepOf(q), deg: storedFromDeg(deg), len: 1, skipAbs: q };
+      // The note already sounded live; don't let the scheduler repeat it this pass.
+      if (!recLayer.events.some(e => e.step === ev.step && e.deg === ev.deg)) recLayer.events.push(ev);
+      held.set(id, { ev, startAbs: a });
+    }
+  }
+}
+function padUp(id) {
+  const h = held.get(id); held.delete(id);
+  if (!h) return;
+  const a = nowAbs(); if (a == null) return;
+  h.ev.len = Math.max(1, Math.min(16, Math.round(a - h.startAbs)));
+}
+
+// ---------- UI ----------
+const $ = (id) => document.getElementById(id);
+let toastTimer = null;
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2200); }
+function setStatus(msg) { $('status').textContent = msg; }
+
+function syncButtons() {
+  const rec = $('recBtn');
+  rec.classList.toggle('armed', recArmed);
+  rec.classList.toggle('rolling', !!recLayer);
+  rec.textContent = recLayer ? '■ Recording…' : recArmed ? 'Count-in…' : (layers.length ? '● Overdub' : '● Record');
+  $('playBtn').textContent = isPlaying ? '■ Stop' : '▶ Play';
+  $('undoBtn').disabled = !layers.length;
+}
+
+function renderLayers() {
+  const box = $('layers'); box.innerHTML = '';
+  layers.forEach((L, i) => {
+    const c = document.createElement('span');
+    c.className = 'chip' + (L.muted ? ' muted' : '');
+    c.innerHTML = `<span class="dot" style="background:${L.color}"></span>${i + 1}. ${VOICES[L.voice].name.replace(/^\S+ /, '')} <button type="button" data-a="mute">${L.muted ? 'Unmute' : 'Mute'}</button><button type="button" data-a="del">✕</button>`;
+    c.querySelector('[data-a=mute]').onclick = () => { L.muted = !L.muted; renderLayers(); updateHash(); };
+    c.querySelector('[data-a=del]').onclick = () => { layers.splice(i, 1); renderLayers(); syncButtons(); updateHash(); };
+    box.appendChild(c);
+  });
+}
+
+function buildPads() {
+  const n = degreesPerRow();
+  const pads = $('pads'); pads.innerHTML = '';
+  pads.style.gridTemplateColumns = `repeat(${n}, minmax(0, 1fr))`;
+  const steps = MODES[state.mode].steps;
+  for (let row = ROWS - 1; row >= 0; row--) {
+    for (let i = 0; i < n; i++) {
+      const deg = row * n + i;
+      const hue = (i / n) * 300 + 250;
+      const p = document.createElement('div');
+      p.className = 'pad' + (i === 0 ? ' root' : '');
+      p.dataset.deg = deg;
+      p.style.background = `linear-gradient(160deg, hsl(${hue % 360} 70% ${30 + row * 7}%), hsl(${(hue + 30) % 360} 65% ${20 + row * 6}%))`;
+      p.style.color = `hsl(${hue % 360} 90% 70%)`;
+      const nm = spell(i);
+      p.innerHTML = `<span style="color:#fff">${nm}</span><small style="color:#e2e8f0">${i + 1}</small>`;
+      pads.appendChild(p);
+    }
+  }
+}
+// Spell scale notes so each letter appears once (D Lydian has G♯, not A♭).
+const LETTERS = 'CDEFGAB', LETTER_SEMI = [0, 2, 4, 5, 7, 9, 11];
+const ROOT_LETTER = [0, 0, 1, 2, 2, 3, 3, 4, 5, 5, 6, 6];   // C C♯ D E♭ E F F♯ G A♭ A B♭ B
+const ACC = { 0: '', 1: '♯', 2: '𝄪', 11: '♭', 10: '𝄫' };
+function spell(i) {
+  const steps = MODES[state.mode].steps;
+  const target = (state.root + steps[i]) % 12;
+  if (steps.length !== 7) return NOTE_NAMES[target];
+  const letter = (ROOT_LETTER[state.root] + i) % 7;
+  const diff = (target - LETTER_SEMI[letter] + 12) % 12;
+  return (diff in ACC) ? LETTERS[letter] + ACC[diff] : NOTE_NAMES[target];
+}
+function padEl(deg) { return document.querySelector(`.pad[data-deg="${deg}"]`); }
+function flashPad(deg, color, live) {
+  const el = padEl(deg); if (!el) return;
+  const cls = live ? 'hit' : 'ghost';
+  el.classList.add(cls); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove(cls), live ? 140 : 160);
+}
+
+// Pointer handling (multi-touch, slide between pads)
+const pointerPad = new Map();
+$('pads').addEventListener('pointerdown', (e) => {
+  const p = e.target.closest('.pad'); if (!p) return;
+  e.preventDefault();
+  try { $('pads').setPointerCapture(e.pointerId); } catch (_) {}
+  pointerPad.set(e.pointerId, p.dataset.deg);
+  padDown('p' + e.pointerId, Number(p.dataset.deg));
+});
+$('pads').addEventListener('pointermove', (e) => {
+  if (!pointerPad.has(e.pointerId)) return;
+  const el = document.elementFromPoint(e.clientX, e.clientY);
+  const p = el && el.closest && el.closest('.pad');
+  if (p && p.dataset.deg !== pointerPad.get(e.pointerId)) {
+    padUp('p' + e.pointerId);
+    pointerPad.set(e.pointerId, p.dataset.deg);
+    padDown('p' + e.pointerId, Number(p.dataset.deg));
+  }
+});
+['pointerup', 'pointercancel'].forEach(t => $('pads').addEventListener(t, (e) => { pointerPad.delete(e.pointerId); padUp('p' + e.pointerId); }));
+
+// Keyboard: rows 1-7 (top), Q-U (middle), A-J (bottom)
+const KEYROWS = ['1234567', 'qwertyu', 'asdfghj'];
+document.addEventListener('keydown', (e) => {
+  if (e.repeat || e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
+  const k = e.key.toLowerCase();
+  for (let r = 0; r < 3; r++) {
+    const i = KEYROWS[r].indexOf(k);
+    if (i >= 0 && i < degreesPerRow()) { padDown('k' + k, (2 - r) * degreesPerRow() + i); return; }
+  }
+  if (k === ' ') { e.preventDefault(); $('playBtn').click(); }
+});
+document.addEventListener('keyup', (e) => padUp('k' + e.key.toLowerCase()));
+
+function buildVoices() {
+  const row = $('voiceRow'); row.innerHTML = '';
+  VOICES.forEach((v, i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = v.name;
+    b.className = i === state.voice ? 'on' : '';
+    b.onclick = () => { state.voice = i; buildVoices(); initAudio(); playNote(i, 0, audioCtx.currentTime, 2); };
+    row.appendChild(b);
+  });
+}
+
+// ---------- Loop canvas + playhead (driven by the audio clock) ----------
+const cv = $('loopCanvas'), cx = cv.getContext('2d');
+let lastDrawnAbs = null;
+function drawLoop() {
+  const dpr = window.devicePixelRatio || 1;
+  const w = cv.clientWidth, h = cv.clientHeight;
+  if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  cx.clearRect(0, 0, w, h);
+  const T = totalSteps(), sw = w / T;
+  // grid
+  for (let s = 0; s <= T; s++) {
+    cx.fillStyle = s % 16 === 0 ? 'rgba(251,191,36,.35)' : s % 4 === 0 ? 'rgba(148,163,184,.22)' : 'rgba(148,163,184,.07)';
+    cx.fillRect(Math.round(s * sw), 0, 1, h);
+  }
+  const maxDeg = ROWS * 8;
+  const all = recLayer ? layers.concat([recLayer]) : layers;
+  all.forEach(L => {
+    cx.globalAlpha = L.muted ? 0.2 : 0.9;
+    cx.fillStyle = L.color;
+    L.events.forEach(ev => {
+      const y = h - 8 - (ev.deg / maxDeg) * (h - 16);
+      cx.fillRect(ev.step * sw + 1, y - 3, Math.max(3, ev.len * sw - 2), 6);
+    });
+  });
+  cx.globalAlpha = 1;
+  // playhead
+  const a = nowAbs();
+  if (a != null) {
+    if (a < 0) {
+      cx.fillStyle = 'rgba(244,63,94,.18)'; cx.fillRect(0, 0, w, h);
+      cx.fillStyle = '#fecdd3'; cx.font = '700 22px system-ui'; cx.textAlign = 'center';
+      cx.fillText(String(Math.ceil(-a / 4)), w / 2, h / 2 + 8);
+    } else {
+      const x = (((a % T) + T) % T) * sw;
+      cx.fillStyle = recLayer ? '#f43f5e' : '#fde68a';
+      cx.fillRect(x - 1, 0, 2, h);
+      if (recLayer) { cx.fillStyle = 'rgba(244,63,94,.10)'; cx.fillRect(0, 0, x, h); }
+    }
+  }
+}
+
+function showBeat(abs) {
+  const lights = document.querySelectorAll('#beatLights span');
+  if (abs == null) { lights.forEach(l => l.classList.remove('on', 'down')); $('barReadout').textContent = '1.1'; return; }
+  const s = stepOf(abs);
+  const beat = Math.floor((s % 16) / 4);
+  lights.forEach((l, i) => { l.classList.toggle('on', i === beat); l.classList.toggle('down', i === beat && beat === 0); });
+  $('barReadout').textContent = abs < 0 ? `in ${4 - beat}` : `${Math.floor(s / 16) + 1}.${beat + 1}`;
+}
+
+function frame() {
+  if (audioCtx) {
+    const now = audioCtx.currentTime;
+    while (visualQueue.length && visualQueue[0].time <= now) {
+      const v = visualQueue.shift();
+      if (v.beat) { if (v.abs !== lastDrawnAbs) { lastDrawnAbs = v.abs; showBeat(v.abs); } }
+      else flashPad(v.pad, v.color, false);
+    }
+  }
+  drawLoop();
+  requestAnimationFrame(frame);
+}
+
+// ---------- Share links: key, mode, tuning, tempo and every layer ----------
+function b64urlFromBytes(u8) { let s = ''; u8.forEach(b => { s += String.fromCharCode(b); }); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+function bytesFromB64url(str) { const s = atob(str.replace(/-/g, '+').replace(/_/g, '/')); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
+
+function encodeLayers() {
+  const out = [];
+  layers.slice(0, 8).forEach(L => {
+    out.push((L.voice & 7) | (L.muted ? 8 : 0), Math.min(255, L.events.length));
+    L.events.slice(0, 255).forEach(e => out.push(e.step & 127, e.deg & 31, Math.min(16, e.len) & 31));
+  });
+  return b64urlFromBytes(new Uint8Array(out));
+}
+function decodeLayers(str) {
+  const u = bytesFromB64url(str), res = [];
+  let i = 0;
+  while (i + 1 < u.length) {
+    const voice = u[i] & 7, muted = !!(u[i] & 8), n = u[i + 1]; i += 2;
+    if (voice >= VOICES.length) break;
+    const events = [];
+    for (let k = 0; k < n && i + 2 < u.length + 0; k++, i += 3) events.push({ step: u[i] % 64, deg: u[i + 1] % 24, len: Math.max(1, u[i + 2]) });
+    res.push({ voice, muted, color: VOICES[voice].color, events });
+  }
+  return res;
+}
+
+let hashTimer = null;
+function updateHash() {
+  clearTimeout(hashTimer);
+  hashTimer = setTimeout(() => {
+    const p = new URLSearchParams();
+    p.set('v', '1'); p.set('key', String(state.root)); p.set('mode', state.mode); p.set('tune', state.tune);
+    p.set('bpm', String(state.bpm)); p.set('bars', String(state.bars));
+    if (layers.length) p.set('loop', encodeLayers());
+    history.replaceState(null, '', '#' + p.toString());
+  }, 150);
+}
+function loadFromHash() {
+  const h = location.hash.replace(/^#/, ''); if (!h) return false;
+  const p = new URLSearchParams(h);
+  if (p.get('v') !== '1') return false;
+  const key = Number(p.get('key')); if (key >= 0 && key < 12) state.root = key;
+  if (MODES[p.get('mode')]) state.mode = p.get('mode');
+  if (p.get('tune') === 'equal' || p.get('tune') === 'just') state.tune = p.get('tune');
+  const bpm = Number(p.get('bpm')); if (bpm >= 60 && bpm <= 140) state.bpm = bpm;
+  if (p.get('bars') === '2' || p.get('bars') === '4') state.bars = Number(p.get('bars'));
+  try { layers = p.get('loop') ? decodeLayers(p.get('loop')) : []; } catch (e) { layers = []; }
+  layers.forEach(L => L.events = L.events.filter(e => e.step < totalSteps()));
+  return true;
+}
+
+async function shareLoop() {
+  updateHash(); clearTimeout(hashTimer);
+  const p = new URLSearchParams(); p.set('v', '1'); p.set('key', String(state.root)); p.set('mode', state.mode); p.set('tune', state.tune); p.set('bpm', String(state.bpm)); p.set('bars', String(state.bars)); if (layers.length) p.set('loop', encodeLayers());
+  history.replaceState(null, '', '#' + p.toString());
+  const url = location.href;
+  const text = layers.length ? `Here's my ${MODES[state.mode].mood} loop in ${NOTE_NAMES[state.root]} ${MODES[state.mode].name}. Add a layer!` : `Jam with me in ${NOTE_NAMES[state.root]} ${MODES[state.mode].name}`;
+  if (navigator.share) {
+    try { await navigator.share({ title: 'Mode Garden loop', text, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  try { await navigator.clipboard.writeText(url); toast('Link copied — paste it in a message'); }
+  catch (e) { prompt('Copy this link:', url); }
+}
+
+// ---------- Controls ----------
+function fillSelects() {
+  const rs = $('rootSelect'); rs.innerHTML = NOTE_NAMES.map((n, i) => `<option value="${i}">${n}</option>`).join('');
+  const ms = $('modeSelect'); ms.innerHTML = MODE_KEYS.map(k => `<option value="${k}">${MODES[k].name}</option>`).join('');
+}
+function syncControls() {
+  $('rootSelect').value = String(state.root); $('modeSelect').value = state.mode; $('tuneSelect').value = state.tune;
+  $('bpmSlider').value = String(state.bpm); $('bpmVal').textContent = state.bpm; $('barsSelect').value = String(state.bars);
+  $('moodLabel').textContent = MODES[state.mode].mood;
+}
+function retune() { buildPads(); syncControls(); if (state.drone) setDrone(true); updateHash(); }
+
+$('rootSelect').onchange = (e) => { state.root = Number(e.target.value); retune(); };
+$('modeSelect').onchange = (e) => { state.mode = e.target.value; retune(); };
+$('tuneSelect').onchange = (e) => { state.tune = e.target.value; retune(); };
+$('bpmSlider').oninput = (e) => { state.bpm = Number(e.target.value); $('bpmVal').textContent = state.bpm; if (delay) delay.delayTime.setTargetAtTime(stepDur() * 3, audioCtx.currentTime, 0.1); updateHash(); };
+$('barsSelect').onchange = (e) => {
+  const nb = Number(e.target.value);
+  if (nb < state.bars && layers.some(L => L.events.some(ev => ev.step >= nb * 16)) && !confirm('Shorten the loop? Notes in bars 3–4 will be removed.')) { e.target.value = String(state.bars); return; }
+  if (recLayer) finishRecording(true);
+  state.bars = nb; layers.forEach(L => L.events = L.events.filter(ev => ev.step < totalSteps())); renderLayers(); updateHash();
+};
+$('clickToggle').onchange = (e) => { state.click = e.target.checked; };
+$('droneToggle').onchange = (e) => { initAudio(); setDrone(e.target.checked); };
+
+$('recBtn').onclick = () => {
+  initAudio();
+  if (recLayer) { finishRecording(true); return; }
+  if (recArmed) { recArmed = false; if (!layers.length) stopTransport(); syncButtons(); return; }
+  if (!isPlaying) {
+    recArmed = true; startTransport(true);
+    setStatus('Count-in: 4 clicks, then play!');
+  } else {
+    // Overdub: start now, record exactly one full loop.
+    const start = Math.round(nowAbs());
+    beginRecording(start);
+  }
+  syncButtons();
+};
+$('playBtn').onclick = () => { if (isPlaying) stopTransport(); else { startTransport(false); setStatus(layers.length ? 'Looping. Tap Overdub to add a layer.' : 'Playing. Tap Record to capture a loop.'); } };
+$('undoBtn').onclick = () => { if (recLayer) { recLayer = null; } else layers.pop(); renderLayers(); syncButtons(); updateHash(); setStatus('Removed the last layer.'); };
+$('clearBtn').onclick = () => { if (layers.length && !confirm('Clear every layer?')) return; recLayer = null; layers = []; renderLayers(); syncButtons(); updateHash(); setStatus('Cleared. Tap Record to start fresh.'); };
+$('shareBtn').onclick = shareLoop;
+
+window.addEventListener('hashchange', () => { if (loadFromHash()) { retune(); renderLayers(); syncButtons(); } });
+
+// ---------- Boot ----------
+fillSelects();
+const fromLink = loadFromHash();
+syncControls(); buildPads(); buildVoices(); renderLayers(); syncButtons();
+if (fromLink && layers.length) setStatus(`Loaded a ${layers.length}-layer loop. Tap Play, then Overdub to add yours.`);
+requestAnimationFrame(frame);
+</script>
+
+<script>
+/* TRACKDECK_V3_JS_START */
+    (function initTrackDeckV31() {
+      const tdTracks = [];
+      let tdPlaying = false, tdRecording = false, tdSources = [];
+      let tdRecNode = null, tdRecSink = null, tdChunks = [], tdCountdownTimer = null, tdStopTimer = null;
+      let tdLastMyTrackId = null, tdReplaceIdx = -1;
+
+      const elStatus = document.getElementById('tdStatus');
+      const elPlayBtn = document.getElementById('tdPlayBtn');
+      const elRecBtn = document.getElementById('tdRecBtn');
+      const elRedoBtn = document.getElementById('tdRedoBtn');
+      const elLayersRow = document.getElementById('tdLayersRow');
+
+      function getBpm() {
+        const el = Array.from(document.querySelectorAll('input')).find(i => i.id === 'bpmSlider' || i.id === 'bpmInput');
+        const v = el ? Number(el.value) : (typeof bpm !== 'undefined' ? Number(bpm) : 112);
+        return Math.max(50, Math.min(200, v || 112));
+      }
+
+      function getHostAudio() {
+        if (typeof initAudio === 'function') { try { initAudio(); } catch (e) {} }
+        const ac = (typeof audioCtx !== 'undefined' && audioCtx) ? audioCtx : (window.__tdAc || (window.__tdAc = new (window.AudioContext || window.webkitAudioContext)()));
+        if (ac.state === 'suspended') ac.resume();
+        const bus = (typeof masterGain !== 'undefined' && masterGain) ? masterGain : null;
+        return { ac, bus };
+      }
+
+      function encodeMonoWav(floatSamples, srcRate, targetRate = 22050) {
+        const ratio = srcRate / targetRate;
+        const outLen = Math.max(1, Math.floor(floatSamples.length / ratio));
+        let peak = 0.0001;
+        const down = new Float32Array(outLen);
+        for (let i = 0; i < outLen; i++) {
+          const v = floatSamples[Math.min(floatSamples.length - 1, Math.floor(i * ratio))];
+          down[i] = v;
+          const a = Math.abs(v);
+          if (a > peak) peak = a;
+        }
+        const norm = Math.min(4.0, 0.707 / peak);
+        const buf = new ArrayBuffer(44 + outLen * 2);
+        const view = new DataView(buf);
+        const ws = (o, s) => { for (let i = 0; i < s.length; i++) view.setUint8(o + i, s.charCodeAt(i)); };
+        ws(0, 'RIFF'); view.setUint32(4, 36 + outLen * 2, true);
+        ws(8, 'WAVE'); ws(12, 'fmt ');
+        view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+        view.setUint32(24, targetRate, true); view.setUint32(28, targetRate * 2, true);
+        view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+        ws(36, 'data'); view.setUint32(40, outLen * 2, true);
+        for (let i = 0; i < outLen; i++) {
+          const s = Math.max(-1, Math.min(1, down[i] * norm));
+          view.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+        }
+        return new Uint8Array(buf);
+      }
+
+      function u8ToBase64(u8) {
+        let bin = '';
+        for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+        return btoa(bin);
+      }
+
+      function b64ToAb(b64) {
+        const bin = atob(b64), u8 = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+        return u8.buffer;
+      }
+
+      function syncRecLabels() {
+        if (!tdRecording) {
+          elRecBtn.textContent = tdTracks.length > 0 ? '● Record Another Layer' : '● Record Layer 1';
+        }
+        const hasMy = tdLastMyTrackId && tdTracks.some(t => t.id === tdLastMyTrackId);
+        if (hasMy && !tdRecording) elRedoBtn.classList.remove('hidden');
+        else elRedoBtn.classList.add('hidden');
+      }
+
+      function renderLayers() {
+        elPlayBtn.textContent = tdPlaying ? `⏹ Stop Layers (${tdTracks.length})` : `▶ Play Layers (${tdTracks.length})`;
+        syncRecLabels();
+        elLayersRow.innerHTML = '';
+        tdTracks.forEach((tr, idx) => {
+          const pill = document.createElement('div');
+          pill.innerHTML = `
+            <span style="background:${tr.color}"></span>
+            <span style="${tr.muted ? 'text-decoration:line-through;opacity:.5' : ''}">L${idx + 1} • ${tr.label}</span>
+            <button type="button" class="td-mute">${tr.muted ? 'Unmute' : 'Mute'}</button>
+            <button type="button" class="td-redo-one" title="Erase &amp; Re-record this layer">↻</button>
+            <button type="button" class="td-del" title="Erase layer">✕</button>
+          `;
+          pill.querySelector('.td-mute').addEventListener('click', () => {
+            tr.muted = !tr.muted;
+            if (tdPlaying) { stopLayers(); startLayers(); }
+            renderLayers();
+          });
+          pill.querySelector('.td-redo-one').addEventListener('click', () => {
+            tdTracks.splice(idx, 1);
+            if (tdPlaying) stopLayers();
+            tdReplaceIdx = idx;
+            renderLayers();
+            startRecordingFlow();
+          });
+          pill.querySelector('.td-del').addEventListener('click', () => {
+            tdTracks.splice(idx, 1);
+            if (tdPlaying) { stopLayers(); if (tdTracks.length) startLayers(); }
+            renderLayers();
+          });
+          elLayersRow.appendChild(pill);
+        });
+      }
+
+      function stopLayers() {
+        tdSources.forEach(s => { try { s.stop(); } catch (e) {} });
+        tdSources = [];
+        tdPlaying = false;
+        renderLayers();
+      }
+
+      function startLayers() {
+        if (!tdTracks.length) { elStatus.textContent = 'No layers yet — hit Record Layer 1 or Load Tape'; return; }
+        const { ac } = getHostAudio();
+        stopLayers();
+        const t0 = ac.currentTime + 0.05;
+        tdTracks.forEach(tr => {
+          if (tr.muted || !tr.audioBuffer) return;
+          const src = ac.createBufferSource();
+          src.buffer = tr.audioBuffer;
+          src.loop = true;
+          const g = ac.createGain();
+          g.gain.value = 0.82;
+          src.connect(g);
+          g.connect(ac.destination);
+          src.start(t0);
+          tdSources.push(src);
+        });
+        tdPlaying = true;
+        renderLayers();
+        elStatus.textContent = `Looping ${tdTracks.filter(t => !t.muted).length} layer(s)`;
+      }
+
+      function finishRecording(ac, bus) {
+        tdRecording = false;
+        clearTimeout(tdStopTimer);
+        if (tdRecNode) { try { if (bus) bus.disconnect(tdRecNode); tdRecNode.disconnect(); } catch (e) {} tdRecNode = null; }
+        if (tdRecSink) { try { tdRecSink.disconnect(); } catch (e) {} tdRecSink = null; }
+
+        const total = tdChunks.reduce((acc, c) => acc + c.length, 0);
+        if (total < 1024) { elStatus.textContent = 'Recording too short'; syncRecLabels(); return; }
+        const merged = new Float32Array(total);
+        let off = 0;
+        for (const c of tdChunks) { merged.set(c, off); off += c.length; }
+
+        const wavU8 = encodeMonoWav(merged, ac.sampleRate, 22050);
+        const dataUri = 'data:audio/wav;base64,' + u8ToBase64(wavU8);
+        const newId = 'trk_' + Date.now().toString(36);
+        ac.decodeAudioData(wavU8.buffer.slice(0), decoded => {
+          const entry = {
+            id: newId, label: "Mode Garden", originSynth: "mode_garden_looper", color: "#a78bfa",
+            muted: false, dataUri, audioBuffer: decoded
+          };
+          if (tdReplaceIdx >= 0 && tdReplaceIdx <= tdTracks.length) {
+            tdTracks.splice(tdReplaceIdx, 0, entry);
+          } else {
+            tdTracks.push(entry);
+          }
+          tdReplaceIdx = -1;
+          tdLastMyTrackId = newId;
+          elStatus.textContent = `Saved Layer ${tdTracks.length} (${(wavU8.length / 1024).toFixed(0)} KB WAV)`;
+          renderLayers();
+          startLayers();
+        });
+      }
+
+      function startRecordingFlow() {
+        const { ac, bus } = getHostAudio();
+        if (tdRecording) { finishRecording(ac, bus); return; }
+        if (!bus) { elStatus.textContent = 'Play a note first to wake the synth audio engine, then tap Record'; return; }
+        const curBpm = getBpm();
+        const beatMs = 60000 / curBpm;
+        const loopMs = beatMs * 16;
+
+        let count = 4;
+        elRecBtn.textContent = `Countdown ${count}...`;
+        elStatus.textContent = `Count-in at ${curBpm} BPM — get ready!`;
+        clearInterval(tdCountdownTimer);
+        tdCountdownTimer = setInterval(() => {
+          count--;
+          if (count > 0) {
+            elRecBtn.textContent = `Countdown ${count}...`;
+          } else {
+            clearInterval(tdCountdownTimer);
+            tdRecording = true;
+            tdChunks = [];
+            elRecBtn.textContent = '⏹ Stop Rec (4 Bars)';
+            elRedoBtn.classList.add('hidden');
+            elStatus.textContent = `Recording 4 bars (${(loopMs / 1000).toFixed(1)}s)...`;
+            if (tdTracks.length) startLayers();
+            tdRecNode = ac.createScriptProcessor(2048, 1, 1);
+            tdRecSink = ac.createGain();
+            tdRecSink.gain.value = 0;
+            tdRecNode.onaudioprocess = ev => {
+              if (!tdRecording) return;
+              tdChunks.push(new Float32Array(ev.inputBuffer.getChannelData(0)));
+            };
+            bus.connect(tdRecNode);
+            tdRecNode.connect(tdRecSink);
+            tdRecSink.connect(ac.destination);
+            tdStopTimer = setTimeout(() => finishRecording(ac, bus), loopMs);
+          }
+        }, beatMs);
+      }
+
+      async function saveOrShareTape(shareMode) {
+        if (!tdTracks.length) { elStatus.textContent = 'Record at least 1 layer first!'; return; }
+        const curBpm = getBpm();
+        const bundle = {
+          schemaVersion: '3.0.0',
+          loopSpec: { bpm: curBpm, beatsPerBar: 4, loopBars: 4, sampleRate: 22050 },
+          musicalContext: { bpm: curBpm, beatsPerBar: 4 },
+          lineage: { originSynth: "mode_garden_looper", turnNumber: tdTracks.length },
+          tracks: tdTracks.map((t, i) => ({
+            trackId: t.id, layerIndex: i + 1, label: t.label, originSynth: t.originSynth,
+            color: t.color, muted: t.muted, stemAudio: { format: 'audio/wav', dataUri: t.dataUri }
+          }))
+        };
+        const jsonStr = JSON.stringify(bundle);
+        const fn = `sonic_tape_${tdTracks.length}layers_${curBpm}bpm.tape.json`;
+        const blob = new Blob([jsonStr], { type: 'application/json' });
+        if (shareMode && navigator.share) {
+          try {
+            const file = new File([blob], fn, { type: 'application/json' });
+            if (navigator.canShare && navigator.canShare({ files: [file] })) {
+              await navigator.share({ title: 'Sonic Suite Tape', text: `Add Layer ${tdTracks.length + 1} at ${curBpm} BPM!`, files: [file] });
+              elStatus.textContent = 'Shared tape via Share Sheet!';
+              return;
+            }
+          } catch (err) { if (err && err.name === 'AbortError') return; }
+        }
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = fn;
+        a.click();
+        elStatus.textContent = `Exported ${fn} (${(jsonStr.length / 1024).toFixed(0)} KB)`;
+      }
+
+      elRecBtn.addEventListener('click', startRecordingFlow);
+      elRedoBtn.addEventListener('click', () => {
+        const i = tdTracks.findIndex(t => t.id === tdLastMyTrackId);
+        if (i !== -1) {
+          tdTracks.splice(i, 1);
+          tdReplaceIdx = i;
+        }
+        if (tdPlaying) stopLayers();
+        renderLayers();
+        startRecordingFlow();
+      });
+      elPlayBtn.addEventListener('click', () => tdPlaying ? stopLayers() : startLayers());
+      document.getElementById('tdSaveBtn').addEventListener('click', () => saveOrShareTape(false));
+      document.getElementById('tdShareBtn').addEventListener('click', () => saveOrShareTape(true));
+
+      document.getElementById('tdLoadInput').addEventListener('change', e => {
+        const f = e.target.files[0]; if (!f) return;
+        const r = new FileReader();
+        r.onload = async ev => {
+          try {
+            const data = JSON.parse(ev.target.result);
+            if (!Array.isArray(data.tracks) || !data.tracks.length) { elStatus.textContent = 'No audio tracks[] in file'; return; }
+            const { ac } = getHostAudio();
+            stopLayers();
+            tdTracks.length = 0;
+            tdLastMyTrackId = null;
+            for (const tr of data.tracks) {
+              const uri = tr.stemAudio && tr.stemAudio.dataUri;
+              if (!uri || !uri.includes('base64,')) continue;
+              const decoded = await ac.decodeAudioData(b64ToAb(uri.split('base64,')[1]));
+              tdTracks.push({
+                id: tr.trackId || ('trk_' + Math.random().toString(36).slice(2, 7)),
+                label: tr.label || tr.originSynth || 'Layer',
+                originSynth: tr.originSynth || 'synth',
+                color: tr.color || '#38bdf8',
+                muted: !!tr.muted,
+                dataUri: uri,
+                audioBuffer: decoded
+              });
+            }
+            renderLayers();
+            elStatus.textContent = `Loaded ${tdTracks.length} layer(s) — tap Record Another Layer!`;
+          } catch (err) { elStatus.textContent = 'Could not load tape file'; }
+        };
+        r.readAsText(f);
+        e.target.value = '';
+      });
+    })();
+/* TRACKDECK_V3_JS_END */
+</script>
+</body>
+</html>
