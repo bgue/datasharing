@@ -69,6 +69,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1646424915/hands.min.js" crossorigin="anonymous"></script>
 <script src="sonic-core.js"></script>
+<script src="sonic-drums.js"></script>
 <script>
 /* ============================================================
    Air Drum Kit — Sonic Suite #26
@@ -87,11 +88,7 @@ const PIECES = [
   { id: 'crash', name: 'Crash',    color: '#34d399', z: { x: .03, y: .04, w: .32, h: .22 } },
   { id: 'ride',  name: 'Ride',     color: '#2dd4bf', z: { x: .65, y: .04, w: .32, h: .22 } }
 ];
-const KITS = [
-  { name: '🥁 808 Kit',      color: '#f97316' },
-  { name: '🪘 Acoustic Kit', color: '#facc15' },
-  { name: '🔥 Trap Kit',     color: '#f43f5e' }
-];
+const KITS = SonicDrums.KITS;
 let lefty = false, measuring = false;
 
 function zoneOf(i) { const z = PIECES[i].z; return lefty ? { x: 1 - z.x - z.w, y: z.y, w: z.w, h: z.h } : z; }
@@ -100,49 +97,12 @@ function pieceAt(x, y) {
   return -1;
 }
 
-// ---------- Sounds (all synthesized) ----------
+// ---------- Sounds: shared synthesized kits (sonic-drums.js) ----------
 let core;
-function env(g, t, peak, decay, attack) {
-  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + (attack || 0.002)); g.gain.exponentialRampToValueAtTime(0.0001, t + decay);
-}
-function tone(dest, t, type, f0, f1, sweep, peak, decay) {
-  const ctx = core.ctx(), o = ctx.createOscillator(), g = ctx.createGain();
-  o.type = type; o.frequency.setValueAtTime(f0, t); if (f1) o.frequency.exponentialRampToValueAtTime(f1, t + sweep);
-  env(g, t, peak, decay); o.connect(g); g.connect(dest); o.start(t); o.stop(t + decay + 0.05);
-}
-function noise(dest, t, type, freq, q, peak, decay, offset) {
-  const ctx = core.ctx(), s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
-  s.buffer = core.noise(); f.type = type; f.frequency.value = freq; f.Q.value = q || 0.7;
-  env(g, t, peak, decay, 0.001); s.connect(f); f.connect(g); g.connect(dest);
-  s.start(t, offset != null ? offset : Math.random() * 0.5); s.stop(t + decay + 0.05);
-}
 function drum(kit, piece, time, vel) {
-  const ctx = core.ctx(); if (!ctx) return;
-  const t = Math.max(time, ctx.currentTime), v = Math.max(0.2, Math.min(1, vel));
-  const out = ctx.createGain(); out.gain.value = 0.7 * (0.3 + 0.7 * v);
-  const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
-  if (pan) { const z = zoneOf(piece); pan.pan.value = ((z.x + z.w / 2) - 0.5) * 1.1; out.connect(pan); pan.connect(core.out()); } else out.connect(core.out());
-  const id = PIECES[piece].id;
-  if (id === 'kick') {
-    if (kit === 1) { tone(out, t, 'sine', 120, 52, 0.08, 1, 0.38); noise(out, t, 'lowpass', 2500, 0.7, 0.25, 0.02); }
-    else { tone(out, t, 'sine', kit === 2 ? 150 : 130, 46, 0.12, 1, kit === 2 ? 1.2 : 0.75); tone(out, t, 'triangle', 300, 60, 0.03, 0.25, 0.05); }
-  } else if (id === 'snare') {
-    if (kit === 0) { tone(out, t, 'triangle', 238, 0, 0, 0.45, 0.12); tone(out, t, 'triangle', 476, 0, 0, 0.25, 0.08); noise(out, t, 'highpass', 1800, 0.7, 0.6, 0.18); }
-    else if (kit === 1) { tone(out, t, 'triangle', 190, 160, 0.05, 0.45, 0.14); noise(out, t, 'bandpass', 2600, 0.6, 0.75, 0.22); }
-    else { [0, 0.011, 0.023].forEach((d, i) => noise(out, t + d, 'bandpass', 1500, 1.2, i === 2 ? 0.9 : 0.55, i === 2 ? 0.2 : 0.02)); }
-  } else if (id === 'hat') {
-    noise(out, t, 'highpass', kit === 1 ? 6500 : 8000, 0.8, 0.45, kit === 2 ? 0.035 : 0.06);
-    noise(out, t, 'bandpass', 10500, 1.5, 0.25, 0.04);
-  } else if (id === 'tom1' || id === 'tom2' || id === 'floor') {
-    const f = { tom1: 210, tom2: 160, floor: 105 }[id] * (kit === 2 ? 0.9 : 1);
-    tone(out, t, kit === 1 ? 'triangle' : 'sine', f * 1.6, f, 0.08, 0.9, kit === 0 ? 0.5 : 0.35);
-    if (kit === 1) noise(out, t, 'lowpass', 1200, 0.7, 0.25, 0.06);
-  } else if (id === 'crash') {
-    noise(out, t, 'highpass', 4500, 0.6, 0.55, 1.7); noise(out, t, 'bandpass', 7000, 0.8, 0.3, 1.2);
-  } else if (id === 'ride') {
-    noise(out, t, 'highpass', 7500, 0.6, 0.25, 0.9);
-    tone(out, t, 'sine', 2430, 0, 0, 0.12, 0.6); tone(out, t, 'sine', 3650, 0, 0, 0.07, 0.4);
-  }
+  if (!core.ctx()) return;
+  const z = zoneOf(piece);
+  SonicDrums.play(core, kit, PIECES[piece].id, time, vel, ((z.x + z.w / 2) - 0.5) * 1.1);
 }
 
 // ---------- Stage drawing ----------
@@ -182,11 +142,11 @@ function drawStage() {
 }
 
 // ---------- Playing ----------
-function play(piece, vel, source) {
+function play(piece, vel, source, ago) {
   const ctx = core.initAudio();
   if (!measuring) drum(core.voice, piece, ctx.currentTime, vel);
   flash(piece, vel);
-  core.hit({ a: piece, b: Math.round(1 + vel * 30) });
+  core.hit({ a: piece, b: Math.round(1 + vel * 30) }, ago || 0);
   if (measuring && source === 'cam') matchMeasure(performance.now());
 }
 
@@ -229,7 +189,7 @@ function onHands(res, frameT) {
         const i = pieceAt(x, y);
         if (i >= 0 && frameT - (st.last || 0) > LOCKOUT) {
           st.last = frameT;
-          play(i, Math.max(0.25, Math.min(1, (st.peak - V_START) / 4 + 0.3)), 'cam');
+          play(i, Math.max(0.25, Math.min(1, (st.peak - V_START) / 4 + 0.3)), 'cam', camDelay());
         }
         st.peak = 0;
       }
@@ -285,6 +245,10 @@ document.getElementById('camBtn').onclick = startCamera;
 document.getElementById('leftyToggle').onchange = (e) => { lefty = e.target.checked; core.save(); };
 
 // ---------- Delay readout and measurement ----------
+function camDelay() { // seconds from the real hit to now: measured if we have it, else estimated
+  if (measured.length) return med(measured) / 1000;
+  return lat.frames.length > 5 ? (med(lat.frames) * 1.5 + med(lat.infer) + 30) / 1000 : 0.08;
+}
 const med = (a) => { if (!a.length) return 0; const s = a.slice().sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
 const measured = [];
 function audioOutMs() { const c = core.ctx(); return c ? ((c.baseLatency || 0) + (c.outputLatency || 0)) * 1000 : 0; }

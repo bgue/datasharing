@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>Hum Harmonizer — Sonic Suite #30</title>
+<style>
+  :root { --bg: #0a0d12; --panel: #131820; --panel2: #1c2330; --line: rgba(203,213,225,.16); --text: #f1f5f9; --dim: #94a3b8; --accent: #38bdf8; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+  body { padding: env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + 8px); }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; }
+  header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+  h1 { font-size: 18px; margin: 0; } h1 small { display: block; font-size: 11px; color: var(--dim); font-weight: 500; }
+  .badge { font: 600 11px ui-monospace, Menlo, monospace; padding: 3px 8px; border-radius: 999px; background: rgba(56,189,248,.15); color: var(--accent); border: 1px solid rgba(56,189,248,.35); }
+  a.home { color: var(--dim); font-size: 12px; text-decoration: none; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 10px; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  button.b { font: inherit; cursor: pointer; border-radius: 12px; padding: 9px 12px; font-weight: 700; font-size: 13px; color: var(--text); background: var(--panel2); border: 1px solid var(--line); touch-action: manipulation; }
+  button.b.on { outline: 2px solid var(--accent); background: rgba(56,189,248,.14); }
+  #micBtn { background: #0369a1; border-color: transparent; font-size: 15px; padding: 12px 16px; }
+  #micBtn.live { background: #15803d; }
+  .lane { width: 100%; height: 240px; display: block; border-radius: 12px; background: #0b0f16; margin-top: 8px; touch-action: none; }
+  label.t { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dim); background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; }
+  label.t select { background: #0f141c; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px; font: inherit; font-size: 13px; }
+  .keys { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; margin-top: 8px; }
+  .key { border-radius: 12px; padding: 14px 0; text-align: center; font-weight: 800; font-size: 14px; background: var(--panel2); border: 1px solid var(--line); user-select: none; -webkit-user-select: none; touch-action: none; cursor: pointer; }
+  .key.lit { background: rgba(56,189,248,.3); border-color: var(--accent); }
+  #now { font: 13px ui-monospace, Menlo, monospace; color: var(--dim); }
+  #now b { color: var(--text); font-size: 18px; }
+  .hint { font-size: 12px; color: var(--dim); margin: 6px 0 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Hum Harmonizer <small>Hum or sing. It snaps you into key and adds a band of harmonies.</small></h1>
+    <div class="row"><span class="badge">#30</span><a class="home" href="index.html">← All synths</a></div>
+  </header>
+
+  <section class="panel">
+    <div class="row" style="justify-content: space-between;">
+      <button class="b" id="micBtn" type="button">🎤 Start mic</button>
+      <span id="now">Mic off</span>
+    </div>
+    <div class="row" id="voiceRow" style="margin-top: 8px;"></div>
+    <canvas class="lane" id="lane" aria-label="Your pitch over time; tap to play notes"></canvas>
+    <div class="keys" id="keys"></div>
+    <p class="hint">Headphones work best. Steady “ooo” or “mmm” sounds track better than words. No mic? Tap the notes.</p>
+  </section>
+
+  <section class="panel row" aria-label="Key and harmony">
+    <label class="t">Key <select id="keySel"></select></label>
+    <label class="t">Scale <select id="scaleSel"></select></label>
+    <label class="t">Harmony <select id="harmSel"></select></label>
+    <label class="t">Octave <select id="octSel"><option value="-1">Down</option><option value="0" selected>Same</option><option value="1">Up</option></select></label>
+    <label class="t"><input type="checkbox" id="liveToggle" checked /> Live sound</label>
+  </section>
+
+  <section class="panel" id="looperMount" aria-label="Looper"></section>
+  <section class="panel row" id="settingsMount" aria-label="Tempo"></section>
+</div>
+
+<script src="sonic-core.js"></script>
+<script src="sonic-mic.js"></script>
+<script>
+/* ============================================================
+   Hum Harmonizer — Sonic Suite #30
+   YIN pitch tracking -> nearest note of the chosen scale ->
+   synth voices that follow you, plus harmony parts a 3rd/5th
+   away inside the scale. Loops store scale degrees, so a loop
+   moves with you when you change the key or scale.
+   ============================================================ */
+const NOTE = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
+const SCALES = [
+  { id: 'major', name: 'Major (happy)', s: [0, 2, 4, 5, 7, 9, 11] },
+  { id: 'minor', name: 'Minor (moody)', s: [0, 2, 3, 5, 7, 8, 10] },
+  { id: 'pent',  name: 'Pentatonic (safe)', s: [0, 2, 4, 7, 9] },
+  { id: 'mpent', name: 'Minor pentatonic', s: [0, 3, 5, 7, 10] },
+  { id: 'dorian',name: 'Dorian (cool)', s: [0, 2, 3, 5, 7, 9, 10] },
+  { id: 'blues', name: 'Blues', s: [0, 3, 5, 6, 7, 10] }
+];
+const HARMS = [
+  { id: 'solo',  name: 'Just you',      parts: [0] },
+  { id: 'third', name: '+ Third above', parts: [0, 2] },
+  { id: 'triad', name: 'Full chord',    parts: [0, 2, 4] },
+  { id: 'power', name: 'Power (5th + octave)', parts: [0, 4, 'o'] },
+  { id: 'low',   name: '+ Bass below',  parts: [0, 2, 'b'] }
+];
+const VOICES = [
+  { name: '🎻 Strings', color: '#38bdf8' },
+  { name: '🎹 Synth Lead', color: '#a78bfa' },
+  { name: '👥 Choir', color: '#f472b6' },
+  { name: '🎸 Bass', color: '#f59e0b' }
+];
+let key = 0, scaleI = 0, harmI = 1, oct = 0, live = true;
+const BASE = 36;   // degree 0 = key root at C2..B2
+
+function scale() { return SCALES[scaleI].s; }
+// degree index <-> MIDI
+function degToMidi(d) { const s = scale(), n = s.length; return BASE + key + Math.floor(d / n) * 12 + s[((d % n) + n) % n]; }
+function midiToDeg(m) {   // nearest scale degree to a (fractional) MIDI note
+  const s = scale(), n = s.length; let best = 0, bd = 1e9;
+  const o0 = Math.floor((m - BASE - key) / 12);
+  for (let o = o0 - 1; o <= o0 + 1; o++) for (let i = 0; i < n; i++) {
+    const mm = BASE + key + o * 12 + s[i], d = Math.abs(mm - m);
+    if (d < bd) { bd = d; best = o * n + i; }
+  }
+  return Math.max(0, Math.min(255, best));
+}
+function partMidis(d) {
+  return HARMS[harmI].parts.map(p => p === 'o' ? degToMidi(d) + 12 : p === 'b' ? degToMidi(d) - 12 : degToMidi(d + p));
+}
+const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+function noteName(m) { return NOTE[((Math.round(m) % 12) + 12) % 12] + (Math.floor(Math.round(m) / 12) - 1); }
+
+// ---------- Synth voices ----------
+let core;
+// One part = a few oscillators -> tone shaping -> gain. Used live (held) and for loop notes.
+function makePart(voice, midi, dest, gainLevel) {
+  const ctx = core.ctx(), g = ctx.createGain(), oscs = [];
+  g.gain.value = 0;
+  let shaper;
+  const f = hz(midi + oct * 12 - (voice === 3 ? 12 : 0));
+  const add = (type, detune) => { const o = ctx.createOscillator(); o.type = type; o.frequency.value = f; o.detune.value = detune; oscs.push(o); return o; };
+  if (voice === 0) {        // strings: detuned saws, soft lowpass
+    shaper = ctx.createBiquadFilter(); shaper.type = 'lowpass'; shaper.frequency.value = 2400; shaper.Q.value = 0.5;
+    [-9, 0, 8].forEach(d => add('sawtooth', d).connect(shaper));
+  } else if (voice === 1) { // lead: square + saw with vibrato
+    shaper = ctx.createBiquadFilter(); shaper.type = 'lowpass'; shaper.frequency.value = 3200; shaper.Q.value = 2;
+    add('square', 0).connect(shaper); add('sawtooth', 5).connect(shaper);
+    const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = 5.5; lg.gain.value = 9;
+    lfo.connect(lg); oscs.forEach(o => lg.connect(o.detune)); lfo.isLfo = true; oscs.push(lfo);
+  } else if (voice === 2) { // choir: saws through "ah" formants
+    shaper = ctx.createGain(); shaper.gain.value = 1;
+    const src = ctx.createGain(); [-7, 6].forEach(d => add('sawtooth', d).connect(src));
+    [[730, 8, 1], [1090, 9, 0.6], [2440, 10, 0.25]].forEach(([fr, q, a]) => {
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = fr; bp.Q.value = q;
+      const ag = ctx.createGain(); ag.gain.value = a * 3; src.connect(bp); bp.connect(ag); ag.connect(shaper);
+    });
+  } else {                  // bass: sine + filtered saw, an octave down
+    shaper = ctx.createBiquadFilter(); shaper.type = 'lowpass'; shaper.frequency.value = 900; shaper.Q.value = 3;
+    add('sine', 0).connect(g); add('sawtooth', 0).connect(shaper);
+  }
+  shaper.connect(g); g.connect(dest);
+  const level = gainLevel * [0.16, 0.12, 0.2, 0.32][voice];
+  return {
+    g, oscs, level,
+    start(t) { oscs.forEach(o => o.start(t)); },
+    glide(m, t) { const fr = hz(m + oct * 12 - (voice === 3 ? 12 : 0)); oscs.forEach(o => { if (!o.isLfo) o.frequency.setTargetAtTime(fr, t, 0.025); }); },
+    stop(t) { oscs.forEach(o => { try { o.stop(t); } catch (e) {} }); }
+  };
+}
+function playNote(voice, d, t, dur, vel) {
+  const ctx = core.ctx(); if (!ctx) return;
+  t = Math.max(t, ctx.currentTime);
+  partMidis(d).forEach((m, i) => {
+    const p = makePart(voice, m, core.out(), (i ? 0.6 : 1) * (vel || 1));
+    const a = voice === 3 ? 0.01 : 0.05, rel = voice === 3 ? 0.12 : 0.25;
+    p.g.gain.setValueAtTime(0, t); p.g.gain.linearRampToValueAtTime(p.level, t + a);
+    p.g.gain.setValueAtTime(p.level, t + Math.max(a, dur - 0.02)); p.g.gain.linearRampToValueAtTime(0, t + dur + rel);
+    p.start(t); p.stop(t + dur + rel + 0.05);
+  });
+}
+
+// Live (held) voice that follows the singer
+let held = null;   // { deg, parts, voice }
+function holdOn(d, level) {
+  const ctx = core.initAudio(), t = ctx.currentTime;
+  if (held && held.voice === core.voice && held.harm === harmI && held.parts.length) {
+    const ms = partMidis(d);
+    held.parts.forEach((p, i) => p.glide(ms[i], t));
+    held.deg = d;
+  } else {
+    holdOff();
+    const parts = partMidis(d).map((m, i) => { const p = makePart(core.voice, m, core.out(), i ? 0.6 : 1); p.start(t); return p; });
+    held = { deg: d, parts, voice: core.voice, harm: harmI };
+  }
+  if (live) held.parts.forEach(p => p.g.gain.setTargetAtTime(p.level * level, t, 0.03));
+}
+function holdLevel(level) { if (!held || !live) return; const t = core.ctx().currentTime; held.parts.forEach(p => p.g.gain.setTargetAtTime(p.level * level, t, 0.04)); }
+function holdOff() {
+  if (!held) return;
+  const t = core.ctx().currentTime;
+  held.parts.forEach(p => { p.g.gain.cancelScheduledValues(t); p.g.gain.setTargetAtTime(0, t, 0.06); p.stop(t + 0.5); });
+  held = null;
+}
+
+// ---------- Recording notes ----------
+let rec = null;   // { e, t0 }
+function noteStart(d, ago) {
+  noteEnd();
+  const ctx = core.ctx();
+  const e = core.hit({ a: d & 255, b: 1 }, ago || 0);
+  rec = { e, t0: ctx.currentTime - (ago || 0), d };
+  lastNotes.push({ d, t: performance.now() });
+}
+function noteEnd() {
+  if (!rec) return;
+  const ctx = core.ctx();
+  if (rec.e) rec.e.b = Math.max(1, Math.min(32, Math.round((ctx.currentTime - rec.t0) / core.stepDur())));
+  rec = null;
+}
+
+// ---------- Mic + pitch tracking ----------
+let mic = null;
+const ring = new Float32Array(2048); let rw = 0;
+const ds = new Float32Array(1024);
+let cand = null, candN = 0, cur = null, silentN = 0, smooth = null, level = 0;
+const trail = [];   // { t, m (raw midi), d (snapped degree) }
+const nowEl = document.getElementById('now');
+
+function onBlock(s, end) {
+  for (let i = 0; i < s.length; i++) { ring[rw] = s[i]; rw = (rw + 1) & 2047; }
+  for (let i = 0; i < 1024; i++) ds[i] = 0.5 * (ring[(rw + 2 * i) & 2047] + ring[(rw + 2 * i + 1) & 2047]);
+  const p = SonicMic.pitch(ds, mic.sampleRate / 2, 75, 900);
+  const blockMs = s.length / mic.sampleRate * 1000;
+  if (p && p.clarity > 0.8) {
+    silentN = 0;
+    const m = 69 + 12 * Math.log2(p.hz / 440);
+    smooth = smooth == null || Math.abs(m - smooth) > 1.5 ? m : smooth * 0.6 + m * 0.4;
+    level = Math.min(1, p.rms * 8);
+    const d = midiToDeg(smooth);
+    // A new note must hold for ~2 blocks; small wobble near the edge keeps the old one.
+    if (cur != null && d !== cur && Math.abs(degToMidi(cur) - smooth) < 0.75) { cand = null; candN = 0; }
+    else if (d !== cur) {
+      if (d === cand) candN++; else { cand = d; candN = 1; }
+      if (candN >= 2) { cur = d; cand = null; noteStart(d, (blockMs * 2.5 + 20) / 1000); }
+    }
+    if (cur != null) holdOn(cur, 0.4 + 0.6 * level);
+    trail.push({ t: performance.now(), m: smooth, d: cur });
+  } else {
+    silentN++;
+    if (cur != null) holdLevel(Math.max(0, 0.6 - silentN * 0.2));
+    if (silentN >= 4 && cur != null) { cur = null; smooth = null; noteEnd(); holdOff(); }
+    trail.push({ t: performance.now(), m: null, d: null });
+  }
+  if (trail.length > 600) trail.splice(0, trail.length - 600);
+  nowEl.innerHTML = cur != null ? `<b>${noteName(degToMidi(cur))}</b> ${p ? Math.round(p.hz) + ' Hz' : ''}` : 'Listening…';
+}
+
+async function toggleMic() {
+  const btn = document.getElementById('micBtn');
+  if (mic) { mic.close(); mic = null; noteEnd(); holdOff(); cur = null; btn.textContent = '🎤 Start mic'; btn.classList.remove('live'); nowEl.textContent = 'Mic off'; return; }
+  const ctx = core.initAudio();
+  btn.textContent = 'Starting…';
+  try { mic = await SonicMic.open(ctx, { echoCancellation: true, block: 512 }); }
+  catch (e) { btn.textContent = '🎤 Start mic'; nowEl.textContent = 'Mic blocked: tap the notes instead'; return; }
+  mic.onBlock = onBlock;
+  btn.textContent = '■ Mic on'; btn.classList.add('live'); nowEl.textContent = 'Listening… hum a note';
+}
+document.getElementById('micBtn').onclick = toggleMic;
+
+// ---------- Pitch lane drawing ----------
+const lane = document.getElementById('lane'), lctx = lane.getContext('2d');
+const lastNotes = [];
+const loopFlash = [];   // { d, t, color }
+function drawLane() {
+  const dpr = window.devicePixelRatio || 1, w = lane.clientWidth, h = lane.clientHeight;
+  if (lane.width !== Math.round(w * dpr)) { lane.width = Math.round(w * dpr); lane.height = Math.round(h * dpr); }
+  const c = lctx; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+  // visible range: 2 octaves centered around recent singing
+  const recent = trail.filter(p => p.m != null).slice(-60);
+  const center = recent.length ? recent.reduce((a, p) => a + p.m, 0) / recent.length : BASE + key + 24 + 5;
+  laneLo = Math.round(center - 12); const lo = laneLo, hi = lo + 24;
+  const y = (m) => h - (m - lo) / (hi - lo) * h;
+  const s = scale();
+  for (let m = lo; m <= hi; m++) {
+    const rel = ((m - key) % 12 + 12) % 12;
+    if (!s.includes(rel)) continue;
+    c.fillStyle = rel === 0 ? 'rgba(56,189,248,.18)' : 'rgba(148,163,184,.08)';
+    c.fillRect(0, y(m) - h / 50, w, h / 25);
+    c.fillStyle = rel === 0 ? '#7dd3fc' : '#64748b'; c.font = '10px ui-monospace, Menlo, monospace';
+    c.fillText(noteName(m), 4, y(m) + 3);
+  }
+  const now = performance.now(), span = 4000;
+  // snapped notes as bars
+  for (let i = 1; i < trail.length; i++) {
+    const p = trail[i]; if (p.d == null) continue;
+    const x = w - (now - p.t) / span * w, m = degToMidi(p.d);
+    c.fillStyle = VOICES[core.voice].color; c.globalAlpha = 0.55;
+    c.fillRect(x - 3, y(m) - h / 50, 4, h / 25);
+  }
+  c.globalAlpha = 1;
+  // raw pitch line
+  c.strokeStyle = '#f8fafc'; c.lineWidth = 2; c.beginPath(); let on = false;
+  trail.forEach(p => {
+    if (p.m == null) { on = false; return; }
+    const x = w - (now - p.t) / span * w;
+    if (!on) { c.moveTo(x, y(p.m)); on = true; } else c.lineTo(x, y(p.m));
+  });
+  c.stroke();
+  // loop notes as they play
+  for (let i = loopFlash.length - 1; i >= 0; i--) {
+    const f = loopFlash[i], age = (now - f.t) / 500;
+    if (age > 1) { loopFlash.splice(i, 1); continue; }
+    c.globalAlpha = 1 - age; c.fillStyle = f.color;
+    c.beginPath(); c.arc(w - 18, y(degToMidi(f.d)), 7 + age * 10, 0, Math.PI * 2); c.fill();
+  }
+  c.globalAlpha = 1;
+  requestAnimationFrame(drawLane);
+}
+let laneLo = 60;
+
+// Tap the lane or the keys to play without a mic
+let tapDeg = null;
+function tapStart(d) { tapDeg = d; holdOn(d, 0.9); noteStart(d, 0); litKeys(); }
+function tapEnd() { if (tapDeg == null) return; tapDeg = null; noteEnd(); holdOff(); litKeys(); }
+lane.addEventListener('pointerdown', (e) => {
+  const r = lane.getBoundingClientRect(), m = laneLo + (1 - (e.clientY - r.top) / r.height) * 24;
+  lane.setPointerCapture(e.pointerId); tapStart(midiToDeg(m));
+});
+lane.addEventListener('pointermove', (e) => {
+  if (tapDeg == null) return;
+  const r = lane.getBoundingClientRect(), d = midiToDeg(laneLo + (1 - (e.clientY - r.top) / r.height) * 24);
+  if (d !== tapDeg) { tapDeg = d; holdOn(d, 0.9); noteStart(d, 0); }
+});
+['pointerup', 'pointercancel'].forEach(ev => lane.addEventListener(ev, tapEnd));
+
+function keyDegs() { const n = scale().length, top = n === 7 ? 8 : n + 2; return Array.from({ length: Math.min(8, top) }, (_, i) => 2 * n + i); }
+function buildKeys() {
+  const wrap = document.getElementById('keys'); wrap.innerHTML = '';
+  const degs = keyDegs(); wrap.style.gridTemplateColumns = `repeat(${degs.length}, 1fr)`;
+  degs.forEach(d => {
+    const k = document.createElement('div'); k.className = 'key'; k.dataset.d = d;
+    k.textContent = NOTE[((degToMidi(d)) % 12 + 12) % 12];
+    k.addEventListener('pointerdown', (e) => { e.preventDefault(); k.setPointerCapture(e.pointerId); tapStart(d); });
+    ['pointerup', 'pointercancel'].forEach(ev => k.addEventListener(ev, tapEnd));
+    wrap.appendChild(k);
+  });
+}
+function litKeys() { document.querySelectorAll('.key').forEach(k => k.classList.toggle('lit', +k.dataset.d === tapDeg)); }
+
+// ---------- Controls ----------
+const keySel = document.getElementById('keySel'), scaleSel = document.getElementById('scaleSel'), harmSel = document.getElementById('harmSel'), octSel = document.getElementById('octSel');
+NOTE.forEach((n, i) => keySel.add(new Option(n, i)));
+SCALES.forEach((s, i) => scaleSel.add(new Option(s.name, i)));
+HARMS.forEach((s, i) => harmSel.add(new Option(s.name, i)));
+function syncSel() { keySel.value = key; scaleSel.value = scaleI; harmSel.value = harmI; octSel.value = oct; }
+keySel.onchange = () => { key = +keySel.value; holdOff(); buildKeys(); core.save(); };
+scaleSel.onchange = () => { scaleI = +scaleSel.value; holdOff(); buildKeys(); core.save(); };
+harmSel.onchange = () => { harmI = +harmSel.value; holdOff(); core.save(); };
+octSel.onchange = () => { oct = +octSel.value; holdOff(); core.save(); };
+document.getElementById('liveToggle').onchange = (e) => { live = e.target.checked; if (!live) holdOff(); };
+
+document.addEventListener('keydown', (e) => {
+  if (e.repeat || /INPUT|SELECT/.test(e.target.tagName)) return;
+  const i = 'asdfghjk'.indexOf(e.key.toLowerCase()); const degs = keyDegs();
+  if (i >= 0 && i < degs.length) { e.preventDefault(); tapStart(degs[i]); }
+});
+document.addEventListener('keyup', (e) => { if ('asdfghjk'.includes(e.key.toLowerCase())) tapEnd(); });
+
+// ---------- Looper ----------
+core = SonicCore.create({
+  id: 'hum', accent: '#38bdf8', voices: VOICES, bpm: 84, bars: 2, reverb: 0.3, echo: 0.1, reverbSeconds: 3,
+  hello: 'Hum a tune, then tap Record and hum it again.',
+  play: (voice, ev, t) => playNote(voice, ev.a, t, ev.b * core.stepDur(), 0.9),
+  onPlayed: (voice, ev, color) => loopFlash.push({ d: ev.a, t: performance.now(), color }),
+  evRow: (ev) => Math.max(0, Math.min(1, (ev.a - 7) / 21)),
+  params: {
+    get: () => ({ key, scale: SCALES[scaleI].id, harm: HARMS[harmI].id, oct }),
+    set: (p) => {
+      if (p.has('key')) key = Math.max(0, Math.min(11, +p.get('key') || 0));
+      const si = SCALES.findIndex(s => s.id === p.get('scale')); if (si >= 0) scaleI = si;
+      const hi = HARMS.findIndex(s => s.id === p.get('harm')); if (hi >= 0) harmI = hi;
+      if (p.has('oct')) oct = Math.max(-1, Math.min(1, +p.get('oct') || 0));
+    }
+  },
+  onLoad: () => { syncSel(); buildKeys(); },
+  shareText: (n) => n ? 'I hummed this into a band. Add a layer!' : 'Hum with me!',
+  mount: { looper: document.getElementById('looperMount'), settings: document.getElementById('settingsMount') }
+});
+
+function buildVoices() {
+  const row = document.getElementById('voiceRow'); row.innerHTML = '';
+  VOICES.forEach((v, i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'b' + (i === core.voice ? ' on' : ''); b.textContent = v.name;
+    b.onclick = () => { core.voice = i; holdOff(); buildVoices(); };
+    row.appendChild(b);
+  });
+}
+syncSel(); buildKeys(); buildVoices();
+requestAnimationFrame(drawLane);
+</script>
+</body>
+</html>

@@ -14,7 +14,7 @@
      shareText() { return 'Add a layer!' },
      mount: { looper: el, settings: el }  // where the looper panel and tempo controls go
    });
-   core.hit({ a, b })   // call when the player makes a sound; records it if recording
+   core.hit({ a, b }, ago)   // call when the player makes a sound; records it if recording (ago: seconds late)
    core.voice           // current voice index (set it when the player switches)
    ============================================================ */
 (function () {
@@ -154,17 +154,20 @@
       sync(); renderLayers(); saveHash();
     }
 
-    core.hit = function (ev) {
+    // ago: seconds since the sound really started (detection delay), so slow inputs still land on the beat.
+    // Returns the stored event (callers may update e.b later, e.g. a note's length), or null.
+    core.hit = function (ev, ago) {
       initAudio();
-      if (!recLayer) return;
-      var q = Math.round(nowAbs());
-      if (q < recStart || q > recEnd) return;
+      if (!recLayer) return null;
+      var q = Math.round(nowAbs() - (ago || 0) / stepDur());
+      if (q < recStart || q > recEnd) return null;
       var e = { step: stepOf(q), a: ev.a & 255, b: (ev.b == null ? 24 : ev.b) & 255, skip: q };
       for (var i = 0; i < recLayer.events.length; i++) {
         var x = recLayer.events[i];
-        if (x.step === e.step && x.a === e.a) { x.b = Math.max(x.b, e.b); return; }
+        if (x.step === e.step && x.a === e.a) { x.b = Math.max(x.b, e.b); return x; }
       }
       recLayer.events.push(e);
+      return e;
     };
 
     // ---------- UI ----------
