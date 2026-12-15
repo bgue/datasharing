@@ -20,6 +20,15 @@
 (function () {
   'use strict';
   var SPB = 16;
+  // The Sonic card helper (short links need a card code) sits next to this file.
+  var cardReady = new Promise(function (resolve) {
+    if (window.SonicCard) return resolve(window.SonicCard);
+    var me = document.currentScript, sc = document.createElement('script');
+    sc.src = (me && me.src ? me.src.replace(/[^\/]*$/, '') : '') + 'sonic-card.js';
+    sc.onload = function () { resolve(window.SonicCard || null); };
+    sc.onerror = function () { resolve(null); };
+    document.head.appendChild(sc);
+  });
   var CSS = '' +
     '.sc-looperBtns{display:flex;flex-wrap:wrap;gap:8px}' +
     '.sc-btn{font:inherit;cursor:pointer;border-radius:12px;padding:10px 14px;font-weight:700;font-size:14px;color:#f1f5f9;background:#1f2430;border:1px solid rgba(203,213,225,.16);touch-action:manipulation}' +
@@ -302,21 +311,26 @@
     // Long links (e.g. a recorded sound in the hash) are stored on the suite's server and
     // shared as a short /t/<id> link. No server (opened as a file, or another host) = the long link.
     var SHORTEN_OVER = 1500;
+    // Resolves to a short URL, 'card' (the server wants a Sonic card code first) or null.
     function shorten(hash) {
       if (!window.fetch || !/^https?:$/.test(location.protocol)) return Promise.resolve(null);
       var file = location.pathname.split('/').pop() || 'index.html';
       var ctl = window.AbortController ? new AbortController() : null, timer = setTimeout(function () { if (ctl) ctl.abort(); }, 5000);
-      return fetch('/api/tapes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'link', synth: file, hash: hash }), signal: ctl ? ctl.signal : undefined })
-        .then(function (r) { clearTimeout(timer); return r.ok ? r.json() : null; })
-        .then(function (j) {
-          if (!j || !j.url) return null;
-          try {   // keep delete tokens on this phone, for a future "delete my tapes"
-            var mine = JSON.parse(localStorage.getItem('sonic-my-tapes') || '[]');
-            mine.push({ id: j.id, deleteToken: j.deleteToken, synth: file, at: Date.now() }); localStorage.setItem('sonic-my-tapes', JSON.stringify(mine.slice(-200)));
-          } catch (e) {}
-          return j.url;
-        })
-        .catch(function () { clearTimeout(timer); return null; });
+      return cardReady.then(function (card) {
+        var headers = Object.assign({ 'Content-Type': 'application/json' }, card ? card.auth() : {});
+        return fetch('/api/tapes', { method: 'POST', headers: headers, body: JSON.stringify({ kind: 'link', synth: file, hash: hash }), signal: ctl ? ctl.signal : undefined })
+          .then(function (r) {
+            clearTimeout(timer);
+            if (r.status === 401 && card) { card.forget(); return 'card'; }
+            return r.ok ? r.json() : null;
+          })
+          .then(function (j) {
+            if (j === 'card') return j;
+            if (!j || !j.url) return null;
+            if (card) card.remember(j, file);   // delete tokens stay on this phone ("delete my links")
+            return j.url;
+          });
+      }).catch(function () { clearTimeout(timer); return null; });
     }
     function share() {
       clearTimeout(hashTimer);
@@ -324,9 +338,16 @@
       var url = location.href, text = o.shareText ? o.shareText(layers.length) : 'Add a layer!';
       if (url.length <= SHORTEN_OVER) { offer(url, text, true); return; }
       E.share.disabled = true; status('Making a short link…');
-      shorten(hash).then(function (short) {
+      function done(short) {
         E.share.disabled = false; status(short ? 'Short link ready.' : 'Sending the full link (it is long).');
         offer(short || url, text, false);
+      }
+      shorten(hash).then(function (short) {
+        if (short !== 'card') return done(short);
+        status('Short links need a Sonic card.');
+        window.SonicCard.ask('This loop makes a long link. To send a short one, type the code printed on your Sonic card (once per phone). Or send the long link: it works too.')
+          .then(function (ok) { return ok ? shorten(hash) : null; })
+          .then(function (short2) { done(short2 === 'card' ? null : short2); });
       });
     }
     function offer(url, text, fresh) {
@@ -378,6 +399,7 @@
     window.addEventListener('hashchange', function () { if (loadHash()) { syncControls(); renderLayers(); sync(); if (o.onLoad) o.onLoad(); } });
 
     var fromLink = loadHash();
+    if (fromLink) cardReady.then(function (card) { if (card) card.reportButton(E.status.parentNode); });
     syncControls(); renderLayers(); sync();
     status(fromLink && layers.length ? 'Loaded a ' + layers.length + '-layer loop. Tap Play, then Overdub to add yours.' : (o.hello || 'Play something, then tap Record.'));
     requestAnimationFrame(frame);

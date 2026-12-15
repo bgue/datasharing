@@ -39,6 +39,7 @@
   </header>
 
   <main class="max-w-5xl mx-auto px-4 pt-5">
+    <div id="cardPanel" class="mb-4"></div>
     <div id="grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
   </main>
 
@@ -107,5 +108,7 @@
     renderFilters();
     renderGrid();
   </script>
+  <script src="sonic-card.js"></script>
+  <script>SonicCard.panel(document.getElementById('cardPanel'));</script>
 </body>
 </html>

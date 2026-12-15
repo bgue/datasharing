@@ -9,10 +9,16 @@
      GET    /api/tapes/<id>                 the tape's manifest (JSON)
      GET    /api/tapes/<id>/layers/<n>      one layer's audio, as uploaded
      DELETE /api/tapes/<id>                 needs "Authorization: Bearer <deleteToken>"
+     POST   /api/tapes/<id>/report          anyone who has the link can report a tape
+     POST   /api/redeem                     a trading card's code -> a device token
+     GET    /api/me                         is this device token still good?
+     GET    /c/<slug>[?k=<code>]            card QR codes: activate the card, then open its synth
+     *      /api/admin/...                  takedowns and card codes; needs ADMIN_TOKEN (see README)
      GET    /*                              the suite's static files
 
    Rules (from the architecture review)
-     - uploads over MAX_UPLOAD_BYTES (3 MB) are refused; uploads are rate-limited per device (IP)
+     - uploads need a device token from a card code (REQUIRE_CARD=0 turns that off)
+     - uploads over MAX_UPLOAD_BYTES (3 MB) are refused; uploads are rate-limited per device token and per IP
      - ids are 128-bit random, base64url; there is no list or search
      - POST / DELETE only from ALLOWED_ORIGINS (the suite's own address by default)
      - tapes expire TTL_DAYS (30) after they were last opened
@@ -22,6 +28,7 @@ const fs = require('fs');
 const fsp = require('fs/promises');
 const path = require('path');
 const crypto = require('crypto');
+const { createKeys } = require('./keys.js');
 
 const ENV = process.env;
 const PORT = +(ENV.PORT || 8080);
@@ -37,10 +44,20 @@ const ALLOWED_ORIGINS = (ENV.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()
 // Fly's proxy sets Fly-Client-IP; trust it only on Fly (FLY_APP_NAME is set there), where clients can't forge it.
 const TRUST_FLY_IP = ENV.TRUST_FLY_IP ? ENV.TRUST_FLY_IP !== '0' : !!ENV.FLY_APP_NAME;
 const SWEEP_MS = +(ENV.SWEEP_MINUTES || 60) * 60e3;
+// Card codes: uploads need a device token, which a card's code gives (on by default).
+const REQUIRE_CARD = ENV.REQUIRE_CARD !== '0';
+// Admin API (takedowns, card codes). Set it with: fly secrets set ADMIN_TOKEN=$(openssl rand -base64 32)
+const ADMIN_TOKEN = ENV.ADMIN_TOKEN && ENV.ADMIN_TOKEN.length >= 24 ? ENV.ADMIN_TOKEN : '';
+const AUTO_HIDE_REPORTS = +(ENV.AUTO_HIDE_REPORTS || 3);   // reports from this many networks hide a tape until you look
 const LIMITS = {   // [max requests, per window ms]
-  upload: [[10, 10 * 60e3], [60, 86400e3]],
+  upload: [[10, 10 * 60e3], [60, 86400e3]],        // per device token
+  uploadIp: [[60, 10 * 60e3], [300, 86400e3]],      // per IP: a whole school on one Wi-Fi still fits
   del: [[30, 10 * 60e3]],
-  read: [[300, 10 * 60e3]]
+  read: [[300, 10 * 60e3]],
+  redeem: [[10, 10 * 60e3], [40, 86400e3]],         // per IP
+  redeemFail: [[300, 3600e3]],                      // wrong codes from everyone together
+  report: [[10, 3600e3]],
+  adminFail: [[10, 10 * 60e3]]
 };
 
 const ID_RE = /^[A-Za-z0-9_-]{22}$/;
@@ -57,21 +74,28 @@ const b64url = (buf) => buf.toString('base64').replace(/\+/g, '-').replace(/\//g
 const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const tapeDir = (id) => path.join(TAPES_DIR, id.slice(0, 2), id);
 let usedBytes = 0;
+let keys = null;   // card codes + device tokens, opened in start()
+const bearer = (req) => { const m = /^Bearer\s+(\S+)$/i.exec(req.headers.authorization || ''); return m ? m[1] : null; };
+function sameSecret(a, b) {
+  const x = Buffer.from(sha256(String(a))), y = Buffer.from(sha256(String(b)));
+  return crypto.timingSafeEqual(x, y);
+}
 
 function send(res, status, body, headers) {
+  const req = res.req;
   const isBuf = Buffer.isBuffer(body);
   const data = isBuf ? body : typeof body === 'string' ? body : JSON.stringify(body);
   res.writeHead(status, Object.assign({
     'Content-Type': isBuf ? 'application/octet-stream' : typeof body === 'string' ? 'text/plain; charset=utf-8' : 'application/json; charset=utf-8',
     'Content-Length': Buffer.byteLength(data),
     'Cache-Control': 'no-store'
-  }, securityHeaders(), headers || {}));
+  }, securityHeaders(req), headers || {}));
   res.end(data);
 }
 const err = (res, status, code, message, headers) => send(res, status, { error: code, message }, headers);
 
-function securityHeaders() {
-  return {
+function securityHeaders(req) {
+  const h = {
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'no-referrer',
     'X-Frame-Options': 'SAMEORIGIN',
@@ -79,6 +103,13 @@ function securityHeaders() {
     'Permissions-Policy': 'camera=(self), microphone=(self), accelerometer=(self), gyroscope=(self), geolocation=()',
     'Cross-Origin-Resource-Policy': 'same-origin'
   };
+  // Browsers only honour HSTS over HTTPS; Fly's proxy tells us the original scheme.
+  if (req && (req.headers['x-forwarded-proto'] === 'https' || req.socket.encrypted)) h['Strict-Transport-Security'] = 'max-age=31536000';
+  return h;
+}
+// Pages this server writes itself (landing, card activation) allow only their own inline script.
+function pageCsp(nonce) {
+  return { 'Content-Security-Policy': `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'` };
 }
 
 function clientIp(req) {
@@ -178,7 +209,12 @@ function validateManifest(man) {
 async function createTape(req, res) {
   const ip = clientIp(req);
   if (!originOk(req)) return err(res, 403, 'origin', 'Uploads are only accepted from the suite itself.');
-  const wait = limited('upload', ip);
+  let device = null;
+  if (REQUIRE_CARD) {
+    device = keys.check(bearer(req));
+    if (!device) return err(res, 401, 'card_needed', 'Enter the code from your Sonic card to make short links.', { 'WWW-Authenticate': 'Bearer' });
+  }
+  const wait = limited('uploadIp', ip) || limited('upload', device ? device.id : ip);
   if (wait) return err(res, 429, 'rate_limited', 'Too many tapes from this device. Try again later.', { 'Retry-After': String(wait) });
   if (usedBytes > MAX_TOTAL_BYTES) return err(res, 507, 'full', 'Tape storage is full right now.');
 
@@ -218,7 +254,7 @@ async function createTape(req, res) {
   const manBuf = Buffer.from(JSON.stringify(manifest));
   await fsp.writeFile(path.join(dir, 'manifest.json'), manBuf);
   const bytes = manBuf.length + layerMeta.reduce((a, l) => a + l.bytes, 0);
-  const meta = { v: 1, created: now, lastOpened: now, deleteHash: sha256(deleteToken), bytes, layers: layerMeta, kind: manifest.kind || 'tape', synth: manifest.synth || null };
+  const meta = { v: 1, created: now, lastOpened: now, deleteHash: sha256(deleteToken), bytes, layers: layerMeta, kind: manifest.kind || 'tape', synth: manifest.synth || null, owner: device ? device.id : null };
   await writeJsonAtomic(path.join(dir, 'meta.json'), meta);
   usedBytes += bytes;
 
@@ -238,6 +274,7 @@ async function openTape(id) {   // -> meta, and refresh "last opened" (at most o
   const meta = await readMeta(id);
   if (!meta) return null;
   if (expired(meta)) { await removeTape(id, meta); return null; }
+  if (meta.hidden) return null;   // reported: hidden until an admin looks
   if (Date.now() - meta.lastOpened > 3600e3) { meta.lastOpened = Date.now(); await writeJsonAtomic(path.join(tapeDir(id), 'meta.json'), meta).catch(() => {}); }
   return meta;
 }
@@ -252,7 +289,7 @@ async function getManifest(req, res, id) {
   const meta = await openTape(id);
   if (!meta) return err(res, 404, 'not_found', 'This tape does not exist or has expired.');
   const man = await fsp.readFile(path.join(tapeDir(id), 'manifest.json'));
-  res.writeHead(200, Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': man.length, 'Cache-Control': 'private, max-age=60', 'X-Tape-Expires': new Date(meta.lastOpened + TTL_MS).toISOString(), 'X-Tape-Layers': String(meta.layers.length) }, securityHeaders()));
+  res.writeHead(200, Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': man.length, 'Cache-Control': 'private, max-age=60', 'X-Tape-Expires': new Date(meta.lastOpened + TTL_MS).toISOString(), 'X-Tape-Layers': String(meta.layers.length) }, securityHeaders(req)));
   res.end(man);
 }
 
@@ -264,7 +301,7 @@ async function getLayer(req, res, id, n) {
   if (!L) return err(res, 404, 'not_found', 'No such layer.');
   const file = path.join(tapeDir(id), 'layers', String(n));
   const size = L.bytes, range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
-  const head = Object.assign({ 'Content-Type': L.type, 'Accept-Ranges': 'bytes', 'Cache-Control': 'private, max-age=3600' }, securityHeaders());
+  const head = Object.assign({ 'Content-Type': L.type, 'Accept-Ranges': 'bytes', 'Cache-Control': 'private, max-age=3600' }, securityHeaders(req));
   if (range) {   // Safari's audio element asks for byte ranges
     let start = range[1] === '' ? Math.max(0, size - +range[2]) : +range[1];
     let end = range[1] !== '' && range[2] !== '' ? Math.min(+range[2], size - 1) : size - 1;
@@ -287,7 +324,163 @@ async function deleteTape(req, res, id) {
   const given = Buffer.from(tok ? sha256(tok[1]) : '0'.repeat(64)), want = Buffer.from(meta.deleteHash);
   if (given.length !== want.length || !crypto.timingSafeEqual(given, want)) return err(res, 403, 'bad_token', 'Wrong delete token.');
   await removeTape(id, meta);
-  res.writeHead(204, securityHeaders()); res.end();
+  res.writeHead(204, securityHeaders(req)); res.end();
+}
+
+// ---------------------------------------------------------------------------
+// Reports: anyone with a link can flag a tape. Reports from AUTO_HIDE_REPORTS different
+// networks hide it until an admin restores or deletes it.
+// ---------------------------------------------------------------------------
+const REPORTS_FILE = () => path.join(DATA_DIR, 'reports.jsonl');
+async function reportTape(req, res, id) {
+  if (!originOk(req)) return err(res, 403, 'origin', 'Reports are only accepted from the suite itself.');
+  const ip = clientIp(req);
+  const wait = limited('report', ip);
+  if (wait) return err(res, 429, 'rate_limited', 'Slow down.', { 'Retry-After': String(wait) });
+  if (!ID_RE.test(id)) return err(res, 404, 'not_found', 'No such tape.');
+  const meta = await readMeta(id);
+  if (!meta || expired(meta)) return err(res, 404, 'not_found', 'No such tape.');
+  let reason = '';
+  try { const b = JSON.parse((await readBody(req, 4096)).toString('utf8') || '{}'); reason = String(b.reason || '').slice(0, 300); } catch (e) {}
+  const who = sha256(id + '|' + ip).slice(0, 16);   // tells reporters apart without keeping their IPs
+  meta.reporters = meta.reporters || [];
+  if (!meta.reporters.includes(who)) meta.reporters.push(who);
+  meta.reporters = meta.reporters.slice(-20);
+  const hide = meta.reporters.length >= AUTO_HIDE_REPORTS && !meta.cleared;
+  if (hide) meta.hidden = true;
+  await writeJsonAtomic(path.join(tapeDir(id), 'meta.json'), meta);
+  const line = JSON.stringify({ at: new Date().toISOString(), id, synth: meta.synth, reason, owner: meta.owner || null, reports: meta.reporters.length, hidden: !!meta.hidden }) + '\n';
+  try {
+    const st = await fsp.stat(REPORTS_FILE()).catch(() => null);
+    if (st && st.size > 5 * 1048576) {   // keep the newest half
+      const all = (await fsp.readFile(REPORTS_FILE(), 'utf8')).split('\n');
+      await fsp.writeFile(REPORTS_FILE(), all.slice(Math.floor(all.length / 2)).join('\n'));
+    }
+    await fsp.appendFile(REPORTS_FILE(), line);
+  } catch (e) { console.error('[report]', e.message); }
+  console.log(`[report] tape ${id} (${meta.reporters.length} reports${hide ? ', hidden' : ''})`);
+  send(res, 202, { ok: true });
+}
+
+// ---------------------------------------------------------------------------
+// Card codes
+// ---------------------------------------------------------------------------
+async function redeem(req, res) {
+  if (!originOk(req)) return err(res, 403, 'origin', 'Cards can only be activated from the suite itself.');
+  const ip = clientIp(req);
+  const wait = limited('redeem', ip);
+  if (wait) return err(res, 429, 'rate_limited', 'Too many tries. Wait a bit, then check the code on your card.', { 'Retry-After': String(wait) });
+  let code = '';
+  try { code = JSON.parse((await readBody(req, 1024)).toString('utf8')).code; } catch (e) {}
+  const r = keys.redeem(code);
+  if (r.error === 'bad_code') {
+    const w = limited('redeemFail', 'all');
+    if (w) return err(res, 429, 'rate_limited', 'Too many tries right now. Try again later.', { 'Retry-After': String(w) });
+    return err(res, 404, 'bad_code', 'That code was not found. Check the letters on your card.');
+  }
+  if (r.error === 'revoked') return err(res, 403, 'revoked', 'This card has been switched off.');
+  if (r.error === 'full') return err(res, 409, 'full', 'This card is already in use on the most phones it allows.');
+  console.log(`[card] ${r.serial} activated a device`);
+  send(res, 200, r);
+}
+function me(req, res) {
+  const d = keys.check(bearer(req));
+  if (!d) return err(res, 401, 'card_needed', 'No card on this device.');
+  send(res, 200, { card: d.card, serial: d.serial });
+}
+
+// /c/<slug>?k=<code>: a small page that activates the card on this phone, then opens its synth.
+function cardPage(req, res, file, code) {
+  const nonce = b64url(crypto.randomBytes(12));
+  const target = '/' + file;
+  const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>Sonic card</title></head>
+<body style="font-family:system-ui;background:#0b0b10;color:#eee;padding:40px;text-align:center">
+<h1 style="font-size:1.3rem">Activating your Sonic card…</h1><p id="msg"></p>
+<p><a id="go" style="color:#a78bfa" href="${esc(target)}">Open the synth</a></p>
+<script nonce="${nonce}">
+(function () {
+  var code = ${JSON.stringify(code).replace(/</g, '\\u003c')}, go = document.getElementById('go'), msg = document.getElementById('msg');
+  history.replaceState(null, '', location.pathname);   // keep the code out of history and screenshots
+  function open() { location.replace(go.getAttribute('href')); }
+  var have = null; try { have = JSON.parse(localStorage.getItem('sonic-card') || 'null'); } catch (e) {}
+  if (have && have.token) { open(); return; }
+  fetch('/api/redeem', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: code }) })
+    .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+    .then(function (x) {
+      if (x.ok) { localStorage.setItem('sonic-card', JSON.stringify({ token: x.j.token, card: x.j.card, serial: x.j.serial, at: Date.now() })); msg.textContent = 'Card activated! You can send short links now.'; setTimeout(open, 900); }
+      else msg.textContent = x.j.message || 'Could not activate the card.';
+    }).catch(function () { msg.textContent = 'No connection. You can still play.'; });
+})();
+</script></body></html>`;
+  send(res, 200, html, Object.assign({ 'Content-Type': 'text/html; charset=utf-8' }, pageCsp(nonce)));
+}
+
+// ---------------------------------------------------------------------------
+// Admin API: Authorization: Bearer <ADMIN_TOKEN>. Off (404) when ADMIN_TOKEN is not set.
+// ---------------------------------------------------------------------------
+async function admin(req, res, p) {
+  if (!ADMIN_TOKEN) return err(res, 404, 'not_found', 'Not found.');
+  const ip = clientIp(req);
+  const tok = bearer(req);
+  if (!tok || !sameSecret(tok, ADMIN_TOKEN)) {
+    const w = limited('adminFail', ip);
+    console.log('[admin] refused a request from ' + ip);
+    return err(res, w ? 429 : 401, 'admin', 'Admin token needed.', w ? { 'Retry-After': String(w) } : undefined);
+  }
+  let body = {};
+  if (req.method === 'POST') { try { body = JSON.parse((await readBody(req, 64 * 1024)).toString('utf8') || '{}'); } catch (e) { return err(res, 400, 'bad_json', 'Send JSON.'); } }
+  let m;
+  if (p === '/api/admin/stats' && req.method === 'GET') return send(res, 200, Object.assign({ usedMB: +(usedBytes / 1048576).toFixed(1) }, keys.stats()));
+  if (p === '/api/admin/codes' && req.method === 'POST') {
+    const card = String(body.card || ''), count = Math.floor(+body.count || 0);
+    if (!Object.prototype.hasOwnProperty.call(CARDS, card) && card !== 'any') return err(res, 400, 'bad_card', 'Unknown card slug (see cards.json), or use "any".');
+    if (!(count >= 1 && count <= 2000)) return err(res, 400, 'bad_count', 'count must be 1 to 2000.');
+    const base = publicBase(req);
+    const codes = keys.mint(card, count, String(body.note || '').slice(0, 200)).map(c => Object.assign(c, { url: base + '/c/' + (card === 'any' ? 'start' : card) + '?k=' + c.code }));
+    console.log(`[admin] minted ${count} codes for ${card}`);
+    if (/csv/.test(req.headers.accept || '')) {
+      const csv = 'serial,card,code,url\n' + codes.map(c => [c.serial, c.card, c.code, c.url].join(',')).join('\n') + '\n';
+      return send(res, 200, csv, { 'Content-Type': 'text/csv; charset=utf-8' });
+    }
+    return send(res, 200, { codes });
+  }
+  if (p === '/api/admin/revoke' && req.method === 'POST') {
+    let done = null;
+    if (body.tape) {   // switch off whoever uploaded this tape (their phone, or with card:true their whole card)
+      const meta = ID_RE.test(body.tape) && await readMeta(body.tape);
+      if (!meta || !meta.owner) return err(res, 404, 'not_found', 'No such tape, or it has no owner.');
+      done = body.card ? keys.revokeCode(keys.serialOfDevice(meta.owner) || '') : keys.revokeDevice(meta.owner);
+    } else if (body.device) done = keys.revokeDevice(String(body.device));
+    else if (body.code || body.serial) done = keys.revokeCode(String(body.code || body.serial));
+    if (!done) return err(res, 404, 'not_found', 'Nothing matched.');
+    console.log('[admin] revoked ' + done);
+    return send(res, 200, { revoked: done });
+  }
+  if (p === '/api/admin/reset' && req.method === 'POST') {
+    const done = keys.resetCode(String(body.code || body.serial || ''));
+    if (!done) return err(res, 404, 'not_found', 'Nothing matched.');
+    return send(res, 200, { reset: done });
+  }
+  if (p === '/api/admin/reports' && req.method === 'GET') {
+    let lines = [];
+    try { lines = (await fsp.readFile(REPORTS_FILE(), 'utf8')).trim().split('\n').filter(Boolean).slice(-200).map(l => JSON.parse(l)); } catch (e) {}
+    return send(res, 200, { reports: lines.reverse() });
+  }
+  if ((m = /^\/api\/admin\/tapes\/([A-Za-z0-9_-]{22})(\/restore)?$/.exec(p))) {
+    const id = m[1], meta = await readMeta(id);
+    if (!meta) return err(res, 404, 'not_found', 'No such tape.');
+    if (m[2] && req.method === 'POST') { meta.hidden = false; meta.cleared = true; await writeJsonAtomic(path.join(tapeDir(id), 'meta.json'), meta); return send(res, 200, { restored: id }); }
+    if (!m[2] && req.method === 'DELETE') { await removeTape(id, meta); console.log('[admin] deleted tape ' + id); res.writeHead(204, securityHeaders(req)); return res.end(); }
+    if (!m[2] && req.method === 'GET') {
+      const out = Object.assign({}, meta, { serial: meta.owner ? keys.serialOfDevice(meta.owner) : null });
+      delete out.deleteHash;
+      try { out.manifest = JSON.parse(await fsp.readFile(path.join(tapeDir(id), 'manifest.json'), 'utf8')); } catch (e) {}
+      return send(res, 200, out);
+    }
+  }
+  return err(res, 404, 'not_found', 'Not found.');
 }
 
 // ---------------------------------------------------------------------------
@@ -312,6 +505,7 @@ async function landing(req, res, id) {
     target += '?tape=' + id;
   }
   const title = synthTitle(meta.synth);
+  const nonce = b64url(crypto.randomBytes(12));
   const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>A loop from ${esc(title)} · Sonic Suite</title>
@@ -321,9 +515,10 @@ async function landing(req, res, id) {
 <meta name="robots" content="noindex">
 </head><body style="font-family:system-ui;background:#0b0b10;color:#eee;padding:40px;text-align:center">
 <p>Opening ${esc(title)}…</p><p><a id="go" style="color:#a78bfa" href="${esc(target)}">Tap here if nothing happens</a></p>
-<script>location.replace(document.getElementById('go').getAttribute('href'));</script>
+<script nonce="${nonce}">try { sessionStorage.setItem('sonic-tape', ${JSON.stringify(id)}); } catch (e) {}
+location.replace(document.getElementById('go').getAttribute('href'));</script>
 </body></html>`;
-  send(res, 200, html, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+  send(res, 200, html, Object.assign({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }, pageCsp(nonce)));
 }
 
 // ---------------------------------------------------------------------------
@@ -342,7 +537,7 @@ async function serveStatic(req, res, urlPath) {
   if (!st.isFile()) return err(res, 404, 'not_found', 'Not found.');
   const ext = path.extname(file).toLowerCase();
   const etag = '"' + st.size.toString(36) + '-' + Math.floor(st.mtimeMs).toString(36) + '"';
-  const head = Object.assign({}, securityHeaders(), {
+  const head = Object.assign({}, securityHeaders(req), {
     'Content-Type': MIME[ext] || 'application/octet-stream',
     'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=3600',
     'ETag': etag,
@@ -366,7 +561,9 @@ async function handle(req, res) {
   if ((m = /^\/t\/([A-Za-z0-9_-]+)$/.exec(p)) && req.method === 'GET') return landing(req, res, m[1]);
   if ((m = /^\/c\/([a-z0-9-]+)\/?$/.exec(p)) && req.method === 'GET') {
     const file = Object.prototype.hasOwnProperty.call(CARDS, m[1]) ? CARDS[m[1]] : 'index.html';
-    res.writeHead(302, Object.assign({ Location: '/' + file, 'Cache-Control': 'public, max-age=3600' }, securityHeaders())); return res.end();
+    const k = url.searchParams.get('k');
+    if (k && keys.normalizeCode(k)) return cardPage(req, res, file, keys.normalizeCode(k));
+    res.writeHead(302, Object.assign({ Location: '/' + file, 'Cache-Control': 'public, max-age=3600' }, securityHeaders(req))); return res.end();
   }
   if (p === '/api/tapes') {
     if (req.method === 'POST') return createTape(req, res);
@@ -377,6 +574,10 @@ async function handle(req, res) {
     if (req.method === 'DELETE') return deleteTape(req, res, m[1]);
     return err(res, 405, 'method', 'Use GET or DELETE.', { Allow: 'GET, DELETE' });
   }
+  if ((m = /^\/api\/tapes\/([A-Za-z0-9_-]+)\/report$/.exec(p)) && req.method === 'POST') return reportTape(req, res, m[1]);
+  if (p === '/api/redeem' && req.method === 'POST') return redeem(req, res);
+  if (p === '/api/me' && req.method === 'GET') return me(req, res);
+  if (p.startsWith('/api/admin/')) return admin(req, res, p);
   if ((m = /^\/api\/tapes\/([A-Za-z0-9_-]+)\/layers\/(\d{1,2})(?:\.\w+)?$/.exec(p)) && req.method === 'GET') return getLayer(req, res, m[1], +m[2]);
   if (p.startsWith('/api/')) return err(res, 404, 'not_found', 'Not found.');
   if (req.method === 'GET' || req.method === 'HEAD') return serveStatic(req, res, p);
@@ -421,6 +622,9 @@ function dropPrivileges() {
 function start() {
   fs.mkdirSync(TAPES_DIR, { recursive: true });
   dropPrivileges();
+  keys = createKeys({ dataDir: DATA_DIR, pepper: ENV.CODE_PEPPER, maxDevices: +(ENV.MAX_DEVICES_PER_CARD || 3), evictIdleDays: +(ENV.EVICT_IDLE_DAYS || 14) });
+  if (!ADMIN_TOKEN) console.log('ADMIN_TOKEN is not set (or shorter than 24 characters): the admin API is off.');
+  if (!REQUIRE_CARD) console.log('REQUIRE_CARD=0: anyone can upload.');
   const server = http.createServer((req, res) => {
     handle(req, res).catch((e) => { console.error(e); if (!res.headersSent) err(res, 500, 'server', 'Something went wrong.'); else res.destroy(); });
   });
@@ -428,10 +632,10 @@ function start() {
   server.headersTimeout = 20e3;
   sweep().then(() => setInterval(sweep, SWEEP_MS).unref());
   server.listen(PORT, () => console.log(`Sonic Suite on :${PORT} serving ${PUBLIC_DIR}, tapes in ${TAPES_DIR}`));
-  const shutdown = () => server.close(() => process.exit(0));
+  const shutdown = () => { keys.flush(); server.close(() => process.exit(0)); };
   process.on('SIGTERM', shutdown); process.on('SIGINT', shutdown);
   return server;
 }
 
 if (require.main === module) start();
-module.exports = { start, sweep, parseMultipart };
+module.exports = { start, sweep, parseMultipart, keys: () => keys };

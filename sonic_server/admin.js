@@ -1,0 +1,61 @@
+#!/usr/bin/env node
+'use strict';
+/* Sonic Suite admin, run from your own computer.
+
+   export SONIC_URL=https://sonic-suite.fly.dev
+   export ADMIN_TOKEN=...            # the same value you gave: fly secrets set ADMIN_TOKEN=...
+
+   node admin.js mint <card-slug|all> <count> [note]   > codes.csv   new card codes (CSV for printing)
+   node admin.js reports                                            newest reports first
+   node admin.js tape <id>                                          a tape: synth, owner card, reports, contents
+   node admin.js delete <id>                                        delete a tape
+   node admin.js restore <id>                                       un-hide a reported tape you checked
+   node admin.js revoke-tape <id> [--card]                          switch off the phone that made a tape (or its whole card)
+   node admin.js revoke <code|serial>                               switch off a card and every phone using it
+   node admin.js reset <code|serial>                                free a card's phone slots (new phone); old phones stop
+   node admin.js stats
+*/
+const BASE = (process.env.SONIC_URL || 'http://localhost:8080').replace(/\/$/, '');
+const TOKEN = process.env.ADMIN_TOKEN;
+const cards = require('./cards.json');
+
+async function call(method, p, body, accept) {
+  const r = await fetch(BASE + p, {
+    method,
+    headers: Object.assign({ Authorization: 'Bearer ' + TOKEN, Accept: accept || 'application/json' }, body ? { 'Content-Type': 'application/json' } : {}),
+    body: body ? JSON.stringify(body) : undefined
+  });
+  const text = await r.text();
+  if (!r.ok) { console.error(`${r.status}: ${text}`); process.exit(1); }
+  return text;
+}
+const out = (t) => { try { console.log(JSON.stringify(JSON.parse(t), null, 2)); } catch (e) { console.log(t); } };
+
+(async () => {
+  if (!TOKEN) { console.error('Set ADMIN_TOKEN (and SONIC_URL).'); process.exit(1); }
+  const [cmd, a, b, ...rest] = process.argv.slice(2);
+  switch (cmd) {
+    case 'mint': {
+      const count = +b;
+      const slugs = a === 'all' ? Object.keys(cards) : [a];
+      let first = true;
+      for (const card of slugs) {
+        const csv = await call('POST', '/api/admin/codes', { card, count, note: rest.join(' ') }, 'text/csv');
+        process.stdout.write(first ? csv : csv.split('\n').slice(1).join('\n'));
+        first = false;
+      }
+      console.error(`Minted ${count * slugs.length} codes. Keep this file safe: the server only stores scrambled codes.`);
+      break;
+    }
+    case 'reports': return out(await call('GET', '/api/admin/reports'));
+    case 'tape': return out(await call('GET', '/api/admin/tapes/' + a));
+    case 'delete': await call('DELETE', '/api/admin/tapes/' + a); return console.log('Deleted.');
+    case 'restore': return out(await call('POST', '/api/admin/tapes/' + a + '/restore', {}));
+    case 'revoke-tape': return out(await call('POST', '/api/admin/revoke', { tape: a, card: b === '--card' }));
+    case 'revoke': return out(await call('POST', '/api/admin/revoke', { code: a }));
+    case 'reset': return out(await call('POST', '/api/admin/reset', { code: a }));
+    case 'stats': return out(await call('GET', '/api/admin/stats'));
+    default:
+      console.log(require('fs').readFileSync(__filename, 'utf8').split('*/')[0].split('\n').slice(2).join('\n'));
+  }
+})();

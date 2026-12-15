@@ -11,7 +11,9 @@ process.env.DATA_DIR = DATA;
 process.env.PORT = '0';
 process.env.TTL_DAYS = '30';
 process.env.TRUST_FLY_IP = '1';
-const { start, sweep } = require('./server.js');
+process.env.ADMIN_TOKEN = 'test-admin-token-0123456789abcdef';
+const ADMIN = { Authorization: 'Bearer ' + process.env.ADMIN_TOKEN };
+const { start, sweep, keys } = require('./server.js');
 
 let server, base, host;
 test.before(async () => {
@@ -22,10 +24,14 @@ test.before(async () => {
 test.after(() => { server.close(); fs.rmSync(DATA, { recursive: true, force: true }); });
 
 let ipN = 0;
-const freshIp = () => '10.0.0.' + (++ipN);
+const freshIp = () => '10.0.' + (ipN >> 8) + '.' + (++ipN & 255);
+// A device token from a fresh card code (straight from the key store, as the admin API would mint).
+const freshToken = () => keys().redeem(keys().mint('tr808-work', 1)[0].code).token;
+let TOKEN;
+test.before(() => { TOKEN = freshToken(); });
 const post = (body, opts = {}) => fetch(base + '/api/tapes', {
   method: 'POST',
-  headers: Object.assign({ 'Content-Type': 'application/json', Origin: base, 'Fly-Client-IP': opts.ip || freshIp() }, opts.headers || {}),
+  headers: Object.assign({ 'Content-Type': 'application/json', Origin: base, 'Fly-Client-IP': opts.ip || freshIp(), Authorization: 'Bearer ' + (opts.token || freshToken()) }, opts.headers || {}),
   body: typeof body === 'string' || body instanceof Uint8Array || body instanceof FormData ? body : JSON.stringify(body)
 });
 const linkTape = { kind: 'link', synth: 'mode_garden_looper_synth.html', hash: 'v=1&key=2&bpm=90&bars=2&loop=AAE' };
@@ -85,13 +91,18 @@ test('refuses uploads over 3 MB', async () => {
   assert.ok(r.status === 413 || r.status === 'reset', 'got ' + r.status);
 });
 
-test('rate limits one device to 10 uploads per 10 minutes', async () => {
-  const ip = freshIp();
-  for (let i = 0; i < 10; i++) assert.strictEqual((await post(linkTape, { ip })).status, 201);
-  const r = await post(linkTape, { ip });
+test('rate limits one device to 10 uploads per 10 minutes, wherever it is', async () => {
+  const token = freshToken();
+  for (let i = 0; i < 10; i++) assert.strictEqual((await post(linkTape, { token })).status, 201);
+  const r = await post(linkTape, { token });   // a new IP each time: the limit follows the card
   assert.strictEqual(r.status, 429);
   assert.ok(+r.headers.get('retry-after') > 0);
-  assert.strictEqual((await post(linkTape)).status, 201, 'another device is fine');
+  assert.strictEqual((await post(linkTape, { token: freshToken() })).status, 201, 'another device is fine');
+});
+
+test('many devices on one school Wi-Fi share a looser IP limit', async () => {
+  const ip = freshIp();
+  for (let i = 0; i < 30; i++) assert.strictEqual((await post(linkTape, { ip, token: freshToken() })).status, 201);
 });
 
 test('multipart tape with audio layers, served with byte ranges', async () => {
@@ -100,7 +111,7 @@ test('multipart tape with audio layers, served with byte ranges', async () => {
   const a0 = new Uint8Array(5000).map((_, i) => i % 251), a1 = new Uint8Array(1234).fill(7);
   fd.append('layer0', new Blob([a0], { type: 'audio/mp4' }), '0.m4a');
   fd.append('layer1', new Blob([a1], { type: 'audio/wav' }), '1.wav');
-  const r = await fetch(base + '/api/tapes', { method: 'POST', headers: { Origin: base, 'Fly-Client-IP': freshIp() }, body: fd });
+  const r = await fetch(base + '/api/tapes', { method: 'POST', headers: { Origin: base, 'Fly-Client-IP': freshIp(), Authorization: 'Bearer ' + TOKEN }, body: fd });
   assert.strictEqual(r.status, 201);
   const j = await r.json();
   assert.strictEqual(j.layers, 2);
@@ -119,7 +130,7 @@ test('multipart tape with audio layers, served with byte ranges', async () => {
   const bad = new FormData();
   bad.append('manifest', JSON.stringify({ kind: 'tape' }));
   bad.append('layer0', new Blob(['<script>'], { type: 'text/html' }), 'x.html');
-  assert.strictEqual((await fetch(base + '/api/tapes', { method: 'POST', headers: { Origin: base, 'Fly-Client-IP': freshIp() }, body: bad })).status, 415);
+  assert.strictEqual((await fetch(base + '/api/tapes', { method: 'POST', headers: { Origin: base, 'Fly-Client-IP': freshIp(), Authorization: 'Bearer ' + TOKEN }, body: bad })).status, 415);
 });
 
 test('ids are not guessable and there is no listing', async () => {
@@ -148,4 +159,134 @@ test('card QR links open their synth', async () => {
   assert.strictEqual(r.status, 302);
   assert.strictEqual(r.headers.get('location'), '/tr808_workstation_synth.html');
   assert.strictEqual((await fetch(base + '/c/unknown-card', { redirect: 'manual' })).headers.get('location'), '/index.html');
+});
+
+// ---------------------------------------------------------------------------
+// Card codes, reports, admin
+// ---------------------------------------------------------------------------
+const api = (p, body, headers = {}, method = 'POST') => fetch(base + p, {
+  method, headers: Object.assign({ 'Content-Type': 'application/json', Origin: base, 'Fly-Client-IP': freshIp() }, headers),
+  body: body === undefined ? undefined : JSON.stringify(body)
+});
+
+test('uploads need a working card token', async () => {
+  assert.strictEqual((await post(linkTape, { token: 'x' })).status, 401);
+  assert.strictEqual((await post(linkTape, { headers: { Authorization: '' } })).status, 401);
+  assert.strictEqual((await post(linkTape, { token: 'A'.repeat(32) })).status, 401);
+});
+
+test('admin mints codes; a code activates up to 3 phones; typos are forgiven', async () => {
+  assert.strictEqual((await api('/api/admin/codes', { card: 'tr808-work', count: 2 })).status, 401, 'needs the admin token');
+  assert.strictEqual((await api('/api/admin/codes', { card: 'nope', count: 2 }, ADMIN)).status, 400);
+  const j = await (await api('/api/admin/codes', { card: 'air-harp02', count: 2, note: 'test batch' }, ADMIN)).json();
+  assert.strictEqual(j.codes.length, 2);
+  const c = j.codes[0];
+  assert.match(c.code, /^[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$/);
+  assert.match(c.serial, /^air-harp02#\d{4}$/);
+  assert.ok(c.url.endsWith('/c/air-harp02?k=' + c.code));
+  const csv = await (await fetch(base + '/api/admin/codes', { method: 'POST', headers: Object.assign({ Accept: 'text/csv', 'Content-Type': 'application/json' }, ADMIN), body: JSON.stringify({ card: 'air-harp02', count: 3 }) })).text();
+  assert.strictEqual(csv.trim().split('\n').length, 4);
+  assert.match(csv, /^serial,card,code,url\n/);
+
+  const typed = c.code.toLowerCase().replace('-', ' ').replace(/0/g, 'o').replace(/1/g, 'l');   // what a kid might type
+  const r1 = await api('/api/redeem', { code: typed });
+  assert.strictEqual(r1.status, 200);
+  const d1 = await r1.json();
+  assert.strictEqual(d1.card, 'air-harp02');
+  assert.strictEqual((await api('/api/me', undefined, { Authorization: 'Bearer ' + d1.token }, 'GET')).status, 200);
+  assert.strictEqual((await api('/api/redeem', { code: c.code })).status, 200);
+  assert.strictEqual((await api('/api/redeem', { code: c.code })).status, 200);
+  assert.strictEqual((await api('/api/redeem', { code: c.code })).status, 409, 'a 4th phone is refused while the others are in use');
+  assert.strictEqual((await api('/api/redeem', { code: 'ZZZZ-ZZZZ' })).status, 404);
+  assert.strictEqual((await api('/api/redeem', { code: c.code }, { Origin: 'https://evil.example' })).status, 403);
+  assert.strictEqual((await post(linkTape, { token: d1.token })).status, 201);
+
+  // revoke the card: every phone on it stops
+  assert.strictEqual((await api('/api/admin/revoke', { serial: c.serial }, ADMIN)).status, 200);
+  assert.strictEqual((await post(linkTape, { token: d1.token })).status, 401);
+  assert.strictEqual((await api('/api/redeem', { code: c.code })).status, 403);
+  // reset frees it again (new phone), old tokens stay off
+  assert.strictEqual((await api('/api/admin/reset', { code: c.code }, ADMIN)).status, 200);
+  assert.strictEqual((await api('/api/redeem', { code: c.code })).status, 200);
+  assert.strictEqual((await post(linkTape, { token: d1.token })).status, 401);
+});
+
+test('codes are not stored in plain text', async () => {
+  const [{ code }] = keys().mint('tr808-work', 1);
+  keys().flush();
+  const raw = fs.readFileSync(path.join(DATA, 'keys', 'keys.json'), 'utf8');
+  assert.ok(!raw.includes(code.replace('-', '')) && !raw.includes(code));
+});
+
+test('guessing codes is rate limited', async () => {
+  const ip = freshIp();
+  let last;
+  for (let i = 0; i < 11; i++) last = await api('/api/redeem', { code: 'ABCD-EFG' + (i % 10) }, { 'Fly-Client-IP': ip });
+  assert.strictEqual(last.status, 429);
+});
+
+test('card QR with a code: activation page, code kept out of the page URL', async () => {
+  const [{ code }] = keys().mint('tr808-work', 1);
+  const r = await fetch(base + '/c/tr808-work?k=' + code);
+  assert.strictEqual(r.status, 200);
+  const html = await r.text();
+  assert.match(r.headers.get('content-security-policy'), /script-src 'nonce-/);
+  assert.ok(html.includes(JSON.stringify(code.replace('-', ''))), 'the page carries the code to redeem');
+  assert.ok(html.includes('href="/tr808_workstation_synth.html"'));
+  assert.match(html, /history\.replaceState/);
+  assert.strictEqual((await fetch(base + '/c/tr808-work?k=<script>', { redirect: 'manual' })).status, 302, 'junk codes just open the synth');
+});
+
+test('reports from 3 networks hide a tape; admin can see who made it, restore, revoke, delete', async () => {
+  const token = freshToken();
+  const j = await (await post(linkTape, { token })).json();
+  for (let i = 0; i < 2; i++) assert.strictEqual((await api('/api/tapes/' + j.id + '/report', { reason: 'mean words' })).status, 202);
+  assert.strictEqual((await fetch(base + '/api/tapes/' + j.id)).status, 200, 'two reports: still up');
+  const same = freshIp();
+  await api('/api/tapes/' + j.id + '/report', {}, { 'Fly-Client-IP': same });
+  assert.strictEqual((await fetch(base + '/api/tapes/' + j.id)).status, 404, 'third network: hidden');
+  assert.strictEqual((await fetch(base + '/t/' + j.id)).status, 404);
+
+  const rep = await (await fetch(base + '/api/admin/reports', { headers: ADMIN })).json();
+  assert.strictEqual(rep.reports[0].id, j.id);
+  assert.strictEqual(rep.reports[0].reason, '');
+  const info = await (await fetch(base + '/api/admin/tapes/' + j.id, { headers: ADMIN })).json();
+  assert.strictEqual(info.hidden, true);
+  assert.match(info.serial, /^tr808-work#/);
+  assert.strictEqual(info.deleteHash, undefined);
+  assert.strictEqual(info.manifest.hash, linkTape.hash);
+
+  assert.strictEqual((await api('/api/admin/tapes/' + j.id + '/restore', {}, ADMIN)).status, 200);
+  assert.strictEqual((await fetch(base + '/api/tapes/' + j.id)).status, 200, 'restored');
+  for (let i = 0; i < 3; i++) await api('/api/tapes/' + j.id + '/report', {});
+  assert.strictEqual((await fetch(base + '/api/tapes/' + j.id)).status, 200, 'a restored tape is not hidden again by reports');
+
+  assert.strictEqual((await api('/api/admin/revoke', { tape: j.id }, ADMIN)).status, 200);
+  assert.strictEqual((await post(linkTape, { token })).status, 401, 'the uploader\'s phone is off');
+  assert.strictEqual((await fetch(base + '/api/admin/tapes/' + j.id, { method: 'DELETE', headers: ADMIN })).status, 204);
+  assert.strictEqual((await fetch(base + '/api/tapes/' + j.id)).status, 404);
+});
+
+test('admin API refuses wrong tokens and slows guessers', async () => {
+  const ip = freshIp();
+  let last;
+  for (let i = 0; i < 11; i++) last = await fetch(base + '/api/admin/stats', { headers: { Authorization: 'Bearer wrong-token-wrong-token-wrong', 'Fly-Client-IP': ip } });
+  assert.strictEqual(last.status, 429);
+  const s = await (await fetch(base + '/api/admin/stats', { headers: ADMIN })).json();
+  assert.ok(s.codes > 0 && s.devices > 0);
+});
+
+test('landing page remembers the tape for the report button, under a strict CSP', async () => {
+  const j = await (await post(linkTape)).json();
+  const r = await fetch(base + '/t/' + j.id);
+  assert.match(r.headers.get('content-security-policy'), /default-src 'none'/);
+  const html = await r.text();
+  const nonce = /nonce-([^']+)'/.exec(r.headers.get('content-security-policy'))[1];
+  assert.ok(html.includes('<script nonce="' + nonce + '">'));
+  assert.ok(html.includes("sessionStorage.setItem('sonic-tape', \"" + j.id + '")'));
+});
+
+test('HSTS only over HTTPS', async () => {
+  assert.strictEqual((await fetch(base + '/')).headers.get('strict-transport-security'), null);
+  assert.match((await fetch(base + '/', { headers: { 'X-Forwarded-Proto': 'https' } })).headers.get('strict-transport-security'), /max-age=/);
 });
