@@ -6,39 +6,52 @@ One small Node process (no dependencies) that:
 - stores tapes: short links for long loops, and full tapes with audio layers;
 - opens trading-card QR links (`/c/<slug>`) in the right synth.
 
-## Deploy to Fly (one machine)
+## Deploy once
 
-From the repository root (where `fly.toml` and `Dockerfile` are):
+This is built to be deployed once and left alone. Do these steps in order, from the repository root (where `fly.toml` and `Dockerfile` are).
+
+**1. Name and place it.** In `fly.toml`, set `app` to a free name (it becomes `https://<app>.fly.dev`) and `primary_region` to the region nearest your players.
+
+**2. If you'll have a domain, decide it now.** Printed card QR codes carry the address forever. In `fly.toml`, under `[env]`, add `PUBLIC_URL = "https://yourdomain.com"`. Without a domain, cards use `https://<app>.fly.dev`, which keeps working as long as the app exists.
+
+**3. Create the app, its disk and its secrets:**
 
 ```sh
 fly auth login
-# 1. Pick a free app name and the region nearest your players, then put both in fly.toml
-fly apps create sonic-suite            # or: fly launch --no-deploy --copy-config
-# 2. The 3 GB volume that holds tapes (same region as primary_region)
-fly volumes create tapes --size 3 --region sjc
-# 3. Build and start
-fly deploy
-# 4. Keep it to exactly one machine: tapes live on that machine's volume
-fly scale count 1
-# 5. Secrets: the admin key, and the pepper that scrambles stored card codes
-fly secrets set ADMIN_TOKEN=$(openssl rand -base64 32) CODE_PEPPER=$(openssl rand -base64 32)
+fly apps create <app>
+fly volumes create tapes --size 3 --region <primary_region>
+openssl rand -base64 32    # run twice: one value for ADMIN_TOKEN, one for CODE_PEPPER
+fly secrets set --stage ADMIN_TOKEN=<first value> CODE_PEPPER=<second value>
 ```
 
-Save both values in a password manager. `CODE_PEPPER` must never change once cards are printed: the server could no longer recognise their codes.
+Save both values in a password manager before you set them: Fly won't show them again. You need `ADMIN_TOKEN` to make card codes and take things down. `CODE_PEPPER` must never change, or printed cards stop working.
 
-Then open `https://<app>.fly.dev/`. Check `https://<app>.fly.dev/healthz`.
-
-What it costs to run: a `shared-cpu-1x` machine with 256 MB that stops when idle, plus a 3 GB volume. The first visit after it has been idle takes about a second to wake it.
-
-### Later: your own domain
+**4. Deploy, as exactly one machine** (tapes live on that machine's disk):
 
 ```sh
-fly certs add yourdomain.com
+fly deploy --ha=false
 ```
 
-Point the DNS records Fly prints at the app. Nothing else changes: the server accepts uploads from whatever address the page was loaded from. To also accept uploads from the `fly.dev` address, set `ALLOWED_ORIGINS = "https://yourdomain.com,https://<app>.fly.dev"` in `fly.toml`.
+**5. Domain (if any):** `fly certs add yourdomain.com`, then add the DNS records it prints. Fly renews the certificate by itself.
 
-Links already sent with the `fly.dev` address keep working as long as the app keeps that name.
+**6. Check it:** open `https://<your address>/healthz` (it says `"ok": true` and the free disk), then the suite itself.
+
+**7. Make the card codes and print them** (see "Making codes for printing" below). Make all you'll ever need now. You can add more later with the same command.
+
+That's it.
+
+### What looks after itself
+
+| | |
+| --- | --- |
+| Expiry | Tapes go 30 days after they were last opened; an hourly sweep removes them. |
+| Disk | The volume grows 1 GB at a time when 80% full, up to 10 GB. Below 400 MB free, the tapes opened longest ago are removed, so uploads never stay blocked. |
+| Abuse | Uploads need a card; limits per card and per network; 3 reports hide a tape. |
+| Certificates | Fly renews HTTPS certificates. |
+| Cost | The machine sleeps when idle and wakes on the next visit (about a second). Expect around $1–3 a month: the disk, plus the machine while in use. |
+| Software | Node 24, which gets security fixes until April 2028. Nothing needs updating before then. After that it still runs, unpatched; to update, change `node:24-alpine` in the Dockerfile to the current LTS and `fly deploy --ha=false`. |
+
+Only if you want to: `node admin.js reports` shows what was reported, and the commands under "Takedowns and reports" deal with it.
 
 ### Backups
 
@@ -120,7 +133,7 @@ A short link's manifest is `{ "kind": "link", "synth": "say_it_again_synth.html"
 | Reported tapes | Hidden after reports from 3 networks (`AUTO_HIDE_REPORTS`) |
 | Tape ids | 128-bit random; there is no list or search |
 | Expiry | 30 days after a tape was last opened (`TTL_DAYS`); an hourly sweep removes them |
-| Storage cap | Uploads stop at 2,500 MB in use (`MAX_TOTAL_MB`) |
+| Disk | Below 400 MB free (`MIN_FREE_MB`), the least recently opened tapes are removed; `MAX_TOTAL_MB` adds a fixed cap if you want one |
 
 Rate limits are kept in memory, so they reset when the machine stops.
 
@@ -153,7 +166,7 @@ Every page loads its styles, fonts and scripts from `sonic_suite/vendor/`. Nothi
 
 `sonic_server/vendor/package-lock.json` pins and checksums every version.
 
-After you add or change Tailwind classes in a page, run `node build-vendor.js --css-only` and commit `vendor/suite.css`. The Docker build regenerates it anyway.
+The Docker build regenerates all of these, so a deploy always matches the pages. If you edit a page's Tailwind classes and want the committed `vendor/suite.css` (used when a page is opened straight from a file) to match, run `node build-vendor.js --css-only`.
 
 ## Security notes
 
@@ -173,4 +186,3 @@ After you add or change Tailwind classes in a page, run `node build-vendor.js --
 - Tapes loaded into TrackDeck (from a friend's file) are shown as plain text, so a tape can't carry code.
 - Rate limits live in memory. They reset when the machine stops.
 - IP addresses appear only in Fly's logs. Reports store a one-way hash per tape and network.
-- Redeploy now and then (`fly deploy`) to pick up Node security updates.

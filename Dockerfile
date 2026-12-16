@@ -1,5 +1,6 @@
 # Sonic Suite: the synths + tape storage, in one small image (no packages at run time).
-ARG BASE=node:22-alpine
+# Node 24 is supported until April 2028 (Node 22 ends April 2027): the best fit for a deploy-once app.
+ARG BASE=node:24-alpine
 
 # 1. Third-party files the pages use (Tailwind CSS, fonts, three.js, QR, MediaPipe), from
 #    versions pinned in sonic_server/vendor/package-lock.json, so no page loads from a CDN.

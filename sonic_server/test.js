@@ -13,7 +13,7 @@ process.env.TTL_DAYS = '30';
 process.env.TRUST_FLY_IP = '1';
 process.env.ADMIN_TOKEN = 'test-admin-token-0123456789abcdef';
 const ADMIN = { Authorization: 'Bearer ' + process.env.ADMIN_TOKEN };
-const { start, sweep, keys } = require('./server.js');
+const { start, sweep, keys, _setFreeBytes } = require('./server.js');
 
 let server, base, host;
 test.before(async () => {
@@ -337,4 +337,26 @@ test('a layer file vanishing mid-request does not crash the server', async () =>
   fs.rmSync(path.join(DATA, 'tapes', j.id.slice(0, 2), j.id, 'layers', '0'));
   await fetch(base + '/api/tapes/' + j.id + '/layers/0').then(r => r.arrayBuffer()).catch(() => null);
   assert.strictEqual((await fetch(base + '/healthz')).status, 200, 'still up');
+});
+
+// Keep this last: it empties the disk of tapes.
+test('low disk: the least recently opened tapes make room, and uploads never stay blocked', async () => {
+  const mk = async (daysAgo) => {
+    const j = await (await post(linkTape)).json();
+    const f = path.join(DATA, 'tapes', j.id.slice(0, 2), j.id, 'meta.json');
+    const m = JSON.parse(fs.readFileSync(f, 'utf8')); m.lastOpened = Date.now() - daysAgo * 86400e3; fs.writeFileSync(f, JSON.stringify(m));
+    return j.id;
+  };
+  const a = await mk(20), b = await mk(19), c = await mk(0);
+  const count = () => fs.readdirSync(path.join(DATA, 'tapes')).reduce((n, s) => n + fs.readdirSync(path.join(DATA, 'tapes', s)).length, 0);
+  const goal = count() - 2;   // the "disk" has room once two tapes are gone
+  _setFreeBytes(async () => (count() <= goal ? 1e12 : 0));
+  const r = await post(linkTape);
+  assert.strictEqual(r.status, 201, 'the upload went through after making room');
+  for (const [id, want] of [[a, 404], [b, 404], [c, 200]]) assert.strictEqual((await fetch(base + '/api/tapes/' + id)).status, want, id);
+
+  _setFreeBytes(async () => 0);   // a disk that is full whatever we remove
+  assert.strictEqual((await post(linkTape)).status, 507);
+  _setFreeBytes(async () => 1e12);
+  assert.strictEqual((await post(linkTape)).status, 201);
 });

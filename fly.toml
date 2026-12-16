@@ -8,7 +8,7 @@ primary_region = "sjc"
 
 [env]
   TTL_DAYS = "30"          # tapes expire this long after they were last opened
-  MAX_TOTAL_MB = "2500"    # stop taking uploads past this (the volume is 3 GB)
+  MIN_FREE_MB = "400"      # below this much free disk, the least recently opened tapes are removed
   # ALLOWED_ORIGINS = "https://sonic-suite.fly.dev,https://yourdomain.com"   # default: the host the page came from
 
 # Tapes live on this volume. One machine only: a volume belongs to one machine.
@@ -16,6 +16,10 @@ primary_region = "sjc"
   source = "tapes"
   destination = "/data"
   initial_size = "3gb"
+  # Grows by itself when 80% full, 1 GB at a time, never past 10 GB (about $1.50 a month at most).
+  auto_extend_size_threshold = 80
+  auto_extend_size_increment = "1GB"
+  auto_extend_size_limit = "10GB"
 
 [http_service]
   internal_port = 8080

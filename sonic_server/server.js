@@ -38,7 +38,11 @@ const TAPES_DIR = path.join(DATA_DIR, 'tapes');
 const MAX_UPLOAD_BYTES = +(ENV.MAX_UPLOAD_BYTES || 3 * 1024 * 1024);
 const MAX_LAYERS = 16;
 const TTL_MS = +(ENV.TTL_DAYS || 30) * 86400e3;
-const MAX_TOTAL_BYTES = +(ENV.MAX_TOTAL_MB || 2500) * 1024 * 1024;   // leave room on a 3 GB volume
+// Disk: the server looks after itself. When free space on the volume drops below MIN_FREE_MB it
+// removes the tapes nobody has opened for longest (Fly also grows the volume, see fly.toml).
+// MAX_TOTAL_MB optionally caps tape storage too (0 = no cap beyond the disk).
+const MAX_TOTAL_BYTES = +(ENV.MAX_TOTAL_MB || 0) * 1024 * 1024;
+const MIN_FREE_BYTES = +(ENV.MIN_FREE_MB || 400) * 1024 * 1024;
 // Comma-separated list. Empty = same host as the request (works on *.fly.dev and later on your domain).
 const ALLOWED_ORIGINS = (ENV.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
 // Fly's proxy sets Fly-Client-IP; trust it only on Fly (FLY_APP_NAME is set there), where clients can't forge it.
@@ -225,7 +229,7 @@ async function createTape(req, res) {
   }
   const wait = limited('uploadIp', ip) || limited('upload', device ? device.id : ip);
   if (wait) return err(res, 429, 'rate_limited', 'Too many tapes from this device. Try again later.', { 'Retry-After': String(wait) });
-  if (usedBytes > MAX_TOTAL_BYTES) return err(res, 507, 'full', 'Tape storage is full right now.');
+  if (!(await roomFor(MAX_UPLOAD_BYTES))) return err(res, 507, 'full', 'Tape storage is full right now. Try again later.');
 
   let body;
   try { body = await readBody(req, MAX_UPLOAD_BYTES); }
@@ -585,7 +589,7 @@ async function handle(req, res) {
   const url = new URL(req.url, 'http://x');
   const p = url.pathname;
   let m;
-  if (p === '/healthz') return send(res, 200, { ok: true, usedMB: +(usedBytes / 1048576).toFixed(1) });
+  if (p === '/healthz') return send(res, 200, { ok: true, usedMB: +(usedBytes / 1048576).toFixed(1), freeMB: Math.round((await freeBytes()) / 1048576) });
   if ((m = /^\/t\/([A-Za-z0-9_-]+)$/.exec(p)) && req.method === 'GET') return landing(req, res, m[1]);
   if ((m = /^\/c\/([a-z0-9-]+)\/?$/.exec(p)) && req.method === 'GET') {
     const file = Object.prototype.hasOwnProperty.call(CARDS, m[1]) ? CARDS[m[1]] : 'index.html';
@@ -615,8 +619,20 @@ async function handle(req, res) {
 // ---------------------------------------------------------------------------
 // Expiry sweep + disk accounting
 // ---------------------------------------------------------------------------
+// Free bytes on the data volume (fs.statfs); tests replace it.
+let freeBytes = async () => { try { const st = await fsp.statfs(DATA_DIR); return st.bavail * st.bsize; } catch (e) { return Infinity; } };
+const overCap = () => MAX_TOTAL_BYTES > 0 && usedBytes > MAX_TOTAL_BYTES;
+let making = null;
+async function roomFor(bytes) {
+  if ((await freeBytes()) - bytes >= MIN_FREE_BYTES && !overCap()) return true;
+  making = making || sweep().finally(() => { making = null; });   // one sweep at a time
+  await making;
+  return (await freeBytes()) - bytes >= MIN_FREE_BYTES && !overCap();
+}
+
 async function sweep() {
-  let total = 0, removed = 0;
+  let total = 0, removed = 0, evicted = 0;
+  const live = [];
   let shards = [];
   try { shards = await fsp.readdir(TAPES_DIR); } catch (e) { return; }
   for (const s of shards) {
@@ -629,11 +645,24 @@ async function sweep() {
         if (st && Date.now() - st.mtimeMs > 3600e3) { await fsp.rm(path.join(TAPES_DIR, s, id), { recursive: true, force: true }); removed++; }
         continue;
       }
-      if (expired(meta)) { await removeTape(id, null); removed++; } else total += meta.bytes || 0;
+      if (expired(meta)) { await removeTape(id, null); removed++; } else { total += meta.bytes || 0; live.push({ id, at: meta.lastOpened, bytes: meta.bytes || 0 }); }
     }
   }
   usedBytes = total;
-  if (removed) console.log(`[sweep] removed ${removed} expired tapes, ${(total / 1048576).toFixed(1)} MB in use`);
+  // Low on disk (or over the cap): remove the least recently opened tapes until there is
+  // twice the minimum free (and 10% under the cap), so uploads never stay blocked.
+  let free = await freeBytes();
+  const target = () => free >= 2 * MIN_FREE_BYTES && (!MAX_TOTAL_BYTES || usedBytes <= MAX_TOTAL_BYTES * 0.9);
+  if (!target()) {
+    live.sort((a, b) => a.at - b.at);
+    for (const t of live) {
+      if (target()) break;
+      await removeTape(t.id, { bytes: t.bytes });
+      evicted++;
+      free = await freeBytes();
+    }
+  }
+  if (removed || evicted) console.log(`[sweep] removed ${removed} expired and ${evicted} least-recently-opened tapes; ${(usedBytes / 1048576).toFixed(1)} MB in use, ${(free / 1048576).toFixed(0)} MB free`);
 }
 
 // In the container we start as root (the Fly volume mounts root-owned), give the data
@@ -672,4 +701,4 @@ function start() {
 }
 
 if (require.main === module) start();
-module.exports = { start, sweep, parseMultipart, keys: () => keys };
+module.exports = { start, sweep, parseMultipart, keys: () => keys, _setFreeBytes: (fn) => { freeBytes = fn; } };
