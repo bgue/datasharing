@@ -128,8 +128,9 @@ Rate limits are kept in memory, so they reset when the machine stops.
 
 ```sh
 cd sonic_server
+(cd vendor && npm ci --ignore-scripts) && node build-vendor.js   # once: MediaPipe for the camera synths
 node server.js        # http://localhost:8080, tapes in sonic_server/data/
-node --test           # 20 tests: cards, limits, reports, admin, origin lock, expiry, layers
+node --test           # 25 tests: cards, limits, reports, admin, CSP, origin lock, expiry, layers
 ```
 
 Build the image the way Fly will:
@@ -139,14 +140,37 @@ docker build -t sonic-suite .
 docker run -p 8080:8080 -v sonic-tapes:/data sonic-suite
 ```
 
+## Libraries are served from this app, not CDNs
+
+Every page loads its styles, fonts and scripts from `sonic_suite/vendor/`. Nothing comes from a CDN. A hacked CDN therefore can't run code on pages that have camera and microphone access.
+
+| File | What it is | Where it comes from |
+| --- | --- | --- |
+| `vendor/suite.css` | Tailwind 3.4.17, only the classes the pages use | `node build-vendor.js --css-only` (committed) |
+| `vendor/fonts.css`, `vendor/fonts/` | Inter, JetBrains Mono | @fontsource (committed) |
+| `vendor/qrcode.js`, `vendor/three.min.js` | QR codes, the 3D sculpture | npm (committed) |
+| `vendor/mediapipe/` | Hand and face tracking, 41 MB | npm, built into the image by the Dockerfile; not in git |
+
+`sonic_server/vendor/package-lock.json` pins and checksums every version.
+
+After you add or change Tailwind classes in a page, run `node build-vendor.js --css-only` and commit `vendor/suite.css`. The Docker build regenerates it anyway.
+
 ## Security notes
 
 - Security headers on every response:
   - HSTS over HTTPS.
   - nosniff and no-referrer, so card codes never leak in a Referer.
   - Camera, mic and motion are allowed for this site only.
-- The pages the server writes itself (tape landing, card activation) run under a strict Content-Security-Policy.
-- The synth pages still load Tailwind, MediaPipe, three.js and a QR library from CDNs, so they can't have a strict CSP yet. Self-hosting those is the next step.
+- The pages the server writes itself (tape landing, card activation) allow only their own script.
+- The synth pages run under a Content-Security-Policy:
+  - scripts, styles, fonts and models load only from this app;
+  - recordings and camera frames can only be sent back to this app (`connect-src 'self'`);
+  - the pages can't be framed by other sites.
+  - Inline scripts stay allowed, because each synth is one HTML file.
+  - The three MediaPipe pages also allow `unsafe-eval`, because iOS 15 Safari refuses WebAssembly without it.
+- Per-IP limits count an IPv6 address by its /64, because one phone or home gets a whole /64.
+- The server builds links from the `Host` header, never from `X-Forwarded-Host`, which clients can set.
+- Tapes loaded into TrackDeck (from a friend's file) are shown as plain text, so a tape can't carry code.
 - Rate limits live in memory. They reset when the machine stops.
 - IP addresses appear only in Fly's logs. Reports store a one-way hash per tape and network.
 - Redeploy now and then (`fly deploy`) to pick up Node security updates.

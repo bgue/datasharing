@@ -75,7 +75,7 @@
   <section class="panel row" id="settingsMount" aria-label="Tempo"></section>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh@0.4.1633559619/face_mesh.js" crossorigin="anonymous"></script>
+<script src="vendor/mediapipe/face_mesh/face_mesh.js"></script>
 <script src="sonic-core.js"></script>
 <script>
 /* ============================================================
@@ -232,7 +232,7 @@ async function startCam() {
   catch (e) { core.toast('Camera blocked: use the purple pad instead'); return; }
   vid.srcObject = stream; await vid.play().catch(() => {});
   if (!faceMesh) {
-    faceMesh = new window.FaceMesh({ locateFile: (f) => `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh@0.4.1633559619/${f}` });
+    faceMesh = new window.FaceMesh({ locateFile: (f) => `vendor/mediapipe/face_mesh/${f}` });
     faceMesh.setOptions({ maxNumFaces: 1, refineLandmarks: false, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
     faceMesh.onResults(onFace);
   }

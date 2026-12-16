@@ -4,11 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SONIC CLAY v2 — Magnetic Ferro-Sculpture & Harmonic Fifths Drone Synth</title>
-  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1646424915/hands.min.js" crossorigin="anonymous"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <script src="vendor/three.min.js"></script>
+  <script src="vendor/mediapipe/hands/hands.js"></script>
+  <link rel="stylesheet" href="vendor/fonts.css">
   <style>
     body { font-family: 'Inter', sans-serif; background: #070a10; color: #e2e8f0; overflow-x: hidden; }
     .mono { font-family: 'JetBrains Mono', monospace; }
@@ -30,6 +28,7 @@
       --font-mono: 'JetBrains Mono', ui-monospace, monospace;
     }
   </style>
+  <link rel="stylesheet" href="vendor/suite.css">
 </head>
 <body class="min-h-screen flex flex-col bg-[#070a10] text-slate-100 selection:bg-amber-500/30">
   <!-- Top Header -->
@@ -1214,7 +1213,7 @@
 
         if (!handsDetector && window.Hands) {
           handsDetector = new window.Hands({
-            locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1646424915/${file}`
+            locateFile: (file) => `vendor/mediapipe/hands/${file}`
           });
           handsDetector.setOptions({
             maxNumHands: 1,
@@ -1961,7 +1960,7 @@
           pill.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-slate-900 border border-slate-700 text-[11px]';
           pill.innerHTML = `
             <span class="w-2 h-2 rounded-full" style="background:${tr.color}"></span>
-            <span class="font-semibold ${tr.muted ? 'line-through text-slate-500' : 'text-slate-200'}">L${idx + 1} • ${tr.label}</span>
+            <span class="font-semibold ${tr.muted ? 'line-through text-slate-500' : 'text-slate-200'}">L${idx + 1} • ${String(tr.label).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';')}</span>
             <button type="button" class="td-mute text-[10px] px-1 rounded bg-slate-800 text-slate-300 hover:text-white">${tr.muted ? 'Unmute' : 'Mute'}</button>
             <button type="button" class="td-redo-one text-[10px] px-1 rounded bg-slate-800 text-amber-300 hover:text-amber-200" title="Erase &amp; Re-record this layer">↻</button>
             <button type="button" class="td-del text-[10px] px-1 rounded bg-slate-800 text-rose-300 hover:text-rose-200" title="Erase layer">✕</button>
@@ -2153,9 +2152,9 @@
               const decoded = await ac.decodeAudioData(b64ToAb(uri.split('base64,')[1]));
               tdTracks.push({
                 id: tr.trackId || ('trk_' + Math.random().toString(36).slice(2, 7)),
-                label: tr.label || tr.originSynth || 'Layer',
-                originSynth: tr.originSynth || 'synth',
-                color: tr.color || '#38bdf8',
+                label: String(tr.label || tr.originSynth || 'Layer').replace(/[<>&"'`]/g, '').slice(0, 40),   // tapes come from other people: plain text only
+                originSynth: String(tr.originSynth || 'synth').replace(/[^\w .-]/g, '').slice(0, 60),
+                color: /^#[0-9a-fA-F]{3,8}$/.test(tr.color) ? tr.color : '#38bdf8',
                 muted: !!tr.muted,
                 dataUri: uri,
                 audioBuffer: decoded

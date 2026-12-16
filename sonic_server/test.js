@@ -290,3 +290,51 @@ test('HSTS only over HTTPS', async () => {
   assert.strictEqual((await fetch(base + '/')).headers.get('strict-transport-security'), null);
   assert.match((await fetch(base + '/', { headers: { 'X-Forwarded-Proto': 'https' } })).headers.get('strict-transport-security'), /max-age=/);
 });
+
+// ---------------------------------------------------------------------------
+// Self-hosted pages, CSP, robustness
+// ---------------------------------------------------------------------------
+test('no page loads anything from another site', () => {
+  const dir = path.join(__dirname, '..', 'sonic_suite');
+  for (const f of fs.readdirSync(dir).filter(f => /\.(html|js)$/.test(f))) {
+    const src = fs.readFileSync(path.join(dir, f), 'utf8');
+    assert.ok(!/(src|href)=["']https?:\/\/|@import url\(['"]?https?:|cdn\.|fonts\.g/.test(src), f + ' points at another site');
+  }
+});
+
+test('synth pages get a strict CSP; MediaPipe pages also allow WebAssembly on iOS 15', async () => {
+  const r = await fetch(base + '/tr808_workstation_synth.html');
+  const csp = r.headers.get('content-security-policy');
+  assert.match(csp, /script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval';/);
+  assert.match(csp, /connect-src 'self'/);
+  assert.ok(!/unsafe-eval'[^;]*unsafe-eval|'unsafe-eval';/.test(csp.replace("'wasm-unsafe-eval'", '')), 'no unsafe-eval');
+  const mp = (await fetch(base + '/air_drum_kit_synth.html')).headers.get('content-security-policy');
+  assert.match(mp, /'wasm-unsafe-eval' 'unsafe-eval'/);
+  const font = await fetch(base + '/vendor/fonts/inter-latin-400-normal.woff2');
+  assert.strictEqual(font.status, 200);
+  assert.strictEqual(font.headers.get('content-type'), 'font/woff2');
+  assert.match(font.headers.get('cache-control'), /max-age=604800/);
+  assert.strictEqual((await fetch(base + '/synth_suite_architecture.md')).status, 404);
+});
+
+test('one IPv6 /64 counts as one device for limits', async () => {
+  let last;
+  for (let i = 0; i < 11; i++) last = await api('/api/redeem', { code: 'QQQQ-QQQ' + (i % 10) }, { 'Fly-Client-IP': '2001:db8:aa:bb::' + (i + 1).toString(16) });
+  assert.strictEqual(last.status, 429);
+  assert.strictEqual((await api('/api/redeem', { code: 'QQQQ-QQQQ' }, { 'Fly-Client-IP': '2001:db8:aa:bc::1' })).status, 404, 'the next /64 is separate');
+});
+
+test('X-Forwarded-Host cannot change the links the server hands out', async () => {
+  const j = await (await post(linkTape, { headers: { 'X-Forwarded-Host': 'evil.example' } })).json();
+  assert.ok(j.url.startsWith(base + '/t/'), j.url);
+});
+
+test('a layer file vanishing mid-request does not crash the server', async () => {
+  const fd = new FormData();
+  fd.append('manifest', JSON.stringify({ kind: 'tape', synth: 'handpan_steel_drum_synth.html' }));
+  fd.append('layer0', new Blob([new Uint8Array(100)], { type: 'audio/wav' }), '0.wav');
+  const j = await (await fetch(base + '/api/tapes', { method: 'POST', headers: { Origin: base, 'Fly-Client-IP': freshIp(), Authorization: 'Bearer ' + freshToken() }, body: fd })).json();
+  fs.rmSync(path.join(DATA, 'tapes', j.id.slice(0, 2), j.id, 'layers', '0'));
+  await fetch(base + '/api/tapes/' + j.id + '/layers/0').then(r => r.arrayBuffer()).catch(() => null);
+  assert.strictEqual((await fetch(base + '/healthz')).status, 200, 'still up');
+});

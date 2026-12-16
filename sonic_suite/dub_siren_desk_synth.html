@@ -4,7 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Dub Siren &amp; Spring Tank — Sonic Suite #20</title>
-  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <style id="sonic-suite-theme-tokens">
     :root {
       --synth-bg: #111315;
@@ -35,6 +34,7 @@
     }
     #consoleCanvas:active { cursor: grabbing; }
   </style>
+  <link rel="stylesheet" href="vendor/suite.css">
 </head>
 <body class="min-h-screen flex flex-col">
   <header class="px-4 py-2.5 flex items-center justify-between border-b border-white/10 bg-black/40 backdrop-blur-sm">
@@ -965,7 +965,7 @@
           pill.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-slate-900 border border-slate-700 text-[11px]';
           pill.innerHTML = `
             <span class="w-2 h-2 rounded-full" style="background:${tr.color}"></span>
-            <span class="font-semibold ${tr.muted ? 'line-through text-slate-500' : 'text-slate-200'}">L${idx + 1} • ${tr.label}</span>
+            <span class="font-semibold ${tr.muted ? 'line-through text-slate-500' : 'text-slate-200'}">L${idx + 1} • ${String(tr.label).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';')}</span>
             <button type="button" class="td-mute text-[10px] px-1 rounded bg-slate-800 text-slate-300 hover:text-white">${tr.muted ? 'Unmute' : 'Mute'}</button>
             <button type="button" class="td-redo-one text-[10px] px-1 rounded bg-slate-800 text-amber-300 hover:text-amber-200" title="Erase &amp; Re-record this layer">↻</button>
             <button type="button" class="td-del text-[10px] px-1 rounded bg-slate-800 text-rose-300 hover:text-rose-200" title="Erase layer">✕</button>
@@ -1157,9 +1157,9 @@
               const decoded = await ac.decodeAudioData(b64ToAb(uri.split('base64,')[1]));
               tdTracks.push({
                 id: tr.trackId || ('trk_' + Math.random().toString(36).slice(2, 7)),
-                label: tr.label || tr.originSynth || 'Layer',
-                originSynth: tr.originSynth || 'synth',
-                color: tr.color || '#38bdf8',
+                label: String(tr.label || tr.originSynth || 'Layer').replace(/[<>&"'`]/g, '').slice(0, 40),   // tapes come from other people: plain text only
+                originSynth: String(tr.originSynth || 'synth').replace(/[^\w .-]/g, '').slice(0, 60),
+                color: /^#[0-9a-fA-F]{3,8}$/.test(tr.color) ? tr.color : '#38bdf8',
                 muted: !!tr.muted,
                 dataUri: uri,
                 audioBuffer: decoded

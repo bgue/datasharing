@@ -1,9 +1,21 @@
-# Sonic Suite: the synths + tape storage, in one small image (no packages to install).
+# Sonic Suite: the synths + tape storage, in one small image (no packages at run time).
 ARG BASE=node:22-alpine
+
+# 1. Third-party files the pages use (Tailwind CSS, fonts, three.js, QR, MediaPipe), from
+#    versions pinned in sonic_server/vendor/package-lock.json, so no page loads from a CDN.
+FROM ${BASE} AS vendor
+WORKDIR /b
+COPY sonic_server/vendor/package.json sonic_server/vendor/package-lock.json sonic_server/vendor/
+RUN cd sonic_server/vendor && npm ci --ignore-scripts --no-audit --no-fund
+COPY sonic_server/build-vendor.js sonic_server/
+COPY sonic_suite sonic_suite
+RUN node sonic_server/build-vendor.js
+
+# 2. The server
 FROM ${BASE}
 WORKDIR /app
 COPY sonic_server/server.js sonic_server/keys.js sonic_server/package.json sonic_server/cards.json ./
-COPY sonic_suite ./public
+COPY --from=vendor /b/sonic_suite ./public
 # Starts as root to take ownership of the volume, then drops to the "node" user.
 ENV NODE_ENV=production PORT=8080 PUBLIC_DIR=/app/public DATA_DIR=/data RUN_AS=node
 EXPOSE 8080

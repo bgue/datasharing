@@ -1,0 +1,14 @@
+{
+  "name": "sonic-suite-vendor",
+  "private": true,
+  "description": "Third-party files the suite serves itself (no CDNs). Run: node build-vendor.js (from sonic_server/).",
+  "dependencies": {
+    "@fontsource/inter": "5.2.8",
+    "@fontsource/jetbrains-mono": "5.2.8",
+    "@mediapipe/face_mesh": "0.4.1633559619",
+    "@mediapipe/hands": "0.4.1646424915",
+    "qrcode-generator": "1.4.4",
+    "tailwindcss": "3.4.17",
+    "three": "0.128.0"
+  }
+}

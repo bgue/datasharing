@@ -5,3 +5,5 @@
 sonic_server/data/
 sonic_server/test.js
 sonic_server/README.md
+sonic_suite/vendor/mediapipe/
+sonic_server/vendor/node_modules/

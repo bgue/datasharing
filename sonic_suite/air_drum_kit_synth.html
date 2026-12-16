@@ -67,7 +67,7 @@
   <section class="panel row" id="settingsMount" aria-label="Tempo"></section>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1646424915/hands.min.js" crossorigin="anonymous"></script>
+<script src="vendor/mediapipe/hands/hands.js"></script>
 <script src="sonic-core.js"></script>
 <script src="sonic-drums.js"></script>
 <script>
@@ -212,7 +212,7 @@ async function startCamera() {
   vid.srcObject = stream; await vid.play().catch(() => {});
   if (vid.videoWidth && vid.videoHeight) stage.style.aspectRatio = `${vid.videoWidth} / ${vid.videoHeight}`;
   if (!hands) {
-    hands = new window.Hands({ locateFile: (f) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1646424915/${f}` });
+    hands = new window.Hands({ locateFile: (f) => `vendor/mediapipe/hands/${f}` });
     hands.setOptions({ maxNumHands: 2, modelComplexity: 0, minDetectionConfidence: 0.55, minTrackingConfidence: 0.5 });
   }
   let frameT = 0;

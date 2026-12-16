@@ -113,12 +113,21 @@ function pageCsp(nonce) {
 }
 
 function clientIp(req) {
-  if (TRUST_FLY_IP && req.headers['fly-client-ip']) return String(req.headers['fly-client-ip']);
-  return req.socket.remoteAddress || 'unknown';
+  let ip = (TRUST_FLY_IP && req.headers['fly-client-ip']) ? String(req.headers['fly-client-ip']) : (req.socket.remoteAddress || 'unknown');
+  if (ip.startsWith('::ffff:')) ip = ip.slice(7);
+  // One IPv6 home or phone gets a whole /64, so count the /64, not the address.
+  if (ip.includes(':')) {
+    const full = ip.split('::').length === 2
+      ? (([a, b]) => { const A = a ? a.split(':') : [], B = b ? b.split(':') : []; return [...A, ...Array(8 - A.length - B.length).fill('0'), ...B]; })(ip.split('::'))
+      : ip.split(':');
+    ip = full.slice(0, 4).map(x => (x || '0').toLowerCase().replace(/^0+(?=.)/, '')).join(':') + '::/64';
+  }
+  return ip;
 }
 
 // Sliding-window rate limiter kept in memory (one machine, so that is enough).
 const hits = new Map();   // key -> array of timestamps
+const MAX_TRACKED = 200000;   // a flood of new addresses can't grow memory without bound
 function limited(kind, ip) {
   const now = Date.now(), key = kind + '|' + ip, rules = LIMITS[kind];
   const longest = Math.max(...rules.map(r => r[1]));
@@ -128,6 +137,7 @@ function limited(kind, ip) {
     if (inWin.length >= max) { hits.set(key, arr); return Math.ceil((win - (now - inWin[0])) / 1000); }
   }
   arr.push(now); hits.set(key, arr);
+  if (hits.size > MAX_TRACKED) for (const k of hits.keys()) { hits.delete(k); if (hits.size <= MAX_TRACKED * 0.9) break; }   // oldest first
   return 0;
 }
 setInterval(() => { const now = Date.now(); for (const [k, arr] of hits) if (!arr.length || now - arr[arr.length - 1] > 86400e3) hits.delete(k); }, 10 * 60e3).unref();
@@ -136,8 +146,7 @@ function originOk(req) {
   const origin = req.headers.origin;
   if (!origin) return false;   // browsers always send Origin on POST/DELETE fetches
   if (ALLOWED_ORIGINS.length) return ALLOWED_ORIGINS.includes(origin);
-  const host = req.headers['x-forwarded-host'] || req.headers.host;
-  try { return new URL(origin).host === host; } catch (e) { return false; }
+  try { return new URL(origin).host === req.headers.host; } catch (e) { return false; }
 }
 
 function readBody(req, limit) {
@@ -264,9 +273,8 @@ async function createTape(req, res) {
 
 function publicBase(req) {
   if (ENV.PUBLIC_URL) return ENV.PUBLIC_URL.replace(/\/$/, '');
-  const host = req.headers['x-forwarded-host'] || req.headers.host;
-  const proto = req.headers['x-forwarded-proto'] || (req.socket.encrypted ? 'https' : 'http');
-  return proto + '://' + host;
+  const proto = req.headers['x-forwarded-proto'] === 'https' || req.socket.encrypted ? 'https' : 'http';
+  return proto + '://' + req.headers.host;
 }
 
 async function openTape(id) {   // -> meta, and refresh "last opened" (at most once an hour)
@@ -307,10 +315,10 @@ async function getLayer(req, res, id, n) {
     let end = range[1] !== '' && range[2] !== '' ? Math.min(+range[2], size - 1) : size - 1;
     if (start > end || start >= size) { res.writeHead(416, Object.assign({ 'Content-Range': 'bytes */' + size }, head)); return res.end(); }
     res.writeHead(206, Object.assign({ 'Content-Range': `bytes ${start}-${end}/${size}`, 'Content-Length': end - start + 1 }, head));
-    return fs.createReadStream(file, { start, end }).pipe(res);
+    return pipeFile(file, res, { start, end });
   }
   res.writeHead(200, Object.assign({ 'Content-Length': size }, head));
-  fs.createReadStream(file).pipe(res);
+  pipeFile(file, res);
 }
 
 async function deleteTape(req, res, id) {
@@ -524,8 +532,27 @@ location.replace(document.getElementById('go').getAttribute('href'));</script>
 // ---------------------------------------------------------------------------
 // Static files
 // ---------------------------------------------------------------------------
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.mp4': 'video/mp4', '.webp': 'image/webp', '.md': 'text/plain; charset=utf-8', '.txt': 'text/plain; charset=utf-8' };
-const HIDDEN = /(^|\/)(\.|synth_collab_relay\.py$)/;   // dotfiles and the old relay script stay private
+// A file that vanishes mid-read (a tape deleted while it plays) must not crash the process.
+function pipeFile(file, res, opts) {
+  const st = fs.createReadStream(file, opts);
+  st.on('error', () => res.destroy());
+  res.on('close', () => st.destroy());
+  st.pipe(res);
+}
+// The synth pages: scripts, styles, fonts and models only from this site (vendor/), and data
+// (recordings, camera frames) can only be sent back here. Inline scripts stay allowed: every synth
+// is one HTML file. Pages with MediaPipe also get 'unsafe-eval', because iOS 15 Safari has no
+// 'wasm-unsafe-eval' and refuses WebAssembly without it.
+const PAGE_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'%EVAL%; style-src 'self' 'unsafe-inline'; " +
+  "img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; " +
+  "worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'";
+const WASM_PAGES = new Set();
+function scanPages() {
+  try { for (const f of fs.readdirSync(PUBLIC_DIR)) if (f.endsWith('.html') && fs.readFileSync(path.join(PUBLIC_DIR, f), 'utf8').includes('vendor/mediapipe/')) WASM_PAGES.add(f); } catch (e) {}
+}
+const pageCspFor = (file) => PAGE_CSP.replace('%EVAL%', WASM_PAGES.has(path.basename(file)) ? " 'unsafe-eval'" : '');
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.mp4': 'video/mp4', '.webp': 'image/webp', '.md': 'text/plain; charset=utf-8', '.txt': 'text/plain; charset=utf-8', '.wasm': 'application/wasm', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.wav': 'audio/wav' };
+const HIDDEN = /(^|\/)(\.|synth_collab_relay\.py$|synth_suite_architecture\.md$)/;   // dotfiles and the old relay script stay private
 async function serveStatic(req, res, urlPath) {
   let rel;
   try { rel = decodeURIComponent(urlPath); } catch (e) { return err(res, 400, 'bad_path', 'Bad path.'); }
@@ -539,15 +566,16 @@ async function serveStatic(req, res, urlPath) {
   const etag = '"' + st.size.toString(36) + '-' + Math.floor(st.mtimeMs).toString(36) + '"';
   const head = Object.assign({}, securityHeaders(req), {
     'Content-Type': MIME[ext] || 'application/octet-stream',
-    'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=3600',
+    'Cache-Control': ext === '.html' ? 'no-cache' : rel.startsWith('/vendor/') ? 'public, max-age=604800' : 'public, max-age=3600',
     'ETag': etag,
     'Cross-Origin-Resource-Policy': 'cross-origin'
   });
+  if (ext === '.html') head['Content-Security-Policy'] = pageCspFor(file);
   if (req.headers['if-none-match'] === etag) { res.writeHead(304, head); return res.end(); }
   head['Content-Length'] = st.size;
   res.writeHead(200, head);
   if (req.method === 'HEAD') return res.end();
-  fs.createReadStream(file).pipe(res);
+  pipeFile(file, res);
 }
 
 // ---------------------------------------------------------------------------
@@ -622,6 +650,7 @@ function dropPrivileges() {
 function start() {
   fs.mkdirSync(TAPES_DIR, { recursive: true });
   dropPrivileges();
+  scanPages();
   keys = createKeys({ dataDir: DATA_DIR, pepper: ENV.CODE_PEPPER, maxDevices: +(ENV.MAX_DEVICES_PER_CARD || 3), evictIdleDays: +(ENV.EVICT_IDLE_DAYS || 14) });
   if (!ADMIN_TOKEN) console.log('ADMIN_TOKEN is not set (or shorter than 24 characters): the admin API is off.');
   if (!REQUIRE_CARD) console.log('REQUIRE_CARD=0: anyone can upload.');
@@ -632,7 +661,12 @@ function start() {
   server.headersTimeout = 20e3;
   sweep().then(() => setInterval(sweep, SWEEP_MS).unref());
   server.listen(PORT, () => console.log(`Sonic Suite on :${PORT} serving ${PUBLIC_DIR}, tapes in ${TAPES_DIR}`));
-  const shutdown = () => { keys.flush(); server.close(() => process.exit(0)); };
+  const shutdown = () => {
+    keys.flush();
+    server.close(() => process.exit(0));
+    server.closeIdleConnections();
+    setTimeout(() => { server.closeAllConnections(); process.exit(0); }, 5000).unref();
+  };
   process.on('SIGTERM', shutdown); process.on('SIGINT', shutdown);
   return server;
 }

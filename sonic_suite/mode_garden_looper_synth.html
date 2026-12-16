@@ -894,7 +894,7 @@ function shareUrlNow() {
           const pill = document.createElement('div');
           pill.innerHTML = `
             <span style="background:${tr.color}"></span>
-            <span style="${tr.muted ? 'text-decoration:line-through;opacity:.5' : ''}">L${idx + 1} • ${tr.label}</span>
+            <span style="${tr.muted ? 'text-decoration:line-through;opacity:.5' : ''}">L${idx + 1} • ${String(tr.label).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';')}</span>
             <button type="button" class="td-mute">${tr.muted ? 'Unmute' : 'Mute'}</button>
             <button type="button" class="td-redo-one" title="Erase &amp; Re-record this layer">↻</button>
             <button type="button" class="td-del" title="Erase layer">✕</button>
@@ -1086,9 +1086,9 @@ function shareUrlNow() {
               const decoded = await ac.decodeAudioData(b64ToAb(uri.split('base64,')[1]));
               tdTracks.push({
                 id: tr.trackId || ('trk_' + Math.random().toString(36).slice(2, 7)),
-                label: tr.label || tr.originSynth || 'Layer',
-                originSynth: tr.originSynth || 'synth',
-                color: tr.color || '#38bdf8',
+                label: String(tr.label || tr.originSynth || 'Layer').replace(/[<>&"'`]/g, '').slice(0, 40),   // tapes come from other people: plain text only
+                originSynth: String(tr.originSynth || 'synth').replace(/[^\w .-]/g, '').slice(0, 60),
+                color: /^#[0-9a-fA-F]{3,8}$/.test(tr.color) ? tr.color : '#38bdf8',
                 muted: !!tr.muted,
                 dataUri: uri,
                 audioBuffer: decoded
