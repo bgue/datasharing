@@ -21,7 +21,7 @@
      - uploads over MAX_UPLOAD_BYTES (3 MB) are refused; uploads are rate-limited per device token and per IP
      - ids are 128-bit random, base64url; there is no list or search
      - POST / DELETE only from ALLOWED_ORIGINS (the suite's own address by default)
-     - tapes expire TTL_DAYS (30) after they were last opened
+     - tapes expire TTL_DAYS (90) after they were last opened
 */
 const http = require('http');
 const fs = require('fs');
@@ -37,7 +37,8 @@ const DATA_DIR = path.resolve(ENV.DATA_DIR || path.join(__dirname, 'data'));
 const TAPES_DIR = path.join(DATA_DIR, 'tapes');
 const MAX_UPLOAD_BYTES = +(ENV.MAX_UPLOAD_BYTES || 3 * 1024 * 1024);
 const MAX_LAYERS = 16;
-const TTL_MS = +(ENV.TTL_DAYS || 30) * 86400e3;
+const TTL_DAYS = +(ENV.TTL_DAYS || 90);
+const TTL_MS = TTL_DAYS * 86400e3;
 // Disk: the server looks after itself. When free space on the volume drops below MIN_FREE_MB it
 // removes the tapes nobody has opened for longest (Fly also grows the volume, see fly.toml).
 // MAX_TOTAL_MB optionally caps tape storage too (0 = no cap beyond the disk).
@@ -507,7 +508,7 @@ function synthTitle(file) {
 async function landing(req, res, id) {
   const meta = await openTape(id);
   if (!meta) {
-    return send(res, 404, `<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tape not found</title><body style="font-family:system-ui;background:#0b0b10;color:#eee;padding:40px;text-align:center"><h1>This tape has expired</h1><p>Tapes last 30 days after they were last opened.</p><p><a style="color:#a78bfa" href="/">Open Sonic Suite</a></p>`, { 'Content-Type': 'text/html; charset=utf-8' });
+    return send(res, 404, `<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tape not found</title><body style="font-family:system-ui;background:#0b0b10;color:#eee;padding:40px;text-align:center"><h1>This tape has expired</h1><p>Tapes last ${TTL_DAYS} days after they were last opened.</p><p><a style="color:#a78bfa" href="/">Open Sonic Suite</a></p>`, { 'Content-Type': 'text/html; charset=utf-8' });
   }
   let target = '/' + (meta.synth || 'index.html');
   if (meta.kind === 'link') {

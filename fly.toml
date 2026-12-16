@@ -7,7 +7,7 @@ primary_region = "sjc"
   dockerfile = "Dockerfile"
 
 [env]
-  TTL_DAYS = "30"          # tapes expire this long after they were last opened
+  TTL_DAYS = "90"          # tapes expire this long after they were last opened
   MIN_FREE_MB = "400"      # below this much free disk, the least recently opened tapes are removed
   # ALLOWED_ORIGINS = "https://sonic-suite.fly.dev,https://yourdomain.com"   # default: the host the page came from
 

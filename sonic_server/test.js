@@ -9,7 +9,7 @@ const path = require('path');
 const DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'sonic-test-'));
 process.env.DATA_DIR = DATA;
 process.env.PORT = '0';
-process.env.TTL_DAYS = '30';
+delete process.env.TTL_DAYS;   // the default: 90 days
 process.env.TRUST_FLY_IP = '1';
 process.env.ADMIN_TOKEN = 'test-admin-token-0123456789abcdef';
 const ADMIN = { Authorization: 'Bearer ' + process.env.ADMIN_TOKEN };
@@ -139,15 +139,15 @@ test('ids are not guessable and there is no listing', async () => {
   assert.strictEqual((await fetch(base + '/api/tapes/short')).status, 404);
 });
 
-test('tapes expire 30 days after they were last opened', async () => {
+test('tapes expire 90 days after they were last opened', async () => {
   const j = await (await post(linkTape)).json();
   const metaFile = path.join(DATA, 'tapes', j.id.slice(0, 2), j.id, 'meta.json');
   const meta = JSON.parse(fs.readFileSync(metaFile, 'utf8'));
-  meta.lastOpened = Date.now() - 29 * 86400e3;   // opened 29 days ago: still there, and opening it renews it
+  meta.lastOpened = Date.now() - 89 * 86400e3;   // opened 89 days ago: still there, and opening it renews it
   fs.writeFileSync(metaFile, JSON.stringify(meta));
   assert.strictEqual((await fetch(base + '/api/tapes/' + j.id)).status, 200);
   assert.ok(JSON.parse(fs.readFileSync(metaFile, 'utf8')).lastOpened > Date.now() - 60e3, 'opening renews it');
-  meta.lastOpened = Date.now() - 31 * 86400e3;
+  meta.lastOpened = Date.now() - 91 * 86400e3;
   fs.writeFileSync(metaFile, JSON.stringify(meta));
   await sweep();
   assert.ok(!fs.existsSync(path.dirname(metaFile)), 'the sweep removed it');

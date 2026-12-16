@@ -44,7 +44,7 @@ That's it.
 
 | | |
 | --- | --- |
-| Expiry | Tapes go 30 days after they were last opened; an hourly sweep removes them. |
+| Expiry | Tapes go 90 days after they were last opened; an hourly sweep removes them. |
 | Disk | The volume grows 1 GB at a time when 80% full, up to 10 GB. Below 400 MB free, the tapes opened longest ago are removed, so uploads never stay blocked. |
 | Abuse | Uploads need a card; limits per card and per network; 3 reports hide a tape. |
 | Certificates | Fly renews HTTPS certificates. |
@@ -132,7 +132,7 @@ A short link's manifest is `{ "kind": "link", "synth": "say_it_again_synth.html"
 | Pages that may upload, delete or report | This app's own address (`ALLOWED_ORIGINS` to change) |
 | Reported tapes | Hidden after reports from 3 networks (`AUTO_HIDE_REPORTS`) |
 | Tape ids | 128-bit random; there is no list or search |
-| Expiry | 30 days after a tape was last opened (`TTL_DAYS`); an hourly sweep removes them |
+| Expiry | 90 days after a tape was last opened (`TTL_DAYS`); an hourly sweep removes them |
 | Disk | Below 400 MB free (`MIN_FREE_MB`), the least recently opened tapes are removed; `MAX_TOTAL_MB` adds a fixed cap if you want one |
 
 Rate limits are kept in memory, so they reset when the machine stops.
