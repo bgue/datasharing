@@ -21,11 +21,12 @@
   button.b.on { outline: 2px solid var(--accent); background: rgba(232,121,249,.14); }
   #micBtn { background: #be185d; border-color: transparent; font-size: 15px; padding: 12px 16px; }
   #micBtn.live { background: #15803d; }
-  .scope { width: 100%; height: 90px; display: block; border-radius: 12px; background: #0e0f16; margin-top: 8px; }
+  .scope { width: 100%; height: 120px; display: block; border-radius: 14px; background: #0e0f16; margin-top: 8px; box-shadow: inset 0 0 0 1px rgba(232,121,249,.18), 0 8px 24px rgba(0,0,0,.4); }
+  .pad .art { display: block; width: 100%; height: 74px; margin: -2px 0 4px; pointer-events: none; }
   .pads { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
   @media (max-width: 520px) { .pads { grid-template-columns: repeat(2, 1fr); } }
-  .pad { position: relative; border-radius: 16px; padding: 12px 10px 10px; text-align: center; background: var(--panel2); border: 2px solid var(--line); cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: manipulation; transition: transform .06s, box-shadow .12s; }
-  .pad .say { font-size: 22px; font-weight: 800; letter-spacing: .02em; }
+  .pad { position: relative; border-radius: 16px; padding: 12px 10px 10px; text-align: center; background: radial-gradient(120% 80% at 50% 0%, #2a2340 0%, #17141f 65%, #110f17 100%); border: 1px solid rgba(255,255,255,.09); box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 4px 14px rgba(0,0,0,.35); cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: manipulation; transition: transform .06s, box-shadow .12s; }
+  .pad .say { font-size: 22px; font-weight: 900; letter-spacing: .02em; text-shadow: 0 0 14px currentColor; }
   .pad .nm { font-size: 12px; color: var(--dim); margin-top: 2px; }
   .pad .teach { margin-top: 8px; font: 600 11px system-ui; padding: 6px 8px; border-radius: 9px; border: 1px solid var(--line); background: #11131b; color: var(--text); cursor: pointer; width: 100%; }
   .pad .teach.listening { background: #a21caf; border-color: transparent; }
@@ -70,6 +71,7 @@
 <script src="sonic-core.js"></script>
 <script src="sonic-drums.js"></script>
 <script src="sonic-mic.js"></script>
+<script src="sonic-kitart.js"></script>
 <script>
 /* ============================================================
    Beatbox Machine — Sonic Suite #27
@@ -136,6 +138,7 @@ function isBusy(t) { for (let i = busy.length - 1; i >= 0; i--) if (t >= busy[i]
 const padEls = [];
 function flashPad(c, color) {
   const el = padEls[c]; if (!el) return;
+  padLit[c] = Math.max(padLit[c], 0.9);
   el.classList.add('hit'); el.style.boxShadow = `0 0 0 3px ${color || SOUNDS[c].color}, 0 0 26px ${color || SOUNDS[c].color}`;
   el.style.borderColor = SOUNDS[c].color;
   clearTimeout(el._t); el._t = setTimeout(() => { el.classList.remove('hit'); el.style.boxShadow = ''; el.style.borderColor = ''; }, 140);
@@ -144,7 +147,7 @@ function flashPad(c, color) {
 function trigger(c, vel, ago) {
   const ctx = core.initAudio();
   drum(core.voice, c, ctx.currentTime, vel);
-  flashPad(c);
+  flashPad(c); popWord(c, vel);
   core.hit({ a: c, b: Math.max(1, Math.min(31, Math.round(vel * 31))) }, ago || 0);
 }
 
@@ -175,7 +178,7 @@ async function toggleMic() {
   try { mic = await SonicMic.open(ctx, { echoCancellation: true, block: 512 }); }
   catch (e) { btn.textContent = '🎤 Start mic'; lastEl.textContent = 'Mic blocked. Allow it in Settings, or tap the pads.'; return; }
   det = SonicMic.Onsets({ sampleRate: mic.sampleRate, frameSize: FRAME, onOnset, isBusy, sensitivity: +document.getElementById('sens').value });
-  mic.onBlock = (s, end) => { det.push(s, end); pushScope(s); };
+  mic.onBlock = (s, end) => { if (det) det.push(s, end); pushScope(s); };
   btn.textContent = '■ Mic on'; btn.classList.add('live');
   lastEl.textContent = 'Listening… say “b”, “k”, “ts”.';
 }
@@ -183,21 +186,98 @@ document.getElementById('micBtn').onclick = toggleMic;
 document.getElementById('sens').oninput = (e) => { if (det) det.sensitivity = +e.target.value; };
 document.getElementById('forgetBtn').onclick = () => { templates = []; saveTemplates(); teaching = -1; renderPads(); core.toast('Back to the built-in sounds'); };
 
-// ---------- Scope ----------
+// ---------- Stage (mic scope) + pad art ----------
 const scope = document.getElementById('scope'), sctx = scope.getContext('2d');
+const K = window.SonicKitArt;
 const scopeBuf = new Float32Array(4096); let sw = 0;
 function pushScope(s) { for (let i = 0; i < s.length; i += 2) { scopeBuf[sw] = s[i]; sw = (sw + 1) % scopeBuf.length; } }
-function drawScope() {
-  const dpr = window.devicePixelRatio || 1, w = scope.clientWidth, h = scope.clientHeight;
-  if (scope.width !== Math.round(w * dpr)) { scope.width = Math.round(w * dpr); scope.height = Math.round(h * dpr); }
-  sctx.setTransform(dpr, 0, 0, dpr, 0, 0); sctx.clearRect(0, 0, w, h);
-  sctx.strokeStyle = mic ? '#e879f9' : '#334155'; sctx.lineWidth = 1.5; sctx.beginPath();
-  const n = scopeBuf.length;
-  for (let x = 0; x < w; x++) {
-    const i = (sw + Math.floor(x / w * n)) % n, y = h / 2 - scopeBuf[i] * h * 1.4;
-    x ? sctx.lineTo(x, y) : sctx.moveTo(x, y);
+const padLit = [0, 0, 0, 0], pops = [];
+let stageColor = '#e879f9';
+const FINISH = ['violet', 'maple', 'ember'];
+function popWord(c, vel) {
+  stageColor = SOUNDS[c].color; padLit[c] = Math.max(padLit[c], 0.55 + vel * 0.45);
+  pops.push({ c, t: performance.now(), vel, x: 0.14 + c * 0.24 + (Math.random() - 0.5) * 0.06 });
+  if (pops.length > 24) pops.shift();
+}
+function fit(cv) {
+  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+  return [c, w, h];
+}
+function drawClap(c, x, y, s, lit, color, now) {
+  const gap = s * (0.34 - lit * 0.28);
+  // burst lines when the hands meet
+  if (lit > 0.05) {
+    c.save(); c.strokeStyle = K.hexA(color, lit); c.lineWidth = 2; c.lineCap = 'round';
+    for (let i = 0; i < 9; i++) { const a = -Math.PI / 2 + (i - 4) * 0.36, r0 = s * 0.42, r1 = r0 + s * 0.22 * lit; c.beginPath(); c.moveTo(x + Math.cos(a) * r0, y - s * 0.1 + Math.sin(a) * r0); c.lineTo(x + Math.cos(a) * r1, y - s * 0.1 + Math.sin(a) * r1); c.stroke(); }
+    c.restore();
   }
-  sctx.stroke();
+  [-1, 1].forEach(side => {
+    c.save(); c.translate(x + side * gap, y + s * 0.08); c.rotate(side * (0.32 - lit * 0.2)); c.scale(side, 1);
+    const g = c.createLinearGradient(-s * 0.3, 0, s * 0.05, 0); g.addColorStop(0, '#f0abfc'); g.addColorStop(1, '#a21caf');
+    c.fillStyle = g; c.strokeStyle = 'rgba(0,0,0,.35)'; c.lineWidth = 1;
+    K.roundRect(c, -s * 0.26, -s * 0.18, s * 0.26, s * 0.42, s * 0.1); c.fill(); c.stroke();       // palm
+    for (let f = 0; f < 4; f++) { const fh = s * (0.26 + (f === 1 || f === 2 ? 0.05 : 0)); K.roundRect(c, -s * 0.255 + f * s * 0.064, -s * 0.18 - fh + s * 0.04, s * 0.058, fh, s * 0.03); c.fill(); c.stroke(); }
+    c.save(); c.translate(-s * 0.02, s * 0.02); c.rotate(0.6); K.roundRect(c, -s * 0.03, -s * 0.18, s * 0.065, s * 0.2, s * 0.03); c.fill(); c.stroke(); c.restore();   // thumb
+    c.fillStyle = 'rgba(255,255,255,.25)'; K.roundRect(c, -s * 0.22, -s * 0.14, s * 0.06, s * 0.3, s * 0.03); c.fill();
+    c.restore();
+  });
+}
+function drawPadArt(cv, idx, now) {
+  const [c, w, h] = fit(cv), L = padLit[idx], col = SOUNDS[idx].color, fin = FINISH[core.voice] || 'violet';
+  // soft stage light under each instrument
+  const sp = c.createRadialGradient(w / 2, h * 0.6, 2, w / 2, h * 0.6, h * 0.45);
+  sp.addColorStop(0, K.hexA(col, 0.10 + L * 0.35)); sp.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = sp; c.fillRect(0, 0, w, h);
+  const m = Math.min(w, h * 1.6);
+  if (idx === 0) K.kick(c, { x: w / 2, y: h * 0.48, r: Math.min(h * 0.42, w * 0.3), finish: fin, lit: L, accent: col, logo: ' ', sub: '' });
+  else if (idx === 1) K.drum(c, { x: w / 2, y: h * 0.42, rx: m * 0.3, depth: h * 0.22, finish: 'graphite', lit: L, accent: col, snare: true });
+  else if (idx === 2) { c.save(); c.translate(0, h * 0.02); K.stand(c, w / 2, h * 0.5, h * 0.98, 2.5); K.hat(c, { x: w / 2, y: h * 0.42, rx: m * 0.32, lit: L, accent: col, now }); c.restore(); }
+  else drawClap(c, w / 2, h * 0.55, Math.min(h * 0.95, w * 0.5), L, col, now);
+}
+function drawScope() {
+  const now = performance.now();
+  const [c, w, h] = fit(scope), mid = h * 0.55;
+  // backdrop: deep gradient with a faint floor grid
+  const bg = c.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, '#120a1f'); bg.addColorStop(1, '#07060c');
+  c.fillStyle = bg; c.fillRect(0, 0, w, h);
+  c.strokeStyle = 'rgba(232,121,249,.07)'; c.lineWidth = 1;
+  for (let x = (now / 40) % 24; x < w; x += 24) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke(); }
+  for (let y = 8; y < h; y += 16) { c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke(); }
+  if (mic) {
+    // mirrored, glowing level envelope of the last ~0.2 s
+    const n = scopeBuf.length, cols = Math.max(40, Math.floor(w / 3)), per = n / cols;
+    const env = new Float32Array(cols);
+    for (let i = 0; i < cols; i++) { let pk = 0; const b = sw + Math.floor(i * per); for (let j = 0; j < per; j += 2) pk = Math.max(pk, Math.abs(scopeBuf[(b + j) % n])); env[i] = Math.min(1, pk * 2.6); }
+    const g = c.createLinearGradient(0, mid - h * 0.45, 0, mid + h * 0.45);
+    g.addColorStop(0, K.hexA(stageColor, 0)); g.addColorStop(0.5, K.hexA(stageColor, 0.75)); g.addColorStop(1, K.hexA(stageColor, 0));
+    c.fillStyle = g; c.beginPath(); c.moveTo(0, mid);
+    for (let i = 0; i < cols; i++) c.lineTo(i / (cols - 1) * w, mid - env[i] * h * 0.42 - 0.5);
+    for (let i = cols - 1; i >= 0; i--) c.lineTo(i / (cols - 1) * w, mid + env[i] * h * 0.42 + 0.5);
+    c.closePath(); c.fill();
+    c.save(); c.shadowColor = stageColor; c.shadowBlur = 10; c.strokeStyle = '#fff'; c.globalAlpha = 0.85; c.lineWidth = 1.2; c.beginPath();
+    for (let x = 0; x < w; x += 2) { const v = scopeBuf[(sw + Math.floor(x / w * n)) % n]; const y = mid - Math.max(-1, Math.min(1, v * 2)) * h * 0.38; x ? c.lineTo(x, y) : c.moveTo(x, y); }
+    c.stroke(); c.restore();
+    c.fillStyle = '#22c55e'; c.beginPath(); c.arc(12, 12, 3.5 + Math.sin(now / 200), 0, Math.PI * 2); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.7)'; c.font = '700 10px system-ui'; c.textAlign = 'left'; c.fillText('LIVE', 20, 15.5);
+  } else {
+    // idle: a breathing line and a prompt
+    c.save(); c.shadowColor = '#e879f9'; c.shadowBlur = 8; c.strokeStyle = 'rgba(232,121,249,.55)'; c.lineWidth = 1.5; c.beginPath();
+    for (let x = 0; x < w; x += 3) { const y = mid + Math.sin(x / 26 + now / 500) * 4 * Math.sin(now / 1300) + Math.sin(x / 9 - now / 300) * 1.2; x ? c.lineTo(x, y) : c.moveTo(x, y); }
+    c.stroke(); c.restore();
+    c.fillStyle = 'rgba(255,255,255,.55)'; c.font = '600 12px system-ui'; c.textAlign = 'center';
+    c.fillText('Start the mic, then say  “b”  “k”  “ts”', w / 2, h * 0.24);
+  }
+  // word pops: B! K! TS! rise and fade
+  for (let i = pops.length - 1; i >= 0; i--) {
+    const p = pops[i], age = (now - p.t) / 700; if (age >= 1) { pops.splice(i, 1); continue; }
+    const s = SOUNDS[p.c], size = 18 + p.vel * 14 + (1 - age) * 6;
+    c.save(); c.globalAlpha = 1 - age * age; c.font = `900 ${size.toFixed(0)}px system-ui`; c.textAlign = 'center';
+    c.shadowColor = s.color; c.shadowBlur = 14; c.fillStyle = s.color;
+    c.fillText(s.say.toUpperCase() + '!', p.x * w, mid + 8 - age * h * 0.35); c.restore();
+  }
+  padEls.forEach((el, i) => { const cv = el._art; if (cv) drawPadArt(cv, i, now); });
+  for (let i = 0; i < 4; i++) padLit[i] *= 0.88;
   requestAnimationFrame(drawScope);
 }
 
@@ -207,7 +287,7 @@ function renderPads() {
   SOUNDS.forEach((s, c) => {
     const n = templates.filter(t => t.c === c).length;
     const el = document.createElement('div'); el.className = 'pad'; el.style.color = s.color;
-    el.innerHTML = `<div class="say">“${s.say}”</div><div class="nm">${s.name}</div><div class="dots">${n ? 'Taught ✓' : (c === 3 ? 'Teach to use' : 'Built in')}</div>`;
+    el.innerHTML = `<canvas class="art" aria-hidden="true"></canvas><div class="say">“${s.say}”</div><div class="nm">${s.name}</div><div class="dots">${n ? 'Taught ✓' : (c === 3 ? 'Teach to use' : 'Built in')}</div>`;
     el.addEventListener('pointerdown', (e) => { if (e.target.closest('.teach')) return; e.preventDefault(); trigger(c, 0.85); });
     const tb = document.createElement('button'); tb.type = 'button'; tb.className = 'teach' + (teaching === c ? ' listening' : '');
     tb.textContent = teaching === c ? `Say it… ${teachCount}/3` : 'Teach';
@@ -218,6 +298,7 @@ function renderPads() {
       templates = templates.filter(t => t.c !== c); teaching = c; teachCount = 0; renderPads();
     };
     el.appendChild(tb);
+    el._art = el.querySelector('canvas.art');
     wrap.appendChild(el); padEls.push(el);
   });
 }
@@ -233,7 +314,7 @@ core = SonicCore.create({
   id: 'beatbox', accent: '#e879f9', voices: SonicDrums.KITS, bpm: 90, bars: 2, reverb: 0.1, echo: 0.03,
   hello: 'Start the mic, beatbox a groove, then tap Record.',
   play: (voice, ev, t) => drum(voice, ev.a & 3, t, ev.b / 31),
-  onPlayed: (voice, ev, color) => flashPad(ev.a & 3, color),
+  onPlayed: (voice, ev, color) => { flashPad(ev.a & 3, color); popWord(ev.a & 3, ev.b / 31); },
   evRow: (ev) => (ev.a & 3) / 3,
   shareText: (n) => n ? 'I beatboxed this. Add a layer!' : 'Beatbox with me!',
   mount: { looper: document.getElementById('looperMount'), settings: document.getElementById('settingsMount') }

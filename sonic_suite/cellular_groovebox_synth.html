@@ -546,6 +546,19 @@
 
       let preservedNativeEngines = {};
 
+      function safeSetControl(el, v) {
+        // Imported tapes/links come from other people: never trust the value.
+        if (!el || v === undefined || v === null || typeof v === 'object' || el.type === 'file') return;
+        if (el.type === 'checkbox') { el.checked = v === true || v === 'true' || v === 1 || v === 'on'; return; }
+        if (el.tagName === 'SELECT') {
+          const opts = Array.from(el.options); if (!opts.length) return;
+          let hit = opts.find(o => o.value === String(v));
+          if (!hit && Number.isFinite(+v)) { let bd = Infinity; opts.forEach(o => { const d = Math.abs(+o.value - +v); if (d < bd) { bd = d; hit = o; } }); }
+          if (hit) el.value = hit.value; return;
+        }
+        if (el.type === 'range' || el.type === 'number') { const n = +v; if (Number.isFinite(n)) el.value = String(n); return; }
+        el.value = String(v).slice(0, 200);
+      }
       function findControlById(idName) {
         const list = document.querySelectorAll('select, input');
         for (let i = 0; i < list.length; i++) {
@@ -672,7 +685,7 @@
         if (data.musicalContext) {
           const rootEl = findControlById('rootSelect');
           if (rootEl && data.musicalContext.rootHz) {
-            rootEl.value = String(data.musicalContext.rootHz);
+            safeSetControl(rootEl, data.musicalContext.rootHz);
             rootEl.dispatchEvent(new Event('change', { bubbles: true }));
           }
           const modeEl = findControlById('modeSelect') || findControlById('scaleSelect');
@@ -690,7 +703,7 @@
           Object.keys(ctrls).forEach(k => {
             const el = findControlById(k);
             if (el) {
-              el.value = ctrls[k];
+              safeSetControl(el, ctrls[k]);
               el.dispatchEvent(new Event('input', { bubbles: true }));
               el.dispatchEvent(new Event('change', { bubbles: true }));
             }

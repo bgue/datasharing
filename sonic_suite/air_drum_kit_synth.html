@@ -24,7 +24,7 @@
   .stage { position: relative; width: 100%; max-width: 560px; margin: 0 auto; aspect-ratio: 3 / 4; border-radius: 16px; overflow: hidden; background: radial-gradient(ellipse at 50% 30%, #23263a, #0b0c12); touch-action: none; user-select: none; -webkit-user-select: none; }
   .stage video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); opacity: .75; }
   .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .stage .msg { position: absolute; left: 0; right: 0; bottom: 10px; text-align: center; font-size: 12px; color: rgba(241,245,249,.8); pointer-events: none; text-shadow: 0 1px 3px #000; }
+  .stage .msg { position: absolute; left: 50%; transform: translateX(-50%); top: 8px; max-width: 92%; text-align: center; font-size: 12px; color: rgba(241,245,249,.9); pointer-events: none; background: rgba(2,6,23,.6); padding: 5px 12px; border-radius: 999px; transition: opacity .6s; }
   .lat { font: 12px ui-monospace, Menlo, monospace; color: var(--dim); line-height: 1.5; }
   .lat b { color: var(--text); }
   .verdict { font-weight: 700; }
@@ -70,6 +70,7 @@
 <script src="vendor/mediapipe/hands/hands.js"></script>
 <script src="sonic-core.js"></script>
 <script src="sonic-drums.js"></script>
+<script src="sonic-kitart.js"></script>
 <script>
 /* ============================================================
    Air Drum Kit — Sonic Suite #26
@@ -78,22 +79,41 @@
    stops inside a drum's area; stroke speed sets the volume.
    All video stays on the phone; only hits go into loops.
    ============================================================ */
+// Kit layout, as the player sees themselves in the mirrored camera (right-handed: hi-hat left).
+// x and sizes are fractions of the stage width; y is a fraction of its height.
 const PIECES = [
-  { id: 'kick',  name: 'Kick',     color: '#f97316', z: { x: .22, y: .82, w: .56, h: .15 } },
-  { id: 'snare', name: 'Snare',    color: '#facc15', z: { x: .18, y: .56, w: .31, h: .22 } },
-  { id: 'hat',   name: 'Hi-hat',   color: '#22d3ee', z: { x: .03, y: .30, w: .27, h: .24 } },
-  { id: 'tom1',  name: 'Tom 1',    color: '#a78bfa', z: { x: .32, y: .28, w: .17, h: .2 } },
-  { id: 'tom2',  name: 'Tom 2',    color: '#c084fc', z: { x: .51, y: .28, w: .17, h: .2 } },
-  { id: 'floor', name: 'Floor tom',color: '#818cf8', z: { x: .56, y: .56, w: .31, h: .22 } },
-  { id: 'crash', name: 'Crash',    color: '#34d399', z: { x: .03, y: .04, w: .32, h: .22 } },
-  { id: 'ride',  name: 'Ride',     color: '#2dd4bf', z: { x: .65, y: .04, w: .32, h: .22 } }
+  { id: 'kick',  name: 'Kick',      key: 'B', color: '#f97316', kind: 'kick',   x: .50, y: .785, r: .2 },
+  { id: 'snare', name: 'Snare',     key: 'S', color: '#facc15', kind: 'drum',   x: .22, y: .655, rx: .12, depth: .075, snare: true },
+  { id: 'hat',   name: 'Hi-hat',    key: 'H', color: '#22d3ee', kind: 'hat',    x: .12, y: .43,  rx: .115 },
+  { id: 'tom1',  name: 'Tom 1',     key: 'T', color: '#a78bfa', kind: 'drum',   x: .385, y: .455, rx: .092, depth: .09 },
+  { id: 'tom2',  name: 'Tom 2',     key: 'Y', color: '#c084fc', kind: 'drum',   x: .615, y: .455, rx: .092, depth: .09 },
+  { id: 'floor', name: 'Floor tom', key: 'F', color: '#818cf8', kind: 'drum',   x: .80, y: .645, rx: .135, depth: .17 },
+  { id: 'crash', name: 'Crash',     key: 'C', color: '#34d399', kind: 'cymbal', x: .235, y: .19, rx: .17, tilt: -.2 },
+  { id: 'ride',  name: 'Ride',      key: 'R', color: '#2dd4bf', kind: 'cymbal', x: .765, y: .215, rx: .19, tilt: .16 }
 ];
+const HIT_ORDER = [2, 1, 3, 4, 5, 6, 7, 0];   // smaller pieces win where areas touch
 const KITS = SonicDrums.KITS;
+const FINISH = ['ember', 'maple', 'violet'];   // shell lacquer per kit (808, acoustic, trap)
 let lefty = false, measuring = false;
+const KA = SonicKitArt, fx = KA.effects();
 
-function zoneOf(i) { const z = PIECES[i].z; return lefty ? { x: 1 - z.x - z.w, y: z.y, w: z.w, h: z.h } : z; }
+const pxOf = (p) => (lefty ? 1 - p.x : p.x);
+// Is (x, y) (fractions of the stage) on piece i? aspect = stage height / width.
+function onPiece(i, x, y, aspect) {
+  const p = PIECES[i], dx = x - pxOf(p), dy = (y - p.y) * aspect;
+  if (p.kind === 'kick') return dx * dx + dy * dy <= p.r * p.r;
+  if (p.kind === 'drum') {
+    const ry = p.rx * 0.42;
+    if ((dx / (p.rx * 1.15)) ** 2 + (dy / (ry * 1.5)) ** 2 <= 1) return true;
+    return Math.abs(dx) <= p.rx && dy >= 0 && dy <= p.depth + ry;
+  }
+  const rx = p.rx * 1.08, ry = Math.max(p.rx * 0.5, 0.07);
+  return (dx / rx) ** 2 + (dy / ry) ** 2 <= 1;
+}
+function stageAspect() { return (overlay.clientHeight || 4) / (overlay.clientWidth || 3); }
 function pieceAt(x, y) {
-  for (let i = 0; i < PIECES.length; i++) { const z = zoneOf(i); if (x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h) return i; }
+  const aspect = stageAspect();
+  for (const i of HIT_ORDER) if (onPiece(i, x, y, aspect)) return i;
   return -1;
 }
 
@@ -101,49 +121,118 @@ function pieceAt(x, y) {
 let core;
 function drum(kit, piece, time, vel) {
   if (!core.ctx()) return;
-  const z = zoneOf(piece);
-  SonicDrums.play(core, kit, PIECES[piece].id, time, vel, ((z.x + z.w / 2) - 0.5) * 1.1);
+  SonicDrums.play(core, kit, PIECES[piece].id, time, vel, (pxOf(PIECES[piece]) - 0.5) * 1.1);
 }
 
 // ---------- Stage drawing ----------
 const stage = document.getElementById('stage'), overlay = document.getElementById('overlay'), octx = overlay.getContext('2d');
 const flashes = [];   // { piece, t0, vel, color }
 const tips = [[], []]; // fingertip trails per hand
-function flash(piece, vel, color) { flashes.push({ piece, t0: performance.now(), vel, color: color || PIECES[piece].color }); if (flashes.length > 30) flashes.shift(); }
+let lastActivity = performance.now(), lastSize = '';
+function flash(piece, vel, color) {
+  const now = performance.now();
+  flashes.push({ piece, t0: now, vel, color: color || PIECES[piece].color });
+  if (flashes.length > 30) flashes.shift();
+  lastActivity = now;
+  // ripples on drum heads, sparks off cymbals
+  const w = overlay.clientWidth, h = overlay.clientHeight, p = PIECES[piece], x = pxOf(p) * w, y = p.y * h;
+  if (p.kind === 'kick') fx.ripple(x, y - p.r * w * 0.05, p.r * w * 0.88, p.r * w * 0.88, p.color, vel);
+  else if (p.kind === 'drum') fx.ripple(x, y, p.rx * w, p.rx * w * 0.42, p.color, vel);
+  else fx.sparks(x, y, p.color, vel);
+  if (p.kind !== 'drum' && p.kind !== 'kick') fx.ripple(x, y, p.rx * w * 0.9, p.rx * w * 0.26, '#fde68a', vel * 0.7);
+}
+function litOf(i, now) {
+  let lit = 0;
+  flashes.forEach(f => { if (f.piece === i) lit = Math.max(lit, (1 - (now - f.t0) / 280) * (0.4 + 0.6 * f.vel)); });
+  return Math.max(0, lit);
+}
+function wobbleOf(i, now) {   // cymbals keep ringing a while
+  let wb = 0;
+  flashes.forEach(f => { if (f.piece === i) wb = Math.max(wb, Math.max(0, 1 - (now - f.t0) / 1400) * (0.5 + 0.5 * f.vel)); });
+  return wb;
+}
 function drawStage() {
+  requestAnimationFrame(drawStage);
   const dpr = window.devicePixelRatio || 1, w = overlay.clientWidth, h = overlay.clientHeight;
+  const now = performance.now(), size = w + 'x' + h + dpr + lefty + camOn + core.voice;
+  if (size !== lastSize) { lastSize = size; lastActivity = now; }
+  const tipsLive = tips.some(t => t.length && now - t[t.length - 1].t < 400);
+  if (now - lastActivity > 1600 && !tipsLive) return;   // nothing moving: keep the battery
+  if (tipsLive) lastActivity = now;
   if (overlay.width !== Math.round(w * dpr) || overlay.height !== Math.round(h * dpr)) { overlay.width = Math.round(w * dpr); overlay.height = Math.round(h * dpr); }
   const c = octx; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
-  const now = performance.now();
+  const finish = FINISH[core.voice] || 'ember';
+
+  c.save();
+  if (camOn) c.globalAlpha = 0.62;   // let the player see themselves through the kit
+  else {
+    // spotlight and rug
+    const spot = c.createRadialGradient(w * .5, -h * .1, 0, w * .5, -h * .1, h * 1.05);
+    spot.addColorStop(0, 'rgba(253,230,138,0.16)'); spot.addColorStop(0.6, 'rgba(253,230,138,0.03)'); spot.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = spot; c.fillRect(0, 0, w, h);
+    const rug = c.createRadialGradient(w * .5, h * .9, w * .05, w * .5, h * .9, w * .62);
+    rug.addColorStop(0, '#3b1d2a'); rug.addColorStop(0.75, '#25131c'); rug.addColorStop(1, 'rgba(20,10,16,0)');
+    c.save(); c.translate(w * .5, h * .9); c.scale(1, 0.22); c.beginPath(); c.arc(0, 0, w * .62, 0, Math.PI * 2); c.restore();
+    c.fillStyle = rug; c.fill();
+  }
+  const P = (i) => { const p = PIECES[i]; return { p, x: pxOf(p) * w, y: p.y * h }; };
+  const floorY = h * 0.975;
+  // stands behind everything
+  [6, 7].forEach(i => { const { p, x, y } = P(i); KA.stand(c, x, y + p.rx * w * 0.1, floorY, 3, x + (x < w / 2 ? -1 : 1) * w * 0.15); });
+  { const { x, y } = P(2); KA.stand(c, x, y + 6, floorY, 3); }
+  { const { x, y } = P(1); KA.stand(c, x, y + PIECES[1].depth * w, floorY - 2, 2.5); }
+  // cymbals
+  [6, 7].forEach(i => { const { p, x, y } = P(i); KA.cymbal(c, { x, y, rx: p.rx * w, tilt: lefty ? -p.tilt : p.tilt, lit: litOf(i, now), wobble: wobbleOf(i, now), accent: p.color, now }); });
+  // tom mounts on the kick
+  { const k = P(0); [3, 4].forEach(i => { const { p, x, y } = P(i); c.strokeStyle = '#cbd5e1'; c.lineWidth = 3; c.beginPath(); c.moveTo(x, y + p.depth * w); c.lineTo(k.x + (x - k.x) * 0.3, k.y - PIECES[0].r * w * 0.85); c.stroke(); }); }
+  // kick, then toms, floor tom (with legs), snare, hi-hat
+  { const { p, x, y } = P(0); KA.kick(c, { x, y, r: p.r * w, finish, lit: litOf(0, now), accent: p.color }); }
+  [3, 4].forEach(i => { const { p, x, y } = P(i); KA.drum(c, { x, y, rx: p.rx * w, depth: p.depth * w, finish, lit: litOf(i, now), accent: p.color }); });
+  { const { p, x, y } = P(5);
+    c.strokeStyle = '#cbd5e1'; c.lineWidth = 2.5;
+    [-0.8, 0.8].forEach(s => { c.beginPath(); c.moveTo(x + s * p.rx * w * 0.95, y + p.depth * w * 0.5); c.lineTo(x + s * p.rx * w * 1.12, floorY); c.stroke(); });
+    KA.drum(c, { x, y, rx: p.rx * w, depth: p.depth * w, finish, lit: litOf(5, now), accent: p.color }); }
+  { const { p, x, y } = P(1); KA.drum(c, { x, y, rx: p.rx * w, depth: p.depth * w, finish: 'graphite', lit: litOf(1, now), accent: p.color, dot: true, snare: true }); }
+  { const { p, x, y } = P(2); KA.hat(c, { x, y, rx: p.rx * w, lit: litOf(2, now), accent: p.color, now }); }
+  c.restore();
+
+  fx.draw(c, now);
+
+  // labels: name and keyboard key
+  c.font = `700 ${Math.max(10, Math.round(w * 0.026))}px system-ui, -apple-system, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
   PIECES.forEach((p, i) => {
-    const z = zoneOf(i), x = z.x * w, y = z.y * h, zw = z.w * w, zh = z.h * h;
-    let lit = 0;
-    flashes.forEach(f => { if (f.piece === i) lit = Math.max(lit, (1 - (now - f.t0) / 260) * (0.4 + 0.6 * f.vel)); });
-    lit = Math.max(0, lit);
-    c.save();
-    c.fillStyle = p.color; c.globalAlpha = 0.14 + lit * 0.6;
-    c.beginPath(); c.ellipse(x + zw / 2, y + zh / 2, zw / 2, zh / 2, 0, 0, Math.PI * 2); c.fill();
-    c.globalAlpha = 0.55 + lit * 0.45; c.strokeStyle = p.color; c.lineWidth = 2 + lit * 4; c.stroke();
-    c.globalAlpha = 0.9; c.fillStyle = '#fff'; c.font = `700 ${Math.max(11, Math.round(w * 0.032))}px system-ui`; c.textAlign = 'center';
-    c.fillText(p.name, x + zw / 2, y + zh / 2 + 5);
-    c.restore();
+    const x = pxOf(p) * w;
+    const y = p.kind === 'kick' ? p.y * h + p.r * w * 0.62 : p.kind === 'drum' ? p.y * h + (p.depth + p.rx * 0.42) * w + 12 : p.y * h - p.rx * w * 0.34 - 4;
+    const text = p.name + '  ' + p.key, tw = c.measureText(text).width + 14, lit = litOf(i, now);
+    c.fillStyle = lit ? KA.hexA(p.color, 0.35 + lit * 0.5) : 'rgba(2,6,23,0.55)';
+    KA.roundRect(c, x - tw / 2, y - 9, tw, 18, 9); c.fill();
+    c.fillStyle = '#f8fafc'; c.fillText(text, x, y + 0.5);
   });
-  for (let i = flashes.length - 1; i >= 0; i--) if (now - flashes[i].t0 > 300) flashes.splice(i, 1);
+
+  // fingertips: glowing stick tips with trails
   tips.forEach((trail, hnd) => {
-    trail.forEach((pt, k) => {
-      const age = (now - pt.t) / 250; if (age > 1) return;
-      c.globalAlpha = (1 - age) * (k === trail.length - 1 ? 1 : 0.5);
-      c.fillStyle = hnd ? '#fde68a' : '#93c5fd';
-      c.beginPath(); c.arc(pt.x * w, pt.y * h, k === trail.length - 1 ? 9 : 5, 0, Math.PI * 2); c.fill();
-    });
+    const col = hnd ? '#fde68a' : '#93c5fd';
+    for (let k = 1; k < trail.length; k++) {
+      const a = trail[k - 1], b = trail[k], age = (now - b.t) / 260; if (age > 1) continue;
+      c.strokeStyle = KA.hexA(col, (1 - age) * 0.7); c.lineWidth = 2 + k * 1.6; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(a.x * w, a.y * h); c.lineTo(b.x * w, b.y * h); c.stroke();
+    }
+    const tip = trail[trail.length - 1];
+    if (tip && now - tip.t < 300) {
+      const g = c.createRadialGradient(tip.x * w, tip.y * h, 0, tip.x * w, tip.y * h, 16);
+      g.addColorStop(0, '#fff'); g.addColorStop(0.35, col); g.addColorStop(1, KA.hexA(col, 0));
+      c.fillStyle = g; c.beginPath(); c.arc(tip.x * w, tip.y * h, 16, 0, Math.PI * 2); c.fill();
+    }
   });
-  c.globalAlpha = 1;
-  requestAnimationFrame(drawStage);
+  for (let i = flashes.length - 1; i >= 0; i--) if (now - flashes[i].t0 > 1500) flashes.splice(i, 1);
 }
 
 // ---------- Playing ----------
+const stageMsg = document.getElementById('stageMsg');
+new MutationObserver(() => { stageMsg.style.opacity = 1; }).observe(stageMsg, { childList: true, characterData: true, subtree: true });
 function play(piece, vel, source, ago) {
   const ctx = core.initAudio();
+  if (!measuring && stageMsg.style.opacity !== '0') setTimeout(() => { if (!measuring) stageMsg.style.opacity = 0; }, 1500);   // the hint steps aside once you play
   if (!measuring) drum(core.voice, piece, ctx.currentTime, vel);
   flash(piece, vel);
   core.hit({ a: piece, b: Math.round(1 + vel * 30) }, ago || 0);

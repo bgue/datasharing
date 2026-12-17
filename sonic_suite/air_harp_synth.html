@@ -442,9 +442,9 @@
           try {
             const p = JSON.parse(ev.target.result);
             if (p.musicalContext) {
-              state.rootHz = p.musicalContext.rootHz || state.rootHz;
+              { const hz = Number(p.musicalContext.rootHz); if (hz >= 20 && hz <= 2000) state.rootHz = hz; }
               if (SCALES[p.musicalContext.mode]) state.scale = p.musicalContext.mode;
-              state.bpm = p.musicalContext.bpm || state.bpm;
+              { const bpm = Number(p.musicalContext.bpm); if (bpm >= 40 && bpm <= 240) state.bpm = bpm; }
               document.getElementById('scaleSelect').value = state.scale;
               rebuildBeams();
             }

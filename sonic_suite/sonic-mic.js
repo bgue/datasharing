@@ -21,8 +21,9 @@
       var src = ctx.createMediaStreamSource(stream);
       var node = ctx.createScriptProcessor(opts.block || 512, 1, 1);
       var sink = ctx.createGain(); sink.gain.value = 0;
-      var mic = { stream: stream, sampleRate: ctx.sampleRate, onBlock: null, level: 0 };
+      var mic = { stream: stream, sampleRate: ctx.sampleRate, onBlock: null, level: 0 }, closed = false;
       node.onaudioprocess = function (ev) {
+        if (closed) return;   // a block can already be queued when close() runs
         var d = ev.inputBuffer.getChannelData(0);
         var copy = new Float32Array(d.length); copy.set(d);
         var pk = 0; for (var i = 0; i < copy.length; i++) { var a = copy[i] < 0 ? -copy[i] : copy[i]; if (a > pk) pk = a; }
@@ -33,7 +34,7 @@
       };
       src.connect(node); node.connect(sink); sink.connect(ctx.destination);
       mic.close = function () {
-        node.onaudioprocess = null;
+        closed = true; mic.onBlock = null; node.onaudioprocess = null;
         try { src.disconnect(); node.disconnect(); sink.disconnect(); } catch (e) {}
         stream.getTracks().forEach(function (t) { t.stop(); });
       };

@@ -163,29 +163,61 @@
         state.angle += dt * baseRate * 3.1;
       }
 
-      const w = canvas.width, h = canvas.height, cx = w / 2, cy = h / 2, r = w * 0.46;
+      const S = 320, dpr = Math.min(3, window.devicePixelRatio || 1);
+      if (canvas.width !== Math.round(S * dpr)) { canvas.width = Math.round(S * dpr); canvas.height = Math.round(S * dpr); }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const w = S, h = S, cx = w / 2, cy = h / 2, R = w * 0.49, r = w * 0.43;
       ctx.clearRect(0, 0, w, h);
 
-      // Vinyl disc
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(state.angle);
+      // Platter: brushed aluminium with strobe dots that crawl when the speed is off-pitch
+      const pg = ctx.createRadialGradient(cx - 40, cy - 50, 10, cx, cy, R);
+      pg.addColorStop(0, '#e2e8f0'); pg.addColorStop(0.55, '#94a3b8'); pg.addColorStop(1, '#334155');
+      ctx.fillStyle = pg; ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fill();
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate(state.angle * (1 - 0.97));
+      for (let i = 0; i < 72; i++) {
+        const a = i / 72 * Math.PI * 2;
+        ctx.fillStyle = i % 2 ? 'rgba(15,23,42,.55)' : 'rgba(255,255,255,.55)';
+        ctx.beginPath(); ctx.arc(Math.cos(a) * (R - 5), Math.sin(a) * (R - 5), 1.6, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+      if (state.scratching) { ctx.strokeStyle = 'rgba(244,63,94,.85)'; ctx.lineWidth = 3; ctx.shadowColor = '#f43f5e'; ctx.shadowBlur = 16; ctx.beginPath(); ctx.arc(cx, cy, R - 1.5, 0, Math.PI * 2); ctx.stroke(); ctx.shadowBlur = 0; }
 
-      ctx.fillStyle = '#090b10';
-      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,0.08)'; ctx.lineWidth = 1.2;
-      for (let gr = 48; gr < r - 8; gr += 10) {
+      // Record
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate(state.angle);
+      ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 10;
+      ctx.fillStyle = '#07080c'; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
+      // grooves: fine rings with track gaps, slightly uneven so rotation reads
+      for (let gr = 50; gr < r - 4; gr += 2.2) {
+        const gap = [82, 104, 122].some(g => Math.abs(gr - g) < 2.5);
+        ctx.strokeStyle = gap ? 'rgba(0,0,0,.9)' : `rgba(255,255,255,${0.035 + 0.03 * Math.sin(gr * 1.7)})`;
+        ctx.lineWidth = gap ? 2 : 0.8;
         ctx.beginPath(); ctx.arc(0, 0, gr, 0, Math.PI * 2); ctx.stroke();
       }
-
-      // Center label + cue marker stripe
-      ctx.fillStyle = '#f43f5e';
-      ctx.beginPath(); ctx.arc(0, 0, 44, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(-3, -r + 12, 6, r - 58);
-      ctx.fillStyle = '#090b10';
-      ctx.beginPath(); ctx.arc(0, 0, 7, 0, Math.PI * 2); ctx.fill();
+      // cue sticker on the vinyl edge
+      ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.moveTo(-5, -r + 4); ctx.lineTo(5, -r + 4); ctx.lineTo(3, -r + 34); ctx.lineTo(-3, -r + 34); ctx.closePath(); ctx.fill();
+      // label
+      const lg = ctx.createRadialGradient(-10, -12, 4, 0, 0, 46);
+      lg.addColorStop(0, '#fb7185'); lg.addColorStop(1, '#be123c');
+      ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(0, 0, 45, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(0, 0, 41, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.font = '900 11px system-ui, sans-serif'; ctx.fillText('CUT & SCRATCH', 0, -18);
+      ctx.font = '600 8px ui-monospace, monospace'; ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.fillText('33⅓ RPM · SIDE A', 0, 24);
+      ctx.fillStyle = '#fef08a'; ctx.fillRect(-2, -44, 4, 14);   // cue line on the label
       ctx.restore();
+
+      // fixed light reflection across the grooves (doesn't rotate: that's what sells the spin)
+      ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.arc(cx, cy, 46, 0, Math.PI * 2, true); ctx.clip();
+      [[-0.85, 0.16], [2.29, 0.1]].forEach(([a, alpha]) => {
+        for (let k = 1; k <= 5; k++) {   // stacked wedges = a soft-edged highlight
+          const sp = 0.05 * k; ctx.fillStyle = `rgba(255,255,255,${alpha / 4})`;
+          ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, r, a - sp, a + sp); ctx.closePath(); ctx.fill();
+        }
+      });
+      ctx.restore();
+      // spindle
+      const sg = ctx.createRadialGradient(cx - 2, cy - 2, 0.5, cx, cy, 6);
+      sg.addColorStop(0, '#f8fafc'); sg.addColorStop(1, '#475569');
+      ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(cx, cy, 5.5, 0, Math.PI * 2); ctx.fill();
 
       document.getElementById('speedReadout').textContent = `${state.rate.toFixed(2)}x`;
       requestAnimationFrame(drawPlatter);

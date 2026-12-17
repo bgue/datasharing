@@ -271,40 +271,125 @@ document.addEventListener('keydown', (e) => {
 
 // ---------- Drawing ----------
 const cv = document.getElementById('cv'), cx = cv.getContext('2d');
-const loopSparks = [];
+const loopSparks = [], trail = [], motes = [];
+for (let i = 0; i < 40; i++) motes.push({ x: Math.random(), y: Math.random(), z: 0.3 + Math.random() * 0.7, p: Math.random() * 6 });
+function hexA(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${Math.max(0, Math.min(1, a)).toFixed(3)})`; }
+function drawHilt(c, col, glow) {
+  // drawn pointing up from (0,0) = emitter, down to the pommel at y = 54
+  const steel = c.createLinearGradient(-9, 0, 9, 0);
+  steel.addColorStop(0, '#334155'); steel.addColorStop(0.3, '#e2e8f0'); steel.addColorStop(0.55, '#94a3b8'); steel.addColorStop(1, '#1e293b');
+  c.fillStyle = steel;
+  c.beginPath(); c.moveTo(-11, 0); c.lineTo(11, 0); c.lineTo(9, 12); c.lineTo(-9, 12); c.closePath(); c.fill();   // emitter shroud
+  c.fillStyle = '#0f172a'; c.fillRect(-11, -2, 22, 3);
+  c.fillStyle = steel; c.fillRect(-8, 12, 16, 40);   // body
+  c.fillStyle = '#111827';
+  for (let k = 0; k < 6; k++) c.fillRect(-8, 22 + k * 4.6, 16, 2.4);   // grip ridges
+  c.fillStyle = glow ? col : '#475569'; c.shadowColor = col; c.shadowBlur = glow ? 10 : 0;
+  c.fillRect(5, 14, 4, 5);   // activation button
+  c.shadowBlur = 0;
+  c.fillStyle = steel; c.beginPath(); c.moveTo(-8, 52); c.lineTo(8, 52); c.lineTo(5, 58); c.lineTo(-5, 58); c.closePath(); c.fill();   // pommel
+}
+function drawBlade(c, len, col, sp, flick) {
+  const wid = 9 + sp * 3 + flick;
+  c.lineCap = 'round';
+  [[wid * 4.2, 0.10], [wid * 2.4, 0.22], [wid * 1.4, 0.55]].forEach(([lw, a]) => { c.strokeStyle = hexA(col, a); c.lineWidth = lw; c.beginPath(); c.moveTo(0, -4); c.lineTo(0, -len); c.stroke(); });
+  c.strokeStyle = '#ffffff'; c.lineWidth = wid * 0.55; c.beginPath(); c.moveTo(0, -4); c.lineTo(0, -len); c.stroke();
+}
 function draw() {
+  requestAnimationFrame(draw);
   const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
-  if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
   cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, w, h);
   const now = performance.now(), col = BLADES[core.voice].color;
   extend = lit ? Math.min(1, extend + 0.08) : Math.max(0, extend - 0.1);
-  const hx = w / 2, hy = h - 20, len = (h - 50) * extend;
+  const hx = w / 2, hy = h - 74, len = (h - 110) * extend;
   const sp = Math.min(1, gyro / 700);
-  // swing trail
-  if (extend > 0) {
-    cx.save(); cx.lineCap = 'round';
-    const ex = hx + Math.cos(bladeAngle) * len, ey = hy + Math.sin(bladeAngle) * len;
-    cx.shadowColor = col; cx.shadowBlur = 30 + sp * 40;
-    cx.strokeStyle = col; cx.lineWidth = 16 + sp * 6; cx.globalAlpha = 0.55; cx.beginPath(); cx.moveTo(hx, hy); cx.lineTo(ex, ey); cx.stroke();
-    cx.globalAlpha = 1; cx.strokeStyle = '#ffffff'; cx.lineWidth = 6; cx.beginPath(); cx.moveTo(hx, hy); cx.lineTo(ex, ey); cx.stroke();
-    cx.restore();
-  }
-  // hilt
-  cx.fillStyle = '#94a3b8'; cx.fillRect(hx - 7, hy - 4, 14, 26); cx.fillStyle = '#334155'; cx.fillRect(hx - 9, hy - 6, 18, 6);
-  // sparks
-  sparks.concat(loopSparks).forEach(s => {
-    const age = (now - s.t) / 420; if (age > 1) return;
-    cx.globalAlpha = 1 - age; cx.fillStyle = s.a === 8 ? '#fde68a' : s.color;
-    if (s.a === 8) { for (let k = 0; k < 10; k++) { const an = k / 10 * Math.PI * 2 + s.t, r = 20 + age * 90; cx.fillRect(hx + Math.cos(an) * r, h * 0.35 + Math.sin(an) * r, 4, 4); } }
-    else if (s.a === 9) { for (let k = 0; k < 6; k++) { cx.beginPath(); cx.arc(hx + (k - 2.5) * 26, h * 0.5 + Math.sin(age * 20 + k) * 10, 4, 0, Math.PI * 2); cx.fill(); } }
-    else { cx.strokeStyle = s.color; cx.lineWidth = 3; cx.beginPath(); cx.arc(hx, hy, (h - 60) * (0.6 + age * 0.4), (s.angle || -Math.PI / 2) - 0.5, (s.angle || -Math.PI / 2) + 0.5); cx.stroke(); cx.font = '700 16px system-ui'; cx.fillText('♪', hx + Math.cos(s.angle || -1.57) * (h - 80) * 0.8 + 10, h * 0.25 - age * 30 + (7 - (s.a || 0)) * 8); }
+
+  // night sky, horizon glow and a floor grid
+  const sky = cx.createLinearGradient(0, 0, 0, h);
+  sky.addColorStop(0, '#05060d'); sky.addColorStop(0.62, '#0b1026'); sky.addColorStop(1, '#020308');
+  cx.fillStyle = sky; cx.fillRect(0, 0, w, h);
+  const hor = h * 0.66;
+  const halo = cx.createRadialGradient(w / 2, hor, 0, w / 2, hor, w * 0.7);
+  halo.addColorStop(0, hexA(col, 0.10 + extend * 0.18)); halo.addColorStop(1, hexA(col, 0));
+  cx.fillStyle = halo; cx.fillRect(0, 0, w, h);
+  cx.strokeStyle = hexA(col, 0.10 + extend * 0.12); cx.lineWidth = 1;
+  for (let i = -8; i <= 8; i++) { cx.beginPath(); cx.moveTo(w / 2 + i * w * 0.02, hor); cx.lineTo(w / 2 + i * w * 0.16, h); cx.stroke(); }
+  for (let k = 0; k < 7; k++) { const y = hor + (h - hor) * Math.pow(k / 7, 1.8); cx.beginPath(); cx.moveTo(0, y); cx.lineTo(w, y); cx.stroke(); }
+  motes.forEach(m => {
+    const tw = 0.4 + 0.6 * Math.sin(now / 900 + m.p);
+    cx.fillStyle = `rgba(226,232,240,${(0.15 + 0.35 * tw) * m.z})`;
+    const y = (m.y * hor + now * 0.004 * m.z) % hor;
+    cx.fillRect(m.x * w, y, 1.6 * m.z, 1.6 * m.z);
   });
-  cx.globalAlpha = 1;
-  for (let i = loopSparks.length - 1; i >= 0; i--) if (now - loopSparks[i].t > 500) loopSparks.splice(i, 1);
-  for (let i = sparks.length - 1; i >= 0; i--) if (now - sparks[i].t > 500) sparks.splice(i, 1);
+
+  // note ladder: which of the 8 notes a swing plays now
+  const nt = noteFromTilt();
+  for (let k = 0; k < 8; k++) {
+    const y = hor - 18 - k * ((hor - 40) / 8), on = k === nt;
+    cx.fillStyle = on ? col : 'rgba(148,163,184,0.25)';
+    cx.fillRect(12, y, on ? 22 : 12, 3);
+    if (on) { cx.font = '700 11px ui-monospace, Menlo, monospace'; cx.fillText(String(k + 1), 40, y + 5); }
+  }
+
+  // motion smear: the blade's last positions
+  if (extend > 0) {
+    trail.push({ a: bladeAngle, t: now }); while (trail.length > 14) trail.shift();
+    cx.save(); cx.translate(hx, hy);
+    for (let i = 1; i < trail.length; i++) {
+      const a0 = trail[i - 1].a + Math.PI / 2, a1 = trail[i].a + Math.PI / 2, age = (now - trail[i].t) / 260;
+      if (age > 1 || Math.abs(a1 - a0) < 0.01) continue;
+      cx.fillStyle = hexA(col, (1 - age) * 0.22);
+      cx.beginPath(); cx.moveTo(0, 0);
+      cx.lineTo(Math.sin(a0) * len, -Math.cos(a0) * len); cx.lineTo(Math.sin(a1) * len, -Math.cos(a1) * len); cx.closePath(); cx.fill();
+    }
+    cx.restore();
+  } else trail.length = 0;
+
+  // blade and hilt, rotated with the swing
+  cx.save(); cx.translate(hx, hy); cx.rotate(bladeAngle + Math.PI / 2);
+  if (extend > 0) drawBlade(cx, len, col, sp, Math.sin(now / 23) * 0.6 + Math.sin(now / 7) * 0.4);
+  drawHilt(cx, col, extend > 0);
+  cx.restore();
+  // light spill on the floor
+  if (extend > 0) {
+    const spill = cx.createRadialGradient(hx, h - 10, 0, hx, h - 10, w * 0.4);
+    spill.addColorStop(0, hexA(col, 0.25 * extend)); spill.addColorStop(1, hexA(col, 0));
+    cx.fillStyle = spill; cx.fillRect(0, hor, w, h - hor);
+  }
+
+  // hits: clash starburst, shaker beads, swing notes
+  const tipX = hx + Math.cos(bladeAngle) * len * 0.6, tipY = hy + Math.sin(bladeAngle) * len * 0.6;
+  sparks.concat(loopSparks).forEach(s => {
+    const age = (now - s.t) / 480; if (age > 1) return;
+    if (s.a === 8) {
+      const x = extend > 0 ? tipX : hx, y = extend > 0 ? tipY : h * 0.4;
+      if (age < 0.12) { cx.fillStyle = `rgba(255,251,235,${0.35 * (1 - age / 0.12)})`; cx.fillRect(0, 0, w, h); }
+      const g = cx.createRadialGradient(x, y, 0, x, y, 30 + age * 60);
+      g.addColorStop(0, `rgba(255,255,255,${1 - age})`); g.addColorStop(0.3, `rgba(253,230,138,${0.8 * (1 - age)})`); g.addColorStop(1, 'rgba(253,230,138,0)');
+      cx.fillStyle = g; cx.beginPath(); cx.arc(x, y, 30 + age * 60, 0, Math.PI * 2); cx.fill();
+      cx.strokeStyle = `rgba(254,243,199,${1 - age})`; cx.lineWidth = 2;
+      for (let k = 0; k < 14; k++) { const an = k / 14 * Math.PI * 2 + s.t, r0 = 10 + age * 40, r1 = r0 + 18 + (k % 3) * 10; cx.beginPath(); cx.moveTo(x + Math.cos(an) * r0, y + Math.sin(an) * r0); cx.lineTo(x + Math.cos(an) * r1, y + Math.sin(an) * r1); cx.stroke(); }
+    } else if (s.a === 9) {
+      for (let k = 0; k < 7; k++) {
+        const bx = hx + (k - 3) * 22, by = h * 0.42 + Math.sin(age * 22 + k) * 12 * (1 - age);
+        const g = cx.createRadialGradient(bx - 2, by - 2, 0, bx, by, 6);
+        g.addColorStop(0, '#fff'); g.addColorStop(1, hexA(s.color, 1 - age));
+        cx.fillStyle = g; cx.beginPath(); cx.arc(bx, by, 5, 0, Math.PI * 2); cx.fill();
+      }
+    } else {
+      const an = s.angle || -Math.PI / 2, r = (h - 120) * (0.55 + age * 0.5);
+      cx.strokeStyle = hexA(s.color, (1 - age) * 0.8); cx.lineWidth = 4 * (1 - age) + 1;
+      cx.beginPath(); cx.arc(hx, hy, r, an - 0.45, an + 0.45); cx.stroke();
+      cx.fillStyle = hexA(s.color, 1 - age); cx.font = `800 ${16 + (s.a || 0)}px system-ui`;
+      cx.fillText('♪', hx + Math.cos(an) * r + 8, hy + Math.sin(an) * r - age * 30);
+    }
+  });
+  for (let i = loopSparks.length - 1; i >= 0; i--) if (now - loopSparks[i].t > 520) loopSparks.splice(i, 1);
+  for (let i = sparks.length - 1; i >= 0; i--) if (now - sparks[i].t > 520) sparks.splice(i, 1);
   if (!motionOn || !gotMotion) gyro *= 0.9;
-  document.getElementById('meters').textContent = motionOn && gotMotion ? `swing ${Math.round(gyro)}°/s · note ${noteFromTilt() + 1}/8` : `note ${noteFromTilt() + 1}/8 (height of your drag)`;
-  requestAnimationFrame(draw);
+  const meter = motionOn && gotMotion ? `swing ${Math.round(gyro)}°/s · note ${nt + 1}/8` : `note ${nt + 1}/8 (height of your drag)`;
+  const mEl = document.getElementById('meters'); if (mEl.textContent !== meter) mEl.textContent = meter;
 }
 
 // ---------- Looper ----------

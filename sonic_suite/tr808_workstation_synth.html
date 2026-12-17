@@ -339,7 +339,8 @@
 
     function playSynthNote(track, deg, time) {
       if (!audioCtx || deg < 0) return;
-      const ratio = MODES[currentMode][deg % MODES[currentMode].length];
+      const scale = MODES[currentMode] || MODES.fifths;
+      const ratio = scale[deg % scale.length];
       const hz = rootHz * track.oct * ratio;
       const osc = audioCtx.createOscillator();
       osc.type = track.type;
@@ -639,6 +640,19 @@
       ];
       let preservedNativeEngines = {};
 
+      function safeSetControl(el, v) {
+        // Imported tapes/links come from other people: never trust the value.
+        if (!el || v === undefined || v === null || typeof v === 'object' || el.type === 'file') return;
+        if (el.type === 'checkbox') { el.checked = v === true || v === 'true' || v === 1 || v === 'on'; return; }
+        if (el.tagName === 'SELECT') {
+          const opts = Array.from(el.options); if (!opts.length) return;
+          let hit = opts.find(o => o.value === String(v));
+          if (!hit && Number.isFinite(+v)) { let bd = Infinity; opts.forEach(o => { const d = Math.abs(+o.value - +v); if (d < bd) { bd = d; hit = o; } }); }
+          if (hit) el.value = hit.value; return;
+        }
+        if (el.type === 'range' || el.type === 'number') { const n = +v; if (Number.isFinite(n)) el.value = String(n); return; }
+        el.value = String(v).slice(0, 200);
+      }
       function findControlById(idName) {
         const list = document.querySelectorAll('select, input');
         for (let i = 0; i < list.length; i++) if (list[i].id === idName) return list[i];
@@ -708,9 +722,9 @@
         if (Array.isArray(data.morphTimeline) && data.morphTimeline.length) importedMorphTimeline = data.morphTimeline;
         if (data.musicalContext) {
           const r = findControlById('rootSelect');
-          if (r && data.musicalContext.rootHz) { r.value = String(data.musicalContext.rootHz); r.dispatchEvent(new Event('change', { bubbles: true })); }
+          if (r && data.musicalContext.rootHz) { safeSetControl(r, data.musicalContext.rootHz); r.dispatchEvent(new Event('change', { bubbles: true })); }
           const m = findControlById('modeSelect');
-          if (m && data.musicalContext.mode) { m.value = data.musicalContext.mode; m.dispatchEvent(new Event('change', { bubbles: true })); }
+          if (m && data.musicalContext.mode) { safeSetControl(m, data.musicalContext.mode); m.dispatchEvent(new Event('change', { bubbles: true })); }
         }
         if (data.universalMacros) applyMacros(data.universalMacros);
         if (!fromBus) showToast('Loaded Patch');

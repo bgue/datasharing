@@ -336,6 +336,19 @@
       let patchLineage = { patchId: Math.random().toString(36).slice(2, 8), parentPatchId: null, originSynth: SYNTH_ID, history: [SYNTH_ID] };
       let importedMorphTimeline = [{ step: 0, energy: 0.4, tension: 0.3, register: 1.0, balance: 0 }, { step: 1, energy: 0.7, tension: 0.5, register: 1.2, balance: 0.1 }];
       let preservedNativeEngines = {};
+      function safeSetControl(el, v) {
+        // Imported tapes/links come from other people: never trust the value.
+        if (!el || v === undefined || v === null || typeof v === 'object' || el.type === 'file') return;
+        if (el.type === 'checkbox') { el.checked = v === true || v === 'true' || v === 1 || v === 'on'; return; }
+        if (el.tagName === 'SELECT') {
+          const opts = Array.from(el.options); if (!opts.length) return;
+          let hit = opts.find(o => o.value === String(v));
+          if (!hit && Number.isFinite(+v)) { let bd = Infinity; opts.forEach(o => { const d = Math.abs(+o.value - +v); if (d < bd) { bd = d; hit = o; } }); }
+          if (hit) el.value = hit.value; return;
+        }
+        if (el.type === 'range' || el.type === 'number') { const n = +v; if (Number.isFinite(n)) el.value = String(n); return; }
+        el.value = String(v).slice(0, 200);
+      }
       function findControlById(idName) { const list = document.querySelectorAll('select, input'); for (let i = 0; i < list.length; i++) if (list[i].id === idName) return list[i]; return null; }
       function showToast(msg) { const el = document.getElementById('interopToast'); if (!el) return; el.textContent = msg; el.classList.remove('hidden'); setTimeout(() => el.classList.add('hidden'), 2400); }
       function getRangeSliders() { return Array.from(document.querySelectorAll('input[type="range"]')); }
@@ -367,7 +380,7 @@
           const badge = document.getElementById('interopLineageBadge'); if (badge) badge.textContent = SYNTH_LABEL + ' · Lineage: ' + h.join(' → ');
         }
         if (Array.isArray(data.morphTimeline) && data.morphTimeline.length) importedMorphTimeline = data.morphTimeline;
-        if (data.musicalContext) { const r = findControlById('rootSelect'); if (r && data.musicalContext.rootHz) { r.value = String(data.musicalContext.rootHz); r.dispatchEvent(new Event('change', { bubbles: true })); } }
+        if (data.musicalContext) { const r = findControlById('rootSelect'); if (r && data.musicalContext.rootHz) { safeSetControl(r, data.musicalContext.rootHz); r.dispatchEvent(new Event('change', { bubbles: true })); } }
         if (data.universalMacros) applyMacros(data.universalMacros);
         if (!fromBus) showToast('Loaded Patch');
       }
