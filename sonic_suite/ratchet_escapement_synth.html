@@ -494,7 +494,7 @@
 
       <div class="flex flex-wrap items-center gap-1.5">
         <button id="interopShareUrlBtn" class="px-2.5 py-1 rounded bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 font-medium transition">
-          🔗 Copy Share URL
+          🔗 Send link
         </button>
         <button id="interopDownloadBtn" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium transition">
           ⬇ Export .synth.json v2
@@ -807,28 +807,35 @@
         });
       }
 
-      const shareBtn = document.getElementById('interopShareUrlBtn');
-      if (shareBtn) {
-        shareBtn.addEventListener('click', () => {
-          const env = buildEnvelope();
+      // Send link: open the phone's share sheet (iMessage, email…); copy when there is none
+      function sendPatchLink(url) {
+        function legacyCopy() {
           try {
-            const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(env))));
-            window.location.hash = 'patch=' + b64;
-            const shareText = window.location.href;
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-              navigator.clipboard.writeText(shareText).catch(() => {});
-            } else {
-              const ta = document.createElement('textarea');
-              ta.value = shareText;
-              document.body.appendChild(ta);
-              ta.select();
-              document.execCommand('copy');
-              document.body.removeChild(ta);
-            }
-            showToast('Share URL Copied!');
-          } catch (_) {}
-        });
+            const ta = document.createElement('textarea');
+            ta.value = url; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+            document.body.appendChild(ta); ta.focus(); ta.select(); ta.setSelectionRange(0, url.length);
+            const ok = document.execCommand('copy'); ta.remove(); return ok;
+          } catch (_) { return false; }
+        }
+        function copy() {
+          const done = (ok) => showToast(ok ? 'Link copied: paste it in a message' : 'Press and hold the address bar to copy the link');
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(() => done(true), () => done(legacyCopy()));
+          else done(legacyCopy());
+        }
+        if (navigator.share) {
+          navigator.share({ title: document.title, url: url }).catch((e) => { if (!e || e.name !== 'AbortError') copy(); });
+          return;
+        }
+        copy();
       }
+      document.getElementById('interopShareUrlBtn').addEventListener('click', () => {
+        let url;
+        try {
+          url = location.href.split('#')[0] + '#patch=' + btoa(unescape(encodeURIComponent(JSON.stringify(buildEnvelope()))));
+          try { history.replaceState(null, '', url); } catch (_) {}
+        } catch (_) { showToast('Could not make a link'); return; }
+        sendPatchLink(url);
+      });
 
       window.addEventListener('dragover', (e) => { e.preventDefault(); });
       window.addEventListener('drop', (e) => {

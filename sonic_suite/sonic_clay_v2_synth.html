@@ -1536,6 +1536,46 @@
       }
     });
 
+    // The sculpture in a link: one byte per lattice point (252 values), rebuilt smoothly on the other phone
+    const R_MIN = 0.38, R_MAX = 2.35;
+    function encodeShapeForLink() {
+      const bytes = new Uint8Array(latticeMap.length);
+      for (let j = 0; j < latticeMap.length; j++) bytes[j] = Math.round((Math.max(R_MIN, Math.min(R_MAX, targetRadii[latticeMap[j]])) - R_MIN) / (R_MAX - R_MIN) * 255);
+      let bin = ''; bytes.forEach(b => { bin += String.fromCharCode(b); });
+      return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+    function decodeShapeFromLink(str) {
+      if (typeof str !== 'string' || str.length > 1000) return false;
+      let bin;
+      try { bin = atob(str.replace(/-/g, '+').replace(/_/g, '/')); } catch (_) { return false; }
+      if (bin.length !== latticeMap.length) return false;
+      const vals = new Float32Array(bin.length);
+      for (let j = 0; j < bin.length; j++) vals[j] = R_MIN + (bin.charCodeAt(j) / 255) * (R_MAX - R_MIN);
+      const reach = 1.6 / (LATTICE_DETAIL + 1);
+      for (let i = 0; i < vertexCount; i++) {
+        const dx = baseDirs[i * 3], dy = baseDirs[i * 3 + 1], dz = baseDirs[i * 3 + 2];
+        let sum = 0, wsum = 0;
+        for (let j = 0; j < latticeMap.length; j++) {
+          const m = latticeMap[j];
+          const d = Math.hypot(baseDirs[m * 3] - dx, baseDirs[m * 3 + 1] - dy, baseDirs[m * 3 + 2] - dz);
+          if (d < reach) { const w = (1 - d / reach) ** 2 + 1e-6; sum += vals[j] * w; wsum += w; }
+        }
+        if (wsum > 0) targetRadii[i] = sum / wsum;
+      }
+      return true;
+    }
+    window.clayLink = {
+      get: () => ({ shape: encodeShapeForLink(), feel }),
+      set: (c) => {
+        if (!c || typeof c !== 'object') return;
+        if (c.feel === 'melodic' || c.feel === 'drone') { feel = c.feel; applyFeel(); }
+        if (decodeShapeFromLink(c.shape) && typeof seqSlots !== 'undefined') {
+          seqSlots[activeSlot].radii.set(targetRadii);   // keep it: the clay slowly relaxes, the slot does not
+          renderSequencerUI();
+        }
+      }
+    };
+
     // Clay files from before the finer mesh stored one radius per corner of a detail-4 icosphere
     // (1,500 values). Blend those onto the current mesh by direction so old sculptures still load.
     function resampleRadii(arr) {
@@ -1696,7 +1736,7 @@
 
       <div class="flex flex-wrap items-center gap-1.5">
         <button id="interopShareUrlBtn" class="px-2.5 py-1 rounded bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 font-medium transition">
-          🔗 Copy Share URL
+          🔗 Send link
         </button>
         <button id="interopDownloadBtn" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium transition">
           ⬇ Export .synth.json v2
@@ -1833,7 +1873,8 @@
           musicalContext: ctx,
           universalMacros: macros,
           morphTimeline: importedMorphTimeline,
-          nativeEngines: nextEngines
+          nativeEngines: nextEngines,
+          clay: window.clayLink ? window.clayLink.get() : undefined
         };
       }
 
@@ -1859,6 +1900,7 @@
 
       function applyEnvelope(data, fromRealtimeBus) {
         if (!data || typeof data !== 'object') return;
+        if (data.clay && window.clayLink) { try { window.clayLink.set(data.clay); } catch (_) {} }
         if (data.nativeEngines && typeof data.nativeEngines === 'object') {
           preservedNativeEngines = Object.assign({}, preservedNativeEngines, data.nativeEngines);
         }
@@ -2009,28 +2051,35 @@
         });
       }
 
-      const shareBtn = document.getElementById('interopShareUrlBtn');
-      if (shareBtn) {
-        shareBtn.addEventListener('click', () => {
-          const env = buildEnvelope();
+      // Send link: open the phone's share sheet (iMessage, email…); copy when there is none
+      function sendPatchLink(url) {
+        function legacyCopy() {
           try {
-            const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(env))));
-            window.location.hash = 'patch=' + b64;
-            const shareText = window.location.href;
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-              navigator.clipboard.writeText(shareText).catch(() => {});
-            } else {
-              const ta = document.createElement('textarea');
-              ta.value = shareText;
-              document.body.appendChild(ta);
-              ta.select();
-              document.execCommand('copy');
-              document.body.removeChild(ta);
-            }
-            showToast('Share URL Copied!');
-          } catch (_) {}
-        });
+            const ta = document.createElement('textarea');
+            ta.value = url; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+            document.body.appendChild(ta); ta.focus(); ta.select(); ta.setSelectionRange(0, url.length);
+            const ok = document.execCommand('copy'); ta.remove(); return ok;
+          } catch (_) { return false; }
+        }
+        function copy() {
+          const done = (ok) => showToast(ok ? 'Link copied: paste it in a message' : 'Press and hold the address bar to copy the link');
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(() => done(true), () => done(legacyCopy()));
+          else done(legacyCopy());
+        }
+        if (navigator.share) {
+          navigator.share({ title: document.title, url: url }).catch((e) => { if (!e || e.name !== 'AbortError') copy(); });
+          return;
+        }
+        copy();
       }
+      document.getElementById('interopShareUrlBtn').addEventListener('click', () => {
+        let url;
+        try {
+          url = location.href.split('#')[0] + '#patch=' + btoa(unescape(encodeURIComponent(JSON.stringify(buildEnvelope()))));
+          try { history.replaceState(null, '', url); } catch (_) {}
+        } catch (_) { showToast('Could not make a link'); return; }
+        sendPatchLink(url);
+      });
 
       window.addEventListener('dragover', (e) => { e.preventDefault(); });
       window.addEventListener('drop', (e) => {
