@@ -63,7 +63,7 @@
     <section class="lg:col-span-8 flex flex-col gap-3">
       <div class="relative rounded-2xl border border-slate-800 bg-[#04050a] overflow-hidden shadow-2xl flex-1 min-h-[380px] sm:min-h-[450px]">
         <canvas id="prismCanvas" class="w-full h-full block cursor-crosshair"></canvas>
-        <div class="absolute top-3 left-3 pointer-events-none flex flex-col gap-1">
+        <div class="absolute top-3 left-3 pointer-events-none flex flex-col gap-1" style="display:none">
           <span class="text-[11px] mono bg-slate-950/85 border border-slate-800 px-2.5 py-1 rounded text-purple-300">
             Paint across the 16 rainbow harmonic bars · Click microtonal keyboard below for interval &amp; cents readout
           </span>
@@ -73,7 +73,7 @@
         </div>
 
         <!-- 4-Macro Telemetry HUD -->
-        <div class="absolute bottom-3 inset-x-3 grid grid-cols-2 sm:grid-cols-4 gap-2 pointer-events-none">
+        <div style="display:none" class="absolute bottom-3 inset-x-3 grid grid-cols-2 sm:grid-cols-4 gap-2 pointer-events-none">
           <div class="bg-slate-950/85 border border-slate-800 rounded-lg px-2.5 py-1.5">
             <div class="flex justify-between text-[10px] uppercase text-slate-400"><span>Energy (Tilt)</span><span id="mEnergy" class="mono text-purple-400">0.65</span></div>
             <div class="w-full h-1 bg-slate-800 rounded mt-1"><div id="bEnergy" class="h-full bg-purple-400 w-2/3"></div></div>
@@ -239,7 +239,7 @@
         btn.className = `py-2 rounded-lg text-xs mono font-semibold border transition ${
           d === stepIndex ? 'bg-purple-500 border-purple-300 text-white' : 'bg-slate-900 border-slate-800 text-slate-300 hover:bg-slate-800'
         }`;
-        btn.textContent = `#${d + 1}`;
+        btn.textContent = tuningSystem === 'harmonic' ? ['1/1', '9/8', '5/4', '4/3', '3/2', '5/3', '7/4', '2/1', '9/4', '5/2', '3/1', '4/1'][d] : `#${d + 1}`;
         btn.addEventListener('click', () => {
           initAudio();
           if (!isPlaying) document.getElementById('organBtn').click();
@@ -258,7 +258,7 @@
       masterGain.gain.setTargetAtTime(isPlaying ? masterVol : 0, audioCtx.currentTime, 0.05);
     });
     document.getElementById('rootSelect').addEventListener('change', (e) => { rootHz = Number(e.target.value); updateSpectrum(); });
-    document.getElementById('tuningSelect').addEventListener('change', (e) => { tuningSystem = e.target.value; updateSpectrum(); });
+    document.getElementById('tuningSelect').addEventListener('change', (e) => { tuningSystem = e.target.value; renderDegreePads(); updateSpectrum(); });
 
     document.getElementById('tiltSlider').addEventListener('input', (e) => {
       tilt = Number(e.target.value);
@@ -320,28 +320,123 @@
     function paintPartial(e) {
       const r = canvas.getBoundingClientRect();
       const idx = Math.min(15, Math.max(0, Math.floor(((e.clientX - r.left) / r.width) * 16)));
-      const val = Math.max(0.02, Math.min(1, 1 - (e.clientY - r.top) / r.height));
+      const val = Math.max(0.02, Math.min(1, (r.height - 48 - (e.clientY - r.top)) / (r.height - 90)));
       partials[idx] = val;
       updateSpectrum();
     }
 
-    canvas.addEventListener('pointerdown', (e) => { initAudio(); painting = true; canvas.setPointerCapture(e.pointerId); paintPartial(e); });
+    canvas.addEventListener('pointerdown', (e) => {
+      initAudio();
+      if (!isPlaying) document.getElementById('organBtn').click();
+      painting = true;
+      try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+      paintPartial(e);
+    });
     canvas.addEventListener('pointermove', (e) => { if (painting) paintPartial(e); });
     canvas.addEventListener('pointerup', () => { painting = false; });
+    canvas.addEventListener('pointercancel', () => { painting = false; });
 
-    function draw() {
+    const shown = partials.slice();
+    const motes = [];
+    function draw(now) {
+      now = now || 0;
       const r = canvas.getBoundingClientRect();
       const w = r.width, h = r.height;
       ctx.clearRect(0, 0, w, h);
+      // nave backdrop and rose window
+      const bg = ctx.createLinearGradient(0, 0, 0, h);
+      bg.addColorStop(0, '#0d0a1f'); bg.addColorStop(1, '#05040c');
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+      const rcx = w / 2, rcy = h * 0.2, rr0 = Math.min(w, h) * 0.17;
+      ctx.save();
+      ctx.globalAlpha = isPlaying ? 0.55 : 0.3;
+      for (let k = 0; k < 16; k++) {
+        const a0 = (k / 16) * Math.PI * 2 + now * 0.00005, a1 = a0 + Math.PI * 2 / 16;
+        ctx.fillStyle = `hsla(${(k / 16) * 300}, 80%, ${35 + partials[k] * 25}%, 0.8)`;
+        ctx.beginPath(); ctx.moveTo(rcx, rcy); ctx.arc(rcx, rcy, rr0, a0, a1 - 0.03); ctx.closePath(); ctx.fill();
+      }
+      ctx.strokeStyle = '#05040c'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(rcx, rcy, rr0 * 0.45, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(rcx, rcy, rr0, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+      // light rays from the window
+      if (isPlaying) {
+        const ray = ctx.createLinearGradient(0, rcy, 0, h);
+        ray.addColorStop(0, 'rgba(200,170,255,0.10)'); ray.addColorStop(1, 'rgba(200,170,255,0)');
+        ctx.fillStyle = ray;
+        ctx.beginPath(); ctx.moveTo(rcx - rr0 * 0.6, rcy); ctx.lineTo(rcx + rr0 * 0.6, rcy); ctx.lineTo(rcx + w * 0.45, h); ctx.lineTo(rcx - w * 0.45, h); ctx.closePath(); ctx.fill();
+      }
+
+      // organ case floor
+      const floorY = h - 26;
+      ctx.fillStyle = '#2a1a10'; ctx.fillRect(0, floorY, w, 26);
+      ctx.fillStyle = '#4a2e18'; ctx.fillRect(0, floorY, w, 4);
+
       const bw = w / 16;
       for (let i = 0; i < 16; i++) {
+        shown[i] += (partials[i] - shown[i]) * 0.25;
+        const v = shown[i];
         const hue = (i / 16) * 300;
-        const barH = partials[i] * (h - 60);
-        ctx.fillStyle = `hsla(${hue}, 85%, 60%, 0.78)`;
-        ctx.fillRect(i * bw + 4, h - 46 - barH, bw - 8, barH);
-        ctx.fillStyle = 'rgba(226, 232, 240, 0.7)';
-        ctx.font = '600 10px JetBrains Mono, monospace';
-        ctx.fillText(`H${i + 1}`, i * bw + 8, h - 52 - barH);
+        const level = isPlaying ? partials[i] * Math.pow(tilt, i * 0.22) : 0;
+        const pw = Math.max(8, bw * 0.62), px = i * bw + (bw - pw) / 2;
+        const topY = floorY - 22 - v * (h - 90);
+        const footTop = floorY - 22;
+        // foot cone
+        ctx.fillStyle = `hsl(${hue}, 30%, 32%)`;
+        ctx.beginPath(); ctx.moveTo(px, footTop); ctx.lineTo(px + pw, footTop); ctx.lineTo(px + pw * 0.62, floorY); ctx.lineTo(px + pw * 0.38, floorY); ctx.closePath(); ctx.fill();
+        // glow behind sounding pipe
+        if (level > 0.02) {
+          ctx.save();
+          ctx.shadowColor = `hsla(${hue}, 95%, 65%, ${Math.min(1, level * 1.6)})`;
+          ctx.shadowBlur = 8 + level * 30;
+          ctx.fillStyle = `hsla(${hue}, 85%, 55%, 1)`;
+          ctx.fillRect(px, topY, pw, footTop - topY);
+          ctx.restore();
+        }
+        // cylinder body
+        const body = ctx.createLinearGradient(px, 0, px + pw, 0);
+        const L = 38 + level * 30;
+        body.addColorStop(0, `hsl(${hue}, 70%, ${L - 18}%)`);
+        body.addColorStop(0.3, `hsl(${hue}, 85%, ${L + 22}%)`);
+        body.addColorStop(0.55, `hsl(${hue}, 80%, ${L}%)`);
+        body.addColorStop(1, `hsl(${hue}, 70%, ${L - 22}%)`);
+        ctx.fillStyle = body;
+        ctx.fillRect(px, topY, pw, footTop - topY);
+        // lip at the top
+        ctx.fillStyle = `hsl(${hue}, 60%, ${L + 28}%)`;
+        ctx.beginPath(); ctx.ellipse(px + pw / 2, topY, pw / 2, Math.max(2, pw * 0.14), 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(0,0,0,0.55)';
+        ctx.beginPath(); ctx.ellipse(px + pw / 2, topY, pw / 2 - 2, Math.max(1, pw * 0.1), 0, 0, Math.PI * 2); ctx.fill();
+        // mouth near the foot
+        const my = footTop - Math.min(26, pw * 1.1);
+        ctx.fillStyle = 'rgba(10,5,20,0.85)';
+        ctx.beginPath(); ctx.moveTo(px + pw * 0.22, my + 10); ctx.lineTo(px + pw * 0.78, my + 10); ctx.lineTo(px + pw * 0.68, my); ctx.lineTo(px + pw * 0.32, my); ctx.closePath(); ctx.fill();
+        // harmonic number
+        ctx.fillStyle = 'rgba(255,240,220,0.75)';
+        ctx.font = '700 10px system-ui, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(String(i + 1), px + pw / 2, floorY + 17);
+        // breath motes rising from loud pipes
+        if (level > 0.15 && Math.random() < level * 0.25) motes.push({ x: px + pw / 2 + (Math.random() - 0.5) * pw * 0.5, y: topY - 4, hue, life: 1 });
+      }
+      ctx.textAlign = 'left';
+      for (let k = motes.length - 1; k >= 0; k--) {
+        const m = motes[k];
+        m.y -= 0.6; m.x += Math.sin(m.y * 0.05) * 0.3; m.life -= 0.012;
+        if (m.life <= 0) { motes.splice(k, 1); continue; }
+        ctx.fillStyle = `hsla(${m.hue}, 90%, 75%, ${m.life * 0.7})`;
+        ctx.beginPath(); ctx.arc(m.x, m.y, 1.6, 0, Math.PI * 2); ctx.fill();
+      }
+      if (!isPlaying) {
+        ctx.font = '600 14px system-ui, sans-serif';
+        const msg = 'Drag across the pipes to shape the sound';
+        const tw = Math.min(w - 24, ctx.measureText(msg).width + 28);
+        ctx.fillStyle = 'rgba(10,6,24,0.8)';
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(w / 2 - tw / 2, h * 0.42, tw, 32, 16); else ctx.rect(w / 2 - tw / 2, h * 0.42, tw, 32);
+        ctx.fill();
+        ctx.fillStyle = '#efe4ff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(msg, w / 2, h * 0.42 + 16, w - 40);
+        ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
       }
       requestAnimationFrame(draw);
     }
