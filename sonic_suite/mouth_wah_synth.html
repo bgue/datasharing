@@ -56,7 +56,7 @@
       <div class="cam"><video id="vid" playsinline muted></video><canvas id="faceCv" aria-label="Face tracking"></canvas></div>
       <div class="xy" id="xy"><canvas id="xyCv" aria-label="Mouth pad: up opens, sideways changes the vowel"></canvas></div>
     </div>
-    <div class="meters">
+    <div class="meters" style="display:none">
       <span>mouth</span><div class="bar"><i id="mOpen"></i></div>
       <span>ooo↔eee</span><div class="bar"><i id="mWide"></i></div>
       <span>tilt</span><div class="bar"><i id="mTilt"></i></div>
@@ -262,6 +262,7 @@ xy.addEventListener('pointermove', (e) => { if (xyDown) xyAt(e); });
 
 // ---------- Drawing ----------
 function fit(cv) { const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight; if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); } const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h); return [c, w, h]; }
+const trail = [];
 const MOUTH = [61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291, 409, 270, 269, 267, 0, 37, 39, 40, 185];
 function draw() {
   const col = VOICES[core.voice].color;
@@ -277,19 +278,68 @@ function draw() {
       [105, 334].forEach(i => { const [x, y] = P(lastLm[i]); c.beginPath(); c.arc(x, y, 3 + ctl.brow * 6, 0, Math.PI * 2); c.fillStyle = '#fde047'; c.fill(); });
     } else {
       // cartoon face driven by the controls (pad or no camera)
-      const cx = w / 2, cy = h / 2, r = w * 0.36, tilt = (ctl.tilt - 0.5) * 0.6;
+      const cx = w / 2, cy = h * 0.52, r = Math.min(w, h) * 0.38, tilt = (ctl.tilt - 0.5) * 0.6;
+      const t = performance.now() / 1000, playing = held.size > 0;
       c.save(); c.translate(cx, cy); c.rotate(-tilt);
-      c.fillStyle = '#3b2550'; c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#fff'; [-1, 1].forEach(s => { c.beginPath(); c.arc(s * r * 0.38, -r * 0.2, r * 0.1, 0, Math.PI * 2); c.fill(); });
-      c.strokeStyle = '#fde047'; c.lineWidth = 3; [-1, 1].forEach(s => { c.beginPath(); c.moveTo(s * r * 0.55, -r * (0.42 + ctl.brow * 0.18)); c.lineTo(s * r * 0.22, -r * (0.45 + ctl.brow * 0.18)); c.stroke(); });
-      c.fillStyle = col; c.beginPath(); c.ellipse(0, r * 0.35, r * (0.16 + ctl.wide * 0.3), r * (0.04 + ctl.open * 0.3), 0, 0, Math.PI * 2); c.fill();
+      // glow when sounding
+      if (playing) { const gl = c.createRadialGradient(0, 0, r * 0.8, 0, 0, r * 1.35); gl.addColorStop(0, col + '55'); gl.addColorStop(1, col + '00'); c.fillStyle = gl; c.beginPath(); c.arc(0, 0, r * 1.35, 0, Math.PI * 2); c.fill(); }
+      // ears
+      c.fillStyle = '#7c4a9e'; [-1, 1].forEach(s => { c.beginPath(); c.ellipse(s * r * 0.97, r * 0.02, r * 0.14, r * 0.2, 0, 0, Math.PI * 2); c.fill(); });
+      // head
+      const sk = c.createRadialGradient(-r * 0.3, -r * 0.4, r * 0.1, 0, 0, r);
+      sk.addColorStop(0, '#b78ad6'); sk.addColorStop(0.7, '#8b5cb5'); sk.addColorStop(1, '#5b3480');
+      c.fillStyle = sk; c.beginPath(); c.ellipse(0, 0, r, r * 1.05, 0, 0, Math.PI * 2); c.fill();
+      // cheeks
+      c.fillStyle = 'rgba(255,120,170,' + (0.25 + ctl.open * 0.25) + ')'; [-1, 1].forEach(s => { c.beginPath(); c.ellipse(s * r * 0.55, r * 0.22, r * 0.15, r * 0.09, 0, 0, Math.PI * 2); c.fill(); });
+      // eyes: squint when wide, pupils follow the pad
+      const blink = (Math.sin(t * 0.9) > 0.985) ? 0.1 : 1;
+      const eyeH = r * 0.14 * blink * (1 - ctl.wide * 0.35);
+      [-1, 1].forEach(s => {
+        const ex = s * r * 0.36, ey = -r * 0.18;
+        c.fillStyle = '#fff'; c.beginPath(); c.ellipse(ex, ey, r * 0.13, eyeH, 0, 0, Math.PI * 2); c.fill();
+        if (blink > 0.5) {
+          const px = ex + (ctl.wide - 0.5) * r * 0.1, py = ey - (ctl.open - 0.3) * r * 0.06;
+          c.fillStyle = '#1e1030'; c.beginPath(); c.arc(px, py, r * 0.065, 0, Math.PI * 2); c.fill();
+          c.fillStyle = '#fff'; c.beginPath(); c.arc(px - r * 0.02, py - r * 0.025, r * 0.022, 0, Math.PI * 2); c.fill();
+        }
+      });
+      // brows
+      c.strokeStyle = '#fde047'; c.lineWidth = Math.max(3, r * 0.05); c.lineCap = 'round';
+      [-1, 1].forEach(s => { const by = -r * (0.4 + ctl.brow * 0.2); c.beginPath(); c.moveTo(s * r * 0.54, by + r * 0.04); c.quadraticCurveTo(s * r * 0.38, by - r * 0.06 - ctl.brow * r * 0.06, s * r * 0.2, by + r * 0.03); c.stroke(); });
+      // mouth: width = ooo↔eee, height = open
+      const mw = r * (0.16 + ctl.wide * 0.32), mh = r * (0.03 + ctl.open * 0.34), my = r * 0.42;
+      c.save();
+      c.beginPath(); c.ellipse(0, my, mw, mh, 0, 0, Math.PI * 2); c.closePath();
+      c.fillStyle = '#2a0f22'; c.fill(); c.clip();
+      if (mh > r * 0.08) {
+        c.fillStyle = '#fff'; c.fillRect(-mw, my - mh, mw * 2, Math.min(mh * 0.28, r * 0.07));   // teeth
+        c.fillStyle = '#f472b6'; c.beginPath(); c.ellipse(0, my + mh * 0.75, mw * 0.6, mh * 0.45, 0, 0, Math.PI * 2); c.fill();   // tongue
+      }
       c.restore();
+      c.strokeStyle = col; c.lineWidth = Math.max(3, r * 0.06); c.beginPath(); c.ellipse(0, my, mw, mh, 0, 0, Math.PI * 2); c.stroke();
+      c.restore();
+      // sound rings
+      if (playing) { c.strokeStyle = col; for (let k = 0; k < 3; k++) { const ph = (t * 1.2 + k / 3) % 1; c.globalAlpha = (1 - ph) * 0.6; c.lineWidth = 2; c.beginPath(); c.arc(cx, cy, r * (1.08 + ph * 0.3), 0, Math.PI * 2); c.stroke(); } c.globalAlpha = 1; }
     }
   }
   { // xy pad
     const [c, w, h] = fit(xcv);
-    c.fillStyle = 'rgba(255,255,255,.35)'; c.font = '11px system-ui'; c.fillText('ooo', 8, h - 10); c.fillText('eee', w - 30, h - 10); c.fillText('wide open ↑', w / 2 - 32, 16);
-    c.fillStyle = col; c.beginPath(); c.arc(ctl.wide * w, (1 - ctl.open) * h, 12, 0, Math.PI * 2); c.fill();
+    const bg = c.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, col + '33'); bg.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = bg; c.fillRect(0, 0, w, h);
+    c.strokeStyle = 'rgba(255,255,255,.06)'; c.lineWidth = 1;
+    for (let i = 1; i < 4; i++) { c.beginPath(); c.moveTo(i * w / 4, 0); c.lineTo(i * w / 4, h); c.moveTo(0, i * h / 4); c.lineTo(w, i * h / 4); c.stroke(); }
+    // little mouth-shape guides in the corners
+    const mouth = (x, y, mw, mh) => { c.fillStyle = 'rgba(42,15,34,.8)'; c.strokeStyle = 'rgba(255,255,255,.45)'; c.lineWidth = 2; c.beginPath(); c.ellipse(x, y, mw, mh, 0, 0, Math.PI * 2); c.fill(); c.stroke(); };
+    mouth(24, h - 22, 7, 3); mouth(w - 30, h - 22, 16, 3); mouth(24, 26, 8, 12); mouth(w - 30, 26, 17, 12);
+    c.fillStyle = 'rgba(255,255,255,.5)'; c.font = '600 12px system-ui'; c.textAlign = 'center';
+    c.fillText('ooo', 24, h - 34); c.fillText('eee', w - 30, h - 34); c.fillText('WAHHH', w / 2, 22);
+    c.textAlign = 'left';
+    trail.push([ctl.wide * w, (1 - ctl.open) * h]); if (trail.length > 18) trail.shift();
+    trail.forEach(([x, y], k) => { c.globalAlpha = k / trail.length * 0.4; c.fillStyle = col; c.beginPath(); c.arc(x, y, 4 + k * 0.4, 0, Math.PI * 2); c.fill(); });
+    c.globalAlpha = 1;
+    const px = ctl.wide * w, py = (1 - ctl.open) * h;
+    const g = c.createRadialGradient(px, py, 2, px, py, 26); g.addColorStop(0, '#fff'); g.addColorStop(0.3, col); g.addColorStop(1, col + '00');
+    c.fillStyle = g; c.beginPath(); c.arc(px, py, 26, 0, Math.PI * 2); c.fill();
   }
   [['mOpen', ctl.open], ['mWide', ctl.wide], ['mTilt', ctl.tilt], ['mBrow', ctl.brow]].forEach(([id, v]) => { document.getElementById(id).style.width = Math.round(v * 100) + '%'; });
   requestAnimationFrame(draw);
