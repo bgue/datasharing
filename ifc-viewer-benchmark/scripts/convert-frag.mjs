@@ -1,0 +1,21 @@
+// Node: convert IFC -> .frag with @thatopen/fragments IfcImporter, measure time/memory/size.
+import { createRequire } from "node:module";
+import fs from "node:fs";
+import path from "node:path";
+const require = createRequire(import.meta.url);
+const modDir = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../modern/node_modules");
+const FRAGS = await import(path.join(modDir, "@thatopen/fragments/dist/index.mjs"));
+const [,, input, output] = process.argv;
+const bytes = new Uint8Array(fs.readFileSync(input));
+let peak = 0;
+const timer = setInterval(() => { peak = Math.max(peak, process.memoryUsage().rss); }, 50);
+const importer = new FRAGS.IfcImporter();
+importer.wasm = { absolute: true, path: path.join(modDir, "web-ifc") + "/" };
+const t0 = performance.now();
+const frag = await importer.process({ bytes, raw: false });
+const t1 = performance.now();
+clearInterval(timer);
+peak = Math.max(peak, process.memoryUsage().rss);
+if (output) fs.writeFileSync(output, frag);
+console.log(JSON.stringify({ file: path.basename(input), ifcBytes: bytes.length, fragBytes: frag.length, convertMs: Math.round(t1 - t0), peakRssMB: Math.round(peak / 2**20) }));
+process.exit(0);

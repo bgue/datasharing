@@ -1,0 +1,7 @@
+{"file":"Ifc4_Revit_ARC.ifc","ifcBytes":13646137,"fragBytes":2005636,"convertMs":2502,"peakRssMB":390}
+{"file":"Ifc4_Revit_MEP.ifc","ifcBytes":29165277,"fragBytes":3264826,"convertMs":6742,"peakRssMB":587}
+{"file":"Ifc2x3_Duplex_Plumbing.ifc","ifcBytes":31556138,"fragBytes":1512075,"convertMs":2465,"peakRssMB":449}
+{"file":"Ifc2x3_SampleCastle.ifc","ifcBytes":49286967,"fragBytes":6437259,"convertMs":6716,"peakRssMB":578}
+{"file":"Synth_S.ifc","ifcBytes":104037670,"fragBytes":27867511,"convertMs":79389,"peakRssMB":2139}
+{"file":"Synth_M.ifc","ifcBytes":260498138,"fragBytes":69795130,"convertMs":258451,"peakRssMB":4118}
+{"file":"Synth_L.ifc","ifcBytes":582582350,"fragBytes":155576264,"convertMs":917259,"peakRssMB":6183}

@@ -1,0 +1,373 @@
+{
+ "browser": {
+  "Ifc4_Revit_ARC": {
+   "legacy": {
+    "loadMs": 965,
+    "peakDeltaMB": 657,
+    "heapAfterLoadMB": 181,
+    "fps": 13.7,
+    "triangles": 362149,
+    "drawCalls": 1
+   },
+   "webifc": {
+    "loadMs": 761,
+    "peakDeltaMB": 582,
+    "heapAfterLoadMB": 105,
+    "fps": 22.1,
+    "triangles": 361977,
+    "drawCalls": 1
+   },
+   "frag-ifc": {
+    "loadMs": 2624,
+    "peakDeltaMB": 706,
+    "heapAfterLoadMB": 80,
+    "fps": 39.2,
+    "triangles": 145734,
+    "drawCalls": 15
+   },
+   "frag": {
+    "loadMs": 421,
+    "peakDeltaMB": 493,
+    "heapAfterLoadMB": 39,
+    "fps": 41.1,
+    "triangles": 145734,
+    "drawCalls": 15
+   },
+   "frag-full": {
+    "loadMs": 559,
+    "peakDeltaMB": 538,
+    "heapAfterLoadMB": 57,
+    "fps": 27,
+    "triangles": 361958,
+    "drawCalls": 37
+   }
+  },
+  "Ifc4_Revit_MEP": {
+   "legacy": {
+    "loadMs": 1962,
+    "peakDeltaMB": 882,
+    "heapAfterLoadMB": 279,
+    "fps": 6.2,
+    "triangles": 1020639,
+    "drawCalls": 1
+   },
+   "webifc": {
+    "loadMs": 1626,
+    "peakDeltaMB": 785,
+    "heapAfterLoadMB": 238,
+    "fps": 10.6,
+    "triangles": 997567,
+    "drawCalls": 1
+   },
+   "frag-ifc": {
+    "loadMs": 6287,
+    "peakDeltaMB": 876,
+    "heapAfterLoadMB": 208,
+    "fps": 27.4,
+    "triangles": 144068,
+    "drawCalls": 30
+   },
+   "frag": {
+    "loadMs": 620,
+    "peakDeltaMB": 537,
+    "heapAfterLoadMB": 38,
+    "fps": 28.8,
+    "triangles": 144068,
+    "drawCalls": 30
+   },
+   "frag-full": {
+    "loadMs": 945,
+    "peakDeltaMB": 697,
+    "heapAfterLoadMB": 97,
+    "fps": 12.4,
+    "triangles": 1018805,
+    "drawCalls": 92
+   }
+  },
+  "Ifc2x3_Duplex_Plumbing": {
+   "legacy": {
+    "loadMs": 1042,
+    "peakDeltaMB": 704,
+    "heapAfterLoadMB": 207,
+    "fps": 15.7,
+    "triangles": 335736,
+    "drawCalls": 2
+   },
+   "webifc": {
+    "loadMs": 804,
+    "peakDeltaMB": 582,
+    "heapAfterLoadMB": 113,
+    "fps": 21.4,
+    "triangles": 335242,
+    "drawCalls": 3
+   },
+   "frag-ifc": {
+    "loadMs": 2689,
+    "peakDeltaMB": 738,
+    "heapAfterLoadMB": 100,
+    "fps": 48.1,
+    "triangles": 126320,
+    "drawCalls": 29
+   },
+   "frag": {
+    "loadMs": 355,
+    "peakDeltaMB": 474,
+    "heapAfterLoadMB": 38,
+    "fps": 46.3,
+    "triangles": 126320,
+    "drawCalls": 29
+   },
+   "frag-full": {
+    "loadMs": 462,
+    "peakDeltaMB": 526,
+    "heapAfterLoadMB": 58,
+    "fps": 28.7,
+    "triangles": 335234,
+    "drawCalls": 50
+   }
+  },
+  "Ifc2x3_SampleCastle": {
+   "legacy": {
+    "loadMs": 1350,
+    "peakDeltaMB": 644,
+    "heapAfterLoadMB": 139,
+    "fps": 7.1,
+    "triangles": 268121,
+    "drawCalls": 44,
+    "closeFps": 4.8,
+    "closeTriangles": 268121
+   },
+   "webifc": {
+    "loadMs": 1348,
+    "peakDeltaMB": 572,
+    "heapAfterLoadMB": 105,
+    "fps": 7.2,
+    "triangles": 269384,
+    "drawCalls": 44,
+    "closeFps": 5.1,
+    "closeTriangles": 269384
+   },
+   "frag-ifc": {
+    "loadMs": 7566,
+    "peakDeltaMB": 908,
+    "heapAfterLoadMB": 94,
+    "fps": 11.9,
+    "triangles": 201855,
+    "drawCalls": 116
+   },
+   "frag": {
+    "loadMs": 800,
+    "peakDeltaMB": 590,
+    "heapAfterLoadMB": 43,
+    "fps": 12.1,
+    "triangles": 201855,
+    "drawCalls": 116,
+    "closeFps": 7.4,
+    "closeTriangles": 76114
+   },
+   "frag-full": {
+    "loadMs": 813,
+    "peakDeltaMB": 580,
+    "heapAfterLoadMB": 45,
+    "fps": 11.8,
+    "triangles": 261333,
+    "drawCalls": 91,
+    "closeFps": 7.5,
+    "closeTriangles": 244319
+   }
+  },
+  "Synth_S": {
+   "legacy": {
+    "loadMs": 38058,
+    "peakDeltaMB": 1999,
+    "heapAfterLoadMB": 787,
+    "fps": 1.3,
+    "triangles": 3254852,
+    "drawCalls": 10
+   },
+   "webifc": {
+    "loadMs": 3817,
+    "peakDeltaMB": 1625,
+    "heapAfterLoadMB": 689,
+    "fps": 1.8,
+    "triangles": 3281324,
+    "drawCalls": 11
+   },
+   "frag-ifc": {
+    "loadMs": 54321,
+    "peakDeltaMB": 1989,
+    "heapAfterLoadMB": 485,
+    "fps": 2.6,
+    "triangles": 3003394,
+    "drawCalls": 617
+   },
+   "frag": {
+    "loadMs": 5627,
+    "peakDeltaMB": 1695,
+    "heapAfterLoadMB": 378,
+    "fps": 2.6,
+    "triangles": 3003394,
+    "drawCalls": 617
+   },
+   "frag-full": {
+    "loadMs": 5750,
+    "peakDeltaMB": 1697,
+    "heapAfterLoadMB": 375,
+    "fps": 2.5,
+    "triangles": 3254852,
+    "drawCalls": 458
+   }
+  },
+  "Synth_M": {
+   "legacy": {
+    "loadMs": 94709,
+    "peakDeltaMB": 5260,
+    "heapAfterLoadMB": 3366,
+    "fps": 0.6,
+    "triangles": 8159368,
+    "drawCalls": 10,
+    "closeFps": 0.8,
+    "closeTriangles": 8159368
+   },
+   "webifc": {
+    "loadMs": 9320,
+    "peakDeltaMB": 3425,
+    "heapAfterLoadMB": 1629,
+    "fps": 0.9,
+    "triangles": 8222404,
+    "drawCalls": 11,
+    "closeFps": 1.4,
+    "closeTriangles": 8222404
+   },
+   "frag-ifc": {
+    "loadMs": 141636,
+    "peakDeltaMB": 5156,
+    "heapAfterLoadMB": 1124,
+    "fps": 1.8,
+    "triangles": 4261324,
+    "drawCalls": 1493
+   },
+   "frag": {
+    "loadMs": 13802,
+    "peakDeltaMB": 3539,
+    "heapAfterLoadMB": 879,
+    "fps": 1.8,
+    "triangles": 4261324,
+    "drawCalls": 1493,
+    "closeFps": 3.2,
+    "closeTriangles": 969556
+   },
+   "frag-full": {
+    "loadMs": 14098,
+    "peakDeltaMB": 3518,
+    "heapAfterLoadMB": 903,
+    "fps": 1.2,
+    "triangles": 8159368,
+    "drawCalls": 1137,
+    "closeFps": 1.6,
+    "closeTriangles": 8159128
+   }
+  },
+  "Synth_L": {
+   "legacy": {
+    "loadMs": 219656,
+    "peakDeltaMB": 8424,
+    "heapAfterLoadMB": 4079,
+    "fps": 0.3,
+    "triangles": 18222404,
+    "drawCalls": 10,
+    "closeFps": 0.4,
+    "closeTriangles": 18222404
+   },
+   "webifc": {
+    "loadMs": 19059,
+    "peakDeltaMB": 7055,
+    "heapAfterLoadMB": 3797,
+    "fps": 0.5,
+    "triangles": 18361448,
+    "drawCalls": 11,
+    "closeFps": 0.7,
+    "closeTriangles": 18361448
+   },
+   "frag-ifc": {
+    "loadMs": 314909,
+    "peakDeltaMB": 7170,
+    "heapAfterLoadMB": 1959,
+    "fps": 1.2,
+    "triangles": 6089758,
+    "drawCalls": 2867
+   },
+   "frag": {
+    "loadMs": 24172,
+    "peakDeltaMB": 5971,
+    "heapAfterLoadMB": 1405,
+    "fps": 1.2,
+    "triangles": 6089758,
+    "drawCalls": 2867,
+    "closeFps": 1.6,
+    "closeTriangles": 2177230
+   },
+   "frag-full": {
+    "loadMs": 31064,
+    "peakDeltaMB": 7318,
+    "heapAfterLoadMB": 1994,
+    "fps": 0.6,
+    "triangles": 18222404,
+    "drawCalls": 2531,
+    "closeFps": 0.7,
+    "closeTriangles": 18219884
+   }
+  }
+ },
+ "convert": {
+  "Ifc4_Revit_ARC": {
+   "file": "Ifc4_Revit_ARC.ifc",
+   "ifcBytes": 13646137,
+   "fragBytes": 2005636,
+   "convertMs": 2502,
+   "peakRssMB": 390
+  },
+  "Ifc4_Revit_MEP": {
+   "file": "Ifc4_Revit_MEP.ifc",
+   "ifcBytes": 29165277,
+   "fragBytes": 3264826,
+   "convertMs": 6742,
+   "peakRssMB": 587
+  },
+  "Ifc2x3_Duplex_Plumbing": {
+   "file": "Ifc2x3_Duplex_Plumbing.ifc",
+   "ifcBytes": 31556138,
+   "fragBytes": 1512075,
+   "convertMs": 2465,
+   "peakRssMB": 449
+  },
+  "Ifc2x3_SampleCastle": {
+   "file": "Ifc2x3_SampleCastle.ifc",
+   "ifcBytes": 49286967,
+   "fragBytes": 6437259,
+   "convertMs": 6716,
+   "peakRssMB": 578
+  },
+  "Synth_S": {
+   "file": "Synth_S.ifc",
+   "ifcBytes": 104037670,
+   "fragBytes": 27867511,
+   "convertMs": 79389,
+   "peakRssMB": 2139
+  },
+  "Synth_M": {
+   "file": "Synth_M.ifc",
+   "ifcBytes": 260498138,
+   "fragBytes": 69795130,
+   "convertMs": 258451,
+   "peakRssMB": 4118
+  },
+  "Synth_L": {
+   "file": "Synth_L.ifc",
+   "ifcBytes": 582582350,
+   "fragBytes": 155576264,
+   "convertMs": 917259,
+   "peakRssMB": 6183
+  }
+ }
+}
