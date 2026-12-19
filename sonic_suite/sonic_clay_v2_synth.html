@@ -730,9 +730,29 @@
     rimLight.position.set(-4, -2, 2);
     scene.add(rimLight);
 
-    // Sculpture Mesh (Icosahedron detail 4 => 642 vertices)
+    // Sculpture Mesh: a welded icosphere (shared vertices, so normals are smooth).
+    // Detail 24 => 6,252 vertices and 12,500 triangles; the lattice overlay stays at detail 4.
     const BASE_RADIUS = 1.15;
-    const clayGeo = new THREE.IcosahedronGeometry(BASE_RADIUS, 4);
+    const CLAY_DETAIL = 24, LATTICE_DETAIL = 4;
+    function weldedIcosphere(radius, detail) {
+      const src = new THREE.IcosahedronGeometry(radius, detail);
+      const p = src.attributes.position;
+      const seen = new Map(), verts = [], index = [];
+      for (let i = 0; i < p.count; i++) {
+        const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+        const key = Math.round(x * 1e4) + ',' + Math.round(y * 1e4) + ',' + Math.round(z * 1e4);
+        let id = seen.get(key);
+        if (id === undefined) { id = verts.length / 3; seen.set(key, id); verts.push(x, y, z); }
+        index.push(id);
+      }
+      src.dispose();
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+      g.setIndex(index);
+      g.computeVertexNormals();
+      return g;
+    }
+    const clayGeo = weldedIcosphere(BASE_RADIUS, CLAY_DETAIL);
     const posAttr = clayGeo.attributes.position;
     const vertexCount = posAttr.count;
 
@@ -774,8 +794,31 @@
       transparent: true,
       opacity: 0.16
     });
-    const wireMesh = new THREE.Mesh(clayGeo, wireMat);
-    wireMesh.scale.setScalar(1.003);
+    // Coarse lattice that rides on the clay: each lattice vertex follows the clay vertex in the same direction
+    const latticeGeo = weldedIcosphere(BASE_RADIUS, LATTICE_DETAIL);
+    const latticePos = latticeGeo.attributes.position;
+    const latticeMap = new Int32Array(latticePos.count);
+    const isLatticeVert = new Uint8Array(vertexCount);
+    for (let j = 0; j < latticePos.count; j++) {
+      const lx = latticePos.getX(j), ly = latticePos.getY(j), lz = latticePos.getZ(j);
+      const ll = Math.hypot(lx, ly, lz) || 1;
+      let best = 0, bestD = Infinity;
+      for (let i = 0; i < vertexCount; i++) {
+        const d = (baseDirs[i * 3] - lx / ll) ** 2 + (baseDirs[i * 3 + 1] - ly / ll) ** 2 + (baseDirs[i * 3 + 2] - lz / ll) ** 2;
+        if (d < bestD) { bestD = d; best = i; }
+      }
+      latticeMap[j] = best;
+      isLatticeVert[best] = 1;
+    }
+    function syncLattice() {
+      for (let j = 0; j < latticeMap.length; j++) {
+        const i = latticeMap[j], r = curRadii[i];
+        latticePos.setXYZ(j, baseDirs[i * 3] * r, baseDirs[i * 3 + 1] * r, baseDirs[i * 3 + 2] * r);
+      }
+      latticePos.needsUpdate = true;
+    }
+    const wireMesh = new THREE.Mesh(latticeGeo, wireMat);
+    wireMesh.scale.setScalar(1.025);   // float the flat lattice just above the curved clay
     clayMesh.add(wireMesh);
 
     // Sculpting Hand / Effector 3D Orb & Magnetic Ring
@@ -1084,7 +1127,7 @@
         else rightMass += r;
 
         // Populate sticky tether lines for latched vertices
-        if (effector.latched && latchedWeight[i] > 0.25 && tetherIdx < MAX_TETHERS) {
+        if (effector.latched && isLatticeVert[i] && latchedWeight[i] > 0.25 && tetherIdx < MAX_TETHERS) {
           const worldV = clayMesh.localToWorld(new THREE.Vector3(vx, vy, vz));
           tetherPositions[tetherIdx * 6] = effector.pos.x;
           tetherPositions[tetherIdx * 6 + 1] = effector.pos.y;
@@ -1104,6 +1147,7 @@
 
       posAttr.needsUpdate = true;
       clayGeo.computeVertexNormals();
+      syncLattice();
 
       // Update geometric descriptors and feed directly into Web Audio DSP
       geoMetrics.extrusion = Math.min(1, (sumExtrusion / vertexCount) * 3.2);
@@ -1374,14 +1418,40 @@
       }
     });
 
+    // Clay files from before the finer mesh stored one radius per corner of a detail-4 icosphere
+    // (1,500 values). Blend those onto the current mesh by direction so old sculptures still load.
+    function resampleRadii(arr) {
+      if (!Array.isArray(arr)) return null;
+      const clean = (v) => { v = Number(v); return Number.isFinite(v) ? Math.max(0.38, Math.min(2.35, v)) : BASE_RADIUS; };
+      if (arr.length === vertexCount) return Float32Array.from(arr, clean);
+      let srcDetail = -1;
+      for (let d = 0; d <= 30; d++) if (20 * (d + 1) * (d + 1) * 3 === arr.length) { srcDetail = d; break; }
+      if (srcDetail < 0) return null;
+      const src = new THREE.IcosahedronGeometry(1, srcDetail).attributes.position;
+      const out = new Float32Array(vertexCount);
+      const reach = 1.6 / (srcDetail + 1);   // about two lattice steps on the unit sphere
+      for (let i = 0; i < vertexCount; i++) {
+        const dx = baseDirs[i * 3], dy = baseDirs[i * 3 + 1], dz = baseDirs[i * 3 + 2];
+        let sum = 0, wsum = 0, nearest = BASE_RADIUS, nearD = Infinity;
+        for (let k = 0; k < src.count; k++) {
+          const d = Math.hypot(src.getX(k) - dx, src.getY(k) - dy, src.getZ(k) - dz);
+          if (d < nearD) { nearD = d; nearest = clean(arr[k]); }
+          if (d < reach) { const w = (1 - d / reach) ** 2; sum += clean(arr[k]) * w; wsum += w; }
+        }
+        out[i] = wsum > 0 ? sum / wsum : nearest;
+      }
+      return out;
+    }
+
     // Export / Import .clay.json
     document.getElementById('exportJsonBtn').addEventListener('click', () => {
       const payload = {
         version: 2,
         rootFreq,
         currentMode,
-        targetRadii: Array.from(targetRadii),
-        seqSlots: seqSlots.map(s => Array.from(s.radii))
+        detail: CLAY_DETAIL,
+        targetRadii: Array.from(targetRadii, v => Math.round(v * 1000) / 1000),
+        seqSlots: seqSlots.map(s => Array.from(s.radii, v => Math.round(v * 1000) / 1000))
       };
       const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
@@ -1404,8 +1474,11 @@
             currentMode = data.currentMode;
             document.getElementById('modeSelect').value = currentMode;
           }
-          if (Array.isArray(data.targetRadii) && data.targetRadii.length === vertexCount) {
-            targetRadii.set(data.targetRadii);
+          const shape = resampleRadii(data.targetRadii);
+          if (shape) targetRadii.set(shape);
+          if (Array.isArray(data.seqSlots)) {
+            data.seqSlots.slice(0, 8).forEach((arr, k) => { const r = resampleRadii(arr); if (r) seqSlots[k].radii.set(r); });
+            renderSequencerUI();
           }
           updateDroneFromGeometry();
         } catch (_) {}
