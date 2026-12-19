@@ -71,6 +71,7 @@
 const NOTE = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
 const MAJ = [0, 2, 4, 5, 7, 9, 11], MIN = [0, 2, 3, 5, 7, 8, 10];
 const DEGS = [[0, 3, 4, 5, 1, 2], [0, 5, 3, 6, 4, 2]];   // chord pads per mood, as scale degrees
+function chordName(c) { return NOTE[chordMidis(c)[1] % 12] + (mood ? ([0, 2, 4].includes(c) ? 'm' : '') : (c >= 3 ? 'm' : '')); }
 const ROMAN = [['I', 'IV', 'V', 'vi', 'ii', 'iii'], ['i', 'VI', 'iv', 'VII', 'v', 'III']];
 const VOICES = [
   { name: '🤖 Robot', color: '#2dd4bf', type: 'sawtooth', det: [0, 0, 0, 0], lp: 9000 },
@@ -133,7 +134,7 @@ function teardown() {
 function setCarrier(c, t) {
   chord = c;
   if (voc) { const ms = chordMidis(c); voc.oscs.forEach((o, i) => { if (i < ms.length) o.frequency.setTargetAtTime(hz(ms[i]), t || core.ctx().currentTime, 0.015); }); }
-  document.getElementById('now').textContent = 'Chord: ' + ROMAN[mood][c] + ' (' + NOTE[chordMidis(c)[1] % 12] + ')';
+  document.getElementById('now').textContent = 'Chord: ' + chordName(c);
   litChords();
 }
 
@@ -200,7 +201,7 @@ function buildChords() {
   const wrap = document.getElementById('chords'); wrap.innerHTML = '';
   for (let c = 0; c < 6; c++) {
     const el = document.createElement('div'); el.className = 'chord'; el.dataset.c = c;
-    el.innerHTML = `<b>${ROMAN[mood][c]}</b><span>${NOTE[chordMidis(c)[1] % 12]}${mood ? (([0, 2, 4].includes(c)) ? 'm' : '') : (c >= 3 ? 'm' : '')}</span>`;
+    el.innerHTML = `<b>${chordName(c)}</b><span>${ROMAN[mood][c]}</span>`;
     el.addEventListener('pointerdown', (e) => { e.preventDefault(); chordDown(c); });
     wrap.appendChild(el);
   }
@@ -300,7 +301,7 @@ function draw() {
   }
   // chest screen: current chord, like a status LED
   c.save(); c.font = '800 13px ui-monospace, Menlo, monospace'; c.textAlign = 'center';
-  const label = ROMAN[mood][chord] + ' · ' + NOTE[chordMidis(chord)[1] % 12] + (mic ? '  ● LIVE' : '');
+  const label = chordName(chord) + (mic ? '  ● LIVE' : '');
   c.textAlign = 'left'; const tw = c.measureText(label).width + 20, ty = 24;
   c.fillStyle = 'rgba(0,0,0,.55)'; rr(c, 10, ty - 15, tw, 22, 11); c.fill();
   c.fillStyle = mic ? '#86efac' : col; c.fillText(label, 20, ty);
