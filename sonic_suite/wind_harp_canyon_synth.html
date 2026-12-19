@@ -65,15 +65,15 @@
   <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3 p-3 max-w-7xl w-full mx-auto">
     <section class="lg:col-span-8 flex flex-col gap-3">
       <div class="relative rounded-2xl border border-teal-900/50 bg-[#040a0d] overflow-hidden shadow-2xl flex-1 min-h-[380px] sm:min-h-[450px]">
-        <canvas id="canyonCanvas" class="w-full h-full block cursor-ns-resize"></canvas>
-        <div class="absolute top-3 left-3 pointer-events-none">
+        <canvas id="canyonCanvas" class="w-full h-full block" style="cursor:ew-resize"></canvas>
+        <div class="absolute top-3 left-3 pointer-events-none" style="display:none">
           <span class="text-[11px] mono bg-slate-950/85 border border-teal-900/50 px-2.5 py-1 rounded text-teal-300">
             Drag canyon walls inward to narrow the Venturi pass &amp; accelerate Aeolian harmonic overtones
           </span>
         </div>
 
         <!-- 4-Macro Telemetry HUD -->
-        <div class="absolute bottom-3 inset-x-3 grid grid-cols-2 sm:grid-cols-4 gap-2 pointer-events-none">
+        <div style="display:none" class="absolute bottom-3 inset-x-3 grid grid-cols-2 sm:grid-cols-4 gap-2 pointer-events-none">
           <div class="bg-slate-950/85 border border-teal-900/40 rounded-lg px-2.5 py-1.5">
             <div class="flex justify-between text-[10px] uppercase text-teal-200/60"><span>Energy (Airflow)</span><span id="mEnergy" class="mono text-teal-400">0.65</span></div>
             <div class="w-full h-1 bg-slate-800 rounded mt-1"><div id="bEnergy" class="h-full bg-teal-400 w-2/3"></div></div>
@@ -354,8 +354,8 @@
 
     function adjustWall(e) {
       const r = canvas.getBoundingClientRect();
-      const distFromCenter = Math.abs((e.clientY - r.top) / r.height - 0.5) * 2;
-      canyonNarrow = Math.max(0.1, Math.min(0.85, 1 - distFromCenter));
+      const distFromCenter = Math.abs((e.clientX - r.left) / r.width - 0.5) * 2;
+      canyonNarrow = Math.max(0.1, Math.min(0.85, 0.95 - distFromCenter));
       document.getElementById('narrowSlider').value = canyonNarrow;
       document.getElementById('narrowVal').textContent = `${Math.round(canyonNarrow * 100)}%`;
       updateAeolianSound();
@@ -365,11 +365,44 @@
       initAudio();
       if (!isWindActive) document.getElementById('windBtn').click();
       draggingWall = true;
-      canvas.setPointerCapture(e.pointerId);
+      try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
       adjustWall(e);
     });
     canvas.addEventListener('pointermove', (e) => { if (draggingWall) adjustWall(e); });
     canvas.addEventListener('pointerup', () => { draggingWall = false; });
+    canvas.addEventListener('pointercancel', () => { draggingWall = false; });
+
+    // Seeded rock profiles so the walls keep their shape between frames
+    function seeded(n, seed) {
+      let s = seed; const out = [];
+      const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+      let v = 0;
+      for (let i = 0; i < n; i++) { v = v * 0.6 + (rnd() - 0.5) * 0.9; out.push(v); }
+      return out;
+    }
+    const JAG_L = seeded(48, 1234), JAG_R = seeded(48, 98765);
+    const STARS = Array.from({ length: 40 }, (_, i) => ({ x: (i * 0.6180339) % 1, y: ((i * 0.37) % 1) * 0.55, s: 0.6 + ((i * 7) % 5) * 0.25 }));
+    const STRATA = ['#3b1d14', '#5a2a17', '#7a3a1c', '#934a22', '#a65a2a', '#7a3a1c', '#5f2e18', '#8a4520'];
+    let smoothNarrow = canyonNarrow, smoothWind = 0;
+
+    function wallEdge(side, y, h, cx, gapHalf) {
+      const jag = side < 0 ? JAG_L : JAG_R;
+      const t = Math.max(0, Math.min(0.9999, y / h)) * (jag.length - 1);
+      const i = Math.floor(t), f = t - i;
+      const j = jag[i] * (1 - f) + jag[i + 1] * f;
+      const flare = (1 - y / h) * 0.10 * gapHalf; // canyon opens a little toward the sky
+      return cx + side * (gapHalf + flare + j * 16);
+    }
+
+    function wallPath(side, w, h, cx, gapHalf) {
+      ctx.beginPath();
+      const outer = side < 0 ? -2 : w + 2;
+      ctx.moveTo(outer, -2);
+      for (let y = 0; y <= h; y += 8) ctx.lineTo(wallEdge(side, y, h, cx, gapHalf), y);
+      ctx.lineTo(wallEdge(side, h, h, cx, gapHalf), h + 2);
+      ctx.lineTo(outer, h + 2);
+      ctx.closePath();
+    }
 
     let lastT = performance.now();
     function draw(now) {
@@ -382,47 +415,170 @@
 
       const r = canvas.getBoundingClientRect();
       const w = r.width, h = r.height;
-      ctx.clearRect(0, 0, w, h);
+      const cx = w / 2;
+      smoothNarrow += (canyonNarrow - smoothNarrow) * Math.min(1, dt * 10);
+      const targetWind = isWindActive ? Math.min(1, windSpeed + gustBoost + canyonNarrow * 0.45) : 0;
+      smoothWind += (targetWind - smoothWind) * Math.min(1, dt * 3);
+      const gapHalf = w * (0.44 - smoothNarrow * 0.32);
 
-      const wallDepth = canyonNarrow * (h * 0.36);
-
-      // Top & Bottom Canyon Walls
-      ctx.fillStyle = '#11222b';
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.quadraticCurveTo(w * 0.5, wallDepth * 1.8, w, 0);
-      ctx.closePath();
-      ctx.fill();
-
+      // Dusk sky
+      const sky = ctx.createLinearGradient(0, 0, 0, h);
+      sky.addColorStop(0, '#120c2e');
+      sky.addColorStop(0.45, '#3b1f4f');
+      sky.addColorStop(0.75, '#a2473a');
+      sky.addColorStop(1, '#f59e4b');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, w, h);
+      STARS.forEach((s, i) => {
+        const tw = 0.4 + 0.6 * Math.abs(Math.sin(now * 0.001 * s.s + i));
+        ctx.fillStyle = `rgba(255,248,220,${0.55 * tw})`;
+        ctx.fillRect(s.x * w, s.y * h, s.s * 1.6, s.s * 1.6);
+      });
+      // Low sun glow in the gap
+      const sun = ctx.createRadialGradient(cx, h * 0.98, 4, cx, h * 0.98, h * 0.55);
+      sun.addColorStop(0, 'rgba(255,214,140,0.85)');
+      sun.addColorStop(0.25, 'rgba(255,170,90,0.35)');
+      sun.addColorStop(1, 'rgba(255,140,60,0)');
+      ctx.fillStyle = sun;
+      ctx.fillRect(0, 0, w, h);
+      // Far mesa silhouette
+      ctx.fillStyle = '#4a2230';
       ctx.beginPath();
       ctx.moveTo(0, h);
-      ctx.quadraticCurveTo(w * 0.5, h - wallDepth * 1.8, w, h);
-      ctx.closePath();
+      ctx.lineTo(0, h * 0.82);
+      ctx.lineTo(w * 0.22, h * 0.80); ctx.lineTo(w * 0.26, h * 0.74); ctx.lineTo(w * 0.42, h * 0.74);
+      ctx.lineTo(w * 0.46, h * 0.81); ctx.lineTo(w * 0.62, h * 0.83); ctx.lineTo(w * 0.66, h * 0.77);
+      ctx.lineTo(w * 0.8, h * 0.77); ctx.lineTo(w * 0.84, h * 0.84); ctx.lineTo(w, h * 0.85); ctx.lineTo(w, h);
       ctx.fill();
 
-      // 6 Aeolian Wires across the pass
-      for (let i = 0; i < 6; i++) {
-        const wy = h * 0.25 + (i / 5) * (h * 0.5);
-        const amp = (windSpeed + gustBoost + canyonNarrow * 0.4) * 9;
-        ctx.strokeStyle = i < 3 ? '#2dd4bf' : '#fbbf24';
-        ctx.lineWidth = 2.2 - i * 0.2;
+      // Wind wisps blowing through the pass
+      const spd = 0.08 + smoothWind * 0.55;
+      particles.forEach(p => {
+        p.x += spd * p.s * dt * (isWindActive ? 1 : 0.3);
+        if (p.x > 1.2) { p.x -= 1.4; p.y = Math.random(); }
+        const px = p.x * w;
+        const py = h * (0.08 + p.y * 0.84) + Math.sin(now * 0.0015 + p.s * 11 + p.x * 6) * (6 + turbulence * 14);
+        const len = 18 + smoothWind * 60 * p.s;
+        const a = (0.06 + smoothWind * 0.3) * (0.5 + p.s * 0.5);
+        const g = ctx.createLinearGradient(px - len, 0, px, 0);
+        g.addColorStop(0, 'rgba(255,236,210,0)');
+        g.addColorStop(1, `rgba(255,236,210,${a})`);
+        ctx.strokeStyle = g;
+        ctx.lineWidth = 1 + p.s;
+        ctx.lineCap = 'round';
         ctx.beginPath();
-        for (let x = 0; x <= w; x += 14) {
-          const wave = Math.sin((x / w) * Math.PI * (i + 1) + now * 0.025) * amp;
-          x === 0 ? ctx.moveTo(x, wy + wave) : ctx.lineTo(x, wy + wave);
+        ctx.moveTo(px - len, py + Math.sin(p.x * 9) * 3);
+        ctx.quadraticCurveTo(px - len * 0.5, py - 4 - turbulence * 6, px, py);
+        ctx.stroke();
+      });
+
+      // Canyon walls with sandstone strata
+      [-1, 1].forEach(side => {
+        ctx.save();
+        wallPath(side, w, h, cx, gapHalf);
+        ctx.clip();
+        for (let b = 0; b < 16; b++) {
+          const y0 = b * h / 14 - 10;
+          ctx.fillStyle = STRATA[(b + (side > 0 ? 3 : 0)) % STRATA.length];
+          ctx.beginPath();
+          ctx.moveTo(-10, y0);
+          for (let x = 0; x <= w + 20; x += 30) ctx.lineTo(x, y0 + Math.sin(x * 0.02 + b) * 4 + side * (x - cx) * 0.04);
+          ctx.lineTo(w + 20, y0 + h / 14 + 12);
+          ctx.lineTo(-10, y0 + h / 14 + 12);
+          ctx.fill();
+        }
+        // Lit inner face and shadowed outer side
+        const edgeX = wallEdge(side, h * 0.5, h, cx, gapHalf);
+        const lg = ctx.createLinearGradient(edgeX, 0, side < 0 ? 0 : w, 0);
+        lg.addColorStop(0, 'rgba(255,170,90,0.28)');
+        lg.addColorStop(0.12, 'rgba(255,140,70,0.05)');
+        lg.addColorStop(1, 'rgba(10,4,20,0.55)');
+        ctx.fillStyle = lg;
+        ctx.fillRect(0, 0, w, h);
+        ctx.restore();
+        // Rim light along the edge
+        ctx.strokeStyle = 'rgba(255,196,120,0.55)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        for (let y = 0; y <= h; y += 8) {
+          const x = wallEdge(side, y, h, cx, gapHalf);
+          y === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
         }
         ctx.stroke();
+      });
+
+      // Six harp wires strung wall to wall
+      const ratios = MODES[currentMode];
+      for (let i = 0; i < 6; i++) {
+        const wy = h * (0.2 + i * 0.105);
+        const xL = wallEdge(-1, wy, h, cx, gapHalf) - 6;
+        const xR = wallEdge(1, wy, h, cx, gapHalf) + 6;
+        const weight = i < 3 ? 1 : 0.4 + shimmer * 0.6;
+        const amp = smoothWind * weight * (4.5 + i * 0.8) * (0.85 + 0.15 * Math.sin(now * 0.004 * ratios[i] + i));
+        const col = i < 3 ? '94,234,212' : '252,211,77';
+        if (amp > 0.3) {
+          ctx.save();
+          ctx.shadowColor = `rgba(${col},0.9)`;
+          ctx.shadowBlur = 8 + amp * 2;
+          ctx.strokeStyle = `rgba(${col},${0.18 + smoothWind * 0.2})`;
+          ctx.lineWidth = 1;
+          [-1, 1].forEach(sg => {
+            ctx.beginPath();
+            for (let s = 0; s <= 24; s++) {
+              const t = s / 24, x = xL + (xR - xL) * t;
+              const y = wy + sg * amp * Math.sin(Math.PI * t);
+              s === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+          });
+          ctx.restore();
+          // travelling standing wave
+          ctx.strokeStyle = `rgba(${col},${0.25 + smoothWind * 0.35})`;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          for (let s = 0; s <= 48; s++) {
+            const t = s / 48, x = xL + (xR - xL) * t;
+            const y = wy + amp * 0.7 * Math.sin(Math.PI * t * (i % 3 + 2)) * Math.sin(now * 0.02 * (1 + i * 0.3));
+            s === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+        }
+        ctx.strokeStyle = `rgba(${col},${0.55 + smoothWind * 0.45})`;
+        ctx.lineWidth = 2.2 - i * 0.2;
+        ctx.beginPath(); ctx.moveTo(xL, wy); ctx.lineTo(xR, wy); ctx.stroke();
+        // brass anchor bolts
+        [xL, xR].forEach(x => {
+          const g = ctx.createRadialGradient(x - 1, wy - 1, 0.5, x, wy, 5);
+          g.addColorStop(0, '#fff1c1'); g.addColorStop(0.5, '#d4a24a'); g.addColorStop(1, '#6b4a14');
+          ctx.fillStyle = g;
+          ctx.beginPath(); ctx.arc(x, wy, 4.5, 0, Math.PI * 2); ctx.fill();
+        });
       }
 
-      // Wind Particles
-      const spd = (windSpeed + gustBoost + canyonNarrow * 0.5) * 0.65;
-      ctx.fillStyle = 'rgba(45, 212, 191, 0.55)';
-      particles.forEach(p => {
-        p.x = (p.x + spd * p.s * dt) % 1;
-        const px = p.x * w;
-        const py = h * 0.5 + (p.y - 0.5) * (h - wallDepth * 1.8);
-        ctx.fillRect(px, py, 14 * p.s, 2);
-      });
+      // Gust dust
+      if (gustBoost > 0.02) {
+        for (let k = 0; k < 24; k++) {
+          const a = now * 0.003 + k * 0.7;
+          const rr = 20 + (k * 13) % 90;
+          ctx.fillStyle = `rgba(255,214,160,${gustBoost * 0.6})`;
+          ctx.fillRect(cx + Math.cos(a) * rr * (gapHalf / 120), h * 0.55 + Math.sin(a * 1.3) * rr * 0.6, 2, 2);
+        }
+      }
+
+      if (!isWindActive) {
+        ctx.font = '600 14px system-ui, sans-serif';
+        const msg = 'Tap to start the wind · drag sideways to move the walls';
+        const tw = ctx.measureText(msg).width;
+        const bw = Math.min(w - 24, tw + 28);
+        ctx.fillStyle = 'rgba(15,8,25,0.72)';
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(cx - bw / 2, h - 52, bw, 32, 16); else ctx.rect(cx - bw / 2, h - 52, bw, 32);
+        ctx.fill();
+        ctx.fillStyle = '#fde7c4';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(msg, cx, h - 36, w - 40);
+        ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+      }
 
       requestAnimationFrame(draw);
     }
@@ -432,24 +588,6 @@
 
   <!-- Unified SynthAsyncInterop v2 Dock: Patch Sharing, Lineage, Ghost Performer & Live Room Bus -->
   
-  <!-- TrackDeck v3 — Pass-the-Tape Multi-Track Layering -->
-  <section id="trackDeckBar" class="border-t border-slate-800 bg-[#0b101b] px-3 py-2 text-xs">
-    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
-      <div class="flex flex-wrap items-center gap-1.5">
-        <span class="font-extrabold text-amber-300 uppercase tracking-wider text-[10px] mr-1">📼 TrackDeck v3</span>
-        <button id="tdRecBtn" type="button" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold transition">● Rec 4-Bar Layer</button>
-        <button id="tdPlayBtn" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition">▶ Play Layers (0)</button>
-        <button id="tdSaveBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold transition">⬇ Save Tape</button>
-        <button id="tdShareBtn" type="button" class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-semibold transition">📤 Share Tape</button>
-        <label class="cursor-pointer px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 font-semibold transition">
-          📂 Load Tape
-          <input id="tdLoadInput" type="file" accept=".json,.tape.json,.synth.json" class="hidden" />
-        </label>
-      </div>
-      <span id="tdStatus" class="font-mono text-[11px] text-slate-400">Ready — record a 4-bar layer or load a friend's tape</span>
-    </div>
-    <div id="tdLayersRow" class="max-w-7xl mx-auto flex flex-wrap items-center gap-1.5 mt-1.5"></div>
-  </section>
 
   <footer id="synthInteropDock" class="border-t border-slate-800/90 bg-[#080c14]/95 backdrop-blur px-3 py-2 z-30">
     <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -833,278 +971,6 @@
       setTimeout(checkUrlHash, 120);
     })();
   
-    // === TrackDeck v3 — iOS-Compatible Multi-Track Stem Layering ===
-    (function initTrackDeckV3() {
-      const tdTracks = []; // { id, label, originSynth, color, muted, dataUri, audioBuffer }
-      let tdPlaying = false;
-      let tdRecording = false;
-      let tdSources = [];
-      let tdRecNode = null;
-      let tdRecSink = null;
-      let tdChunks = [];
-      let tdCountdownTimer = null;
-      let tdStopTimer = null;
-
-      const elStatus = document.getElementById('tdStatus');
-      const elPlayBtn = document.getElementById('tdPlayBtn');
-      const elRecBtn = document.getElementById('tdRecBtn');
-      const elLayersRow = document.getElementById('tdLayersRow');
-
-      function getCurrentBpm() {
-        try { return Math.max(50, Math.min(200, Number(112) || 112)); } catch { return 112; }
-      }
-
-      function encodeMonoWav(floatSamples, srcRate, targetRate = 22050) {
-        const ratio = srcRate / targetRate;
-        const outLen = Math.max(1, Math.floor(floatSamples.length / ratio));
-        let peak = 0.0001;
-        const down = new Float32Array(outLen);
-        for (let i = 0; i < outLen; i++) {
-          const v = floatSamples[Math.min(floatSamples.length - 1, Math.floor(i * ratio))];
-          down[i] = v;
-          const a = Math.abs(v);
-          if (a > peak) peak = a;
-        }
-        // Normalize to -3 dBFS (~0.707)
-        const norm = Math.min(4.0, 0.707 / peak);
-        const buf = new ArrayBuffer(44 + outLen * 2);
-        const view = new DataView(buf);
-        const ws = (o, s) => { for (let i = 0; i < s.length; i++) view.setUint8(o + i, s.charCodeAt(i)); };
-        ws(0, 'RIFF'); view.setUint32(4, 36 + outLen * 2, true);
-        ws(8, 'WAVE'); ws(12, 'fmt ');
-        view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
-        view.setUint32(24, targetRate, true); view.setUint32(28, targetRate * 2, true);
-        view.setUint16(32, 2, true); view.setUint16(34, 16, true);
-        ws(36, 'data'); view.setUint32(40, outLen * 2, true);
-        for (let i = 0; i < outLen; i++) {
-          const s = Math.max(-1, Math.min(1, down[i] * norm));
-          view.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true);
-        }
-        return new Uint8Array(buf);
-      }
-
-      function u8ToBase64(u8) {
-        let bin = '';
-        const chunk = 0x8000;
-        for (let i = 0; i < u8.length; i += chunk) {
-          bin += String.fromCharCode.apply(null, u8.subarray(i, i + chunk));
-        }
-        return btoa(bin);
-      }
-
-      function base64ToArrayBuffer(b64) {
-        const bin = atob(b64);
-        const len = bin.length;
-        const u8 = new Uint8Array(len);
-        for (let i = 0; i < len; i++) u8[i] = bin.charCodeAt(i);
-        return u8.buffer;
-      }
-
-      function renderLayers() {
-        elPlayBtn.textContent = tdPlaying ? `⏹ Stop Layers (${tdTracks.length})` : `▶ Play Layers (${tdTracks.length})`;
-        elLayersRow.innerHTML = '';
-        tdTracks.forEach((tr, idx) => {
-          const pill = document.createElement('div');
-          pill.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-slate-900 border border-slate-700 text-[11px]';
-          pill.innerHTML = `
-            <span class="w-2 h-2 rounded-full" style="background:${tr.color}"></span>
-            <span class="font-semibold ${tr.muted ? 'line-through text-slate-500' : 'text-slate-200'}">L${idx + 1} • ${String(tr.label).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';')}</span>
-            <button type="button" class="td-mute text-[10px] px-1 rounded bg-slate-800 text-slate-300 hover:text-white">${tr.muted ? 'Unmute' : 'Mute'}</button>
-            <button type="button" class="td-del text-[10px] px-1 rounded bg-slate-800 text-rose-300 hover:text-rose-200">✕</button>
-          `;
-          pill.querySelector('.td-mute').addEventListener('click', () => {
-            tr.muted = !tr.muted;
-            if (tdPlaying) { stopLayers(); startLayers(); }
-            renderLayers();
-          });
-          pill.querySelector('.td-del').addEventListener('click', () => {
-            tdTracks.splice(idx, 1);
-            if (tdPlaying) { stopLayers(); if (tdTracks.length) startLayers(); }
-            renderLayers();
-          });
-          elLayersRow.appendChild(pill);
-        });
-      }
-
-      function stopLayers() {
-        tdSources.forEach(s => { try { s.stop(); } catch {} });
-        tdSources = [];
-        tdPlaying = false;
-        renderLayers();
-      }
-
-      function startLayers() {
-        if (!tdTracks.length) { elStatus.textContent = 'No layers yet — hit Rec 4-Bar Layer or Load Tape'; return; }
-        initAudio();
-        stopLayers();
-        const t0 = audioCtx.currentTime + 0.05;
-        tdTracks.forEach(tr => {
-          if (tr.muted || !tr.audioBuffer) return;
-          const src = audioCtx.createBufferSource();
-          src.buffer = tr.audioBuffer;
-          src.loop = true;
-          const g = audioCtx.createGain();
-          g.gain.value = 0.82;
-          src.connect(g);
-          g.connect(audioCtx.destination); // Direct to destination so it NEVER bleeds into masterGain recording
-          src.start(t0);
-          tdSources.push(src);
-        });
-        tdPlaying = true;
-        renderLayers();
-        elStatus.textContent = `Looping ${tdTracks.filter(t => !t.muted).length} backing layer(s)`;
-      }
-
-      function finishRecording() {
-        tdRecording = false;
-        clearTimeout(tdStopTimer);
-        if (tdRecNode) { try { masterGain.disconnect(tdRecNode); tdRecNode.disconnect(); } catch {} tdRecNode = null; }
-        if (tdRecSink) { try { tdRecSink.disconnect(); } catch {} tdRecSink = null; }
-        elRecBtn.textContent = '● Rec 4-Bar Layer';
-
-        const total = tdChunks.reduce((acc, c) => acc + c.length, 0);
-        if (total < 1024) { elStatus.textContent = 'Recording too short'; return; }
-        const merged = new Float32Array(total);
-        let off = 0;
-        for (const c of tdChunks) { merged.set(c, off); off += c.length; }
-
-        const wavU8 = encodeMonoWav(merged, audioCtx.sampleRate, 22050);
-        const b64 = u8ToBase64(wavU8);
-        const dataUri = 'data:audio/wav;base64,' + b64;
-
-        audioCtx.decodeAudioData(wavU8.buffer.slice(0), decoded => {
-          tdTracks.push({
-            id: 'trk_' + Date.now().toString(36),
-            label: "Wind Harp",
-            originSynth: "wind_harp_canyon",
-            color: "#14b8a6",
-            muted: false,
-            dataUri,
-            audioBuffer: decoded
-          });
-          elStatus.textContent = `Saved Layer ${tdTracks.length} (${(wavU8.length / 1024).toFixed(0)} KB WAV)`;
-          renderLayers();
-          startLayers();
-        });
-      }
-
-      function startRecordingFlow() {
-        initAudio();
-        if (tdRecording) { finishRecording(); return; }
-        const curBpm = getCurrentBpm();
-        const beatMs = 60000 / curBpm;
-        const loopMs = beatMs * 16; // 4 bars of 4/4
-
-        let count = 4;
-        elRecBtn.textContent = `Countdown ${count}...`;
-        elStatus.textContent = `Count-in at ${curBpm} BPM — get ready to play!`;
-        clearInterval(tdCountdownTimer);
-        tdCountdownTimer = setInterval(() => {
-          count--;
-          if (count > 0) {
-            elRecBtn.textContent = `Countdown ${count}...`;
-          } else {
-            clearInterval(tdCountdownTimer);
-            tdRecording = true;
-            tdChunks = [];
-            elRecBtn.textContent = '⏹ Stop Rec (4 Bars)';
-            elStatus.textContent = `Recording 4 bars (${(loopMs / 1000).toFixed(1)}s)...`;
-            if (tdTracks.length) startLayers();
-            tdRecNode = audioCtx.createScriptProcessor(2048, 1, 1);
-            tdRecSink = audioCtx.createGain();
-            tdRecSink.gain.value = 0;
-            tdRecNode.onaudioprocess = ev => {
-              if (!tdRecording) return;
-              tdChunks.push(new Float32Array(ev.inputBuffer.getChannelData(0)));
-            };
-            masterGain.connect(tdRecNode);
-            tdRecNode.connect(tdRecSink);
-            tdRecSink.connect(audioCtx.destination);
-            tdStopTimer = setTimeout(finishRecording, loopMs);
-          }
-        }, beatMs);
-      }
-
-      function buildTapeBundle() {
-        const curBpm = getCurrentBpm();
-        return {
-          schemaVersion: '3.0.0',
-          loopSpec: { bpm: curBpm, beatsPerBar: 4, loopBars: 4, sampleRate: 22050 },
-          musicalContext: { bpm: curBpm, beatsPerBar: 4 },
-          lineage: { originSynth: "wind_harp_canyon", turnNumber: tdTracks.length },
-          tracks: tdTracks.map((t, i) => ({
-            trackId: t.id, layerIndex: i + 1, label: t.label, originSynth: t.originSynth,
-            color: t.color, muted: t.muted, stemAudio: { format: 'audio/wav', dataUri: t.dataUri }
-          }))
-        };
-      }
-
-      async function saveOrShareTape(shareMode) {
-        if (!tdTracks.length) { elStatus.textContent = 'Record at least 1 layer first!'; return; }
-        const bundle = buildTapeBundle();
-        const jsonStr = JSON.stringify(bundle);
-        const fn = `sonic_tape_${tdTracks.length}layers_${bundle.loopSpec.bpm}bpm.tape.json`;
-        const blob = new Blob([jsonStr], { type: 'application/json' });
-        if (shareMode && navigator.share) {
-          try {
-            const file = new File([blob], fn, { type: 'application/json' });
-            if (navigator.canShare && navigator.canShare({ files: [file] })) {
-              await navigator.share({ title: 'Sonic Suite Tape', text: `Add Layer ${tdTracks.length + 1} at ${bundle.loopSpec.bpm} BPM!`, files: [file] });
-              elStatus.textContent = 'Shared tape via Share Sheet!';
-              return;
-            }
-          } catch (err) { if (err && err.name === 'AbortError') return; }
-        }
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = fn;
-        a.click();
-        elStatus.textContent = `Exported ${fn} (${(jsonStr.length / 1024).toFixed(0)} KB)`;
-      }
-
-      elRecBtn.addEventListener('click', startRecordingFlow);
-      elPlayBtn.addEventListener('click', () => tdPlaying ? stopLayers() : startLayers());
-      document.getElementById('tdSaveBtn').addEventListener('click', () => saveOrShareTape(false));
-      document.getElementById('tdShareBtn').addEventListener('click', () => saveOrShareTape(true));
-
-      document.getElementById('tdLoadInput').addEventListener('change', e => {
-        const f = e.target.files[0]; if (!f) return;
-        const r = new FileReader();
-        r.onload = async ev => {
-          try {
-            const data = JSON.parse(ev.target.result);
-            if (!Array.isArray(data.tracks) || !data.tracks.length) {
-              elStatus.textContent = 'No audio tracks[] in file';
-              return;
-            }
-            initAudio();
-            stopLayers();
-            tdTracks.length = 0;
-            for (const tr of data.tracks) {
-              const uri = tr.stemAudio && tr.stemAudio.dataUri;
-              if (!uri || !uri.includes('base64,')) continue;
-              const ab = base64ToArrayBuffer(uri.split('base64,')[1]);
-              const decoded = await audioCtx.decodeAudioData(ab);
-              tdTracks.push({
-                id: tr.trackId || ('trk_' + Math.random().toString(36).slice(2, 7)),
-                label: String(tr.label || tr.originSynth || 'Layer').replace(/[<>&"'`]/g, '').slice(0, 40),   // tapes come from other people: plain text only
-                originSynth: String(tr.originSynth || 'synth').replace(/[^\w .-]/g, '').slice(0, 60),
-                color: /^#[0-9a-fA-F]{3,8}$/.test(tr.color) ? tr.color : '#38bdf8',
-                muted: !!tr.muted,
-                dataUri: uri,
-                audioBuffer: decoded
-              });
-            }
-            renderLayers();
-            elStatus.textContent = `Loaded ${tdTracks.length} layer(s) @ ${(data.loopSpec && data.loopSpec.bpm) || 112} BPM — hit Play!`;
-          } catch {
-            elStatus.textContent = 'Could not load tape file';
-          }
-        };
-        r.readAsText(f);
-        e.target.value = '';
-      });
-    })();
   </script>
 
 
