@@ -51,6 +51,7 @@
       <div class="row">
         <button class="b" id="camBtn" type="button">📷 Camera</button>
         <label class="b" for="file">🖼️ Photo<input id="file" type="file" accept="image/*" hidden /></label>
+        <button class="b" id="demoBtn" type="button">🎲 Toy box</button>
       </div>
       <div class="row">
         <label class="t"><input type="checkbox" id="liveToggle" /> Live: rescan every loop</label>
@@ -237,6 +238,57 @@ function slotsFromLayer() {   // show the newest layer's pattern in the cells af
 }
 
 // ---------- Overlay: scan strip, slots and playhead ----------
+
+// ---------- Toy box: a drawn tabletop so the scanner plays with no camera ----------
+const TOY_COLORS = ['#e23b3b', '#f08a24', '#f5d33a', '#5cc94a', '#23b5c9', '#3d6be0', '#8b4fd6', '#e05fb4'];
+function makeToyBox() {
+  const cv = document.createElement('canvas'); cv.width = 640; cv.height = 480;
+  const c = cv.getContext('2d');
+  // wooden table
+  const wood = c.createLinearGradient(0, 0, 0, 480); wood.addColorStop(0, '#5a3a22'); wood.addColorStop(1, '#3a2414');
+  c.fillStyle = wood; c.fillRect(0, 0, 640, 480);
+  for (let i = 0; i < 26; i++) { c.strokeStyle = `rgba(${i % 2 ? '255,220,170' : '20,8,0'},0.07)`; c.lineWidth = 2 + (i % 3); c.beginPath(); c.moveTo(0, i * 19); c.bezierCurveTo(200, i * 19 + 8, 420, i * 19 - 8, 640, i * 19 + 4); c.stroke(); }
+  // dark felt mat so gaps read as rests
+  c.fillStyle = '#17171c'; c.fillRect(0, 186, 640, 108);
+  c.strokeStyle = 'rgba(255,255,255,.08)'; c.setLineDash([6, 6]); c.strokeRect(4, 190, 632, 100); c.setLineDash([]);
+  // a run of toys across the middle: blocks, crayons, balls, with a few gaps (rests)
+  const slotW = 40;
+  for (let i = 0; i < 16; i++) {
+    const x = i * slotW + slotW / 2, y = 240;
+    if (Math.random() < 0.18) continue;   // gap = rest
+    const col = TOY_COLORS[Math.floor(Math.random() * TOY_COLORS.length)];
+    const kind = Math.floor(Math.random() * 3);
+    c.save(); c.translate(x, y + (Math.random() - 0.5) * 6); c.rotate((Math.random() - 0.5) * 0.12);
+    c.shadowColor = 'rgba(0,0,0,.5)'; c.shadowBlur = 10; c.shadowOffsetY = 6;
+    c.fillStyle = col;
+    if (kind === 0) {   // brick with studs
+      c.fillRect(-18, -42, 36, 84); c.shadowColor = 'transparent';
+      c.fillStyle = 'rgba(255,255,255,.22)'; c.fillRect(-18, -42, 36, 6);
+      c.fillStyle = col; [-24, 0, 24].forEach(dy => { c.beginPath(); c.arc(0, dy, 6, 0, Math.PI * 2); c.fill(); c.strokeStyle = 'rgba(0,0,0,.25)'; c.stroke(); });
+    } else if (kind === 1) {   // crayon standing up
+      c.fillRect(-15, -34, 30, 76); c.beginPath(); c.moveTo(-15, -34); c.lineTo(0, -54); c.lineTo(15, -34); c.fill();
+      c.shadowColor = 'transparent'; c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(-15, -18, 30, 5); c.fillRect(-15, 22, 30, 5);
+      c.fillStyle = 'rgba(255,255,255,.25)'; c.fillRect(-10, -32, 4, 72);
+    } else {   // ball
+      [-21, 21].forEach(dy => {
+        c.fillStyle = col; c.beginPath(); c.arc(0, dy, 19, 0, Math.PI * 2); c.fill();
+        const g = c.createRadialGradient(-6, dy - 7, 1, 0, dy, 19); g.addColorStop(0, 'rgba(255,255,255,.55)'); g.addColorStop(0.4, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(0,0,0,.2)');
+        c.fillStyle = g; c.beginPath(); c.arc(0, dy, 19, 0, Math.PI * 2); c.fill();
+      });
+      c.shadowColor = 'transparent';
+    }
+    c.restore();
+  }
+  return cv.toDataURL('image/jpeg', 0.85);
+}
+function loadToyBox(autoScan) {
+  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; vid.srcObject = null; document.getElementById('camBtn').textContent = '📷 Camera'; }
+  photo.onload = () => { photo.hidden = false; source = 'photo'; document.getElementById('msg').hidden = true; if (autoScan && scan()) commit(true); };
+  photo.src = makeToyBox();
+}
+document.getElementById('demoBtn').onclick = () => { core.initAudio(); loadToyBox(true); };
+setTimeout(() => { if (!source) loadToyBox(false); }, 50);
+
 const ov = document.getElementById('overlay'), octx = ov.getContext('2d');
 let flashScan = 0;
 function draw() {
