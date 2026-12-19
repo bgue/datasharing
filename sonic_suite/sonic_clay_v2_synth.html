@@ -57,6 +57,8 @@
         📷 Enable AR Hand Cam
       </button>
 
+      <button id="feelBtn" type="button" title="Switch between a bright melodic sound and the deep drone" class="px-3 py-1.5 rounded-lg font-semibold text-xs bg-sky-500 hover:bg-sky-400 text-slate-950 transition">☀️ Melodic</button>
+
       <select id="rootSelect" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-medium text-amber-200 focus:outline-none">
         <option value="61.74">Root: B1 (Baritone 61.7 Hz)</option>
         <option value="65.41">Root: C2 (Warm 65.4 Hz)</option>
@@ -355,6 +357,21 @@
       }
     };
 
+    // Feel: 'melodic' walks a bright chord progression with a bell melody on top;
+    // 'drone' is the original deep, sustained cathedral drone.
+    let feel = 'melodic';
+    try { if (localStorage.getItem('sonicClayFeel') === 'drone') feel = 'drone'; } catch (_) {}
+    const ET = (st) => Math.pow(2, st / 12);
+    // Smoothly voice-led progressions, as semitones from the key note (bass note first)
+    const PROG_MAJOR = [[0, 0, 4, 7], [-5, -1, 2, 7], [-3, 0, 4, 9], [-7, 0, 5, 9]];   // I  V  vi IV
+    const PROG_MINOR = [[0, 0, 3, 7], [-4, 0, 3, 8], [3, 3, 7, 10], [-2, 2, 5, 10]];  // i  VI III VII
+    const PENTA_MAJOR = [0, 2, 4, 7, 9], PENTA_MINOR = [0, 3, 5, 7, 10];
+    function isMinorMode() { const r = MODES[currentMode].scaleRatios[2]; return Math.abs(r - 1.2) < 0.01; }
+    let chordIdx = 0, chordClock = 0, melodyStep = 7, melodyClock = 0;
+    const CHORD_SECONDS = 3.2, MELODY_BEAT = 0.4;
+    function keyHz() { return rootFreq * 2; }   // melodic feel sits an octave above the drone
+    function currentChord() { return (isMinorMode() ? PROG_MINOR : PROG_MAJOR)[chordIdx % 4]; }
+
     // =========================================================================
     // 2. SYNTH & PHYSICS PARAMETERS
     // =========================================================================
@@ -527,7 +544,7 @@
 
       isAudioActive = true;
       updateAudioBtnUI();
-      updateDroneFromGeometry();
+      applyFeel();
     }
 
     function updateAudioBtnUI() {
@@ -574,13 +591,37 @@
       formantFilter.gain.setTargetAtTime(3 + geoMetrics.extrusion * 10, now, 0.06);
 
       // 3. Spikiness drives FM modulation & warm wavefolder saturation
-      waveShaper.curve = makeWarmSaturator(geoMetrics.roughness * depth * 1.3);
+      waveShaper.curve = makeWarmSaturator(geoMetrics.roughness * depth * (feel === 'melodic' ? 0.35 : 1.3));
       pannerNode.pan.setTargetAtTime(pan, now, 0.06);
 
       subOsc.frequency.setTargetAtTime(rootFreq * 0.5, now, 0.05);
       subGain.gain.setTargetAtTime(0.26 * (1.3 - Math.min(0.6, (vStretch - 1) * 0.5)), now, 0.06);
 
+      if (feel === 'melodic') {
+        const ch = currentChord(), k = keyHz();
+        // bass, three chord tones, the third an octave up, and a soft fifth on top
+        const notes = [ch[0] - 12, ch[1], ch[2], ch[3], ch[2] + 12, ch[3] + 12];
+        const gains = [0.13, 0.1, 0.1, 0.1, 0.05 * (0.4 + geoMetrics.extrusion), 0.04 * (0.3 + geoMetrics.extrusion)];
+        droneFilter.frequency.setTargetAtTime(Math.min(4200, 900 + targetCutoff * 0.5), now, 0.08);
+        droneFilter.Q.setTargetAtTime(0.9, now, 0.08);
+        formantFilter.gain.setTargetAtTime(1.5, now, 0.08);
+        subGain.gain.setTargetAtTime(0.05, now, 0.1);
+        subOsc.frequency.setTargetAtTime(k * ET(ch[0] - 24), now, 0.12);
+        droneVoices.forEach((v, i) => {
+          const hz = k * ET(notes[i]);
+          if (v.oscA.type !== 'triangle') v.oscA.type = 'triangle';
+          v.oscA.frequency.setTargetAtTime(hz, now, 0.12);
+          v.oscB.frequency.setTargetAtTime(hz * 1.002, now, 0.12);
+          v.fmOsc.frequency.setTargetAtTime(hz * 2, now, 0.12);
+          v.fmGain.gain.setTargetAtTime(hz * geoMetrics.roughness * depth * 0.12, now, 0.08);
+          v.vGain.gain.setTargetAtTime(gains[i], now, 0.12);
+        });
+        return;
+      }
+
       droneVoices.forEach((v, i) => {
+        const droneType = i < 2 ? 'sawtooth' : (i % 2 === 0 ? 'triangle' : 'sine');
+        if (v.oscA.type !== droneType) v.oscA.type = droneType;
         // Vertical stretch above 1.15 smoothly shifts upper voices up an octave
         const octShift = (i >= 3 && vStretch > 1.12) ? 2.0 : (i >= 4 && vStretch < 0.88 ? 0.5 : 1.0);
         const hz = rootFreq * ratios[i] * octShift;
@@ -623,7 +664,11 @@
         ? (Math.random() < octaveBellLevel ? 2.0 : 1.0)
         : (isBreakaway ? 1.5 : 1.0);
 
-      const freq = rootFreq * scale[idx % scale.length] * octMult;
+      let freq = rootFreq * scale[idx % scale.length] * octMult;
+      if (feel === 'melodic') {
+        const ch = currentChord(), tone = ch[1 + Math.floor(Math.random() * 3)];
+        freq = keyHz() * ET(tone + (side === 'right' ? 12 + (Math.random() < octaveBellLevel ? 12 : 0) : 0));
+      }
 
       const osc = audioCtx.createOscillator();
       const harmOsc = audioCtx.createOscillator();
@@ -684,6 +729,83 @@
 
       sendMidiNote(freq, peakGain, dur);
     }
+
+    // Soft bell used by the melodic feel
+    function playBell(freq, gain, dur) {
+      const now = audioCtx.currentTime;
+      const o1 = audioCtx.createOscillator(), o2 = audioCtx.createOscillator(), g2 = audioCtx.createGain();
+      const vca = audioCtx.createGain(), pan = audioCtx.createStereoPanner();
+      o1.type = 'sine'; o2.type = 'sine';
+      o1.frequency.value = freq; o2.frequency.value = freq * 3.01;
+      g2.gain.setValueAtTime(0.25, now); g2.gain.exponentialRampToValueAtTime(0.001, now + dur * 0.4);
+      vca.gain.setValueAtTime(0.0001, now);
+      vca.gain.linearRampToValueAtTime(gain, now + 0.008);
+      vca.gain.exponentialRampToValueAtTime(0.0005, now + dur);
+      pan.pan.value = Math.max(-0.6, Math.min(0.6, geoMetrics.asymmetry * 1.2 + (Math.random() - 0.5) * 0.3));
+      o1.connect(vca); o2.connect(g2); g2.connect(vca); vca.connect(pan);
+      pan.connect(compressor); pan.connect(delayNode); pan.connect(reverbConv);
+      o1.start(now); o2.start(now); o1.stop(now + dur + 0.05); o2.stop(now + dur + 0.05);
+      sendMidiNote(freq, gain, dur);
+    }
+
+    // Advance the chords and walk a pentatonic melody over them (melodic feel only)
+    function stepHarmony(dt) {
+      if (feel !== 'melodic' || !audioCtx || !isAudioActive) return;
+      let changed = false;
+      if (seqPlaying) {
+        if (chordIdx !== activeSlot % 4) { chordIdx = activeSlot % 4; changed = true; }
+      } else {
+        chordClock += dt;
+        if (chordClock >= CHORD_SECONDS) { chordClock -= CHORD_SECONDS; chordIdx = (chordIdx + 1) % 4; changed = true; }
+      }
+      if (changed) updateDroneFromGeometry();
+
+      melodyClock += dt;
+      if (melodyClock < MELODY_BEAT) return;
+      melodyClock -= MELODY_BEAT;
+      // pulling the clay out makes the melody busier; a tall shape sits higher
+      const busy = 0.3 + Math.min(0.6, geoMetrics.extrusion * 1.5 + geoMetrics.roughness * 0.3);
+      if (!changed && Math.random() > busy) return;
+      const penta = isMinorMode() ? PENTA_MINOR : PENTA_MAJOR;
+      const ch = currentChord();
+      const centre = 7 + Math.round((geoMetrics.verticality - 1) * 6);
+      if (changed) {
+        // land on a chord tone near the current note
+        let best = melodyStep, bestD = 99;
+        for (let st = 0; st < 15; st++) {
+          const semi = Math.floor(st / 5) * 12 + penta[st % 5];
+          if (ch.slice(1).some(t => ((semi - t) % 12 + 12) % 12 === 0) && Math.abs(st - melodyStep) < bestD) { bestD = Math.abs(st - melodyStep); best = st; }
+        }
+        melodyStep = best;
+      } else {
+        const r = Math.random();
+        const move = r < 0.35 ? 1 : r < 0.7 ? -1 : r < 0.82 ? 2 : r < 0.94 ? -2 : 0;
+        melodyStep += move + (melodyStep < centre - 3 ? 1 : melodyStep > centre + 3 ? -1 : 0);
+        melodyStep = Math.max(0, Math.min(14, melodyStep));
+      }
+      const semi = Math.floor(melodyStep / 5) * 12 + penta[melodyStep % 5];
+      const dur = changed ? 1.6 : (Math.random() < 0.3 ? 1.1 : 0.7);
+      playBell(keyHz() * 2 * ET(semi), 0.07 + octaveBellLevel * 0.05, dur);
+    }
+
+    function setFeelBtn() {
+      const btn = document.getElementById('feelBtn');
+      btn.textContent = feel === 'melodic' ? '☀️ Melodic' : '🌙 Deep drone';
+      btn.className = feel === 'melodic'
+        ? 'px-3 py-1.5 rounded-lg font-semibold text-xs bg-sky-500 hover:bg-sky-400 text-slate-950 transition'
+        : 'px-3 py-1.5 rounded-lg font-semibold text-xs bg-slate-800 hover:bg-slate-700 text-violet-300 border border-slate-700 transition';
+    }
+    setFeelBtn();
+    function applyFeel() {
+      setFeelBtn();
+      if (spaceWet && audioCtx) spaceWet.gain.setTargetAtTime(feel === 'melodic' ? spaceMix * 0.6 : spaceMix, audioCtx.currentTime, 0.2);
+      updateDroneFromGeometry();
+    }
+    document.getElementById('feelBtn').addEventListener('click', () => {
+      feel = feel === 'melodic' ? 'drone' : 'melodic';
+      try { localStorage.setItem('sonicClayFeel', feel); } catch (_) {}
+      applyFeel();
+    });
 
     // =========================================================================
     // 4. WEBMIDI OUT SUPPORT
@@ -1407,7 +1529,7 @@
     document.getElementById('spaceSlider').addEventListener('input', (e) => {
       spaceMix = Number(e.target.value);
       document.getElementById('spaceVal').textContent = `${Math.round(spaceMix * 100)}%`;
-      if (spaceWet && audioCtx) spaceWet.gain.setTargetAtTime(spaceMix, audioCtx.currentTime, 0.04);
+      if (spaceWet && audioCtx) spaceWet.gain.setTargetAtTime(feel === 'melodic' ? spaceMix * 0.6 : spaceMix, audioCtx.currentTime, 0.04);
     });
 
     document.getElementById('masterSlider').addEventListener('input', (e) => {
@@ -1450,6 +1572,7 @@
         rootFreq,
         currentMode,
         detail: CLAY_DETAIL,
+        feel,
         targetRadii: Array.from(targetRadii, v => Math.round(v * 1000) / 1000),
         seqSlots: seqSlots.map(s => Array.from(s.radii, v => Math.round(v * 1000) / 1000))
       };
@@ -1474,6 +1597,7 @@
             currentMode = data.currentMode;
             document.getElementById('modeSelect').value = currentMode;
           }
+          if (data.feel === 'melodic' || data.feel === 'drone') { feel = data.feel; applyFeel(); }
           const shape = resampleRadii(data.targetRadii);
           if (shape) targetRadii.set(shape);
           if (Array.isArray(data.seqSlots)) {
@@ -1507,6 +1631,8 @@
         clayMesh.rotation.y += dt * 0.28;
         clayMesh.rotation.x = Math.sin(now * 0.0004) * 0.12;
       }
+
+      stepHarmony(dt);
 
       // 8-Step Morphing Sequencer interpolation
       if (seqPlaying && !effector.latched) {
