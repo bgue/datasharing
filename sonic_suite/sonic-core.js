@@ -78,8 +78,10 @@
     function stepOf(a) { var t = total(); return ((a % t) + t) % t; }
 
     // ---------- audio ----------
+    document.addEventListener('visibilitychange', function () { if (!document.hidden && ctx && ctx.state !== 'running') { try { var pr = ctx.resume(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {} } });
     function initAudio() {
-      if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return ctx; }
+      // iOS reports 'interrupted' after a call, Siri or a lock; resume from anything but 'running'.
+      if (ctx) { if (ctx.state !== 'running') { try { var pr = ctx.resume(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {} } return ctx; }
       try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
       ctx = new (window.AudioContext || window.webkitAudioContext)();
       if (!navigator.audioSession) {   // iOS 15-16: a playing <audio> lets sound through the silent switch
@@ -128,6 +130,8 @@
     }
     function sched() {
       if (!playing) return;
+      // Throttled timers (background tab) leave nextT behind: skip ahead in phase instead of firing a burst.
+      if (nextT < ctx.currentTime - 0.25) { var miss = Math.ceil((ctx.currentTime - nextT) / stepDur()); absStep += miss; nextT += miss * stepDur(); }
       while (nextT < ctx.currentTime + 0.12) { step(absStep, nextT); nextT += stepDur(); absStep++; }
     }
     function step(a, t) {
@@ -282,7 +286,7 @@
       var u = unb64url(str), res = [], i = 0;
       while (i + 1 < u.length) {
         var voice = u[i] & 7, muted = !!(u[i] & 8), n = u[i + 1]; i += 2;
-        if (voice >= o.voices.length) break;
+        if (voice >= o.voices.length) { i += 3 * n; continue; }   // skip a layer this page can't play, keep the rest
         var evs = [];
         for (var k = 0; k < n && i + 2 < u.length; k++, i += 3) evs.push({ step: u[i] % 64, a: u[i + 1], b: u[i + 2] });
         res.push({ voice: voice, muted: muted, color: o.voices[voice].color, events: evs });
@@ -297,7 +301,7 @@
       if (layers.length) p.set('loop', encode());
       return p.toString();
     }
-    function saveHash() { clearTimeout(hashTimer); hashTimer = setTimeout(function () { history.replaceState(null, '', '#' + params()); }, 150); }
+    function saveHash() { clearTimeout(hashTimer); hashTimer = setTimeout(function () { try { history.replaceState(null, '', '#' + params()); } catch (e) {} }, 150); }
     function loadHash() {
       var hs = location.hash.replace(/^#/, ''); if (!hs) return false;
       var p = new URLSearchParams(hs); if (p.get('v') !== '1') return false;
@@ -334,7 +338,7 @@
     }
     function share() {
       clearTimeout(hashTimer);
-      var hash = params(); history.replaceState(null, '', '#' + hash);
+      var hash = params(); try { history.replaceState(null, '', '#' + hash); } catch (e) {}
       var url = location.href, text = o.shareText ? o.shareText(layers.length) : 'Add a layer!';
       if (url.length <= SHORTEN_OVER) { offer(url, text, true); return; }
       E.share.disabled = true; status('Making a short link…');
@@ -380,6 +384,7 @@
       initAudio();
       if (recLayer) { finishRec(true); return; }
       if (armed) { armed = false; if (!layers.length) stop(); sync(); return; }
+      if (layers.length >= 8) { status('A loop holds 8 layers. Undo one to add another.'); return; }   // the link format keeps 8
       if (!playing) { armed = true; start(true); status('Count-in: 4 clicks, then play!'); }
       else beginRec(Math.round(nowAbs()));
       sync();
