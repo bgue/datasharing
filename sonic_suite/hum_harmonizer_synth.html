@@ -21,12 +21,12 @@
   button.b.on { outline: 2px solid var(--accent); background: rgba(56,189,248,.14); }
   #micBtn { background: #0369a1; border-color: transparent; font-size: 15px; padding: 12px 16px; }
   #micBtn.live { background: #15803d; }
-  .lane { width: 100%; height: 240px; display: block; border-radius: 12px; background: #0b0f16; margin-top: 8px; touch-action: none; }
+  .lane { width: 100%; height: 260px; display: block; border-radius: 14px; background: #0b0f16; margin-top: 8px; touch-action: none; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(56,189,248,.15), 0 8px 24px rgba(0,0,0,.4); }
   label.t { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dim); background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; }
   label.t select { background: #0f141c; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px; font: inherit; font-size: 13px; }
   .keys { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; margin-top: 8px; }
-  .key { border-radius: 12px; padding: 14px 0; text-align: center; font-weight: 800; font-size: 14px; background: var(--panel2); border: 1px solid var(--line); user-select: none; -webkit-user-select: none; touch-action: none; cursor: pointer; }
-  .key.lit { background: rgba(56,189,248,.3); border-color: var(--accent); }
+  .key { border-radius: 12px; padding: 14px 0; text-align: center; font-weight: 800; font-size: 15px; background: linear-gradient(180deg, #243044, #151c28); border: 1px solid var(--line); box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 3px 8px rgba(0,0,0,.35); transition: transform .05s; user-select: none; -webkit-user-select: none; touch-action: none; cursor: pointer; }
+  .key.lit { background: rgba(56,189,248,.3); border-color: var(--accent); transform: translateY(1px) scale(.97); box-shadow: 0 0 16px rgba(56,189,248,.5); }
   #now { font: 13px ui-monospace, Menlo, monospace; color: var(--dim); }
   #now b { color: var(--text); font-size: 18px; }
   .hint { font-size: 12px; color: var(--dim); margin: 6px 0 0; }
@@ -256,49 +256,94 @@ document.getElementById('micBtn').onclick = toggleMic;
 const lane = document.getElementById('lane'), lctx = lane.getContext('2d');
 const lastNotes = [];
 const loopFlash = [];   // { d, t, color }
+function hexA(hex, a) { const n = parseInt(hex.slice(1, 7), 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; }
+const HARM_COLORS = ['#fbbf24', '#f472b6', '#a3e635', '#c4b5fd'];
+const ripples = [];
 function drawLane() {
-  const dpr = window.devicePixelRatio || 1, w = lane.clientWidth, h = lane.clientHeight;
-  if (lane.width !== Math.round(w * dpr)) { lane.width = Math.round(w * dpr); lane.height = Math.round(h * dpr); }
+  const dpr = window.devicePixelRatio || 1, w = lane.clientWidth, h = lane.clientHeight, now = performance.now();
+  if (lane.width !== Math.round(w * dpr) || lane.height !== Math.round(h * dpr)) { lane.width = Math.round(w * dpr); lane.height = Math.round(h * dpr); }
   const c = lctx; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
-  // visible range: 2 octaves centered around recent singing
+  const col = VOICES[core.voice].color;
+  // without a mic, taps leave the same trail a voice would
+  if (!mic) {
+    const last = trail[trail.length - 1];
+    if (tapDeg != null) trail.push({ t: now, m: degToMidi(tapDeg), d: tapDeg });
+    else if (last && last.m != null) trail.push({ t: now, m: null, d: null });
+    if (trail.length > 600) trail.splice(0, trail.length - 600);
+  }
+  // visible range: 2 octaves that drift smoothly toward recent singing
   const recent = trail.filter(p => p.m != null).slice(-60);
-  const center = recent.length ? recent.reduce((a, p) => a + p.m, 0) / recent.length : BASE + key + 24 + 5;
-  laneLo = Math.round(center - 12); const lo = laneLo, hi = lo + 24;
+  const target = recent.length ? recent.reduce((a, p) => a + p.m, 0) / recent.length - 12 : BASE + key + 24 + 5 - 12;
+  drawLane.lo = drawLane.lo == null ? target : drawLane.lo + (target - drawLane.lo) * 0.04;
+  laneLo = Math.round(drawLane.lo); const lo = drawLane.lo, hi = lo + 24;
   const y = (m) => h - (m - lo) / (hi - lo) * h;
-  const s = scale();
-  for (let m = lo; m <= hi; m++) {
-    const rel = ((m - key) % 12 + 12) % 12;
-    if (!s.includes(rel)) continue;
-    c.fillStyle = rel === 0 ? 'rgba(56,189,248,.18)' : 'rgba(148,163,184,.08)';
-    c.fillRect(0, y(m) - h / 50, w, h / 25);
-    c.fillStyle = rel === 0 ? '#7dd3fc' : '#64748b'; c.font = '10px ui-monospace, Menlo, monospace';
-    c.fillText(noteName(m), 4, y(m) + 3);
+  // backdrop: night-stage gradient
+  const bg = c.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, '#0b1222'); bg.addColorStop(1, '#05070d');
+  c.fillStyle = bg; c.fillRect(0, 0, w, h);
+  const s = scale(), nowX = w - 46;
+  // rails for the in-key notes; home notes glow
+  for (let m = Math.floor(lo); m <= Math.ceil(hi); m++) {
+    const rel = ((m - key) % 12 + 12) % 12; if (!s.includes(rel)) continue;
+    const yy = y(m), home = rel === 0, active = (cur != null && Math.round(degToMidi(cur)) === m) || (tapDeg != null && Math.round(degToMidi(tapDeg)) === m);
+    const g = c.createLinearGradient(0, 0, w, 0);
+    g.addColorStop(0, hexA(home ? '#38bdf8' : '#94a3b8', home ? 0.05 : 0.02)); g.addColorStop(1, hexA(home ? '#38bdf8' : '#94a3b8', home ? 0.22 : 0.10));
+    c.fillStyle = active ? hexA(col, 0.28) : g; c.fillRect(0, yy - h / 52, w, h / 26);
+    // note-name pill on the left
+    const label = noteName(m); c.font = '700 10px ui-monospace, Menlo, monospace';
+    const tw = c.measureText(label).width + 10;
+    c.fillStyle = active ? col : home ? 'rgba(56,189,248,.25)' : 'rgba(15,23,42,.8)';
+    c.beginPath(); c.roundRect ? c.roundRect(4, yy - 7, tw, 14, 7) : c.rect(4, yy - 7, tw, 14); c.fill();
+    c.fillStyle = active ? '#0b1222' : home ? '#bae6fd' : '#64748b'; c.fillText(label, 9, yy + 3.5);
   }
-  const now = performance.now(), span = 4000;
-  // snapped notes as bars
-  for (let i = 1; i < trail.length; i++) {
-    const p = trail[i]; if (p.d == null) continue;
-    const x = w - (now - p.t) / span * w, m = degToMidi(p.d);
-    c.fillStyle = VOICES[core.voice].color; c.globalAlpha = 0.55;
-    c.fillRect(x - 3, y(m) - h / 50, 4, h / 25);
+  // the "now" line
+  c.strokeStyle = 'rgba(255,255,255,.12)'; c.lineWidth = 1; c.setLineDash([3, 5]); c.beginPath(); c.moveTo(nowX, 0); c.lineTo(nowX, h); c.stroke(); c.setLineDash([]);
+  const span = 4000, X = (t) => nowX - (now - t) / span * nowX;
+  // snapped notes as glowing capsules (one per held run)
+  let runStart = null, runD = null;
+  const flushRun = (endT) => {
+    if (runD == null) return;
+    const x0 = Math.max(0, X(runStart)), x1 = X(endT), yy = y(degToMidi(runD));
+    if (x1 > x0) { c.save(); c.shadowColor = col; c.shadowBlur = 10; c.fillStyle = hexA(col, 0.65); c.beginPath(); c.roundRect ? c.roundRect(x0, yy - 5, x1 - x0, 10, 5) : c.rect(x0, yy - 5, x1 - x0, 10); c.fill(); c.restore(); }
+  };
+  for (let i = 0; i < trail.length; i++) {
+    const p = trail[i];
+    if (p.d !== runD) { flushRun(p.t); runD = p.d; runStart = p.t; }
   }
-  c.globalAlpha = 1;
-  // raw pitch line
-  c.strokeStyle = '#f8fafc'; c.lineWidth = 2; c.beginPath(); let on = false;
-  trail.forEach(p => {
-    if (p.m == null) { on = false; return; }
-    const x = w - (now - p.t) / span * w;
-    if (!on) { c.moveTo(x, y(p.m)); on = true; } else c.lineTo(x, y(p.m));
-  });
-  c.stroke();
-  // loop notes as they play
+  flushRun(now);
+  // raw pitch: a soft white ribbon
+  c.save(); c.strokeStyle = 'rgba(248,250,252,.9)'; c.lineWidth = 2; c.lineJoin = 'round'; c.shadowColor = '#fff'; c.shadowBlur = 6; c.beginPath(); let on = false;
+  trail.forEach(p => { if (p.m == null) { on = false; return; } const x = X(p.t); if (!on) { c.moveTo(x, y(p.m)); on = true; } else c.lineTo(x, y(p.m)); });
+  c.stroke(); c.restore();
+  // the singer (comet head) and the harmony band (smaller orbs) at the now line
+  const d = cur != null ? cur : tapDeg;
+  if (d != null) {
+    const pulse = 1 + 0.12 * Math.sin(now / 90);
+    partMidis(d).forEach((m, i) => {
+      if (Math.abs(m - degToMidi(d)) < 0.1) return;
+      const yy = y(m), hc = HARM_COLORS[i % HARM_COLORS.length];
+      c.strokeStyle = hexA(hc, 0.35); c.lineWidth = 1.5; c.beginPath(); c.moveTo(nowX, y(degToMidi(d))); c.lineTo(nowX + 18, yy); c.stroke();
+      c.save(); c.shadowColor = hc; c.shadowBlur = 12; c.fillStyle = hc; c.beginPath(); c.arc(nowX + 18, yy, 6 * pulse, 0, Math.PI * 2); c.fill(); c.restore();
+    });
+    const yy = y(degToMidi(d));
+    const halo = c.createRadialGradient(nowX, yy, 2, nowX, yy, 30); halo.addColorStop(0, hexA(col, 0.6)); halo.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = halo; c.fillRect(nowX - 30, yy - 30, 60, 60);
+    c.save(); c.shadowColor = col; c.shadowBlur = 18; c.fillStyle = '#fff'; c.beginPath(); c.arc(nowX, yy, 7 * pulse, 0, Math.PI * 2); c.fill(); c.restore();
+    c.font = '800 12px system-ui'; c.textAlign = 'right'; c.fillStyle = '#fff'; c.fillText(noteName(degToMidi(d)), nowX - 12, yy - 10); c.textAlign = 'left';
+  } else if (!mic && !trail.some(p => p.m != null && now - p.t < 6000)) {
+    // idle: a breathing wave and a hint
+    c.save(); c.strokeStyle = hexA(col, 0.5); c.lineWidth = 2; c.shadowColor = col; c.shadowBlur = 8; c.beginPath();
+    for (let x = 0; x <= w; x += 4) { const yy = h * 0.5 + Math.sin(x / 30 + now / 600) * 10 * Math.sin(now / 1500 + x / 200); x ? c.lineTo(x, yy) : c.moveTo(x, yy); }
+    c.stroke(); c.restore();
+    c.fillStyle = 'rgba(255,255,255,.6)'; c.font = '600 13px system-ui'; c.textAlign = 'center';
+    c.fillText('Hum a note, or drag up and down here', w / 2, h * 0.32); c.textAlign = 'left';
+  }
+  // loop notes as they play: rings at the now line
   for (let i = loopFlash.length - 1; i >= 0; i--) {
-    const f = loopFlash[i], age = (now - f.t) / 500;
+    const f = loopFlash[i], age = (now - f.t) / 600;
     if (age > 1) { loopFlash.splice(i, 1); continue; }
-    c.globalAlpha = 1 - age; c.fillStyle = f.color;
-    c.beginPath(); c.arc(w - 18, y(degToMidi(f.d)), 7 + age * 10, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = hexA(f.color && f.color[0] === '#' ? f.color : col, 1 - age); c.lineWidth = 3;
+    c.beginPath(); c.arc(nowX, y(degToMidi(f.d)), 6 + age * 22, 0, Math.PI * 2); c.stroke();
   }
-  c.globalAlpha = 1;
   requestAnimationFrame(drawLane);
 }
 let laneLo = 60;

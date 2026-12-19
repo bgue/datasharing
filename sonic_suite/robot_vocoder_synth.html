@@ -21,11 +21,11 @@
   button.b.on { outline: 2px solid var(--accent); }
   #micBtn { font-size: 15px; padding: 12px 16px; background: #0f766e; border-color: transparent; }
   #micBtn.live { background: #15803d; }
-  .bands { width: 100%; height: 120px; display: block; border-radius: 12px; background: #050808; margin-top: 8px; }
+  .bands { width: 100%; height: 250px; display: block; border-radius: 14px; background: #050808; margin-top: 8px; box-shadow: inset 0 0 0 1px rgba(45,212,191,.15), 0 8px 24px rgba(0,0,0,.4); }
   .chords { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
-  .chord { border-radius: 16px; height: 72px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--panel2); border: 2px solid var(--line); user-select: none; -webkit-user-select: none; touch-action: none; cursor: pointer; }
+  .chord { border-radius: 16px; height: 72px; box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 4px 12px rgba(0,0,0,.3); transition: transform .06s; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--panel2); border: 2px solid var(--line); user-select: none; -webkit-user-select: none; touch-action: none; cursor: pointer; }
   .chord b { font-size: 20px; } .chord span { font-size: 11px; color: var(--dim); }
-  .chord.on { border-color: var(--accent); background: rgba(45,212,191,.18); }
+  .chord.on { border-color: var(--accent); background: rgba(45,212,191,.18); transform: scale(.97); box-shadow: 0 0 18px rgba(45,212,191,.45); }
   label.t { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dim); background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; }
   label.t select { background: #0a100f; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px; font: inherit; font-size: 13px; }
   .hint { font-size: 12px; color: var(--dim); margin: 6px 0 0; }
@@ -213,26 +213,105 @@ document.addEventListener('keydown', (e) => {
 });
 document.addEventListener('keyup', (e) => { if ('123456'.includes(e.key)) chordUp(); });
 
-// ---------- Band display ----------
+// ---------- The robot: a drawn head whose mouth grille shows the voice bands ----------
 const bands = document.getElementById('bands'), bctx = bands.getContext('2d'), tmp = new Float32Array(32);
+const lv = new Float32Array(NB);
+let lastChordDrawn = -1, spark = 0, blinkAt = performance.now() + 2500;
+function rr(c, x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+function hexA(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; }
 function draw() {
-  const dpr = window.devicePixelRatio || 1, w = bands.clientWidth, h = bands.clientHeight;
-  if (bands.width !== Math.round(w * dpr)) { bands.width = Math.round(w * dpr); bands.height = Math.round(h * dpr); }
-  bctx.setTransform(dpr, 0, 0, dpr, 0, 0); bctx.clearRect(0, 0, w, h);
-  const bw = w / NB, col = VOICES[core.voice].color;
+  const dpr = window.devicePixelRatio || 1, w = bands.clientWidth, h = bands.clientHeight, now = performance.now();
+  if (bands.width !== Math.round(w * dpr) || bands.height !== Math.round(h * dpr)) { bands.width = Math.round(w * dpr); bands.height = Math.round(h * dpr); }
+  const c = bctx; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+  const vi = core.voice, col = VOICES[vi].color;
+  // levels
+  let loud = 0;
   for (let i = 0; i < NB; i++) {
     let v = 0;
     if (voc) { voc.levels[i].getFloatTimeDomainData(tmp); v = Math.min(1, tmp[tmp.length - 1] * 9 * (1 + i / NB)); }
-    v = Math.max(v, (draw.ghost[i] || 0)); draw.ghost[i] = (draw.ghost[i] || 0) * 0.9;
-    bctx.fillStyle = col; bctx.globalAlpha = 0.3 + 0.7 * v;
-    const bh = Math.max(3, v * (h - 8));
-    bctx.fillRect(i * bw + 2, h - bh - 4, bw - 4, bh);
+    v = Math.max(v, draw.ghost[i] || 0); draw.ghost[i] = (draw.ghost[i] || 0) * 0.9;
+    lv[i] = Math.max(v, lv[i] * 0.8); loud = Math.max(loud, lv[i]);
   }
-  bctx.globalAlpha = 1;
+  if (chord !== lastChordDrawn) { spark = 1; lastChordDrawn = chord; }
+  // backdrop: lab wall with a glow behind the head
+  const bg = c.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, '#0b1414'); bg.addColorStop(1, '#040707');
+  c.fillStyle = bg; c.fillRect(0, 0, w, h);
+  const halo = c.createRadialGradient(w / 2, h * 0.5, 10, w / 2, h * 0.5, h * 0.75);
+  halo.addColorStop(0, hexA(col, 0.12 + loud * 0.25)); halo.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = halo; c.fillRect(0, 0, w, h);
+  c.strokeStyle = 'rgba(148,163,184,.06)'; c.lineWidth = 1;
+  for (let x = 12; x < w; x += 24) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke(); }
+
+  // head geometry
+  const H = h * 0.74, W = Math.min(w * 0.62, H * 1.15), x0 = w / 2 - W / 2, y0 = h * 0.2 + Math.sin(now / 700) * 2 - loud * 3;
+  // antenna (sparks when the chord changes)
+  c.strokeStyle = '#94a3b8'; c.lineWidth = 3;
+  if (vi === 2) {          // organ: a row of pipes on top
+    for (let i = 0; i < 7; i++) { const pw = W * 0.08, px = w / 2 - pw * 3.5 + i * pw, ph = H * (0.12 + 0.05 * Math.abs(3 - i)) * (1 + lv[i * 2] * 0.3); const g = c.createLinearGradient(px, 0, px + pw, 0); g.addColorStop(0, '#78350f'); g.addColorStop(0.5, '#fde68a'); g.addColorStop(1, '#92400e'); c.fillStyle = g; rr(c, px + 1, y0 - ph, pw - 2, ph + 4, 2); c.fill(); }
+  } else {
+    const ants = vi === 3 ? [-0.25, 0.25] : [0];
+    ants.forEach(ax => {
+      const tx = w / 2 + ax * W, ty = y0 - H * 0.2;
+      c.beginPath(); c.moveTo(w / 2 + ax * W * 0.6, y0); c.lineTo(tx, ty); c.stroke();
+      const r = 5 + spark * 4;
+      c.save(); c.shadowColor = col; c.shadowBlur = 8 + spark * 20; c.fillStyle = spark > 0.1 ? '#fff' : col; c.beginPath(); c.arc(tx, ty, r, 0, Math.PI * 2); c.fill(); c.restore();
+      if (spark > 0.15) { c.strokeStyle = hexA(col, spark); c.lineWidth = 2; for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2 + now / 200; c.beginPath(); c.moveTo(tx + Math.cos(a) * 9, ty + Math.sin(a) * 9); c.lineTo(tx + Math.cos(a) * (12 + spark * 10), ty + Math.sin(a) * (12 + spark * 10)); c.stroke(); } c.strokeStyle = '#94a3b8'; c.lineWidth = 3; }
+    });
+  }
+  if (vi === 1) { c.save(); c.strokeStyle = hexA('#fde68a', 0.8); c.lineWidth = 3; c.shadowColor = '#fde68a'; c.shadowBlur = 12; c.beginPath(); c.ellipse(w / 2, y0 - H * 0.12, W * 0.32, H * 0.06, 0, 0, Math.PI * 2); c.stroke(); c.restore(); }   // choir halo
+  // ears
+  [-1, 1].forEach(s => { const g = c.createLinearGradient(0, y0 + H * 0.3, 0, y0 + H * 0.7); g.addColorStop(0, '#cbd5e1'); g.addColorStop(1, '#475569'); c.fillStyle = g; rr(c, w / 2 + s * W / 2 - (s > 0 ? 0 : W * 0.08), y0 + H * 0.3, W * 0.08, H * 0.36, 6); c.fill(); c.fillStyle = hexA(col, 0.4 + lv[s > 0 ? 12 : 3] * 0.6); c.beginPath(); c.arc(w / 2 + s * (W / 2 + W * 0.04), y0 + H * 0.48, 4, 0, Math.PI * 2); c.fill(); });
+  // head shell: brushed metal with a rim light
+  const sh = c.createLinearGradient(x0, y0, x0 + W, y0 + H);
+  sh.addColorStop(0, '#e2e8f0'); sh.addColorStop(0.35, '#94a3b8'); sh.addColorStop(1, '#334155');
+  c.save(); c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = 18; c.shadowOffsetY = 8; c.fillStyle = sh; rr(c, x0, y0, W, H, H * 0.18); c.fill(); c.restore();
+  c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 1.5; rr(c, x0 + 1, y0 + 1, W - 2, H - 2, H * 0.18); c.stroke();
+  // face plate
+  const fx = x0 + W * 0.08, fy = y0 + H * 0.1, fw = W * 0.84, fh = H * 0.8;
+  const fp = c.createLinearGradient(0, fy, 0, fy + fh); fp.addColorStop(0, '#0f1a1a'); fp.addColorStop(1, '#050909');
+  c.fillStyle = fp; rr(c, fx, fy, fw, fh, H * 0.12); c.fill();
+  // rivets
+  c.fillStyle = '#cbd5e1'; [[x0 + 14, y0 + 14], [x0 + W - 14, y0 + 14], [x0 + 14, y0 + H - 14], [x0 + W - 14, y0 + H - 14]].forEach(([rx, ry]) => { c.beginPath(); c.arc(rx, ry, 2.4, 0, Math.PI * 2); c.fill(); });
+  // eyes: blink now and then; alien gets three
+  if (now > blinkAt + 140) blinkAt = now + 1800 + Math.random() * 3000;
+  const blink = now > blinkAt ? 0.12 : 1;
+  const look = Math.sin(now / 1600) * fw * 0.03;
+  const eyes = vi === 3 ? [-0.27, 0, 0.27] : [-0.22, 0.22];
+  eyes.forEach((ex, k) => {
+    const cx = w / 2 + ex * fw + look, cy = fy + fh * (vi === 3 && k === 1 ? 0.2 : 0.3), er = fh * (vi === 3 ? 0.1 : 0.13);
+    c.save(); c.shadowColor = col; c.shadowBlur = 14 + loud * 16; c.fillStyle = col;
+    if (vi === 0) rr(c, cx - er, cy - er * blink, er * 2, er * 2 * blink, 4);
+    else { c.beginPath(); c.ellipse(cx, cy, er, er * blink, 0, 0, Math.PI * 2); }
+    c.fill(); c.restore();
+    if (blink > 0.5) { c.fillStyle = 'rgba(255,255,255,.85)'; c.beginPath(); c.arc(cx - er * 0.35, cy - er * 0.35, er * 0.22, 0, Math.PI * 2); c.fill(); }
+  });
+  // mouth grille: the vocoder bands as LED columns
+  const mx = fx + fw * 0.12, my = fy + fh * 0.52, mw = fw * 0.76, mh = fh * 0.36, bw = mw / NB;
+  c.fillStyle = '#020404'; rr(c, mx - 4, my - 4, mw + 8, mh + 8, 8); c.fill();
+  for (let i = 0; i < NB; i++) {
+    const v = lv[i], segs = 6, on = Math.round(v * segs);
+    for (let s = 0; s < segs; s++) {
+      const lit = Math.abs(s - (segs - 1) / 2) * 2 < on;   // grows from the middle, like a talking mouth
+      const sx = mx + i * bw + 1.5, sy = my + s * mh / segs + 1, sw = bw - 3, shh = mh / segs - 2;
+      c.fillStyle = lit ? col : 'rgba(148,163,184,.10)';
+      if (lit) { c.save(); c.shadowColor = col; c.shadowBlur = 6; }
+      rr(c, sx, sy, sw, shh, 1.5); c.fill();
+      if (lit) c.restore();
+    }
+  }
+  // chest screen: current chord, like a status LED
+  c.save(); c.font = '800 13px ui-monospace, Menlo, monospace'; c.textAlign = 'center';
+  const label = ROMAN[mood][chord] + ' · ' + NOTE[chordMidis(chord)[1] % 12] + (mic ? '  ● LIVE' : '');
+  c.textAlign = 'left'; const tw = c.measureText(label).width + 20, ty = 24;
+  c.fillStyle = 'rgba(0,0,0,.55)'; rr(c, 10, ty - 15, tw, 22, 11); c.fill();
+  c.fillStyle = mic ? '#86efac' : col; c.fillText(label, 20, ty);
+  c.restore();
+  if (held && !mic) ghostChord();   // the robot "sings" while a pad is held
+  spark *= 0.9;
   requestAnimationFrame(draw);
 }
+
 draw.ghost = [];
-function ghostChord() { for (let i = 0; i < NB; i++) draw.ghost[i] = Math.max(draw.ghost[i] || 0, 0.35 + 0.4 * Math.exp(-((i - 5) ** 2) / 8)); }
+function ghostChord() { const t = performance.now() / 110; for (let i = 0; i < NB; i++) draw.ghost[i] = Math.max(draw.ghost[i] || 0, (0.3 + 0.45 * Math.exp(-((i - 5) ** 2) / 10)) * (0.75 + 0.25 * Math.sin(t + i * 0.7))); }
 
 // ---------- Controls ----------
 const keySel = document.getElementById('keySel'), moodSel = document.getElementById('moodSel');
