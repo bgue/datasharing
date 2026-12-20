@@ -23,5 +23,18 @@
  "tape-chr22": "tape_choir_deck_synth.html",
  "brass-sld23": "brass_slide_mute_synth.html",
  "scratch-24": "cut_scratch_lab_synth.html",
- "rcm-studio": "rcm_ear_and_theory_studio.html"
+ "rcm-studio": "rcm_ear_and_theory_studio.html",
+ "mode-grd25": "mode_garden_looper_synth.html",
+ "air-drum26": "air_drum_kit_synth.html",
+ "beatbox-27": "beatbox_machine_synth.html",
+ "knock-kit28": "knock_kit_synth.html",
+ "handpan-29": "handpan_steel_drum_synth.html",
+ "hum-harm30": "hum_harmonizer_synth.html",
+ "say-again31": "say_it_again_synth.html",
+ "robot-voc32": "robot_vocoder_synth.html",
+ "color-scn33": "color_scanner_synth.html",
+ "mouth-wah34": "mouth_wah_synth.html",
+ "saber-sw35": "saber_swing_synth.html",
+ "doodle-wv36": "doodle_wave_synth.html",
+ "chip-arc37": "chip_arcade_synth.html"
 }
