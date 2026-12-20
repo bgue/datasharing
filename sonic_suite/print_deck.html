@@ -42,19 +42,27 @@
   .front .idx.flip { left: auto; top: auto; right: .12in; bottom: .08in; transform: rotate(180deg); background: none; }
   .front .txt { position: absolute; left: .16in; right: .5in; top: 2.3in; }
   .front .name { font: 900 15pt/1.02 'Inter', sans-serif; letter-spacing: -.035em; margin-right: -.3in; }
-  .front .tag { margin-top: .07in; font: 500 7.6pt/1.3 'Inter', sans-serif; color: #3a3a40; }
+  .front .tag { margin-top: .07in; font: 500 7.3pt/1.32 'Inter', sans-serif; color: #3a3a40; }
   .front .suitline { position: absolute; left: .16in; bottom: .14in; font: 700 5.6pt 'JetBrains Mono', monospace; letter-spacing: .14em; color: #77777c; }
   .front .name.long { font-size: 13pt; }
 
   /* ---------- card back ---------- */
   .back .pat { position: absolute; inset: .12in; border-radius: .1in; overflow: hidden; }
   .back .pat svg { width: 100%; height: 100%; display: block; }
-  .back .plate { position: absolute; left: .5in; right: .5in; top: .82in; height: 1.86in; background: #fff; border-radius: .12in; text-align: center; padding-top: .1in; }
-  .back .plate .qr { width: 1.18in; height: 1.18in; display: block; margin: 0 auto; }
-  .back .plate .scan { font: 800 7.5pt 'Inter', sans-serif; letter-spacing: .18em; margin-top: .06in; }
-  .back .plate .code { font: 700 9pt 'JetBrains Mono', monospace; letter-spacing: .06em; margin-top: .03in; }
-  .back .plate .serial { font: 500 5.5pt 'JetBrains Mono', monospace; color: #888; margin-top: .02in; }
-  .back .mark { position: absolute; left: 0; right: 0; text-align: center; font: 900 9pt 'Inter', sans-serif; letter-spacing: .32em; color: #fff; }
+  .back .bname { position: absolute; left: .25in; right: .48in; top: .2in; font: 900 10.5pt/1.05 'Inter', sans-serif; letter-spacing: -.02em; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .back .bglyph { position: absolute; right: .25in; top: .2in; width: .16in; height: .16in; }
+  .back .bglyph svg { width: 100%; height: 100%; display: block; }
+  .back .shot { position: absolute; left: .24in; right: .24in; top: .46in; height: 1.32in; border-radius: .07in; overflow: hidden; background: #0b0f1a; box-shadow: 0 0 0 .025in #fff; }
+  .back .shot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .back .shot.empty { background: none; box-shadow: none; border: .02in dashed rgba(255,255,255,.75); display: flex; align-items: center; justify-content: center; font: 700 7pt 'Inter', sans-serif; color: #fff; }
+  .back .inside { position: absolute; left: .25in; right: .25in; top: 1.86in; font: 600 7pt/1.32 'Inter', sans-serif; color: #fff; }
+  .back .plate { position: absolute; left: .24in; right: .24in; bottom: .24in; height: .98in; background: #fff; border-radius: .08in; display: flex; align-items: center; gap: .08in; padding: .06in .1in .06in .06in; }
+  .back .plate .qr { width: .86in; height: .86in; flex: none; display: block; }
+  .back .plate .side { flex: 1; min-width: 0; }
+  .back .plate .scan { font: 900 7pt/1.15 'Inter', sans-serif; letter-spacing: .08em; }
+  .back .plate .hint { font: 500 6pt/1.3 'Inter', sans-serif; color: #555; margin-top: .03in; }
+  .back .plate .code { font: 700 8.5pt 'JetBrains Mono', monospace; letter-spacing: .02em; margin-top: .05in; }
+  .back .plate .serial { font: 500 5.5pt 'JetBrains Mono', monospace; color: #888; margin-top: .01in; }
 
   @page { size: letter; margin: 0; }
   @media print {
@@ -128,50 +136,89 @@ const GLYPH = {
 // The deck
 // ---------------------------------------------------------------------------
 const DECK = [
+  // suit, name, slug, front line (the feel), art, back line (what's on the screen)
   // HIT
-  ['hit', 'TR-808 Workstation', 'tr808-work', 'Light up the grid. Make the floor shake.', 'grid'],
-  ['hit', "Euclid's Compass", 'euclid-cmp', "Spin three shapes. Get rhythms you'd never write.", 'euclid'],
-  ['hit', 'Ratchet & Escapement', 'ratchet-10', 'Tap a tooth. Wind up a clockwork groove.', 'gears'],
-  ['hit', 'Pendulum Phase Loom', 'pend-loom9', 'Three swings drifting in and out of time.', 'pendulum'],
-  ['hit', 'Mbira', 'mbira-21', 'Flick the steel tines with your thumbs.', 'mbira'],
-  ['hit', 'Air Drum Kit', 'air-drum26', 'Drum on thin air. The camera keeps time.', 'airdrum'],
-  ['hit', 'Knock Kit', 'knock-kit28', 'Phone on the table. Knock on wood.', 'knock'],
-  ['hit', 'Handpan & Steel Drum', 'handpan-29', 'Tap the dimples. Ring like a bell.', 'handpan'],
-  ['hit', 'Chip Arcade', 'chip-arc37', 'Eight-bit channels. Finish a loop, unlock the next.', 'chip'],
-  ['hit', 'Cut & Scratch Lab', 'scratch-24', 'Grab the record. Push it back and forth.', 'vinyl'],
+  ['hit', 'TR-808 Workstation', 'tr808-work', "Light a few squares. Leave the rest dark. The empty spots are what make it bump.", 'grid',
+    "A grid of drum steps. Tap a square to light it, press Play, and nod."],
+  ['hit', "Euclid's Compass", 'euclid-cmp', "Three shapes spinning. Every corner is a drum. Math never sounded this loose.", 'euclid',
+    "Three spinning rings. Tap a ring's corners to add hits. Drag a ring to turn it."],
+  ['hit', 'Ratchet & Escapement', 'ratchet-10', "Click, tick, clack. Wind it up and the groove keeps its own time.", 'gears',
+    "Three brass gears. Tap a tooth to add a click, and the gears do the rest."],
+  ['hit', 'Pendulum Phase Loom', 'pend-loom9', "Three swings that never quite agree. Just listen. They line up when they're ready.", 'pendulum',
+    "Three pendulums. Pull one back and let go. It plays every time it swings through."],
+  ['hit', 'Mbira', 'mbira-21', "Thumbs on metal, a sound older than any song you know. Flick a tine. Let it ring.", 'mbira',
+    "Metal tines on a wooden box. Tap them. Short tines ring high, long ones ring low."],
+  ['hit', 'Air Drum Kit', 'air-drum26', "No sticks. No drums. Just your hands and the air. Hit nothing and it hits back.", 'airdrum',
+    "The camera watches your hands. Hit the drums floating on the screen."],
+  ['hit', 'Knock Kit', 'knock-kit28', "Every table is a drum kit if you listen close. Knock, tap, thump. It all counts.", 'knock',
+    "Lay your phone flat on a table. Knock next to it and it plays drums."],
+  ['hit', 'Handpan & Steel Drum', 'handpan-29', "Round like a spaceship, sweet like rain on a roof. Touch it soft.", 'handpan',
+    "A steel dome. Tap the dents for notes. Tap the edge for a slap."],
+  ['hit', 'Chip Arcade', 'chip-arc37', "Bleeps, bloops and boss-level beats. Beat the level, unlock the next sound.", 'chip',
+    "A game controller full of sounds. Fill a loop to unlock the next channel."],
+  ['hit', 'Cut & Scratch Lab', 'scratch-24', "Push it back, pull it forward. The record talks. You tell it what to say.", 'vinyl',
+    "A spinning record. Grab it and drag back and forth to scratch."],
   // STRUM
-  ['strum', 'Air Harp', 'air-harp02', 'Strum beams of light with a finger, or your hand in the air.', 'harp'],
-  ['strum', 'Lipstick & Tape', 'lip-tape06', 'Baritone guitar, tape echo, and a spring to kick.', 'guitar'],
-  ['strum', 'Pedal Steel Prism', 'pedal-st11', 'Slide between notes like a slow sunset.', 'steel'],
-  ['strum', 'Bow & Rosin', 'bow-rosn12', 'Drag the bow. Lean on it for grit.', 'cello'],
-  ['strum', 'Wind Harp', 'wind-hrp13', 'Squeeze the canyon. Let the wind play the wires.', 'canyon'],
-  ['strum', 'Glass Armonica', 'glass-arm18', 'Wet fingers on singing glass.', 'glasses'],
-  ['strum', 'Saber Swing', 'saber-sw35', 'Swing your phone. Hear it hum.', 'saber'],
+  ['strum', 'Air Harp', 'air-harp02', "Strings made of light. Run a finger through them and the room starts to glow.", 'harp',
+    "Beams of light. Swipe across them, or wave your hand at the camera."],
+  ['strum', 'Lipstick & Tape', 'lip-tape06', "A deep, dusty guitar with an echo that answers back. Kick the spring for thunder.", 'guitar',
+    "Four big strings and a tape echo. Swipe to strum. Tap the spring button to crash."],
+  ['strum', 'Pedal Steel Prism', 'pedal-st11', "Don't jump between notes. Slide. The best part lives in between.", 'steel',
+    "Six glass strings. Drag along a string to glide from note to note."],
+  ['strum', 'Bow & Rosin', 'bow-rosn12', "Drag slow and it sings. Press hard and it growls. Same string, different mood.", 'cello',
+    "A cello. Drag sideways across the strings to bow them."],
+  ['strum', 'Wind Harp', 'wind-hrp13', "You don't play this one. The wind does. Shape the canyon and see what it says.", 'canyon',
+    "A canyon strung with wires. Tap for wind, then drag the walls closer or wider."],
+  ['strum', 'Glass Armonica', 'glass-arm18', "Wet finger, glass rim, a sound like a friendly ghost humming. Go slow. It likes slow.", 'glasses',
+    "Spinning glass bowls. Touch the water to wet your finger, then rub a bowl."],
+  ['strum', 'Saber Swing', 'saber-sw35', "Swing it like you mean it. Every move makes a sound. Every sound has a whoosh.", 'saber',
+    "Tap Ignite and swing your phone. Swing fast for a whoosh, stop hard to clash."],
   // SING
-  ['sing', 'Beatbox Machine', 'beatbox-27', 'Say b, k, ts. Get real drums back.', 'beatbox'],
-  ['sing', 'Hum Harmonizer', 'hum-harm30', 'Hum one note. Get a whole choir.', 'hum'],
-  ['sing', 'Say It Again', 'say-again31', 'Record any sound. Play it as a melody.', 'sayit'],
-  ['sing', 'Robot Vocoder', 'robot-voc32', 'Talk to the robot. It sings back in chords.', 'robot'],
-  ['sing', 'Mouth Wah', 'mouth-wah34', 'Open wide for wahhh. Tilt your head to bend.', 'mouth'],
-  ['sing', 'Vowel Choir', 'vowel-chr19', 'Slide through A, E, I, O, U.', 'vowels'],
-  ['sing', 'Brass Slide', 'brass-sld23', 'Push the slide. Wah the mute.', 'brass'],
+  ['sing', 'Beatbox Machine', 'beatbox-27', "Your mouth is the drum kit. Say b, k, ts and a real beat comes back.", 'beatbox',
+    "Tap Start mic and beatbox. b is the kick, k is the snare, ts is the hi-hat."],
+  ['sing', 'Hum Harmonizer', 'hum-harm30', "Hum one note, even a shaky one. A whole choir steps in behind you.", 'hum',
+    "Tap Start mic and hum. Pick strings, choir or synth to sing along with you."],
+  ['sing', 'Say It Again', 'say-again31', "Your dog's bark. Your sister's laugh. Any sound can be a melody.", 'sayit',
+    "Hold the red button and make a sound. Then play it on the note pads."],
+  ['sing', 'Robot Vocoder', 'robot-voc32', "Say anything. The robot sings it back in chords. Try your name first.", 'robot',
+    "Tap Start mic and talk. Tap a chord button and the robot sings your words."],
+  ['sing', 'Mouth Wah', 'mouth-wah34', "Open wide: wahhh. Close up: wuh. Your face is the pedal.", 'mouth',
+    "Tap Use my face. Open your mouth to wah. Tilt your head to bend the note."],
+  ['sing', 'Vowel Choir', 'vowel-chr19', "Ahh, ehh, eee, ohh, ooo. Slide between them and the choir follows your mouth.", 'vowels',
+    "A pad of vowel sounds. Drag around it and the choir changes its shape."],
+  ['sing', 'Brass Slide', 'brass-sld23', "Push out low, pull in high. Cover the bell and it talks. Big sound, big smile.", 'brass',
+    "A brass slide. Drag it for notes. Move the mute over the bell to wah."],
   // GLOW
-  ['glow', 'OmniNote', 'omninote03', 'Tap a chord, swipe to strum. Instant song.', 'wheel'],
-  ['glow', 'Sonic Clay', 'sonic-clay', 'Squish the clay. Shape the sound.', 'clay'],
-  ['glow', 'Spectral Prism', 'spec-prs16', 'Paint the pipes. Every colour is an overtone.', 'pipes'],
-  ['glow', 'Counterpoint Loom', 'cntrpt-17', 'Two melodies woven like thread.', 'loom'],
-  ['glow', 'Mode Garden', 'mode-grd25', 'Every pad is in key. Grow a loop.', 'garden'],
-  ['glow', 'Tape Choir', 'tape-chr22', 'Old tape choirs and flutes under your fingers.', 'reels'],
-  ['glow', 'Tape Orchard', 'tape-orc14', 'Four tape loops slowly drifting apart.', 'orchard'],
-  ['glow', 'Doodle Wave', 'doodle-wv36', 'Draw a wave. Hear what you drew.', 'doodle'],
+  ['glow', 'OmniNote', 'omninote03', "Your favourite songs live on this wheel. Tap one chord, then another. That's a song.", 'wheel',
+    "A board of chords. Tap one to hold it, then swipe the strip to strum."],
+  ['glow', 'Sonic Clay', 'sonic-clay', "Squish it, poke it, stretch it. Whatever shape you make, that's the sound.", 'clay',
+    "A glowing ball of 3D clay. Drag to pull it and push it. Its shape is its sound."],
+  ['glow', 'Spectral Prism', 'spec-prs16', "Every sound has a rainbow hiding inside. Paint the colours and hear them shine.", 'pipes',
+    "Rainbow organ pipes. Drag across them. Taller pipes ring louder."],
+  ['glow', 'Counterpoint Loom', 'cntrpt-17', "Two tunes holding hands. One goes up, one goes down. Neither gets lost.", 'loom',
+    "Two rows of notes. Write a tune in one and a second tune weaves around it."],
+  ['glow', 'Mode Garden', 'mode-grd25', "No wrong notes here. Plant a few and watch the loop grow.", 'garden',
+    "Colourful pads that are always in key. Tap Record, play a little, tap Play."],
+  ['glow', 'Tape Choir', 'tape-chr22', "Old tapes of singers and flutes sleeping under every key. Press one. They wake up.", 'reels',
+    "A keyboard of old tape sounds: choirs, flutes and strings. Just play."],
+  ['glow', 'Tape Orchard', 'tape-orc14', "Four loops, four lengths, never the same twice. Plant it, walk away, come back to something new.", 'orchard',
+    "Four tape loops of different lengths. Tap a reel to add a note and let them drift."],
+  ['glow', 'Doodle Wave', 'doodle-wv36', "Draw a squiggle. Now it's a sound. What does a zigzag sound like?", 'doodle',
+    "Two drawing boxes. Draw a wave in each, then slide between them as you play."],
   // TWIST
-  ['twist', 'Shortwave', 'sw-hetero7', 'Spin the dial. Catch strange radio.', 'radio'],
-  ['twist', 'Cellular Groovebox', 'cell-grv08', 'Tiny cells live, die and make acid.', 'cells'],
-  ['twist', 'Bounce Box', 'bounce-b15', 'Draw trampolines. Drop the balls.', 'bounce'],
-  ['twist', 'Dub Siren', 'dub-siren20', 'Sirens, lasers, and an echo that runs away.', 'siren'],
-  ['twist', 'Color Scanner', 'color-scn33', 'Line up colourful stuff. Scan it into a loop.', 'scanner'],
+  ['twist', 'Shortwave', 'sw-hetero7', "Turn the dial slow. Somewhere in the static, strange voices are singing.", 'radio',
+    "An old radio dial. Drag it slowly and listen for stations hiding in the noise."],
+  ['twist', 'Cellular Groovebox', 'cell-grv08', "Tiny dots that live and die by simple rules, and somehow they groove.", 'cells',
+    "A grid of little cells. Tap to plant some, press Play, and watch them grow."],
+  ['twist', 'Bounce Box', 'bounce-b15', "Draw a line. Drop a ball. Gravity is the drummer.", 'bounce',
+    "Draw lines with your finger. Drop balls. Every bounce plays a note."],
+  ['twist', 'Dub Siren', 'dub-siren20', "Wee-oo, pew-pew, and an echo that runs off down the street. Turn it up.", 'siren',
+    "Knobs, a big red Fire button and a spring tank. Hold Fire, twist, repeat."],
+  ['twist', 'Color Scanner', 'color-scn33', "Line up toys, crayons, socks. The camera reads the colours and plays them back.", 'scanner',
+    "Point the camera at a row of colourful things, or open the toy box."],
   // JOKER
-  ['joker', 'Ear & Voice Studio', 'rcm-studio', 'Train your ear. Sing in tune. Read the staff.', 'staff']
+  ['joker', 'Ear & Voice Studio', 'rcm-studio', "Train your ears like a muscle. Hear it, sing it, read it. Every great musician started here.", 'staff',
+    "Listening games, a music staff and a coach that listens while you sing."]
 ];
 
 // ---------------------------------------------------------------------------
@@ -532,11 +579,10 @@ function frontHtml(c) {
     <div class="idx flip">${ix}</div>
   </div>`;
 }
-const BACK_INK = '#1f2a6b';
-function backPattern() {
-  let s = `<rect width="200" height="290" fill="${BACK_INK}"/>`;
-  for (let y = -10; y < 300; y += 14) s += `<path d="M-10 ${y} Q15 ${y - 7} 40 ${y} T90 ${y} T140 ${y} T190 ${y} T240 ${y}" fill="none" stroke="#fff" stroke-width="1.6" opacity=".22"/>`;
-  return `<svg viewBox="0 0 200 290" preserveAspectRatio="xMidYMid slice">${s}</svg>`;
+function backPattern(color) {
+  let s = `<rect width="200" height="290" fill="${color}"/>`;
+  for (let y = -10; y < 300; y += 14) s += `<path d="M-10 ${y} Q15 ${y - 7} 40 ${y} T90 ${y} T140 ${y} T190 ${y} T240 ${y}" fill="none" stroke="#fff" stroke-width="1.4" opacity=".13"/>`;
+  return `<svg viewBox="0 0 200 290" preserveAspectRatio="xMidYMid slice">${s}<rect width="200" height="290" filter="url(#grain)"/></svg>`;
 }
 function qrSvg(text) {
   const q = window.qrcode(0, 'M'); q.addData(text); q.make();
@@ -544,13 +590,38 @@ function qrSvg(text) {
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c} ${r}h1v1h-1z`;
   return `<svg class="qr" viewBox="-1 -1 ${n + 2} ${n + 2}" shape-rendering="crispEdges"><path d="${d}" fill="${K}"/></svg>`;
 }
+const BACK_BG = { hit: '#E8524A', strum: '#00838A', sing: '#E23C9C', glow: '#765BA7', twist: '#00965A', joker: '#1b1b1f', none: '#2B3A8C' };
 function backHtml(c) {
-  const code = c.code ? `<div class="code">${esc(c.code)}</div><div class="serial">${esc(c.serial || '')}</div>` : `<div class="serial" style="margin-top:.06in">${c.kind === 'card' ? esc(c.name) : 'sonic suite'}</div>`;
+  const bg = BACK_BG[c.suit] || BACK_BG.none;
+  let name, shot, inside, plate;
+  if (c.kind === 'card') {
+    name = esc(c.name);
+    shot = `<div class="shot"><img src="cardshots/${c.slug}.jpg" alt=""></div>`;
+    inside = esc(c.inside);
+  } else if (c.kind === 'intro') {
+    name = 'Every instrument';
+    shot = `<div class="shot"><img src="cardshots/home.jpg" alt=""></div>`;
+    inside = 'All 38 instruments, one tap apart. Start anywhere. There is no wrong door.';
+  } else {
+    name = 'Your instrument';
+    shot = `<div class="shot empty">draw the screen here</div>`;
+    inside = 'What do you touch? What does it sound like? Hum it for a friend.';
+  }
+  if (c.kind === 'blank') {
+    plate = `<div class="plate" style="display:block;padding:.1in .12in"><div class="scan">IDEAS WANTED</div><div class="hint" style="font-size:6.5pt">The best ones might get built and get their own card.</div><div style="margin-top:.16in;border-bottom:1px solid #bbb;font:700 5.5pt 'JetBrains Mono',monospace;color:#999;letter-spacing:.12em;padding-bottom:.02in">MADE BY</div></div>`;
+  } else {
+    const side = c.code
+      ? `<div class="scan">SCAN TO PLAY</div><div class="hint">First scan unlocks sending on your phone.</div><div class="code">${esc(c.code)}</div><div class="serial">${esc(c.serial || '')}</div>`
+      : `<div class="scan">SCAN TO PLAY</div><div class="hint">Point your camera here. Headphones help.</div>`;
+    plate = `<div class="plate">${qrSvg(c.url)}<div class="side">${side}</div></div>`;
+  }
+  const g = c.suit === 'none' ? '' : `<div class="bglyph">${glyph(c.suit, '#fff')}</div>`;
   return `<div class="card back">
-    <div class="pat">${backPattern()}</div>
-    <div class="mark" style="top:.34in">SONIC</div>
-    <div class="plate">${qrSvg(c.url)}<div class="scan">SCAN TO PLAY</div>${code}</div>
-    <div class="mark" style="bottom:.3in">SUITE</div>
+    <div class="pat">${backPattern(bg)}</div>
+    <div class="bname">${name}</div>${g}
+    ${shot}
+    <div class="inside">${inside}</div>
+    ${plate}
   </div>`;
 }
 function esc(s) { return String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch])); }
@@ -578,11 +649,11 @@ function buildCards() {
   codeRows.forEach(r => { (bySlug[r.card] = bySlug[r.card] || []).push(r); });
   const rankIn = {};
   const cards = [{ kind: 'intro', suit: 'none', url: site + '/' }];
-  DECK.forEach(([suit, name, slug, tag, art]) => {
+  DECK.forEach(([suit, name, slug, tag, art, inside]) => {
     rankIn[suit] = (rankIn[suit] || 0) + 1;
     const rank = suit === 'joker' ? '★' : rankIn[suit];
     const row = (bySlug[slug] || [])[deckNo - 1];
-    cards.push({ kind: 'card', suit, name, slug, tag, art, rank, url: row ? row.url : site + '/c/' + slug, code: row && row.code, serial: row && row.serial });
+    cards.push({ kind: 'card', suit, name, slug, tag, art, inside, rank, url: row ? row.url : site + '/c/' + slug, code: row && row.code, serial: row && row.serial });
   });
   while (cards.length % 9) cards.push({ kind: 'blank', suit: 'none', url: site + '/' });
   return cards;
