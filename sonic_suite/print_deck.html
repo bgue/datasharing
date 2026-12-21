@@ -36,15 +36,15 @@
   /* ---------- card front ---------- */
   .front .art { position: absolute; left: .12in; top: .12in; width: 2.26in; height: 2.08in; border-radius: .1in; overflow: hidden; }
   .front .art svg { display: block; width: 100%; height: 100%; }
-  .front .idx { position: absolute; left: .17in; top: .17in; width: .34in; padding: .04in 0 .03in; text-align: center; line-height: 1; background: #fff; border-radius: .08in; }
+  .front .idx { position: absolute; left: .12in; top: .12in; width: .4in; padding: .06in 0 .05in; text-align: center; line-height: 1; background: #fff; border-radius: .1in 0 .1in 0; }
   .front .idx b { display: block; font: 900 15pt/1 'Inter', sans-serif; letter-spacing: -.03em; }
   .front .idx svg { width: .17in; height: .17in; margin-top: .02in; }
-  .front .idx.flip { left: auto; top: auto; right: .12in; bottom: .08in; transform: rotate(180deg); background: none; }
-  .front .txt { position: absolute; left: .16in; right: .5in; top: 2.3in; }
-  .front .name { font: 900 15pt/1.02 'Inter', sans-serif; letter-spacing: -.035em; margin-right: -.3in; }
-  .front .tag { margin-top: .07in; font: 500 7.3pt/1.32 'Inter', sans-serif; color: #3a3a40; }
-  .front .suitline { position: absolute; left: .16in; bottom: .14in; font: 700 5.6pt 'JetBrains Mono', monospace; letter-spacing: .14em; color: #77777c; }
-  .front .name.long { font-size: 13pt; }
+  .front .idx.flip { left: auto; top: auto; right: .1in; bottom: .07in; transform: rotate(180deg); background: none; border-radius: 0; }
+  .front .idx .star { width: .22in; height: .22in; margin: .02in 0; }
+  .front .txt { position: absolute; left: .16in; right: .2in; top: 2.3in; }
+  .front .name { font: 900 15pt/1.02 'Inter', sans-serif; letter-spacing: -.02em; }
+  .front .tag { margin-top: .07in; font: 500 7.6pt/1.32 'Inter', sans-serif; color: #3a3a40; text-wrap: balance; }
+  .front .suitline { position: absolute; left: .16in; bottom: .13in; font: 700 6.5pt 'JetBrains Mono', monospace; letter-spacing: .12em; color: #77777c; }
 
   /* ---------- card back ---------- */
   .back .pat { position: absolute; inset: .12in; border-radius: .1in; overflow: hidden; }
@@ -52,20 +52,21 @@
   .back .bname { position: absolute; left: .25in; right: .48in; top: .2in; font: 900 10.5pt/1.05 'Inter', sans-serif; letter-spacing: -.02em; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .back .bglyph { position: absolute; right: .25in; top: .2in; width: .16in; height: .16in; }
   .back .bglyph svg { width: 100%; height: 100%; display: block; }
-  .back .shot { position: absolute; left: .24in; right: .24in; top: .46in; height: 1.32in; border-radius: .07in; overflow: hidden; background: #0b0f1a; box-shadow: 0 0 0 .025in #fff; }
+  .back .shot { position: absolute; left: .24in; right: .24in; top: .46in; height: 1.26in; border-radius: .07in; overflow: hidden; background: #0b0f1a; box-shadow: 0 0 0 .025in #fff; }
   .back .shot img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .back .shot.empty { background: none; box-shadow: none; border: .02in dashed rgba(255,255,255,.75); display: flex; align-items: center; justify-content: center; font: 700 7pt 'Inter', sans-serif; color: #fff; }
-  .back .inside { position: absolute; left: .25in; right: .25in; top: 1.86in; font: 600 7pt/1.32 'Inter', sans-serif; color: #fff; }
-  .back .plate { position: absolute; left: .24in; right: .24in; bottom: .24in; height: .98in; background: #fff; border-radius: .08in; display: flex; align-items: center; gap: .08in; padding: .06in .1in .06in .06in; }
-  .back .plate .qr { width: .86in; height: .86in; flex: none; display: block; }
-  .back .plate .side { flex: 1; min-width: 0; }
-  .back .plate .scan { font: 900 7pt/1.15 'Inter', sans-serif; letter-spacing: .08em; }
-  .back .plate .hint { font: 500 6pt/1.3 'Inter', sans-serif; color: #555; margin-top: .03in; }
-  .back .plate .code { font: 700 8.5pt 'JetBrains Mono', monospace; letter-spacing: .02em; margin-top: .05in; }
-  .back .plate .serial { font: 500 5.5pt 'JetBrains Mono', monospace; color: #888; margin-top: .01in; }
+  .back .inside { position: absolute; left: .25in; right: .25in; top: 1.82in; font: 700 7.6pt/1.3 'Inter', sans-serif; color: #fff; }
+  .back .tile { position: absolute; left: .24in; bottom: .24in; width: .98in; height: .98in; padding: .06in; border-radius: .09in; box-shadow: 0 0 0 .025in #fff; }
+  .back .tile .qr { width: .86in; height: .86in; display: block; }
+  .back .side { position: absolute; left: 1.36in; right: .2in; bottom: .24in; height: .98in; display: flex; flex-direction: column; justify-content: center; color: #fff; }
+  .back .side .scan { font: 900 8.2pt/1.1 'Inter', sans-serif; letter-spacing: .01em; white-space: nowrap; }
+  .back .side .hint { font: 600 6.5pt/1.3 'Inter', sans-serif; color: rgba(255,255,255,.9); margin-top: .04in; }
+  .back .side .code { font: 700 9pt 'JetBrains Mono', monospace; margin-top: .06in; }
+  .back .side .serial { font: 500 5.5pt 'JetBrains Mono', monospace; color: rgba(255,255,255,.7); margin-top: .01in; }
 
   @page { size: letter; margin: 0; }
   @media print {
+    .grain { display: none; }
     body { background: #fff; }
     .panel, .sheet-label { display: none !important; }
     .sheet { margin: 0; box-shadow: none; page-break-after: always; break-after: page; }
@@ -124,10 +125,10 @@ const SUITS = {
 };
 const GLYPH = {
   hit:   '<circle cx="10" cy="10" r="8"/>',
-  strum: '<path d="M10 1 19 10 10 19 1 10Z"/>',
+  strum: '<path d="M10 19.5C5 14 1.2 9 1.6 5.2 2 1.6 6 .6 10 .6s8 1 8.4 4.6C18.8 9 15 14 10 19.5Z"/>',
   sing:  '<path d="M10 1.5 19 18H1Z"/>',
   glow:  '<path d="M10 0 12.6 7.4 20 10 12.6 12.6 10 20 7.4 12.6 0 10 7.4 7.4Z"/>',
-  twist: '<path d="M7 0h6v7h7v6h-7v7H7v-7H0V7h7Z"/>',
+  twist: '<path d="M16.5 7.5A7 7 0 1 0 14 15.8" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/><path d="M11.2 19.8 18.6 17.6 13.6 11.8Z"/>',
   joker: '<path d="M10 0 12.4 6.9 19.5 7 13.8 11.3 15.9 18.4 10 14.2 4.1 18.4 6.2 11.3.5 7 7.6 6.9Z"/>',
   none:  '<circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3 3"/>'
 };
@@ -138,86 +139,86 @@ const GLYPH = {
 const DECK = [
   // suit, name, slug, front line (the feel), art, back line (what's on the screen)
   // HIT
-  ['hit', 'TR-808 Workstation', 'tr808-work', "Light a few squares. Leave the rest dark. The empty spots are what make it bump.", 'grid',
+  ['hit', '808 Grid', 'tr808-work', "Light a few squares. Leave the rest dark. The empty spots make it bump.", 'grid',
     "A grid of drum steps. Tap a square to light it, press Play, and nod."],
-  ['hit', "Euclid's Compass", 'euclid-cmp', "Three shapes spinning. Every corner is a drum. Math never sounded this loose.", 'euclid',
-    "Three spinning rings. Tap a ring's corners to add hits. Drag a ring to turn it."],
-  ['hit', 'Ratchet & Escapement', 'ratchet-10', "Click, tick, clack. Wind it up and the groove keeps its own time.", 'gears',
+  ['hit', 'Orbit Drums', 'euclid-cmp', "Three rings spinning. Every corner is a drum. Math never sounded this loose.", 'euclid',
+    "Three spinning rings. Tap the corners to add hits. Drag a ring to turn it."],
+  ['hit', 'Clockwork', 'ratchet-10', "Click, tick, clack. Wind it up and the groove keeps its own time.", 'gears',
     "Three brass gears. Tap a tooth to add a click, and the gears do the rest."],
-  ['hit', 'Pendulum Phase Loom', 'pend-loom9', "Three swings that never quite agree. Just listen. They line up when they're ready.", 'pendulum',
-    "Three pendulums. Pull one back and let go. It plays every time it swings through."],
-  ['hit', 'Mbira', 'mbira-21', "Thumbs on metal, a sound older than any song you know. Flick a tine. Let it ring.", 'mbira',
-    "Metal tines on a wooden box. Tap them. Short tines ring high, long ones ring low."],
-  ['hit', 'Air Drum Kit', 'air-drum26', "No sticks. No drums. Just your hands and the air. Hit nothing and it hits back.", 'airdrum',
+  ['hit', 'Swing Set', 'pend-loom9', "Three swings that never quite agree. Just listen. They line up when they're ready.", 'pendulum',
+    "Three pendulums. Pull one back, let go, and it plays on every swing."],
+  ['hit', 'Thumb Piano', 'mbira-21', "Its real name is mbira. Thumbs on metal, older than any song you know. Let it ring.", 'mbira',
+    "Metal keys on a box. Flick them. Short ones ring high, long ones low."],
+  ['hit', 'Air Drums', 'air-drum26', "No sticks. No drums. Just your hands and the air. Hit nothing and it hits back.", 'airdrum',
     "The camera watches your hands. Hit the drums floating on the screen."],
   ['hit', 'Knock Kit', 'knock-kit28', "Every table is a drum kit if you listen close. Knock, tap, thump. It all counts.", 'knock',
     "Lay your phone flat on a table. Knock next to it and it plays drums."],
-  ['hit', 'Handpan & Steel Drum', 'handpan-29', "Round like a spaceship, sweet like rain on a roof. Touch it soft.", 'handpan',
+  ['hit', 'Handpan', 'handpan-29', "Round like a spaceship, sweet like rain on a roof. Touch it soft.", 'handpan',
     "A steel dome. Tap the dents for notes. Tap the edge for a slap."],
   ['hit', 'Chip Arcade', 'chip-arc37', "Bleeps, bloops and boss-level beats. Beat the level, unlock the next sound.", 'chip',
     "A game controller full of sounds. Fill a loop to unlock the next channel."],
-  ['hit', 'Cut & Scratch Lab', 'scratch-24', "Push it back, pull it forward. The record talks. You tell it what to say.", 'vinyl',
+  ['hit', 'Scratch Deck', 'scratch-24', "Push it back, pull it forward. The record talks. You tell it what to say.", 'vinyl',
     "A spinning record. Grab it and drag back and forth to scratch."],
   // STRUM
-  ['strum', 'Air Harp', 'air-harp02', "Strings made of light. Run a finger through them and the room starts to glow.", 'harp',
+  ['strum', 'Light Harp', 'air-harp02', "Strings made of light. Run a finger through them and the room starts to glow.", 'harp',
     "Beams of light. Swipe across them, or wave your hand at the camera."],
-  ['strum', 'Lipstick & Tape', 'lip-tape06', "A deep, dusty guitar with an echo that answers back. Kick the spring for thunder.", 'guitar',
-    "Four big strings and a tape echo. Swipe to strum. Tap the spring button to crash."],
-  ['strum', 'Pedal Steel Prism', 'pedal-st11', "Don't jump between notes. Slide. The best part lives in between.", 'steel',
-    "Six glass strings. Drag along a string to glide from note to note."],
-  ['strum', 'Bow & Rosin', 'bow-rosn12', "Drag slow and it sings. Press hard and it growls. Same string, different mood.", 'cello',
+  ['strum', 'Thunder Guitar', 'lip-tape06', "A deep, dusty guitar with an echo that answers back. Kick the spring for thunder.", 'guitar',
+    "Four fat strings and a tape echo. Swipe to strum. Hit the spring to crash."],
+  ['strum', 'Glide Strings', 'pedal-st11', "Don't jump between notes. Slide. The best part lives in between.", 'steel',
+    "Six glass strings. Drag the bar along them to glide from note to note."],
+  ['strum', 'Slow Bow', 'bow-rosn12', "Drag slow and it sings. Press hard and it growls. Same string, different mood.", 'cello',
     "A cello. Drag sideways across the strings to bow them."],
   ['strum', 'Wind Harp', 'wind-hrp13', "You don't play this one. The wind does. Shape the canyon and see what it says.", 'canyon',
-    "A canyon strung with wires. Tap for wind, then drag the walls closer or wider."],
-  ['strum', 'Glass Armonica', 'glass-arm18', "Wet finger, glass rim, a sound like a friendly ghost humming. Go slow. It likes slow.", 'glasses',
+    "A canyon strung with wires. Tap for wind, then drag the walls in or out."],
+  ['strum', 'Singing Glass', 'glass-arm18', "Wet finger, glass rim, and the glass starts to sing. Go slow. It likes slow.", 'glasses',
     "Spinning glass bowls. Touch the water to wet your finger, then rub a bowl."],
-  ['strum', 'Saber Swing', 'saber-sw35', "Swing it like you mean it. Every move makes a sound. Every sound has a whoosh.", 'saber',
-    "Tap Ignite and swing your phone. Swing fast for a whoosh, stop hard to clash."],
+  ['strum', 'Slide Horn', 'brass-sld23', "Push out low, pull in high. Cover the bell and it talks. Big sound, big smile.", 'brass',
+    "A brass slide. Drag it for notes. Move the mute over the bell to wah."],
   // SING
-  ['sing', 'Beatbox Machine', 'beatbox-27', "Your mouth is the drum kit. Say b, k, ts and a real beat comes back.", 'beatbox',
+  ['sing', 'Beatbox', 'beatbox-27', "Your mouth is the drum kit. Say b, k, ts and a real beat comes back.", 'beatbox',
     "Tap Start mic and beatbox. b is the kick, k is the snare, ts is the hi-hat."],
-  ['sing', 'Hum Harmonizer', 'hum-harm30', "Hum one note, even a shaky one. A whole choir steps in behind you.", 'hum',
+  ['sing', 'Hum Choir', 'hum-harm30', "Hum one note, even a shaky one. A whole choir steps in behind you.", 'hum',
     "Tap Start mic and hum. Pick strings, choir or synth to sing along with you."],
   ['sing', 'Say It Again', 'say-again31', "Your dog's bark. Your sister's laugh. Any sound can be a melody.", 'sayit',
     "Hold the red button and make a sound. Then play it on the note pads."],
-  ['sing', 'Robot Vocoder', 'robot-voc32', "Say anything. The robot sings it back in chords. Try your name first.", 'robot',
+  ['sing', 'Robot Voice', 'robot-voc32', "Say anything. The robot sings it back in chords. Try your name first.", 'robot',
     "Tap Start mic and talk. Tap a chord button and the robot sings your words."],
-  ['sing', 'Mouth Wah', 'mouth-wah34', "Open wide: wahhh. Close up: wuh. Your face is the pedal.", 'mouth',
+  ['sing', 'Wah Face', 'mouth-wah34', "Open wide: wahhh. Close up: wuh. Your face is the pedal.", 'mouth',
     "Tap Use my face. Open your mouth to wah. Tilt your head to bend the note."],
-  ['sing', 'Vowel Choir', 'vowel-chr19', "Ahh, ehh, eee, ohh, ooo. Slide between them and the choir follows your mouth.", 'vowels',
+  ['sing', 'Ooh & Aah', 'vowel-chr19', "Ahh, ehh, eee, ohh, ooo. Slide your finger and a whole choir changes its mouth.", 'vowels',
     "A pad of vowel sounds. Drag around it and the choir changes its shape."],
-  ['sing', 'Brass Slide', 'brass-sld23', "Push out low, pull in high. Cover the bell and it talks. Big sound, big smile.", 'brass',
-    "A brass slide. Drag it for notes. Move the mute over the bell to wah."],
   // GLOW
-  ['glow', 'OmniNote', 'omninote03', "Your favourite songs live on this wheel. Tap one chord, then another. That's a song.", 'wheel',
+  ['glow', 'Chord Board', 'omninote03', "Your favourite songs live here. Tap a chord, then another. That's a song.", 'wheel',
     "A board of chords. Tap one to hold it, then swipe the strip to strum."],
-  ['glow', 'Sonic Clay', 'sonic-clay', "Squish it, poke it, stretch it. Whatever shape you make, that's the sound.", 'clay',
-    "A glowing ball of 3D clay. Drag to pull it and push it. Its shape is its sound."],
-  ['glow', 'Spectral Prism', 'spec-prs16', "Every sound has a rainbow hiding inside. Paint the colours and hear them shine.", 'pipes',
+  ['glow', 'Sound Clay', 'sonic-clay', "Squish it, poke it, stretch it. Whatever shape you make, that's the sound.", 'clay',
+    "A glowing ball of 3D clay. Pull it, push it. Its shape is its sound."],
+  ['glow', 'Rainbow Pipes', 'spec-prs16', "Every sound has a rainbow hiding inside. Paint the colours and hear them shine.", 'pipes',
     "Rainbow organ pipes. Drag across them. Taller pipes ring louder."],
-  ['glow', 'Counterpoint Loom', 'cntrpt-17', "Two tunes holding hands. One goes up, one goes down. Neither gets lost.", 'loom',
+  ['glow', 'Tune Weaver', 'cntrpt-17', "Two tunes holding hands. One goes up, one goes down. Neither gets lost.", 'loom',
     "Two rows of notes. Write a tune in one and a second tune weaves around it."],
-  ['glow', 'Mode Garden', 'mode-grd25', "No wrong notes here. Plant a few and watch the loop grow.", 'garden',
+  ['glow', 'Note Garden', 'mode-grd25', "No wrong notes here. Plant a few and watch the loop grow.", 'garden',
     "Colourful pads that are always in key. Tap Record, play a little, tap Play."],
-  ['glow', 'Tape Choir', 'tape-chr22', "Old tapes of singers and flutes sleeping under every key. Press one. They wake up.", 'reels',
+  ['glow', 'Tape Keys', 'tape-chr22', "Old tape choirs sleep under every key. Press one and they wake up.", 'reels',
     "A keyboard of old tape sounds: choirs, flutes and strings. Just play."],
-  ['glow', 'Tape Orchard', 'tape-orc14', "Four loops, four lengths, never the same twice. Plant it, walk away, come back to something new.", 'orchard',
-    "Four tape loops of different lengths. Tap a reel to add a note and let them drift."],
+  ['glow', 'Drift Loops', 'tape-orc14', "Four loops, never the same twice. Walk away and come back to something new.", 'orchard',
+    "Four tape loops, all different lengths. Tap a reel to add a note."],
   ['glow', 'Doodle Wave', 'doodle-wv36', "Draw a squiggle. Now it's a sound. What does a zigzag sound like?", 'doodle',
-    "Two drawing boxes. Draw a wave in each, then slide between them as you play."],
+    "Two drawing boxes. Draw a wave in each, then slide between them."],
   // TWIST
-  ['twist', 'Shortwave', 'sw-hetero7', "Turn the dial slow. Somewhere in the static, strange voices are singing.", 'radio',
-    "An old radio dial. Drag it slowly and listen for stations hiding in the noise."],
-  ['twist', 'Cellular Groovebox', 'cell-grv08', "Tiny dots that live and die by simple rules, and somehow they groove.", 'cells',
-    "A grid of little cells. Tap to plant some, press Play, and watch them grow."],
+  ['twist', 'Ghost Radio', 'sw-hetero7', "Turn the dial slow. Somewhere in the static, strange voices are singing.", 'radio',
+    "An old radio dial. Drag it slowly to find stations hiding in the noise."],
+  ['twist', 'Living Dots', 'cell-grv08', "Tiny dots that blink on and off by simple rules, and somehow they groove.", 'cells',
+    "A grid of little dots. Tap to plant some, press Play, and watch them grow."],
   ['twist', 'Bounce Box', 'bounce-b15', "Draw a line. Drop a ball. Gravity is the drummer.", 'bounce',
     "Draw lines with your finger. Drop balls. Every bounce plays a note."],
   ['twist', 'Dub Siren', 'dub-siren20', "Wee-oo, pew-pew, and an echo that runs off down the street. Turn it up.", 'siren',
     "Knobs, a big red Fire button and a spring tank. Hold Fire, twist, repeat."],
-  ['twist', 'Color Scanner', 'color-scn33', "Line up toys, crayons, socks. The camera reads the colours and plays them back.", 'scanner',
+  ['twist', 'Colour Beats', 'color-scn33', "Line up toys, crayons, socks. The camera reads the colours and plays them back.", 'scanner',
     "Point the camera at a row of colourful things, or open the toy box."],
+  ['twist', 'Saber Swing', 'saber-sw35', "Swing slow and it hums. Swing fast and it whooshes. Stop hard and it crashes.", 'saber',
+    "Tap Ignite and swing your phone. Swing fast to whoosh, stop hard to clash."],
   // JOKER
-  ['joker', 'Ear & Voice Studio', 'rcm-studio', "Train your ears like a muscle. Hear it, sing it, read it. Every great musician started here.", 'staff',
+  ['joker', 'Ear Gym', 'rcm-studio', "Train your ears like a muscle. Hear it, sing it, name it. Reps make it easy.", 'staff',
     "Listening games, a music staff and a coach that listens while you sing."]
 ];
 
@@ -279,10 +280,10 @@ const ART = {
       stroke('M60 22 L96 40 L84 52', K, 4);
   },
   pendulum(A, B) {
-    let s = rect(52, 22, 140, 8, K, 4);
-    [[74, -.32, A], [120, .12, B], [166, .3, A]].forEach(([x, a, c], i) => {
+    let s = rect(36, 22, 140, 8, K, 4);
+    [[62, -.28, A], [106, .1, B], [148, .2, A]].forEach(([x, a, c], i) => {
       const L = 92 + i * 14, bx = x + L * Math.sin(a), by = 30 + L * Math.cos(a);
-      s += stroke(`M${x - L * Math.sin(a) * .9} ${30 + L * .995}A${L} ${L} 0 0 0 ${x + L * Math.sin(Math.abs(a) + .25)} ${30 + L * Math.cos(Math.abs(a) + .25)}`, c, 2, ' stroke-dasharray="2 6" opacity=".7"');
+      s += stroke(`M${f(x - L * Math.sin(.3))} ${f(30 + L * Math.cos(.3))}A${L} ${L} 0 0 0 ${f(x + L * Math.sin(.3))} ${f(30 + L * Math.cos(.3))}`, c, 2, ' stroke-dasharray="2 6" opacity=".7"');
       s += line(x, 30, bx, by, K, 2) + circ(bx, by, 15, c, MB) + circ(x, 30, 4, '#fff');
     });
     return s;
@@ -290,22 +291,29 @@ const ART = {
   mbira(A, B) {
     let s = path('M30 56 Q100 34 170 56 L176 170 Q100 182 24 170Z', A, MB) + rect(44, 62, 112, 10, K, 4);
     const lens = [44, 60, 74, 88, 98, 104, 98, 88, 74, 60, 44];
-    lens.forEach((L, i) => { const x = 52 + i * 9.6; s += rect(x - 3, 66, 6, L + 16, i === 5 ? B : '#fff', 3, i === 5 ? MB : ''); });
-    return s + circ(100, 150, 12, K) + circ(100, 150, 5, B) + circ(156, 28, 10, B, MB) + circ(166, 34, 6, A, MB);
+    lens.forEach((L, i) => { const x = 52 + i * 9.6; s += rect(x - 3, 66, 6, L + 16, '#fff', 3, ''); });
+    return s + circ(156, 28, 10, B, MB) + circ(166, 34, 6, A, MB) + stroke('M118 36 q-8 -10 0 -20 M102 40 q-12 -14 0 -30', K, 2.5);
   },
   airdrum(A, B) {
-    return path('M40 112 Q100 150 160 112 L160 150 Q100 188 40 150Z', A, MB) + `<ellipse cx="100" cy="112" rx="60" ry="20" fill="#fff"/>` +
-      `<ellipse cx="100" cy="112" rx="60" ry="20" fill="none" stroke="${K}" stroke-width="3"/>` +
-      stroke('M120 30 L84 98', K, 5) + circ(84, 98, 6, K) +
-      [0, 1, 2].map(i => stroke(`M${60 - i * 10} ${70 - i * 12} q-10 -6 -6 -18`, B, 4)).join('') +
-      [0, 1, 2].map(i => stroke(`M${138 + i * 10} ${70 - i * 12} q10 -6 6 -18`, B, 4)).join('') +
-      path('M150 20 q12 0 14 12 l-6 30 -12 -2 Z', B, MB);
+    const hand = (x, y, rot, c) => `<g transform="translate(${x} ${y}) rotate(${rot})">` + rect(-16, -6, 32, 34, c, 12, MB) +
+      [-13, -4.5, 4, 12.5].map((fx, k) => rect(fx - 4, -30 + Math.abs(k - 1.5) * 4, 9, 30, c, 4.5, MB)).join('') +
+      rect(14, 4, 9, 22, c, 4.5, ' transform="rotate(-38 18 15)"' + MB) + `</g>`;
+    return `<ellipse cx="100" cy="138" rx="58" ry="17" fill="none" stroke="${K}" stroke-width="2.5" stroke-dasharray="5 5"/>` +
+      `<ellipse cx="100" cy="164" rx="58" ry="17" fill="none" stroke="${K}" stroke-width="1.5" stroke-dasharray="5 5" opacity=".5"/>` +
+      line(42, 138, 42, 164, K, 1.5, ' stroke-dasharray="4 4" opacity=".5"') + line(158, 138, 158, 164, K, 1.5, ' stroke-dasharray="4 4" opacity=".5"') +
+      `<ellipse cx="34" cy="62" rx="24" ry="7" fill="${B}"${MB}/>` + `<ellipse cx="168" cy="54" rx="22" ry="6" fill="${B}"${MB}/>` +
+      hand(70, 74, -18, A) + hand(136, 70, 16, A) +
+      stroke('M60 116 l-6 8 M80 114 l2 10 M126 112 l-2 10 M146 114 l6 8', K, 3);
   },
   knock(A, B) {
-    return rect(0, 126, 200, 58, A, 0, MB) + rect(56, 98, 88, 30, K, 8) + rect(62, 103, 76, 20, B, 4, MB) +
-      [0, 1, 2].map(i => `<ellipse cx="100" cy="128" rx="${60 + i * 26}" ry="${14 + i * 7}" fill="none" stroke="${K}" stroke-width="2" opacity="${.7 - i * .2}"/>`).join('') +
-      path('M100 24 q22 0 22 22 v22 q0 14 -14 14 h-18 q-14 0 -14 -14 v-12 q0 -8 8 -8 h4 v-8 q0 -16 12 -16Z', '#fff', ` stroke="${K}" stroke-width="3"`) +
-      stroke('M84 52 h30 M84 62 h30', K, 2) + stroke('M60 30 l-10 -10 M140 30 l10 -10 M100 12 v-10', B, 4);
+    let s = rect(0, 126, 200, 58, A, 0, MB) + [0, 1, 2].map(i => `<ellipse cx="130" cy="140" rx="${22 + i * 20}" ry="${6 + i * 5}" fill="none" stroke="${K}" stroke-width="2" opacity="${.75 - i * .22}"/>`).join('');
+    s += path('M20 132 L98 124 L112 140 L32 150Z', K) + path('M27 133 L95 126.5 L105 138 L36 146Z', B, MB);
+    // fist: knuckles down, about to knock
+    s += `<g transform="translate(130 70) rotate(8)">` + rect(-26, -40, 52, 54, '#fff', 14, ` stroke="${K}" stroke-width="3"`) +
+      [-18, -6, 6, 18].map(x => circ(x, 16, 7.5, '#fff', ` stroke="${K}" stroke-width="3"`)).join('') +
+      rect(-26, -40, 52, 46, '#fff', 14) + stroke('M-12 -6 v12 M0 -6 v12 M12 -6 v12', K, 2) +
+      path('M-26 -14 q-16 2 -14 18 q2 10 16 6', '#fff', ` stroke="${K}" stroke-width="3"`) + rect(-20, -60, 40, 24, A, 6, MB) + `</g>`;
+    return s + stroke('M168 92 l12 -6 M170 106 l14 2 M92 96 l-12 -4', K, 3);
   },
   handpan(A, B) {
     let s = `<ellipse cx="100" cy="102" rx="84" ry="66" fill="${A}"${MB}/>` + `<ellipse cx="100" cy="98" rx="84" ry="66" fill="#fff" opacity=".35"/>`;
@@ -334,11 +342,12 @@ const ART = {
     return s + stroke('M40 120 C70 96 120 88 172 70', '#fff', 7) + stroke('M40 120 C70 96 120 88 172 70', K, 2, ' stroke-dasharray="1 6"');
   },
   guitar(A, B) {
-    let s = path('M30 150 Q20 104 60 92 Q74 70 104 74 Q130 64 144 88 Q182 96 172 140 Q164 176 100 172 Q40 176 30 150Z', A, MB);
-    s += rect(66, 106, 70, 14, K, 7) + rect(70, 109, 62, 8, '#fff', 4, ' opacity=".6"');
-    for (let i = 0; i < 4; i++) s += line(0, 98 + i * 10, 200, 98 + i * 10, K, 1.4);
-    s += rect(140, 20, 22, 60, B, 11, MB) + rect(142, 6, 18, 24, K, 6) + path('M142 8 L160 8 L160 2 Z', A);
-    return s + circ(46, 36, 16, 'none', ` stroke="${B}" stroke-width="5"`) + circ(78, 36, 16, 'none', ` stroke="${B}" stroke-width="5"`) + line(46, 52, 78, 52, K, 2);
+    let g = circ(0, 40, 46, A) + circ(0, -12, 34, A) + circ(0, 8, 13, K) +
+      rect(-7, -112, 14, 92, K, 3) + rect(-11, -136, 22, 28, K, 5) + rect(-17, 48, 34, 7, K, 3);
+    for (let i = 0; i < 4; i++) g += line(-4.5 + i * 3, -132, -4.5 + i * 3, 52, '#fff', 1.4);
+    const bolt = 'M166 18 L146 76 L162 76 L148 132 L192 62 L174 62 L188 18Z';
+    return path(bolt, B, MB) + path(bolt, 'none', ` stroke="${K}" stroke-width="2.5" stroke-linejoin="round"`) +
+      `<g transform="translate(86 120) rotate(18) scale(.8)">${g}</g>` + stroke('M24 178 q8 -8 16 0 t16 0 t16 0', K, 3);
   },
   steel(A, B) {
     let s = rect(0, 0, 200, 92, A, 0, ' opacity=".35"') + circ(100, 96, 46, B, MB);
@@ -369,12 +378,16 @@ const ART = {
       s += path(`M${x - w / 2 + 6 * (1 - lvl)} ${wy} L${x + w / 2 - 6 * (1 - lvl)} ${wy} L${x + w / 2 - 6} ${top + h} L${x - w / 2 + 6} ${top + h}Z`, i % 2 ? B : A, MB);
       s += rect(x - 2, top + h, 4, 14, K, 2) + rect(x - 12, top + h + 12, 24, 4, K, 2);
     });
-    return s + stroke('M110 50 q18 -22 36 0', K, 3) + circ(128, 30, 9, B, MB) + stroke('M100 36 q-8 -10 0 -20 M156 36 q8 -10 0 -20', A, 3);
+    // a fingertip circling the rim of the third glass, with rings of sound
+    s += `<ellipse cx="128" cy="92" rx="22" ry="5" fill="none" stroke="${K}" stroke-width="1.5" stroke-dasharray="3 4"/>`;
+    s += rect(134, 40, 18, 54, '#fff', 9, ` stroke="${K}" stroke-width="2.5" transform="rotate(18 143 67)"`) + `<ellipse cx="145" cy="51" rx="5" ry="6" fill="${B}" transform="rotate(18 143 67)"${MB}/>`;
+    return s + [0, 1, 2].map(i => stroke(`M${100 - i * 12} ${70 - i * 10} a${30 + i * 14} ${30 + i * 14} 0 0 1 ${10 + i * 6} -${18 + i * 8}`, A, 3, ` opacity="${.9 - i * .25}"`)).join('');
   },
   saber(A, B) {
     return stroke('M30 170 Q60 40 180 20', A, 30, MB + ' opacity=".55"') + stroke('M30 170 Q60 40 180 20', '#fff', 8) +
       stroke('M30 170 Q60 40 180 20', B, 4, MB) + rect(14, 150, 34, 30, K, 6, ' transform="rotate(-24 31 165)"') +
-      [0, 1, 2].map(i => stroke(`M${120 + i * 16} ${90 + i * 12} q14 -6 22 4`, K, 2.5)).join('');
+      stroke('M70 176 Q98 70 192 48', K, 2.5, ' stroke-dasharray="14 9"') + stroke('M98 178 Q124 96 194 80', K, 2.5, ' stroke-dasharray="10 10" opacity=".6"') +
+      stroke('M124 180 Q146 124 196 110', K, 2.5, ' stroke-dasharray="6 10" opacity=".35"');
   },
   beatbox(A, B) {
     let s = rect(84, 28, 40, 64, K, 20) + rect(90, 34, 28, 52, '#fff', 14, ' opacity=".2"');
@@ -406,9 +419,12 @@ const ART = {
     return s + rect(70, 142, 60, 16, K, 4) + rect(52, 156, 96, 28, A, 10, MB);
   },
   mouth(A, B) {
-    return path('M20 92 Q100 18 180 92 Q100 176 20 92Z', A, MB) + path('M38 92 Q100 44 162 92 Q100 150 38 92Z', K) +
-      rect(64, 64, 72, 12, '#fff', 3) + path('M70 118 Q100 98 130 118 Q100 142 70 118Z', B, MB) +
-      stroke('M8 40 q12 -14 24 0 M168 40 q12 -14 24 0', K, 3) + stroke('M150 150 q16 10 30 4', A, 4);
+    return circ(100, 94, 78, A, MB) + circ(68, 66, 13, '#fff') + circ(132, 66, 13, '#fff') + circ(71, 69, 6, K) + circ(129, 69, 6, K) +
+      stroke('M50 42 q18 -12 34 -2 M116 40 q16 -10 34 2', K, 4) +
+      `<ellipse cx="100" cy="122" rx="30" ry="36" fill="${K}"/>` + rect(82, 88, 36, 10, '#fff', 3) +
+      `<ellipse cx="100" cy="146" rx="18" ry="11" fill="${B}"${MB}/>` +
+      circ(46, 104, 9, B, MB + ' opacity=".7"') + circ(154, 104, 9, B, MB + ' opacity=".7"') +
+      stroke('M172 150 q10 -8 20 0 M176 164 q10 -8 20 0', K, 3) + stroke('M4 150 q10 -8 20 0 M0 164 q10 -8 20 0', K, 3);
   },
   vowels(A, B) {
     const L = (x, y, t, c, sz) => `<text x="${x}" y="${y}" text-anchor="middle" font-family="Inter" font-weight="900" font-size="${sz}" fill="${c}"${c === K ? '' : MB}>${t}</text>`;
@@ -421,26 +437,27 @@ const ART = {
     s += stroke('M30 70 H150 Q178 70 178 92 Q178 114 150 114 H64', K, 2);
     s += path('M64 100 L20 76 L20 152 L64 128Z', B, MB) + `<ellipse cx="20" cy="114" rx="10" ry="38" fill="${K}"/>`;
     s += circ(18, 114, 22, A, MB + ' opacity=".9"') + rect(150, 30, 8, 30, K, 4) + circ(154, 28, 8, K);
-    return s + stroke('M104 140 q10 18 30 18 q20 0 30 -18', K, 3);
+    return s;
   },
   wheel(A, B) {
+    const ch = [['C', 'G', 'Am', 'F'], ['Dm', 'Em', 'D', 'E'], ['B♭', 'E♭', 'A♭', 'G7']];
     let s = '';
-    const notes = ['C', 'G', 'D', 'A', 'E', 'B', 'F♯', 'D♭', 'A♭', 'E♭', 'B♭', 'F'];
-    for (let i = 0; i < 12; i++) {
-      const a0 = (i - .5) / 12 * Math.PI * 2 - Math.PI / 2, a1 = (i + .5) / 12 * Math.PI * 2 - Math.PI / 2;
-      const r0 = 36, r1 = 80, cx = 100, cy = 94;
-      const d = `M${f(cx + r0 * Math.cos(a0))} ${f(cy + r0 * Math.sin(a0))} L${f(cx + r1 * Math.cos(a0))} ${f(cy + r1 * Math.sin(a0))} A${r1} ${r1} 0 0 1 ${f(cx + r1 * Math.cos(a1))} ${f(cy + r1 * Math.sin(a1))} L${f(cx + r0 * Math.cos(a1))} ${f(cy + r0 * Math.sin(a1))} A${r0} ${r0} 0 0 0 ${f(cx + r0 * Math.cos(a0))} ${f(cy + r0 * Math.sin(a0))}Z`;
-      s += path(d, [0, 1, 11].includes(i) ? (i === 0 ? A : B) : '#fff', ` stroke="${K}" stroke-width="1.5"` + ([0, 1, 11].includes(i) ? MB : ''));
-      const am = (i / 12) * Math.PI * 2 - Math.PI / 2;
-      s += `<text x="${f(cx + 59 * Math.cos(am))}" y="${f(cy + 59 * Math.sin(am) + 5)}" text-anchor="middle" font-family="Inter" font-weight="800" font-size="13" fill="${K}">${notes[i]}</text>`;
-    }
-    return s + circ(100, 94, 30, K) + `<text x="100" y="101" text-anchor="middle" font-family="Inter" font-weight="900" font-size="20" fill="#fff">C</text>`;
+    ch.forEach((row, r) => row.forEach((c, i) => {
+      const x = 22 + i * 41, y = 34 + r * 44, on = (r === 0 && (i === 0 || i === 3)) || (r === 1 && i === 0) || (r === 0 && i === 2);
+      const col = r === 0 && i === 0 ? A : on ? B : '#fff';
+      s += rect(x, y, 36, 38, col, 7, on ? MB : ` stroke="${K}" stroke-width="2"`);
+      s += `<text x="${x + 18}" y="${y + 25}" text-anchor="middle" font-family="Inter" font-weight="900" font-size="14" fill="${r === 0 && i === 0 ? '#fff' : K}">${c}</text>`;
+    }));
+    s += rect(22, 166, 159, 12, K, 6);
+    for (let i = 0; i < 9; i++) s += line(34 + i * 17, 166, 34 + i * 17, 178, '#fff', 1.2, ' opacity=".5"');
+    return s + stroke('M40 158 Q100 146 170 158', A, 3, ' stroke-dasharray="2 6"');
   },
   clay(A, B) {
-    return path('M100 22 C142 20 170 46 166 82 C190 96 182 140 150 150 C138 176 80 180 60 158 C26 160 14 120 34 100 C18 70 50 26 100 22Z', A, MB) +
-      path('M124 40 C150 44 156 66 146 80 C138 64 128 56 116 52Z', '#fff', ' opacity=".7"') +
-      path('M150 96 C176 92 196 72 192 50 C180 68 164 78 150 82Z', B, MB) +
-      stroke('M60 100 Q100 80 140 104 M70 128 Q104 112 136 132 M80 62 Q104 54 128 66', K, 1.5, ' opacity=".35"') + circ(190, 44, 6, K);
+    return path('M98 40 C122 36 140 46 150 58 C158 48 168 36 178 32 C190 28 188 46 178 56 C172 64 168 70 166 78 C180 100 176 132 154 150 C130 172 76 174 52 154 C26 134 24 100 40 76 C54 54 74 42 98 40Z', A, MB) +
+      `<ellipse cx="86" cy="86" rx="22" ry="13" fill="${K}" opacity=".22"/>` +
+      `<g transform="rotate(-38 70 62)">` + rect(56, 14, 26, 66, '#fff', 13, ` stroke="${K}" stroke-width="3"`) + rect(60, 18, 18, 14, B, 7, MB) + `</g>` +
+      `<ellipse cx="128" cy="112" rx="14" ry="8" fill="#fff" opacity=".45" transform="rotate(-30 128 112)"/>` + circ(146, 98, 4, '#fff', ' opacity=".5"') +
+      stroke('M188 22 l6 -6 M194 36 l6 0', K, 2.5) + path('M60 170 l6 -12 6 12 -6 12Z', B, MB) + path('M150 170 l4 -8 4 8 -4 8Z', B, MB);
   },
   pipes(A, B) {
     let s = circ(100, 54, 40, B, MB);
@@ -532,18 +549,20 @@ const ART = {
   },
   blank() {
     return rect(10, 10, 180, 164, 'none', 10, ` stroke="${K}" stroke-width="1.5" stroke-dasharray="4 5" opacity=".45"`) +
-      `<text x="100" y="98" text-anchor="middle" font-family="Inter" font-weight="700" font-size="11" fill="#999">draw it here</text>`;
+      `<text x="182" y="166" text-anchor="end" font-family="Inter" font-weight="700" font-size="8" fill="#aaa">draw it here</text>`;
   }
 };
 
 // ---------------------------------------------------------------------------
 // Cards
 // ---------------------------------------------------------------------------
+const ART_BG = { hit: '#FFEBD9', joker: '#FFF3C4' };
+const VERB = { hit: 'TAP IT', strum: 'SWIPE IT', sing: 'USE YOUR VOICE', glow: 'DREAM IT UP', twist: 'GET WEIRD', joker: 'TRAIN YOUR EARS' };
 function glyph(suit, color) { return `<svg viewBox="0 0 20 20" fill="${color}" style="color:${color}">${GLYPH[suit]}</svg>`; }
 function artSvg(key, suit) {
   const S = SUITS[suit];
-  const bg = key === 'blank' ? '#fff' : tint(S.A, key === 'intro' ? .08 : .17);
-  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice"><rect width="${W}" height="${H}" fill="${bg}"/>${ART[key](S.A, S.B)}<rect width="${W}" height="${H}" filter="url(#grain)"/></svg>`;
+  const bg = key === 'blank' ? '#fff' : key === 'intro' ? tint(S.A, .08) : (ART_BG[suit] || tint(S.A, .17));
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice"><rect width="${W}" height="${H}" fill="${bg}"/>${ART[key](S.A, S.B)}<rect class="grain" width="${W}" height="${H}" filter="url(#grain)"/></svg>`;
 }
 function frontHtml(c) {
   const S = SUITS[c.suit];
@@ -551,12 +570,12 @@ function frontHtml(c) {
     return `<div class="card front">
       <div class="art">${artSvg('intro', 'none')}</div>
       <div style="position:absolute;left:.26in;top:.36in;font:900 23pt/0.95 Inter,sans-serif;letter-spacing:-.04em">Sonic<br>Suite</div>
-      <div style="position:absolute;left:.27in;top:.98in;font:600 7pt/1.4 Inter,sans-serif;width:1.95in">38 instruments for your phone.<br>Five suits: ${['hit', 'strum', 'sing', 'glow', 'twist'].map(k => `<span style="display:inline-block;width:.09in;height:.09in;vertical-align:-1px">${glyph(k, SUITS[k].A)}</span> ${SUITS[k].word}`).join(' ')}</div>
-      <div style="position:absolute;left:.16in;right:.16in;top:2.3in;font:500 7.5pt/1.45 Inter,sans-serif">
-        <b style="font-weight:900">1</b>&nbsp; Scan the back of a card.<br>
-        <b style="font-weight:900">2</b>&nbsp; Make a loop.<br>
-        <b style="font-weight:900">3</b>&nbsp; Tap Send. A friend adds a layer,<br>&nbsp;&nbsp;&nbsp;&nbsp;and sends it back.</div>
-      <div class="suitline">YOUR CODE UNLOCKS SENDING</div>
+      <div style="position:absolute;left:.27in;top:.98in;font:600 7pt/1.4 Inter,sans-serif;width:1.95in">38 instruments for your phone.<br>Five suits: ${['hit', 'strum', 'sing', 'glow', 'twist'].map(k => `<span style="white-space:nowrap;margin-right:.04in"><span style="display:inline-block;width:.09in;height:.09in;vertical-align:-1px">${glyph(k, SUITS[k].A)}</span> ${SUITS[k].word}</span>`).join(' ')}</div>
+      <div style="position:absolute;left:.16in;right:.2in;top:2.3in;font:500 7.6pt/1.4 Inter,sans-serif;display:grid;grid-template-columns:.14in 1fr;row-gap:.04in">
+        <b style="font-weight:900">1</b><span>Scan the back of a card.</span>
+        <b style="font-weight:900">2</b><span>Make a loop.</span>
+        <b style="font-weight:900">3</b><span>Tap Send. A friend adds a layer and sends it back.</span></div>
+      <div class="suitline">SCAN ANY CARD TO START</div>
     </div>`;
   }
   if (c.kind === 'blank') {
@@ -565,17 +584,17 @@ function frontHtml(c) {
       <div style="position:absolute;left:.16in;right:.2in;top:2.33in;border-bottom:1.2px solid #bbb;height:.3in;font:700 6pt 'JetBrains Mono',monospace;color:#aaa;letter-spacing:.14em">NAME</div>
       <div style="position:absolute;left:.16in;right:.2in;top:2.78in;border-bottom:1px dashed #ccc;height:.2in;font:700 6pt 'JetBrains Mono',monospace;color:#aaa;letter-spacing:.14em">HOW YOU PLAY IT</div>
       <div style="position:absolute;left:.16in;right:.2in;top:3.03in;border-bottom:1px dashed #ccc;height:.18in"></div>
-      <div class="suitline">INVENT ONE</div>
+      <div style="position:absolute;left:.16in;bottom:.11in;display:flex;gap:.045in;align-items:center"><span style="font:700 5.5pt 'JetBrains Mono',monospace;color:#aaa;letter-spacing:.1em;margin-right:.03in">CIRCLE A SUIT</span>${['hit', 'strum', 'sing', 'glow', 'twist'].map(k => `<span style="display:inline-block;width:.12in;height:.12in;opacity:.55">${glyph(k, '#9a9a9a')}</span>`).join('')}</div>
     </div>`;
   }
   const ink = c.suit === 'joker' ? K : S.A;
-  const ix = c.suit === 'joker' ? `<b style="color:${K}">J</b>${glyph('joker', K)}` : `<b style="color:${K}">${c.rank}</b>${glyph(c.suit, ink)}`;
+  const ix = c.suit === 'joker' ? `<span class="star" style="display:inline-block">${glyph('joker', K)}</span>` : `<b style="color:${K}">${c.rank}</b>${glyph(c.suit, ink)}`;
   return `<div class="card front">
     <div class="art">${artSvg(c.art, c.suit)}</div>
     <div class="idx">${ix}</div>
-    <div class="txt"><div class="name${c.name.length > 17 ? ' long' : ''}">${esc(c.name)}</div>
+    <div class="txt"><div class="name">${esc(c.name)}</div>
     <div class="tag">${esc(c.tag)}</div></div>
-    <div class="suitline">${S.word} · ${c.suit === 'joker' ? '★' : String(c.rank).padStart(2, '0')}</div>
+    <div class="suitline" style="color:${ink}">${S.word} · ${VERB[c.suit]}</div>
     <div class="idx flip">${ix}</div>
   </div>`;
 }
@@ -588,9 +607,10 @@ function qrSvg(text) {
   const q = window.qrcode(0, 'M'); q.addData(text); q.make();
   const n = q.getModuleCount(); let d = '';
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c} ${r}h1v1h-1z`;
-  return `<svg class="qr" viewBox="-1 -1 ${n + 2} ${n + 2}" shape-rendering="crispEdges"><path d="${d}" fill="${K}"/></svg>`;
+  return `<svg class="qr" viewBox="-2 -2 ${n + 4} ${n + 4}" shape-rendering="crispEdges"><path d="${d}" fill="${K}"/></svg>`;
 }
-const BACK_BG = { hit: '#E8524A', strum: '#00838A', sing: '#E23C9C', glow: '#765BA7', twist: '#00965A', joker: '#1b1b1f', none: '#2B3A8C' };
+const BACK_BG = { hit: '#D6463F', strum: '#00838A', sing: '#CF2F8C', glow: '#765BA7', twist: '#008A52', joker: '#1b1b1f', none: '#2B3A8C' };
+const TILE = { hit: '#FFF1EA', strum: '#E8F6F4', sing: '#FFEAF5', glow: '#F1ECFA', twist: '#E7F6EC', joker: '#FFF6D6', none: '#FFF6D6' };
 function backHtml(c) {
   const bg = BACK_BG[c.suit] || BACK_BG.none;
   let name, shot, inside, plate;
@@ -607,13 +627,15 @@ function backHtml(c) {
     shot = `<div class="shot empty">draw the screen here</div>`;
     inside = 'What do you touch? What does it sound like? Hum it for a friend.';
   }
+  const tile = TILE[c.suit] || TILE.none;
   if (c.kind === 'blank') {
-    plate = `<div class="plate" style="display:block;padding:.1in .12in"><div class="scan">IDEAS WANTED</div><div class="hint" style="font-size:6.5pt">The best ones might get built and get their own card.</div><div style="margin-top:.16in;border-bottom:1px solid #bbb;font:700 5.5pt 'JetBrains Mono',monospace;color:#999;letter-spacing:.12em;padding-bottom:.02in">MADE BY</div></div>`;
+    plate = `<div class="tile" style="background:${tile};display:flex;align-items:center;justify-content:center;font:900 40pt/1 Inter,sans-serif;color:#2B3A8C">?</div>
+      <div class="side"><div class="scan">IDEAS WANTED</div><div class="hint">The best ones might get built and get their own card.</div><div style="margin-top:.08in;border-bottom:1px solid rgba(255,255,255,.7);font:700 5.5pt 'JetBrains Mono',monospace;letter-spacing:.12em;padding-bottom:.02in">MADE BY</div></div>`;
   } else {
     const side = c.code
-      ? `<div class="scan">SCAN TO PLAY</div><div class="hint">First scan unlocks sending on your phone.</div><div class="code">${esc(c.code)}</div><div class="serial">${esc(c.serial || '')}</div>`
-      : `<div class="scan">SCAN TO PLAY</div><div class="hint">Point your camera here. Headphones help.</div>`;
-    plate = `<div class="plate">${qrSvg(c.url)}<div class="side">${side}</div></div>`;
+      ? `<div class="scan">SCAN TO PLAY</div><div class="hint">Your first scan unlocks sending.</div><div class="code">${esc(c.code)}</div><div class="serial">${esc(c.serial || '')}</div>`
+      : `<div class="scan">SCAN TO PLAY</div><div class="hint">Point your camera. Headphones on.</div>`;
+    plate = `<div class="tile" style="background:${tile}">${qrSvg(c.url)}</div><div class="side">${side}</div>`;
   }
   const g = c.suit === 'none' ? '' : `<div class="bglyph">${glyph(c.suit, '#fff')}</div>`;
   return `<div class="card back">
