@@ -82,7 +82,7 @@
     function initAudio() {
       // iOS reports 'interrupted' after a call, Siri or a lock; resume from anything but 'running'.
       if (ctx) { if (ctx.state !== 'running') { try { var pr = ctx.resume(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {} } return ctx; }
-      try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+      try { if (navigator.audioSession) navigator.audioSession.type = navigator.audioSession.type === 'play-and-record' ? 'play-and-record' : 'playback'; } catch (e) {}
       ctx = new (window.AudioContext || window.webkitAudioContext)();
       if (!navigator.audioSession) {   // iOS 15-16: a playing <audio> lets sound through the silent switch
         try { var a = document.createElement('audio'); a.loop = true; a.src = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAAAAAAAA'; a.play().catch(function () {}); } catch (e) {}

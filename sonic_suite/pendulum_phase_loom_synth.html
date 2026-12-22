@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Swing Set — Sonic Suite</title>
+  <script src="sonic-unlock.js"></script>
   <link rel="stylesheet" href="vendor/fonts.css">
   <style>
     body { font-family: 'Inter', sans-serif; background: #090d14; color: #e2e8f0; }
@@ -304,8 +305,10 @@
 
     // UI Controls
     document.getElementById('playBtn').addEventListener('click', (e) => {
+      // The swings are already moving when the page opens, so the first press turns the sound on
+      const first = !audioCtx;
       initAudio();
-      isRunning = !isRunning;
+      isRunning = first || !isRunning;
       e.target.textContent = isRunning ? '❚❚ Hold still' : '▶ Let go';
     });
 
