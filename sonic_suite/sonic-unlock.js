@@ -41,6 +41,7 @@
     if (!micOn) session('playback');
     var c = opts === undefined ? new Native() : new Native(opts);
     live.push(c);
+    pastSwitch();   // the first tap is often the one that creates the audio, so don't wait for the next
     return c;
   }
   Wrapped.prototype = Native.prototype;
