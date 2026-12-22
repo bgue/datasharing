@@ -33,40 +33,41 @@
   .crop { position: absolute; background: #b5b5b5; }
   .card { position: absolute; width: 2.5in; height: 3.5in; overflow: hidden; }
 
-  /* ---------- card front ---------- */
-  .front .art { position: absolute; left: .12in; top: .12in; width: 2.26in; height: 2.08in; border-radius: .1in; overflow: hidden; }
+  /* ---------- card front (black and white, for colouring in) ---------- */
+  .card { color: #000; }
+  .front .art { position: absolute; left: .12in; top: .12in; width: 2.26in; height: 2.08in; border-radius: .1in; overflow: hidden; border: 1.3pt solid #000; background: #fff; }
   .front .art svg { display: block; width: 100%; height: 100%; }
-  .front .idx { position: absolute; left: .12in; top: .12in; width: .4in; padding: .06in 0 .05in; text-align: center; line-height: 1; background: #fff; border-radius: .1in 0 .1in 0; }
+  .front .idx { position: absolute; left: .12in; top: .12in; width: .42in; padding: .06in 0 .05in; text-align: center; line-height: 1; background: #fff; border: 1.3pt solid #000; border-radius: .1in 0 .1in 0; }
   .front .idx b { display: block; font: 900 15pt/1 'Inter', sans-serif; letter-spacing: -.03em; }
-  .front .idx svg { width: .17in; height: .17in; margin-top: .02in; }
-  .front .idx.flip { left: auto; top: auto; right: .1in; bottom: .07in; transform: rotate(180deg); background: none; border-radius: 0; }
-  .front .idx .star { width: .22in; height: .22in; margin: .02in 0; }
-  .front .txt { position: absolute; left: .16in; right: .2in; top: 2.3in; }
+  .front .idx svg { width: .2in; height: .2in; margin-top: .02in; }
+  .front .idx .star svg { width: .26in; height: .26in; margin: 0; }
+  .front .txt { position: absolute; left: .16in; right: .16in; top: 2.32in; }
   .front .name { font: 900 15pt/1.02 'Inter', sans-serif; letter-spacing: -.02em; }
-  .front .tag { margin-top: .07in; font: 500 7.6pt/1.32 'Inter', sans-serif; color: #3a3a40; text-wrap: balance; }
-  .front .suitline { position: absolute; left: .16in; bottom: .13in; font: 700 6.5pt 'JetBrains Mono', monospace; letter-spacing: .12em; color: #77777c; }
+  .front .tag { margin-top: .08in; font: 500 10pt/1.3 'Inter', sans-serif; text-wrap: balance; }
+  .front .ititle { position: absolute; left: .28in; top: .3in; font: 900 25pt/.95 'Inter', sans-serif; letter-spacing: -.04em; }
+  .front .suits { position: absolute; left: .16in; right: .16in; bottom: .14in; display: flex; justify-content: space-between; }
+  .front .suits span { display: flex; flex-direction: column; align-items: center; gap: .02in; font: 700 5.2pt 'Inter', sans-serif; }
+  .front .suits svg { width: .19in; height: .19in; }
+  .fill { position: absolute; left: .2in; right: .2in; border-bottom: .8pt solid #888; font: 700 5.5pt 'Inter', sans-serif; letter-spacing: .06em; color: #777; }
 
   /* ---------- card back ---------- */
-  .back .pat { position: absolute; inset: .12in; border-radius: .1in; overflow: hidden; }
-  .back .pat svg { width: 100%; height: 100%; display: block; }
-  .back .bname { position: absolute; left: .25in; right: .48in; top: .2in; font: 900 10.5pt/1.05 'Inter', sans-serif; letter-spacing: -.02em; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .back .bglyph { position: absolute; right: .25in; top: .2in; width: .16in; height: .16in; }
+  .back .frame { position: absolute; inset: .12in; border: 1.3pt solid #000; border-radius: .1in; }
+  .back .bname { position: absolute; left: .26in; right: .56in; top: .27in; font: 900 14pt/1.05 'Inter', sans-serif; letter-spacing: -.02em; white-space: nowrap; }
+  .back .bglyph { position: absolute; right: .25in; top: .24in; width: .26in; height: .26in; }
   .back .bglyph svg { width: 100%; height: 100%; display: block; }
-  .back .shot { position: absolute; left: .24in; right: .24in; top: .46in; height: 1.26in; border-radius: .07in; overflow: hidden; background: #0b0f1a; box-shadow: 0 0 0 .025in #fff; }
-  .back .shot img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .back .shot.empty { background: none; box-shadow: none; border: .02in dashed rgba(255,255,255,.75); display: flex; align-items: center; justify-content: center; font: 700 7pt 'Inter', sans-serif; color: #fff; }
-  .back .inside { position: absolute; left: .25in; right: .25in; top: 1.82in; font: 700 7.6pt/1.3 'Inter', sans-serif; color: #fff; }
-  .back .tile { position: absolute; left: .24in; bottom: .24in; width: .98in; height: .98in; padding: .06in; border-radius: .09in; box-shadow: 0 0 0 .025in #fff; }
-  .back .tile .qr { width: .86in; height: .86in; display: block; }
-  .back .side { position: absolute; left: 1.36in; right: .2in; bottom: .24in; height: .98in; display: flex; flex-direction: column; justify-content: center; color: #fff; }
-  .back .side .scan { font: 900 8.2pt/1.1 'Inter', sans-serif; letter-spacing: .01em; white-space: nowrap; }
-  .back .side .hint { font: 600 6.5pt/1.3 'Inter', sans-serif; color: rgba(255,255,255,.9); margin-top: .04in; }
+  .back .inside { position: absolute; left: .26in; right: .24in; top: .62in; font: 500 8.4pt/1.4 'Inter', sans-serif; text-wrap: pretty; }
+  .back .tile { position: absolute; left: .2in; bottom: .2in; width: 1.02in; height: 1.02in; }
+  .back .tile .qr { width: 100%; height: 100%; display: block; }
+  .back .side { position: absolute; left: 1.28in; right: .22in; bottom: .24in; height: .94in; display: flex; flex-direction: column; justify-content: center; }
+  .back .side .scan { font: 900 9pt/1.1 'Inter', sans-serif; white-space: nowrap; }
+  .back .side .hint { font: 500 7pt/1.3 'Inter', sans-serif; margin-top: .04in; }
   .back .side .code { font: 700 9pt 'JetBrains Mono', monospace; margin-top: .06in; }
-  .back .side .serial { font: 500 5.5pt 'JetBrains Mono', monospace; color: rgba(255,255,255,.7); margin-top: .01in; }
+  .back .side .serial { font: 500 5.5pt 'JetBrains Mono', monospace; color: #555; margin-top: .01in; }
+  .back .fill { left: .26in; right: .26in; }
+  .back .ask { position: absolute; left: .26in; right: .26in; bottom: .28in; font: 500 8pt/1.35 'Inter', sans-serif; }
 
   @page { size: letter; margin: 0; }
   @media print {
-    .grain { display: none; }
     body { background: #fff; }
     .panel, .sheet-label { display: none !important; }
     .sheet { margin: 0; box-shadow: none; page-break-after: always; break-after: page; }
@@ -78,7 +79,7 @@
 
 <div class="panel">
   <h1>Print the deck</h1>
-  <p>38 instrument cards, a how-it-works card and 6 blanks to invent your own: 5 sheets of 9, each followed by its backs. Print on letter card stock, <b>two-sided, flip on long edge</b>, at <b>Actual size (100%)</b>, not "Fit to page". Then cut on the grey marks.</p>
+  <p>38 instrument cards, a how-it-works card and 6 blanks to invent your own: 5 sheets of 9, each followed by its backs. Everything is black and white, ready to colour in. Print on letter card stock, <b>two-sided, flip on long edge</b>, at <b>Actual size (100%)</b>, not "Fit to page". Then cut on the grey marks.</p>
   <div class="row">
     <label class="file">Load codes.csv <input id="csv" type="file" accept=".csv,text/csv" hidden></label>
     <label>Deck # <input id="deckNo" type="number" min="1" value="1"></label>
@@ -96,16 +97,6 @@
   </div>
   <p class="note">Check alignment first: print one front sheet and its back on plain paper, hold it up to a window, and nudge the backs if they're off. Codes stay on this computer: the CSV is read here and never uploaded. Each deck # uses the next code for every card, so print deck 1, 2, 3… for different kids.</p>
 </div>
-
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <defs>
-    <filter id="grain" x="0" y="0" width="100%" height="100%">
-      <feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="2" seed="7"/>
-      <feColorMatrix type="saturate" values="0"/>
-      <feComponentTransfer><feFuncA type="table" tableValues="0 0 .14"/></feComponentTransfer>
-    </filter>
-  </defs>
-</svg>
 
 <div id="sheets"></div>
 
@@ -137,89 +128,89 @@ const GLYPH = {
 // The deck
 // ---------------------------------------------------------------------------
 const DECK = [
-  // suit, name, slug, front line (the feel), art, back line (what's on the screen)
+  // suit, name, slug, front line (one thing to try), art, back text (what it is and how to play it)
   // HIT
-  ['hit', '808 Grid', 'tr808-work', "Light a few squares. Leave the rest dark. The empty spots make it bump.", 'grid',
-    "A grid of drum steps. Tap a square to light it, press Play, and nod."],
-  ['hit', 'Orbit Drums', 'euclid-cmp', "Three rings spinning. Every corner is a drum. Math never sounded this loose.", 'euclid',
-    "Three spinning rings. Tap the corners to add hits. Drag a ring to turn it."],
-  ['hit', 'Clockwork', 'ratchet-10', "Click, tick, clack. Wind it up and the groove keeps its own time.", 'gears',
-    "Three brass gears. Tap a tooth to add a click, and the gears do the rest."],
-  ['hit', 'Swing Set', 'pend-loom9', "Three swings that never quite agree. Just listen. They line up when they're ready.", 'pendulum',
-    "Three pendulums. Pull one back, let go, and it plays on every swing."],
-  ['hit', 'Thumb Piano', 'mbira-21', "Its real name is mbira. Thumbs on metal, older than any song you know. Let it ring.", 'mbira',
-    "Metal keys on a box. Flick them. Short ones ring high, long ones low."],
-  ['hit', 'Air Drums', 'air-drum26', "No sticks. No drums. Just your hands and the air. Hit nothing and it hits back.", 'airdrum',
-    "The camera watches your hands. Hit the drums floating on the screen."],
-  ['hit', 'Knock Kit', 'knock-kit28', "Every table is a drum kit if you listen close. Knock, tap, thump. It all counts.", 'knock',
-    "Lay your phone flat on a table. Knock next to it and it plays drums."],
-  ['hit', 'Handpan', 'handpan-29', "Round like a spaceship, sweet like rain on a roof. Touch it soft.", 'handpan',
-    "A steel dome. Tap the dents for notes. Tap the edge for a slap."],
-  ['hit', 'Chip Arcade', 'chip-arc37', "Bleeps, bloops and boss-level beats. Beat the level, unlock the next sound.", 'chip',
-    "A game controller full of sounds. Fill a loop to unlock the next channel."],
-  ['hit', 'Scratch Deck', 'scratch-24', "Push it back, pull it forward. The record talks. You tell it what to say.", 'vinyl',
-    "A spinning record. Grab it and drag back and forth to scratch."],
+  ['hit', '808 Grid', 'tr808-work', "Try it with one less kick drum.", 'grid',
+    "The 808 is a drum machine from 1980, and a huge amount of hip‑hop was made on it. Tap squares to pick which drum hits when, then press Play. If the beat feels crowded, clear half the squares and nod along to what's left."],
+  ['hit', 'Orbit Drums', 'euclid-cmp', "Count to seven on one hand and eight on the other.", 'euclid',
+    "The rings have eight, six and seven corners, and every lit corner plays a drum. The numbers don't match, so the beat keeps shifting. Drag a ring around until you hear something you'd dance to."],
+  ['hit', 'Clockwork', 'ratchet-10', "Break the clock until it has a beat you like.", 'gears',
+    "Each gear tooth plays a note when it gets to the plucker. With every tooth in place it just ticks. Tap teeth to knock them out, and keep going until it sounds like something you'd walk to."],
+  ['hit', 'Swing Set', 'pend-loom9', "Let go, then keep your hands off it for a minute.", 'pendulum',
+    "Three swings hang from one bar. Each plays its sound as it passes the bottom, and the ones on short ropes go faster. Pull one back and drop it, or give them all a big push, and see how long before you want to mess with it."],
+  ['hit', 'Thumb Piano', 'mbira-21', "Play the same four notes until you stop counting.", 'mbira',
+    "This is a mbira, from Zimbabwe, where people have played it for about a thousand years. Flick the keys with your thumbs. The bottle caps are supposed to buzz, and plenty of players would tell you it sounds wrong without them."],
+  ['hit', 'Air Drums', 'air-drum26', "Hit the air like you mean it.", 'airdrum',
+    "Prop your phone up, start the camera and step back until it can see your hands. The drums show up on the screen, and you hit the spot where they'd be. Harder swings play louder, so move the lamp first."],
+  ['hit', 'Knock Kit', 'knock-kit28', "Find the best-sounding spot on the kitchen table.", 'knock',
+    "Put the phone flat on a table and knock near it. A thump, a knock and a hard knock each play a different drum. Wood, metal and a cereal box all come out different, so walk around the house with it."],
+  ['hit', 'Handpan', 'handpan-29', "Play one note and wait until it's completely gone.", 'handpan',
+    "A handpan is two steel bowls stuck together, with dents that each ring a note. Tap the dents with a finger, or the edge for a slap. You can switch it to a steel pan, which comes from Trinidad, or a tongue drum."],
+  ['hit', 'Chip Arcade', 'chip-arc37', "Write a song with four sounds, like they did in 1985.", 'chip',
+    "Old game consoles could only play a few sounds at a time, and people still hum those tunes. You start with drums. Record a loop with at least four hits and you unlock the bass, and after that the lead."],
+  ['hit', 'Scratch Deck', 'scratch-24', "Make the record say your name.", 'vinyl',
+    "Drag the record back and forth under your finger, and use your other hand on the mute button to chop the sound up. When you're bored of the beat that's on there, load any sound you've got and scratch that."],
   // STRUM
-  ['strum', 'Light Harp', 'air-harp02', "Strings made of light. Run a finger through them and the room starts to glow.", 'harp',
-    "Beams of light. Swipe across them, or wave your hand at the camera."],
-  ['strum', 'Thunder Guitar', 'lip-tape06', "A deep, dusty guitar with an echo that answers back. Kick the spring for thunder.", 'guitar',
-    "Four fat strings and a tape echo. Swipe to strum. Hit the spring to crash."],
-  ['strum', 'Glide Strings', 'pedal-st11', "Don't jump between notes. Slide. The best part lives in between.", 'steel',
-    "Six glass strings. Drag the bar along them to glide from note to note."],
-  ['strum', 'Slow Bow', 'bow-rosn12', "Drag slow and it sings. Press hard and it growls. Same string, different mood.", 'cello',
-    "A cello. Drag sideways across the strings to bow them."],
-  ['strum', 'Wind Harp', 'wind-hrp13', "You don't play this one. The wind does. Shape the canyon and see what it says.", 'canyon',
-    "A canyon strung with wires. Tap for wind, then drag the walls in or out."],
-  ['strum', 'Singing Glass', 'glass-arm18', "Wet finger, glass rim, and the glass starts to sing. Go slow. It likes slow.", 'glasses',
-    "Spinning glass bowls. Touch the water to wet your finger, then rub a bowl."],
-  ['strum', 'Slide Horn', 'brass-sld23', "Push out low, pull in high. Cover the bell and it talks. Big sound, big smile.", 'brass',
-    "A brass slide. Drag it for notes. Move the mute over the bell to wah."],
+  ['strum', 'Light Harp', 'air-harp02', "Strum it like you're shooing a fly.", 'harp',
+    "Each beam of light is a string. Swipe across a few and they ring one after another, and the higher up you touch, the brighter it gets. Turn on the camera if you'd like to play it by waving."],
+  ['strum', 'Thunder Guitar', 'lip-tape06', "Play less and let the echo do some of the work.", 'guitar',
+    "Four thick strings, tuned lower than a normal guitar, going through a tape echo and an amp with springs in it. Slide along a string and you'll hear yourself come back a moment later. The big button kicks the amp."],
+  ['strum', 'Glide Strings', 'pedal-st11', "Take the long way to the next note.", 'steel',
+    "Country players do this on a pedal steel, with a metal bar in one hand and pedals under their feet. Here you slide the bar with a finger and hold the pedal buttons to bend the chord. Good for sad songs and pretty good for whales."],
+  ['strum', 'Slow Bow', 'bow-rosn12', "Stay on one note for as long as you can stand it.", 'cello',
+    "Drag sideways across the strings to bow them. Near the top it sounds thin and glassy, and lower down it gets rough. There are six notes to pick from, but spend a while on the first one and see how many ways you can play it."],
+  ['strum', 'Wind Harp', 'wind-hrp13', "Start the wind and go make a sandwich.", 'canyon',
+    "Six wires run across a canyon and the wind plays them. Drag the walls in to squeeze it and the sound climbs. People build real wind harps on hilltops, and those play all day with nobody there."],
+  ['strum', 'Singing Glass', 'glass-arm18', "Slower than that.", 'glasses',
+    "Wet your finger in the water, then rub the rim of a spinning glass. Benjamin Franklin built one of these in 1761. When it goes quiet your finger has dried out, so dip it again and carry on."],
+  ['strum', 'Slide Horn', 'brass-sld23', "Make it laugh like your uncle.", 'brass',
+    "There are no buttons for the notes, so you pull the slide and stop when it sounds right. Drag the red plunger over the bell to get a wah. Real players use a sink plunger from the hardware store."],
   // SING
-  ['sing', 'Beatbox', 'beatbox-27', "Your mouth is the drum kit. Say b, k, ts and a real beat comes back.", 'beatbox',
-    "Tap Start mic and beatbox. b is the kick, k is the snare, ts is the hi-hat."],
-  ['sing', 'Hum Choir', 'hum-harm30', "Hum one note, even a shaky one. A whole choir steps in behind you.", 'hum',
-    "Tap Start mic and hum. Pick strings, choir or synth to sing along with you."],
-  ['sing', 'Say It Again', 'say-again31', "Your dog's bark. Your sister's laugh. Any sound can be a melody.", 'sayit',
-    "Hold the red button and make a sound. Then play it on the note pads."],
-  ['sing', 'Robot Voice', 'robot-voc32', "Say anything. The robot sings it back in chords. Try your name first.", 'robot',
-    "Tap Start mic and talk. Tap a chord button and the robot sings your words."],
-  ['sing', 'Wah Face', 'mouth-wah34', "Open wide: wahhh. Close up: wuh. Your face is the pedal.", 'mouth',
-    "Tap Use my face. Open your mouth to wah. Tilt your head to bend the note."],
-  ['sing', 'Ooh & Aah', 'vowel-chr19', "Ahh, ehh, eee, ohh, ooo. Slide your finger and a whole choir changes its mouth.", 'vowels',
-    "A pad of vowel sounds. Drag around it and the choir changes its shape."],
+  ['sing', 'Beatbox', 'beatbox-27', "Say boots and cats until it gets weird.", 'beatbox',
+    "Start the mic and make drum noises with your mouth. A b gives you the kick, a k gives you the snare, and ts is the hi-hat. You can teach it your own noises too. Wear headphones or it'll hear itself."],
+  ['sing', 'Hum Choir', 'hum-harm30', "Hum the song that's been stuck in your head.", 'hum',
+    "Start the mic and hum. Extra voices join in on notes that fit yours, and you can swap them for strings or a synth. Wobbly humming is fine, it nudges you into tune."],
+  ['sing', 'Say It Again', 'say-again31', "Record the fridge.", 'sayit',
+    "Hold the red button and record anything: a door, a burp, your dog. Then play it on the pads as notes, high and low. You can stretch it or run it backwards as well, and backwards is usually funnier."],
+  ['sing', 'Robot Voice', 'robot-voc32', "Tell the robot what you had for lunch.", 'robot',
+    "Press a chord, talk into the mic, and your words come out sung by a robot. It can also be a choir, an organ or an alien. You don't have to sing. Talk in a flat, bored voice and let the chord do it."],
+  ['sing', 'Wah Face', 'mouth-wah34', "Look silly on purpose.", 'mouth',
+    "The camera follows your mouth. Open it and the sound goes wah, close it and it goes dull, and tilting your head bends the note. Guitar players need a foot pedal to do this."],
+  ['sing', 'Ooh & Aah', 'vowel-chr19', "Say ooh, then aah, and notice where your tongue goes.", 'vowels',
+    "Drag the dot around to change the shape of the mouth, and slide along the strip at the bottom to change the note. With two hands you can make it sing a whole tune with no words in it."],
   // GLOW
-  ['glow', 'Chord Board', 'omninote03', "Your favourite songs live here. Tap a chord, then another. That's a song.", 'wheel',
-    "A board of chords. Tap one to hold it, then swipe the strip to strum."],
-  ['glow', 'Sound Clay', 'sonic-clay', "Squish it, poke it, stretch it. Whatever shape you make, that's the sound.", 'clay',
-    "A glowing ball of 3D clay. Pull it, push it. Its shape is its sound."],
-  ['glow', 'Rainbow Pipes', 'spec-prs16', "Every sound has a rainbow hiding inside. Paint the colours and hear them shine.", 'pipes',
-    "Rainbow organ pipes. Drag across them. Taller pipes ring louder."],
-  ['glow', 'Tune Weaver', 'cntrpt-17', "Two tunes holding hands. One goes up, one goes down. Neither gets lost.", 'loom',
-    "Two rows of notes. Write a tune in one and a second tune weaves around it."],
-  ['glow', 'Note Garden', 'mode-grd25', "No wrong notes here. Plant a few and watch the loop grow.", 'garden',
-    "Colourful pads that are always in key. Tap Record, play a little, tap Play."],
-  ['glow', 'Tape Keys', 'tape-chr22', "Old tape choirs sleep under every key. Press one and they wake up.", 'reels',
-    "A keyboard of old tape sounds: choirs, flutes and strings. Just play."],
-  ['glow', 'Drift Loops', 'tape-orc14', "Four loops, never the same twice. Walk away and come back to something new.", 'orchard',
-    "Four tape loops, all different lengths. Tap a reel to add a note."],
-  ['glow', 'Doodle Wave', 'doodle-wv36', "Draw a squiggle. Now it's a sound. What does a zigzag sound like?", 'doodle',
-    "Two drawing boxes. Draw a wave in each, then slide between them."],
+  ['glow', 'Chord Board', 'omninote03', "Write a song with two chords and see if it needs a third.", 'wheel',
+    "The buttons are chords, sorted by how they feel. Pick one and swipe the strip to strum it. Chords next to each other usually sound good together, so go back and forth between two and sing something over the top."],
+  ['glow', 'Sound Clay', 'sonic-clay', "Give it a nose and hear what changes.", 'clay',
+    "It's a ball of clay, and its shape sets the sound. Spikes make it buzz, stretching it makes it brighter, and tall shapes shimmer. Save a few shapes and it'll play through them, one lump at a time."],
+  ['glow', 'Rainbow Pipes', 'spec-prs16', "Turn off the first pipe and see if you miss it.", 'pipes',
+    "One pipe on its own is a plain hum. Stack sixteen and you get an organ, or a clarinet, or a bell, depending on how tall you draw each one. Drag across them all in one swipe, then fix the parts that hurt."],
+  ['glow', 'Tune Weaver', 'cntrpt-17', "Change one note and leave the rest alone.", 'loom',
+    "There are two tunes, one high and one low, playing at the same time. Tap a square to move a note. One button flips the top tune upside down and another plays it backwards, and Bach used both of those tricks."],
+  ['glow', 'Note Garden', 'mode-grd25', "Record something short and send it to someone.", 'garden',
+    "All the pads are in the same key, so they sound fine in any order, even if you use your elbow. Record a few notes and they loop. Add more on top, or send the loop to a friend and have them do the next part."],
+  ['glow', 'Tape Keys', 'tape-chr22', "Hold the chord and lean on the reel.", 'reels',
+    "In the 1960s there was a keyboard with a strip of tape under every key, and pressing one played a recording of a real choir or flute. This is like that. Put your thumb on a spinning reel while you hold a note and it goes nicely out of tune."],
+  ['glow', 'Drift Loops', 'tape-orc14', "Put this on while you draw.", 'orchard',
+    "Four tape loops go round, the shortest under four seconds and the longest over eleven. Tap a reel to put a note on it. The note comes back quieter every time, so add another when you feel like it."],
+  ['glow', 'Doodle Wave', 'doodle-wv36', "Draw your handwriting and play it.", 'doodle',
+    "Draw a line in the box and it becomes the sound. Round hills come out soft and sharp corners come out buzzy. There's a second box too, and a slider that turns one drawing into the other while you play."],
   // TWIST
-  ['twist', 'Ghost Radio', 'sw-hetero7', "Turn the dial slow. Somewhere in the static, strange voices are singing.", 'radio',
-    "An old radio dial. Drag it slowly to find stations hiding in the noise."],
-  ['twist', 'Living Dots', 'cell-grv08', "Tiny dots that blink on and off by simple rules, and somehow they groove.", 'cells',
-    "A grid of little dots. Tap to plant some, press Play, and watch them grow."],
-  ['twist', 'Bounce Box', 'bounce-b15', "Draw a line. Drop a ball. Gravity is the drummer.", 'bounce',
-    "Draw lines with your finger. Drop balls. Every bounce plays a note."],
-  ['twist', 'Dub Siren', 'dub-siren20', "Wee-oo, pew-pew, and an echo that runs off down the street. Turn it up.", 'siren',
-    "Knobs, a big red Fire button and a spring tank. Hold Fire, twist, repeat."],
-  ['twist', 'Colour Beats', 'color-scn33', "Line up toys, crayons, socks. The camera reads the colours and plays them back.", 'scanner',
-    "Point the camera at a row of colourful things, or open the toy box."],
-  ['twist', 'Saber Swing', 'saber-sw35', "Swing slow and it hums. Swing fast and it whooshes. Stop hard and it crashes.", 'saber',
-    "Tap Ignite and swing your phone. Swing fast to whoosh, stop hard to clash."],
+  ['twist', 'Ghost Radio', 'sw-hetero7', "Try it in the dark.", 'radio',
+    "Turn the dial slowly through the static. There are five stations, including a ghost choir and a buzzer. Real radio hobbyists stay up at night looking for signals like these, and nobody has explained all of them."],
+  ['twist', 'Living Dots', 'cell-grv08', "Draw your initials and press Play.", 'cells',
+    "A dot with two or three neighbours stays alive. Too few or too many and it dies, and an empty square with exactly three gets a new one. John Conway made up those rules in 1970. Here, the living dots also play notes."],
+  ['twist', 'Bounce Box', 'bounce-b15', "Get one ball to bounce for a whole minute.", 'bounce',
+    "Draw a few lines with your finger and drop a ball. Every bounce plays a note, and bounces near the top play higher ones. Crooked ramps often make better tunes, so listen for a bit before you fix anything."],
+  ['twist', 'Dub Siren', 'dub-siren20', "Press Fire once and let the echo finish.", 'siren',
+    "Sound system crews in Jamaica used sirens like this to get a crowd yelling. Hold Fire, turn a knob while it's going, then let go and listen to it echo away. You can pluck the three springs at the bottom, or kick them."],
+  ['twist', 'Colour Beats', 'color-scn33', "Play your sock drawer.", 'scanner',
+    "Line up some colourful things and point the camera at them. Each colour gets its own sound, so move one sock and the tune changes. If all your socks are grey, there's a toy box on the screen."],
+  ['twist', 'Saber Swing', 'saber-sw35', "Swing it slower than you want to.", 'saber',
+    "Tap Ignite and swing your phone. It hums when you move slowly, whooshes when you're fast, and clashes if you stop hard. Hold on tight. We're not paying for the TV."],
   // JOKER
-  ['joker', 'Ear Gym', 'rcm-studio', "Train your ears like a muscle. Hear it, sing it, name it. Reps make it easy.", 'staff',
-    "Listening games, a music staff and a coach that listens while you sing."]
+  ['joker', 'Ear Gym', 'rcm-studio', "Sing the note before you press it.", 'staff',
+    "Listening games: how far apart are two notes, what kind of chord was that, how did the tune end. Sing into the mic and it shows if you're sharp or flat. Do ten minutes a day and you'll start hearing this stuff in songs you already like."]
 ];
 
 // ---------------------------------------------------------------------------
@@ -262,7 +253,7 @@ const ART = {
       s += rect(26 + c * 19, 40 + r * 19, 15, 15, on ? (r % 2 ? B : A) : '#fff', 3, on ? MB : ' opacity=".75"');
     }
     s += rect(26 + 3 * 19 - 2, 34, 19, 124, K, 4, ' opacity=".12"');
-    return s + circ(168, 24, 8, A, MB) + circ(178, 24, 8, B, MB);
+    return s;
   },
   euclid(A, B) {
     const cx = 100, cy = 96;
@@ -292,7 +283,7 @@ const ART = {
     let s = path('M30 56 Q100 34 170 56 L176 170 Q100 182 24 170Z', A, MB) + rect(44, 62, 112, 10, K, 4);
     const lens = [44, 60, 74, 88, 98, 104, 98, 88, 74, 60, 44];
     lens.forEach((L, i) => { const x = 52 + i * 9.6; s += rect(x - 3, 66, 6, L + 16, '#fff', 3, ''); });
-    return s + circ(156, 28, 10, B, MB) + circ(166, 34, 6, A, MB) + stroke('M118 36 q-8 -10 0 -20 M102 40 q-12 -14 0 -30', K, 2.5);
+    return s + stroke('M118 36 q-8 -10 0 -20 M102 40 q-12 -14 0 -30', K, 2.5);
   },
   airdrum(A, B) {
     const hand = (x, y, rot, c) => `<g transform="translate(${x} ${y}) rotate(${rot})">` + rect(-16, -6, 32, 34, c, 12, MB) +
@@ -556,52 +547,73 @@ const ART = {
 // ---------------------------------------------------------------------------
 // Cards
 // ---------------------------------------------------------------------------
-const ART_BG = { hit: '#FFEBD9', joker: '#FFF3C4' };
-const VERB = { hit: 'TAP IT', strum: 'SWIPE IT', sing: 'USE YOUR VOICE', glow: 'DREAM IT UP', twist: 'GET WEIRD', joker: 'TRAIN YOUR EARS' };
-function glyph(suit, color) { return `<svg viewBox="0 0 20 20" fill="${color}" style="color:${color}">${GLYPH[suit]}</svg>`; }
+// suit marks are outlines too, so they can be coloured in
+function glyph(suit) {
+  if (suit === 'twist') return `<svg viewBox="-1.5 -1.5 23 23"><path d="M16.5 7.5A7 7 0 1 0 14 15.8" fill="none" stroke="#000" stroke-width="5" stroke-linecap="round"/><path d="M11.2 19.8 18.6 17.6 13.6 11.8Z" fill="#fff" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/><path d="M16.5 7.5A7 7 0 1 0 14 15.8" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>`;
+  return `<svg viewBox="-1.5 -1.5 23 23" fill="#fff" stroke="#000" stroke-width="1.6" stroke-linejoin="round">${GLYPH[suit]}</svg>`;
+}
+// The art is drawn in colour above; this turns it into clean black outlines to colour in.
+const LINE = 1.7;
+// keeps these drawings clear of the number tab and inside the frame
+const NUDGE = { beatbox: 'translate(24 12) scale(.88)', wheel: 'translate(28 14) scale(.86)', cells: 'translate(33 14) scale(.83)', grid: 'translate(10 8)', reels: 'translate(26 12) scale(.88)', mbira: 'translate(17 6) scale(.87)', harp: 'translate(24 10) scale(.88)', sayit: 'translate(24 12) scale(.88)', pipes: 'translate(24 14) scale(.88)', radio: 'translate(26 20) scale(.87)', bounce: 'translate(22 16) scale(.9)', vowels: 'translate(14 8) scale(.92)' };
+const artHost = document.createElement('div');
+artHost.style.cssText = 'position:absolute;left:-9999px;top:0;width:400px;visibility:hidden';
+document.body.appendChild(artHost);
+const artCache = {};
 function artSvg(key, suit) {
+  if (artCache[key]) return artCache[key];
   const S = SUITS[suit];
-  const bg = key === 'blank' ? '#fff' : key === 'intro' ? tint(S.A, .08) : (ART_BG[suit] || tint(S.A, .17));
-  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice"><rect width="${W}" height="${H}" fill="${bg}"/>${ART[key](S.A, S.B)}<rect class="grain" width="${W}" height="${H}" filter="url(#grain)"/></svg>`;
+  artHost.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice"><g transform="${NUDGE[key] || ''}">${ART[key](S.A, S.B)}</g></svg>`;
+  const svg = artHost.firstChild;
+  svg.querySelectorAll('rect,circle,ellipse,path,polygon,line,polyline').forEach(el => {
+    const attr = (k) => el.getAttribute(k) || (el.closest(`g[${k}]`) || { getAttribute: () => null }).getAttribute(k);
+    const fill = attr('fill'), pen = attr('stroke'), w = +(attr('stroke-width') || 1), op = +(el.getAttribute('opacity') || 1);
+    let bb; try { bb = el.getBBox(); } catch (e) { bb = { width: 0, height: 0 }; }
+    const size = Math.max(bb.width, bb.height), area = bb.width * bb.height;
+    el.removeAttribute('opacity'); el.removeAttribute('style');
+    const filled = fill !== 'none' && el.tagName !== 'line' && el.tagName !== 'polyline';
+    if (filled) {
+      const dark = fill === K || fill === '#000';
+      if (dark && op < .3) { el.remove(); return; }              // shading
+      if (dark && area < 90) { el.setAttribute('fill', '#000'); el.removeAttribute('stroke'); return; }   // eyes, dots, screws
+      el.setAttribute('fill', '#fff'); el.setAttribute('stroke', '#000');
+      el.setAttribute('stroke-width', size < 9 ? 1 : LINE); el.setAttribute('stroke-linejoin', 'round');
+      return;
+    }
+    if (!pen || pen === 'none') { el.remove(); return; }
+    if (w >= 5) {                                                // a fat coloured line becomes a hollow tube
+      const inner = el.cloneNode(); el.setAttribute('stroke', '#000'); el.setAttribute('stroke-width', w + LINE);
+      inner.setAttribute('stroke', '#fff'); inner.setAttribute('stroke-width', w - LINE); el.after(inner);
+    } else { el.setAttribute('stroke', '#000'); el.setAttribute('stroke-width', Math.min(w, LINE)); }
+  });
+  svg.querySelectorAll('text,tspan').forEach(el => { el.setAttribute('fill', '#000'); el.removeAttribute('opacity'); el.removeAttribute('style'); });
+  svg.querySelectorAll('g').forEach(el => { el.removeAttribute('opacity'); if (el.getAttribute('style')) el.style.mixBlendMode = 'normal'; });
+  return (artCache[key] = artHost.innerHTML);
 }
 function frontHtml(c) {
-  const S = SUITS[c.suit];
   if (c.kind === 'intro') {
     return `<div class="card front">
       <div class="art">${artSvg('intro', 'none')}</div>
-      <div style="position:absolute;left:.26in;top:.36in;font:900 23pt/0.95 Inter,sans-serif;letter-spacing:-.04em">Sonic<br>Suite</div>
-      <div style="position:absolute;left:.27in;top:.98in;font:600 7pt/1.4 Inter,sans-serif;width:1.95in">38 instruments for your phone.<br>Five suits: ${['hit', 'strum', 'sing', 'glow', 'twist'].map(k => `<span style="white-space:nowrap;margin-right:.04in"><span style="display:inline-block;width:.09in;height:.09in;vertical-align:-1px">${glyph(k, SUITS[k].A)}</span> ${SUITS[k].word}</span>`).join(' ')}</div>
-      <div style="position:absolute;left:.16in;right:.2in;top:2.3in;font:500 7.6pt/1.4 Inter,sans-serif;display:grid;grid-template-columns:.14in 1fr;row-gap:.04in">
-        <b style="font-weight:900">1</b><span>Scan the back of a card.</span>
-        <b style="font-weight:900">2</b><span>Make a loop.</span>
-        <b style="font-weight:900">3</b><span>Tap Send. A friend adds a layer and sends it back.</span></div>
-      <div class="suitline">SCAN ANY CARD TO START</div>
+      <div class="ititle">Sonic<br>Suite</div>
+      <div class="txt"><div class="tag">38 instruments for your phone. Colour the cards in however you like.</div></div>
+      <div class="suits">${['hit', 'strum', 'sing', 'glow', 'twist'].map(k => `<span>${glyph(k)}${SUITS[k].word}</span>`).join('')}</div>
     </div>`;
   }
   if (c.kind === 'blank') {
     return `<div class="card front">
       <div class="art">${artSvg('blank', 'none')}</div>
-      <div style="position:absolute;left:.16in;right:.2in;top:2.33in;border-bottom:1.2px solid #bbb;height:.3in;font:700 6pt 'JetBrains Mono',monospace;color:#aaa;letter-spacing:.14em">NAME</div>
-      <div style="position:absolute;left:.16in;right:.2in;top:2.78in;border-bottom:1px dashed #ccc;height:.2in;font:700 6pt 'JetBrains Mono',monospace;color:#aaa;letter-spacing:.14em">HOW YOU PLAY IT</div>
-      <div style="position:absolute;left:.16in;right:.2in;top:3.03in;border-bottom:1px dashed #ccc;height:.18in"></div>
-      <div style="position:absolute;left:.16in;bottom:.11in;display:flex;gap:.045in;align-items:center"><span style="font:700 5.5pt 'JetBrains Mono',monospace;color:#aaa;letter-spacing:.1em;margin-right:.03in">CIRCLE A SUIT</span>${['hit', 'strum', 'sing', 'glow', 'twist'].map(k => `<span style="display:inline-block;width:.12in;height:.12in;opacity:.55">${glyph(k, '#9a9a9a')}</span>`).join('')}</div>
+      <div class="fill" style="top:2.33in;height:.3in">NAME</div>
+      <div class="fill" style="top:2.78in;height:.2in">HOW YOU PLAY IT</div>
+      <div class="suits" style="bottom:.1in">${['hit', 'strum', 'sing', 'glow', 'twist'].map(k => `<span>${glyph(k)}${SUITS[k].word}</span>`).join('')}</div>
     </div>`;
   }
-  const ink = c.suit === 'joker' ? K : S.A;
-  const ix = c.suit === 'joker' ? `<span class="star" style="display:inline-block">${glyph('joker', K)}</span>` : `<b style="color:${K}">${c.rank}</b>${glyph(c.suit, ink)}`;
+  const ix = c.suit === 'joker' ? `<span class="star">${glyph('joker')}</span>` : `<b>${c.rank}</b>${glyph(c.suit)}`;
   return `<div class="card front">
     <div class="art">${artSvg(c.art, c.suit)}</div>
     <div class="idx">${ix}</div>
     <div class="txt"><div class="name">${esc(c.name)}</div>
     <div class="tag">${esc(c.tag)}</div></div>
-    <div class="suitline" style="color:${ink}">${S.word} · ${VERB[c.suit]}</div>
-    <div class="idx flip">${ix}</div>
   </div>`;
-}
-function backPattern(color) {
-  let s = `<rect width="200" height="290" fill="${color}"/>`;
-  for (let y = -10; y < 300; y += 14) s += `<path d="M-10 ${y} Q15 ${y - 7} 40 ${y} T90 ${y} T140 ${y} T190 ${y} T240 ${y}" fill="none" stroke="#fff" stroke-width="1.4" opacity=".13"/>`;
-  return `<svg viewBox="0 0 200 290" preserveAspectRatio="xMidYMid slice">${s}<rect width="200" height="290" filter="url(#grain)"/></svg>`;
 }
 function qrSvg(text) {
   const q = window.qrcode(0, 'M'); q.addData(text); q.make();
@@ -609,41 +621,31 @@ function qrSvg(text) {
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c} ${r}h1v1h-1z`;
   return `<svg class="qr" viewBox="-2 -2 ${n + 4} ${n + 4}" shape-rendering="crispEdges"><path d="${d}" fill="${K}"/></svg>`;
 }
-const BACK_BG = { hit: '#D6463F', strum: '#00838A', sing: '#CF2F8C', glow: '#765BA7', twist: '#008A52', joker: '#1b1b1f', none: '#2B3A8C' };
-const TILE = { hit: '#FFF1EA', strum: '#E8F6F4', sing: '#FFEAF5', glow: '#F1ECFA', twist: '#E7F6EC', joker: '#FFF6D6', none: '#FFF6D6' };
 function backHtml(c) {
-  const bg = BACK_BG[c.suit] || BACK_BG.none;
-  let name, shot, inside, plate;
-  if (c.kind === 'card') {
-    name = esc(c.name);
-    shot = `<div class="shot"><img src="cardshots/${c.slug}.jpg" alt=""></div>`;
-    inside = esc(c.inside);
-  } else if (c.kind === 'intro') {
-    name = 'Every instrument';
-    shot = `<div class="shot"><img src="cardshots/home.jpg" alt=""></div>`;
-    inside = 'All 38 instruments, one tap apart. Start anywhere. There is no wrong door.';
+  let name, body, plate;
+  if (c.kind === 'card') { name = esc(c.name); body = esc(c.inside); }
+  else if (c.kind === 'intro') {
+    name = 'Start here';
+    body = 'Point your phone camera at the code on the back of any card and that instrument opens. Tap around until you like something, record a loop, and send it to a friend. They add a part and send it back. This code opens the full list.';
   } else {
     name = 'Your instrument';
-    shot = `<div class="shot empty">draw the screen here</div>`;
-    inside = 'What do you touch? What does it sound like? Hum it for a friend.';
+    body = '';
   }
-  const tile = TILE[c.suit] || TILE.none;
   if (c.kind === 'blank') {
-    plate = `<div class="tile" style="background:${tile};display:flex;align-items:center;justify-content:center;font:900 40pt/1 Inter,sans-serif;color:#2B3A8C">?</div>
-      <div class="side"><div class="scan">IDEAS WANTED</div><div class="hint">The best ones might get built and get their own card.</div><div style="margin-top:.08in;border-bottom:1px solid rgba(255,255,255,.7);font:700 5.5pt 'JetBrains Mono',monospace;letter-spacing:.12em;padding-bottom:.02in">MADE BY</div></div>`;
-  } else {
-    const side = c.code
-      ? `<div class="scan">SCAN TO PLAY</div><div class="hint">Your first scan unlocks sending.</div><div class="code">${esc(c.code)}</div><div class="serial">${esc(c.serial || '')}</div>`
-      : `<div class="scan">SCAN TO PLAY</div><div class="hint">Point your camera. Headphones on.</div>`;
-    plate = `<div class="tile" style="background:${tile}">${qrSvg(c.url)}</div><div class="side">${side}</div>`;
+    return `<div class="card back"><div class="frame"></div><div class="bname">${name}</div>
+      <div class="fill" style="top:.72in;height:.2in">WHAT IT SOUNDS LIKE</div>
+      ${[1.02, 1.3, 1.58].map(y => `<div class="fill" style="top:${y}in;height:.2in"></div>`).join('')}
+      <div class="fill" style="top:2.0in;height:.2in">MADE BY</div>
+      <div class="ask">Good ones might get built and get a real card.</div></div>`;
   }
-  const g = c.suit === 'none' ? '' : `<div class="bglyph">${glyph(c.suit, '#fff')}</div>`;
-  return `<div class="card back">
-    <div class="pat">${backPattern(bg)}</div>
+  const side = c.code
+    ? `<div class="scan">Scan to play</div><div class="hint">The first scan also lets you save and send.</div><div class="code">${esc(c.code)}</div><div class="serial">${esc(c.serial || '')}</div>`
+    : `<div class="scan">Scan to play</div><div class="hint">Headphones are a good idea.</div>`;
+  const g = c.suit === 'none' ? '' : `<div class="bglyph">${glyph(c.suit)}</div>`;
+  return `<div class="card back"><div class="frame"></div>
     <div class="bname">${name}</div>${g}
-    ${shot}
-    <div class="inside">${inside}</div>
-    ${plate}
+    <div class="inside">${body}</div>
+    <div class="tile">${qrSvg(c.url)}</div><div class="side">${side}</div>
   </div>`;
 }
 function esc(s) { return String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch])); }
