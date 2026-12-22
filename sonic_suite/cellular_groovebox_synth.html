@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Cellular Groovebox — Game of Life Acid & Electro Sequencer</title>
+  <title>Living Dots — Sonic Suite</title>
   <link rel="stylesheet" href="vendor/fonts.css">
   <style>
     body { font-family: 'Inter', sans-serif; background: #070b14; color: #e2e8f0; }
@@ -39,7 +39,7 @@
         <span class="bg-cyan-400 rounded-xs"></span>
       </div>
       <div>
-        <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-100">Cellular Groovebox</h1>
+        <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-100">Living Dots</h1>
         <p class="text-xs text-slate-400">Toroidal Game of Life · 303 Acid Synth &amp; Electro Drums</p>
       </div>
     </div>
@@ -484,7 +484,7 @@
       <div class="flex flex-wrap items-center gap-2">
         <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-slate-900 border border-slate-700 mono text-[11px] text-amber-300">
           <span id="interopBusDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
-          <span id="interopLineageBadge">Cellular Groovebox #08 · Lineage: Root</span>
+          <span id="interopLineageBadge">Living Dots · Lineage: Root</span>
         </span>
         <div class="flex items-center gap-1 bg-slate-900 border border-slate-800 rounded px-2 py-1">
           <span class="text-[10px] uppercase text-slate-400 mono">Room</span>
@@ -519,7 +519,7 @@
   <script>
     (function() {
       const SYNTH_ID = "cellular-groovebox";
-      const SYNTH_LABEL = "Cellular Groovebox #08";
+      const SYNTH_LABEL = "Living Dots";
       let roomName = "studio-alpha";
       let roomSyncEnabled = true;
       let ghostActive = false;
@@ -1051,7 +1051,7 @@
         const newId = 'trk_' + Date.now().toString(36);
         ac.decodeAudioData(wavU8.buffer.slice(0), decoded => {
           const entry = {
-            id: newId, label: "Cellular", originSynth: "cellular_groovebox", color: "#4ade80",
+            id: newId, label: "Living Dots", originSynth: "cellular_groovebox", color: "#4ade80",
             muted: false, dataUri, audioBuffer: decoded
           };
           if (tdReplaceIdx >= 0 && tdReplaceIdx <= tdTracks.length) {

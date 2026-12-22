@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Air-Chord / Air Harp (#02) — Sonic Suite</title>
+  <title>Light Harp — Sonic Suite</title>
   <style id="sonic-suite-theme-tokens">
     :root {
       --synth-bg: #080c14;
@@ -38,7 +38,7 @@
     <div class="flex items-center gap-2.5">
       <span class="mono text-xs font-bold px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-400/30">#02</span>
       <div>
-        <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-white">Air-Chord / Air Harp</h1>
+        <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-white">Light Harp</h1>
         <p class="text-[11px] text-slate-400">Swipe across the light beams to strum chords &amp; arpeggios</p>
       </div>
     </div>
@@ -124,7 +124,7 @@
   <!-- Unified #synthInteropDock -->
   <footer id="synthInteropDock" class="border-t border-slate-800/90 px-4 py-2 text-xs flex flex-wrap items-center justify-between gap-2" style="background: var(--synth-panel-alt);">
     <div class="flex items-center gap-2">
-      <span class="mono text-[11px] text-sky-300 font-bold">Air-Chord #02</span>
+      <span class="mono text-[11px] text-sky-300 font-bold">Light Harp</span>
       <span id="interopStatus" class="text-[11px] text-slate-400">Room: studio-alpha</span>
     </div>
     <div class="flex flex-wrap items-center gap-1.5">
@@ -645,7 +645,7 @@
         const newId = 'trk_' + Date.now().toString(36);
         ac.decodeAudioData(wavU8.buffer.slice(0), decoded => {
           const entry = {
-            id: newId, label: "Air Harp", originSynth: "air_harp", color: "#38bdf8",
+            id: newId, label: "Light Harp", originSynth: "air_harp", color: "#38bdf8",
             muted: false, dataUri, audioBuffer: decoded
           };
           if (tdReplaceIdx >= 0 && tdReplaceIdx <= tdTracks.length) {

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Mbira Thumb Piano — Spring-Steel Tines &amp; Buzzers — Sonic Suite #21</title>
+  <title>Thumb Piano — Sonic Suite</title>
   <style id="sonic-suite-theme-tokens">
     :root {
       --synth-bg: #140d08;
@@ -39,7 +39,7 @@
     <div class="flex items-center gap-2.5">
       <span class="w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_10px_#fbbf24]"></span>
       <div>
-        <h1 class="text-sm sm:text-base font-bold tracking-wide text-amber-100">MBIRA THUMB PIANO</h1>
+        <h1 class="text-sm sm:text-base font-bold tracking-wide text-amber-100">Thumb Piano</h1>
         <p class="text-[11px] text-amber-200/60">Bend &amp; release steel tines, strum thumb rolls, cup the gourd hole, or rattle the bottle caps</p>
       </div>
     </div>
@@ -684,7 +684,7 @@
         const newId = 'trk_' + Date.now().toString(36);
         ac.decodeAudioData(wavU8.buffer.slice(0), decoded => {
           const entry = {
-            id: newId, label: "Mbira", originSynth: "mbira_thumb_piano", color: "#fbbf24",
+            id: newId, label: "Thumb Piano", originSynth: "mbira_thumb_piano", color: "#fbbf24",
             muted: false, dataUri, audioBuffer: decoded
           };
           if (tdReplaceIdx >= 0 && tdReplaceIdx <= tdTracks.length) {

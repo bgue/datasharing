@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Bow & Rosin — Stick-Slip Helmholtz Bowed String Soloist (#12)</title>
+  <title>Slow Bow — Sonic Suite</title>
   <link rel="stylesheet" href="vendor/fonts.css">
   <style>
     body { font-family: 'Inter', sans-serif; background: #140d0b; color: #f5ebe6; }
@@ -35,7 +35,7 @@
         #12
       </div>
       <div>
-        <h1 class="text-sm sm:text-base font-bold tracking-tight text-orange-100">Bow &amp; Rosin</h1>
+        <h1 class="text-sm sm:text-base font-bold tracking-tight text-orange-100">Slow Bow</h1>
         <p class="text-[11px] text-orange-200/60">Stick-Slip Helmholtz Bowed String · Harmonic Flageolet Nodes &amp; Cello Body</p>
       </div>
     </div>
@@ -515,7 +515,7 @@
       <div class="flex flex-wrap items-center gap-2">
         <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-slate-900 border border-slate-700 mono text-[11px] text-amber-300">
           <span id="interopBusDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
-          <span id="interopLineageBadge">Bow & Rosin #12 · Lineage: Root</span>
+          <span id="interopLineageBadge">Slow Bow · Lineage: Root</span>
         </span>
         <div class="flex items-center gap-1 bg-slate-900 border border-slate-800 rounded px-2 py-1">
           <span class="text-[10px] uppercase text-slate-400 mono">Room</span>
@@ -550,7 +550,7 @@
   <script>
     (function() {
       const SYNTH_ID = "bow-and-rosin";
-      const SYNTH_LABEL = "Bow & Rosin #12";
+      const SYNTH_LABEL = "Slow Bow";
       let roomName = "studio-alpha";
       let roomSyncEnabled = true;
       let ghostActive = false;
@@ -1082,7 +1082,7 @@
         const newId = 'trk_' + Date.now().toString(36);
         ac.decodeAudioData(wavU8.buffer.slice(0), decoded => {
           const entry = {
-            id: newId, label: "Bow & Rosin", originSynth: "bow_and_rosin", color: "#d97706",
+            id: newId, label: "Slow Bow", originSynth: "bow_and_rosin", color: "#d97706",
             muted: false, dataUri, audioBuffer: decoded
           };
           if (tdReplaceIdx >= 0 && tdReplaceIdx <= tdTracks.length) {

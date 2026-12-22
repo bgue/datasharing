@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Tape Orchard — Asynchronous 4-Reel Frippertronics & Degradation Loom (#14)</title>
+  <title>Drift Loops — Sonic Suite</title>
   <link rel="stylesheet" href="vendor/fonts.css">
   <style>
     body { font-family: 'Inter', sans-serif; background: #0f120d; color: #ecfccb; }
@@ -35,7 +35,7 @@
         #14
       </div>
       <div>
-        <h1 class="text-sm sm:text-base font-bold tracking-tight text-white">Tape Orchard</h1>
+        <h1 class="text-sm sm:text-base font-bold tracking-tight text-white">Drift Loops</h1>
         <p class="text-[11px] text-lime-200/60">4 Eccentric Prime-Length Tape Loops (3.7s · 5.3s · 7.9s · 11.3s) · Frippertronics Loom</p>
       </div>
     </div>
@@ -421,7 +421,7 @@
       <div class="flex flex-wrap items-center gap-2">
         <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-slate-900 border border-slate-700 mono text-[11px] text-amber-300">
           <span id="interopBusDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
-          <span id="interopLineageBadge">Tape Orchard #14 · Lineage: Root</span>
+          <span id="interopLineageBadge">Drift Loops · Lineage: Root</span>
         </span>
         <div class="flex items-center gap-1 bg-slate-900 border border-slate-800 rounded px-2 py-1">
           <span class="text-[10px] uppercase text-slate-400 mono">Room</span>
@@ -456,7 +456,7 @@
   <script>
     (function() {
       const SYNTH_ID = "tape-orchard";
-      const SYNTH_LABEL = "Tape Orchard #14";
+      const SYNTH_LABEL = "Drift Loops";
       let roomName = "studio-alpha";
       let roomSyncEnabled = true;
       let ghostActive = false;
@@ -988,7 +988,7 @@
         const newId = 'trk_' + Date.now().toString(36);
         ac.decodeAudioData(wavU8.buffer.slice(0), decoded => {
           const entry = {
-            id: newId, label: "Tape Orchard", originSynth: "tape_orchard", color: "#84cc16",
+            id: newId, label: "Drift Loops", originSynth: "tape_orchard", color: "#84cc16",
             muted: false, dataUri, audioBuffer: decoded
           };
           if (tdReplaceIdx >= 0 && tdReplaceIdx <= tdTracks.length) {

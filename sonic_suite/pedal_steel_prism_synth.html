@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Pedal Steel Prism — Multi-Bender Ribbon & Knee-Lever Glissando Synth (#11)</title>
+  <title>Glide Strings — Sonic Suite</title>
   <link rel="stylesheet" href="vendor/fonts.css">
   <style>
     body { font-family: 'Inter', sans-serif; background: #0c0a14; color: #f1f5f9; }
@@ -35,7 +35,7 @@
         #11
       </div>
       <div>
-        <h1 class="text-sm sm:text-base font-bold tracking-tight text-white">Pedal Steel Prism</h1>
+        <h1 class="text-sm sm:text-base font-bold tracking-tight text-white">Glide Strings</h1>
         <p class="text-[11px] text-slate-400">6-String Glass Tone-Bar Glissando · Pedals A/B/C &amp; Knee Levers · Shimmer Tank</p>
       </div>
     </div>
@@ -472,7 +472,7 @@
       <div class="flex flex-wrap items-center gap-2">
         <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-slate-900 border border-slate-700 mono text-[11px] text-amber-300">
           <span id="interopBusDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
-          <span id="interopLineageBadge">Pedal Steel Prism #11 · Lineage: Root</span>
+          <span id="interopLineageBadge">Glide Strings · Lineage: Root</span>
         </span>
         <div class="flex items-center gap-1 bg-slate-900 border border-slate-800 rounded px-2 py-1">
           <span class="text-[10px] uppercase text-slate-400 mono">Room</span>
@@ -507,7 +507,7 @@
   <script>
     (function() {
       const SYNTH_ID = "pedal-steel-prism";
-      const SYNTH_LABEL = "Pedal Steel Prism #11";
+      const SYNTH_LABEL = "Glide Strings";
       let roomName = "studio-alpha";
       let roomSyncEnabled = true;
       let ghostActive = false;
@@ -1039,7 +1039,7 @@
         const newId = 'trk_' + Date.now().toString(36);
         ac.decodeAudioData(wavU8.buffer.slice(0), decoded => {
           const entry = {
-            id: newId, label: "Pedal Steel", originSynth: "pedal_steel_prism", color: "#60a5fa",
+            id: newId, label: "Glide Strings", originSynth: "pedal_steel_prism", color: "#60a5fa",
             muted: false, dataUri, audioBuffer: decoded
           };
           if (tdReplaceIdx >= 0 && tdReplaceIdx <= tdTracks.length) {

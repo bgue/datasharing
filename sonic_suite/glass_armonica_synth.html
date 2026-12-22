@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Glass Armonica — Spinning Crystal Spindle — Sonic Suite #18</title>
+  <title>Singing Glass — Sonic Suite</title>
   <style id="sonic-suite-theme-tokens">
     :root {
       --synth-bg: #0c1218;
@@ -39,7 +39,7 @@
     <div class="flex items-center gap-2.5">
       <span class="w-2.5 h-2.5 rounded-full bg-cyan-300 shadow-[0_0_12px_#67e8f9]"></span>
       <div>
-        <h1 class="text-sm sm:text-base font-bold tracking-wide text-cyan-50">GLASS ARMONICA</h1>
+        <h1 class="text-sm sm:text-base font-bold tracking-wide text-cyan-50">Singing Glass</h1>
         <p class="text-[11px] text-slate-400">Dip in the water trough, rub spinning crystal rims, or brake the brass flywheel</p>
       </div>
     </div>
@@ -679,7 +679,7 @@
         const newId = 'trk_' + Date.now().toString(36);
         ac.decodeAudioData(wavU8.buffer.slice(0), decoded => {
           const entry = {
-            id: newId, label: "Glass Armonica", originSynth: "glass_armonica", color: "#67e8f9",
+            id: newId, label: "Singing Glass", originSynth: "glass_armonica", color: "#67e8f9",
             muted: false, dataUri, audioBuffer: decoded
           };
           if (tdReplaceIdx >= 0 && tdReplaceIdx <= tdTracks.length) {

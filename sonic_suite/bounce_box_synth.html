@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Bounce Box — Arcade Gravity Pinball & Stochastic Canon Synth (#15)</title>
+  <title>Bounce Box — Sonic Suite</title>
   <link rel="stylesheet" href="vendor/fonts.css">
   <style>
     body { font-family: 'Inter', sans-serif; background: #080b14; color: #f1f5f9; }
@@ -436,7 +436,7 @@
       <div class="flex flex-wrap items-center gap-2">
         <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-slate-900 border border-slate-700 mono text-[11px] text-amber-300">
           <span id="interopBusDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
-          <span id="interopLineageBadge">Bounce Box #15 · Lineage: Root</span>
+          <span id="interopLineageBadge">Bounce Box · Lineage: Root</span>
         </span>
         <div class="flex items-center gap-1 bg-slate-900 border border-slate-800 rounded px-2 py-1">
           <span class="text-[10px] uppercase text-slate-400 mono">Room</span>
@@ -463,7 +463,7 @@
   <script>
     (function() {
       const SYNTH_ID = "bounce-box";
-      const SYNTH_LABEL = "Bounce Box #15";
+      const SYNTH_LABEL = "Bounce Box";
       let roomName = "studio-alpha", roomSyncEnabled = true, ghostActive = false, ghostStep = 0, ghostTimer = null;
       let patchLineage = { patchId: Math.random().toString(36).slice(2, 8), parentPatchId: null, originSynth: SYNTH_ID, history: [SYNTH_ID] };
       let importedMorphTimeline = [{ step: 0, energy: 0.4, tension: 0.3, register: 1.0, balance: 0 }, { step: 1, energy: 0.8, tension: 0.6, register: 1.3, balance: 0.2 }];

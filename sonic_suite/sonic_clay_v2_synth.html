@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SONIC CLAY v2 — Magnetic Ferro-Sculpture & Harmonic Fifths Drone Synth</title>
+  <title>Sound Clay — Sonic Suite</title>
   <script src="vendor/three.min.js"></script>
   <script src="vendor/mediapipe/hands/hands.js"></script>
   <link rel="stylesheet" href="vendor/fonts.css">
@@ -41,7 +41,7 @@
       </div>
       <div>
         <div class="flex items-center gap-2">
-          <h1 class="text-sm sm:text-base font-bold tracking-tight text-white">SONIC CLAY v2</h1>
+          <h1 class="text-sm sm:text-base font-bold tracking-tight text-white">Sound Clay</h1>
           <span class="text-[10px] mono uppercase px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">Magnetic Ferro-Drone</span>
         </div>
         <p class="text-[11px] text-slate-400">Consonant Fifths &amp; 8 Modes · Repel/Latch/Snap Physics · Bilateral Tickle Harmonics</p>
@@ -1720,7 +1720,7 @@
       <div class="flex flex-wrap items-center gap-2">
         <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-slate-900 border border-slate-700 mono text-[11px] text-amber-300">
           <span id="interopBusDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
-          <span id="interopLineageBadge">SONIC CLAY v2 #04 · Lineage: Root</span>
+          <span id="interopLineageBadge">Sound Clay · Lineage: Root</span>
         </span>
         <div class="flex items-center gap-1 bg-slate-900 border border-slate-800 rounded px-2 py-1">
           <span class="text-[10px] uppercase text-slate-400 mono">Room</span>
@@ -1755,7 +1755,7 @@
   <script>
     (function() {
       const SYNTH_ID = "sonic-clay-v2";
-      const SYNTH_LABEL = "SONIC CLAY v2 #04";
+      const SYNTH_LABEL = "Sound Clay";
       let roomName = "studio-alpha";
       let roomSyncEnabled = true;
       let ghostActive = false;
@@ -2289,7 +2289,7 @@
         const newId = 'trk_' + Date.now().toString(36);
         ac.decodeAudioData(wavU8.buffer.slice(0), decoded => {
           const entry = {
-            id: newId, label: "Sonic Clay", originSynth: "sonic_clay_v2", color: "#fb7185",
+            id: newId, label: "Sound Clay", originSynth: "sonic_clay_v2", color: "#fb7185",
             muted: false, dataUri, audioBuffer: decoded
           };
           if (tdReplaceIdx >= 0 && tdReplaceIdx <= tdTracks.length) {

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Tape Choir Deck — Open-Reel Mellotron — Sonic Suite #22</title>
+  <title>Tape Keys — Sonic Suite</title>
   <style id="sonic-suite-theme-tokens">
     :root {
       --synth-bg: #121314;
@@ -39,7 +39,7 @@
     <div class="flex items-center gap-2.5">
       <span class="w-2.5 h-2.5 rounded-full bg-lime-400 shadow-[0_0_10px_#a3e635]"></span>
       <div>
-        <h1 class="text-sm sm:text-base font-bold tracking-wide text-stone-100">TAPE CHOIR DECK</h1>
+        <h1 class="text-sm sm:text-base font-bold tracking-wide text-stone-100">Tape Keys</h1>
         <p class="text-[11px] text-stone-400">Hold ivory tape keys, press your thumb on the spinning aluminum reels to warp pitch</p>
       </div>
     </div>
@@ -692,7 +692,7 @@
         const newId = 'trk_' + Date.now().toString(36);
         ac.decodeAudioData(wavU8.buffer.slice(0), decoded => {
           const entry = {
-            id: newId, label: "Tape Choir", originSynth: "tape_choir_deck", color: "#a3e635",
+            id: newId, label: "Tape Keys", originSynth: "tape_choir_deck", color: "#a3e635",
             muted: false, dataUri, audioBuffer: decoded
           };
           if (tdReplaceIdx >= 0 && tdReplaceIdx <= tdTracks.length) {

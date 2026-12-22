@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ratchet & Escapement — Clockwork Gear-Train Groovebox (#10)</title>
+  <title>Clockwork — Sonic Suite</title>
   <link rel="stylesheet" href="vendor/fonts.css">
   <style>
     body { font-family: 'Inter', sans-serif; background: #120f0b; color: #f5efe6; }
@@ -35,7 +35,7 @@
         #10
       </div>
       <div>
-        <h1 class="text-sm sm:text-base font-bold tracking-tight text-amber-100">Ratchet &amp; Escapement</h1>
+        <h1 class="text-sm sm:text-base font-bold tracking-tight text-amber-100">Clockwork</h1>
         <p class="text-[11px] text-amber-200/60">Interlocking Brass Gear Sequencer · Pawl Ratchet Bursts &amp; Sub Anchors</p>
       </div>
     </div>
@@ -388,13 +388,31 @@
       ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(0, 0, hub, 0, Math.PI * 2); ctx.fill();
       ctx.save(); ctx.rotate(g.angle); ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(-hub * 0.6, 0); ctx.lineTo(hub * 0.6, 0); ctx.stroke(); ctx.restore();
       ctx.restore();
-      // the pawl: a hinged red lever resting on the top of the gear; it kicks when a tooth fires
-      const kick = Math.max(0, 1 - (now - (g.firedAt || 0)) / 160);
-      const px = c.x + R * 0.55, py = c.y - R - depth * 1.2;
-      ctx.save(); ctx.translate(px, py); ctx.rotate(-0.35 - kick * 0.35);
-      ctx.fillStyle = '#e11d48'; ctx.beginPath(); ctx.moveTo(0, -4); ctx.lineTo(-R * 0.55, depth * 0.9); ctx.lineTo(-R * 0.55 + 6, depth * 0.9 + 4); ctx.lineTo(4, 4); ctx.closePath(); ctx.fill();
+      // the pawl: a hinged red plucker resting on the top of the gear. It trails the way the teeth travel
+      // (each gear turns its own way), rides up as a tooth arrives, then snaps off it when the note sounds.
+      const dir = g.speed >= 0 ? 1 : -1;                  // +1: the top of this gear moves right
+      const snap = Math.max(0, 1 - (now - (g.firedAt || 0)) / 180);
+      const lift = pawlLift(g);
+      const py = c.y - R - depth * 1.2;
+      ctx.save(); ctx.translate(c.x, py); ctx.scale(dir, 1); ctx.translate(-R * 0.55, 0);
+      ctx.rotate(0.35 - lift * 0.42 + Math.sin(snap * Math.PI * 3) * snap * 0.07);
+      ctx.fillStyle = '#e11d48'; ctx.beginPath(); ctx.moveTo(0, -4); ctx.lineTo(R * 0.55, depth * 0.9); ctx.lineTo(R * 0.55 - 6, depth * 0.9 + 4); ctx.lineTo(-4, 4); ctx.closePath(); ctx.fill();
       ctx.fillStyle = '#cbd5e1'; ctx.beginPath(); ctx.arc(0, 0, 4.5, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
+    }
+    // Which tooth is at the top of the gear: the one that just crossed, and how far off the next one is (radians)
+    function topTooth(g) {
+      const n = g.teethCount, stepA = Math.PI * 2 / n, dir = g.speed >= 0 ? 1 : -1;
+      const normA = ((-Math.PI / 2 - g.angle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+      const f = Math.floor(normA / stepA);
+      return dir > 0 ? { crossed: (f + 1) % n, next: f % n, dist: normA - f * stepA, stepA }
+                     : { crossed: f % n, next: (f + 1) % n, dist: (f + 1) * stepA - normA, stepA };
+    }
+    function pawlLift(g) {
+      if (!(isRunning || ratchetActive)) return 0;
+      const tt = topTooth(g);
+      if (!(g.teeth[tt.next] || ratchetActive)) return 0;
+      return Math.max(0, 1 - tt.dist / (tt.stepA * 0.6));
     }
     function fireFx(g, c, t, ratchet) {
       g.firedTooth = t; g.firedAt = performance.now();
@@ -433,9 +451,8 @@
         gears.forEach((g, idx) => {
           g.angle = (g.angle + baseOmega * g.speed * swingMod * dt) % (Math.PI * 2);
           const stepA = (Math.PI * 2) / g.teethCount;
-          // the tooth under the pawl at the top of the gear
-          let normA = ((-Math.PI / 2 - g.angle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
-          const curTooth = Math.floor(normA / stepA + 0.5) % g.teethCount;
+          // the tooth that has just passed under the pawl at the top of the gear: it plucks as it slips off
+          const curTooth = topTooth(g).crossed;
           if (curTooth !== g.lastTooth) {
             g.lastTooth = curTooth;
             if (g.teeth[curTooth] || ratchetActive) { triggerPawlTooth(g.id, curTooth, ratchetActive); fireFx(g, centers[idx], curTooth, ratchetActive); }
@@ -478,7 +495,7 @@
       <div class="flex flex-wrap items-center gap-2">
         <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-slate-900 border border-slate-700 mono text-[11px] text-amber-300">
           <span id="interopBusDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
-          <span id="interopLineageBadge">Ratchet & Escapement #10 · Lineage: Root</span>
+          <span id="interopLineageBadge">Clockwork · Lineage: Root</span>
         </span>
         <div class="flex items-center gap-1 bg-slate-900 border border-slate-800 rounded px-2 py-1">
           <span class="text-[10px] uppercase text-slate-400 mono">Room</span>
@@ -513,7 +530,7 @@
   <script>
     (function() {
       const SYNTH_ID = "ratchet-escapement";
-      const SYNTH_LABEL = "Ratchet & Escapement #10";
+      const SYNTH_LABEL = "Clockwork";
       let roomName = "studio-alpha";
       let roomSyncEnabled = true;
       let ghostActive = false;
@@ -1045,7 +1062,7 @@
         const newId = 'trk_' + Date.now().toString(36);
         ac.decodeAudioData(wavU8.buffer.slice(0), decoded => {
           const entry = {
-            id: newId, label: "Ratchet", originSynth: "ratchet_escapement", color: "#facc15",
+            id: newId, label: "Clockwork", originSynth: "ratchet_escapement", color: "#facc15",
             muted: false, dataUri, audioBuffer: decoded
           };
           if (tdReplaceIdx >= 0 && tdReplaceIdx <= tdTracks.length) {

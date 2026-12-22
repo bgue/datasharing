@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Pendulum Phase Loom — Coupled Polyrhythm & Harmonic Gate Synth (#09)</title>
+  <title>Swing Set — Sonic Suite</title>
   <link rel="stylesheet" href="vendor/fonts.css">
   <style>
     body { font-family: 'Inter', sans-serif; background: #090d14; color: #e2e8f0; }
@@ -36,7 +36,7 @@
         #09
       </div>
       <div>
-        <h1 class="text-sm sm:text-base font-bold tracking-tight text-white">Pendulum Phase Loom</h1>
+        <h1 class="text-sm sm:text-base font-bold tracking-tight text-white">Swing Set</h1>
         <p class="text-[11px] text-slate-400">Coupled 3-Pendulum Polyrhythm · Optical Gate Drum &amp; Fifths Exciter</p>
       </div>
     </div>
@@ -495,7 +495,7 @@
       <div class="flex flex-wrap items-center gap-2">
         <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-slate-900 border border-slate-700 mono text-[11px] text-amber-300">
           <span id="interopBusDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
-          <span id="interopLineageBadge">Pendulum Phase Loom #09 · Lineage: Root</span>
+          <span id="interopLineageBadge">Swing Set · Lineage: Root</span>
         </span>
         <div class="flex items-center gap-1 bg-slate-900 border border-slate-800 rounded px-2 py-1">
           <span class="text-[10px] uppercase text-slate-400 mono">Room</span>
@@ -530,7 +530,7 @@
   <script>
     (function() {
       const SYNTH_ID = "pendulum-phase-loom";
-      const SYNTH_LABEL = "Pendulum Phase Loom #09";
+      const SYNTH_LABEL = "Swing Set";
       let roomName = "studio-alpha";
       let roomSyncEnabled = true;
       let ghostActive = false;
@@ -1062,7 +1062,7 @@
         const newId = 'trk_' + Date.now().toString(36);
         ac.decodeAudioData(wavU8.buffer.slice(0), decoded => {
           const entry = {
-            id: newId, label: "Pendulum Loom", originSynth: "pendulum_phase_loom", color: "#c084fc",
+            id: newId, label: "Swing Set", originSynth: "pendulum_phase_loom", color: "#c084fc",
             muted: false, dataUri, audioBuffer: decoded
           };
           if (tdReplaceIdx >= 0 && tdReplaceIdx <= tdTracks.length) {

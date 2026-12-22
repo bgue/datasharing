@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Brass Slide &amp; Plunger Mute — Sonic Suite #23</title>
+  <title>Slide Horn — Sonic Suite</title>
   <style id="sonic-suite-theme-tokens">
     :root {
       --synth-bg: #120e0a;
@@ -39,7 +39,7 @@
     <div class="flex items-center gap-2.5">
       <span class="w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_10px_#f59e0b]"></span>
       <div>
-        <h1 class="text-sm sm:text-base font-bold tracking-wide text-amber-100">BRASS SLIDE &amp; PLUNGER MUTE</h1>
+        <h1 class="text-sm sm:text-base font-bold tracking-wide text-amber-100">Slide Horn</h1>
         <p class="text-[11px] text-amber-200/60">Pull the telescoping brass slide to play, drag the red plunger over the bell for wah</p>
       </div>
     </div>
@@ -643,7 +643,7 @@
         const newId = 'trk_' + Date.now().toString(36);
         ac.decodeAudioData(wavU8.buffer.slice(0), decoded => {
           const entry = {
-            id: newId, label: "Brass Slide", originSynth: "brass_slide_mute", color: "#f59e0b",
+            id: newId, label: "Slide Horn", originSynth: "brass_slide_mute", color: "#f59e0b",
             muted: false, dataUri, audioBuffer: decoded
           };
           if (tdReplaceIdx >= 0 && tdReplaceIdx <= tdTracks.length) {

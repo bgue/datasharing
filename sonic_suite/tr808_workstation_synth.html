@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TR-808 & Multi-Synth Workstation (#01)</title>
+  <title>808 Grid — Sonic Suite</title>
   <link rel="stylesheet" href="vendor/fonts.css">
   <style>
     body { font-family: 'Inter', sans-serif; transition: background-color 0.2s, color 0.2s; }
@@ -19,6 +19,22 @@
     @keyframes barPulse { from { opacity: 0.35; } to { opacity: 1; } }
     #beatLights span { width: 10px; height: 10px; border-radius: 9999px; background: #292524; transition: background 0.05s; }
     #beatLights span.on { background: #f97316; box-shadow: 0 0 8px #f97316; }
+    /* Step grid: always fits the screen, never scrolls sideways */
+    html, body { overflow-x: hidden; }
+    .seq-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .seq-label { flex: 0 0 7rem; font-size: 11px; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .seq-label .s { display: none; }
+    .seq-cells { flex: 1 1 0; min-width: 0; display: grid; gap: 4px; }
+    .seq-cells button { min-width: 0; height: 28px; padding: 0; overflow: hidden; }
+    .seq-cells button.beat1 { box-shadow: inset 2px 0 0 rgba(253, 230, 138, .22); }
+    @media (max-width: 639px) {
+      .seq-row { gap: 6px; }
+      .seq-label { flex-basis: 1.9rem; font-weight: 700; }
+      .seq-label .s { display: inline; } .seq-label .l { display: none; }
+      .seq-cells { gap: 2px; }
+      .seq-cells button { height: 34px; font-size: 0; }
+      .seq-cells button.beat1, .seq-cells button.on { font-size: 9px; }
+    }
     #beatLights span.on.down { background: #fde68a; box-shadow: 0 0 10px #fde68a; }
   </style>
   <style id="sonic-suite-theme-tokens">
@@ -78,7 +94,7 @@
         #01
       </div>
       <div>
-        <h1 class="text-sm sm:text-base font-bold tracking-tight">TR-808 &amp; Multi-Synth Workstation</h1>
+        <h1 class="text-sm sm:text-base font-bold tracking-tight">808 Grid</h1>
         <p class="text-[11px] opacity-70">808 Drum Sequencer · 4-Track Melodic Synth · 3/4, 4/4, 6/8 &amp; Artist Presets</p>
       </div>
     </div>
@@ -140,7 +156,8 @@
         <span class="flex items-center gap-2"><span class="text-xs mono opacity-75">Step: <strong id="stepReadout" class="text-orange-400">1</strong></span><span id="beatLights" class="flex gap-1" aria-hidden="true"><span></span><span></span><span></span><span></span></span></span>
         <div class="flex gap-1">
           <button id="bar1Btn" class="px-2 py-1 rounded text-xs font-semibold bg-orange-500 text-stone-950">Bar 1</button>
-          <button id="bar2Btn" class="px-2 py-1 rounded text-xs font-medium bg-stone-800 text-stone-300">Bar 2</button>
+          <button id="bar2Btn" class="px-2 py-1 rounded text-xs font-medium bg-stone-800 text-stone-300">+ Bar 2</button>
+          <button id="dropBarBtn" class="px-2 py-1 rounded text-xs font-medium bg-stone-800 text-stone-300" style="display:none" title="Back to one bar" aria-label="Remove bar 2">−</button>
           <button id="clearBtn" class="px-2 py-1 rounded text-xs font-medium bg-rose-950/60 text-rose-300 border border-rose-500/30">Clear</button>
         </div>
       </div>
@@ -148,14 +165,14 @@
 
     <!-- 808 Drum Tracks -->
     <section class="rounded-xl border border-stone-800 bg-black/30 p-3 flex flex-col gap-2">
-      <h2 class="text-xs font-bold uppercase tracking-wider text-orange-400">TR-808 Rhythm Matrix (Click steps to toggle · Accent row boosts velocity)</h2>
-      <div id="drumGrid" class="flex flex-col gap-1.5 overflow-x-auto"></div>
+      <h2 class="text-xs font-bold uppercase tracking-wider text-orange-400">Drums · tap a square to turn it on</h2>
+      <div id="drumGrid" class="flex flex-col gap-1.5"></div>
     </section>
 
     <!-- 4-Track Melodic Synth Lanes -->
     <section class="rounded-xl border border-stone-800 bg-black/30 p-3 flex flex-col gap-2">
-      <h2 class="text-xs font-bold uppercase tracking-wider text-cyan-400">4-Track Modal Synth Lanes (Click to cycle scale degree)</h2>
-      <div id="synthGrid" class="flex flex-col gap-1.5 overflow-x-auto"></div>
+      <h2 class="text-xs font-bold uppercase tracking-wider text-cyan-400">Notes · tap a square to pick a note</h2>
+      <div id="synthGrid" class="flex flex-col gap-1.5"></div>
     </section>
   </main>
 
@@ -168,23 +185,24 @@
     };
 
     const DRUM_TRACKS = [
-      { id: 'kick', name: 'BD 808 Kick', color: 'bg-red-500', vol: 0.9 },
-      { id: 'snare', name: 'SD Snare', color: 'bg-orange-400', vol: 0.8 },
-      { id: 'clap', name: 'CP Hand Clap', color: 'bg-amber-400', vol: 0.7 },
-      { id: 'ch', name: 'CH Closed Hat', color: 'bg-yellow-300', vol: 0.65 },
-      { id: 'oh', name: 'OH Open Hat', color: 'bg-lime-400', vol: 0.6 },
-      { id: 'cow', name: 'CB Cowbell', color: 'bg-cyan-400', vol: 0.55 }
+      { id: 'kick', name: 'BD 808 Kick', short: 'BD', color: 'bg-red-500', vol: 0.9 },
+      { id: 'snare', name: 'SD Snare', short: 'SD', color: 'bg-orange-400', vol: 0.8 },
+      { id: 'clap', name: 'CP Hand Clap', short: 'CP', color: 'bg-amber-400', vol: 0.7 },
+      { id: 'ch', name: 'CH Closed Hat', short: 'CH', color: 'bg-yellow-300', vol: 0.65 },
+      { id: 'oh', name: 'OH Open Hat', short: 'OH', color: 'bg-lime-400', vol: 0.6 },
+      { id: 'cow', name: 'CB Cowbell', short: 'CB', color: 'bg-cyan-400', vol: 0.55 }
     ];
 
     const SYNTH_TRACKS = [
-      { id: 'bass', name: 'Bassline Saw', oct: 1, type: 'sawtooth', vol: 0.7 },
-      { id: 'lead', name: 'Arp Pluck', oct: 2, type: 'triangle', vol: 0.55 },
-      { id: 'chord', name: 'Fifth Pad', oct: 2, type: 'sine', vol: 0.5 },
-      { id: 'fm', name: 'FM Bell', oct: 4, type: 'sine', vol: 0.45 }
+      { id: 'bass', name: 'Bassline Saw', short: 'BAS', oct: 1, type: 'sawtooth', vol: 0.7 },
+      { id: 'lead', name: 'Arp Pluck', short: 'ARP', oct: 2, type: 'triangle', vol: 0.55 },
+      { id: 'chord', name: 'Fifth Pad', short: 'PAD', oct: 2, type: 'sine', vol: 0.5 },
+      { id: 'fm', name: 'FM Bell', short: 'BEL', oct: 4, type: 'sine', vol: 0.45 }
     ];
 
     let stepCount = 16;
     let currentBar = 0;
+    let barCount = 1;   // rookies start with one bar; "+ Bar 2" adds a second
     let bpm = 122;
     let rootHz = 73.42;
     let currentMode = 'fifths';
@@ -216,11 +234,11 @@
       accentPattern.forEach(bar => bar.fill(false));
 
       if (name === 'lcd') {
-        [0, 4, 8, 12].forEach(s => { drumPatterns[0][0][s] = true; drumPatterns[1][0][s] = true; });
-        [4, 12].forEach(s => { drumPatterns[0][1][s] = true; drumPatterns[1][2][s] = true; });
-        [0, 2, 4, 6, 8, 10, 12, 14].forEach(s => { drumPatterns[0][3][s] = true; drumPatterns[1][3][s] = true; });
-        [0, 3, 6, 10, 12].forEach(s => { drumPatterns[0][5][s] = true; drumPatterns[1][5][s] = true; });
-        [0, 2, 4, 7, 8, 10, 12, 15].forEach((s, i) => { synthPatterns[0][0][s] = i % 3; synthPatterns[1][0][s] = (i + 1) % 4; });
+        [0, 4, 8, 12].forEach(s => { drumPatterns[0][0][s] = true; });
+        [4, 12].forEach(s => { drumPatterns[0][1][s] = true; });
+        [0, 2, 4, 6, 8, 10, 12, 14].forEach(s => { drumPatterns[0][3][s] = true; });
+        [0, 3, 6, 10, 12].forEach(s => { drumPatterns[0][5][s] = true; });
+        [0, 2, 4, 7, 8, 10, 12, 15].forEach((s, i) => { synthPatterns[0][0][s] = i % 3; });
       } else if (name === 'kraftwerk') {
         [0, 4, 8, 12].forEach(s => { drumPatterns[0][0][s] = true; });
         [4, 12].forEach(s => { drumPatterns[0][1][s] = true; });
@@ -232,6 +250,7 @@
         [2, 6, 10, 14].forEach(s => { drumPatterns[0][4][s] = true; });
         [0, 3, 6, 8, 11, 14].forEach((s, i) => { synthPatterns[0][0][s] = (i * 2) % 5; });
       }
+      barCount = 1; currentBar = 0;
       renderGrids();
     }
 
@@ -363,31 +382,51 @@
       osc.stop(time + 0.35);
     }
 
-    function tick() {
-      if (!isPlaying) return;
-      const now = audioCtx.currentTime;
-      const barIdx = Math.floor(curStep / stepCount) % 2;
-      const s = curStep % stepCount;
+    let nextStepTime = 0;
+    const visualTimers = new Set();
+    function stepDur() { return 60 / bpm / 4; }
+    function scheduleStep(step, when) {
+      const barIdx = Math.floor(step / stepCount) % barCount;
+      const s = step % stepCount;
       const acc = accentPattern[barIdx][s];
-
       DRUM_TRACKS.forEach((tr, idx) => {
-        if (drumPatterns[barIdx][idx][s]) playDrum(tr.id, tr.vol, acc, now);
+        if (drumPatterns[barIdx][idx][s]) playDrum(tr.id, tr.vol, acc, when);
       });
       SYNTH_TRACKS.forEach((tr, idx) => {
         const deg = synthPatterns[barIdx][idx][s];
-        if (deg >= 0) playSynthNote(tr, deg, now);
+        if (deg >= 0) playSynthNote(tr, deg, when);
       });
-
-      document.getElementById('stepReadout').textContent = `${barIdx + 1}.${s + 1}`;
-      showPlayhead(barIdx, s);
-      curStep = (curStep + 1) % (stepCount * 2);
+      // Light the column when the sound actually comes out
+      const id = setTimeout(() => {
+        visualTimers.delete(id);
+        if (!isPlaying) return;
+        if (barCount > 1 && barIdx !== currentBar && s === 0 && followBar) { currentBar = barIdx; renderGrids(); }
+        document.getElementById('stepReadout').textContent = barCount > 1 ? `${barIdx + 1}.${s + 1}` : `${s + 1}`;
+        showPlayhead(barIdx, s);
+      }, Math.max(0, (when - audioCtx.currentTime) * 1000));
+      visualTimers.add(id);
+    }
+    // While playing two bars, the grid follows the playing bar until you pick one yourself
+    let followBar = true;
+    function tick() {
+      if (!isPlaying) return;
+      const horizon = audioCtx.currentTime + 0.12;
+      if (nextStepTime < audioCtx.currentTime - 0.25) nextStepTime = audioCtx.currentTime + 0.02;   // woke from a stall: don't machine-gun the missed steps
+      while (nextStepTime < horizon) {
+        curStep = curStep % (stepCount * barCount);
+        scheduleStep(curStep, nextStepTime);
+        curStep = (curStep + 1) % (stepCount * barCount);
+        nextStepTime += stepDur();
+      }
     }
 
     function restartClock() {
       if (timerId) clearInterval(timerId);
-      if (!isPlaying) return;
-      const ms = (60 / bpm / 4) * 1000;
-      timerId = setInterval(tick, ms);
+      timerId = null;
+      if (!isPlaying) { visualTimers.forEach(clearTimeout); visualTimers.clear(); return; }
+      if (!nextStepTime || nextStepTime < audioCtx.currentTime) nextStepTime = audioCtx.currentTime + 0.05;
+      tick();
+      timerId = setInterval(tick, 25);
     }
 
     // Playhead: highlight the sounding step column, the playing bar and the beat
@@ -411,8 +450,12 @@
     function syncBarButtons() {
       [0, 1].forEach(i => {
         const b = document.getElementById(i === 0 ? 'bar1Btn' : 'bar2Btn');
-        b.className = 'px-2 py-1 rounded text-xs ' + (i === currentBar ? 'font-semibold bg-orange-500 text-stone-950' : 'font-medium bg-stone-800 text-stone-300') + (isPlaying && i === playBar ? ' bar-playing' : '');
+        const sel = i === currentBar && barCount > 1;
+        b.className = 'px-2 py-1 rounded text-xs ' + (sel || (i === 0 && barCount === 1) ? 'font-semibold bg-orange-500 text-stone-950' : 'font-medium bg-stone-800 text-stone-300') + (isPlaying && barCount > 1 && i === playBar ? ' bar-playing' : '');
       });
+      document.getElementById('bar2Btn').textContent = barCount > 1 ? 'Bar 2' : '+ Bar 2';
+      document.getElementById('bar1Btn').textContent = barCount > 1 ? 'Bar 1' : '1 Bar';
+      document.getElementById('dropBarBtn').style.display = barCount > 1 ? '' : 'none';
     }
 
     // Render Grids
@@ -421,14 +464,16 @@
       dg.innerHTML = '';
       DRUM_TRACKS.forEach((tr, tIdx) => {
         const row = document.createElement('div');
-        row.className = 'flex items-center gap-2 min-w-[640px]';
+        row.className = 'seq-row';
         const label = document.createElement('span');
-        label.className = 'w-28 shrink-0 text-[11px] mono opacity-85 truncate';
-        label.textContent = tr.name;
+        label.className = 'seq-label mono';
+        label.title = tr.name;
+        label.innerHTML = '<span class="l"></span><span class="s"></span>';
+        label.firstChild.textContent = tr.name; label.lastChild.textContent = tr.short;
         row.appendChild(label);
 
         const cells = document.createElement('div');
-        cells.className = 'flex-1 grid gap-1';
+        cells.className = 'seq-cells';
         cells.style.gridTemplateColumns = `repeat(${stepCount}, minmax(0, 1fr))`;
 
         for (let s = 0; s < stepCount; s++) {
@@ -439,7 +484,8 @@
           }`;
           btn.textContent = s + 1;
           btn.dataset.step = s;
-          if (!active) btn.classList.add('step-off');
+          if (s % 4 === 0) btn.classList.add('beat1');
+          if (!active) btn.classList.add('step-off'); else btn.classList.add('on');
           btn.addEventListener('click', () => {
             drumPatterns[currentBar][tIdx][s] = !drumPatterns[currentBar][tIdx][s];
             renderGrids();
@@ -454,14 +500,16 @@
       sg.innerHTML = '';
       SYNTH_TRACKS.forEach((tr, tIdx) => {
         const row = document.createElement('div');
-        row.className = 'flex items-center gap-2 min-w-[640px]';
+        row.className = 'seq-row';
         const label = document.createElement('span');
-        label.className = 'w-28 shrink-0 text-[11px] mono opacity-85 truncate';
-        label.textContent = tr.name;
+        label.className = 'seq-label mono';
+        label.title = tr.name;
+        label.innerHTML = '<span class="l"></span><span class="s"></span>';
+        label.firstChild.textContent = tr.name; label.lastChild.textContent = tr.short;
         row.appendChild(label);
 
         const cells = document.createElement('div');
-        cells.className = 'flex-1 grid gap-1';
+        cells.className = 'seq-cells';
         cells.style.gridTemplateColumns = `repeat(${stepCount}, minmax(0, 1fr))`;
 
         for (let s = 0; s < stepCount; s++) {
@@ -472,7 +520,8 @@
           }`;
           btn.textContent = deg >= 0 ? ['I', 'II', 'III', 'V', 'VI'][deg] : '·';
           btn.dataset.step = s;
-          if (deg < 0) btn.classList.add('step-off');
+          if (s % 4 === 0) btn.classList.add('beat1');
+          if (deg < 0) btn.classList.add('step-off'); else btn.classList.add('on');
           btn.addEventListener('click', () => {
             synthPatterns[currentBar][tIdx][s] = deg >= 4 ? -1 : deg + 1;
             renderGrids();
@@ -497,17 +546,17 @@
       initAudio();
       isPlaying = !isPlaying;
       e.target.textContent = isPlaying ? '❚❚ Stop' : '▶ Play';
-      if (!isPlaying) { curStep = 0; clearPlayhead(); }
+      if (!isPlaying) { curStep = 0; nextStepTime = 0; clearPlayhead(); } else { curStep = 0; nextStepTime = 0; followBar = true; }
       restartClock();
     });
 
     document.getElementById('bpmSlider').addEventListener('input', (e) => {
       bpm = Number(e.target.value);
-      document.getElementById('bpmVal').textContent = bpm;
-      restartClock();
+      document.getElementById('bpmVal').textContent = bpm;   // the scheduler picks up the new tempo on the next step
     });
     document.getElementById('timeSigSelect').addEventListener('change', (e) => {
       stepCount = e.target.value.startsWith('12') ? 12 : 16;
+      curStep = curStep % stepCount;
       renderGrids();
     });
     document.getElementById('rootSelect').addEventListener('change', (e) => { rootHz = Number(e.target.value); });
@@ -517,8 +566,19 @@
       document.body.className = `${e.target.value} min-h-screen flex flex-col`;
     });
 
-    document.getElementById('bar1Btn').addEventListener('click', () => { currentBar = 0; renderGrids(); });
-    document.getElementById('bar2Btn').addEventListener('click', () => { currentBar = 1; renderGrids(); });
+    document.getElementById('bar1Btn').addEventListener('click', () => { currentBar = 0; followBar = false; renderGrids(); });
+    document.getElementById('bar2Btn').addEventListener('click', () => {
+      if (barCount === 1) {   // new bar 2 starts as a copy of bar 1, ready to change
+        drumPatterns[1] = drumPatterns[0].map(r => r.slice());
+        synthPatterns[1] = synthPatterns[0].map(r => r.slice());
+        accentPattern[1] = accentPattern[0].slice();
+        barCount = 2;
+      }
+      currentBar = 1; followBar = false; renderGrids();
+    });
+    document.getElementById('dropBarBtn').addEventListener('click', () => {
+      barCount = 1; currentBar = 0; curStep = curStep % stepCount; renderGrids();
+    });
     document.getElementById('clearBtn').addEventListener('click', () => {
       drumPatterns[currentBar].forEach(r => r.fill(false));
       synthPatterns[currentBar].forEach(r => r.fill(-1));
@@ -589,7 +649,7 @@
       <div class="flex flex-wrap items-center gap-2">
         <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-slate-900 border border-slate-700 mono text-[11px] text-amber-300">
           <span id="interopBusDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
-          <span id="interopLineageBadge">TR-808 Workstation #01 · Lineage: Root</span>
+          <span id="interopLineageBadge">808 Grid · Lineage: Root</span>
         </span>
         <div class="flex items-center gap-1 bg-slate-900 border border-slate-800 rounded px-2 py-1">
           <span class="text-[10px] uppercase text-slate-400 mono">Room</span>
@@ -627,7 +687,7 @@
   <script>
     (function() {
       const SYNTH_ID = "tr808-workstation";
-      const SYNTH_LABEL = "TR-808 Workstation #01";
+      const SYNTH_LABEL = "808 Grid";
       let roomName = "studio-alpha";
       let roomSyncEnabled = true;
       let ghostActive = false;
@@ -894,7 +954,7 @@
       const stepTicks = Math.round(ppq / 4); // 16th note
       const gmNotes = [36, 38, 39, 42, 46, 56]; // BD, SD, CP, CH, OH, CB
       const drumEvs = [];
-      for (let bar = 0; bar < 2; bar++) {
+      for (let bar = 0; bar < barCount; bar++) {
         for (let st = 0; st < stepCount; st++) {
           const tick = (bar * stepCount + st) * stepTicks;
           const vel = accentPattern[bar][st] ? 122 : 96;
@@ -912,7 +972,7 @@
       const synthTrackArrays = SYNTH_TRACKS.map((tr, idx) => {
         const evs = [];
         const ch = idx; // MIDI channels 0..3
-        for (let bar = 0; bar < 2; bar++) {
+        for (let bar = 0; bar < barCount; bar++) {
           for (let st = 0; st < stepCount; st++) {
             const deg = synthPatterns[bar][idx][st];
             if (deg >= 0) {
@@ -1117,7 +1177,7 @@
         const newId = 'trk_' + Date.now().toString(36);
         ac.decodeAudioData(wavU8.buffer.slice(0), decoded => {
           const entry = {
-            id: newId, label: "TR-808", originSynth: "tr808_workstation", color: "#f97316",
+            id: newId, label: "808 Grid", originSynth: "tr808_workstation", color: "#f97316",
             muted: false, dataUri, audioBuffer: decoded
           };
           if (tdReplaceIdx >= 0 && tdReplaceIdx <= tdTracks.length) {

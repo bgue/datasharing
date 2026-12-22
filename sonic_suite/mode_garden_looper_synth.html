@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
-<title>Mode Garden Looper — Sonic Suite #25</title>
+<title>Note Garden — Sonic Suite</title>
 <style>
   :root {
     --bg: #0b1020; --panel: #131a2e; --panel2: #1a2340; --line: rgba(148,163,184,.18);
@@ -87,7 +87,7 @@
 <div class="wrap">
   <header>
     <div>
-      <h1>Mode Garden Looper <small>Every pad is in key. Tap a groove, loop it, layer it, send it.</small></h1>
+      <h1>Note Garden <small>Every pad is in key. Tap a groove, loop it, layer it, send it.</small></h1>
     </div>
     <div class="row">
       <span class="badge">#25</span>
@@ -716,7 +716,7 @@ async function shareLoop() {
   const url = location.href;
   const text = layers.length ? `Here's my ${MODES[state.mode].mood} loop in ${NOTE_NAMES[state.root]} ${MODES[state.mode].name}. Add a layer!` : `Jam with me in ${NOTE_NAMES[state.root]} ${MODES[state.mode].name}`;
   if (navigator.share) {
-    try { await navigator.share({ title: 'Mode Garden loop', text, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+    try { await navigator.share({ title: 'Note Garden loop', text, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
   }
   try { await navigator.clipboard.writeText(url); toast('Link copied — paste it in a message'); }
   catch (e) { prompt('Copy this link:', url); }
@@ -793,7 +793,7 @@ function drawPadsForClip(c, x, y, w, h) {
   });
 }
 if (window.SonicClip) SonicClip.register({
-  button: $('clipBtn'), name: 'Mode Garden', accent: '#a78bfa', fileBase: 'mode-garden',
+  button: $('clipBtn'), name: 'Note Garden', accent: '#a78bfa', fileBase: 'mode-garden',
   subtitle: () => `${NOTE_NAMES[state.root]} ${MODES[state.mode].name} · ${state.bpm} BPM`,
   getAudio: () => { initAudio(); return { ctx: audioCtx, bus: masterGain }; },
   loopSeconds: () => layers.length ? totalSteps() * stepDur() : 0,
@@ -966,7 +966,7 @@ function shareUrlNow() {
         const newId = 'trk_' + Date.now().toString(36);
         ac.decodeAudioData(wavU8.buffer.slice(0), decoded => {
           const entry = {
-            id: newId, label: "Mode Garden", originSynth: "mode_garden_looper", color: "#a78bfa",
+            id: newId, label: "Note Garden", originSynth: "mode_garden_looper", color: "#a78bfa",
             muted: false, dataUri, audioBuffer: decoded
           };
           if (tdReplaceIdx >= 0 && tdReplaceIdx <= tdTracks.length) {

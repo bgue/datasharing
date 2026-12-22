@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Cut &amp; Scratch Lab (#24) — Sonic Suite</title>
+  <title>Scratch Deck — Sonic Suite</title>
   <style id="sonic-suite-theme-tokens">
     :root {
       --synth-bg: #080a0f;
@@ -29,7 +29,7 @@
     <div class="flex items-center gap-2.5">
       <span class="mono text-xs font-bold px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-400/30">#24</span>
       <div>
-        <h1 class="text-sm sm:text-base font-extrabold text-white">Cut &amp; Scratch Lab</h1>
+        <h1 class="text-sm sm:text-base font-extrabold text-white">Scratch Deck</h1>
         <p class="text-[11px] text-slate-400">Grab the vinyl platter to scratch a built-in synth break or drop in any friend’s WAV stem</p>
       </div>
     </div>
@@ -505,7 +505,7 @@
         const newId = 'trk_' + Date.now().toString(36);
         ac.decodeAudioData(wavU8.buffer.slice(0), decoded => {
           const entry = {
-            id: newId, label: "Cut Scratch", originSynth: "cut_scratch_lab", color: "#f43f5e",
+            id: newId, label: "Scratch Deck", originSynth: "cut_scratch_lab", color: "#f43f5e",
             muted: false, dataUri, audioBuffer: decoded
           };
           if (tdReplaceIdx >= 0 && tdReplaceIdx <= tdTracks.length) {

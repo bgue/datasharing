@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Lipstick & Tape — Baritone Waveguide & Spring-Tank Synth</title>
+  <title>Thunder Guitar — Sonic Suite</title>
   <link rel="stylesheet" href="vendor/fonts.css">
   <style>
     body { font-family: 'Inter', sans-serif; background: #14100d; color: #f5efe6; }
@@ -36,7 +36,7 @@
         <div class="w-6 h-2 rounded-full bg-slate-800/80"></div>
       </div>
       <div>
-        <h1 class="text-base sm:text-lg font-bold tracking-tight text-amber-100">Lipstick &amp; Tape</h1>
+        <h1 class="text-base sm:text-lg font-bold tracking-tight text-amber-100">Thunder Guitar</h1>
         <p class="text-xs text-amber-200/60">Baritone Karplus-Strong Waveguide · Tape Capstan · Kickable Spring Tank</p>
       </div>
     </div>
@@ -613,7 +613,7 @@
       <div class="flex flex-wrap items-center gap-2">
         <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-slate-900 border border-slate-700 mono text-[11px] text-amber-300">
           <span id="interopBusDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
-          <span id="interopLineageBadge">Lipstick & Tape #06 · Lineage: Root</span>
+          <span id="interopLineageBadge">Thunder Guitar · Lineage: Root</span>
         </span>
         <div class="flex items-center gap-1 bg-slate-900 border border-slate-800 rounded px-2 py-1">
           <span class="text-[10px] uppercase text-slate-400 mono">Room</span>
@@ -648,7 +648,7 @@
   <script>
     (function() {
       const SYNTH_ID = "lipstick-and-tape";
-      const SYNTH_LABEL = "Lipstick & Tape #06";
+      const SYNTH_LABEL = "Thunder Guitar";
       let roomName = "studio-alpha";
       let roomSyncEnabled = true;
       let ghostActive = false;
@@ -1180,7 +1180,7 @@
         const newId = 'trk_' + Date.now().toString(36);
         ac.decodeAudioData(wavU8.buffer.slice(0), decoded => {
           const entry = {
-            id: newId, label: "Lipstick & Tape", originSynth: "lipstick_and_tape", color: "#ef4444",
+            id: newId, label: "Thunder Guitar", originSynth: "lipstick_and_tape", color: "#ef4444",
             muted: false, dataUri, audioBuffer: decoded
           };
           if (tdReplaceIdx >= 0 && tdReplaceIdx <= tdTracks.length) {

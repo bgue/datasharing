@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OmniNote Studio (#03) — Sonic Suite</title>
+  <title>Chord Board — Sonic Suite</title>
   <style id="sonic-suite-theme-tokens">
     :root {
       --synth-bg: #0a0c12;
@@ -37,7 +37,7 @@
     <div class="flex items-center gap-2.5">
       <span class="mono text-xs font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/30">#03</span>
       <div>
-        <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-white">OmniNote Studio</h1>
+        <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-white">Chord Board</h1>
         <p class="text-[11px] text-slate-400">Pick a chord button, then swipe the strumplate ribbon</p>
       </div>
     </div>
@@ -95,7 +95,7 @@
 
   <footer id="synthInteropDock" class="border-t border-slate-800/90 px-4 py-2 text-xs flex flex-wrap items-center justify-between gap-2" style="background: var(--synth-panel-alt);">
     <div class="flex items-center gap-2">
-      <span class="mono text-[11px] text-amber-300 font-bold">OmniNote #03</span>
+      <span class="mono text-[11px] text-amber-300 font-bold">Chord Board</span>
       <span id="interopStatus" class="text-[11px] text-slate-400">Room: studio-alpha</span>
     </div>
     <div class="flex flex-wrap items-center gap-1.5">
@@ -540,7 +540,7 @@
         const newId = 'trk_' + Date.now().toString(36);
         ac.decodeAudioData(wavU8.buffer.slice(0), decoded => {
           const entry = {
-            id: newId, label: "OmniNote", originSynth: "omninote_studio", color: "#a78bfa",
+            id: newId, label: "Chord Board", originSynth: "omninote_studio", color: "#a78bfa",
             muted: false, dataUri, audioBuffer: decoded
           };
           if (tdReplaceIdx >= 0 && tdReplaceIdx <= tdTracks.length) {

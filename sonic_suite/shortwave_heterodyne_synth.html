@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Shortwave Heterodyne — Vintage Tabletop Radio Synth</title>
+  <title>Ghost Radio — Sonic Suite</title>
   <link rel="stylesheet" href="vendor/fonts.css">
   <style>
     body { font-family: 'Inter', sans-serif; background: #101311; color: #e7e5e4; }
@@ -36,7 +36,7 @@
         <div id="magicEyeDot" class="w-3 h-3 rounded-full bg-emerald-400 transition-all"></div>
       </div>
       <div>
-        <h1 class="text-base sm:text-lg font-bold tracking-tight text-amber-100">Shortwave Heterodyne</h1>
+        <h1 class="text-base sm:text-lg font-bold tracking-tight text-amber-100">Ghost Radio</h1>
         <p class="text-xs text-stone-400">BFO Carrier Beat · Numbers-Station Formant Bank · Cabinet EQ</p>
       </div>
     </div>
@@ -577,7 +577,7 @@
       <div class="flex flex-wrap items-center gap-2">
         <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-slate-900 border border-slate-700 mono text-[11px] text-amber-300">
           <span id="interopBusDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
-          <span id="interopLineageBadge">Shortwave Heterodyne #07 · Lineage: Root</span>
+          <span id="interopLineageBadge">Ghost Radio · Lineage: Root</span>
         </span>
         <div class="flex items-center gap-1 bg-slate-900 border border-slate-800 rounded px-2 py-1">
           <span class="text-[10px] uppercase text-slate-400 mono">Room</span>
@@ -612,7 +612,7 @@
   <script>
     (function() {
       const SYNTH_ID = "shortwave-heterodyne";
-      const SYNTH_LABEL = "Shortwave Heterodyne #07";
+      const SYNTH_LABEL = "Ghost Radio";
       let roomName = "studio-alpha";
       let roomSyncEnabled = true;
       let ghostActive = false;
@@ -1144,7 +1144,7 @@
         const newId = 'trk_' + Date.now().toString(36);
         ac.decodeAudioData(wavU8.buffer.slice(0), decoded => {
           const entry = {
-            id: newId, label: "Shortwave", originSynth: "shortwave_heterodyne", color: "#22d3ee",
+            id: newId, label: "Ghost Radio", originSynth: "shortwave_heterodyne", color: "#22d3ee",
             muted: false, dataUri, audioBuffer: decoded
           };
           if (tdReplaceIdx >= 0 && tdReplaceIdx <= tdTracks.length) {

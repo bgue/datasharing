@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Spectral Prism — 16-Partial Additive & Microtonal Choir Organ (#16)</title>
+  <title>Rainbow Pipes — Sonic Suite</title>
   <link rel="stylesheet" href="vendor/fonts.css">
   <style>
     body { font-family: 'Inter', sans-serif; background: #070910; color: #f8fafc; }
@@ -35,7 +35,7 @@
         <div class="w-full h-full bg-[#0d101b] rounded-[10px] flex items-center justify-center mono text-xs font-bold text-white">#16</div>
       </div>
       <div>
-        <h1 class="text-sm sm:text-base font-bold tracking-tight text-white">Spectral Prism</h1>
+        <h1 class="text-sm sm:text-base font-bold tracking-tight text-white">Rainbow Pipes</h1>
         <p class="text-[11px] text-slate-400">16-Partial Rainbow Additive Organ · 19-TET / 31-TET / Bohlen-Pierce / Harmonic Series</p>
       </div>
     </div>
@@ -450,7 +450,7 @@
       <div class="flex flex-wrap items-center gap-2">
         <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-slate-900 border border-slate-700 mono text-[11px] text-amber-300">
           <span id="interopBusDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
-          <span id="interopLineageBadge">Spectral Prism #16 · Lineage: Root</span>
+          <span id="interopLineageBadge">Rainbow Pipes · Lineage: Root</span>
         </span>
         <div class="flex items-center gap-1 bg-slate-900 border border-slate-800 rounded px-2 py-1">
           <span class="text-[10px] uppercase text-slate-400 mono">Room</span>
@@ -472,7 +472,7 @@
   </footer>
   <script>
     (function() {
-      const SYNTH_ID = "spectral-prism", SYNTH_LABEL = "Spectral Prism #16";
+      const SYNTH_ID = "spectral-prism", SYNTH_LABEL = "Rainbow Pipes";
       let roomName = "studio-alpha", roomSyncEnabled = true, ghostActive = false, ghostStep = 0, ghostTimer = null;
       let patchLineage = { patchId: Math.random().toString(36).slice(2, 8), parentPatchId: null, originSynth: SYNTH_ID, history: [SYNTH_ID] };
       let importedMorphTimeline = [{ step: 0, energy: 0.4, tension: 0.1, register: 1.0, balance: 0 }, { step: 1, energy: 0.85, tension: 0.3, register: 1.4, balance: 0.2 }];
@@ -760,7 +760,7 @@
         const newId = 'trk_' + Date.now().toString(36);
         ac.decodeAudioData(wavU8.buffer.slice(0), decoded => {
           const entry = {
-            id: newId, label: "Spectral Prism", originSynth: "spectral_prism", color: "#818cf8",
+            id: newId, label: "Rainbow Pipes", originSynth: "spectral_prism", color: "#818cf8",
             muted: false, dataUri, audioBuffer: decoded
           };
           if (tdReplaceIdx >= 0 && tdReplaceIdx <= tdTracks.length) {
