@@ -87,13 +87,10 @@
     <section class="lg:col-span-8 flex flex-col gap-3">
       <div class="relative rounded-2xl border border-slate-800 bg-[#050810] overflow-hidden shadow-2xl flex-1 min-h-[390px] sm:min-h-[460px]">
         <canvas id="arenaCanvas" class="w-full h-full block cursor-crosshair"></canvas>
-        <div class="absolute top-3 left-3 pointer-events-none">
-          <span class="text-[11px] mono bg-slate-950/85 border border-slate-800 px-2.5 py-1 rounded text-pink-300">
-            Drag to draw a trampoline
-          </span>
-        </div>
-        <div class="absolute top-3 right-3 pointer-events-none bg-slate-950/85 border border-slate-800 px-2.5 py-1 rounded text-xs mono text-cyan-300">
-          Balls: <span id="ballCount">2</span> · Bounces: <span id="hitCount">0</span>
+        <!-- One wrapping row, so the hint and the counter can never overlap -->
+        <div class="absolute top-3 inset-x-3 pointer-events-none" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:6px">
+          <span class="text-[11px] mono bg-slate-950/85 border border-slate-800 px-2.5 py-1 rounded text-pink-300" style="white-space:nowrap">Drag to draw a trampoline</span>
+          <span class="bg-slate-950/85 border border-slate-800 px-2.5 py-1 rounded text-xs mono text-cyan-300" style="white-space:nowrap">Balls: <span id="ballCount">2</span> · Bounces: <span id="hitCount">0</span></span>
         </div>
 
         <!-- 4-Macro Telemetry HUD -->
