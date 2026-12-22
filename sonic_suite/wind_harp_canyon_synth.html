@@ -36,28 +36,46 @@
       </div>
       <div>
         <h1 class="text-sm sm:text-base font-bold tracking-tight text-white">Wind Harp</h1>
-        <p class="text-[11px] text-teal-200/60">Aeolian Vortex-Shedding Wires · Venturi Canyon Wall Sculpting · Echo Gorge</p>
+        <p class="text-[11px] text-teal-200/60">Wind blows through a canyon and makes six wires sing</p>
       </div>
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
       <button id="windBtn" class="px-3.5 py-1.5 rounded-lg font-semibold text-xs bg-teal-400 hover:bg-teal-300 text-slate-950 transition shadow-lg shadow-teal-500/20">
-        ▶ Start Canyon Wind
+        ▶ Start the wind
       </button>
       <button id="gustBtn" class="px-3 py-1.5 rounded-lg font-medium text-xs bg-amber-500/20 border border-amber-400/40 text-amber-300 hover:bg-amber-500/30 transition">
-        🌬 Thermal Gust
+        🌬 Big gust
       </button>
       <select id="rootSelect" class="bg-slate-900 border border-teal-900/60 rounded-lg px-2 py-1.5 text-xs text-teal-200">
-        <option value="55">A1 Deep Gorge (55 Hz)</option>
-        <option value="61.74">B1 Baritone (61.7 Hz)</option>
-        <option value="73.42" selected>D2 Desert Pass (73.4 Hz)</option>
-        <option value="82.41">E2 High Ridge (82.4 Hz)</option>
+        <option value="55">Key: A</option>
+        <option value="61.74">Key: B</option>
+        <option value="73.42" selected>Key: D</option>
+        <option value="82.41">Key: E</option>
       </select>
       <select id="modeSelect" class="bg-slate-900 border border-teal-900/60 rounded-lg px-2 py-1.5 text-xs text-amber-300">
-        <option value="fifths" selected>Ionian Stacked Fifths</option>
-        <option value="lydian">Lydian Cathedral</option>
-        <option value="pentatonic">Major Pentatonic Glass</option>
-        <option value="just">Just-Intonation Overtones</option>
+        <optgroup label="Simple">
+          <option value="octaves">Octaves (easiest)</option>
+          <option value="fifths" selected>Fifths (open &amp; strong)</option>
+          <option value="fourths">Fourths (floaty)</option>
+          <option value="majchord">One happy chord (major)</option>
+          <option value="minchord">One sad chord (minor)</option>
+        </optgroup>
+        <optgroup label="Moods">
+          <option value="pentatonic">Can't miss (pentatonic)</option>
+          <option value="minpenta">Cool (minor pentatonic)</option>
+          <option value="lydian">Dreamy (Lydian)</option>
+          <option value="mixolydian">Sunny (Mixolydian)</option>
+          <option value="dorian">Smooth (Dorian)</option>
+        </optgroup>
+        <optgroup label="Far-out">
+          <option value="phrygian">Desert (Phrygian dominant)</option>
+          <option value="harmminor">Spooky (harmonic minor)</option>
+          <option value="hirajoshi">Misty (Hirajoshi)</option>
+          <option value="insen">Moonlit (In Sen)</option>
+          <option value="wholetone">Floating (whole tone)</option>
+          <option value="just">Pure (natural overtones)</option>
+        </optgroup>
       </select>
     </div>
   </header>
@@ -68,22 +86,22 @@
         <canvas id="canyonCanvas" class="w-full h-full block" style="cursor:ew-resize"></canvas>
         <div class="absolute top-3 left-3 pointer-events-none" style="display:none">
           <span class="text-[11px] mono bg-slate-950/85 border border-teal-900/50 px-2.5 py-1 rounded text-teal-300">
-            Drag canyon walls inward to narrow the Venturi pass &amp; accelerate Aeolian harmonic overtones
+            Drag the canyon walls together to squeeze the wind and make it sing higher
           </span>
         </div>
 
         <!-- 4-Macro Telemetry HUD -->
         <div style="display:none" class="absolute bottom-3 inset-x-3 grid grid-cols-2 sm:grid-cols-4 gap-2 pointer-events-none">
           <div class="bg-slate-950/85 border border-teal-900/40 rounded-lg px-2.5 py-1.5">
-            <div class="flex justify-between text-[10px] uppercase text-teal-200/60"><span>Energy (Airflow)</span><span id="mEnergy" class="mono text-teal-400">0.65</span></div>
+            <div class="flex justify-between text-[10px] uppercase text-teal-200/60"><span>Wind</span><span id="mEnergy" class="mono text-teal-400">0.65</span></div>
             <div class="w-full h-1 bg-slate-800 rounded mt-1"><div id="bEnergy" class="h-full bg-teal-400 w-2/3"></div></div>
           </div>
           <div class="bg-slate-950/85 border border-teal-900/40 rounded-lg px-2.5 py-1.5">
-            <div class="flex justify-between text-[10px] uppercase text-teal-200/60"><span>Tension (Turbulence)</span><span id="mTension" class="mono text-amber-400">0.40</span></div>
+            <div class="flex justify-between text-[10px] uppercase text-teal-200/60"><span>Wildness</span><span id="mTension" class="mono text-amber-400">0.40</span></div>
             <div class="w-full h-1 bg-slate-800 rounded mt-1"><div id="bTension" class="h-full bg-amber-400 w-2/5"></div></div>
           </div>
           <div class="bg-slate-950/85 border border-teal-900/40 rounded-lg px-2.5 py-1.5">
-            <div class="flex justify-between text-[10px] uppercase text-teal-200/60"><span>Register (Venturi)</span><span id="mRegister" class="mono text-emerald-400">1.35x</span></div>
+            <div class="flex justify-between text-[10px] uppercase text-teal-200/60"><span>Height</span><span id="mRegister" class="mono text-emerald-400">1.35x</span></div>
             <div class="w-full h-1 bg-slate-800 rounded mt-1"><div id="bRegister" class="h-full bg-emerald-400 w-3/5"></div></div>
           </div>
           <div class="bg-slate-950/85 border border-teal-900/40 rounded-lg px-2.5 py-1.5">
@@ -96,43 +114,43 @@
 
     <section class="lg:col-span-4 flex flex-col gap-3">
       <div class="rounded-xl border border-teal-900/50 bg-[#0c181e] p-3.5 flex flex-col gap-2.5">
-        <h2 class="text-xs font-bold uppercase tracking-wider text-teal-400 border-b border-teal-900/40 pb-1.5">1 · Wind &amp; Venturi Geometry</h2>
+        <h2 class="text-xs font-bold uppercase tracking-wider text-teal-400 border-b border-teal-900/40 pb-1.5">1 · The wind</h2>
         <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-teal-100/80"><span>Base Wind Speed</span><span id="windVal" class="mono text-teal-400">55%</span></span>
+          <span class="flex justify-between text-teal-100/80"><span>Wind speed</span><span id="windVal" class="mono text-teal-400">55%</span></span>
           <input id="windSlider" type="range" min="0.1" max="1" step="0.02" value="0.55" />
         </label>
         <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-teal-100/80"><span>Canyon Narrowing (Venturi)</span><span id="narrowVal" class="mono text-amber-400">45%</span></span>
+          <span class="flex justify-between text-teal-100/80"><span>How narrow the canyon is</span><span id="narrowVal" class="mono text-amber-400">45%</span></span>
           <input id="narrowSlider" type="range" min="0.1" max="0.85" step="0.02" value="0.45" />
         </label>
         <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-teal-100/80"><span>Vortex Turbulence</span><span id="turbVal" class="mono text-cyan-400">40%</span></span>
+          <span class="flex justify-between text-teal-100/80"><span>How wild the wind is</span><span id="turbVal" class="mono text-cyan-400">40%</span></span>
           <input id="turbSlider" type="range" min="0" max="1" step="0.02" value="0.40" />
         </label>
       </div>
 
       <div class="rounded-xl border border-teal-900/50 bg-[#0c181e] p-3.5 flex flex-col gap-2.5">
-        <h2 class="text-xs font-bold uppercase tracking-wider text-amber-400 border-b border-teal-900/40 pb-1.5">2 · Aeolian Wires &amp; Gorge Echo</h2>
+        <h2 class="text-xs font-bold uppercase tracking-wider text-amber-400 border-b border-teal-900/40 pb-1.5">2 · The wires</h2>
         <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-teal-100/80"><span>Upper Harmonic Shimmer</span><span id="shimVal" class="mono text-amber-400">70%</span></span>
+          <span class="flex justify-between text-teal-100/80"><span>High sparkle</span><span id="shimVal" class="mono text-amber-400">70%</span></span>
           <input id="shimSlider" type="range" min="0" max="1" step="0.02" value="0.70" />
         </label>
         <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-teal-100/80"><span>Canyon Wall Echo</span><span id="echoVal" class="mono text-emerald-400">65%</span></span>
+          <span class="flex justify-between text-teal-100/80"><span>Canyon echo</span><span id="echoVal" class="mono text-emerald-400">65%</span></span>
           <input id="echoSlider" type="range" min="0" max="0.9" step="0.02" value="0.65" />
         </label>
         <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-teal-100/80"><span>Master Volume</span><span id="volVal" class="mono text-white">80%</span></span>
+          <span class="flex justify-between text-teal-100/80"><span>Volume</span><span id="volVal" class="mono text-white">80%</span></span>
           <input id="volSlider" type="range" min="0" max="1" step="0.01" value="0.80" />
         </label>
       </div>
 
       <div class="rounded-xl border border-teal-900/50 bg-[#0c181e] p-3.5 flex flex-col gap-2.5">
-        <h2 class="text-xs font-bold uppercase tracking-wider text-emerald-400 border-b border-teal-900/40 pb-1.5">3 · Async Patch I/O</h2>
+        <h2 class="text-xs font-bold uppercase tracking-wider text-emerald-400 border-b border-teal-900/40 pb-1.5">3 · Save it</h2>
         <div class="grid grid-cols-2 gap-2">
-          <button id="exportBtn" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-teal-900/50 text-xs font-medium">⬇ Export .synth.json</button>
+          <button id="exportBtn" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-teal-900/50 text-xs font-medium">⬇ Save sound</button>
           <label class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-teal-900/50 text-xs font-medium text-center cursor-pointer">
-            ⬆ Import .synth.json
+            ⬆ Load sound
             <input id="importInput" type="file" accept=".json" class="hidden" />
           </label>
         </div>
@@ -145,7 +163,19 @@
       fifths: [1, 1.5, 2.0, 2.25, 3.0, 4.0],
       lydian: [1, 1.5, 2.0, 2.25, 2.8125, 3.0],
       pentatonic: [1, 1.25, 1.5, 2.0, 2.5, 3.0],
-      just: [1, 1.5, 2.0, 2.5, 3.0, 3.5]
+      just: [1, 1.5, 2.0, 2.5, 3.0, 3.5],
+      octaves: [1, 2, 1, 2, 4, 4],
+      fourths: [1, 1.3348, 2, 2.6697, 4, 5.3394],
+      majchord: [1, 1.4983, 2, 2.5198, 2.9966, 4],
+      minchord: [1, 1.4983, 2, 2.3784, 2.9966, 4],
+      minpenta: [1, 1.4983, 1.7818, 2, 2.3784, 2.9966],
+      mixolydian: [1, 1.4983, 1.7818, 2, 2.5198, 2.9966],
+      dorian: [1, 1.4983, 1.6818, 2, 2.3784, 2.9966],
+      phrygian: [1, 1.4983, 2, 2.1189, 2.5198, 2.9966],
+      harmminor: [1, 1.4983, 2, 2.3784, 3.1748, 3.7755],
+      hirajoshi: [1, 1.4983, 2, 2.2449, 2.3784, 3.1748],
+      insen: [1, 1.4983, 2, 2.1189, 2.6697, 3.5636],
+      wholetone: [1, 1.2599, 1.5874, 2, 2.2449, 2.8284]
     };
 
     let rootHz = 73.42;
@@ -264,7 +294,7 @@
     document.getElementById('windBtn').addEventListener('click', (e) => {
       initAudio();
       isWindActive = !isWindActive;
-      e.target.textContent = isWindActive ? '❚❚ Calm Canyon Wind' : '▶ Start Canyon Wind';
+      e.target.textContent = isWindActive ? '❚❚ Calm the wind' : '▶ Start the wind';
       masterGain.gain.setTargetAtTime(isWindActive ? masterVol : 0, audioCtx.currentTime, 0.08);
     });
 
@@ -594,17 +624,17 @@
       <div class="flex flex-wrap items-center gap-2">
         <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-slate-900 border border-slate-700 mono text-[11px] text-amber-300">
           <span id="interopBusDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
-          <span id="interopLineageBadge">Wind Harp · Lineage: Root</span>
+          <span id="interopLineageBadge">Wind Harp</span>
         </span>
         <div class="flex items-center gap-1 bg-slate-900 border border-slate-800 rounded px-2 py-1">
           <span class="text-[10px] uppercase text-slate-400 mono">Room</span>
           <input id="interopRoomInput" type="text" value="studio-alpha" class="bg-transparent text-cyan-300 mono text-xs w-24 focus:outline-none" />
         </div>
         <button id="interopSyncToggleBtn" class="px-2.5 py-1 rounded bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-300 font-semibold transition">
-          🌐 Room Sync: ON
+          🌐 Match my other tabs: ON
         </button>
         <button id="interopGhostBtn" class="px-2.5 py-1 rounded bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/40 text-purple-300 font-medium transition">
-          👻 Ghost Overdub: OFF
+          👻 Ghost hands: OFF
         </button>
       </div>
 
@@ -613,10 +643,10 @@
           🔗 Send link
         </button>
         <button id="interopDownloadBtn" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium transition">
-          ⬇ Export .synth.json v2
+          ⬇ Save sound
         </button>
         <label class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium cursor-pointer transition">
-          ⬆ Import / Drop Patch
+          ⬆ Load sound
           <input id="interopUploadInput" type="file" accept=".json" class="hidden" />
         </label>
         <span id="interopToast" class="hidden px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 mono text-[11px]">
@@ -786,7 +816,7 @@
           };
           const badge = document.getElementById('interopLineageBadge');
           if (badge) {
-            badge.textContent = SYNTH_LABEL + ' · Lineage: ' + h.join(' → ');
+            badge.textContent = SYNTH_LABEL + (h.length > 1 ? ' · remixed' : '');
           }
         }
         if (Array.isArray(data.morphTimeline) && data.morphTimeline.length > 0) {
@@ -822,7 +852,7 @@
           applyUniversalMacrosToSliders(data.universalMacros);
         }
         if (!fromRealtimeBus) {
-          showToast('Loaded Patch (' + (data.lineage?.originSynth || 'synth') + ')');
+          showToast('Sound loaded');
         }
       }
 
@@ -871,7 +901,7 @@
       if (syncBtn) {
         syncBtn.addEventListener('click', () => {
           roomSyncEnabled = !roomSyncEnabled;
-          syncBtn.textContent = roomSyncEnabled ? '🌐 Room Sync: ON' : '🌐 Room Sync: OFF';
+          syncBtn.textContent = roomSyncEnabled ? '🌐 Match my other tabs: ON' : '🌐 Match my other tabs: OFF';
           syncBtn.className = roomSyncEnabled
             ? 'px-2.5 py-1 rounded bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-300 font-semibold transition'
             : 'px-2.5 py-1 rounded bg-slate-800 text-slate-400 border border-slate-700 font-medium transition';
@@ -882,7 +912,7 @@
       if (ghostBtn) {
         ghostBtn.addEventListener('click', () => {
           ghostActive = !ghostActive;
-          ghostBtn.textContent = ghostActive ? '👻 Ghost Overdub: ON' : '👻 Ghost Overdub: OFF';
+          ghostBtn.textContent = ghostActive ? '👻 Ghost hands: ON' : '👻 Ghost hands: OFF';
           ghostBtn.className = ghostActive
             ? 'px-2.5 py-1 rounded bg-purple-500/30 border border-purple-400 text-purple-200 font-semibold transition shadow-md shadow-purple-500/20'
             : 'px-2.5 py-1 rounded bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/40 text-purple-300 font-medium transition';
@@ -906,7 +936,7 @@
           a.href = URL.createObjectURL(blob);
           a.download = SYNTH_ID + '_' + env.lineage.patchId + '.synth.json';
           a.click();
-          showToast('Exported .synth.json');
+          showToast('Sound saved');
         });
       }
 
@@ -985,7 +1015,7 @@
   <section id="trackDeckBar" class="border-t border-slate-800 bg-[#0b101b] px-3 py-2 text-xs">
     <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
       <div class="flex flex-wrap items-center gap-1.5">
-        <span class="font-extrabold text-amber-300 uppercase tracking-wider text-[10px] mr-1">📼 TrackDeck</span>
+        <span class="font-extrabold text-amber-300 uppercase tracking-wider text-[10px] mr-1">📼 Tape deck</span>
         <button id="tdRecBtn" type="button" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold transition">● Record Layer 1</button>
         <button id="tdRedoBtn" type="button" class="hidden px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold transition">↻ Redo My Layer</button>
         <button id="tdPlayBtn" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition">▶ Play Layers (0)</button>
@@ -1172,7 +1202,7 @@
           }
           tdReplaceIdx = -1;
           tdLastMyTrackId = newId;
-          elStatus.textContent = `Saved Layer ${tdTracks.length} (${(wavU8.length / 1024).toFixed(0)} KB WAV)`;
+          elStatus.textContent = `Saved Layer ${tdTracks.length}`;
           renderLayers();
           startLayers();
         });
@@ -1181,14 +1211,14 @@
       function startRecordingFlow() {
         const { ac, bus } = getHostAudio();
         if (tdRecording) { finishRecording(ac, bus); return; }
-        if (!bus) { elStatus.textContent = 'Play a note first to wake the synth audio engine, then tap Record'; return; }
+        if (!bus) { elStatus.textContent = 'Play a note first, then tap Record'; return; }
         const curBpm = getBpm();
         const beatMs = 60000 / curBpm;
         const loopMs = beatMs * 16;
 
         let count = 4;
         elRecBtn.textContent = `Countdown ${count}...`;
-        elStatus.textContent = `Count-in at ${curBpm} BPM — get ready!`;
+        elStatus.textContent = `Get ready!`;
         clearInterval(tdCountdownTimer);
         tdCountdownTimer = setInterval(() => {
           count--;
@@ -1238,7 +1268,7 @@
             const file = new File([blob], fn, { type: 'application/json' });
             if (navigator.canShare && navigator.canShare({ files: [file] })) {
               await navigator.share({ title: 'Sonic Suite Tape', text: `Add Layer ${tdTracks.length + 1} at ${curBpm} BPM!`, files: [file] });
-              elStatus.textContent = 'Shared tape via Share Sheet!';
+              elStatus.textContent = 'Tape shared!';
               return;
             }
           } catch (err) { if (err && err.name === 'AbortError') return; }
@@ -1247,7 +1277,7 @@
         a.href = URL.createObjectURL(blob);
         a.download = fn;
         a.click();
-        elStatus.textContent = `Exported ${fn} (${(jsonStr.length / 1024).toFixed(0)} KB)`;
+        elStatus.textContent = `Saved ${fn}`;
       }
 
       elRecBtn.addEventListener('click', startRecordingFlow);
@@ -1271,7 +1301,7 @@
         r.onload = async ev => {
           try {
             const data = JSON.parse(ev.target.result);
-            if (!Array.isArray(data.tracks) || !data.tracks.length) { elStatus.textContent = 'No audio tracks[] in file'; return; }
+            if (!Array.isArray(data.tracks) || !data.tracks.length) { elStatus.textContent = 'That file has no recordings in it'; return; }
             const { ac } = getHostAudio();
             stopLayers();
             tdTracks.length = 0;

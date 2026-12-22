@@ -128,12 +128,12 @@
 
   <section class="panel row" aria-label="Key, mode and tempo">
     <label class="ctl">Key <select id="rootSelect"></select></label>
-    <label class="ctl">Mode <select id="modeSelect"></select> <span id="moodLabel" class="mood"></span></label>
-    <label class="ctl">Tuning <select id="tuneSelect"><option value="just">Pure (just)</option><option value="equal">Piano (equal)</option></select></label>
+    <label class="ctl">Mode <select id="modeSelect"></select> <span id="moodLabel" class="mood" hidden></span></label>
+    <label class="ctl">Tuning <select id="tuneSelect"><option value="just">Pure</option><option value="equal">Piano</option></select></label>
     <label class="ctl">BPM <input id="bpmSlider" type="range" min="60" max="140" value="84" /> <b id="bpmVal">84</b></label>
     <label class="ctl">Loop <select id="barsSelect"><option value="2">2 bars</option><option value="4" selected>4 bars</option></select></label>
     <label class="ctl"><input id="clickToggle" type="checkbox" /> Click</label>
-    <label class="ctl"><input id="droneToggle" type="checkbox" /> Drone</label>
+    <label class="ctl"><input id="droneToggle" type="checkbox" /> Low hum</label>
   </section>
 
 <!-- TRACKDECK_V3_START -->
@@ -171,15 +171,24 @@ const NOTE_NAMES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A'
 // 5-limit just ratios per semitone above the root
 const JUST = [1, 16/15, 9/8, 6/5, 5/4, 4/3, 45/32, 3/2, 8/5, 5/3, 9/5, 15/8];
 const MODES = {
-  lydian:     { name: 'Lydian',          mood: 'dreamy',     steps: [0, 2, 4, 6, 7, 9, 11] },
-  ionian:     { name: 'Ionian (major)',  mood: 'bright',     steps: [0, 2, 4, 5, 7, 9, 11] },
-  mixolydian: { name: 'Mixolydian',      mood: 'sunny',      steps: [0, 2, 4, 5, 7, 9, 10] },
-  dorian:     { name: 'Dorian',          mood: 'chill',      steps: [0, 2, 3, 5, 7, 9, 10] },
-  aeolian:    { name: 'Aeolian (minor)', mood: 'moody',      steps: [0, 2, 3, 5, 7, 8, 10] },
-  phrygian:   { name: 'Phrygian',        mood: 'mysterious', steps: [0, 1, 3, 5, 7, 8, 10] },
-  majpenta:   { name: 'Major pentatonic', mood: "can't miss", steps: [0, 2, 4, 7, 9] },
-  minpenta:   { name: 'Minor pentatonic', mood: 'bluesy',    steps: [0, 3, 5, 7, 10] },
-  hirajoshi:  { name: 'Hirajoshi',       mood: 'misty',      steps: [0, 2, 3, 7, 8] }
+  open3: { name: 'Fifths', mood: 'open', g: 0, steps: [0, 5, 7] },
+  majch: { name: 'Major chord', mood: 'happy', g: 0, steps: [0, 4, 7] },
+  minch: { name: 'Minor chord', mood: 'sad', g: 0, steps: [0, 3, 7] },
+  lydian: { name: 'Lydian', mood: 'dreamy', g: 1, steps: [0, 2, 4, 6, 7, 9, 11] },
+  ionian: { name: 'Major', mood: 'happy', g: 1, steps: [0, 2, 4, 5, 7, 9, 11] },
+  mixolydian: { name: 'Mixolydian', mood: 'sunny', g: 1, steps: [0, 2, 4, 5, 7, 9, 10] },
+  dorian: { name: 'Dorian', mood: 'smooth', g: 1, steps: [0, 2, 3, 5, 7, 9, 10] },
+  aeolian: { name: 'Minor', mood: 'sad', g: 1, steps: [0, 2, 3, 5, 7, 8, 10] },
+  phrygian: { name: 'Phrygian', mood: 'shadowy', g: 2, steps: [0, 1, 3, 5, 7, 8, 10] },
+  majpenta: { name: 'Major pentatonic', mood: "can't miss", g: 1, steps: [0, 2, 4, 7, 9] },
+  minpenta: { name: 'Minor pentatonic', mood: 'cool', g: 1, steps: [0, 3, 5, 7, 10] },
+  hirajoshi: { name: 'Hirajoshi', mood: 'misty', g: 2, steps: [0, 2, 3, 7, 8] },
+  blues: { name: 'Blues', mood: 'bluesy', g: 1, steps: [0, 3, 5, 6, 7, 10] },
+  desert: { name: 'Phrygian dominant', mood: 'desert', g: 2, steps: [0, 1, 4, 5, 7, 8, 10] },
+  spooky: { name: 'Harmonic minor', mood: 'spooky', g: 2, steps: [0, 2, 3, 5, 7, 8, 11] },
+  insen: { name: 'In Sen', mood: 'moonlit', g: 2, steps: [0, 1, 5, 7, 10] },
+  whole: { name: 'Whole tone', mood: 'floating', g: 2, steps: [0, 2, 4, 6, 8, 10] },
+  hung: { name: 'Hungarian minor', mood: 'mysterious', g: 2, steps: [0, 2, 3, 6, 7, 8, 11] }
 };
 const MODE_KEYS = Object.keys(MODES);
 const ROWS = 3;                         // octaves of pads
@@ -725,7 +734,7 @@ async function shareLoop() {
 // ---------- Controls ----------
 function fillSelects() {
   const rs = $('rootSelect'); rs.innerHTML = NOTE_NAMES.map((n, i) => `<option value="${i}">${n}</option>`).join('');
-  const ms = $('modeSelect'); ms.innerHTML = MODE_KEYS.map(k => `<option value="${k}">${MODES[k].name}</option>`).join('');
+  const ms = $('modeSelect'); ms.innerHTML = ['Simple', 'Moods', 'Far-out'].map((label, g) => `<optgroup label="${label}">` + MODE_KEYS.filter(k => MODES[k].g === g).map(k => `<option value="${k}">${MODES[k].mood[0].toUpperCase() + MODES[k].mood.slice(1)} (${MODES[k].name})</option>`).join('') + '</optgroup>').join('');
 }
 function syncControls() {
   $('rootSelect').value = String(state.root); $('modeSelect').value = state.mode; $('tuneSelect').value = state.tune;
@@ -976,7 +985,7 @@ function shareUrlNow() {
           }
           tdReplaceIdx = -1;
           tdLastMyTrackId = newId;
-          elStatus.textContent = `Saved Layer ${tdTracks.length} (${(wavU8.length / 1024).toFixed(0)} KB WAV)`;
+          elStatus.textContent = `Saved Layer ${tdTracks.length}`;
           renderLayers();
           startLayers();
         });
@@ -985,14 +994,14 @@ function shareUrlNow() {
       function startRecordingFlow() {
         const { ac, bus } = getHostAudio();
         if (tdRecording) { finishRecording(ac, bus); return; }
-        if (!bus) { elStatus.textContent = 'Play a note first to wake the synth audio engine, then tap Record'; return; }
+        if (!bus) { elStatus.textContent = 'Play a note first, then tap Record'; return; }
         const curBpm = getBpm();
         const beatMs = 60000 / curBpm;
         const loopMs = beatMs * 16;
 
         let count = 4;
         elRecBtn.textContent = `Countdown ${count}...`;
-        elStatus.textContent = `Count-in at ${curBpm} BPM — get ready!`;
+        elStatus.textContent = `Get ready!`;
         clearInterval(tdCountdownTimer);
         tdCountdownTimer = setInterval(() => {
           count--;
@@ -1042,7 +1051,7 @@ function shareUrlNow() {
             const file = new File([blob], fn, { type: 'application/json' });
             if (navigator.canShare && navigator.canShare({ files: [file] })) {
               await navigator.share({ title: 'Sonic Suite Tape', text: `Add Layer ${tdTracks.length + 1} at ${curBpm} BPM!`, files: [file] });
-              elStatus.textContent = 'Shared tape via Share Sheet!';
+              elStatus.textContent = 'Tape shared!';
               return;
             }
           } catch (err) { if (err && err.name === 'AbortError') return; }
@@ -1051,7 +1060,7 @@ function shareUrlNow() {
         a.href = URL.createObjectURL(blob);
         a.download = fn;
         a.click();
-        elStatus.textContent = `Exported ${fn} (${(jsonStr.length / 1024).toFixed(0)} KB)`;
+        elStatus.textContent = `Saved ${fn}`;
       }
 
       elRecBtn.addEventListener('click', startRecordingFlow);
@@ -1075,7 +1084,7 @@ function shareUrlNow() {
         r.onload = async ev => {
           try {
             const data = JSON.parse(ev.target.result);
-            if (!Array.isArray(data.tracks) || !data.tracks.length) { elStatus.textContent = 'No audio tracks[] in file'; return; }
+            if (!Array.isArray(data.tracks) || !data.tracks.length) { elStatus.textContent = 'That file has no recordings in it'; return; }
             const { ac } = getHostAudio();
             stopLayers();
             tdTracks.length = 0;

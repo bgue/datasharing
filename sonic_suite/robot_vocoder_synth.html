@@ -52,7 +52,7 @@
 
   <section class="panel row">
     <label class="t">Key <select id="keySel"></select></label>
-    <label class="t">Mood <select id="moodSel"><option value="0">Major (bright)</option><option value="1">Minor (dark)</option></select></label>
+    <label class="t">Mood <select id="moodSel"><option value="0">Happy (major)</option><option value="1">Sad (minor)</option><option value="2">Simple (power chords)</option></select></label>
   </section>
 
   <section class="panel" id="looperMount" aria-label="Looper"></section>
@@ -70,9 +70,9 @@
    ============================================================ */
 const NOTE = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
 const MAJ = [0, 2, 4, 5, 7, 9, 11], MIN = [0, 2, 3, 5, 7, 8, 10];
-const DEGS = [[0, 3, 4, 5, 1, 2], [0, 5, 3, 6, 4, 2]];   // chord pads per mood, as scale degrees
-function chordName(c) { return NOTE[chordMidis(c)[1] % 12] + (mood ? ([0, 2, 4].includes(c) ? 'm' : '') : (c >= 3 ? 'm' : '')); }
-const ROMAN = [['I', 'IV', 'V', 'vi', 'ii', 'iii'], ['i', 'VI', 'iv', 'VII', 'v', 'III']];
+const DEGS = [[0, 3, 4, 5, 1, 2], [0, 5, 3, 6, 4, 2], [0, 3, 4, 5, 1, 2]];   // chord pads per mood, as scale degrees
+function chordName(c) { return NOTE[chordMidis(c)[1] % 12] + (mood === 2 ? '5' : mood ? ([0, 2, 4].includes(c) ? 'm' : '') : (c >= 3 ? 'm' : '')); }
+const CHORD_FEEL = [['home', 'open', 'tension', 'sad', 'soft', 'wistful'], ['home', 'big', 'sad', 'lift', 'tension', 'bright'], ['home', 'open', 'tension', 'low', 'step', 'high']];
 const VOICES = [
   { name: '🤖 Robot', color: '#2dd4bf', type: 'sawtooth', det: [0, 0, 0, 0], lp: 9000 },
   { name: '👥 Choir', color: '#a78bfa', type: 'sawtooth', det: [-8, 7, -5, 9], lp: 5000 },
@@ -83,8 +83,9 @@ const NB = 16, FREQS = Array.from({ length: NB }, (_, i) => 130 * Math.pow(7000 
 let key = 0, mood = 0, chord = 0, held = false;
 
 function chordMidis(c) {
-  const s = mood ? MIN : MAJ, d = DEGS[mood][c];
+  const s = mood === 1 ? MIN : MAJ, d = DEGS[mood][c];
   const notes = [0, 2, 4].map(k => { const dd = d + k; return 48 + key + Math.floor(dd / 7) * 12 + s[dd % 7]; });
+  if (mood === 2) { notes[1] = notes[0] + 7; notes[2] = notes[0] + 12; }   // power chord: root, fifth, octave
   return [notes[0] - 12].concat(notes);   // bass note + triad
 }
 const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
@@ -201,7 +202,7 @@ function buildChords() {
   const wrap = document.getElementById('chords'); wrap.innerHTML = '';
   for (let c = 0; c < 6; c++) {
     const el = document.createElement('div'); el.className = 'chord'; el.dataset.c = c;
-    el.innerHTML = `<b>${chordName(c)}</b><span>${ROMAN[mood][c]}</span>`;
+    el.innerHTML = `<b>${chordName(c)}</b><span>${CHORD_FEEL[mood][c]}</span>`;
     el.addEventListener('pointerdown', (e) => { e.preventDefault(); chordDown(c); });
     wrap.appendChild(el);
   }
@@ -333,7 +334,7 @@ core = SonicCore.create({
   evRow: (ev) => (ev.a % 6) / 5,
   params: {
     get: () => ({ key, mood }),
-    set: (p) => { if (p.has('key')) key = Math.max(0, Math.min(11, +p.get('key') || 0)); if (p.has('mood')) mood = p.get('mood') === '1' ? 1 : 0; }
+    set: (p) => { if (p.has('key')) key = Math.max(0, Math.min(11, +p.get('key') || 0)); if (p.has('mood')) mood = Math.max(0, Math.min(2, +p.get('mood') || 0)); }
   },
   onLoad: () => { syncSel(); buildChords(); setCarrier(0); },
   shareText: (n) => n ? 'Robot chords! Add a layer.' : 'Turn your voice into a robot!',

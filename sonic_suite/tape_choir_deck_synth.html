@@ -40,15 +40,15 @@
       <span class="w-2.5 h-2.5 rounded-full bg-lime-400 shadow-[0_0_10px_#a3e635]"></span>
       <div>
         <h1 class="text-sm sm:text-base font-bold tracking-wide text-stone-100">Tape Keys</h1>
-        <p class="text-[11px] text-stone-400">Hold ivory tape keys, press your thumb on the spinning aluminum reels to warp pitch</p>
+        <p class="text-[11px] text-stone-400">Hold the keys. Press a thumb on the spinning reels to bend the sound.</p>
       </div>
     </div>
     <div class="flex items-center gap-2">
       <button id="cartBtn" type="button" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-lime-500/20 text-lime-200 border border-lime-400/30 hover:bg-lime-500/30 transition">
-        Tape: 8-Voice Choir
+        Sound: Choir
       </button>
       <button id="ageBtn" type="button" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-amber-500/20 text-amber-200 border border-amber-400/30 hover:bg-amber-500/30 transition">
-        Tape Age: Vintage
+        Tape: Old and wobbly
       </button>
     </div>
   </header>
@@ -66,10 +66,10 @@
     let bpm = 92;
 
     const CARTRIDGES = [
-      { name: '8-Voice Choir', wave: 'sawtooth', f1: 580, f2: 1220, q: 3.4, detune: 9 },
-      { name: 'String Tape',   wave: 'sawtooth', f1: 950, f2: 2400, q: 1.4, detune: 14 },
-      { name: 'Hollow Flute',  wave: 'triangle', f1: 720, f2: 1850, q: 2.2, detune: 4 },
-      { name: 'Brass Tape',    wave: 'sawtooth', f1: 640, f2: 1680, q: 2.8, detune: 7 }
+      { name: 'Choir', wave: 'sawtooth', f1: 580, f2: 1220, q: 3.4, detune: 9 },
+      { name: 'Strings',   wave: 'sawtooth', f1: 950, f2: 2400, q: 1.4, detune: 14 },
+      { name: 'Flute',  wave: 'triangle', f1: 720, f2: 1850, q: 2.2, detune: 4 },
+      { name: 'Brass',    wave: 'sawtooth', f1: 640, f2: 1680, q: 2.8, detune: 7 }
     ];
 
     const KEYS = [
@@ -387,7 +387,7 @@
       ctx.font = '700 9px ui-monospace, monospace';
       ctx.fillStyle = voices.size > 0 ? '#a3e635' : '#9ca3af';
       ctx.textAlign = 'center';
-      ctx.fillText(state.brakingReel ? 'THUMB BRAKE!' : 'PLAYHEAD — TOUCH REELS TO WARP', L.headBlock.x, L.headBlock.y + 4);
+      ctx.fillText(state.brakingReel ? 'THUMB BRAKE!' : 'TOUCH THE REELS TO BEND IT', L.headBlock.x, L.headBlock.y + 4);
 
       // 10 Vintage Ivory Mellotron Tape Keys
       L.keys.forEach(k => {
@@ -498,11 +498,11 @@
     document.getElementById('cartBtn').addEventListener('click', () => {
       initAudio();
       state.cartIdx = (state.cartIdx + 1) % CARTRIDGES.length;
-      document.getElementById('cartBtn').textContent = 'Tape: ' + CARTRIDGES[state.cartIdx].name;
+      document.getElementById('cartBtn').textContent = 'Sound: ' + CARTRIDGES[state.cartIdx].name;
     });
     document.getElementById('ageBtn').addEventListener('click', () => {
       state.vintageAge = !state.vintageAge;
-      document.getElementById('ageBtn').textContent = 'Tape Age: ' + (state.vintageAge ? 'Vintage' : 'Clean');
+      document.getElementById('ageBtn').textContent = 'Tape: ' + (state.vintageAge ? 'Old and wobbly' : 'New and clean');
     });
 
     window.addEventListener('load', () => {
@@ -515,7 +515,7 @@
   <section id="trackDeckBar" class="border-t border-slate-800 bg-[#0b101b] px-3 py-2 text-xs">
     <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
       <div class="flex flex-wrap items-center gap-1.5">
-        <span class="font-extrabold text-amber-300 uppercase tracking-wider text-[10px] mr-1">📼 TrackDeck</span>
+        <span class="font-extrabold text-amber-300 uppercase tracking-wider text-[10px] mr-1">📼 Tape deck</span>
         <button id="tdRecBtn" type="button" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold transition">● Record Layer 1</button>
         <button id="tdRedoBtn" type="button" class="hidden px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold transition">↻ Redo My Layer</button>
         <button id="tdPlayBtn" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition">▶ Play Layers (0)</button>
@@ -702,7 +702,7 @@
           }
           tdReplaceIdx = -1;
           tdLastMyTrackId = newId;
-          elStatus.textContent = `Saved Layer ${tdTracks.length} (${(wavU8.length / 1024).toFixed(0)} KB WAV)`;
+          elStatus.textContent = `Saved Layer ${tdTracks.length}`;
           renderLayers();
           startLayers();
         });
@@ -711,14 +711,14 @@
       function startRecordingFlow() {
         const { ac, bus } = getHostAudio();
         if (tdRecording) { finishRecording(ac, bus); return; }
-        if (!bus) { elStatus.textContent = 'Play a note first to wake the synth audio engine, then tap Record'; return; }
+        if (!bus) { elStatus.textContent = 'Play a note first, then tap Record'; return; }
         const curBpm = getBpm();
         const beatMs = 60000 / curBpm;
         const loopMs = beatMs * 16;
 
         let count = 4;
         elRecBtn.textContent = `Countdown ${count}...`;
-        elStatus.textContent = `Count-in at ${curBpm} BPM — get ready!`;
+        elStatus.textContent = `Get ready!`;
         clearInterval(tdCountdownTimer);
         tdCountdownTimer = setInterval(() => {
           count--;
@@ -768,7 +768,7 @@
             const file = new File([blob], fn, { type: 'application/json' });
             if (navigator.canShare && navigator.canShare({ files: [file] })) {
               await navigator.share({ title: 'Sonic Suite Tape', text: `Add Layer ${tdTracks.length + 1} at ${curBpm} BPM!`, files: [file] });
-              elStatus.textContent = 'Shared tape via Share Sheet!';
+              elStatus.textContent = 'Tape shared!';
               return;
             }
           } catch (err) { if (err && err.name === 'AbortError') return; }
@@ -777,7 +777,7 @@
         a.href = URL.createObjectURL(blob);
         a.download = fn;
         a.click();
-        elStatus.textContent = `Exported ${fn} (${(jsonStr.length / 1024).toFixed(0)} KB)`;
+        elStatus.textContent = `Saved ${fn}`;
       }
 
       elRecBtn.addEventListener('click', startRecordingFlow);
@@ -801,7 +801,7 @@
         r.onload = async ev => {
           try {
             const data = JSON.parse(ev.target.result);
-            if (!Array.isArray(data.tracks) || !data.tracks.length) { elStatus.textContent = 'No audio tracks[] in file'; return; }
+            if (!Array.isArray(data.tracks) || !data.tracks.length) { elStatus.textContent = 'That file has no recordings in it'; return; }
             const { ac } = getHostAudio();
             stopLayers();
             tdTracks.length = 0;

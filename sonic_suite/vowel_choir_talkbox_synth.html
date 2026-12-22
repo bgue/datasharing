@@ -40,15 +40,15 @@
       <span class="w-2.5 h-2.5 rounded-full bg-fuchsia-400 shadow-[0_0_10px_#e879f9]"></span>
       <div>
         <h1 class="text-sm sm:text-base font-bold tracking-wide text-fuchsia-100">Ooh &amp; Aah</h1>
-        <p class="text-[11px] text-fuchsia-200/60">Sculpt the glowing tongue/jaw inside the vocal tract while sliding the pitch ribbon below</p>
+        <p class="text-[11px] text-fuchsia-200/60">Drag the glowing dot to shape the mouth. Slide the strip below to sing.</p>
       </div>
     </div>
     <div class="flex items-center gap-2">
       <button id="srcBtn" type="button" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-fuchsia-500/20 text-fuchsia-200 border border-fuchsia-400/30 hover:bg-fuchsia-500/30 transition">
-        Driver: Talkbox Saw
+        Voice: Robot singer
       </button>
       <button id="holdBtn" type="button" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-sky-500/20 text-sky-200 border border-sky-400/30 hover:bg-sky-500/30 transition">
-        Drone: OFF
+        Hold note: OFF
       </button>
     </div>
   </header>
@@ -66,7 +66,7 @@
     let f1 = null, f2 = null, f3 = null, voiceGain = null;
     let bpm = 114;
 
-    const DRIVERS = ['Talkbox Saw', 'Warm Choir', 'Whisper Tube'];
+    const DRIVERS = ['Robot singer', 'Warm choir', 'Whisper'];
     const RIBBON_NOTES = [
       { name: 'C3', midi: 48 }, { name: 'D3', midi: 50 }, { name: 'Eb3', midi: 51 },
       { name: 'F3', midi: 53 }, { name: 'G3', midi: 55 }, { name: 'Ab3', midi: 56 },
@@ -155,9 +155,9 @@
       const drv = DRIVERS[state.driverIdx];
 
       osc1.frequency.setTargetAtTime(hz, now, 0.015);
-      osc2.frequency.setTargetAtTime(drv === 'Warm Choir' ? hz * 1.006 : hz * 1.001, now, 0.015);
-      osc3.frequency.setTargetAtTime(drv === 'Warm Choir' ? hz * 0.994 : hz * 0.5, now, 0.015);
-      noiseGain.gain.setTargetAtTime(drv === 'Whisper Tube' ? 0.65 : 0.04, now, 0.03);
+      osc2.frequency.setTargetAtTime(drv === 'Warm choir' ? hz * 1.006 : hz * 1.001, now, 0.015);
+      osc3.frequency.setTargetAtTime(drv === 'Warm choir' ? hz * 0.994 : hz * 0.5, now, 0.015);
+      noiseGain.gain.setTargetAtTime(drv === 'Whisper' ? 0.65 : 0.04, now, 0.03);
 
       const { f1Hz, f2Hz, f3Hz } = getFormants();
       f1.frequency.setTargetAtTime(f1Hz, now, 0.018);
@@ -165,7 +165,7 @@
       f3.frequency.setTargetAtTime(f3Hz, now, 0.018);
 
       const activeNow = state.playing || state.drone;
-      voiceGain.gain.setTargetAtTime(activeNow ? (drv === 'Whisper Tube' ? 0.55 : 0.42) : 0.0001, now, activeNow ? 0.02 : 0.06);
+      voiceGain.gain.setTargetAtTime(activeNow ? (drv === 'Whisper' ? 0.55 : 0.42) : 0.0001, now, activeNow ? 0.02 : 0.06);
     }
 
     // ===== Canvas & Layout =====
@@ -245,7 +245,7 @@
       ctx.font = '700 10px ui-monospace, monospace';
       ctx.fillStyle = '#c4b5fd';
       ctx.textAlign = 'center';
-      ctx.fillText('DRIVER HORN', L.horn.x, L.horn.y + L.horn.r + 18);
+      ctx.fillText('VOICE', L.horn.x, L.horn.y + L.horn.r + 18);
       ctx.restore();
 
       // ===== Right: Interactive Sculptable Vocal Tract Cavity =====
@@ -320,7 +320,7 @@
       ctx.textBaseline = 'alphabetic';
       ctx.font = '700 10px ui-monospace, monospace';
       ctx.fillStyle = '#38bdf8';
-      ctx.fillText(`VOWEL: "${vowel}"   F1 ${Math.round(f1Hz)}Hz • F2 ${Math.round(f2Hz)}Hz`, ch.x + ch.w / 2, ch.y + 22);
+      ctx.fillText(`SINGING "${vowel}"`, ch.x + ch.w / 2, ch.y + 22);
       ctx.restore();
 
       // ===== Bottom: Continuous Brass-Fretted Talkbox Pitch Ribbon =====
@@ -362,7 +362,7 @@
       ctx.font = '700 10px Inter, sans-serif';
       ctx.fillStyle = 'rgba(253,244,255,0.48)';
       ctx.textAlign = 'center';
-      ctx.fillText('SLIDE PITCH RIBBON TO PLAY TALKBOX LEADS (MULTI-TOUCH WITH VOCAL TRACT ABOVE)', W / 2, H - 10);
+      ctx.fillText('SLIDE HERE TO SING, AND SHAPE THE MOUTH WITH YOUR OTHER HAND', W / 2, H - 10);
       ctx.restore();
 
       requestAnimationFrame(render);
@@ -433,13 +433,13 @@
     document.getElementById('srcBtn').addEventListener('click', () => {
       initAudio();
       state.driverIdx = (state.driverIdx + 1) % DRIVERS.length;
-      document.getElementById('srcBtn').textContent = 'Driver: ' + DRIVERS[state.driverIdx];
+      document.getElementById('srcBtn').textContent = 'Voice: ' + DRIVERS[state.driverIdx];
       syncTalkbox();
     });
     document.getElementById('holdBtn').addEventListener('click', () => {
       initAudio();
       state.drone = !state.drone;
-      document.getElementById('holdBtn').textContent = 'Drone: ' + (state.drone ? 'ON' : 'OFF');
+      document.getElementById('holdBtn').textContent = 'Hold note: ' + (state.drone ? 'ON' : 'OFF');
       syncTalkbox();
     });
 
@@ -453,7 +453,7 @@
   <section id="trackDeckBar" class="border-t border-slate-800 bg-[#0b101b] px-3 py-2 text-xs">
     <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
       <div class="flex flex-wrap items-center gap-1.5">
-        <span class="font-extrabold text-amber-300 uppercase tracking-wider text-[10px] mr-1">📼 TrackDeck</span>
+        <span class="font-extrabold text-amber-300 uppercase tracking-wider text-[10px] mr-1">📼 Tape deck</span>
         <button id="tdRecBtn" type="button" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold transition">● Record Layer 1</button>
         <button id="tdRedoBtn" type="button" class="hidden px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold transition">↻ Redo My Layer</button>
         <button id="tdPlayBtn" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition">▶ Play Layers (0)</button>
@@ -640,7 +640,7 @@
           }
           tdReplaceIdx = -1;
           tdLastMyTrackId = newId;
-          elStatus.textContent = `Saved Layer ${tdTracks.length} (${(wavU8.length / 1024).toFixed(0)} KB WAV)`;
+          elStatus.textContent = `Saved Layer ${tdTracks.length}`;
           renderLayers();
           startLayers();
         });
@@ -649,14 +649,14 @@
       function startRecordingFlow() {
         const { ac, bus } = getHostAudio();
         if (tdRecording) { finishRecording(ac, bus); return; }
-        if (!bus) { elStatus.textContent = 'Play a note first to wake the synth audio engine, then tap Record'; return; }
+        if (!bus) { elStatus.textContent = 'Play a note first, then tap Record'; return; }
         const curBpm = getBpm();
         const beatMs = 60000 / curBpm;
         const loopMs = beatMs * 16;
 
         let count = 4;
         elRecBtn.textContent = `Countdown ${count}...`;
-        elStatus.textContent = `Count-in at ${curBpm} BPM — get ready!`;
+        elStatus.textContent = `Get ready!`;
         clearInterval(tdCountdownTimer);
         tdCountdownTimer = setInterval(() => {
           count--;
@@ -706,7 +706,7 @@
             const file = new File([blob], fn, { type: 'application/json' });
             if (navigator.canShare && navigator.canShare({ files: [file] })) {
               await navigator.share({ title: 'Sonic Suite Tape', text: `Add Layer ${tdTracks.length + 1} at ${curBpm} BPM!`, files: [file] });
-              elStatus.textContent = 'Shared tape via Share Sheet!';
+              elStatus.textContent = 'Tape shared!';
               return;
             }
           } catch (err) { if (err && err.name === 'AbortError') return; }
@@ -715,7 +715,7 @@
         a.href = URL.createObjectURL(blob);
         a.download = fn;
         a.click();
-        elStatus.textContent = `Exported ${fn} (${(jsonStr.length / 1024).toFixed(0)} KB)`;
+        elStatus.textContent = `Saved ${fn}`;
       }
 
       elRecBtn.addEventListener('click', startRecordingFlow);
@@ -739,7 +739,7 @@
         r.onload = async ev => {
           try {
             const data = JSON.parse(ev.target.result);
-            if (!Array.isArray(data.tracks) || !data.tracks.length) { elStatus.textContent = 'No audio tracks[] in file'; return; }
+            if (!Array.isArray(data.tracks) || !data.tracks.length) { elStatus.textContent = 'That file has no recordings in it'; return; }
             const { ac } = getHostAudio();
             stopLayers();
             tdTracks.length = 0;

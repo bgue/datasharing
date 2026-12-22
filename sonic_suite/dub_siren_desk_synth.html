@@ -42,15 +42,15 @@
       <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_10px_#34d399]"></span>
       <div>
         <h1 class="text-sm sm:text-base font-bold tracking-wide text-stone-100">Dub Siren</h1>
-        <p class="text-[11px] text-stone-400">Turn Bakelite knobs, flick chrome toggles, hold FIRE, or pluck &amp; kick the steel springs</p>
+        <p class="text-[11px] text-stone-400">Hold FIRE, twist the knobs, kick the springs</p>
       </div>
     </div>
     <div class="flex items-center gap-2">
       <button id="presetBtn" type="button" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-400/30 hover:bg-amber-500/30 transition">
-        Preset: King Tubby
+        Sound: Classic dub
       </button>
       <button id="kickBtn" type="button" class="px-2.5 py-1 rounded-md text-xs font-bold bg-rose-500/20 text-rose-300 border border-rose-400/40 hover:bg-rose-500/30 transition">
-        KICK TANK
+        KICK THE SPRINGS
       </button>
     </div>
   </header>
@@ -88,11 +88,12 @@
     };
 
     const WAVES = ['SQR', 'RAMP', 'TRI', 'STEP'];
+    const WAVE_LABELS = ['TWO-TONE', 'RISING', 'SMOOTH', 'STEPS'];   // what the switch shows
     const PRESETS = [
-      { name: 'King Tubby',    pitch: 0.42, lfoRate: 0.36, lfoDepth: 0.55, tapeTime: 0.44, tapeFdbk: 0.58, waveIdx: 0 },
-      { name: 'Kingston Alarm',pitch: 0.68, lfoRate: 0.62, lfoDepth: 0.78, tapeTime: 0.31, tapeFdbk: 0.66, waveIdx: 1 },
-      { name: 'Laser Dub',     pitch: 0.80, lfoRate: 0.78, lfoDepth: 0.88, tapeTime: 0.24, tapeFdbk: 0.74, waveIdx: 3 },
-      { name: 'Sub Foghorn',   pitch: 0.16, lfoRate: 0.18, lfoDepth: 0.35, tapeTime: 0.58, tapeFdbk: 0.62, waveIdx: 2 }
+      { name: 'Classic dub',    pitch: 0.42, lfoRate: 0.36, lfoDepth: 0.55, tapeTime: 0.44, tapeFdbk: 0.58, waveIdx: 0 },
+      { name: 'Alarm',pitch: 0.68, lfoRate: 0.62, lfoDepth: 0.78, tapeTime: 0.31, tapeFdbk: 0.66, waveIdx: 1 },
+      { name: 'Laser',     pitch: 0.80, lfoRate: 0.78, lfoDepth: 0.88, tapeTime: 0.24, tapeFdbk: 0.74, waveIdx: 3 },
+      { name: 'Foghorn',   pitch: 0.16, lfoRate: 0.18, lfoDepth: 0.35, tapeTime: 0.58, tapeFdbk: 0.62, waveIdx: 2 }
     ];
 
     function initAudio() {
@@ -331,10 +332,10 @@
       const knobR = Math.min(W * 0.048, H * 0.092, 38);
       const knobKeys = [
         { key: 'pitch', label: 'PITCH', val: () => Math.round(110 * Math.pow(8.5, state.pitch)) + 'Hz' },
-        { key: 'lfoRate', label: 'MOD RATE', val: () => (0.45 * Math.pow(36, state.lfoRate)).toFixed(1) + 'Hz' },
-        { key: 'lfoDepth', label: 'DEPTH', val: () => Math.round(state.lfoDepth * 100) + '%' },
+        { key: 'lfoRate', label: 'WOBBLE SPEED', val: () => (0.45 * Math.pow(36, state.lfoRate)).toFixed(1) + 'Hz' },
+        { key: 'lfoDepth', label: 'WOBBLE', val: () => Math.round(state.lfoDepth * 100) + '%' },
         { key: 'tapeTime', label: 'ECHO TIME', val: () => Math.round((0.08 + state.tapeTime * 0.62) * 1000) + 'ms' },
-        { key: 'tapeFdbk', label: 'FEEDBACK', val: () => Math.round(state.tapeFdbk * 100) + '%' }
+        { key: 'tapeFdbk', label: 'ECHOES', val: () => Math.round(state.tapeFdbk * 100) + '%' }
       ];
       const knobs = knobKeys.map((k, i) => ({
         ...k,
@@ -595,7 +596,7 @@
       ctx.fillStyle = j;
       ctx.fill();
       ctx.restore();
-      drawDymoLabel(p.x, p.y + p.r + 18, 'MOD LAMP');
+      drawDymoLabel(p.x, p.y + p.r + 18, 'WOBBLE');
     }
 
     function drawSpringTank(tank) {
@@ -652,7 +653,7 @@
       ctx.font = '700 10px ui-monospace, monospace';
       ctx.fillStyle = 'rgba(255,255,255,0.45)';
       ctx.textAlign = 'center';
-      ctx.fillText('EXPOSED 3-SPRING REVERB TANK — PLUCK OR SWIPE TO CRASH', tank.x + tank.w / 2, tank.y + tank.h - 7);
+      ctx.fillText('THREE REAL SPRINGS: PLUCK OR SWIPE THEM', tank.x + tank.w / 2, tank.y + tank.h - 7);
       ctx.restore();
     }
 
@@ -707,8 +708,8 @@
 
       // Draw toggles, pilot lamp, arcade fire button
       const waveRatio = state.waveIdx % 2 === 0 ? 1 : -1;
-      drawToggleSwitch(L.waveToggle, 'LFO WAVE', WAVES[state.waveIdx], waveRatio);
-      drawToggleSwitch(L.latchToggle, 'HOLD MODE', state.latch ? 'LATCHED' : 'MOMENTARY', state.latch ? 1 : -1);
+      drawToggleSwitch(L.waveToggle, 'SIREN TYPE', WAVE_LABELS[state.waveIdx], waveRatio);
+      drawToggleSwitch(L.latchToggle, 'PLAYS', state.latch ? 'NON-STOP' : 'WHILE PRESSED', state.latch ? 1 : -1);
       drawPilotLamp(L.pilotLamp);
       drawFireButton(L.fireBtn);
 
@@ -830,7 +831,7 @@
       state.tapeTime = pr.tapeTime;
       state.tapeFdbk = pr.tapeFdbk;
       state.waveIdx = pr.waveIdx;
-      document.getElementById('presetBtn').textContent = 'Preset: ' + pr.name;
+      document.getElementById('presetBtn').textContent = 'Sound: ' + pr.name;
       syncAudioParams();
     });
 
@@ -860,7 +861,7 @@
   <section id="trackDeckBar" class="border-t border-slate-800 bg-[#0b101b] px-3 py-2 text-xs">
     <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
       <div class="flex flex-wrap items-center gap-1.5">
-        <span class="font-extrabold text-amber-300 uppercase tracking-wider text-[10px] mr-1">📼 TrackDeck</span>
+        <span class="font-extrabold text-amber-300 uppercase tracking-wider text-[10px] mr-1">📼 Tape deck</span>
         <button id="tdRecBtn" type="button" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold transition">● Record Layer 1</button>
         <button id="tdRedoBtn" type="button" class="hidden px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold transition">↻ Redo My Layer</button>
         <button id="tdPlayBtn" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition">▶ Play Layers (0)</button>
@@ -1047,7 +1048,7 @@
           }
           tdReplaceIdx = -1;
           tdLastMyTrackId = newId;
-          elStatus.textContent = `Saved Layer ${tdTracks.length} (${(wavU8.length / 1024).toFixed(0)} KB WAV)`;
+          elStatus.textContent = `Saved Layer ${tdTracks.length}`;
           renderLayers();
           startLayers();
         });
@@ -1056,14 +1057,14 @@
       function startRecordingFlow() {
         const { ac, bus } = getHostAudio();
         if (tdRecording) { finishRecording(ac, bus); return; }
-        if (!bus) { elStatus.textContent = 'Play a note first to wake the synth audio engine, then tap Record'; return; }
+        if (!bus) { elStatus.textContent = 'Play a note first, then tap Record'; return; }
         const curBpm = getBpm();
         const beatMs = 60000 / curBpm;
         const loopMs = beatMs * 16;
 
         let count = 4;
         elRecBtn.textContent = `Countdown ${count}...`;
-        elStatus.textContent = `Count-in at ${curBpm} BPM — get ready!`;
+        elStatus.textContent = `Get ready!`;
         clearInterval(tdCountdownTimer);
         tdCountdownTimer = setInterval(() => {
           count--;
@@ -1113,7 +1114,7 @@
             const file = new File([blob], fn, { type: 'application/json' });
             if (navigator.canShare && navigator.canShare({ files: [file] })) {
               await navigator.share({ title: 'Sonic Suite Tape', text: `Add Layer ${tdTracks.length + 1} at ${curBpm} BPM!`, files: [file] });
-              elStatus.textContent = 'Shared tape via Share Sheet!';
+              elStatus.textContent = 'Tape shared!';
               return;
             }
           } catch (err) { if (err && err.name === 'AbortError') return; }
@@ -1122,7 +1123,7 @@
         a.href = URL.createObjectURL(blob);
         a.download = fn;
         a.click();
-        elStatus.textContent = `Exported ${fn} (${(jsonStr.length / 1024).toFixed(0)} KB)`;
+        elStatus.textContent = `Saved ${fn}`;
       }
 
       elRecBtn.addEventListener('click', startRecordingFlow);
@@ -1146,7 +1147,7 @@
         r.onload = async ev => {
           try {
             const data = JSON.parse(ev.target.result);
-            if (!Array.isArray(data.tracks) || !data.tracks.length) { elStatus.textContent = 'No audio tracks[] in file'; return; }
+            if (!Array.isArray(data.tracks) || !data.tracks.length) { elStatus.textContent = 'That file has no recordings in it'; return; }
             const { ac } = getHostAudio();
             stopLayers();
             tdTracks.length = 0;

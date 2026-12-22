@@ -42,45 +42,56 @@
       <div>
         <div class="flex items-center gap-2">
           <h1 class="text-sm sm:text-base font-bold tracking-tight text-white">Sound Clay</h1>
-          <span class="text-[10px] mono uppercase px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">Magnetic Ferro-Drone</span>
+          <span class="text-[10px] mono uppercase px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">Sing with your hands</span>
         </div>
-        <p class="text-[11px] text-slate-400">Consonant Fifths &amp; 8 Modes · Repel/Latch/Snap Physics · Bilateral Tickle Harmonics</p>
+        <p class="text-[11px] text-slate-400">Pull, poke and stretch the clay. The shape is the sound.</p>
       </div>
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
       <button id="audioToggleBtn" class="px-3.5 py-1.5 rounded-lg font-semibold text-xs bg-amber-500 hover:bg-amber-400 text-slate-950 transition shadow-lg shadow-amber-500/20">
-        ▶ Wake Drone Engine
+        ▶ Wake it up
       </button>
 
       <button id="camToggleBtn" class="px-3 py-1.5 rounded-lg font-medium text-xs bg-slate-800 hover:bg-slate-700 border border-slate-700 text-cyan-300 transition">
-        📷 Enable AR Hand Cam
+        📷 Use my hands
       </button>
 
       <button id="feelBtn" type="button" title="Switch between a bright melodic sound and the deep drone" class="px-3 py-1.5 rounded-lg font-semibold text-xs bg-sky-500 hover:bg-sky-400 text-slate-950 transition">☀️ Melodic</button>
 
       <select id="rootSelect" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-medium text-amber-200 focus:outline-none">
-        <option value="61.74">Root: B1 (Baritone 61.7 Hz)</option>
-        <option value="65.41">Root: C2 (Warm 65.4 Hz)</option>
-        <option value="73.42" selected>Root: D2 (Cathedral 73.4 Hz)</option>
-        <option value="82.41">Root: E2 (Resonant 82.4 Hz)</option>
-        <option value="98.00">Root: G2 (Open 98.0 Hz)</option>
-        <option value="110.00">Root: A2 (Pastoral 110 Hz)</option>
+        <option value="61.74">Key: B</option>
+        <option value="65.41">Key: C</option>
+        <option value="73.42" selected>Key: D</option>
+        <option value="82.41">Key: E</option>
+        <option value="98.00">Key: G</option>
+        <option value="110.00">Key: A</option>
       </select>
 
       <select id="modeSelect" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-medium text-cyan-300 focus:outline-none">
-        <option value="fifths" selected>Mode: Ionian Stacked Fifths (1-5-9-3-7)</option>
-        <option value="lydian">Mode: Lydian Cathedral (1-5-9-#11-6)</option>
-        <option value="mixolydian">Mode: Mixolydian Open Drone (1-5-b7-9-3)</option>
-        <option value="dorian">Mode: Dorian Pastoral (1-5-b3-7-9)</option>
-        <option value="pentatonic">Mode: Major Pentatonic Glass (1-2-3-5-6)</option>
-        <option value="aeolian">Mode: Aeolian Cinema (1-5-b3-b6-b7)</option>
-        <option value="phrygian">Mode: Phrygian Dominant (1-b2-3-5-b7)</option>
-        <option value="just">Mode: Just-Intonation Harmonic Series</option>
+        <optgroup label="Simple">
+          <option value="openfifths">Fifths (open &amp; strong)</option>
+        </optgroup>
+        <optgroup label="Moods">
+          <option value="fifths" selected>Happy (major)</option>
+          <option value="aeolian">Sad (minor)</option>
+          <option value="pentatonic">Can't miss (pentatonic)</option>
+          <option value="minpenta">Cool (minor pentatonic)</option>
+          <option value="lydian">Dreamy (Lydian)</option>
+          <option value="mixolydian">Sunny (Mixolydian)</option>
+          <option value="dorian">Smooth (Dorian)</option>
+        </optgroup>
+        <optgroup label="Far-out">
+          <option value="phrygian">Desert (Phrygian dominant)</option>
+          <option value="harmminor">Spooky (harmonic minor)</option>
+          <option value="hirajoshi">Misty (Hirajoshi)</option>
+          <option value="wholetone">Floating (whole tone)</option>
+          <option value="just">Pure (natural overtones)</option>
+        </optgroup>
       </select>
 
       <button id="resetClayBtn" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">
-        Reset Sphere
+        Smooth it out
       </button>
     </div>
   </header>
@@ -140,16 +151,16 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2">
             <button id="seqPlayBtn" class="px-3 py-1 rounded-lg text-xs font-semibold bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 hover:bg-cyan-500/30 transition">
-              ▶ Morph Sequencer
+              ▶ Play my shapes
             </button>
-            <span class="text-xs text-slate-400">Click slot to recall · <strong class="text-amber-300">Shift+Click</strong> or press Snapshot to save current sculpture</span>
+            <span class="text-xs text-slate-400">Tap a slot to bring back a shape · press <strong class="text-amber-300">Save</strong> to keep this one</span>
           </div>
           <div class="flex items-center gap-2">
             <button id="snapshotStepBtn" class="px-2.5 py-1 rounded bg-amber-500/20 border border-amber-500/40 text-amber-300 text-xs font-medium hover:bg-amber-500/30">
-              📸 Save to Active Slot
+              📸 Save this shape
             </button>
             <label class="flex items-center gap-1.5 text-xs text-slate-400">
-              <span>Morph Speed</span>
+              <span>Shape-change speed</span>
               <input id="morphSpeedSlider" type="range" min="30" max="160" value="72" class="w-20" />
             </label>
           </div>
@@ -166,34 +177,34 @@
       <!-- Card 1: Magnetic Repel / Sticky Latch Physics -->
       <div class="rounded-xl border border-slate-800 bg-[#0d1320] p-3.5 flex flex-col gap-2.5">
         <div class="flex items-center justify-between border-b border-slate-800 pb-2">
-          <h2 class="text-xs font-bold uppercase tracking-wider text-amber-400">1 · Magnetic Repel &amp; Sticky Latch</h2>
+          <h2 class="text-xs font-bold uppercase tracking-wider text-amber-400">1 · How the clay feels</h2>
           <div class="flex gap-1">
-            <button id="modeMagBtn" class="px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-500 text-slate-950">Magnetic + Latch</button>
-            <button id="modePushBtn" class="px-2 py-0.5 rounded text-[11px] font-medium bg-slate-800 text-slate-300">Pure Repel</button>
+            <button id="modeMagBtn" class="px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-500 text-slate-950">Sticky</button>
+            <button id="modePushBtn" class="px-2 py-0.5 rounded text-[11px] font-medium bg-slate-800 text-slate-300">Push only</button>
           </div>
         </div>
 
         <p class="text-[11px] text-slate-400 leading-relaxed">
-          Hovering near the sculpture pushes clay away magnetically. Touching the surface (or holding click) <strong>latches</strong> vertices to your hand so you can pull long harmonic spikes—yank away fast to snap free!
+          Come close and the clay shies away. Touch it and it <strong>sticks</strong> to your hand, so you can pull out long spikes. Yank away fast to snap free!
         </p>
 
         <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-slate-300"><span>Magnetic Repulsion Force</span><span id="repelVal" class="mono text-amber-400">70%</span></span>
+          <span class="flex justify-between text-slate-300"><span>How much it shies away</span><span id="repelVal" class="mono text-amber-400">70%</span></span>
           <input id="repelSlider" type="range" min="0.1" max="1.5" step="0.05" value="0.70" />
         </label>
 
         <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-slate-300"><span>Sticky Adhesion Strength</span><span id="stickVal" class="mono text-cyan-400">85%</span></span>
+          <span class="flex justify-between text-slate-300"><span>Stickiness</span><span id="stickVal" class="mono text-cyan-400">85%</span></span>
           <input id="stickSlider" type="range" min="0.2" max="1.5" step="0.05" value="0.85" />
         </label>
 
         <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-slate-300"><span>Breakaway Escape Velocity</span><span id="breakVal" class="mono text-rose-400">1.35</span></span>
+          <span class="flex justify-between text-slate-300"><span>How hard to yank free</span><span id="breakVal" class="mono text-rose-400">1.35</span></span>
           <input id="breakSlider" type="range" min="0.5" max="2.6" step="0.05" value="1.35" />
         </label>
 
         <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-slate-300"><span>Clay Memory / Elasticity</span><span id="memoryVal" class="mono text-emerald-400">82%</span></span>
+          <span class="flex justify-between text-slate-300"><span>Squishy to springy</span><span id="memoryVal" class="mono text-emerald-400">82%</span></span>
           <input id="memorySlider" type="range" min="0" max="1" step="0.02" value="0.82" />
         </label>
       </div>
@@ -201,31 +212,31 @@
       <!-- Card 2: Bilateral Tickle & Harmonic Excitation -->
       <div class="rounded-xl border border-slate-800 bg-[#0d1320] p-3.5 flex flex-col gap-2.5">
         <div class="flex items-center justify-between border-b border-slate-800 pb-2">
-          <h2 class="text-xs font-bold uppercase tracking-wider text-cyan-400">2 · Bilateral Tickle Excitation</h2>
-          <span class="text-[11px] mono text-slate-400">Octaves &amp; Attacks</span>
+          <h2 class="text-xs font-bold uppercase tracking-wider text-cyan-400">2 · Tickling</h2>
+          <span class="text-[11px] mono text-slate-400">Tap the sides</span>
         </div>
 
         <div class="grid grid-cols-2 gap-2">
           <button id="testLeftTickleBtn" class="px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-xs font-medium transition">
-            ⚡ Audition Left Tickle
+            ⚡ Tickle the left (warm)
           </button>
           <button id="testRightTickleBtn" class="px-2.5 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 text-cyan-300 text-xs font-medium transition">
-            ✨ Audition Right Tickle
+            ✨ Tickle the right (sparkly)
           </button>
         </div>
 
         <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-slate-300"><span>Tickle Sensitivity</span><span id="tickleSensVal" class="mono text-cyan-400">75%</span></span>
+          <span class="flex justify-between text-slate-300"><span>How ticklish</span><span id="tickleSensVal" class="mono text-cyan-400">75%</span></span>
           <input id="tickleSensSlider" type="range" min="0.1" max="1.5" step="0.05" value="0.75" />
         </label>
 
         <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-slate-300"><span>Octave Harmonic Shimmer (+1/+2 Oct)</span><span id="octBellVal" class="mono text-amber-400">70%</span></span>
+          <span class="flex justify-between text-slate-300"><span>High sparkles</span><span id="octBellVal" class="mono text-amber-400">70%</span></span>
           <input id="octBellSlider" type="range" min="0" max="1" step="0.02" value="0.70" />
         </label>
 
         <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-slate-300"><span>Pluck Attack Snap</span><span id="attackSnapVal" class="mono text-emerald-400">65%</span></span>
+          <span class="flex justify-between text-slate-300"><span>Snappiness</span><span id="attackSnapVal" class="mono text-emerald-400">65%</span></span>
           <input id="attackSnapSlider" type="range" min="0.1" max="1" step="0.02" value="0.65" />
         </label>
       </div>
@@ -233,36 +244,36 @@
       <!-- Card 3: Consonant Fifths Drone & Patch I/O -->
       <div class="rounded-xl border border-slate-800 bg-[#0d1320] p-3.5 flex flex-col gap-2.5">
         <div class="flex items-center justify-between border-b border-slate-800 pb-2">
-          <h2 class="text-xs font-bold uppercase tracking-wider text-emerald-400">3 · Consonant Fifths Drone &amp; Space</h2>
+          <h2 class="text-xs font-bold uppercase tracking-wider text-emerald-400">3 · Sound and space</h2>
           <span id="midiStatus" class="text-[10px] mono text-slate-400">MIDI: Ready</span>
         </div>
 
         <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-slate-300"><span>Stacked Fifths Balance (1-5-9)</span><span id="fifthsVal" class="mono text-amber-400">80%</span></span>
+          <span class="flex justify-between text-slate-300"><span>Thin to full</span><span id="fifthsVal" class="mono text-amber-400">80%</span></span>
           <input id="fifthsSlider" type="range" min="0" max="1" step="0.02" value="0.80" />
         </label>
 
         <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-slate-300"><span>Sculpture → Sound Depth</span><span id="sculptDepthVal" class="mono text-cyan-400">90%</span></span>
+          <span class="flex justify-between text-slate-300"><span>How much the shape changes the sound</span><span id="sculptDepthVal" class="mono text-cyan-400">90%</span></span>
           <input id="sculptDepthSlider" type="range" min="0.2" max="1.5" step="0.05" value="0.90" />
         </label>
 
         <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-slate-300"><span>Cathedral Reverb &amp; Delay</span><span id="spaceVal" class="mono text-emerald-400">55%</span></span>
+          <span class="flex justify-between text-slate-300"><span>Echo (closet to cathedral)</span><span id="spaceVal" class="mono text-emerald-400">55%</span></span>
           <input id="spaceSlider" type="range" min="0" max="0.9" step="0.02" value="0.55" />
         </label>
 
         <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-slate-300"><span>Master Volume</span><span id="masterVal" class="mono text-white">80%</span></span>
+          <span class="flex justify-between text-slate-300"><span>Volume</span><span id="masterVal" class="mono text-white">80%</span></span>
           <input id="masterSlider" type="range" min="0" max="1" step="0.01" value="0.80" />
         </label>
 
         <div class="grid grid-cols-2 gap-2 pt-1">
           <button id="exportJsonBtn" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200">
-            ⬇ Export .clay.json
+            ⬇ Save clay
           </button>
           <label class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 text-center cursor-pointer">
-            ⬆ Import .clay.json
+            ⬆ Load clay
             <input id="importJsonInput" type="file" accept=".json" class="hidden" />
           </label>
         </div>
@@ -287,22 +298,26 @@
         name: 'Lydian Cathedral',
         // Root, 5th, Octave, 9th, #11 (45/32 * 2), Major 3rd
         droneRatios: [1, 1.5, 2.0, 2.25, 2.8125, 1.25],
-        scaleRatios: [1, 9/8, 5/4, 45/32, 3/2, 27/16, 15/8, 2, 9/4, 5/2, 45/16, 3]
+        scaleRatios: [1, 9/8, 5/4, 45/32, 3/2, 27/16, 15/8, 2, 9/4, 5/2, 45/16, 3],
+        prog: [[0, 0, 4, 7], [2, 2, 6, 9], [0, -1, 4, 7], [-5, -1, 2, 7]], mel: [0, 2, 4, 6, 7]
       },
       mixolydian: {
         name: 'Mixolydian Open Drone',
         droneRatios: [1, 1.5, 2.0, 1.7778, 2.25, 1.25],
-        scaleRatios: [1, 9/8, 5/4, 4/3, 3/2, 5/3, 16/9, 2, 9/4, 5/2, 3, 32/9]
+        scaleRatios: [1, 9/8, 5/4, 4/3, 3/2, 5/3, 16/9, 2, 9/4, 5/2, 3, 32/9],
+        prog: [[0, 0, 4, 7], [-2, -2, 2, 5], [-7, 0, 5, 9], [0, 0, 4, 7]], mel: [0, 2, 4, 7, 10]
       },
       dorian: {
         name: 'Dorian Pastoral',
         droneRatios: [1, 1.5, 2.0, 1.2, 2.25, 1.7778],
-        scaleRatios: [1, 9/8, 6/5, 4/3, 3/2, 5/3, 16/9, 2, 9/4, 12/5, 3, 32/9]
+        scaleRatios: [1, 9/8, 6/5, 4/3, 3/2, 5/3, 16/9, 2, 9/4, 12/5, 3, 32/9],
+        prog: [[0, 0, 3, 7], [-7, 0, 5, 9], [0, 0, 3, 7], [-2, -2, 2, 5]], mel: [0, 3, 5, 7, 9]
       },
       pentatonic: {
         name: 'Major Pentatonic Glass',
         droneRatios: [1, 1.5, 2.0, 1.25, 1.6667, 3.0],
-        scaleRatios: [1, 9/8, 5/4, 3/2, 5/3, 2, 9/4, 5/2, 3, 10/3, 4, 5]
+        scaleRatios: [1, 9/8, 5/4, 3/2, 5/3, 2, 9/4, 5/2, 3, 10/3, 4, 5],
+        prog: [[0, 0, 4, 7], [-3, 0, 4, 9], [0, 0, 4, 7], [-5, -5, 2, 7]], mel: [0, 2, 4, 7, 9]
       },
       aeolian: {
         name: 'Aeolian Cinema',
@@ -312,12 +327,44 @@
       phrygian: {
         name: 'Phrygian Dominant',
         droneRatios: [1, 1.5, 2.0, 1.25, 1.0667, 1.7778],
-        scaleRatios: [1, 16/15, 5/4, 4/3, 3/2, 8/5, 16/9, 2, 32/15, 5/2, 3, 4]
+        scaleRatios: [1, 16/15, 5/4, 4/3, 3/2, 8/5, 16/9, 2, 32/15, 5/2, 3, 4],
+        prog: [[0, 0, 4, 7], [1, 1, 5, 8], [0, 0, 4, 7], [-2, -2, 1, 5]], mel: [0, 1, 4, 5, 7]
       },
       just: {
         name: 'Just-Intonation Overtones',
         droneRatios: [1, 1.5, 2.0, 2.5, 3.0, 3.5],
-        scaleRatios: [1, 9/8, 5/4, 11/8, 3/2, 7/4, 15/8, 2, 9/4, 5/2, 3, 4]
+        scaleRatios: [1, 9/8, 5/4, 11/8, 3/2, 7/4, 15/8, 2, 9/4, 5/2, 3, 4],
+        prog: [[0, 0, 4, 7], [0, 0, 4, 10], [0, 2, 7, 10], [0, 0, 4, 7]], mel: [0, 2, 4, 7, 10]
+      },
+      openfifths: {
+        name: 'Fifths (open & strong)',
+        droneRatios: [1, 1.4983, 2, 2.9966, 4, 5.9932],
+        scaleRatios: [1, 1.3348, 1.4983, 2, 2.6697, 2.9966, 4, 5.3394, 5.9932, 8, 10.6787, 11.9865],
+        prog: [[0, 0, 7, 12], [-5, -5, 2, 7], [-3, -3, 4, 9], [-7, -7, 0, 5]], mel: [0, 2, 5, 7, 9]
+      },
+      minpenta: {
+        name: 'Cool (minor pentatonic)',
+        droneRatios: [1, 1.4983, 1.7818, 2, 2.3784, 2.9966],
+        scaleRatios: [1, 1.1892, 1.3348, 1.4983, 1.7818, 2, 2.3784, 2.6697, 2.9966, 3.5636, 4, 4.7568],
+        prog: [[0, 0, 3, 7], [-2, -2, 3, 5], [0, 0, 3, 7], [-7, 0, 5, 10]], mel: [0, 3, 5, 7, 10]
+      },
+      harmminor: {
+        name: 'Spooky (harmonic minor)',
+        droneRatios: [1, 1.4983, 2, 2.3784, 3.1748, 3.7755],
+        scaleRatios: [1, 1.1225, 1.1892, 1.3348, 1.4983, 1.5874, 1.8877, 2, 2.2449, 2.3784, 2.6697, 2.9966],
+        prog: [[0, 0, 3, 7], [-7, 0, 5, 8], [-5, -1, 2, 7], [0, 0, 3, 7]], mel: [0, 3, 7, 8, 11]
+      },
+      hirajoshi: {
+        name: 'Misty (Hirajoshi)',
+        droneRatios: [1, 1.4983, 2, 2.2449, 2.3784, 3.1748],
+        scaleRatios: [1, 1.1225, 1.1892, 1.4983, 1.5874, 2, 2.2449, 2.3784, 2.9966, 3.1748, 4, 4.4898],
+        prog: [[0, 0, 3, 7], [-4, 0, 3, 8], [0, 0, 2, 7], [-5, -5, 2, 7]], mel: [0, 2, 3, 7, 8]
+      },
+      wholetone: {
+        name: 'Floating (whole tone)',
+        droneRatios: [1, 1.2599, 1.5874, 2, 2.2449, 2.8284],
+        scaleRatios: [1, 1.1225, 1.2599, 1.4142, 1.5874, 1.7818, 2, 2.2449, 2.5198, 2.8284, 3.1748, 3.5636],
+        prog: [[0, 0, 4, 8], [2, 2, 6, 10], [0, 0, 4, 8], [-2, -2, 2, 6]], mel: [0, 2, 4, 6, 8]
       }
     };
 
@@ -334,7 +381,7 @@
     let chordIdx = 0, chordClock = 0, melodyStep = 7, melodyClock = 0;
     const CHORD_SECONDS = 3.2, MELODY_BEAT = 0.4;
     function keyHz() { return rootFreq * 2; }   // melodic feel sits an octave above the drone
-    function currentChord() { return (isMinorMode() ? PROG_MINOR : PROG_MAJOR)[chordIdx % 4]; }
+    function currentChord() { return (MODES[currentMode].prog || (isMinorMode() ? PROG_MINOR : PROG_MAJOR))[chordIdx % 4]; }
 
     // =========================================================================
     // 2. SYNTH & PHYSICS PARAMETERS
@@ -514,10 +561,10 @@
     function updateAudioBtnUI() {
       const btn = document.getElementById('audioToggleBtn');
       if (isAudioActive) {
-        btn.textContent = '🔊 Drone Active (Mute)';
+        btn.textContent = '🔊 Playing (tap to mute)';
         btn.className = 'px-3.5 py-1.5 rounded-lg font-semibold text-xs bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition shadow-lg shadow-emerald-500/20';
       } else {
-        btn.textContent = '▶ Wake Drone Engine';
+        btn.textContent = '▶ Wake it up';
         btn.className = 'px-3.5 py-1.5 rounded-lg font-semibold text-xs bg-amber-500 hover:bg-amber-400 text-slate-950 transition shadow-lg shadow-amber-500/20';
       }
     }
@@ -730,7 +777,7 @@
       // pulling the clay out makes the melody busier; a tall shape sits higher
       const busy = 0.3 + Math.min(0.6, geoMetrics.extrusion * 1.5 + geoMetrics.roughness * 0.3);
       if (!changed && Math.random() > busy) return;
-      const penta = isMinorMode() ? PENTA_MINOR : PENTA_MAJOR;
+      const penta = MODES[currentMode].mel || (isMinorMode() ? PENTA_MINOR : PENTA_MAJOR);
       const ch = currentChord();
       const centre = 7 + Math.round((geoMetrics.verticality - 1) * 6);
       if (changed) {
@@ -1318,7 +1365,7 @@
             ? 'bg-amber-500/25 border-amber-400 text-amber-200 shadow-md shadow-amber-500/10'
             : 'bg-slate-900/90 border-slate-800 text-slate-400 hover:bg-slate-800 hover:text-slate-200'
         }`;
-        btn.innerHTML = `<span>#${idx + 1}</span><span class="text-[10px] font-normal opacity-80">Morph</span>`;
+        btn.innerHTML = `<span>#${idx + 1}</span><span class="text-[10px] font-normal opacity-80">Shape</span>`;
         btn.addEventListener('click', (e) => {
           activeSlot = idx;
           if (e.shiftKey) {
@@ -1340,7 +1387,7 @@
     document.getElementById('seqPlayBtn').addEventListener('click', (e) => {
       initAudio();
       seqPlaying = !seqPlaying;
-      e.target.textContent = seqPlaying ? '❚❚ Pause Morph' : '▶ Morph Sequencer';
+      e.target.textContent = seqPlaying ? '❚❚ Pause shapes' : '▶ Play my shapes';
     });
 
     document.getElementById('morphSpeedSlider').addEventListener('input', (e) => {
@@ -1363,7 +1410,7 @@
           videoEl.srcObject.getTracks().forEach(t => t.stop());
           videoEl.srcObject = null;
         }
-        btn.textContent = '📷 Enable AR Hand Cam';
+        btn.textContent = '📷 Use my hands';
         return;
       }
       try {
@@ -1371,7 +1418,7 @@
         videoEl.srcObject = stream;
         videoEl.classList.remove('hidden');
         camActive = true;
-        btn.textContent = '📷 AR Cam Active';
+        btn.textContent = '📷 Camera on';
 
         if (!handsDetector && window.Hands) {
           handsDetector = new window.Hands({
@@ -1405,7 +1452,7 @@
         }
         pumpVideo();
       } catch (_) {
-        btn.textContent = '📷 Cam Unavailable (Mouse Ready)';
+        btn.textContent = '📷 No camera (touch works)';
       }
     }
 
@@ -1720,17 +1767,17 @@
       <div class="flex flex-wrap items-center gap-2">
         <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-slate-900 border border-slate-700 mono text-[11px] text-amber-300">
           <span id="interopBusDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
-          <span id="interopLineageBadge">Sound Clay · Lineage: Root</span>
+          <span id="interopLineageBadge">Sound Clay</span>
         </span>
         <div class="flex items-center gap-1 bg-slate-900 border border-slate-800 rounded px-2 py-1">
           <span class="text-[10px] uppercase text-slate-400 mono">Room</span>
           <input id="interopRoomInput" type="text" value="studio-alpha" class="bg-transparent text-cyan-300 mono text-xs w-24 focus:outline-none" />
         </div>
         <button id="interopSyncToggleBtn" class="px-2.5 py-1 rounded bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-300 font-semibold transition">
-          🌐 Room Sync: ON
+          🌐 Match my other tabs: ON
         </button>
         <button id="interopGhostBtn" class="px-2.5 py-1 rounded bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/40 text-purple-300 font-medium transition">
-          👻 Ghost Overdub: OFF
+          👻 Ghost hands: OFF
         </button>
       </div>
 
@@ -1739,10 +1786,10 @@
           🔗 Send link
         </button>
         <button id="interopDownloadBtn" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium transition">
-          ⬇ Export .synth.json v2
+          ⬇ Save sound
         </button>
         <label class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium cursor-pointer transition">
-          ⬆ Import / Drop Patch
+          ⬆ Load sound
           <input id="interopUploadInput" type="file" accept=".json" class="hidden" />
         </label>
         <span id="interopToast" class="hidden px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 mono text-[11px]">
@@ -1914,7 +1961,7 @@
           };
           const badge = document.getElementById('interopLineageBadge');
           if (badge) {
-            badge.textContent = SYNTH_LABEL + ' · Lineage: ' + h.join(' → ');
+            badge.textContent = SYNTH_LABEL + (h.length > 1 ? ' · remixed' : '');
           }
         }
         if (Array.isArray(data.morphTimeline) && data.morphTimeline.length > 0) {
@@ -1950,7 +1997,7 @@
           applyUniversalMacrosToSliders(data.universalMacros);
         }
         if (!fromRealtimeBus) {
-          showToast('Loaded Patch (' + (data.lineage?.originSynth || 'synth') + ')');
+          showToast('Sound loaded');
         }
       }
 
@@ -1999,7 +2046,7 @@
       if (syncBtn) {
         syncBtn.addEventListener('click', () => {
           roomSyncEnabled = !roomSyncEnabled;
-          syncBtn.textContent = roomSyncEnabled ? '🌐 Room Sync: ON' : '🌐 Room Sync: OFF';
+          syncBtn.textContent = roomSyncEnabled ? '🌐 Match my other tabs: ON' : '🌐 Match my other tabs: OFF';
           syncBtn.className = roomSyncEnabled
             ? 'px-2.5 py-1 rounded bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-300 font-semibold transition'
             : 'px-2.5 py-1 rounded bg-slate-800 text-slate-400 border border-slate-700 font-medium transition';
@@ -2010,7 +2057,7 @@
       if (ghostBtn) {
         ghostBtn.addEventListener('click', () => {
           ghostActive = !ghostActive;
-          ghostBtn.textContent = ghostActive ? '👻 Ghost Overdub: ON' : '👻 Ghost Overdub: OFF';
+          ghostBtn.textContent = ghostActive ? '👻 Ghost hands: ON' : '👻 Ghost hands: OFF';
           ghostBtn.className = ghostActive
             ? 'px-2.5 py-1 rounded bg-purple-500/30 border border-purple-400 text-purple-200 font-semibold transition shadow-md shadow-purple-500/20'
             : 'px-2.5 py-1 rounded bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/40 text-purple-300 font-medium transition';
@@ -2034,7 +2081,7 @@
           a.href = URL.createObjectURL(blob);
           a.download = SYNTH_ID + '_' + env.lineage.patchId + '.synth.json';
           a.click();
-          showToast('Exported .synth.json');
+          showToast('Sound saved');
         });
       }
 
@@ -2112,7 +2159,7 @@
   <section id="trackDeckBar" class="border-t border-slate-800 bg-[#0b101b] px-3 py-2 text-xs">
     <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
       <div class="flex flex-wrap items-center gap-1.5">
-        <span class="font-extrabold text-amber-300 uppercase tracking-wider text-[10px] mr-1">📼 TrackDeck</span>
+        <span class="font-extrabold text-amber-300 uppercase tracking-wider text-[10px] mr-1">📼 Tape deck</span>
         <button id="tdRecBtn" type="button" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold transition">● Record Layer 1</button>
         <button id="tdRedoBtn" type="button" class="hidden px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold transition">↻ Redo My Layer</button>
         <button id="tdPlayBtn" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition">▶ Play Layers (0)</button>
@@ -2299,7 +2346,7 @@
           }
           tdReplaceIdx = -1;
           tdLastMyTrackId = newId;
-          elStatus.textContent = `Saved Layer ${tdTracks.length} (${(wavU8.length / 1024).toFixed(0)} KB WAV)`;
+          elStatus.textContent = `Saved Layer ${tdTracks.length}`;
           renderLayers();
           startLayers();
         });
@@ -2308,14 +2355,14 @@
       function startRecordingFlow() {
         const { ac, bus } = getHostAudio();
         if (tdRecording) { finishRecording(ac, bus); return; }
-        if (!bus) { elStatus.textContent = 'Play a note first to wake the synth audio engine, then tap Record'; return; }
+        if (!bus) { elStatus.textContent = 'Play a note first, then tap Record'; return; }
         const curBpm = getBpm();
         const beatMs = 60000 / curBpm;
         const loopMs = beatMs * 16;
 
         let count = 4;
         elRecBtn.textContent = `Countdown ${count}...`;
-        elStatus.textContent = `Count-in at ${curBpm} BPM — get ready!`;
+        elStatus.textContent = `Get ready!`;
         clearInterval(tdCountdownTimer);
         tdCountdownTimer = setInterval(() => {
           count--;
@@ -2365,7 +2412,7 @@
             const file = new File([blob], fn, { type: 'application/json' });
             if (navigator.canShare && navigator.canShare({ files: [file] })) {
               await navigator.share({ title: 'Sonic Suite Tape', text: `Add Layer ${tdTracks.length + 1} at ${curBpm} BPM!`, files: [file] });
-              elStatus.textContent = 'Shared tape via Share Sheet!';
+              elStatus.textContent = 'Tape shared!';
               return;
             }
           } catch (err) { if (err && err.name === 'AbortError') return; }
@@ -2374,7 +2421,7 @@
         a.href = URL.createObjectURL(blob);
         a.download = fn;
         a.click();
-        elStatus.textContent = `Exported ${fn} (${(jsonStr.length / 1024).toFixed(0)} KB)`;
+        elStatus.textContent = `Saved ${fn}`;
       }
 
       elRecBtn.addEventListener('click', startRecordingFlow);
@@ -2398,7 +2445,7 @@
         r.onload = async ev => {
           try {
             const data = JSON.parse(ev.target.result);
-            if (!Array.isArray(data.tracks) || !data.tracks.length) { elStatus.textContent = 'No audio tracks[] in file'; return; }
+            if (!Array.isArray(data.tracks) || !data.tracks.length) { elStatus.textContent = 'That file has no recordings in it'; return; }
             const { ac } = getHostAudio();
             stopLayers();
             tdTracks.length = 0;

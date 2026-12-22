@@ -37,23 +37,23 @@
       </div>
       <div>
         <h1 class="text-base sm:text-lg font-bold tracking-tight text-amber-100">Thunder Guitar</h1>
-        <p class="text-xs text-amber-200/60">Baritone Karplus-Strong Waveguide · Tape Capstan · Kickable Spring Tank</p>
+        <p class="text-xs text-amber-200/60">A big, low electric guitar you can bend, echo and kick</p>
       </div>
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
       <select id="tuningSelect" class="bg-[#261e18] border border-amber-900/50 rounded-lg px-2.5 py-1.5 text-xs font-medium text-amber-100 focus:outline-none">
-        <option value="baritone">Baritone (B1 · E2 · A2 · D3)</option>
-        <option value="dropA">Drop A Baritone (A1 · E2 · A2 · D3)</option>
-        <option value="openD">Open D (D2 · A2 · D3 · F#3)</option>
+        <option value="baritone">Strings: Low (B E A D)</option>
+        <option value="dropA">Strings: Lowest (A E A D)</option>
+        <option value="openD">Strings: One happy chord (D A D F♯)</option>
       </select>
 
       <button id="fretModeBtn" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-600/20 border border-amber-500/50 text-amber-300 hover:bg-amber-600/30 transition">
-        Mode: Fretted
+        Notes: Snap in tune
       </button>
 
       <button id="kickTankBtn" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-900/40 active:scale-95 transition">
-        ⚡ KICK SPRING TANK
+        ⚡ KICK THE AMP
       </button>
     </div>
   </header>
@@ -63,8 +63,8 @@
     <!-- Interactive 4-String Baritone Fretboard -->
     <section class="rounded-2xl border border-amber-900/50 bg-[#1a1410] p-3 shadow-2xl flex flex-col gap-2">
       <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-amber-200/70 px-1">
-        <span>Click or drag across strings to pluck &amp; slide · Keys <span class="mono text-amber-300">Z–M</span> / <span class="mono text-amber-300">A–J</span> also play</span>
-        <span id="noteReadout" class="mono text-amber-400 font-semibold">Ready — Touch strings to wake audio</span>
+        <span>Drag across the strings to pluck and slide · Keys <span class="mono text-amber-300">Z–M</span> / <span class="mono text-amber-300">A–J</span> also play</span>
+        <span id="noteReadout" class="mono text-amber-400 font-semibold">Ready. Touch the strings.</span>
       </div>
       <div class="relative h-56 sm:h-64 rounded-xl overflow-hidden border border-amber-950 bg-[#120d0a]">
         <canvas id="fretboardCanvas" class="w-full h-full block cursor-crosshair"></canvas>
@@ -76,23 +76,23 @@
       <!-- Module 1: String & Lipstick Pickup -->
       <div class="rounded-xl border border-amber-900/40 bg-[#1c1612] p-4 flex flex-col gap-3">
         <div class="flex items-center justify-between border-b border-amber-900/30 pb-2">
-          <h2 class="text-sm font-bold text-amber-200 uppercase tracking-wider">1 · Waveguide &amp; Pickup</h2>
-          <span class="text-[11px] mono text-slate-400">Karplus-Strong</span>
+          <h2 class="text-sm font-bold text-amber-200 uppercase tracking-wider">1 · The guitar</h2>
+          <span class="text-[11px] mono text-slate-400">Strings</span>
         </div>
         <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-amber-100/80"><span>Palm Mute / Damping</span><span id="dampVal" class="mono text-amber-400">3400 Hz</span></span>
+          <span class="flex justify-between text-amber-100/80"><span>Muffled to ringing</span><span id="dampVal" class="mono text-amber-400">3400 Hz</span></span>
           <input id="dampSlider" type="range" min="400" max="7000" step="50" value="3400" />
         </label>
         <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-amber-100/80"><span>Sustain / Feedback</span><span id="sustainVal" class="mono text-amber-400">98.4%</span></span>
+          <span class="flex justify-between text-amber-100/80"><span>How long it rings</span><span id="sustainVal" class="mono text-amber-400">98.4%</span></span>
           <input id="sustainSlider" type="range" min="0.90" max="0.996" step="0.001" value="0.984" />
         </label>
         <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-amber-100/80"><span>Lipstick Glassy Twang</span><span id="twangVal" class="mono text-amber-400">65%</span></span>
+          <span class="flex justify-between text-amber-100/80"><span>Twang</span><span id="twangVal" class="mono text-amber-400">65%</span></span>
           <input id="twangSlider" type="range" min="0" max="1" step="0.01" value="0.65" />
         </label>
         <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-amber-100/80"><span>Tube Overdrive</span><span id="driveVal" class="mono text-rose-400">28%</span></span>
+          <span class="flex justify-between text-amber-100/80"><span>Crunch</span><span id="driveVal" class="mono text-rose-400">28%</span></span>
           <input id="driveSlider" type="range" min="0" max="1" step="0.01" value="0.28" />
         </label>
       </div>
@@ -100,8 +100,8 @@
       <!-- Module 2: Interactive Tape Loop & Capstan -->
       <div class="rounded-xl border border-amber-900/40 bg-[#1c1612] p-4 flex flex-col gap-3">
         <div class="flex items-center justify-between border-b border-amber-900/30 pb-2">
-          <h2 class="text-sm font-bold text-amber-200 uppercase tracking-wider">2 · Tape Loop Capstan</h2>
-          <span class="text-[11px] mono text-amber-400">Drag wheel to warp</span>
+          <h2 class="text-sm font-bold text-amber-200 uppercase tracking-wider">2 · Tape echo</h2>
+          <span class="text-[11px] mono text-amber-400">Drag the wheel to warp it</span>
         </div>
         <div class="flex items-center gap-4">
           <div class="w-28 h-28 shrink-0 rounded-xl bg-[#120d0a] border border-amber-900/40 overflow-hidden">
@@ -109,15 +109,15 @@
           </div>
           <div class="flex-1 flex flex-col gap-2.5 text-xs">
             <label class="flex flex-col gap-1">
-              <span class="flex justify-between text-amber-100/80"><span>Delay Time</span><span id="tapeTimeVal" class="mono text-amber-400">340ms</span></span>
+              <span class="flex justify-between text-amber-100/80"><span>Time between echoes</span><span id="tapeTimeVal" class="mono text-amber-400">340ms</span></span>
               <input id="tapeTimeSlider" type="range" min="0.08" max="0.85" step="0.01" value="0.34" />
             </label>
             <label class="flex flex-col gap-1">
-              <span class="flex justify-between text-amber-100/80"><span>Tape Feedback</span><span id="tapeFbVal" class="mono text-amber-400">42%</span></span>
+              <span class="flex justify-between text-amber-100/80"><span>How many echoes</span><span id="tapeFbVal" class="mono text-amber-400">42%</span></span>
               <input id="tapeFbSlider" type="range" min="0" max="0.85" step="0.01" value="0.42" />
             </label>
             <label class="flex flex-col gap-1">
-              <span class="flex justify-between text-amber-100/80"><span>Tape Mix</span><span id="tapeMixVal" class="mono text-amber-400">35%</span></span>
+              <span class="flex justify-between text-amber-100/80"><span>Echo loudness</span><span id="tapeMixVal" class="mono text-amber-400">35%</span></span>
               <input id="tapeMixSlider" type="range" min="0" max="0.8" step="0.01" value="0.35" />
             </label>
           </div>
@@ -127,24 +127,24 @@
       <!-- Module 3: Spring Tank & Master -->
       <div class="rounded-xl border border-amber-900/40 bg-[#1c1612] p-4 flex flex-col gap-3">
         <div class="flex items-center justify-between border-b border-amber-900/30 pb-2">
-          <h2 class="text-sm font-bold text-amber-200 uppercase tracking-wider">3 · Spring Reverb &amp; Out</h2>
-          <span class="text-[11px] mono text-rose-400">Physical IR</span>
+          <h2 class="text-sm font-bold text-amber-200 uppercase tracking-wider">3 · The amp</h2>
+          <span class="text-[11px] mono text-rose-400">Springs</span>
         </div>
         <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-amber-100/80"><span>Spring Tank Mix</span><span id="springVal" class="mono text-amber-400">40%</span></span>
+          <span class="flex justify-between text-amber-100/80"><span>Boing</span><span id="springVal" class="mono text-amber-400">40%</span></span>
           <input id="springSlider" type="range" min="0" max="0.9" step="0.01" value="0.40" />
         </label>
         <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-amber-100/80"><span>Tape Wow / Flutter</span><span id="wowVal" class="mono text-amber-400">20%</span></span>
+          <span class="flex justify-between text-amber-100/80"><span>Wobble</span><span id="wowVal" class="mono text-amber-400">20%</span></span>
           <input id="wowSlider" type="range" min="0" max="1" step="0.01" value="0.20" />
         </label>
         <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-amber-100/80"><span>Master Output</span><span id="masterVal" class="mono text-emerald-400">80%</span></span>
+          <span class="flex justify-between text-amber-100/80"><span>Volume</span><span id="masterVal" class="mono text-emerald-400">80%</span></span>
           <input id="masterSlider" type="range" min="0" max="1" step="0.01" value="0.80" />
         </label>
         <div class="mt-auto pt-1 flex items-center justify-between text-[11px] text-amber-200/50 mono">
-          <span>B1–D3 Baritone Range</span>
-          <span id="capstanReadout">Capstan: 1.00x</span>
+          <span>Low and heavy</span>
+          <span id="capstanReadout">Tape speed: 1.00x</span>
         </div>
       </div>
     </section>
@@ -446,7 +446,7 @@
       const rect = tapeCanvas.getBoundingClientRect();
       const relY = (e.clientY - rect.top) / rect.height;
       capstanMult = Math.max(0.35, Math.min(1.85, 1.85 - relY * 1.5));
-      document.getElementById('capstanReadout').textContent = `Capstan: ${capstanMult.toFixed(2)}x`;
+      document.getElementById('capstanReadout').textContent = `Tape speed: ${capstanMult.toFixed(2)}x`;
       if (tapeDelay && audioCtx) {
         tapeDelay.delayTime.setTargetAtTime(tapeTime / capstanMult, audioCtx.currentTime, 0.04);
       }
@@ -454,7 +454,7 @@
     tapeCanvas.addEventListener('pointerup', () => {
       draggingTape = false;
       capstanMult = 1.0;
-      document.getElementById('capstanReadout').textContent = 'Capstan: 1.00x';
+      document.getElementById('capstanReadout').textContent = 'Tape speed: 1.00x';
       if (tapeDelay && audioCtx) {
         tapeDelay.delayTime.setTargetAtTime(tapeTime, audioCtx.currentTime, 0.08);
       }
@@ -464,7 +464,7 @@
     document.getElementById('tuningSelect').addEventListener('change', (e) => { currentTuning = e.target.value; });
     document.getElementById('fretModeBtn').addEventListener('click', (e) => {
       fretted = !fretted;
-      e.target.textContent = fretted ? 'Mode: Fretted' : 'Mode: Fretless';
+      e.target.textContent = fretted ? 'Notes: Snap in tune' : 'Notes: Slide freely';
     });
     document.getElementById('kickTankBtn').addEventListener('click', kickSpringTank);
 
@@ -613,17 +613,17 @@
       <div class="flex flex-wrap items-center gap-2">
         <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-slate-900 border border-slate-700 mono text-[11px] text-amber-300">
           <span id="interopBusDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
-          <span id="interopLineageBadge">Thunder Guitar · Lineage: Root</span>
+          <span id="interopLineageBadge">Thunder Guitar</span>
         </span>
         <div class="flex items-center gap-1 bg-slate-900 border border-slate-800 rounded px-2 py-1">
           <span class="text-[10px] uppercase text-slate-400 mono">Room</span>
           <input id="interopRoomInput" type="text" value="studio-alpha" class="bg-transparent text-cyan-300 mono text-xs w-24 focus:outline-none" />
         </div>
         <button id="interopSyncToggleBtn" class="px-2.5 py-1 rounded bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-300 font-semibold transition">
-          🌐 Room Sync: ON
+          🌐 Match my other tabs: ON
         </button>
         <button id="interopGhostBtn" class="px-2.5 py-1 rounded bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/40 text-purple-300 font-medium transition">
-          👻 Ghost Overdub: OFF
+          👻 Ghost hands: OFF
         </button>
       </div>
 
@@ -632,10 +632,10 @@
           🔗 Send link
         </button>
         <button id="interopDownloadBtn" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium transition">
-          ⬇ Export .synth.json v2
+          ⬇ Save sound
         </button>
         <label class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium cursor-pointer transition">
-          ⬆ Import / Drop Patch
+          ⬆ Load sound
           <input id="interopUploadInput" type="file" accept=".json" class="hidden" />
         </label>
         <span id="interopToast" class="hidden px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 mono text-[11px]">
@@ -805,7 +805,7 @@
           };
           const badge = document.getElementById('interopLineageBadge');
           if (badge) {
-            badge.textContent = SYNTH_LABEL + ' · Lineage: ' + h.join(' → ');
+            badge.textContent = SYNTH_LABEL + (h.length > 1 ? ' · remixed' : '');
           }
         }
         if (Array.isArray(data.morphTimeline) && data.morphTimeline.length > 0) {
@@ -841,7 +841,7 @@
           applyUniversalMacrosToSliders(data.universalMacros);
         }
         if (!fromRealtimeBus) {
-          showToast('Loaded Patch (' + (data.lineage?.originSynth || 'synth') + ')');
+          showToast('Sound loaded');
         }
       }
 
@@ -890,7 +890,7 @@
       if (syncBtn) {
         syncBtn.addEventListener('click', () => {
           roomSyncEnabled = !roomSyncEnabled;
-          syncBtn.textContent = roomSyncEnabled ? '🌐 Room Sync: ON' : '🌐 Room Sync: OFF';
+          syncBtn.textContent = roomSyncEnabled ? '🌐 Match my other tabs: ON' : '🌐 Match my other tabs: OFF';
           syncBtn.className = roomSyncEnabled
             ? 'px-2.5 py-1 rounded bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-300 font-semibold transition'
             : 'px-2.5 py-1 rounded bg-slate-800 text-slate-400 border border-slate-700 font-medium transition';
@@ -901,7 +901,7 @@
       if (ghostBtn) {
         ghostBtn.addEventListener('click', () => {
           ghostActive = !ghostActive;
-          ghostBtn.textContent = ghostActive ? '👻 Ghost Overdub: ON' : '👻 Ghost Overdub: OFF';
+          ghostBtn.textContent = ghostActive ? '👻 Ghost hands: ON' : '👻 Ghost hands: OFF';
           ghostBtn.className = ghostActive
             ? 'px-2.5 py-1 rounded bg-purple-500/30 border border-purple-400 text-purple-200 font-semibold transition shadow-md shadow-purple-500/20'
             : 'px-2.5 py-1 rounded bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/40 text-purple-300 font-medium transition';
@@ -925,7 +925,7 @@
           a.href = URL.createObjectURL(blob);
           a.download = SYNTH_ID + '_' + env.lineage.patchId + '.synth.json';
           a.click();
-          showToast('Exported .synth.json');
+          showToast('Sound saved');
         });
       }
 
@@ -1003,7 +1003,7 @@
   <section id="trackDeckBar" class="border-t border-slate-800 bg-[#0b101b] px-3 py-2 text-xs">
     <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
       <div class="flex flex-wrap items-center gap-1.5">
-        <span class="font-extrabold text-amber-300 uppercase tracking-wider text-[10px] mr-1">📼 TrackDeck</span>
+        <span class="font-extrabold text-amber-300 uppercase tracking-wider text-[10px] mr-1">📼 Tape deck</span>
         <button id="tdRecBtn" type="button" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold transition">● Record Layer 1</button>
         <button id="tdRedoBtn" type="button" class="hidden px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold transition">↻ Redo My Layer</button>
         <button id="tdPlayBtn" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition">▶ Play Layers (0)</button>
@@ -1190,7 +1190,7 @@
           }
           tdReplaceIdx = -1;
           tdLastMyTrackId = newId;
-          elStatus.textContent = `Saved Layer ${tdTracks.length} (${(wavU8.length / 1024).toFixed(0)} KB WAV)`;
+          elStatus.textContent = `Saved Layer ${tdTracks.length}`;
           renderLayers();
           startLayers();
         });
@@ -1199,14 +1199,14 @@
       function startRecordingFlow() {
         const { ac, bus } = getHostAudio();
         if (tdRecording) { finishRecording(ac, bus); return; }
-        if (!bus) { elStatus.textContent = 'Play a note first to wake the synth audio engine, then tap Record'; return; }
+        if (!bus) { elStatus.textContent = 'Play a note first, then tap Record'; return; }
         const curBpm = getBpm();
         const beatMs = 60000 / curBpm;
         const loopMs = beatMs * 16;
 
         let count = 4;
         elRecBtn.textContent = `Countdown ${count}...`;
-        elStatus.textContent = `Count-in at ${curBpm} BPM — get ready!`;
+        elStatus.textContent = `Get ready!`;
         clearInterval(tdCountdownTimer);
         tdCountdownTimer = setInterval(() => {
           count--;
@@ -1256,7 +1256,7 @@
             const file = new File([blob], fn, { type: 'application/json' });
             if (navigator.canShare && navigator.canShare({ files: [file] })) {
               await navigator.share({ title: 'Sonic Suite Tape', text: `Add Layer ${tdTracks.length + 1} at ${curBpm} BPM!`, files: [file] });
-              elStatus.textContent = 'Shared tape via Share Sheet!';
+              elStatus.textContent = 'Tape shared!';
               return;
             }
           } catch (err) { if (err && err.name === 'AbortError') return; }
@@ -1265,7 +1265,7 @@
         a.href = URL.createObjectURL(blob);
         a.download = fn;
         a.click();
-        elStatus.textContent = `Exported ${fn} (${(jsonStr.length / 1024).toFixed(0)} KB)`;
+        elStatus.textContent = `Saved ${fn}`;
       }
 
       elRecBtn.addEventListener('click', startRecordingFlow);
@@ -1289,7 +1289,7 @@
         r.onload = async ev => {
           try {
             const data = JSON.parse(ev.target.result);
-            if (!Array.isArray(data.tracks) || !data.tracks.length) { elStatus.textContent = 'No audio tracks[] in file'; return; }
+            if (!Array.isArray(data.tracks) || !data.tracks.length) { elStatus.textContent = 'That file has no recordings in it'; return; }
             const { ac } = getHostAudio();
             stopLayers();
             tdTracks.length = 0;

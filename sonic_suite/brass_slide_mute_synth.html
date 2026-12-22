@@ -40,15 +40,15 @@
       <span class="w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_10px_#f59e0b]"></span>
       <div>
         <h1 class="text-sm sm:text-base font-bold tracking-wide text-amber-100">Slide Horn</h1>
-        <p class="text-[11px] text-amber-200/60">Pull the telescoping brass slide to play, drag the red plunger over the bell for wah</p>
+        <p class="text-[11px] text-amber-200/60">Pull the slide to play. Drag the red plunger over the bell for a wah.</p>
       </div>
     </div>
     <div class="flex items-center gap-2">
       <button id="partialBtn" type="button" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-amber-500/20 text-amber-200 border border-amber-400/30 hover:bg-amber-500/30 transition">
-        Partial: Mid (Bb3)
+        Range: High (Bb3)
       </button>
       <button id="flutterBtn" type="button" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-rose-500/20 text-rose-200 border border-rose-400/30 hover:bg-rose-500/30 transition">
-        Flutter: OFF
+        Growl: OFF
       </button>
     </div>
   </header>
@@ -324,7 +324,7 @@
       ctx.fillText(currentNoteName(), W * 0.06 + 14, H * 0.08 + 34);
       ctx.font = '600 11px ui-monospace, monospace';
       ctx.fillStyle = '#f59e0b';
-      ctx.fillText(`POS ${(state.slidePos + 1).toFixed(1)} • ${PARTIALS[state.partialIdx].name}`, W * 0.06 + 14, H * 0.08 + 52);
+      ctx.fillText(`SLIDE ${Math.round(state.slidePos + 1)} OF 7`, W * 0.06 + 14, H * 0.08 + 52);
       ctx.restore();
 
       // ===== Lower Deck: 7-Position Telescoping Brass U-Slide =====
@@ -373,7 +373,7 @@
       ctx.font = '700 10px Inter, sans-serif';
       ctx.fillStyle = 'rgba(254,243,199,0.55)';
       ctx.textAlign = 'center';
-      ctx.fillText('GRAB & PULL BRASS SLIDE (HORIZONTAL = PITCH, VERTICAL = BREATH)', W / 2, H - 14);
+      ctx.fillText('PULL THE SLIDE: SIDEWAYS CHANGES THE NOTE, UP AND DOWN CHANGES YOUR BREATH', W / 2, H - 14);
 
       requestAnimationFrame(render);
     }
@@ -446,13 +446,13 @@
     document.getElementById('partialBtn').addEventListener('click', () => {
       initAudio();
       state.partialIdx = (state.partialIdx + 1) % PARTIALS.length;
-      document.getElementById('partialBtn').textContent = 'Partial: ' + PARTIALS[state.partialIdx].name;
+      document.getElementById('partialBtn').textContent = 'Range: ' + PARTIALS[state.partialIdx].name;
       syncBrass();
     });
     document.getElementById('flutterBtn').addEventListener('click', () => {
       initAudio();
       state.flutter = !state.flutter;
-      document.getElementById('flutterBtn').textContent = 'Flutter: ' + (state.flutter ? 'ON' : 'OFF');
+      document.getElementById('flutterBtn').textContent = 'Growl: ' + (state.flutter ? 'ON' : 'OFF');
       syncBrass();
     });
 
@@ -466,7 +466,7 @@
   <section id="trackDeckBar" class="border-t border-slate-800 bg-[#0b101b] px-3 py-2 text-xs">
     <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
       <div class="flex flex-wrap items-center gap-1.5">
-        <span class="font-extrabold text-amber-300 uppercase tracking-wider text-[10px] mr-1">📼 TrackDeck</span>
+        <span class="font-extrabold text-amber-300 uppercase tracking-wider text-[10px] mr-1">📼 Tape deck</span>
         <button id="tdRecBtn" type="button" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold transition">● Record Layer 1</button>
         <button id="tdRedoBtn" type="button" class="hidden px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold transition">↻ Redo My Layer</button>
         <button id="tdPlayBtn" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition">▶ Play Layers (0)</button>
@@ -653,7 +653,7 @@
           }
           tdReplaceIdx = -1;
           tdLastMyTrackId = newId;
-          elStatus.textContent = `Saved Layer ${tdTracks.length} (${(wavU8.length / 1024).toFixed(0)} KB WAV)`;
+          elStatus.textContent = `Saved Layer ${tdTracks.length}`;
           renderLayers();
           startLayers();
         });
@@ -662,14 +662,14 @@
       function startRecordingFlow() {
         const { ac, bus } = getHostAudio();
         if (tdRecording) { finishRecording(ac, bus); return; }
-        if (!bus) { elStatus.textContent = 'Play a note first to wake the synth audio engine, then tap Record'; return; }
+        if (!bus) { elStatus.textContent = 'Play a note first, then tap Record'; return; }
         const curBpm = getBpm();
         const beatMs = 60000 / curBpm;
         const loopMs = beatMs * 16;
 
         let count = 4;
         elRecBtn.textContent = `Countdown ${count}...`;
-        elStatus.textContent = `Count-in at ${curBpm} BPM — get ready!`;
+        elStatus.textContent = `Get ready!`;
         clearInterval(tdCountdownTimer);
         tdCountdownTimer = setInterval(() => {
           count--;
@@ -719,7 +719,7 @@
             const file = new File([blob], fn, { type: 'application/json' });
             if (navigator.canShare && navigator.canShare({ files: [file] })) {
               await navigator.share({ title: 'Sonic Suite Tape', text: `Add Layer ${tdTracks.length + 1} at ${curBpm} BPM!`, files: [file] });
-              elStatus.textContent = 'Shared tape via Share Sheet!';
+              elStatus.textContent = 'Tape shared!';
               return;
             }
           } catch (err) { if (err && err.name === 'AbortError') return; }
@@ -728,7 +728,7 @@
         a.href = URL.createObjectURL(blob);
         a.download = fn;
         a.click();
-        elStatus.textContent = `Exported ${fn} (${(jsonStr.length / 1024).toFixed(0)} KB)`;
+        elStatus.textContent = `Saved ${fn}`;
       }
 
       elRecBtn.addEventListener('click', startRecordingFlow);
@@ -752,7 +752,7 @@
         r.onload = async ev => {
           try {
             const data = JSON.parse(ev.target.result);
-            if (!Array.isArray(data.tracks) || !data.tracks.length) { elStatus.textContent = 'No audio tracks[] in file'; return; }
+            if (!Array.isArray(data.tracks) || !data.tracks.length) { elStatus.textContent = 'That file has no recordings in it'; return; }
             const { ac } = getHostAudio();
             stopLayers();
             tdTracks.length = 0;

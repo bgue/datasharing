@@ -38,7 +38,7 @@
       <span class="mono text-xs font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/30">#03</span>
       <div>
         <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-white">Chord Board</h1>
-        <p class="text-[11px] text-slate-400">Pick a chord button, then swipe the strumplate ribbon</p>
+        <p class="text-[11px] text-slate-400">Pick a chord, then swipe the strum strip</p>
       </div>
     </div>
 
@@ -47,10 +47,10 @@
         C Major
       </span>
       <button id="rhythmBtn" type="button" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-xs font-bold text-white transition">
-        ▶ Auto Groove
+        ▶ Add a bass line
       </button>
       <button id="chordHoldBtn" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition">
-        Hold Pad: ON
+        Background chord: ON
       </button>
     </div>
   </header>
@@ -60,8 +60,8 @@
     <section class="lg:col-span-7 synth-panel p-4 flex flex-col justify-between gap-4">
       <div>
         <div class="flex items-center justify-between mb-3">
-          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">Circle of Fifths Chord Matrix</h2>
-          <span class="text-[11px] text-slate-400">Keys 1–7 select Major chords</span>
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">Pick a chord</h2>
+          <span class="text-[11px] text-slate-400">Neighbours sound good together</span>
         </div>
         <div id="chordGrid" class="space-y-2"></div>
       </div>
@@ -73,11 +73,11 @@
           <input id="bpmSlider" type="range" min="65" max="150" value="104" class="w-full accent-amber-400" />
         </div>
         <div>
-          <div class="flex justify-between text-xs mb-1"><span class="text-slate-300">Pad Level</span><span id="valPad" class="mono text-sky-300">55%</span></div>
+          <div class="flex justify-between text-xs mb-1"><span class="text-slate-300">Background chord</span><span id="valPad" class="mono text-sky-300">55%</span></div>
           <input id="padSlider" type="range" min="0" max="100" value="55" class="w-full accent-sky-400" />
         </div>
         <div>
-          <div class="flex justify-between text-xs mb-1"><span class="text-slate-300">Harp Release</span><span id="valRel" class="mono text-emerald-300">1.6s</span></div>
+          <div class="flex justify-between text-xs mb-1"><span class="text-slate-300">How long notes ring</span><span id="valRel" class="mono text-emerald-300">1.6s</span></div>
           <input id="relSlider" type="range" min="0.3" max="3.5" step="0.1" value="1.6" class="w-full accent-emerald-400" />
         </div>
       </div>
@@ -86,7 +86,7 @@
     <!-- Capacitive Strumplate Ribbon -->
     <section class="lg:col-span-5 synth-panel p-4 flex flex-col gap-3">
       <div class="flex items-center justify-between">
-        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">Strumplate (3 Octaves)</h2>
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">Strum strip</h2>
         <span id="strumReadout" class="mono text-xs text-sky-300 font-bold">Swipe across</span>
       </div>
       <div id="strumplate" class="flex-1 min-h-[280px] rounded-xl bg-slate-950 border border-slate-800 p-2 flex flex-col justify-between gap-1 touch-none select-none cursor-ns-resize"></div>
@@ -99,8 +99,8 @@
       <span id="interopStatus" class="text-[11px] text-slate-400">Room: studio-alpha</span>
     </div>
     <div class="flex flex-wrap items-center gap-1.5">
-      <button id="exportPatchBtn" type="button" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium transition">⬇ Export .synth.json</button>
-      <button id="exportMidiBtn" type="button" class="px-2.5 py-1 rounded bg-amber-600/80 hover:bg-amber-500 text-white font-semibold transition">🎹 Export .mid</button>
+      <button id="exportPatchBtn" type="button" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium transition">⬇ Save sound</button>
+      <button id="exportMidiBtn" type="button" class="px-2.5 py-1 rounded bg-amber-600/80 hover:bg-amber-500 text-white font-semibold transition">🎹 Save as MIDI</button>
     </div>
   </footer>
 
@@ -110,9 +110,13 @@
       { name: 'C',  midi: 48 }, { name: 'G',  midi: 55 }, { name: 'D', midi: 50 }, { name: 'A', midi: 57 }
     ];
     const QUALITIES = [
-      { id: 'maj', label: 'Major', intervals: [0, 4, 7] },
-      { id: 'min', label: 'Minor', intervals: [0, 3, 7] },
-      { id: '7th', label: '7th',   intervals: [0, 4, 7, 10] }
+      { id: 'maj', label: 'Major', suffix: '', intervals: [0, 4, 7], feel: 'Happy (major)' },
+      { id: 'min', label: 'Minor', suffix: 'm', intervals: [0, 3, 7], feel: 'Sad (minor)' },
+      { id: '5th', label: 'Fifth', suffix: '5', intervals: [0, 7, 12], feel: 'Simple (just two notes)' },
+      { id: '7th', label: '7th', suffix: '7', intervals: [0, 4, 7, 10], feel: 'Funky (7th)' },
+      { id: 'sus', label: 'Sus', suffix: 'sus', intervals: [0, 5, 7], feel: 'Floaty (sus)' },
+      { id: 'maj7', label: 'Major 7th', suffix: 'M7', intervals: [0, 4, 7, 11], feel: 'Dreamy (major 7th)' },
+      { id: 'min7', label: 'Min 7', suffix: 'm7', intervals: [0, 3, 7, 10], feel: 'Smooth (minor 7th)' }
     ];
 
     const state = {
@@ -219,20 +223,32 @@
       updatePad();
     }
 
+    let extraFeel = '5th';
     function renderChordGrid() {
       const grid = document.getElementById('chordGrid');
       grid.innerHTML = '';
-      QUALITIES.forEach(q => {
+      // Happy and sad stay on screen; the third row is whichever other feel you pick
+      const extras = QUALITIES.filter(q => q.id !== 'maj' && q.id !== 'min');
+      if (extras.some(q => q.id === state.qualId)) extraFeel = state.qualId;
+      QUALITIES.filter(q => !extras.includes(q) || q.id === extraFeel).forEach(q => {
+        const isExtra = extras.includes(q);
+        const feel = document.createElement(isExtra ? 'select' : 'div');
+        if (isExtra) {
+          feel.id = 'feelSelect'; feel.setAttribute('aria-label', 'Chord feel');
+          extras.forEach(x => feel.add(new Option(x.feel, x.id, false, x.id === q.id)));
+          feel.addEventListener('change', () => { extraFeel = feel.value; selectChord(state.rootIdx, extraFeel); });
+        } else feel.textContent = q.feel; feel.style.cssText = 'font-size:11px;font-weight:600;color:#94a3b8;margin:6px 0 -4px 2px' + (isExtra ? ';background:#0f172a;border:1px solid #334155;border-radius:8px;padding:5px 8px;color:#fcd34d;margin:8px 0 0' : '');
+        grid.appendChild(feel);
         const row = document.createElement('div');
         row.className = 'grid grid-cols-7 gap-1.5';
         ROOTS.forEach((r, idx) => {
           const active = state.rootIdx === idx && state.qualId === q.id;
           const btn = document.createElement('button');
           btn.type = 'button';
-          btn.textContent = q.id === 'maj' ? r.name : (q.id === 'min' ? `${r.name}m` : `${r.name}7`);
+          btn.textContent = r.name + q.suffix;
           btn.className = active
-            ? 'py-3 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs shadow transition'
-            : 'py-3 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-bold text-xs transition';
+            ? 'py-2 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs shadow transition'
+            : 'py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-bold text-xs transition';
           btn.addEventListener('click', () => selectChord(idx, q.id));
           row.appendChild(btn);
         });
@@ -287,7 +303,7 @@
       const patch = {
         schemaVersion: '2.0.0',
         lineage: { patchId: 'omni_' + Date.now().toString(36), originSynth: 'omninote_studio', createdAt: new Date().toISOString(), history: ['omninote_studio'] },
-        musicalContext: { rootHz: midiToHz(ROOTS[state.rootIdx].midi), mode: state.qualId === 'min' ? 'minor' : 'major', bpm: state.bpm, beatsPerBar: 4 },
+        musicalContext: { rootHz: midiToHz(ROOTS[state.rootIdx].midi), mode: state.qualId.startsWith('min') ? 'minor' : 'major', bpm: state.bpm, beatsPerBar: 4 },
         universalMacros: { energy: state.grooveOn ? 0.65 : 0.35, tension: state.qualId === '7th' ? 0.55 : 0.2, register: 1.0, balance: 0.1 },
         nativeEngines: { omninote_studio: { ...state } }
       };
@@ -334,7 +350,7 @@
 
       document.getElementById('chordHoldBtn').addEventListener('click', e => {
         state.holdPad = !state.holdPad;
-        e.target.textContent = state.holdPad ? 'Hold Pad: ON' : 'Hold Pad: OFF';
+        e.target.textContent = state.holdPad ? 'Background chord: ON' : 'Background chord: OFF';
         updatePad();
       });
 
@@ -343,10 +359,10 @@
         state.grooveOn = !state.grooveOn;
         clearInterval(grooveTimer);
         if (state.grooveOn) {
-          e.target.textContent = '⏹ Stop Groove';
+          e.target.textContent = '⏹ Stop bass line';
           grooveTimer = setInterval(tickGroove, Math.round(60000 / state.bpm / 2));
         } else {
-          e.target.textContent = '▶ Auto Groove';
+          e.target.textContent = '▶ Add a bass line';
         }
       });
 
@@ -363,7 +379,7 @@
   <section id="trackDeckBar" class="border-t border-slate-800 bg-[#0b101b] px-3 py-2 text-xs">
     <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
       <div class="flex flex-wrap items-center gap-1.5">
-        <span class="font-extrabold text-amber-300 uppercase tracking-wider text-[10px] mr-1">📼 TrackDeck</span>
+        <span class="font-extrabold text-amber-300 uppercase tracking-wider text-[10px] mr-1">📼 Tape deck</span>
         <button id="tdRecBtn" type="button" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold transition">● Record Layer 1</button>
         <button id="tdRedoBtn" type="button" class="hidden px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold transition">↻ Redo My Layer</button>
         <button id="tdPlayBtn" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition">▶ Play Layers (0)</button>
@@ -550,7 +566,7 @@
           }
           tdReplaceIdx = -1;
           tdLastMyTrackId = newId;
-          elStatus.textContent = `Saved Layer ${tdTracks.length} (${(wavU8.length / 1024).toFixed(0)} KB WAV)`;
+          elStatus.textContent = `Saved Layer ${tdTracks.length}`;
           renderLayers();
           startLayers();
         });
@@ -559,14 +575,14 @@
       function startRecordingFlow() {
         const { ac, bus } = getHostAudio();
         if (tdRecording) { finishRecording(ac, bus); return; }
-        if (!bus) { elStatus.textContent = 'Play a note first to wake the synth audio engine, then tap Record'; return; }
+        if (!bus) { elStatus.textContent = 'Play a note first, then tap Record'; return; }
         const curBpm = getBpm();
         const beatMs = 60000 / curBpm;
         const loopMs = beatMs * 16;
 
         let count = 4;
         elRecBtn.textContent = `Countdown ${count}...`;
-        elStatus.textContent = `Count-in at ${curBpm} BPM — get ready!`;
+        elStatus.textContent = `Get ready!`;
         clearInterval(tdCountdownTimer);
         tdCountdownTimer = setInterval(() => {
           count--;
@@ -616,7 +632,7 @@
             const file = new File([blob], fn, { type: 'application/json' });
             if (navigator.canShare && navigator.canShare({ files: [file] })) {
               await navigator.share({ title: 'Sonic Suite Tape', text: `Add Layer ${tdTracks.length + 1} at ${curBpm} BPM!`, files: [file] });
-              elStatus.textContent = 'Shared tape via Share Sheet!';
+              elStatus.textContent = 'Tape shared!';
               return;
             }
           } catch (err) { if (err && err.name === 'AbortError') return; }
@@ -625,7 +641,7 @@
         a.href = URL.createObjectURL(blob);
         a.download = fn;
         a.click();
-        elStatus.textContent = `Exported ${fn} (${(jsonStr.length / 1024).toFixed(0)} KB)`;
+        elStatus.textContent = `Saved ${fn}`;
       }
 
       elRecBtn.addEventListener('click', startRecordingFlow);
@@ -649,7 +665,7 @@
         r.onload = async ev => {
           try {
             const data = JSON.parse(ev.target.result);
-            if (!Array.isArray(data.tracks) || !data.tracks.length) { elStatus.textContent = 'No audio tracks[] in file'; return; }
+            if (!Array.isArray(data.tracks) || !data.tracks.length) { elStatus.textContent = 'That file has no recordings in it'; return; }
             const { ac } = getHostAudio();
             stopLayers();
             tdTracks.length = 0;

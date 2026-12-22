@@ -37,7 +37,7 @@
       </div>
       <div>
         <h1 class="text-base sm:text-lg font-bold tracking-tight text-amber-100">Ghost Radio</h1>
-        <p class="text-xs text-stone-400">BFO Carrier Beat · Numbers-Station Formant Bank · Cabinet EQ</p>
+        <p class="text-xs text-stone-400">Turn the dial. Strange stations are hiding in the static.</p>
       </div>
     </div>
 
@@ -46,9 +46,9 @@
         ⏻ Power On Radio
       </button>
       <select id="cabinetSelect" class="bg-stone-900 border border-stone-700 rounded-lg px-2.5 py-1.5 text-xs font-medium text-amber-200 focus:outline-none">
-        <option value="bakelite">Cabinet: Bakelite Tabletop</option>
-        <option value="openbaffle">Cabinet: Open-Baffle Full-Range</option>
-        <option value="transistor">Cabinet: Pocket Transistor</option>
+        <option value="bakelite">Speaker: Old kitchen radio</option>
+        <option value="openbaffle">Speaker: Big and open</option>
+        <option value="transistor">Speaker: Tiny pocket radio</option>
       </select>
     </div>
   </header>
@@ -60,10 +60,10 @@
         <div class="flex items-center gap-3">
           <span class="mono text-xl sm:text-2xl font-bold text-amber-400 tracking-wider" id="freqReadout">7.120 MHz</span>
           <span class="text-xs px-2 py-0.5 rounded bg-stone-900 border border-stone-700 text-emerald-400 mono" id="stationReadout">
-            LOCKED: Numbers Choir
+            FOUND: Ghost choir
           </span>
         </div>
-        <span class="text-xs text-stone-400">Drag dial or use ← / → arrow keys to tune</span>
+        <span class="text-xs text-stone-400">Drag the dial to hunt for stations</span>
       </div>
 
       <div class="relative h-36 sm:h-44 rounded-xl overflow-hidden border border-amber-900/40 bg-[#0b0e0c]">
@@ -72,11 +72,11 @@
 
       <!-- Quick Station Presets -->
       <div class="flex flex-wrap gap-2">
-        <button data-freq="5.84" class="station-btn px-2.5 py-1 rounded bg-stone-900 hover:bg-stone-800 border border-stone-700 text-xs mono text-amber-300">5.84 · Carrier Drone</button>
-        <button data-freq="7.12" class="station-btn px-2.5 py-1 rounded bg-stone-900 hover:bg-stone-800 border border-stone-700 text-xs mono text-amber-300">7.12 · Numbers Choir</button>
-        <button data-freq="9.45" class="station-btn px-2.5 py-1 rounded bg-stone-900 hover:bg-stone-800 border border-stone-700 text-xs mono text-amber-300">9.45 · Ionosphere Pulse</button>
-        <button data-freq="11.80" class="station-btn px-2.5 py-1 rounded bg-stone-900 hover:bg-stone-800 border border-stone-700 text-xs mono text-amber-300">11.80 · UV-76 Buzzer</button>
-        <button data-freq="13.60" class="station-btn px-2.5 py-1 rounded bg-stone-900 hover:bg-stone-800 border border-stone-700 text-xs mono text-amber-300">13.60 · Solar Wind</button>
+        <button data-freq="5.84" class="station-btn px-2.5 py-1 rounded bg-stone-900 hover:bg-stone-800 border border-stone-700 text-xs mono text-amber-300">5.84 · Deep hum</button>
+        <button data-freq="7.12" class="station-btn px-2.5 py-1 rounded bg-stone-900 hover:bg-stone-800 border border-stone-700 text-xs mono text-amber-300">7.12 · Ghost choir</button>
+        <button data-freq="9.45" class="station-btn px-2.5 py-1 rounded bg-stone-900 hover:bg-stone-800 border border-stone-700 text-xs mono text-amber-300">9.45 · Sky pulse</button>
+        <button data-freq="11.80" class="station-btn px-2.5 py-1 rounded bg-stone-900 hover:bg-stone-800 border border-stone-700 text-xs mono text-amber-300">11.80 · The buzzer</button>
+        <button data-freq="13.60" class="station-btn px-2.5 py-1 rounded bg-stone-900 hover:bg-stone-800 border border-stone-700 text-xs mono text-amber-300">13.60 · Solar wind</button>
       </div>
     </section>
 
@@ -84,51 +84,51 @@
     <section class="grid grid-cols-1 md:grid-cols-3 gap-4">
       <!-- Heterodyne & BFO -->
       <div class="rounded-xl border border-stone-800 bg-[#171b18] p-4 flex flex-col gap-3">
-        <h2 class="text-xs font-bold uppercase tracking-wider text-amber-300 border-b border-stone-800 pb-2">1 · Heterodyne BFO</h2>
+        <h2 class="text-xs font-bold uppercase tracking-wider text-amber-300 border-b border-stone-800 pb-2">1 · Tuning</h2>
         <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-stone-300"><span>Fine Tune (MHz)</span><span id="fineVal" class="mono text-amber-400">7.120</span></span>
+          <span class="flex justify-between text-stone-300"><span>Fine tune</span><span id="fineVal" class="mono text-amber-400">7.120</span></span>
           <input id="tuneSlider" type="range" min="5.0" max="15.0" step="0.005" value="7.12" />
         </label>
         <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-stone-300"><span>BFO Pitch Offset</span><span id="bfoVal" class="mono text-amber-400">+120 Hz</span></span>
+          <span class="flex justify-between text-stone-300"><span>Pitch</span><span id="bfoVal" class="mono text-amber-400">+120 Hz</span></span>
           <input id="bfoSlider" type="range" min="-400" max="400" step="1" value="120" />
         </label>
         <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-stone-300"><span>Ionosphere Drift</span><span id="driftVal" class="mono text-emerald-400">35%</span></span>
+          <span class="flex justify-between text-stone-300"><span>Drifting signal</span><span id="driftVal" class="mono text-emerald-400">35%</span></span>
           <input id="driftSlider" type="range" min="0" max="1" step="0.01" value="0.35" />
         </label>
       </div>
 
       <!-- Formant & Static -->
       <div class="rounded-xl border border-stone-800 bg-[#171b18] p-4 flex flex-col gap-3">
-        <h2 class="text-xs font-bold uppercase tracking-wider text-amber-300 border-b border-stone-800 pb-2">2 · Formant &amp; Static</h2>
+        <h2 class="text-xs font-bold uppercase tracking-wider text-amber-300 border-b border-stone-800 pb-2">2 · Voice and static</h2>
         <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-stone-300"><span>Vowel Morph (A–E–I–O–U)</span><span id="vowelVal" class="mono text-amber-400">E</span></span>
+          <span class="flex justify-between text-stone-300"><span>Mouth shape (A E I O U)</span><span id="vowelVal" class="mono text-amber-400">E</span></span>
           <input id="vowelSlider" type="range" min="0" max="4" step="0.02" value="1.0" />
         </label>
         <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-stone-300"><span>AM Static Floor</span><span id="staticVal" class="mono text-stone-300">28%</span></span>
+          <span class="flex justify-between text-stone-300"><span>Static</span><span id="staticVal" class="mono text-stone-300">28%</span></span>
           <input id="staticSlider" type="range" min="0" max="0.8" step="0.01" value="0.28" />
         </label>
         <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-stone-300"><span>Carrier Sub-Octave</span><span id="subVal" class="mono text-amber-400">55%</span></span>
+          <span class="flex justify-between text-stone-300"><span>Low rumble</span><span id="subVal" class="mono text-amber-400">55%</span></span>
           <input id="subSlider" type="range" min="0" max="1" step="0.01" value="0.55" />
         </label>
       </div>
 
       <!-- Output & Cabinet -->
       <div class="rounded-xl border border-stone-800 bg-[#171b18] p-4 flex flex-col gap-3">
-        <h2 class="text-xs font-bold uppercase tracking-wider text-amber-300 border-b border-stone-800 pb-2">3 · Delay &amp; Speaker</h2>
+        <h2 class="text-xs font-bold uppercase tracking-wider text-amber-300 border-b border-stone-800 pb-2">3 · Echo and speaker</h2>
         <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-stone-300"><span>Echo Space</span><span id="echoVal" class="mono text-emerald-400">40%</span></span>
+          <span class="flex justify-between text-stone-300"><span>Echo</span><span id="echoVal" class="mono text-emerald-400">40%</span></span>
           <input id="echoSlider" type="range" min="0" max="0.75" step="0.01" value="0.40" />
         </label>
         <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-stone-300"><span>Transformer Warmth</span><span id="warmVal" class="mono text-amber-400">45%</span></span>
+          <span class="flex justify-between text-stone-300"><span>Warmth</span><span id="warmVal" class="mono text-amber-400">45%</span></span>
           <input id="warmSlider" type="range" min="0" max="1" step="0.01" value="0.45" />
         </label>
         <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-stone-300"><span>Master Volume</span><span id="masterVal" class="mono text-emerald-400">75%</span></span>
+          <span class="flex justify-between text-stone-300"><span>Volume</span><span id="masterVal" class="mono text-emerald-400">75%</span></span>
           <input id="masterSlider" type="range" min="0" max="1" step="0.01" value="0.75" />
         </label>
       </div>
@@ -137,10 +137,10 @@
 
   <script>
     const STATIONS = [
-      { freq: 5.84, name: 'Carrier Drone', baseHz: 110, mode: 'drone' },
-      { freq: 7.12, name: 'Numbers Choir', baseHz: 146.83, mode: 'choir' },
-      { freq: 9.45, name: 'Ionosphere Pulse', baseHz: 196.00, mode: 'pulse' },
-      { freq: 11.80, name: 'UV-76 Buzzer', baseHz: 92.50, mode: 'buzzer' },
+      { freq: 5.84, name: 'Deep hum', baseHz: 110, mode: 'drone' },
+      { freq: 7.12, name: 'Ghost choir', baseHz: 146.83, mode: 'choir' },
+      { freq: 9.45, name: 'Sky pulse', baseHz: 196.00, mode: 'pulse' },
+      { freq: 11.80, name: 'The buzzer', baseHz: 92.50, mode: 'buzzer' },
       { freq: 13.60, name: 'Solar Wind', baseHz: 220.00, mode: 'wind' }
     ];
 
@@ -358,13 +358,13 @@
       const eyeDot = document.getElementById('magicEyeDot');
 
       if (lockStrength > 0.55) {
-        statusEl.textContent = `LOCKED: ${nearest.name}`;
+        statusEl.textContent = `FOUND: ${nearest.name}`;
         statusEl.className = 'text-xs px-2 py-0.5 rounded bg-emerald-950/80 border border-emerald-500/50 text-emerald-300 mono';
       } else if (lockStrength > 0.15) {
-        statusEl.textContent = `HETERODYNE: ${nearest.name}`;
+        statusEl.textContent = `GETTING CLOSE: ${nearest.name}`;
         statusEl.className = 'text-xs px-2 py-0.5 rounded bg-amber-950/80 border border-amber-500/50 text-amber-300 mono';
       } else {
-        statusEl.textContent = 'BETWEEN STATIONS · STATIC';
+        statusEl.textContent = 'JUST STATIC... KEEP HUNTING';
         statusEl.className = 'text-xs px-2 py-0.5 rounded bg-stone-900 border border-stone-700 text-stone-400 mono';
       }
 
@@ -577,17 +577,17 @@
       <div class="flex flex-wrap items-center gap-2">
         <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-slate-900 border border-slate-700 mono text-[11px] text-amber-300">
           <span id="interopBusDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
-          <span id="interopLineageBadge">Ghost Radio · Lineage: Root</span>
+          <span id="interopLineageBadge">Ghost Radio</span>
         </span>
         <div class="flex items-center gap-1 bg-slate-900 border border-slate-800 rounded px-2 py-1">
           <span class="text-[10px] uppercase text-slate-400 mono">Room</span>
           <input id="interopRoomInput" type="text" value="studio-alpha" class="bg-transparent text-cyan-300 mono text-xs w-24 focus:outline-none" />
         </div>
         <button id="interopSyncToggleBtn" class="px-2.5 py-1 rounded bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-300 font-semibold transition">
-          🌐 Room Sync: ON
+          🌐 Match my other tabs: ON
         </button>
         <button id="interopGhostBtn" class="px-2.5 py-1 rounded bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/40 text-purple-300 font-medium transition">
-          👻 Ghost Overdub: OFF
+          👻 Ghost hands: OFF
         </button>
       </div>
 
@@ -596,10 +596,10 @@
           🔗 Send link
         </button>
         <button id="interopDownloadBtn" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium transition">
-          ⬇ Export .synth.json v2
+          ⬇ Save sound
         </button>
         <label class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium cursor-pointer transition">
-          ⬆ Import / Drop Patch
+          ⬆ Load sound
           <input id="interopUploadInput" type="file" accept=".json" class="hidden" />
         </label>
         <span id="interopToast" class="hidden px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 mono text-[11px]">
@@ -769,7 +769,7 @@
           };
           const badge = document.getElementById('interopLineageBadge');
           if (badge) {
-            badge.textContent = SYNTH_LABEL + ' · Lineage: ' + h.join(' → ');
+            badge.textContent = SYNTH_LABEL + (h.length > 1 ? ' · remixed' : '');
           }
         }
         if (Array.isArray(data.morphTimeline) && data.morphTimeline.length > 0) {
@@ -805,7 +805,7 @@
           applyUniversalMacrosToSliders(data.universalMacros);
         }
         if (!fromRealtimeBus) {
-          showToast('Loaded Patch (' + (data.lineage?.originSynth || 'synth') + ')');
+          showToast('Sound loaded');
         }
       }
 
@@ -854,7 +854,7 @@
       if (syncBtn) {
         syncBtn.addEventListener('click', () => {
           roomSyncEnabled = !roomSyncEnabled;
-          syncBtn.textContent = roomSyncEnabled ? '🌐 Room Sync: ON' : '🌐 Room Sync: OFF';
+          syncBtn.textContent = roomSyncEnabled ? '🌐 Match my other tabs: ON' : '🌐 Match my other tabs: OFF';
           syncBtn.className = roomSyncEnabled
             ? 'px-2.5 py-1 rounded bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-300 font-semibold transition'
             : 'px-2.5 py-1 rounded bg-slate-800 text-slate-400 border border-slate-700 font-medium transition';
@@ -865,7 +865,7 @@
       if (ghostBtn) {
         ghostBtn.addEventListener('click', () => {
           ghostActive = !ghostActive;
-          ghostBtn.textContent = ghostActive ? '👻 Ghost Overdub: ON' : '👻 Ghost Overdub: OFF';
+          ghostBtn.textContent = ghostActive ? '👻 Ghost hands: ON' : '👻 Ghost hands: OFF';
           ghostBtn.className = ghostActive
             ? 'px-2.5 py-1 rounded bg-purple-500/30 border border-purple-400 text-purple-200 font-semibold transition shadow-md shadow-purple-500/20'
             : 'px-2.5 py-1 rounded bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/40 text-purple-300 font-medium transition';
@@ -889,7 +889,7 @@
           a.href = URL.createObjectURL(blob);
           a.download = SYNTH_ID + '_' + env.lineage.patchId + '.synth.json';
           a.click();
-          showToast('Exported .synth.json');
+          showToast('Sound saved');
         });
       }
 
@@ -967,7 +967,7 @@
   <section id="trackDeckBar" class="border-t border-slate-800 bg-[#0b101b] px-3 py-2 text-xs">
     <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
       <div class="flex flex-wrap items-center gap-1.5">
-        <span class="font-extrabold text-amber-300 uppercase tracking-wider text-[10px] mr-1">📼 TrackDeck</span>
+        <span class="font-extrabold text-amber-300 uppercase tracking-wider text-[10px] mr-1">📼 Tape deck</span>
         <button id="tdRecBtn" type="button" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold transition">● Record Layer 1</button>
         <button id="tdRedoBtn" type="button" class="hidden px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold transition">↻ Redo My Layer</button>
         <button id="tdPlayBtn" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition">▶ Play Layers (0)</button>
@@ -1154,7 +1154,7 @@
           }
           tdReplaceIdx = -1;
           tdLastMyTrackId = newId;
-          elStatus.textContent = `Saved Layer ${tdTracks.length} (${(wavU8.length / 1024).toFixed(0)} KB WAV)`;
+          elStatus.textContent = `Saved Layer ${tdTracks.length}`;
           renderLayers();
           startLayers();
         });
@@ -1163,14 +1163,14 @@
       function startRecordingFlow() {
         const { ac, bus } = getHostAudio();
         if (tdRecording) { finishRecording(ac, bus); return; }
-        if (!bus) { elStatus.textContent = 'Play a note first to wake the synth audio engine, then tap Record'; return; }
+        if (!bus) { elStatus.textContent = 'Play a note first, then tap Record'; return; }
         const curBpm = getBpm();
         const beatMs = 60000 / curBpm;
         const loopMs = beatMs * 16;
 
         let count = 4;
         elRecBtn.textContent = `Countdown ${count}...`;
-        elStatus.textContent = `Count-in at ${curBpm} BPM — get ready!`;
+        elStatus.textContent = `Get ready!`;
         clearInterval(tdCountdownTimer);
         tdCountdownTimer = setInterval(() => {
           count--;
@@ -1220,7 +1220,7 @@
             const file = new File([blob], fn, { type: 'application/json' });
             if (navigator.canShare && navigator.canShare({ files: [file] })) {
               await navigator.share({ title: 'Sonic Suite Tape', text: `Add Layer ${tdTracks.length + 1} at ${curBpm} BPM!`, files: [file] });
-              elStatus.textContent = 'Shared tape via Share Sheet!';
+              elStatus.textContent = 'Tape shared!';
               return;
             }
           } catch (err) { if (err && err.name === 'AbortError') return; }
@@ -1229,7 +1229,7 @@
         a.href = URL.createObjectURL(blob);
         a.download = fn;
         a.click();
-        elStatus.textContent = `Exported ${fn} (${(jsonStr.length / 1024).toFixed(0)} KB)`;
+        elStatus.textContent = `Saved ${fn}`;
       }
 
       elRecBtn.addEventListener('click', startRecordingFlow);
@@ -1253,7 +1253,7 @@
         r.onload = async ev => {
           try {
             const data = JSON.parse(ev.target.result);
-            if (!Array.isArray(data.tracks) || !data.tracks.length) { elStatus.textContent = 'No audio tracks[] in file'; return; }
+            if (!Array.isArray(data.tracks) || !data.tracks.length) { elStatus.textContent = 'That file has no recordings in it'; return; }
             const { ac } = getHostAudio();
             stopLayers();
             tdTracks.length = 0;

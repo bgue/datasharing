@@ -40,12 +40,12 @@
       <span class="w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_10px_#fbbf24]"></span>
       <div>
         <h1 class="text-sm sm:text-base font-bold tracking-wide text-amber-100">Thumb Piano</h1>
-        <p class="text-[11px] text-amber-200/60">Bend &amp; release steel tines, strum thumb rolls, cup the gourd hole, or rattle the bottle caps</p>
+        <p class="text-[11px] text-amber-200/60">Flick the metal keys with your thumbs. Cover the hole for a wah.</p>
       </div>
     </div>
     <div class="flex items-center gap-2">
       <button id="tuningBtn" type="button" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-amber-500/20 text-amber-200 border border-amber-400/30 hover:bg-amber-500/30 transition">
-        Tuning: Nyamaropa
+        Notes: Traditional
       </button>
       <button id="buzzBtn" type="button" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-emerald-500/20 text-emerald-200 border border-emerald-400/30 hover:bg-emerald-500/30 transition">
         Bottle Caps: ON
@@ -67,19 +67,39 @@
 
     const TUNINGS = [
       {
-        name: 'Nyamaropa',
+        name: 'Traditional',
         notes: [220.00, 261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25, 783.99, 880.00, 1046.50, 1174.66],
         labels: ['A3','C4','D4','E4','G4','A4','C5','D5','E5','G5','A5','C6','D6']
       },
       {
-        name: 'G Pentatonic',
+        name: "Can't miss (pentatonic)",
         notes: [196.00, 220.00, 246.94, 293.66, 329.63, 392.00, 440.00, 493.88, 587.33, 659.25, 783.99, 880.00, 987.77],
         labels: ['G3','A3','B3','D4','E4','G4','A4','B4','D5','E5','G5','A5','B5']
       },
       {
-        name: 'D Dorian',
+        name: 'Smooth (Dorian)',
         notes: [146.83, 174.61, 196.00, 220.00, 261.63, 293.66, 329.63, 349.23, 392.00, 440.00, 493.88, 523.25, 587.33],
         labels: ['D3','F3','G3','A3','C4','D4','E4','F4','G4','A4','B4','C5','D5']
+      },
+      {
+        name: 'One happy chord',
+        notes: [130.81, 164.81, 196.0, 261.63, 329.63, 392.0, 523.25, 659.26, 783.99, 1046.5, 1318.51, 1567.98, 2093.0],
+        labels: ['C3', 'E3', 'G3', 'C4', 'E4', 'G4', 'C5', 'E5', 'G5', 'C6', 'E6', 'G6', 'C7']
+      },
+      {
+        name: 'Dreamy (Lydian)',
+        notes: [174.61, 196.0, 220.0, 246.94, 261.63, 293.66, 329.63, 349.23, 392.0, 440.0, 493.88, 523.25, 587.33],
+        labels: ['F3', 'G3', 'A3', 'B3', 'C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5', 'D5']
+      },
+      {
+        name: 'Misty (Hirajoshi)',
+        notes: [146.83, 164.81, 174.61, 220.0, 233.08, 293.66, 329.63, 349.23, 440.0, 466.16, 587.33, 659.26, 698.46],
+        labels: ['D3', 'E3', 'F3', 'A3', 'Bb3', 'D4', 'E4', 'F4', 'A4', 'Bb4', 'D5', 'E5', 'F5']
+      },
+      {
+        name: 'Desert (Phrygian dominant)',
+        notes: [146.83, 155.56, 185.0, 196.0, 220.0, 233.08, 261.63, 293.66, 311.13, 369.99, 392.0, 440.0, 466.16],
+        labels: ['D3', 'Eb3', 'F#3', 'G3', 'A3', 'Bb3', 'C4', 'D4', 'Eb4', 'F#4', 'G4', 'A4', 'Bb4']
       }
     ];
 
@@ -300,7 +320,7 @@
       ctx.font = '700 9px ui-monospace, monospace';
       ctx.fillStyle = 'rgba(254,243,199,0.5)';
       ctx.textAlign = 'center';
-      ctx.fillText(state.gourdCup > 0.05 ? `WAH ${Math.round(state.gourdCup * 100)}%` : 'CUP FOR WAH', L.hole.x, L.hole.y + L.hole.r + 16);
+      ctx.fillText(state.gourdCup > 0.05 ? `WAH ${Math.round(state.gourdCup * 100)}%` : 'COVER FOR WAH', L.hole.x, L.hole.y + L.hole.r + 16);
 
       // Forged Iron Bridge Bar + Bolts
       ctx.fillStyle = '#27272a';
@@ -489,7 +509,7 @@
     document.getElementById('tuningBtn').addEventListener('click', () => {
       initAudio();
       state.tuningIdx = (state.tuningIdx + 1) % TUNINGS.length;
-      document.getElementById('tuningBtn').textContent = 'Tuning: ' + TUNINGS[state.tuningIdx].name;
+      document.getElementById('tuningBtn').textContent = 'Notes: ' + TUNINGS[state.tuningIdx].name;
     });
     document.getElementById('buzzBtn').addEventListener('click', () => {
       state.buzzOn = !state.buzzOn;
@@ -507,7 +527,7 @@
   <section id="trackDeckBar" class="border-t border-slate-800 bg-[#0b101b] px-3 py-2 text-xs">
     <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
       <div class="flex flex-wrap items-center gap-1.5">
-        <span class="font-extrabold text-amber-300 uppercase tracking-wider text-[10px] mr-1">📼 TrackDeck</span>
+        <span class="font-extrabold text-amber-300 uppercase tracking-wider text-[10px] mr-1">📼 Tape deck</span>
         <button id="tdRecBtn" type="button" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold transition">● Record Layer 1</button>
         <button id="tdRedoBtn" type="button" class="hidden px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold transition">↻ Redo My Layer</button>
         <button id="tdPlayBtn" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition">▶ Play Layers (0)</button>
@@ -694,7 +714,7 @@
           }
           tdReplaceIdx = -1;
           tdLastMyTrackId = newId;
-          elStatus.textContent = `Saved Layer ${tdTracks.length} (${(wavU8.length / 1024).toFixed(0)} KB WAV)`;
+          elStatus.textContent = `Saved Layer ${tdTracks.length}`;
           renderLayers();
           startLayers();
         });
@@ -703,14 +723,14 @@
       function startRecordingFlow() {
         const { ac, bus } = getHostAudio();
         if (tdRecording) { finishRecording(ac, bus); return; }
-        if (!bus) { elStatus.textContent = 'Play a note first to wake the synth audio engine, then tap Record'; return; }
+        if (!bus) { elStatus.textContent = 'Play a note first, then tap Record'; return; }
         const curBpm = getBpm();
         const beatMs = 60000 / curBpm;
         const loopMs = beatMs * 16;
 
         let count = 4;
         elRecBtn.textContent = `Countdown ${count}...`;
-        elStatus.textContent = `Count-in at ${curBpm} BPM — get ready!`;
+        elStatus.textContent = `Get ready!`;
         clearInterval(tdCountdownTimer);
         tdCountdownTimer = setInterval(() => {
           count--;
@@ -760,7 +780,7 @@
             const file = new File([blob], fn, { type: 'application/json' });
             if (navigator.canShare && navigator.canShare({ files: [file] })) {
               await navigator.share({ title: 'Sonic Suite Tape', text: `Add Layer ${tdTracks.length + 1} at ${curBpm} BPM!`, files: [file] });
-              elStatus.textContent = 'Shared tape via Share Sheet!';
+              elStatus.textContent = 'Tape shared!';
               return;
             }
           } catch (err) { if (err && err.name === 'AbortError') return; }
@@ -769,7 +789,7 @@
         a.href = URL.createObjectURL(blob);
         a.download = fn;
         a.click();
-        elStatus.textContent = `Exported ${fn} (${(jsonStr.length / 1024).toFixed(0)} KB)`;
+        elStatus.textContent = `Saved ${fn}`;
       }
 
       elRecBtn.addEventListener('click', startRecordingFlow);
@@ -793,7 +813,7 @@
         r.onload = async ev => {
           try {
             const data = JSON.parse(ev.target.result);
-            if (!Array.isArray(data.tracks) || !data.tracks.length) { elStatus.textContent = 'No audio tracks[] in file'; return; }
+            if (!Array.isArray(data.tracks) || !data.tracks.length) { elStatus.textContent = 'That file has no recordings in it'; return; }
             const { ac } = getHostAudio();
             stopLayers();
             tdTracks.length = 0;

@@ -56,7 +56,7 @@
 
   <section class="panel row">
     <label class="t">Key <select id="keySel"></select></label>
-    <label class="t">World <select id="worldSel"><option value="0">Neon city (major)</option><option value="1">Deep cave (minor)</option><option value="2">Boss fight (phrygian)</option></select></label>
+    <label class="t">World <select id="worldSel"><option value="0">Neon city (happy)</option><option value="1">Deep cave (sad)</option><option value="2">Boss fight (dark)</option><option value="3">Cloud castle (dreamy)</option><option value="4">Haunted house (spooky)</option><option value="5">Desert ruins (mysterious)</option></select></label>
     <button class="b" id="resetBtn" type="button">Reset unlocks</button>
   </section>
 
@@ -79,7 +79,7 @@ const CHANS = [
   { name: '🟩 Lead', color: '#4ade80' },
   { name: '✨ Arp', color: '#facc15' }
 ];
-const WORLDS = [[0, 2, 4, 5, 7, 9, 11], [0, 2, 3, 5, 7, 8, 10], [0, 1, 3, 5, 7, 8, 10]];
+const WORLDS = [[0, 2, 4, 5, 7, 9, 11], [0, 2, 3, 5, 7, 8, 10], [0, 1, 3, 5, 7, 8, 10], [0, 2, 4, 6, 7, 9, 11], [0, 2, 3, 5, 7, 8, 11], [0, 1, 4, 5, 7, 8, 10]];
 const NOTE = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
 const DRUM_NAMES = ['KICK', 'SNARE', 'HAT', 'OPEN', 'TOM▲', 'TOM▼', 'CRASH', 'COIN'];
 const CHORDS = [0, 3, 4, 5, 1, 2, 6, 7];   // arp chords on these scale degrees
@@ -253,7 +253,7 @@ function drawScreen() {
   const W = 256, H = 112, now = performance.now();
   pollPads(); watchLayers();
   // original scene: a neon grid world, different colors per world
-  const PAL = [['#0f172a', '#1e1b4b', '#22d3ee', '#a855f7'], ['#020617', '#0f2a1f', '#34d399', '#0ea5e9'], ['#1c0505', '#3b0a0a', '#f97316', '#e11d48']][world];
+  const PAL = [['#0f172a', '#1e1b4b', '#22d3ee', '#a855f7'], ['#020617', '#0f2a1f', '#34d399', '#0ea5e9'], ['#1c0505', '#3b0a0a', '#f97316', '#e11d48'], ['#1e1b4b', '#4c1d95', '#f0abfc', '#7dd3fc'], ['#0a0a14', '#241236', '#c084fc', '#84cc16'], ['#2a1505', '#5c3310', '#fbbf24', '#fb923c']][world];
   const grad = sx.createLinearGradient(0, 0, 0, 92); grad.addColorStop(0, PAL[0]); grad.addColorStop(1, PAL[1]); sx.fillStyle = grad; sx.fillRect(0, 0, W, H);
   sx.fillStyle = 'rgba(255,255,255,.5)'; for (let i = 0; i < 18; i++) sx.fillRect((i * 53 - scroll * 0.1) % W + (i * 53 - scroll * 0.1 < 0 ? W : 0), (i * 37) % 60 + 4, 1, 1);   // stars
   scroll += core.isPlaying() ? 0.8 : 0.15;
@@ -314,7 +314,7 @@ core = SonicCore.create({
   evRow: (ev) => (ev.a & 7) / 7,
   params: {
     get: () => ({ key, world }),
-    set: (p) => { if (p.has('key')) key = Math.max(0, Math.min(11, +p.get('key') || 0)); if (p.has('world')) world = Math.max(0, Math.min(2, +p.get('world') || 0)); }
+    set: (p) => { if (p.has('key')) key = Math.max(0, Math.min(11, +p.get('key') || 0)); if (p.has('world')) world = Math.max(0, Math.min(WORLDS.length - 1, +p.get('world') || 0)); }
   },
   onLoad: () => { syncSel(); buildButtons(); },
   shareText: (n) => n ? 'Chip tune! Add a channel.' : 'Make an 8-bit loop with me!',

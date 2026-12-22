@@ -40,7 +40,7 @@
       </div>
       <div>
         <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-100">Living Dots</h1>
-        <p class="text-xs text-slate-400">Toroidal Game of Life · 303 Acid Synth &amp; Electro Drums</p>
+        <p class="text-xs text-slate-400">Dots are born, move and die by simple rules. Each one makes a sound.</p>
       </div>
     </div>
 
@@ -49,7 +49,7 @@
         ▶ Play
       </button>
       <button id="stepBtn" class="px-3 py-2 rounded-lg font-medium text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 transition">
-        Step Gen
+        One step
       </button>
       <div class="flex items-center gap-2 bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5">
         <span class="text-[11px] text-slate-400 uppercase">BPM</span>
@@ -63,31 +63,48 @@
     <!-- Pattern Stamps & Rule Controls -->
     <section class="flex flex-wrap items-center justify-between gap-2 bg-[#0d1322] border border-slate-800 rounded-xl p-3">
       <div class="flex flex-wrap items-center gap-1.5">
-        <span class="text-xs text-slate-400 mr-1">Stamp:</span>
+        <span class="text-xs text-slate-400 mr-1">Drop in:</span>
         <button data-stamp="glider" class="stamp-btn px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs text-cyan-300 font-medium">Glider</button>
-        <button data-stamp="pulsar" class="stamp-btn px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs text-cyan-300 font-medium">Pulsar</button>
+        <button data-stamp="pulsar" class="stamp-btn px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs text-cyan-300 font-medium">Blinker star</button>
         <button data-stamp="lwss" class="stamp-btn px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs text-cyan-300 font-medium">Spaceship</button>
-        <button data-stamp="random" class="stamp-btn px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs text-purple-300 font-medium">Random Soup</button>
+        <button data-stamp="random" class="stamp-btn px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs text-purple-300 font-medium">Surprise me</button>
         <button data-stamp="clear" class="stamp-btn px-2.5 py-1 rounded bg-rose-950/60 hover:bg-rose-900/60 border border-rose-500/30 text-xs text-rose-300 font-medium">Clear</button>
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
         <select id="ruleSelect" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-slate-200 focus:outline-none">
-          <option value="life">Rule: Conway Life (B3/S23)</option>
-          <option value="highlife">Rule: HighLife (B36/S23)</option>
-          <option value="seeds">Rule: Seeds (B2/S)</option>
+          <option value="life">Rules: Classic Life</option>
+          <option value="highlife">Rules: Copycats</option>
+          <option value="seeds">Rules: Fireworks</option>
         </select>
         <select id="scaleSelect" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-slate-200 focus:outline-none">
-          <option value="minor">Scale: Minor Pentatonic</option>
-          <option value="phrygian">Scale: Phrygian Acid</option>
-          <option value="dorian">Scale: Dorian</option>
-          <option value="hirajoshi">Scale: Hirajoshi</option>
+        <optgroup label="Simple">
+          <option value="openfifths">Fifths (open &amp; strong)</option>
+          <option value="majchord">One happy chord (major)</option>
+          <option value="minchord">One sad chord (minor)</option>
+        </optgroup>
+        <optgroup label="Moods">
+          <option value="major">Happy (major)</option>
+          <option value="minor" selected>Cool (minor pentatonic)</option>
+          <option value="pentatonic">Can't miss (pentatonic)</option>
+          <option value="blues">Bluesy (blues)</option>
+          <option value="lydian">Dreamy (Lydian)</option>
+          <option value="dorian">Smooth (Dorian)</option>
+        </optgroup>
+        <optgroup label="Far-out">
+          <option value="phrygian">Desert (Phrygian dominant)</option>
+          <option value="harmminor">Spooky (harmonic minor)</option>
+          <option value="hirajoshi">Misty (Hirajoshi)</option>
+          <option value="insen">Moonlit (In Sen)</option>
+          <option value="wholetone">Floating (whole tone)</option>
+          <option value="hungarian">Mysterious (Hungarian minor)</option>
+        </optgroup>
         </select>
         <select id="evolveSelect" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-slate-200 focus:outline-none">
-          <option value="4">Evolve: Every 4 Steps</option>
-          <option value="1">Evolve: Every Step</option>
-          <option value="8">Evolve: Every 8 Steps</option>
-          <option value="0">Evolve: Frozen (Loop)</option>
+          <option value="4">Change: Every 4 steps</option>
+          <option value="1">Change: Every step</option>
+          <option value="8">Change: Every 8 steps</option>
+          <option value="0">Change: Never (loop it)</option>
         </select>
       </div>
     </section>
@@ -95,7 +112,7 @@
     <!-- 24x16 Cellular Grid -->
     <section class="rounded-2xl border border-slate-800 bg-[#0a0f1c] p-3 shadow-2xl flex flex-col gap-2">
       <div class="flex items-center justify-between text-xs text-slate-400 px-1">
-        <span>Click or drag on the 24×16 grid to paint living cells</span>
+        <span>Draw on the grid to bring dots to life</span>
         <span id="popReadout" class="mono text-purple-400 font-semibold">Cells: 0 · Gen: 0</span>
       </div>
       <div class="relative h-72 sm:h-80 rounded-xl overflow-hidden border border-slate-800 bg-[#050811]">
@@ -106,23 +123,23 @@
     <!-- 303 Acid & Electro Synth Controls -->
     <section class="grid grid-cols-2 sm:grid-cols-5 gap-3 bg-[#0d1322] border border-slate-800 rounded-xl p-4 text-xs">
       <label class="flex flex-col gap-1">
-        <span class="flex justify-between text-slate-400"><span>303 Cutoff</span><span id="cutVal" class="mono text-cyan-400">900 Hz</span></span>
+        <span class="flex justify-between text-slate-400"><span>Dark to bright</span><span id="cutVal" class="mono text-cyan-400">900 Hz</span></span>
         <input id="cutSlider" type="range" min="180" max="3600" step="20" value="900" />
       </label>
       <label class="flex flex-col gap-1">
-        <span class="flex justify-between text-slate-400"><span>Resonance (Q)</span><span id="resVal" class="mono text-purple-400">11.0</span></span>
+        <span class="flex justify-between text-slate-400"><span>Squelch</span><span id="resVal" class="mono text-purple-400">11.0</span></span>
         <input id="resSlider" type="range" min="1" max="20" step="0.5" value="11" />
       </label>
       <label class="flex flex-col gap-1">
-        <span class="flex justify-between text-slate-400"><span>Acid Decay</span><span id="decVal" class="mono text-cyan-400">220ms</span></span>
+        <span class="flex justify-between text-slate-400"><span>How long notes ring</span><span id="decVal" class="mono text-cyan-400">220ms</span></span>
         <input id="decSlider" type="range" min="0.08" max="0.55" step="0.01" value="0.22" />
       </label>
       <label class="flex flex-col gap-1">
-        <span class="flex justify-between text-slate-400"><span>Stereo Delay</span><span id="delVal" class="mono text-purple-400">35%</span></span>
+        <span class="flex justify-between text-slate-400"><span>Echo</span><span id="delVal" class="mono text-purple-400">35%</span></span>
         <input id="delSlider" type="range" min="0" max="0.7" step="0.01" value="0.35" />
       </label>
       <label class="flex flex-col gap-1 col-span-2 sm:col-span-1">
-        <span class="flex justify-between text-slate-400"><span>Master Vol</span><span id="volVal" class="mono text-emerald-400">80%</span></span>
+        <span class="flex justify-between text-slate-400"><span>Volume</span><span id="volVal" class="mono text-emerald-400">80%</span></span>
         <input id="volSlider" type="range" min="0" max="1" step="0.01" value="0.80" />
       </label>
     </section>
@@ -135,7 +152,18 @@
       minor: [0, 3, 5, 7, 10, 12, 15, 17, 19, 22, 24, 27, 29, 31, 34, 36],
       phrygian: [0, 1, 4, 5, 7, 8, 10, 12, 13, 16, 17, 19, 20, 22, 24, 25],
       dorian: [0, 2, 3, 5, 7, 9, 10, 12, 14, 15, 17, 19, 21, 22, 24, 26],
-      hirajoshi: [0, 2, 3, 7, 8, 12, 14, 15, 19, 20, 24, 26, 27, 31, 32, 36]
+      hirajoshi: [0, 2, 3, 7, 8, 12, 14, 15, 19, 20, 24, 26, 27, 31, 32, 36],
+      openfifths: [0, 5, 7, 12, 17, 19, 24, 29, 31, 36, 41, 43, 48, 53, 55, 60],
+      majchord: [0, 4, 7, 12, 16, 19, 24, 28, 31, 36, 40, 43, 48, 52, 55, 60],
+      minchord: [0, 3, 7, 12, 15, 19, 24, 27, 31, 36, 39, 43, 48, 51, 55, 60],
+      major: [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19, 21, 23, 24, 26],
+      pentatonic: [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28, 31, 33, 36],
+      blues: [0, 3, 5, 6, 7, 10, 12, 15, 17, 18, 19, 22, 24, 27, 29, 30],
+      lydian: [0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26],
+      harmminor: [0, 2, 3, 5, 7, 8, 11, 12, 14, 15, 17, 19, 20, 23, 24, 26],
+      insen: [0, 1, 5, 7, 10, 12, 13, 17, 19, 22, 24, 25, 29, 31, 34, 36],
+      wholetone: [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30],
+      hungarian: [0, 2, 3, 6, 7, 8, 11, 12, 14, 15, 18, 19, 20, 23, 24, 26]
     };
 
     let grid = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
@@ -291,7 +319,7 @@
     function updatePopReadout() {
       let count = 0;
       for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) count += grid[r][c];
-      document.getElementById('popReadout').textContent = `Cells: ${count} · Gen: ${genCount}`;
+      document.getElementById('popReadout').textContent = `${count} dots alive`;
       return count;
     }
 
@@ -484,17 +512,17 @@
       <div class="flex flex-wrap items-center gap-2">
         <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-slate-900 border border-slate-700 mono text-[11px] text-amber-300">
           <span id="interopBusDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
-          <span id="interopLineageBadge">Living Dots · Lineage: Root</span>
+          <span id="interopLineageBadge">Living Dots</span>
         </span>
         <div class="flex items-center gap-1 bg-slate-900 border border-slate-800 rounded px-2 py-1">
           <span class="text-[10px] uppercase text-slate-400 mono">Room</span>
           <input id="interopRoomInput" type="text" value="studio-alpha" class="bg-transparent text-cyan-300 mono text-xs w-24 focus:outline-none" />
         </div>
         <button id="interopSyncToggleBtn" class="px-2.5 py-1 rounded bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-300 font-semibold transition">
-          🌐 Room Sync: ON
+          🌐 Match my other tabs: ON
         </button>
         <button id="interopGhostBtn" class="px-2.5 py-1 rounded bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/40 text-purple-300 font-medium transition">
-          👻 Ghost Overdub: OFF
+          👻 Ghost hands: OFF
         </button>
       </div>
 
@@ -503,10 +531,10 @@
           🔗 Send link
         </button>
         <button id="interopDownloadBtn" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium transition">
-          ⬇ Export .synth.json v2
+          ⬇ Save sound
         </button>
         <label class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium cursor-pointer transition">
-          ⬆ Import / Drop Patch
+          ⬆ Load sound
           <input id="interopUploadInput" type="file" accept=".json" class="hidden" />
         </label>
         <span id="interopToast" class="hidden px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 mono text-[11px]">
@@ -676,7 +704,7 @@
           };
           const badge = document.getElementById('interopLineageBadge');
           if (badge) {
-            badge.textContent = SYNTH_LABEL + ' · Lineage: ' + h.join(' → ');
+            badge.textContent = SYNTH_LABEL + (h.length > 1 ? ' · remixed' : '');
           }
         }
         if (Array.isArray(data.morphTimeline) && data.morphTimeline.length > 0) {
@@ -712,7 +740,7 @@
           applyUniversalMacrosToSliders(data.universalMacros);
         }
         if (!fromRealtimeBus) {
-          showToast('Loaded Patch (' + (data.lineage?.originSynth || 'synth') + ')');
+          showToast('Sound loaded');
         }
       }
 
@@ -761,7 +789,7 @@
       if (syncBtn) {
         syncBtn.addEventListener('click', () => {
           roomSyncEnabled = !roomSyncEnabled;
-          syncBtn.textContent = roomSyncEnabled ? '🌐 Room Sync: ON' : '🌐 Room Sync: OFF';
+          syncBtn.textContent = roomSyncEnabled ? '🌐 Match my other tabs: ON' : '🌐 Match my other tabs: OFF';
           syncBtn.className = roomSyncEnabled
             ? 'px-2.5 py-1 rounded bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-300 font-semibold transition'
             : 'px-2.5 py-1 rounded bg-slate-800 text-slate-400 border border-slate-700 font-medium transition';
@@ -772,7 +800,7 @@
       if (ghostBtn) {
         ghostBtn.addEventListener('click', () => {
           ghostActive = !ghostActive;
-          ghostBtn.textContent = ghostActive ? '👻 Ghost Overdub: ON' : '👻 Ghost Overdub: OFF';
+          ghostBtn.textContent = ghostActive ? '👻 Ghost hands: ON' : '👻 Ghost hands: OFF';
           ghostBtn.className = ghostActive
             ? 'px-2.5 py-1 rounded bg-purple-500/30 border border-purple-400 text-purple-200 font-semibold transition shadow-md shadow-purple-500/20'
             : 'px-2.5 py-1 rounded bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/40 text-purple-300 font-medium transition';
@@ -796,7 +824,7 @@
           a.href = URL.createObjectURL(blob);
           a.download = SYNTH_ID + '_' + env.lineage.patchId + '.synth.json';
           a.click();
-          showToast('Exported .synth.json');
+          showToast('Sound saved');
         });
       }
 
@@ -874,7 +902,7 @@
   <section id="trackDeckBar" class="border-t border-slate-800 bg-[#0b101b] px-3 py-2 text-xs">
     <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
       <div class="flex flex-wrap items-center gap-1.5">
-        <span class="font-extrabold text-amber-300 uppercase tracking-wider text-[10px] mr-1">📼 TrackDeck</span>
+        <span class="font-extrabold text-amber-300 uppercase tracking-wider text-[10px] mr-1">📼 Tape deck</span>
         <button id="tdRecBtn" type="button" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold transition">● Record Layer 1</button>
         <button id="tdRedoBtn" type="button" class="hidden px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold transition">↻ Redo My Layer</button>
         <button id="tdPlayBtn" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition">▶ Play Layers (0)</button>
@@ -1061,7 +1089,7 @@
           }
           tdReplaceIdx = -1;
           tdLastMyTrackId = newId;
-          elStatus.textContent = `Saved Layer ${tdTracks.length} (${(wavU8.length / 1024).toFixed(0)} KB WAV)`;
+          elStatus.textContent = `Saved Layer ${tdTracks.length}`;
           renderLayers();
           startLayers();
         });
@@ -1070,14 +1098,14 @@
       function startRecordingFlow() {
         const { ac, bus } = getHostAudio();
         if (tdRecording) { finishRecording(ac, bus); return; }
-        if (!bus) { elStatus.textContent = 'Play a note first to wake the synth audio engine, then tap Record'; return; }
+        if (!bus) { elStatus.textContent = 'Play a note first, then tap Record'; return; }
         const curBpm = getBpm();
         const beatMs = 60000 / curBpm;
         const loopMs = beatMs * 16;
 
         let count = 4;
         elRecBtn.textContent = `Countdown ${count}...`;
-        elStatus.textContent = `Count-in at ${curBpm} BPM — get ready!`;
+        elStatus.textContent = `Get ready!`;
         clearInterval(tdCountdownTimer);
         tdCountdownTimer = setInterval(() => {
           count--;
@@ -1127,7 +1155,7 @@
             const file = new File([blob], fn, { type: 'application/json' });
             if (navigator.canShare && navigator.canShare({ files: [file] })) {
               await navigator.share({ title: 'Sonic Suite Tape', text: `Add Layer ${tdTracks.length + 1} at ${curBpm} BPM!`, files: [file] });
-              elStatus.textContent = 'Shared tape via Share Sheet!';
+              elStatus.textContent = 'Tape shared!';
               return;
             }
           } catch (err) { if (err && err.name === 'AbortError') return; }
@@ -1136,7 +1164,7 @@
         a.href = URL.createObjectURL(blob);
         a.download = fn;
         a.click();
-        elStatus.textContent = `Exported ${fn} (${(jsonStr.length / 1024).toFixed(0)} KB)`;
+        elStatus.textContent = `Saved ${fn}`;
       }
 
       elRecBtn.addEventListener('click', startRecordingFlow);
@@ -1160,7 +1188,7 @@
         r.onload = async ev => {
           try {
             const data = JSON.parse(ev.target.result);
-            if (!Array.isArray(data.tracks) || !data.tracks.length) { elStatus.textContent = 'No audio tracks[] in file'; return; }
+            if (!Array.isArray(data.tracks) || !data.tracks.length) { elStatus.textContent = 'That file has no recordings in it'; return; }
             const { ac } = getHostAudio();
             stopLayers();
             tdTracks.length = 0;

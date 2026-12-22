@@ -58,31 +58,31 @@
   <!-- Slide-out Hamburger Engine Drawer -->
   <aside id="engineDrawer" class="fixed inset-y-0 left-0 w-72 bg-[#11151f] border-r border-slate-800 z-50 transform -translate-x-full transition-transform duration-200 p-4 flex flex-col gap-3 shadow-2xl">
     <div class="flex items-center justify-between border-b border-slate-800 pb-2">
-      <h2 class="text-xs font-bold uppercase tracking-wider text-orange-400">WorkstationAudioEngine</h2>
+      <h2 class="text-xs font-bold uppercase tracking-wider text-orange-400">Sound settings</h2>
       <button id="closeDrawerBtn" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs text-slate-300">✕</button>
     </div>
     <label class="flex flex-col gap-1 text-xs">
-      <span class="flex justify-between text-slate-300"><span>Master Drive / Soft-Clip</span><span id="driveVal" class="mono text-orange-400">25%</span></span>
+      <span class="flex justify-between text-slate-300"><span>Crunch</span><span id="driveVal" class="mono text-orange-400">25%</span></span>
       <input id="driveSlider" type="range" min="0" max="1" step="0.02" value="0.25" />
     </label>
     <label class="flex flex-col gap-1 text-xs">
-      <span class="flex justify-between text-slate-300"><span>808 Tone / Cutoff</span><span id="toneVal" class="mono text-amber-400">65%</span></span>
+      <span class="flex justify-between text-slate-300"><span>Brightness</span><span id="toneVal" class="mono text-amber-400">65%</span></span>
       <input id="toneSlider" type="range" min="0.1" max="1" step="0.02" value="0.65" />
     </label>
     <label class="flex flex-col gap-1 text-xs">
-      <span class="flex justify-between text-slate-300"><span>808 Decay</span><span id="decayVal" class="mono text-emerald-400">55%</span></span>
+      <span class="flex justify-between text-slate-300"><span>How long drums ring</span><span id="decayVal" class="mono text-emerald-400">55%</span></span>
       <input id="decaySlider" type="range" min="0.2" max="1.2" step="0.02" value="0.55" />
     </label>
     <label class="flex flex-col gap-1 text-xs">
-      <span class="flex justify-between text-slate-300"><span>Stereo Reverb Send</span><span id="revVal" class="mono text-cyan-400">30%</span></span>
+      <span class="flex justify-between text-slate-300"><span>Echo</span><span id="revVal" class="mono text-cyan-400">30%</span></span>
       <input id="revSlider" type="range" min="0" max="0.8" step="0.02" value="0.30" />
     </label>
     <label class="flex flex-col gap-1 text-xs">
-      <span class="flex justify-between text-slate-300"><span>Master Limiter Out</span><span id="masterVal" class="mono text-white">82%</span></span>
+      <span class="flex justify-between text-slate-300"><span>Volume</span><span id="masterVal" class="mono text-white">82%</span></span>
       <input id="masterSlider" type="range" min="0" max="1" step="0.01" value="0.82" />
     </label>
     <div class="mt-auto text-[11px] text-slate-400 mono border-t border-slate-800 pt-2">
-      Brickwall Limiter: -8 dB · 12:1 · Float32 Oscilloscope
+      The volume guard is always on, so go wild.
     </div>
   </aside>
 
@@ -95,7 +95,7 @@
       </div>
       <div>
         <h1 class="text-sm sm:text-base font-bold tracking-tight">808 Grid</h1>
-        <p class="text-[11px] opacity-70">808 Drum Sequencer · 4-Track Melodic Synth · 3/4, 4/4, 6/8 &amp; Artist Presets</p>
+        <p class="text-[11px] opacity-70">Light up squares to build a beat, then add notes on top</p>
       </div>
     </div>
 
@@ -111,36 +111,56 @@
       </div>
 
       <select id="timeSigSelect" class="bg-stone-900 border border-stone-700 rounded-lg px-2 py-1.5 text-xs text-amber-200">
-        <option value="16" selected>4/4 (16 Steps)</option>
-        <option value="12">3/4 (12 Steps)</option>
-        <option value="12_68">6/8 (12 Steps)</option>
+        <option value="16" selected>Count in 4</option>
+        <option value="12">Count in 3 (waltz)</option>
+        <option value="12_68">Count in 6 (sway)</option>
       </select>
 
       <select id="rootSelect" class="bg-stone-900 border border-stone-700 rounded-lg px-2 py-1.5 text-xs text-amber-200">
-        <option value="55">A1 (55 Hz)</option>
-        <option value="61.74">B1 (61.7 Hz)</option>
-        <option value="65.41">C2 (65.4 Hz)</option>
-        <option value="73.42" selected>D2 (73.4 Hz)</option>
-        <option value="82.41">E2 (82.4 Hz)</option>
+        <option value="55">Key: A</option>
+        <option value="61.74">Key: B</option>
+        <option value="65.41">Key: C</option>
+        <option value="73.42" selected>Key: D</option>
+        <option value="82.41">Key: E</option>
       </select>
 
       <select id="modeSelect" class="bg-stone-900 border border-stone-700 rounded-lg px-2 py-1.5 text-xs text-cyan-300">
-        <option value="fifths" selected>Ionian Fifths</option>
-        <option value="dorian">Dorian</option>
-        <option value="phrygian">Phrygian</option>
-        <option value="pentatonic">Pentatonic</option>
+        <optgroup label="Simple">
+          <option value="octaves">Octaves (easiest)</option>
+          <option value="fifths" selected>Fifths (open &amp; strong)</option>
+          <option value="majchord">One happy chord (major)</option>
+          <option value="minchord">One sad chord (minor)</option>
+        </optgroup>
+        <optgroup label="Moods">
+          <option value="major">Happy (major)</option>
+          <option value="minor">Sad (minor)</option>
+          <option value="pentatonic">Can't miss (pentatonic)</option>
+          <option value="minpenta">Cool (minor pentatonic)</option>
+          <option value="blues">Bluesy (blues)</option>
+          <option value="lydian">Dreamy (Lydian)</option>
+          <option value="mixolydian">Sunny (Mixolydian)</option>
+          <option value="dorian">Smooth (Dorian)</option>
+        </optgroup>
+        <optgroup label="Far-out">
+          <option value="phrygian">Desert (Phrygian dominant)</option>
+          <option value="harmminor">Spooky (harmonic minor)</option>
+          <option value="hirajoshi">Misty (Hirajoshi)</option>
+          <option value="insen">Moonlit (In Sen)</option>
+          <option value="wholetone">Floating (whole tone)</option>
+          <option value="hungarian">Mysterious (Hungarian minor)</option>
+        </optgroup>
       </select>
 
       <select id="presetSelect" class="bg-stone-900 border border-stone-700 rounded-lg px-2 py-1.5 text-xs text-emerald-300">
-        <option value="lcd">Preset: LCD Soundsystem</option>
-        <option value="kraftwerk">Preset: Kraftwerk Motorik</option>
-        <option value="daftpunk">Preset: Daft Punk French</option>
+        <option value="lcd">Beat: Cowbell party</option>
+        <option value="kraftwerk">Beat: Robot highway</option>
+        <option value="daftpunk">Beat: Disco night</option>
       </select>
 
       <select id="skinSelect" class="bg-stone-900 border border-stone-700 rounded-lg px-2 py-1.5 text-xs text-slate-200">
-        <option value="skin-tr808" selected>Skin: Vintage TR-808</option>
-        <option value="skin-daw">Skin: Studio DAW</option>
-        <option value="skin-rookie">Skin: Rookie Beat Maker</option>
+        <option value="skin-tr808" selected>Look: Vintage</option>
+        <option value="skin-daw">Look: Studio</option>
+        <option value="skin-rookie">Look: Bright</option>
       </select>
     </div>
   </header>
@@ -181,23 +201,37 @@
       fifths: [1, 1.5, 2.0, 2.25, 3.0],
       dorian: [1, 1.2, 1.5, 1.7778, 2.0],
       phrygian: [1, 1.0667, 1.25, 1.5, 1.7778],
-      pentatonic: [1, 1.125, 1.25, 1.5, 1.6667]
+      pentatonic: [1, 1.125, 1.25, 1.5, 1.6667],
+      octaves: [1, 2, 4],
+      majchord: [1, 1.2599, 1.4983, 2, 2.5198],
+      minchord: [1, 1.1892, 1.4983, 2, 2.3784],
+      major: [1, 1.2599, 1.3348, 1.4983, 1.8877],
+      minor: [1, 1.1892, 1.3348, 1.4983, 1.5874],
+      minpenta: [1, 1.1892, 1.3348, 1.4983, 1.7818],
+      blues: [1, 1.1892, 1.3348, 1.4142, 1.4983],
+      lydian: [1, 1.2599, 1.4142, 1.4983, 1.8877],
+      mixolydian: [1, 1.2599, 1.4983, 1.6818, 1.7818],
+      harmminor: [1, 1.1892, 1.4983, 1.5874, 1.8877],
+      hirajoshi: [1, 1.1225, 1.1892, 1.4983, 1.5874],
+      insen: [1, 1.0595, 1.3348, 1.4983, 1.7818],
+      wholetone: [1, 1.1225, 1.2599, 1.4142, 1.5874],
+      hungarian: [1, 1.1892, 1.4142, 1.4983, 1.8877]
     };
 
     const DRUM_TRACKS = [
-      { id: 'kick', name: 'BD 808 Kick', short: 'BD', color: 'bg-red-500', vol: 0.9 },
-      { id: 'snare', name: 'SD Snare', short: 'SD', color: 'bg-orange-400', vol: 0.8 },
-      { id: 'clap', name: 'CP Hand Clap', short: 'CP', color: 'bg-amber-400', vol: 0.7 },
-      { id: 'ch', name: 'CH Closed Hat', short: 'CH', color: 'bg-yellow-300', vol: 0.65 },
-      { id: 'oh', name: 'OH Open Hat', short: 'OH', color: 'bg-lime-400', vol: 0.6 },
-      { id: 'cow', name: 'CB Cowbell', short: 'CB', color: 'bg-cyan-400', vol: 0.55 }
+      { id: 'kick', name: 'Kick', short: 'KIK', color: 'bg-red-500', vol: 0.9 },
+      { id: 'snare', name: 'Snare', short: 'SNR', color: 'bg-orange-400', vol: 0.8 },
+      { id: 'clap', name: 'Clap', short: 'CLP', color: 'bg-amber-400', vol: 0.7 },
+      { id: 'ch', name: 'Hi-hat', short: 'HAT', color: 'bg-yellow-300', vol: 0.65 },
+      { id: 'oh', name: 'Open hat', short: 'OPN', color: 'bg-lime-400', vol: 0.6 },
+      { id: 'cow', name: 'Cowbell', short: 'COW', color: 'bg-cyan-400', vol: 0.55 }
     ];
 
     const SYNTH_TRACKS = [
-      { id: 'bass', name: 'Bassline Saw', short: 'BAS', oct: 1, type: 'sawtooth', vol: 0.7 },
-      { id: 'lead', name: 'Arp Pluck', short: 'ARP', oct: 2, type: 'triangle', vol: 0.55 },
-      { id: 'chord', name: 'Fifth Pad', short: 'PAD', oct: 2, type: 'sine', vol: 0.5 },
-      { id: 'fm', name: 'FM Bell', short: 'BEL', oct: 4, type: 'sine', vol: 0.45 }
+      { id: 'bass', name: 'Bass', short: 'BAS', oct: 1, type: 'sawtooth', vol: 0.7 },
+      { id: 'lead', name: 'Pluck', short: 'ARP', oct: 2, type: 'triangle', vol: 0.55 },
+      { id: 'chord', name: 'Soft pad', short: 'PAD', oct: 2, type: 'sine', vol: 0.5 },
+      { id: 'fm', name: 'Bell', short: 'BEL', oct: 4, type: 'sine', vol: 0.45 }
     ];
 
     let stepCount = 16;
@@ -458,6 +492,9 @@
       document.getElementById('dropBarBtn').style.display = barCount > 1 ? '' : 'none';
     }
 
+    const NOTE_NAMES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
+    function noteName(deg) { const sc = MODES[currentMode] || MODES.fifths; return NOTE_NAMES[((Math.round(69 + 12 * Math.log2(rootHz * sc[deg % sc.length] / 440)) % 12) + 12) % 12]; }
+
     // Render Grids
     function renderGrids() {
       const dg = document.getElementById('drumGrid');
@@ -518,7 +555,7 @@
           btn.className = `h-7 rounded text-[10px] mono transition ${
             deg >= 0 ? 'bg-cyan-400 text-slate-950 font-bold' : (s % 4 === 0 ? 'bg-stone-800/90 hover:bg-stone-700' : 'bg-stone-900/90 hover:bg-stone-800')
           }`;
-          btn.textContent = deg >= 0 ? ['I', 'II', 'III', 'V', 'VI'][deg] : '·';
+          btn.textContent = deg >= 0 ? noteName(deg) : '·';
           btn.dataset.step = s;
           if (s % 4 === 0) btn.classList.add('beat1');
           if (deg < 0) btn.classList.add('step-off'); else btn.classList.add('on');
@@ -559,8 +596,8 @@
       curStep = curStep % stepCount;
       renderGrids();
     });
-    document.getElementById('rootSelect').addEventListener('change', (e) => { rootHz = Number(e.target.value); });
-    document.getElementById('modeSelect').addEventListener('change', (e) => { currentMode = e.target.value; });
+    document.getElementById('rootSelect').addEventListener('change', (e) => { rootHz = Number(e.target.value); renderGrids(); });
+    document.getElementById('modeSelect').addEventListener('change', (e) => { currentMode = e.target.value; renderGrids(); });
     document.getElementById('presetSelect').addEventListener('change', (e) => { loadPreset(e.target.value); });
     document.getElementById('skinSelect').addEventListener('change', (e) => {
       document.body.className = `${e.target.value} min-h-screen flex flex-col`;
@@ -649,17 +686,17 @@
       <div class="flex flex-wrap items-center gap-2">
         <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-slate-900 border border-slate-700 mono text-[11px] text-amber-300">
           <span id="interopBusDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
-          <span id="interopLineageBadge">808 Grid · Lineage: Root</span>
+          <span id="interopLineageBadge">808 Grid</span>
         </span>
         <div class="flex items-center gap-1 bg-slate-900 border border-slate-800 rounded px-2 py-1">
           <span class="text-[10px] uppercase text-slate-400 mono">Room</span>
           <input id="interopRoomInput" type="text" value="studio-alpha" class="bg-transparent text-cyan-300 mono text-xs w-24 focus:outline-none" />
         </div>
         <button id="interopSyncToggleBtn" class="px-2.5 py-1 rounded bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-300 font-semibold transition">
-          🌐 Room Sync: ON
+          🌐 Match my other tabs: ON
         </button>
         <button id="interopGhostBtn" class="px-2.5 py-1 rounded bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/40 text-purple-300 font-medium transition">
-          👻 Ghost Overdub: OFF
+          👻 Ghost hands: OFF
         </button>
       </div>
       <div class="flex flex-wrap items-center gap-1.5">
@@ -667,16 +704,16 @@
           🔗 Send link
         </button>
         <button id="interopDownloadBtn" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium transition">
-          ⬇ Export .synth.json v2
+          ⬇ Save sound
         </button>
         <button id="exportMidiBtn" type="button" class="px-2.5 py-1 rounded bg-amber-600/80 hover:bg-amber-500 border border-amber-400/50 text-white font-semibold transition">
-          🎹 Export .mid
+          🎹 Save as MIDI
         </button>
         <button id="shareMidiBtn" type="button" class="px-2.5 py-1 rounded bg-sky-600/80 hover:bg-sky-500 border border-sky-400/50 text-white font-semibold transition">
-          📤 Share .mid
+          📤 Share MIDI
         </button>
         <label class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium cursor-pointer transition">
-          ⬆ Import / Drop Patch
+          ⬆ Load sound
           <input id="interopUploadInput" type="file" accept=".json" class="hidden" />
         </label>
         <span id="interopToast" class="hidden px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 mono text-[11px]">Saved</span>
@@ -777,7 +814,7 @@
           const h = Array.isArray(data.lineage.history) ? data.lineage.history.slice(-4) : [data.lineage.originSynth || SYNTH_ID];
           patchLineage = { patchId: data.lineage.patchId || patchLineage.patchId, parentPatchId: data.lineage.parentPatchId || null, originSynth: data.lineage.originSynth || SYNTH_ID, history: h };
           const badge = document.getElementById('interopLineageBadge');
-          if (badge) badge.textContent = SYNTH_LABEL + ' · Lineage: ' + h.join(' → ');
+          if (badge) badge.textContent = SYNTH_LABEL + (h.length > 1 ? ' · remixed' : '');
         }
         if (Array.isArray(data.morphTimeline) && data.morphTimeline.length) importedMorphTimeline = data.morphTimeline;
         if (data.musicalContext) {
@@ -787,7 +824,7 @@
           if (m && data.musicalContext.mode) { safeSetControl(m, data.musicalContext.mode); m.dispatchEvent(new Event('change', { bubbles: true })); }
         }
         if (data.universalMacros) applyMacros(data.universalMacros);
-        if (!fromBus) showToast('Loaded Patch');
+        if (!fromBus) showToast('Sound loaded');
       }
 
       let bc = null;
@@ -809,11 +846,11 @@
 
       document.getElementById('interopSyncToggleBtn').addEventListener('click', (e) => {
         roomSyncEnabled = !roomSyncEnabled;
-        e.target.textContent = roomSyncEnabled ? '🌐 Room Sync: ON' : '🌐 Room Sync: OFF';
+        e.target.textContent = roomSyncEnabled ? '🌐 Match my other tabs: ON' : '🌐 Match my other tabs: OFF';
       });
       document.getElementById('interopGhostBtn').addEventListener('click', (e) => {
         ghostActive = !ghostActive;
-        e.target.textContent = ghostActive ? '👻 Ghost Overdub: ON' : '👻 Ghost Overdub: OFF';
+        e.target.textContent = ghostActive ? '👻 Ghost hands: ON' : '👻 Ghost hands: OFF';
         if (ghostTimer) clearInterval(ghostTimer);
         if (ghostActive) {
           ghostTimer = setInterval(() => {
@@ -828,7 +865,7 @@
         a.href = URL.createObjectURL(new Blob([JSON.stringify(env, null, 2)], { type: 'application/json' }));
         a.download = SYNTH_ID + '_' + env.lineage.patchId + '.synth.json';
         a.click();
-        showToast('Exported .synth.json');
+        showToast('Sound saved');
       });
       document.getElementById('interopUploadInput').addEventListener('change', (e) => {
         const f = e.target.files && e.target.files[0];
@@ -989,7 +1026,7 @@
       });
 
       const bytes = __buildMidiBytes([drumEvs, ...synthTrackArrays], bpm, ppq);
-      __deliverMidi(bytes, `tr808_${bpm}bpm_${currentMode}.mid`, 'TR-808 Groove (.mid)', shareMode);
+      __deliverMidi(bytes, `tr808_${bpm}bpm_${currentMode}.mid`, '808 Grid beat (.mid)', shareMode);
     }
 
     document.getElementById('exportMidiBtn').addEventListener('click', () => exportTr808Midi(false));
@@ -1000,7 +1037,7 @@
   <section id="trackDeckBar" class="border-t border-slate-800 bg-[#0b101b] px-3 py-2 text-xs">
     <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
       <div class="flex flex-wrap items-center gap-1.5">
-        <span class="font-extrabold text-amber-300 uppercase tracking-wider text-[10px] mr-1">📼 TrackDeck</span>
+        <span class="font-extrabold text-amber-300 uppercase tracking-wider text-[10px] mr-1">📼 Tape deck</span>
         <button id="tdRecBtn" type="button" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold transition">● Record Layer 1</button>
         <button id="tdRedoBtn" type="button" class="hidden px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold transition">↻ Redo My Layer</button>
         <button id="tdPlayBtn" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition">▶ Play Layers (0)</button>
@@ -1187,7 +1224,7 @@
           }
           tdReplaceIdx = -1;
           tdLastMyTrackId = newId;
-          elStatus.textContent = `Saved Layer ${tdTracks.length} (${(wavU8.length / 1024).toFixed(0)} KB WAV)`;
+          elStatus.textContent = `Saved Layer ${tdTracks.length}`;
           renderLayers();
           startLayers();
         });
@@ -1196,14 +1233,14 @@
       function startRecordingFlow() {
         const { ac, bus } = getHostAudio();
         if (tdRecording) { finishRecording(ac, bus); return; }
-        if (!bus) { elStatus.textContent = 'Play a note first to wake the synth audio engine, then tap Record'; return; }
+        if (!bus) { elStatus.textContent = 'Play a note first, then tap Record'; return; }
         const curBpm = getBpm();
         const beatMs = 60000 / curBpm;
         const loopMs = beatMs * 16;
 
         let count = 4;
         elRecBtn.textContent = `Countdown ${count}...`;
-        elStatus.textContent = `Count-in at ${curBpm} BPM — get ready!`;
+        elStatus.textContent = `Get ready!`;
         clearInterval(tdCountdownTimer);
         tdCountdownTimer = setInterval(() => {
           count--;
@@ -1253,7 +1290,7 @@
             const file = new File([blob], fn, { type: 'application/json' });
             if (navigator.canShare && navigator.canShare({ files: [file] })) {
               await navigator.share({ title: 'Sonic Suite Tape', text: `Add Layer ${tdTracks.length + 1} at ${curBpm} BPM!`, files: [file] });
-              elStatus.textContent = 'Shared tape via Share Sheet!';
+              elStatus.textContent = 'Tape shared!';
               return;
             }
           } catch (err) { if (err && err.name === 'AbortError') return; }
@@ -1262,7 +1299,7 @@
         a.href = URL.createObjectURL(blob);
         a.download = fn;
         a.click();
-        elStatus.textContent = `Exported ${fn} (${(jsonStr.length / 1024).toFixed(0)} KB)`;
+        elStatus.textContent = `Saved ${fn}`;
       }
 
       elRecBtn.addEventListener('click', startRecordingFlow);
@@ -1286,7 +1323,7 @@
         r.onload = async ev => {
           try {
             const data = JSON.parse(ev.target.result);
-            if (!Array.isArray(data.tracks) || !data.tracks.length) { elStatus.textContent = 'No audio tracks[] in file'; return; }
+            if (!Array.isArray(data.tracks) || !data.tracks.length) { elStatus.textContent = 'That file has no recordings in it'; return; }
             const { ac } = getHostAudio();
             stopLayers();
             tdTracks.length = 0;

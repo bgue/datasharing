@@ -36,25 +36,37 @@
       </div>
       <div>
         <h1 class="text-sm sm:text-base font-bold tracking-tight text-white">Rainbow Pipes</h1>
-        <p class="text-[11px] text-slate-400">16-Partial Rainbow Additive Organ · 19-TET / 31-TET / Bohlen-Pierce / Harmonic Series</p>
+        <p class="text-[11px] text-slate-400">Every sound is a stack of simple tones. Paint the stack.</p>
       </div>
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
       <button id="organBtn" class="px-3.5 py-1.5 rounded-lg font-semibold text-xs bg-purple-500 hover:bg-purple-400 text-white transition shadow-lg shadow-purple-500/20">
-        ▶ Sound Organ
+        ▶ Play
       </button>
       <select id="rootSelect" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-amber-200">
-        <option value="55">A1 (55 Hz)</option>
-        <option value="65.41">C2 (65.4 Hz)</option>
-        <option value="73.42" selected>D2 (73.4 Hz)</option>
-        <option value="110.00">A2 (110 Hz)</option>
+        <option value="55">Key: A (low)</option>
+        <option value="65.41">Key: C</option>
+        <option value="73.42" selected>Key: D</option>
+        <option value="110.00">Key: A (high)</option>
       </select>
       <select id="tuningSelect" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-cyan-300">
-        <option value="harmonic" selected>Tuning: Pure Harmonic Series (1–16)</option>
-        <option value="19tet">Tuning: 19-TET Microtonal</option>
-        <option value="31tet">Tuning: 31-TET Meantone</option>
-        <option value="bohlen">Tuning: Bohlen-Pierce (3:1 Tritave)</option>
+        <optgroup label="Simple">
+          <option value="fifths">Fifths (open &amp; strong)</option>
+          <option value="majchord">One happy chord (major)</option>
+        </optgroup>
+        <optgroup label="Moods">
+          <option value="major">Happy (major)</option>
+          <option value="minor">Sad (minor)</option>
+          <option value="pentatonic">Can't miss (pentatonic)</option>
+          <option value="piano">Every piano note</option>
+        </optgroup>
+        <optgroup label="Far-out">
+          <option value="harmonic" selected>Pure (natural overtones)</option>
+          <option value="19tet">Between the keys (19 notes per octave)</option>
+          <option value="31tet">Tiny steps (31 notes per octave)</option>
+          <option value="bohlen">Alien (Bohlen-Pierce)</option>
+        </optgroup>
       </select>
     </div>
   </header>
@@ -65,29 +77,29 @@
         <canvas id="prismCanvas" class="w-full h-full block cursor-crosshair"></canvas>
         <div class="absolute top-3 left-3 pointer-events-none flex flex-col gap-1" style="display:none">
           <span class="text-[11px] mono bg-slate-950/85 border border-slate-800 px-2.5 py-1 rounded text-purple-300">
-            Paint across the 16 rainbow harmonic bars · Click microtonal keyboard below for interval &amp; cents readout
+            Paint the rainbow bars to shape the sound. Tap the pads below to change the note.
           </span>
           <span id="centsReadout" class="text-[11px] mono bg-slate-950/85 border border-slate-800 px-2.5 py-0.5 rounded text-emerald-300 w-fit">
-            Fundamental: 73.42 Hz · Cent Deviation: 0.0¢
+            On a piano key
           </span>
         </div>
 
         <!-- 4-Macro Telemetry HUD -->
         <div style="display:none" class="absolute bottom-3 inset-x-3 grid grid-cols-2 sm:grid-cols-4 gap-2 pointer-events-none">
           <div class="bg-slate-950/85 border border-slate-800 rounded-lg px-2.5 py-1.5">
-            <div class="flex justify-between text-[10px] uppercase text-slate-400"><span>Energy (Tilt)</span><span id="mEnergy" class="mono text-purple-400">0.65</span></div>
+            <div class="flex justify-between text-[10px] uppercase text-slate-400"><span>Brightness</span><span id="mEnergy" class="mono text-purple-400">0.65</span></div>
             <div class="w-full h-1 bg-slate-800 rounded mt-1"><div id="bEnergy" class="h-full bg-purple-400 w-2/3"></div></div>
           </div>
           <div class="bg-slate-950/85 border border-slate-800 rounded-lg px-2.5 py-1.5">
-            <div class="flex justify-between text-[10px] uppercase text-slate-400"><span>Tension (Stretch)</span><span id="mTension" class="mono text-amber-400">0.00</span></div>
+            <div class="flex justify-between text-[10px] uppercase text-slate-400"><span>Bell-ness</span><span id="mTension" class="mono text-amber-400">0.00</span></div>
             <div class="w-full h-1 bg-slate-800 rounded mt-1"><div id="bTension" class="h-full bg-amber-400 w-0"></div></div>
           </div>
           <div class="bg-slate-950/85 border border-slate-800 rounded-lg px-2.5 py-1.5">
-            <div class="flex justify-between text-[10px] uppercase text-slate-400"><span>Register (Step)</span><span id="mRegister" class="mono text-cyan-400">1.00x</span></div>
+            <div class="flex justify-between text-[10px] uppercase text-slate-400"><span>Height</span><span id="mRegister" class="mono text-cyan-400">1.00x</span></div>
             <div class="w-full h-1 bg-slate-800 rounded mt-1"><div id="bRegister" class="h-full bg-cyan-400 w-1/3"></div></div>
           </div>
           <div class="bg-slate-950/85 border border-slate-800 rounded-lg px-2.5 py-1.5">
-            <div class="flex justify-between text-[10px] uppercase text-slate-400"><span>Odd/Even Mix</span><span id="mBalance" class="mono text-emerald-400">0.00</span></div>
+            <div class="flex justify-between text-[10px] uppercase text-slate-400"><span>Hollow / full</span><span id="mBalance" class="mono text-emerald-400">0.00</span></div>
             <div class="w-full h-1 bg-slate-800 rounded mt-1"><div id="bBalance" class="h-full bg-emerald-400 w-1/2"></div></div>
           </div>
         </div>
@@ -99,36 +111,36 @@
 
     <section class="lg:col-span-4 flex flex-col gap-3">
       <div class="rounded-xl border border-slate-800 bg-[#0d101b] p-3.5 flex flex-col gap-2.5">
-        <h2 class="text-xs font-bold uppercase tracking-wider text-purple-400 border-b border-slate-800 pb-1.5">1 · Spectral &amp; Vowel Controls</h2>
+        <h2 class="text-xs font-bold uppercase tracking-wider text-purple-400 border-b border-slate-800 pb-1.5">1 · Shape the sound</h2>
         <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-slate-300"><span>Spectral Tilt (Dark → Bright)</span><span id="tiltVal" class="mono text-purple-400">65%</span></span>
+          <span class="flex justify-between text-slate-300"><span>Dark to bright</span><span id="tiltVal" class="mono text-purple-400">65%</span></span>
           <input id="tiltSlider" type="range" min="0.1" max="1" step="0.02" value="0.65" />
         </label>
         <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-slate-300"><span>Inharmonicity Stretch (Bell)</span><span id="stretchVal" class="mono text-amber-400">0%</span></span>
+          <span class="flex justify-between text-slate-300"><span>Organ to bell</span><span id="stretchVal" class="mono text-amber-400">0%</span></span>
           <input id="stretchSlider" type="range" min="0" max="0.35" step="0.01" value="0" />
         </label>
         <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-slate-300"><span>Choir Vowel Morph (U–O–A–E–I)</span><span id="vowelVal" class="mono text-cyan-400">A</span></span>
+          <span class="flex justify-between text-slate-300"><span>Mouth shape (U O A E I)</span><span id="vowelVal" class="mono text-cyan-400">A</span></span>
           <input id="vowelSlider" type="range" min="0" max="4" step="0.02" value="2.0" />
         </label>
         <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-slate-300"><span>Cathedral Space</span><span id="spaceVal" class="mono text-emerald-400">50%</span></span>
+          <span class="flex justify-between text-slate-300"><span>Echo</span><span id="spaceVal" class="mono text-emerald-400">50%</span></span>
           <input id="spaceSlider" type="range" min="0" max="0.85" step="0.02" value="0.50" />
         </label>
         <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-slate-300"><span>Master Volume</span><span id="volVal" class="mono text-white">80%</span></span>
+          <span class="flex justify-between text-slate-300"><span>Volume</span><span id="volVal" class="mono text-white">80%</span></span>
           <input id="volSlider" type="range" min="0" max="1" step="0.01" value="0.80" />
         </label>
       </div>
 
       <div class="rounded-xl border border-slate-800 bg-[#0d101b] p-3.5 flex flex-col gap-2">
-        <h2 class="text-xs font-bold uppercase tracking-wider text-cyan-400 border-b border-slate-800 pb-1.5">2 · Spectrum Presets</h2>
+        <h2 class="text-xs font-bold uppercase tracking-wider text-cyan-400 border-b border-slate-800 pb-1.5">2 · Ready-made sounds</h2>
         <div class="grid grid-cols-2 gap-2">
-          <button data-spec="organ" class="spec-btn px-2.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-xs font-medium text-amber-300">Drawbar Organ</button>
-          <button data-spec="hollow" class="spec-btn px-2.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-xs font-medium text-cyan-300">Hollow Clarinet (Odd)</button>
-          <button data-spec="saw" class="spec-btn px-2.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-xs font-medium text-purple-300">1/N Saw Choir</button>
-          <button data-spec="bell" class="spec-btn px-2.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-xs font-medium text-emerald-300">Spectral Bell</button>
+          <button data-spec="organ" class="spec-btn px-2.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-xs font-medium text-amber-300">Church organ</button>
+          <button data-spec="hollow" class="spec-btn px-2.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-xs font-medium text-cyan-300">Clarinet</button>
+          <button data-spec="saw" class="spec-btn px-2.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-xs font-medium text-purple-300">Buzzy choir</button>
+          <button data-spec="bell" class="spec-btn px-2.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-xs font-medium text-emerald-300">Bell</button>
         </div>
       </div>
     </section>
@@ -155,8 +167,10 @@
     let partialGains = [];
     let vowelFilter, delayNode, delayFb, spaceWet, compressor, masterGain;
 
+    const NOTE_SETS = { fifths: [0, 5, 7], majchord: [0, 4, 7], major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10], pentatonic: [0, 2, 4, 7, 9], piano: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] };
     function getStepRatio(deg) {
       if (tuningSystem === 'harmonic') return [1, 9/8, 5/4, 4/3, 3/2, 5/3, 7/4, 2, 9/4, 5/2, 3, 4][deg % 12];
+      if (NOTE_SETS[tuningSystem]) { const s = NOTE_SETS[tuningSystem]; return Math.pow(2, (s[deg % s.length] + 12 * Math.floor(deg / s.length)) / 12); }
       if (tuningSystem === '19tet') return Math.pow(2, deg / 19);
       if (tuningSystem === '31tet') return Math.pow(2, deg / 31);
       return Math.pow(3, deg / 13); // Bohlen-Pierce
@@ -212,7 +226,7 @@
       const ratio = getStepRatio(stepIndex);
       const fundHz = rootHz * ratio * 2;
       const centsFrom12TET = (1200 * Math.log2(ratio) - Math.round(12 * Math.log2(ratio)) * 100).toFixed(1);
-      document.getElementById('centsReadout').textContent = `Fund: ${fundHz.toFixed(2)} Hz · Ratio: ${ratio.toFixed(3)} · 12-TET Δ: ${centsFrom12TET}¢`;
+      document.getElementById('centsReadout').textContent = Math.abs(centsFrom12TET) < 1 ? 'On a piano key' : `Between piano keys (${Math.abs(Math.round(centsFrom12TET))}% of the way ${centsFrom12TET > 0 ? 'up' : 'down'})`;
       document.getElementById('mRegister').textContent = `${ratio.toFixed(2)}x`;
       document.getElementById('bRegister').style.width = `${Math.min(100, (ratio / 3) * 100)}%`;
 
@@ -239,7 +253,7 @@
         btn.className = `py-2 rounded-lg text-xs mono font-semibold border transition ${
           d === stepIndex ? 'bg-purple-500 border-purple-300 text-white' : 'bg-slate-900 border-slate-800 text-slate-300 hover:bg-slate-800'
         }`;
-        btn.textContent = tuningSystem === 'harmonic' ? ['1/1', '9/8', '5/4', '4/3', '3/2', '5/3', '7/4', '2/1', '9/4', '5/2', '3/1', '4/1'][d] : `#${d + 1}`;
+        btn.textContent = String(d + 1);
         btn.addEventListener('click', () => {
           initAudio();
           if (!isPlaying) document.getElementById('organBtn').click();
@@ -254,7 +268,7 @@
     document.getElementById('organBtn').addEventListener('click', (e) => {
       initAudio();
       isPlaying = !isPlaying;
-      e.target.textContent = isPlaying ? '❚❚ Mute Organ' : '▶ Sound Organ';
+      e.target.textContent = isPlaying ? '❚❚ Stop' : '▶ Play';
       masterGain.gain.setTargetAtTime(isPlaying ? masterVol : 0, audioCtx.currentTime, 0.05);
     });
     document.getElementById('rootSelect').addEventListener('change', (e) => { rootHz = Number(e.target.value); updateSpectrum(); });
@@ -450,20 +464,20 @@
       <div class="flex flex-wrap items-center gap-2">
         <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-slate-900 border border-slate-700 mono text-[11px] text-amber-300">
           <span id="interopBusDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
-          <span id="interopLineageBadge">Rainbow Pipes · Lineage: Root</span>
+          <span id="interopLineageBadge">Rainbow Pipes</span>
         </span>
         <div class="flex items-center gap-1 bg-slate-900 border border-slate-800 rounded px-2 py-1">
           <span class="text-[10px] uppercase text-slate-400 mono">Room</span>
           <input id="interopRoomInput" type="text" value="studio-alpha" class="bg-transparent text-cyan-300 mono text-xs w-24 focus:outline-none" />
         </div>
-        <button id="interopSyncToggleBtn" class="px-2.5 py-1 rounded bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-300 font-semibold transition">🌐 Room Sync: ON</button>
-        <button id="interopGhostBtn" class="px-2.5 py-1 rounded bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/40 text-purple-300 font-medium transition">👻 Ghost Overdub: OFF</button>
+        <button id="interopSyncToggleBtn" class="px-2.5 py-1 rounded bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-300 font-semibold transition">🌐 Match my other tabs: ON</button>
+        <button id="interopGhostBtn" class="px-2.5 py-1 rounded bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/40 text-purple-300 font-medium transition">👻 Ghost hands: OFF</button>
       </div>
       <div class="flex flex-wrap items-center gap-1.5">
         <button id="interopShareUrlBtn" class="px-2.5 py-1 rounded bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 font-medium transition">🔗 Send link</button>
-        <button id="interopDownloadBtn" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium transition">⬇ Export .synth.json v2</button>
+        <button id="interopDownloadBtn" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium transition">⬇ Save sound</button>
         <label class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium cursor-pointer transition">
-          ⬆ Import / Drop Patch
+          ⬆ Load sound
           <input id="interopUploadInput" type="file" accept=".json" class="hidden" />
         </label>
         <span id="interopToast" class="hidden px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 mono text-[11px]">Saved</span>
@@ -518,23 +532,23 @@
         if (data.lineage) {
           const h = Array.isArray(data.lineage.history) ? data.lineage.history.slice(-4) : [data.lineage.originSynth || SYNTH_ID];
           patchLineage = { patchId: data.lineage.patchId || patchLineage.patchId, parentPatchId: data.lineage.parentPatchId || null, originSynth: data.lineage.originSynth || SYNTH_ID, history: h };
-          const badge = document.getElementById('interopLineageBadge'); if (badge) badge.textContent = SYNTH_LABEL + ' · Lineage: ' + h.join(' → ');
+          const badge = document.getElementById('interopLineageBadge'); if (badge) badge.textContent = SYNTH_LABEL + (h.length > 1 ? ' · remixed' : '');
         }
         if (Array.isArray(data.morphTimeline) && data.morphTimeline.length) importedMorphTimeline = data.morphTimeline;
         if (data.musicalContext) { const r = findControlById('rootSelect'); if (r && data.musicalContext.rootHz) { safeSetControl(r, data.musicalContext.rootHz); r.dispatchEvent(new Event('change', { bubbles: true })); } }
         if (data.universalMacros) applyMacros(data.universalMacros);
-        if (!fromBus) showToast('Loaded Patch');
+        if (!fromBus) showToast('Sound loaded');
       }
       let bc = null; try { if (window.BroadcastChannel) { bc = new BroadcastChannel('sonic_suite_collab_bus'); bc.onmessage = (ev) => { const msg = ev.data; if (roomSyncEnabled && msg && msg.room === roomName && msg.sender !== SYNTH_ID && msg.type === 'PATCH_STATE') applyEnvelope(msg.envelope, true); }; } } catch (_) {}
       function broadcastState() { if (roomSyncEnabled && bc) try { bc.postMessage({ type: 'PATCH_STATE', room: roomName, sender: SYNTH_ID, envelope: buildEnvelope() }); } catch (_) {} }
-      document.getElementById('interopSyncToggleBtn').addEventListener('click', (e) => { roomSyncEnabled = !roomSyncEnabled; e.target.textContent = roomSyncEnabled ? '🌐 Room Sync: ON' : '🌐 Room Sync: OFF'; });
+      document.getElementById('interopSyncToggleBtn').addEventListener('click', (e) => { roomSyncEnabled = !roomSyncEnabled; e.target.textContent = roomSyncEnabled ? '🌐 Match my other tabs: ON' : '🌐 Match my other tabs: OFF'; });
       document.getElementById('interopGhostBtn').addEventListener('click', (e) => {
-        ghostActive = !ghostActive; e.target.textContent = ghostActive ? '👻 Ghost Overdub: ON' : '👻 Ghost Overdub: OFF';
+        ghostActive = !ghostActive; e.target.textContent = ghostActive ? '👻 Ghost hands: ON' : '👻 Ghost hands: OFF';
         if (ghostTimer) clearInterval(ghostTimer);
         if (ghostActive) ghostTimer = setInterval(() => { applyMacros(importedMorphTimeline[ghostStep % importedMorphTimeline.length]); ghostStep = (ghostStep + 1) % importedMorphTimeline.length; }, 650);
       });
       document.getElementById('interopDownloadBtn').addEventListener('click', () => {
-        const env = buildEnvelope(); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(env, null, 2)], { type: 'application/json' })); a.download = SYNTH_ID + '_' + env.lineage.patchId + '.synth.json'; a.click(); showToast('Exported .synth.json');
+        const env = buildEnvelope(); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(env, null, 2)], { type: 'application/json' })); a.download = SYNTH_ID + '_' + env.lineage.patchId + '.synth.json'; a.click(); showToast('Sound saved');
       });
       document.getElementById('interopUploadInput').addEventListener('change', (e) => {
         const f = e.target.files && e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { try { applyEnvelope(JSON.parse(r.result), false); broadcastState(); } catch (_) {} }; r.readAsText(f);
@@ -583,7 +597,7 @@
   <section id="trackDeckBar" class="border-t border-slate-800 bg-[#0b101b] px-3 py-2 text-xs">
     <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
       <div class="flex flex-wrap items-center gap-1.5">
-        <span class="font-extrabold text-amber-300 uppercase tracking-wider text-[10px] mr-1">📼 TrackDeck</span>
+        <span class="font-extrabold text-amber-300 uppercase tracking-wider text-[10px] mr-1">📼 Tape deck</span>
         <button id="tdRecBtn" type="button" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold transition">● Record Layer 1</button>
         <button id="tdRedoBtn" type="button" class="hidden px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold transition">↻ Redo My Layer</button>
         <button id="tdPlayBtn" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition">▶ Play Layers (0)</button>
@@ -770,7 +784,7 @@
           }
           tdReplaceIdx = -1;
           tdLastMyTrackId = newId;
-          elStatus.textContent = `Saved Layer ${tdTracks.length} (${(wavU8.length / 1024).toFixed(0)} KB WAV)`;
+          elStatus.textContent = `Saved Layer ${tdTracks.length}`;
           renderLayers();
           startLayers();
         });
@@ -779,14 +793,14 @@
       function startRecordingFlow() {
         const { ac, bus } = getHostAudio();
         if (tdRecording) { finishRecording(ac, bus); return; }
-        if (!bus) { elStatus.textContent = 'Play a note first to wake the synth audio engine, then tap Record'; return; }
+        if (!bus) { elStatus.textContent = 'Play a note first, then tap Record'; return; }
         const curBpm = getBpm();
         const beatMs = 60000 / curBpm;
         const loopMs = beatMs * 16;
 
         let count = 4;
         elRecBtn.textContent = `Countdown ${count}...`;
-        elStatus.textContent = `Count-in at ${curBpm} BPM — get ready!`;
+        elStatus.textContent = `Get ready!`;
         clearInterval(tdCountdownTimer);
         tdCountdownTimer = setInterval(() => {
           count--;
@@ -836,7 +850,7 @@
             const file = new File([blob], fn, { type: 'application/json' });
             if (navigator.canShare && navigator.canShare({ files: [file] })) {
               await navigator.share({ title: 'Sonic Suite Tape', text: `Add Layer ${tdTracks.length + 1} at ${curBpm} BPM!`, files: [file] });
-              elStatus.textContent = 'Shared tape via Share Sheet!';
+              elStatus.textContent = 'Tape shared!';
               return;
             }
           } catch (err) { if (err && err.name === 'AbortError') return; }
@@ -845,7 +859,7 @@
         a.href = URL.createObjectURL(blob);
         a.download = fn;
         a.click();
-        elStatus.textContent = `Exported ${fn} (${(jsonStr.length / 1024).toFixed(0)} KB)`;
+        elStatus.textContent = `Saved ${fn}`;
       }
 
       elRecBtn.addEventListener('click', startRecordingFlow);
@@ -869,7 +883,7 @@
         r.onload = async ev => {
           try {
             const data = JSON.parse(ev.target.result);
-            if (!Array.isArray(data.tracks) || !data.tracks.length) { elStatus.textContent = 'No audio tracks[] in file'; return; }
+            if (!Array.isArray(data.tracks) || !data.tracks.length) { elStatus.textContent = 'That file has no recordings in it'; return; }
             const { ac } = getHostAudio();
             stopLayers();
             tdTracks.length = 0;

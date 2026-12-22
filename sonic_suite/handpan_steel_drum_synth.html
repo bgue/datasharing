@@ -112,8 +112,8 @@
 
   <section class="panel row" aria-label="Key, scale and tempo">
     <label class="ctl">Key <select id="rootSelect"></select></label>
-    <label class="ctl">Scale <select id="scaleSelect"></select> <span id="moodLabel" class="mood"></span></label>
-    <label class="ctl">Tuning <select id="tuneSelect"><option value="equal">Piano (equal)</option><option value="just">Pure (just)</option></select></label>
+    <label class="ctl">Scale <select id="scaleSelect"></select> <span id="moodLabel" class="mood" hidden></span></label>
+    <label class="ctl">Tuning <select id="tuneSelect"><option value="equal">Piano</option><option value="just">Pure</option></select></label>
     <label class="ctl">BPM <input id="bpmSlider" type="range" min="60" max="140" value="90" /> <b id="bpmVal">90</b></label>
     <label class="ctl">Loop <select id="barsSelect"><option value="2" selected>2 bars</option><option value="4">4 bars</option></select></label>
     <label class="ctl"><input id="clickToggle" type="checkbox" /> Click</label>
@@ -154,12 +154,20 @@ const NOTE_NAMES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A'
 const JUST = [1, 16/15, 9/8, 6/5, 5/4, 4/3, 45/32, 3/2, 8/5, 5/3, 9/5, 15/8];
 // Eight tone fields, in semitones above the center "ding".
 const SCALES = {
-  kurd:    { name: 'Kurd',            mood: 'moody',      steps: [7, 8, 10, 12, 14, 15, 17, 19] },
-  celtic:  { name: 'Celtic minor',    mood: 'dreamy',     steps: [7, 10, 12, 14, 15, 17, 19, 22] },
-  sabye:   { name: 'Sabye (major)',   mood: 'sunny',      steps: [7, 9, 11, 12, 14, 16, 17, 19] },
-  hijaz:   { name: 'Hijaz',           mood: 'desert',     steps: [7, 8, 11, 12, 14, 15, 17, 19] },
-  pygmy:   { name: 'Pygmy',           mood: "can't miss", steps: [7, 10, 12, 15, 17, 19, 22, 24] },
-  equinox: { name: 'Equinox',         mood: 'mysterious', steps: [7, 8, 12, 13, 15, 19, 20, 24] }
+  open3: { name: 'Fifths', mood: 'open', g: 0, steps: [5, 7, 12, 17, 19, 24, 29, 31] },
+  majch: { name: 'Major chord', mood: 'happy', g: 0, steps: [4, 7, 12, 16, 19, 24, 28, 31] },
+  minch: { name: 'Minor chord', mood: 'sad', g: 0, steps: [3, 7, 12, 15, 19, 24, 27, 31] },
+  sabye: { name: 'Sabye, major', mood: 'sunny', g: 1, steps: [7, 9, 11, 12, 14, 16, 17, 19] },
+  kurd: { name: 'Kurd, minor', mood: 'moody', g: 1, steps: [7, 8, 10, 12, 14, 15, 17, 19] },
+  celtic: { name: 'Celtic minor', mood: 'dreamy', g: 1, steps: [7, 10, 12, 14, 15, 17, 19, 22] },
+  pygmy: { name: 'Pygmy', mood: "can't miss", g: 1, steps: [7, 10, 12, 15, 17, 19, 22, 24] },
+  penta: { name: 'Major pentatonic', mood: 'bright', g: 1, steps: [7, 9, 12, 14, 16, 19, 21, 24] },
+  blues: { name: 'Blues', mood: 'bluesy', g: 1, steps: [5, 6, 7, 10, 12, 15, 17, 19] },
+  hijaz: { name: 'Hijaz', mood: 'desert', g: 2, steps: [7, 8, 11, 12, 14, 15, 17, 19] },
+  equinox: { name: 'Equinox', mood: 'mysterious', g: 2, steps: [7, 8, 12, 13, 15, 19, 20, 24] },
+  hira: { name: 'Hirajoshi', mood: 'misty', g: 2, steps: [7, 8, 12, 14, 15, 19, 20, 24] },
+  insen: { name: 'In Sen', mood: 'moonlit', g: 2, steps: [7, 10, 12, 13, 17, 19, 22, 24] },
+  whole: { name: 'Whole tone', mood: 'floating', g: 2, steps: [6, 8, 10, 12, 14, 16, 18, 20] }
 };
 const SCALE_KEYS = Object.keys(SCALES);
 const FIELD_DING = 0, FIELD_DOUM = 9, FIELD_TAK = 10, NFIELDS = 11;
@@ -613,7 +621,7 @@ async function shareLoop() {
 // ---------- Controls ----------
 function fillSelects() {
   $('rootSelect').innerHTML = NOTE_NAMES.map((n, i) => `<option value="${i}">${n}</option>`).join('');
-  $('scaleSelect').innerHTML = SCALE_KEYS.map(k => `<option value="${k}">${SCALES[k].name}</option>`).join('');
+  $('scaleSelect').innerHTML = ['Simple', 'Moods', 'Far-out'].map((label, g) => `<optgroup label="${label}">` + SCALE_KEYS.filter(k => SCALES[k].g === g).map(k => `<option value="${k}">${SCALES[k].mood[0].toUpperCase() + SCALES[k].mood.slice(1)} (${SCALES[k].name})</option>`).join('') + '</optgroup>').join('');
 }
 function syncControls() {
   $('rootSelect').value = String(state.root); $('scaleSelect').value = state.scale; $('tuneSelect').value = state.tune;
@@ -833,7 +841,7 @@ if (window.SonicClip) SonicClip.register({
           }
           tdReplaceIdx = -1;
           tdLastMyTrackId = newId;
-          elStatus.textContent = `Saved Layer ${tdTracks.length} (${(wavU8.length / 1024).toFixed(0)} KB WAV)`;
+          elStatus.textContent = `Saved Layer ${tdTracks.length}`;
           renderLayers();
           startLayers();
         });
@@ -842,14 +850,14 @@ if (window.SonicClip) SonicClip.register({
       function startRecordingFlow() {
         const { ac, bus } = getHostAudio();
         if (tdRecording) { finishRecording(ac, bus); return; }
-        if (!bus) { elStatus.textContent = 'Play a note first to wake the synth audio engine, then tap Record'; return; }
+        if (!bus) { elStatus.textContent = 'Play a note first, then tap Record'; return; }
         const curBpm = getBpm();
         const beatMs = 60000 / curBpm;
         const loopMs = beatMs * 16;
 
         let count = 4;
         elRecBtn.textContent = `Countdown ${count}...`;
-        elStatus.textContent = `Count-in at ${curBpm} BPM — get ready!`;
+        elStatus.textContent = `Get ready!`;
         clearInterval(tdCountdownTimer);
         tdCountdownTimer = setInterval(() => {
           count--;
@@ -899,7 +907,7 @@ if (window.SonicClip) SonicClip.register({
             const file = new File([blob], fn, { type: 'application/json' });
             if (navigator.canShare && navigator.canShare({ files: [file] })) {
               await navigator.share({ title: 'Sonic Suite Tape', text: `Add Layer ${tdTracks.length + 1} at ${curBpm} BPM!`, files: [file] });
-              elStatus.textContent = 'Shared tape via Share Sheet!';
+              elStatus.textContent = 'Tape shared!';
               return;
             }
           } catch (err) { if (err && err.name === 'AbortError') return; }
@@ -908,7 +916,7 @@ if (window.SonicClip) SonicClip.register({
         a.href = URL.createObjectURL(blob);
         a.download = fn;
         a.click();
-        elStatus.textContent = `Exported ${fn} (${(jsonStr.length / 1024).toFixed(0)} KB)`;
+        elStatus.textContent = `Saved ${fn}`;
       }
 
       elRecBtn.addEventListener('click', startRecordingFlow);
@@ -932,7 +940,7 @@ if (window.SonicClip) SonicClip.register({
         r.onload = async ev => {
           try {
             const data = JSON.parse(ev.target.result);
-            if (!Array.isArray(data.tracks) || !data.tracks.length) { elStatus.textContent = 'No audio tracks[] in file'; return; }
+            if (!Array.isArray(data.tracks) || !data.tracks.length) { elStatus.textContent = 'That file has no recordings in it'; return; }
             const { ac } = getHostAudio();
             stopLayers();
             tdTracks.length = 0;

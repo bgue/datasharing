@@ -39,32 +39,50 @@
       <span class="mono text-xs font-bold px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-400/30">#02</span>
       <div>
         <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-white">Light Harp</h1>
-        <p class="text-[11px] text-slate-400">Swipe across the light beams to strum chords &amp; arpeggios</p>
+        <p class="text-[11px] text-slate-400">Swipe across the light beams to strum</p>
       </div>
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
       <select id="rootSelect" class="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs font-semibold text-white">
-        <option value="130.81">C3</option>
-        <option value="146.83" selected>D3</option>
-        <option value="164.81">E3</option>
-        <option value="174.61">F3</option>
-        <option value="196.00">G3</option>
-        <option value="220.00">A3</option>
+        <option value="130.81">Key: C</option>
+        <option value="146.83" selected>Key: D</option>
+        <option value="164.81">Key: E</option>
+        <option value="174.61">Key: F</option>
+        <option value="196.00">Key: G</option>
+        <option value="220.00">Key: A</option>
       </select>
       <select id="scaleSelect" class="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs font-semibold text-white">
-        <option value="major">Major (Ionian)</option>
-        <option value="dorian" selected>Dorian</option>
-        <option value="lydian">Lydian</option>
-        <option value="minor">Minor (Aeolian)</option>
-        <option value="pentatonic">Pentatonic</option>
-        <option value="fifths">Stacked Fifths</option>
+        <optgroup label="Simple">
+          <option value="octaves">Octaves (easiest)</option>
+          <option value="fifths">Fifths (open &amp; strong)</option>
+          <option value="majchord">One happy chord (major)</option>
+          <option value="minchord">One sad chord (minor)</option>
+        </optgroup>
+        <optgroup label="Moods">
+          <option value="major">Happy (major)</option>
+          <option value="minor">Sad (minor)</option>
+          <option value="pentatonic">Can't miss (pentatonic)</option>
+          <option value="minpenta">Cool (minor pentatonic)</option>
+          <option value="blues">Bluesy (blues)</option>
+          <option value="lydian">Dreamy (Lydian)</option>
+          <option value="mixolydian">Sunny (Mixolydian)</option>
+          <option value="dorian" selected>Smooth (Dorian)</option>
+        </optgroup>
+        <optgroup label="Far-out">
+          <option value="phrygian">Desert (Phrygian dominant)</option>
+          <option value="harmminor">Spooky (harmonic minor)</option>
+          <option value="hirajoshi">Misty (Hirajoshi)</option>
+          <option value="insen">Moonlit (In Sen)</option>
+          <option value="wholetone">Floating (whole tone)</option>
+          <option value="hungarian">Mysterious (Hungarian minor)</option>
+        </optgroup>
       </select>
       <button id="arpeggioBtn" type="button" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-xs font-bold text-white transition">
-        ▶ Auto Sweep
+        ▶ Play by itself
       </button>
       <button id="cameraBtn" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition">
-        📷 Camera Strum
+        📷 Wave to strum
       </button>
     </div>
   </header>
@@ -74,7 +92,7 @@
     <!-- Interactive Light-Beam Stage -->
     <section class="lg:col-span-9 synth-panel p-3 flex flex-col gap-2">
       <div class="flex items-center justify-between text-xs text-slate-400 px-1">
-        <span>Drag pointer or finger across beams • Vertical height controls filter brightness</span>
+        <span>Drag across the beams. Higher up sounds brighter.</span>
         <span id="lastNoteReadout" class="mono text-sky-300 font-bold">Ready</span>
       </div>
       <div class="relative flex-1 min-h-[340px] rounded-xl overflow-hidden bg-slate-950 border border-slate-800">
@@ -86,37 +104,37 @@
     <!-- Controls Sidebar -->
     <aside class="lg:col-span-3 synth-panel p-4 flex flex-col justify-between gap-4">
       <div class="space-y-3.5">
-        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">Harp Voicing</h2>
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">Harp sound</h2>
 
         <div>
-          <div class="flex justify-between text-xs mb-1"><span class="text-slate-300">Beams</span><span id="valBeams" class="mono text-sky-300">10</span></div>
+          <div class="flex justify-between text-xs mb-1"><span class="text-slate-300">How many beams</span><span id="valBeams" class="mono text-sky-300">10</span></div>
           <input id="beamsSlider" type="range" min="6" max="14" value="10" class="w-full accent-sky-400" />
         </div>
 
         <div>
-          <div class="flex justify-between text-xs mb-1"><span class="text-slate-300">Sustain / Decay</span><span id="valDecay" class="mono text-sky-300">2.4s</span></div>
+          <div class="flex justify-between text-xs mb-1"><span class="text-slate-300">How long notes ring</span><span id="valDecay" class="mono text-sky-300">2.4s</span></div>
           <input id="decaySlider" type="range" min="0.4" max="5.0" step="0.1" value="2.4" class="w-full accent-sky-400" />
         </div>
 
         <div>
-          <div class="flex justify-between text-xs mb-1"><span class="text-slate-300">Shimmer Echo</span><span id="valShimmer" class="mono text-violet-300">45%</span></div>
+          <div class="flex justify-between text-xs mb-1"><span class="text-slate-300">Sparkle echo</span><span id="valShimmer" class="mono text-violet-300">45%</span></div>
           <input id="shimmerSlider" type="range" min="0" max="100" value="45" class="w-full accent-violet-400" />
         </div>
 
         <div>
-          <div class="flex justify-between text-xs mb-1"><span class="text-slate-300">Warmth (Filter)</span><span id="valWarmth" class="mono text-emerald-300">68%</span></div>
+          <div class="flex justify-between text-xs mb-1"><span class="text-slate-300">Warm to bright</span><span id="valWarmth" class="mono text-emerald-300">68%</span></div>
           <input id="warmthSlider" type="range" min="10" max="100" value="68" class="w-full accent-emerald-400" />
         </div>
 
         <div>
-          <div class="flex justify-between text-xs mb-1"><span class="text-slate-300">BPM (Auto Sweep)</span><span id="valBpm" class="mono text-amber-300">108</span></div>
+          <div class="flex justify-between text-xs mb-1"><span class="text-slate-300">Speed (when it plays by itself)</span><span id="valBpm" class="mono text-amber-300">108</span></div>
           <input id="bpmSlider" type="range" min="60" max="160" value="108" class="w-full accent-amber-400" />
         </div>
       </div>
 
       <div class="rounded-xl bg-slate-950/70 border border-slate-800 p-3 text-[11px] text-slate-400 space-y-1">
         <div class="font-bold text-slate-200">Tips</div>
-        <p>Swipe slowly for dreamy harp rolls, or click <strong>Camera Strum</strong> to trigger beams with hand motion.</p>
+        <p>Swipe slowly for dreamy harp rolls, or tap <strong>Wave to strum</strong> and play it with your hands in the air.</p>
       </div>
     </aside>
   </main>
@@ -128,12 +146,12 @@
       <span id="interopStatus" class="text-[11px] text-slate-400">Room: studio-alpha</span>
     </div>
     <div class="flex flex-wrap items-center gap-1.5">
-      <button id="exportPatchBtn" type="button" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium transition">⬇ Export .synth.json</button>
+      <button id="exportPatchBtn" type="button" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium transition">⬇ Save sound</button>
       <label class="cursor-pointer px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium transition">
-        ⬆ Import Patch
+        ⬆ Load sound
         <input id="importPatchInput" type="file" accept=".json,.synth.json" class="hidden" />
       </label>
-      <button id="exportMidiBtn" type="button" class="px-2.5 py-1 rounded bg-amber-600/80 hover:bg-amber-500 text-white font-semibold transition">🎹 Export .mid</button>
+      <button id="exportMidiBtn" type="button" class="px-2.5 py-1 rounded bg-amber-600/80 hover:bg-amber-500 text-white font-semibold transition">🎹 Save as MIDI</button>
     </div>
   </footer>
 
@@ -144,7 +162,19 @@
       lydian:     [0, 2, 4, 6, 7, 9, 11],
       minor:      [0, 2, 3, 5, 7, 8, 10],
       pentatonic: [0, 2, 4, 7, 9],
-      fifths:     [0, 7, 12, 14, 19, 24]
+      fifths:     [0, 7, 12, 14, 19, 24],
+      octaves: [0, 12, 24],
+      majchord: [0, 4, 7],
+      minchord: [0, 3, 7],
+      minpenta: [0, 3, 5, 7, 10],
+      blues: [0, 3, 5, 6, 7, 10],
+      mixolydian: [0, 2, 4, 5, 7, 9, 10],
+      phrygian: [0, 1, 4, 5, 7, 8, 10],
+      harmminor: [0, 2, 3, 5, 7, 8, 11],
+      hirajoshi: [0, 2, 3, 7, 8],
+      insen: [0, 1, 5, 7, 10],
+      wholetone: [0, 2, 4, 6, 8, 10],
+      hungarian: [0, 2, 3, 6, 7, 8, 11]
     };
 
     const state = {
@@ -409,7 +439,7 @@
             sweepIdx++;
           }, ms);
         } else {
-          e.target.textContent = '▶ Auto Sweep';
+          e.target.textContent = '▶ Play by itself';
         }
       });
 
@@ -429,7 +459,7 @@
           if (camStream) camStream.getTracks().forEach(t => t.stop());
           vid.classList.add('hidden');
           state.cameraOn = false;
-          e.target.textContent = '📷 Camera Strum';
+          e.target.textContent = '📷 Wave to strum';
         }
       });
 
@@ -468,7 +498,7 @@
   <section id="trackDeckBar" class="border-t border-slate-800 bg-[#0b101b] px-3 py-2 text-xs">
     <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
       <div class="flex flex-wrap items-center gap-1.5">
-        <span class="font-extrabold text-amber-300 uppercase tracking-wider text-[10px] mr-1">📼 TrackDeck</span>
+        <span class="font-extrabold text-amber-300 uppercase tracking-wider text-[10px] mr-1">📼 Tape deck</span>
         <button id="tdRecBtn" type="button" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold transition">● Record Layer 1</button>
         <button id="tdRedoBtn" type="button" class="hidden px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold transition">↻ Redo My Layer</button>
         <button id="tdPlayBtn" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition">▶ Play Layers (0)</button>
@@ -655,7 +685,7 @@
           }
           tdReplaceIdx = -1;
           tdLastMyTrackId = newId;
-          elStatus.textContent = `Saved Layer ${tdTracks.length} (${(wavU8.length / 1024).toFixed(0)} KB WAV)`;
+          elStatus.textContent = `Saved Layer ${tdTracks.length}`;
           renderLayers();
           startLayers();
         });
@@ -664,14 +694,14 @@
       function startRecordingFlow() {
         const { ac, bus } = getHostAudio();
         if (tdRecording) { finishRecording(ac, bus); return; }
-        if (!bus) { elStatus.textContent = 'Play a note first to wake the synth audio engine, then tap Record'; return; }
+        if (!bus) { elStatus.textContent = 'Play a note first, then tap Record'; return; }
         const curBpm = getBpm();
         const beatMs = 60000 / curBpm;
         const loopMs = beatMs * 16;
 
         let count = 4;
         elRecBtn.textContent = `Countdown ${count}...`;
-        elStatus.textContent = `Count-in at ${curBpm} BPM — get ready!`;
+        elStatus.textContent = `Get ready!`;
         clearInterval(tdCountdownTimer);
         tdCountdownTimer = setInterval(() => {
           count--;
@@ -721,7 +751,7 @@
             const file = new File([blob], fn, { type: 'application/json' });
             if (navigator.canShare && navigator.canShare({ files: [file] })) {
               await navigator.share({ title: 'Sonic Suite Tape', text: `Add Layer ${tdTracks.length + 1} at ${curBpm} BPM!`, files: [file] });
-              elStatus.textContent = 'Shared tape via Share Sheet!';
+              elStatus.textContent = 'Tape shared!';
               return;
             }
           } catch (err) { if (err && err.name === 'AbortError') return; }
@@ -730,7 +760,7 @@
         a.href = URL.createObjectURL(blob);
         a.download = fn;
         a.click();
-        elStatus.textContent = `Exported ${fn} (${(jsonStr.length / 1024).toFixed(0)} KB)`;
+        elStatus.textContent = `Saved ${fn}`;
       }
 
       elRecBtn.addEventListener('click', startRecordingFlow);
@@ -754,7 +784,7 @@
         r.onload = async ev => {
           try {
             const data = JSON.parse(ev.target.result);
-            if (!Array.isArray(data.tracks) || !data.tracks.length) { elStatus.textContent = 'No audio tracks[] in file'; return; }
+            if (!Array.isArray(data.tracks) || !data.tracks.length) { elStatus.textContent = 'That file has no recordings in it'; return; }
             const { ac } = getHostAudio();
             stopLayers();
             tdTracks.length = 0;

@@ -74,12 +74,23 @@
    ============================================================ */
 const NOTE = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
 const SCALES = [
-  { id: 'major', name: 'Major (happy)', s: [0, 2, 4, 5, 7, 9, 11] },
-  { id: 'minor', name: 'Minor (moody)', s: [0, 2, 3, 5, 7, 8, 10] },
-  { id: 'pent',  name: 'Pentatonic (safe)', s: [0, 2, 4, 7, 9] },
-  { id: 'mpent', name: 'Minor pentatonic', s: [0, 3, 5, 7, 10] },
-  { id: 'dorian',name: 'Dorian (cool)', s: [0, 2, 3, 5, 7, 9, 10] },
-  { id: 'blues', name: 'Blues', s: [0, 3, 5, 6, 7, 10] }
+  { id: 'major', g: 1, name: 'Happy (major)', s: [0, 2, 4, 5, 7, 9, 11] },
+  { id: 'minor', g: 1, name: 'Sad (minor)', s: [0, 2, 3, 5, 7, 8, 10] },
+  { id: 'pent', g: 1, name: "Can't miss (pentatonic)", s: [0, 2, 4, 7, 9] },
+  { id: 'mpent', g: 1, name: 'Cool (minor pentatonic)', s: [0, 3, 5, 7, 10] },
+  { id: 'dorian', g: 1, name: 'Smooth (Dorian)', s: [0, 2, 3, 5, 7, 9, 10] },
+  { id: 'blues', g: 1, name: 'Bluesy (blues)', s: [0, 3, 5, 6, 7, 10] },
+  { id: 'open3', g: 0, name: 'Fifths (open & strong)', s: [0, 5, 7] },
+  { id: 'majch', g: 0, name: 'One happy chord (major)', s: [0, 4, 7] },
+  { id: 'minch', g: 0, name: 'One sad chord (minor)', s: [0, 3, 7] },
+  { id: 'lydian', g: 1, name: 'Dreamy (Lydian)', s: [0, 2, 4, 6, 7, 9, 11] },
+  { id: 'mixo', g: 1, name: 'Sunny (Mixolydian)', s: [0, 2, 4, 5, 7, 9, 10] },
+  { id: 'desert', g: 2, name: 'Desert (Phrygian dominant)', s: [0, 1, 4, 5, 7, 8, 10] },
+  { id: 'spooky', g: 2, name: 'Spooky (harmonic minor)', s: [0, 2, 3, 5, 7, 8, 11] },
+  { id: 'hira', g: 2, name: 'Misty (Hirajoshi)', s: [0, 2, 3, 7, 8] },
+  { id: 'insen', g: 2, name: 'Moonlit (In Sen)', s: [0, 1, 5, 7, 10] },
+  { id: 'whole', g: 2, name: 'Floating (whole tone)', s: [0, 2, 4, 6, 8, 10] },
+  { id: 'hung', g: 2, name: 'Mysterious (Hungarian minor)', s: [0, 2, 3, 6, 7, 8, 11] }
 ];
 const HARMS = [
   { id: 'solo',  name: 'Just you',      parts: [0] },
@@ -380,7 +391,11 @@ function litKeys() { document.querySelectorAll('.key').forEach(k => k.classList.
 // ---------- Controls ----------
 const keySel = document.getElementById('keySel'), scaleSel = document.getElementById('scaleSel'), harmSel = document.getElementById('harmSel'), octSel = document.getElementById('octSel');
 NOTE.forEach((n, i) => keySel.add(new Option(n, i)));
-SCALES.forEach((s, i) => scaleSel.add(new Option(s.name, i)));
+['Simple', 'Moods', 'Far-out'].forEach((label, g) => {
+  const og = document.createElement('optgroup'); og.label = label;
+  SCALES.forEach((s, i) => { if (s.g === g) og.appendChild(new Option(s.name, i)); });
+  scaleSel.appendChild(og);
+});
 HARMS.forEach((s, i) => harmSel.add(new Option(s.name, i)));
 function syncSel() { keySel.value = key; scaleSel.value = scaleI; harmSel.value = harmI; octSel.value = oct; }
 keySel.onchange = () => { key = +keySel.value; holdOff(); buildKeys(); core.save(); };

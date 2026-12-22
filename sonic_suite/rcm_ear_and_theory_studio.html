@@ -40,7 +40,7 @@
       </div>
       <div>
         <h1 class="text-sm sm:text-base font-bold tracking-tight text-white">Ear Gym</h1>
-        <p class="text-[11px] text-slate-400">Interactive Grand Staff · Intervals, Chords, Cadences &amp; Modes · RCM Flashcards</p>
+        <p class="text-[11px] text-slate-400">Train your ears, read notes, and sing in tune</p>
       </div>
     </div>
 
@@ -54,7 +54,7 @@
         <option value="advanced" selected>RCM Level: Grade 5 – ARCT</option>
       </select>
       <button id="syncRoomBtn" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-cyan-300 transition">
-        🌐 Sync Key to Synth Suite
+        🌐 Use this key in the synths
       </button>
     </div>
   </header>
@@ -62,16 +62,16 @@
   <!-- Navigation Tabs -->
   <nav class="bg-[#0d121d] border-b border-slate-800 px-4 py-2 flex flex-wrap gap-2">
     <button data-tab="ear" class="tab-btn px-4 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 text-slate-950 transition">
-      🎧 Ear Training Lab
+      🎧 Name that sound
     </button>
     <button data-tab="staff" class="tab-btn px-4 py-1.5 rounded-lg text-xs font-medium bg-slate-800/80 text-slate-300 hover:bg-slate-800 transition">
-      🎼 Grand Staff &amp; Score Explorer
+      🎼 Read the notes
     </button>
     <button data-tab="cards" class="tab-btn px-4 py-1.5 rounded-lg text-xs font-medium bg-slate-800/80 text-slate-300 hover:bg-slate-800 transition">
-      🃏 RCM Theory Flashcards
+      🃏 Flashcards
     </button>
     <button data-tab="voice" class="tab-btn px-4 py-1.5 rounded-lg text-xs font-medium bg-slate-800/80 text-slate-300 hover:bg-slate-800 transition">
-      🎤 Voice Intonation Coach
+      🎤 Sing in tune
     </button>
   </nav>
 
@@ -116,7 +116,7 @@
           <div class="rounded-xl border border-slate-800 bg-[#070a10] p-3 flex flex-col items-center">
             <svg id="earStaffSvg" viewBox="0 0 640 160" class="w-full max-w-2xl h-36"></svg>
             <div class="flex items-center justify-between w-full max-w-2xl mt-1 text-[11px] mono text-slate-400">
-              <span id="earStaffHint">Staff reveals notes after you answer (or click Reveal Hint)</span>
+              <span id="earStaffHint">The notes appear after you answer</span>
               <button id="revealHintBtn" class="text-cyan-400 hover:text-cyan-300 underline">Reveal on Staff</button>
             </div>
           </div>
@@ -129,10 +129,10 @@
       <!-- Right: Quick Reference & Ear Tips -->
       <aside class="lg:col-span-4 flex flex-col gap-3">
         <div class="rounded-xl border border-slate-800 bg-[#101522] p-4 flex flex-col gap-2.5">
-          <h3 class="text-xs font-bold uppercase tracking-wider text-amber-400 border-b border-slate-800 pb-1.5">RCM Ear Reference</h3>
+          <h3 class="text-xs font-bold uppercase tracking-wider text-amber-400 border-b border-slate-800 pb-1.5">Listening tips</h3>
           <ul class="text-xs text-slate-300 space-y-2 leading-relaxed">
-            <li><strong class="text-cyan-300">Intervals:</strong> Anchor P5 (3:2) and P4 (4:3) first; hear m3 vs. M3 by emotional color, and tritone (TT) as an unresolved tension pulling outward.</li>
-            <li><strong class="text-emerald-300">Cadences:</strong> Authentic (<span class="mono">V–I</span>) feels final; Plagal (<span class="mono">IV–I</span>) is the warm "Amen"; Half (<span class="mono">I–V</span>) pauses mid-sentence; Deceptive (<span class="mono">V–vi</span>) pivots unexpectedly minor.</li>
+            <li><strong class="text-cyan-300">Intervals:</strong> Learn the fifth first: it sounds open and strong. A major third sounds happy, a minor third sounds sad, and a tritone sounds like something is about to happen.</li>
+            <li><strong class="text-emerald-300">Cadences:</strong> How a tune ends. Authentic (<span class="mono">V–I</span>) sounds finished. Plagal (<span class="mono">IV–I</span>) is the warm “Amen”. Half (<span class="mono">I–V</span>) stops mid-sentence. Deceptive (<span class="mono">V–vi</span>) surprises you.</li>
             <li><strong class="text-purple-300">Modes:</strong> Lydian = Major with <span class="mono">#4</span>; Mixolydian = Major with <span class="mono">b7</span>; Dorian = Minor with <span class="mono">♮6</span>; Phrygian = Minor with <span class="mono">b2</span>.</li>
           </ul>
         </div>
@@ -144,8 +144,8 @@
       <div class="rounded-2xl border border-slate-800 bg-[#101522] p-4 flex flex-col gap-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 class="text-sm font-bold text-white">Interactive Grand Staff &amp; Key Signature Explorer</h2>
-            <p class="text-xs text-slate-400">Click keys below to see notes on the Treble/Bass staff, or stamp a chord/scale</p>
+            <h2 class="text-sm font-bold text-white">See where the notes live</h2>
+            <p class="text-xs text-slate-400">Tap keys below to see where each note is written, or try a chord</p>
           </div>
           <div class="flex flex-wrap gap-2">
             <select id="keySigSelect" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-amber-200">
@@ -215,8 +215,8 @@
       <div class="rounded-2xl border border-slate-800 bg-[#101522] p-4 flex flex-col gap-4 shadow-2xl">
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
           <div>
-            <h2 class="text-sm sm:text-base font-bold text-white">Vocal Intonation &amp; Pitch-Match Coach</h2>
-            <p class="text-xs text-slate-400">Sing into your microphone to match target notes, fifths, and thirds within ±15 cents</p>
+            <h2 class="text-sm sm:text-base font-bold text-white">Can you sing this note?</h2>
+            <p class="text-xs text-slate-400">Sing into the microphone and land on the green</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <button id="micToggleBtn" class="px-4 py-1.5 rounded-lg text-xs font-semibold bg-rose-500 hover:bg-rose-400 text-white transition shadow-lg shadow-rose-500/20">
@@ -266,7 +266,7 @@
             <!-- Lock Progress -->
             <div class="flex flex-col gap-1">
               <div class="flex justify-between text-[11px] mono">
-                <span class="text-slate-400">Intonation Lock (±15¢)</span>
+                <span class="text-slate-400">In tune</span>
                 <span id="voiceLockStatus" class="text-amber-300">Sing to lock...</span>
               </div>
               <div class="w-full h-2 bg-slate-900 rounded-full overflow-hidden">
@@ -276,14 +276,14 @@
 
             <div class="flex flex-wrap gap-2 pt-1">
               <button id="playVoiceRefBtn" class="flex-1 px-3 py-2 rounded-lg text-xs font-semibold bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300">
-                🔊 Hear Reference
+                🔊 Hear the note
               </button>
               <button id="nextVoiceTargetBtn" class="px-3 py-2 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200">
                 New Note →
               </button>
             </div>
             <label class="flex items-center justify-between text-xs text-slate-400 pt-1 border-t border-slate-800/80">
-              <span>Test Pitch Slider (No-Mic Fallback)</span>
+              <span>No mic? Use this slider</span>
               <input id="voiceSimSlider" type="range" min="-50" max="50" step="1" value="0" class="w-32" />
             </label>
           </div>
@@ -291,7 +291,7 @@
           <!-- Right: Live Rolling Pitch-Trace Canvas -->
           <div class="lg:col-span-7 rounded-xl border border-slate-800 bg-[#070a10] p-3 flex flex-col gap-2">
             <div class="flex justify-between text-[11px] mono text-slate-400">
-              <span>Rolling Pitch Contour (Green Band = ±15¢ Target Zone)</span>
+              <span>Your voice over time (stay in the green)</span>
               <span id="micStatusText" class="text-slate-400">Mic: Off</span>
             </div>
             <div class="h-52 w-full relative">
@@ -723,7 +723,7 @@
             }
           });
           e.target.textContent = '✓ Synced D2 Fifths to Suite';
-          setTimeout(() => { e.target.textContent = '🌐 Sync Key to Synth Suite'; }, 2000);
+          setTimeout(() => { e.target.textContent = '🌐 Use this key in the synths'; }, 2000);
         }
       } catch (_) {}
     });

@@ -30,13 +30,13 @@
       <span class="mono text-xs font-bold px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-400/30">#24</span>
       <div>
         <h1 class="text-sm sm:text-base font-extrabold text-white">Scratch Deck</h1>
-        <p class="text-[11px] text-slate-400">Grab the vinyl platter to scratch a built-in synth break or drop in any friend’s WAV stem</p>
+        <p class="text-[11px] text-slate-400">Grab the record and scratch it, or load a sound from a friend</p>
       </div>
     </div>
     <div class="flex flex-wrap items-center gap-2">
-      <button id="playPlatterBtn" type="button" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-xs font-bold text-white transition">▶ Spin Platter</button>
+      <button id="playPlatterBtn" type="button" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-xs font-bold text-white transition">▶ Spin the record</button>
       <label class="cursor-pointer px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-sky-300 transition">
-        📂 Load WAV Stem
+        📂 Load a sound
         <input id="wavInput" type="file" accept="audio/*" class="hidden" />
       </label>
     </div>
@@ -46,36 +46,36 @@
     <!-- Vinyl Platter -->
     <section class="md:col-span-7 synth-panel p-5 flex flex-col items-center gap-3">
       <div class="w-full flex items-center justify-between text-xs text-slate-400">
-        <span id="deckLabel" class="mono text-slate-300">Loaded: Built-in Electro Scratch Loop</span>
+        <span id="deckLabel" class="mono text-slate-300">Loaded: Starter beat</span>
         <span id="speedReadout" class="mono text-rose-300 font-bold">1.00x</span>
       </div>
       <canvas id="platterCanvas" width="320" height="320" class="w-full max-w-[320px] aspect-square rounded-full touch-none cursor-grab active:cursor-grabbing"></canvas>
-      <p class="text-[11px] text-slate-400">Drag around the vinyl to scratch forward &amp; backward • Hold Spacebar to cut fader</p>
+      <p class="text-[11px] text-slate-400">Drag the record back and forth to scratch</p>
     </section>
 
     <!-- Mixer, Pitch & Hot Cues -->
     <section class="md:col-span-5 synth-panel p-4 flex flex-col justify-between gap-4">
       <div class="space-y-3">
-        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">Hot Cue Pads</h2>
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">Jump to a spot</h2>
         <div class="grid grid-cols-2 gap-2" id="cueGrid">
-          <button type="button" data-cue="0" class="cue-btn py-4 rounded-xl bg-slate-800 hover:bg-rose-600 border border-slate-700 text-xs font-extrabold text-white transition">CUE 1 (Beat 1)</button>
-          <button type="button" data-cue="0.25" class="cue-btn py-4 rounded-xl bg-slate-800 hover:bg-sky-600 border border-slate-700 text-xs font-extrabold text-white transition">CUE 2 (Snare)</button>
-          <button type="button" data-cue="0.5" class="cue-btn py-4 rounded-xl bg-slate-800 hover:bg-amber-600 border border-slate-700 text-xs font-extrabold text-white transition">CUE 3 (Drop)</button>
-          <button type="button" data-cue="0.75" class="cue-btn py-4 rounded-xl bg-slate-800 hover:bg-emerald-600 border border-slate-700 text-xs font-extrabold text-white transition">CUE 4 (Fill)</button>
+          <button type="button" data-cue="0" class="cue-btn py-4 rounded-xl bg-slate-800 hover:bg-rose-600 border border-slate-700 text-xs font-extrabold text-white transition">1 · Start</button>
+          <button type="button" data-cue="0.25" class="cue-btn py-4 rounded-xl bg-slate-800 hover:bg-sky-600 border border-slate-700 text-xs font-extrabold text-white transition">2 · Snare</button>
+          <button type="button" data-cue="0.5" class="cue-btn py-4 rounded-xl bg-slate-800 hover:bg-amber-600 border border-slate-700 text-xs font-extrabold text-white transition">3 · Drop</button>
+          <button type="button" data-cue="0.75" class="cue-btn py-4 rounded-xl bg-slate-800 hover:bg-emerald-600 border border-slate-700 text-xs font-extrabold text-white transition">4 · Fill</button>
         </div>
       </div>
 
       <div class="space-y-3 pt-3 border-t border-slate-800">
         <div>
-          <div class="flex justify-between text-xs mb-1"><span class="text-slate-300">Pitch Fader (±16%)</span><span id="valPitch" class="mono text-sky-300">0%</span></div>
+          <div class="flex justify-between text-xs mb-1"><span class="text-slate-300">Speed</span><span id="valPitch" class="mono text-sky-300">0%</span></div>
           <input id="pitchSlider" type="range" min="-16" max="16" value="0" class="w-full accent-sky-400" />
         </div>
         <div>
-          <div class="flex justify-between text-xs mb-1"><span class="text-slate-300">Scratch Crossfader (Cut)</span><span id="valFader" class="mono text-rose-300">OPEN</span></div>
+          <div class="flex justify-between text-xs mb-1"><span class="text-slate-300">Cut the sound</span><span id="valFader" class="mono text-rose-300">OPEN</span></div>
           <input id="faderSlider" type="range" min="0" max="100" value="100" class="w-full accent-rose-400" />
         </div>
         <button id="transformBtn" type="button" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-rose-600 border border-slate-700 text-xs font-extrabold text-white transition">
-          HOLD TO MUTE / TRANSFORM CUT
+          HOLD TO MUTE / STUTTER
         </button>
       </div>
     </section>
@@ -83,7 +83,7 @@
 
   <footer id="synthInteropDock" class="border-t border-slate-800/90 px-4 py-2 text-xs flex flex-wrap items-center justify-between gap-2" style="background: var(--synth-panel-alt);">
     <span class="mono text-[11px] text-rose-300 font-bold">Cut &amp; Scratch Lab #24</span>
-    <button id="exportPatchBtn" type="button" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium transition">⬇ Export .synth.json</button>
+    <button id="exportPatchBtn" type="button" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium transition">⬇ Save sound</button>
   </footer>
 
   <script>
@@ -233,7 +233,7 @@
           e.target.textContent = '⏹ Stop Platter';
           startPlayback(playPos, 1 + state.pitchPct / 100);
         } else {
-          e.target.textContent = '▶ Spin Platter';
+          e.target.textContent = '▶ Spin the record';
           stopSource();
         }
       });
@@ -328,7 +328,7 @@
   <section id="trackDeckBar" class="border-t border-slate-800 bg-[#0b101b] px-3 py-2 text-xs">
     <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
       <div class="flex flex-wrap items-center gap-1.5">
-        <span class="font-extrabold text-amber-300 uppercase tracking-wider text-[10px] mr-1">📼 TrackDeck</span>
+        <span class="font-extrabold text-amber-300 uppercase tracking-wider text-[10px] mr-1">📼 Tape deck</span>
         <button id="tdRecBtn" type="button" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold transition">● Record Layer 1</button>
         <button id="tdRedoBtn" type="button" class="hidden px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold transition">↻ Redo My Layer</button>
         <button id="tdPlayBtn" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition">▶ Play Layers (0)</button>
@@ -515,7 +515,7 @@
           }
           tdReplaceIdx = -1;
           tdLastMyTrackId = newId;
-          elStatus.textContent = `Saved Layer ${tdTracks.length} (${(wavU8.length / 1024).toFixed(0)} KB WAV)`;
+          elStatus.textContent = `Saved Layer ${tdTracks.length}`;
           renderLayers();
           startLayers();
         });
@@ -524,14 +524,14 @@
       function startRecordingFlow() {
         const { ac, bus } = getHostAudio();
         if (tdRecording) { finishRecording(ac, bus); return; }
-        if (!bus) { elStatus.textContent = 'Play a note first to wake the synth audio engine, then tap Record'; return; }
+        if (!bus) { elStatus.textContent = 'Play a note first, then tap Record'; return; }
         const curBpm = getBpm();
         const beatMs = 60000 / curBpm;
         const loopMs = beatMs * 16;
 
         let count = 4;
         elRecBtn.textContent = `Countdown ${count}...`;
-        elStatus.textContent = `Count-in at ${curBpm} BPM — get ready!`;
+        elStatus.textContent = `Get ready!`;
         clearInterval(tdCountdownTimer);
         tdCountdownTimer = setInterval(() => {
           count--;
@@ -581,7 +581,7 @@
             const file = new File([blob], fn, { type: 'application/json' });
             if (navigator.canShare && navigator.canShare({ files: [file] })) {
               await navigator.share({ title: 'Sonic Suite Tape', text: `Add Layer ${tdTracks.length + 1} at ${curBpm} BPM!`, files: [file] });
-              elStatus.textContent = 'Shared tape via Share Sheet!';
+              elStatus.textContent = 'Tape shared!';
               return;
             }
           } catch (err) { if (err && err.name === 'AbortError') return; }
@@ -590,7 +590,7 @@
         a.href = URL.createObjectURL(blob);
         a.download = fn;
         a.click();
-        elStatus.textContent = `Exported ${fn} (${(jsonStr.length / 1024).toFixed(0)} KB)`;
+        elStatus.textContent = `Saved ${fn}`;
       }
 
       elRecBtn.addEventListener('click', startRecordingFlow);
@@ -614,7 +614,7 @@
         r.onload = async ev => {
           try {
             const data = JSON.parse(ev.target.result);
-            if (!Array.isArray(data.tracks) || !data.tracks.length) { elStatus.textContent = 'No audio tracks[] in file'; return; }
+            if (!Array.isArray(data.tracks) || !data.tracks.length) { elStatus.textContent = 'That file has no recordings in it'; return; }
             const { ac } = getHostAudio();
             stopLayers();
             tdTracks.length = 0;

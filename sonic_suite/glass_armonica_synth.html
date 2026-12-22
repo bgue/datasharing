@@ -40,15 +40,15 @@
       <span class="w-2.5 h-2.5 rounded-full bg-cyan-300 shadow-[0_0_12px_#67e8f9]"></span>
       <div>
         <h1 class="text-sm sm:text-base font-bold tracking-wide text-cyan-50">Singing Glass</h1>
-        <p class="text-[11px] text-slate-400">Dip in the water trough, rub spinning crystal rims, or brake the brass flywheel</p>
+        <p class="text-[11px] text-slate-400">Wet your fingers in the water, then rub the spinning glass</p>
       </div>
     </div>
     <div class="flex items-center gap-2">
       <button id="scaleBtn" type="button" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-cyan-500/15 text-cyan-200 border border-cyan-400/30 hover:bg-cyan-500/25 transition">
-        Scale: C Major
+        Notes: Happy (C major)
       </button>
       <button id="mistBtn" type="button" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-amber-500/20 text-amber-200 border border-amber-400/30 hover:bg-amber-500/30 transition">
-        Auto-Mist: OFF
+        Keep fingers wet: OFF
       </button>
     </div>
   </header>
@@ -65,9 +65,14 @@
     let bpm = 96;
 
     const SCALES = [
-      { name: 'C Major',    notes: [523.25, 587.33, 659.25, 698.46, 783.99, 880.00, 987.77, 1046.50, 1174.66, 1318.51, 1396.91, 1567.98], labels: ['C5','D5','E5','F5','G5','A5','B5','C6','D6','E6','F6','G6'], gold: [0,0,0,0,0,0,0,0,0,0,0,0] },
-      { name: 'D Minor',    notes: [587.33, 659.25, 698.46, 783.99, 880.00, 932.33, 1046.50, 1174.66, 1318.51, 1396.91, 1567.98, 1760.00], labels: ['D5','E5','F5','G5','A5','Bb5','C6','D6','E6','F6','G6','A6'], gold: [0,0,0,0,0,1,0,0,0,0,0,0] },
-      { name: 'Chromatic',  notes: [523.25, 554.37, 587.33, 622.25, 659.25, 698.46, 739.99, 783.99, 830.61, 880.00, 932.33, 987.77], labels: ['C5','C#','D5','Eb','E5','F5','F#','G5','Ab','A5','Bb','B5'], gold: [0,1,0,1,0,0,1,0,1,0,1,0] }
+      { name: 'Happy (C major)',    notes: [523.25, 587.33, 659.25, 698.46, 783.99, 880.00, 987.77, 1046.50, 1174.66, 1318.51, 1396.91, 1567.98], labels: ['C5','D5','E5','F5','G5','A5','B5','C6','D6','E6','F6','G6'], gold: [0,0,0,0,0,0,0,0,0,0,0,0] },
+      { name: 'Sad (D minor)',    notes: [587.33, 659.25, 698.46, 783.99, 880.00, 932.33, 1046.50, 1174.66, 1318.51, 1396.91, 1567.98, 1760.00], labels: ['D5','E5','F5','G5','A5','Bb5','C6','D6','E6','F6','G6','A6'], gold: [0,0,0,0,0,1,0,0,0,0,0,0] },
+      { name: 'Every note',  notes: [523.25, 554.37, 587.33, 622.25, 659.25, 698.46, 739.99, 783.99, 830.61, 880.00, 932.33, 987.77], labels: ['C5','C#','D5','Eb','E5','F5','F#','G5','Ab','A5','Bb','B5'], gold: [0,1,0,1,0,0,1,0,1,0,1,0] },
+      { name: "One happy chord", notes: [261.63, 329.63, 392.0, 523.25, 659.26, 783.99, 1046.5, 1318.51, 1567.98, 2093.0, 2637.02, 3135.96], labels: ['C4', 'E4', 'G4', 'C5', 'E5', 'G5', 'C6', 'E6', 'G6', 'C7', 'E7', 'G7'], gold: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
+      { name: "Can't miss (pentatonic)", notes: [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.26, 783.99, 880.0, 1046.5, 1174.66], labels: ['C4', 'D4', 'E4', 'G4', 'A4', 'C5', 'D5', 'E5', 'G5', 'A5', 'C6', 'D6'], gold: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
+      { name: "Dreamy (Lydian)", notes: [523.25, 587.33, 659.26, 739.99, 783.99, 880.0, 987.77, 1046.5, 1174.66, 1318.51, 1479.98, 1567.98], labels: ['C5', 'D5', 'E5', 'F#5', 'G5', 'A5', 'B5', 'C6', 'D6', 'E6', 'F#6', 'G6'], gold: [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0] },
+      { name: "Misty (Hirajoshi)", notes: [440.0, 493.88, 523.25, 659.26, 698.46, 880.0, 987.77, 1046.5, 1318.51, 1396.91, 1760.0, 1975.53], labels: ['A4', 'B4', 'C5', 'E5', 'F5', 'A5', 'B5', 'C6', 'E6', 'F6', 'A6', 'B6'], gold: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
+      { name: "Floating (whole tone)", notes: [523.25, 587.33, 659.26, 739.99, 830.61, 932.33, 1046.5, 1174.66, 1318.51, 1479.98, 1661.22, 1864.66], labels: ['C5', 'D5', 'E5', 'F#5', 'Ab5', 'Bb5', 'C6', 'D6', 'E6', 'F#6', 'Ab6', 'Bb6'], gold: [0, 0, 0, 1, 1, 1, 0, 0, 0, 1, 1, 1] }
     ];
 
     const state = {
@@ -348,9 +353,9 @@
       ctx.font = '700 10px ui-monospace, monospace';
       ctx.fillStyle = '#fde68a';
       ctx.textAlign = 'center';
-      ctx.fillText('FLYWHEEL', L.wheel.x, L.wheel.y + L.wheel.r + 18);
+      ctx.fillText('SPEED WHEEL', L.wheel.x, L.wheel.y + L.wheel.r + 18);
       ctx.fillStyle = '#94a3b8';
-      ctx.fillText(Math.round(state.spindleRpm * 60) + ' RPM', L.wheel.x, L.wheel.y + L.wheel.r + 31);
+      ctx.fillText(state.spindleRpm < 0.6 ? 'SLOW' : state.spindleRpm > 1.4 ? 'FAST' : 'STEADY', L.wheel.x, L.wheel.y + L.wheel.r + 31);
 
       // Slate-Blue Water Trough at Bottom
       ctx.save();
@@ -394,11 +399,11 @@
       ctx.font = '700 11px Inter, sans-serif';
       ctx.fillStyle = '#e0f2fe';
       ctx.textAlign = 'left';
-      ctx.fillText(`FINGER MOISTURE: ${Math.round(state.moisture * 100)}%`, barX, barY - 7);
+      ctx.fillText(`WET FINGERS: ${Math.round(state.moisture * 100)}%`, barX, barY - 7);
 
       ctx.textAlign = 'right';
       ctx.fillStyle = '#7dd3fc';
-      ctx.fillText('TAP WATER TROUGH TO WET FINGERS', L.trough.x + L.trough.w - 16, L.trough.y + L.trough.h / 2 + 4);
+      ctx.fillText('TAP THE WATER TO WET YOUR FINGERS', L.trough.x + L.trough.w - 16, L.trough.y + L.trough.h / 2 + 4);
       ctx.restore();
 
       requestAnimationFrame(render);
@@ -484,12 +489,12 @@
     document.getElementById('scaleBtn').addEventListener('click', () => {
       initAudio();
       state.scaleIdx = (state.scaleIdx + 1) % SCALES.length;
-      document.getElementById('scaleBtn').textContent = 'Scale: ' + SCALES[state.scaleIdx].name;
+      document.getElementById('scaleBtn').textContent = 'Notes: ' + SCALES[state.scaleIdx].name;
       retuneBowls();
     });
     document.getElementById('mistBtn').addEventListener('click', () => {
       state.autoMist = !state.autoMist;
-      document.getElementById('mistBtn').textContent = 'Auto-Mist: ' + (state.autoMist ? 'ON' : 'OFF');
+      document.getElementById('mistBtn').textContent = 'Keep fingers wet: ' + (state.autoMist ? 'ON' : 'OFF');
     });
 
     window.addEventListener('load', () => {
@@ -502,7 +507,7 @@
   <section id="trackDeckBar" class="border-t border-slate-800 bg-[#0b101b] px-3 py-2 text-xs">
     <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
       <div class="flex flex-wrap items-center gap-1.5">
-        <span class="font-extrabold text-amber-300 uppercase tracking-wider text-[10px] mr-1">📼 TrackDeck</span>
+        <span class="font-extrabold text-amber-300 uppercase tracking-wider text-[10px] mr-1">📼 Tape deck</span>
         <button id="tdRecBtn" type="button" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold transition">● Record Layer 1</button>
         <button id="tdRedoBtn" type="button" class="hidden px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold transition">↻ Redo My Layer</button>
         <button id="tdPlayBtn" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition">▶ Play Layers (0)</button>
@@ -689,7 +694,7 @@
           }
           tdReplaceIdx = -1;
           tdLastMyTrackId = newId;
-          elStatus.textContent = `Saved Layer ${tdTracks.length} (${(wavU8.length / 1024).toFixed(0)} KB WAV)`;
+          elStatus.textContent = `Saved Layer ${tdTracks.length}`;
           renderLayers();
           startLayers();
         });
@@ -698,14 +703,14 @@
       function startRecordingFlow() {
         const { ac, bus } = getHostAudio();
         if (tdRecording) { finishRecording(ac, bus); return; }
-        if (!bus) { elStatus.textContent = 'Play a note first to wake the synth audio engine, then tap Record'; return; }
+        if (!bus) { elStatus.textContent = 'Play a note first, then tap Record'; return; }
         const curBpm = getBpm();
         const beatMs = 60000 / curBpm;
         const loopMs = beatMs * 16;
 
         let count = 4;
         elRecBtn.textContent = `Countdown ${count}...`;
-        elStatus.textContent = `Count-in at ${curBpm} BPM — get ready!`;
+        elStatus.textContent = `Get ready!`;
         clearInterval(tdCountdownTimer);
         tdCountdownTimer = setInterval(() => {
           count--;
@@ -755,7 +760,7 @@
             const file = new File([blob], fn, { type: 'application/json' });
             if (navigator.canShare && navigator.canShare({ files: [file] })) {
               await navigator.share({ title: 'Sonic Suite Tape', text: `Add Layer ${tdTracks.length + 1} at ${curBpm} BPM!`, files: [file] });
-              elStatus.textContent = 'Shared tape via Share Sheet!';
+              elStatus.textContent = 'Tape shared!';
               return;
             }
           } catch (err) { if (err && err.name === 'AbortError') return; }
@@ -764,7 +769,7 @@
         a.href = URL.createObjectURL(blob);
         a.download = fn;
         a.click();
-        elStatus.textContent = `Exported ${fn} (${(jsonStr.length / 1024).toFixed(0)} KB)`;
+        elStatus.textContent = `Saved ${fn}`;
       }
 
       elRecBtn.addEventListener('click', startRecordingFlow);
@@ -788,7 +793,7 @@
         r.onload = async ev => {
           try {
             const data = JSON.parse(ev.target.result);
-            if (!Array.isArray(data.tracks) || !data.tracks.length) { elStatus.textContent = 'No audio tracks[] in file'; return; }
+            if (!Array.isArray(data.tracks) || !data.tracks.length) { elStatus.textContent = 'That file has no recordings in it'; return; }
             const { ac } = getHostAudio();
             stopLayers();
             tdTracks.length = 0;
