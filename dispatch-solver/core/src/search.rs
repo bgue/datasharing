@@ -303,7 +303,8 @@ pub fn solve(i: &Instance, cfg: &Config, seed: u64, lim: &Limits, start: &[Vec<V
             if out.frames.last().map_or(true, |f| f.goals != g) {
                 out.frames.push(Frame { seconds: now, goals: g, routes: routes(i, &parts, &at) });
             }
-            next_frame = now + lim.seconds / 100.0;
+            // many at the start, where most happens; about 190 in five minutes
+            next_frame = now * 1.05 + 0.01;
         }
         let mut low = [0.0; 8];
         for x in &islands {

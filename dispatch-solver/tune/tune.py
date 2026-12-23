@@ -1,6 +1,7 @@
 """Finds good settings with Optuna: two objectives, so the answer is itself a Pareto front (how much worse the plans are, against computer time).
 
-    python tune/tune.py [minutes]        adds trials to tune/study.csv's study (out/study.db)
+    python tune/tune.py [minutes]              time is free: the front of quality against time    -> tune/study.csv
+    python tune/tune.py [minutes] [seconds]    time is fixed: the best settings for that much time -> tune/study-<seconds>s.csv
 
 Every trial solves the 7 `train` problems, one core each, with a seed of its own, so luck with one seed is not learned."""
 import json
@@ -33,26 +34,37 @@ def suggest(trial):
 
 def main():
     minutes = float(sys.argv[1]) if len(sys.argv) > 1 else 30
+    fixed = float(sys.argv[2]) if len(sys.argv) > 2 else None
+    name = f"settings-{sys.argv[2]}s" if fixed else "settings"
     fs, best = files("train"), best_known()
 
     def objective(trial):
-        seconds, settings = trial.suggest_float("seconds", *SECONDS, log=True), suggest(trial)
+        seconds, settings = fixed or trial.suggest_float("seconds", *SECONDS, log=True), suggest(trial)
         runs = batch([(p, seconds, 100 + trial.number, 1, settings) for p in fs.values()])
         each = {n: loss(p, r["front"], best[n]) for (n, p), r in zip(fs.items(), runs)}
         trial.set_user_attr("each", json.dumps(each))
-        return float(np.mean(list(each.values()))), seconds
+        value = float(np.mean(list(each.values())))
+        return value if fixed else (value, seconds)
 
     optuna.logging.set_verbosity(optuna.logging.WARNING)
-    sampler = optuna.samplers.TPESampler(multivariate=True, seed=1, n_startup_trials=40)
+    sampler = optuna.samplers.TPESampler(multivariate=True, seed=1, n_startup_trials=20 if fixed else 40)
     (ROOT / "out").mkdir(exist_ok=True)
-    study = optuna.create_study(study_name="settings", storage=f"sqlite:///{ROOT}/out/study.db", load_if_exists=True, directions=["minimize", "minimize"], sampler=sampler)
-    if not study.trials:
+    study = optuna.create_study(study_name=name, storage=f"sqlite:///{ROOT}/out/study.db", load_if_exists=True, directions=["minimize"] if fixed else ["minimize", "minimize"], sampler=sampler)
+    if fixed and not study.trials:  # start from what the free study found with the most time
+        old = [t for t in optuna.load_study(study_name="settings", storage=f"sqlite:///{ROOT}/out/study.db").trials if t.values and t.values[1] > 1.2]
+        for t in sorted(old, key=lambda t: t.values[0])[:10]:
+            study.enqueue_trial({k: v for k, v in t.params.items() if k != "seconds"})
+        study.enqueue_trial({k: v for k, v in json.loads((ROOT / "tune/defaults_before.json").read_text()).items() if k in SPACE})
+    elif not study.trials:
         now = {k: v for k, v in json.loads((ROOT / "tune/defaults_before.json").read_text()).items() if k in SPACE}
         for s in (0.5, 1.5, 5.0):
             study.enqueue_trial({"seconds": s, **now})
     study.optimize(objective, timeout=60 * minutes)
-    study.trials_dataframe(attrs=("number", "values", "params", "user_attrs", "duration", "state")).to_csv(ROOT / "tune/study.csv", index=False)
+    study.trials_dataframe(attrs=("number", "values", "params", "user_attrs", "duration", "state")).to_csv(ROOT / (f"tune/study-{sys.argv[2]}s.csv" if fixed else "tune/study.csv"), index=False)
     print(len(study.trials), "trials")
+    if fixed:
+        print(study.best_value, json.dumps(study.best_params))
+        return
     for t in sorted(study.best_trials, key=lambda t: t.values[1]):
         print(f"{t.values[1]:5.2f} s  loss {t.values[0]:6.2f}%  " + " ".join(f"{k}={t.params[k]:.3g}" for k in ("pop", "kids", "ls_iters", "ruin", "t0", "t1", "lam0", "lam1", "crossover")))
 
