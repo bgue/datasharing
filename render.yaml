@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: paidtwice
+    runtime: node
+    rootDir: service
+    plan: free
+    buildCommand: npm test
+    startCommand: npm start
+    healthCheckPath: /api/config
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: SELLER_NAME
+        sync: false
+      - key: SUPPORT_EMAIL
+        sync: false

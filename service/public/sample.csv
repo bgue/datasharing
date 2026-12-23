@@ -1,0 +1,21 @@
+Payment Date,Vendor Name,Invoice Number,Amount Paid,Memo
+01/08/2026,Northgate Packaging LLC,INV-20418,"$3,482.50",Mailer boxes
+01/12/2026,Harlow Electric,7731,$640.00,Panel repair
+01/15/2026,Brightline Property Mgmt,LEASE-12,"$4,200.00",January rent
+01/21/2026,Northgate Packaging,20418,"$3,482.50",Mailer boxes
+01/29/2026,Castellan Freight Inc.,CF-88213,"$1,918.40",Inbound pallet
+02/03/2026,Pine & Rowe Design,PR-0091,"$2,750.00",Catalog layout
+02/15/2026,Brightline Property Mgmt,LEASE-12,"$4,200.00",February rent
+02/17/2026,Castellan Freight Inc.,CF-88231,"$1,918.40",Inbound pallet
+02/20/2026,Orchard IT Services,1041,$385.00,Monthly support
+02/24/2026,Teller Office Supply,TS-5567,$212.87,Toner
+03/02/2026,Pine and Rowe Design Co.,PR-0091,"$2,750.00",Catalog layout
+03/06/2026,Teller Office Supply,TS-5567,$212.87,Toner
+03/09/2026,Teller Office Supply,TS-5567-CR,($212.87),Credit for double payment
+03/15/2026,Brightline Property Mgmt,LEASE-12,"$4,200.00",March rent
+03/20/2026,Orchard IT Services,1042,$385.00,Monthly support
+03/24/2026,Mesa Valve & Fitting,M40077,"$1,263.00",Spare valves
+04/02/2026,Mesa Valve & Fitting,M40077,"$1,236.00",Spare valves
+04/10/2026,Kestrel Cleaning,,$450.00,Deep clean
+04/17/2026,Kestrel Cleaning,,$450.00,Deep clean
+04/20/2026,Orchard IT Services,1043,$385.00,Monthly support

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to find duplicate payments in Excel</title>
+<meta name="description" content="Three Excel formulas that find duplicate supplier payments, including reformatted invoice numbers, and what they miss.">
+<link rel="canonical" href="{{BASE}}/find-duplicate-payments-excel">
+<meta property="og:title" content="How to find duplicate payments in Excel">
+<meta property="og:description" content="Three Excel formulas that find duplicate supplier payments, including reformatted invoice numbers, and what they miss.">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top"><a class="brand" href="/">Paid<span>Twice</span></a><nav><a href="/#price">Price</a><a href="/find-duplicate-payments-excel">Excel guide</a></nav></header>
+<main class="article">
+<h1>How to find duplicate payments in Excel</h1>
+<p class="lead">You can catch the obvious ones with a few formulas. These assume supplier in column A, invoice number in B, date in C and amount in D, with headers in row 1.</p>
+<h2>1. Exact repeats</h2>
+<p>Put this in E2 and fill down. Any result above 1 is the same supplier, invoice and amount more than once.</p>
+<pre>=COUNTIFS(A:A,A2,B:B,B2,D:D,D2)</pre>
+<h2>2. The same invoice number, formatted differently</h2>
+<p>COUNTIFS sees INV-20418 and 20418 as different. Make a cleaned number in F2 and fill down:</p>
+<pre>=SUBSTITUTE(SUBSTITUTE(SUBSTITUTE(UPPER(TRIM(B2)),"INV",""),"-","")," ","")</pre>
+<p>Then count cleaned number and amount, ignoring the supplier. This also finds suppliers saved under two names.</p>
+<pre>=COUNTIFS(F:F,F2,D:D,D2)</pre>
+<h2>3. Repeats with no invoice number</h2>
+<p>This counts payments to the same supplier for the same amount within 14 days either side:</p>
+<pre>=COUNTIFS(A:A,A2,D:D,D2,C:C,"&gt;="&amp;C2-14,C:C,"&lt;="&amp;C2+14)</pre>
+<h2>Before you ask for the money back</h2>
+<ul>
+<li>Look for a credit note. The supplier may have fixed it already.</li>
+<li>Rule out instalments and part payments against one invoice.</li>
+<li>Check that both payments cleared the bank. A voided check can still appear in a report.</li>
+</ul>
+<h2>What formulas miss</h2>
+<p>Swapped digits (88213 and 88231), a letter O typed for a zero, and an amount entered as $1,236 instead of $1,263. PaidTwice looks for those too, and the first check is free.</p>
+<p><a class="btn" href="/">Check a CSV for free</a></p>
+</main>
+<footer><p>Sold by {{SELLER}}. Support: {{SUPPORT}}</p><nav><a href="/find-duplicate-payments-excel">Find duplicates in Excel</a><a href="/duplicate-payment-letter">Refund letter template</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a></nav></footer>
+</body>
+</html>

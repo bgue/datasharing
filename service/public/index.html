@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PaidTwice: find the invoices you paid twice</title>
+<meta name="description" content="Drop in a CSV of supplier payments and see likely duplicate payments in seconds. The file is checked in your browser and never uploaded.">
+<link rel="canonical" href="{{BASE}}/">
+<meta property="og:title" content="PaidTwice: find the invoices you paid twice">
+<meta property="og:description" content="Drop in a CSV of supplier payments and see likely duplicate payments in seconds. The file is checked in your browser and never uploaded.">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top"><a class="brand" href="/">Paid<span>Twice</span></a><nav><a href="/#price">Price</a><a href="/find-duplicate-payments-excel">Excel guide</a></nav></header>
+<main>
+<section class="hero" id="start">
+  <div>
+    <h1>Find the invoices you paid twice.</h1>
+    <p class="lead">Drop in a CSV of your supplier payments. You see how many look like duplicates and roughly how much they add up to, for free.</p>
+    <div id="drop" class="drop">
+      <label class="btn" for="file">Choose a CSV file</label>
+      <input id="file" type="file" accept=".csv,.tsv,.txt,text/csv">
+      <p>or drop it here. The file stays in your browser.</p>
+    </div>
+    <p><button id="sample" class="link" type="button">Try it with a sample ledger</button></p>
+  </div>
+  <figure class="pair">
+    <div class="slip"><span>3 Feb 2026</span><b>Pine &amp; Rowe Design</b><span>PR-0091</span><strong>$2,750.00</strong></div>
+    <div class="slip second"><span>2 Mar 2026</span><b>Pine and Rowe Design Co.</b><span>PR-0091</span><strong>$2,750.00</strong></div>
+    <figcaption>One supplier saved under two names, so the same invoice went through twice.</figcaption>
+  </figure>
+</section>
+
+<p id="msg" class="msg" role="status" hidden></p>
+
+<section id="setup" class="setup" hidden>
+  <h2>Check the columns</h2>
+  <p id="setup-note"></p>
+  <div class="fields">
+    <label>Supplier<select data-col="vendor"></select></label>
+    <label>Amount<select data-col="amount"></select></label>
+    <label>Invoice number<select data-col="invoice"></select></label>
+    <label>Payment date<select data-col="date"></select></label>
+    <label>Date order<select id="order"><option value="mdy">Month first (03/31/2026)</option><option value="dmy">Day first (31/03/2026)</option></select></label>
+  </div>
+  <button id="run" class="btn" type="button">Check payments</button>
+</section>
+
+<section id="results" hidden>
+  <h2 id="headline" tabindex="-1"></h2>
+  <p id="summary"></p>
+  <div id="tools" class="tools" hidden>
+    <button id="csv" class="btn" type="button">Download report (CSV)</button>
+    <button id="print" class="btn quiet" type="button">Print or save as PDF</button>
+  </div>
+  <div id="list"></div>
+  <div id="pay" class="pay" hidden>
+    <h3 id="pay-title"></h3>
+    <p>You get the supplier, invoice, date and row for each one, a refund letter ready to send, and a CSV report. The pass covers as many files as you like for {{PASS_DAYS}} days. One payment, no subscription.</p>
+    <button class="btn buy" type="button">Unlock the report for {{PRICE}}</button>
+    <p class="small">By paying you agree to the <a href="/terms">terms</a>.</p>
+  </div>
+</section>
+
+<section class="about">
+  <h2>What it catches</h2>
+  <dl>
+    <div><dt>The same invoice, formatted differently</dt><dd>INV-20418 and 20418 are treated as one number.</dd></div>
+    <div><dt>One supplier with two records</dt><dd>&ldquo;Pine &amp; Rowe Design&rdquo; and &ldquo;Pine and Rowe Design Co.&rdquo; are compared as one.</dd></div>
+    <div><dt>Typing slips</dt><dd>88213 and 88231. A letter O for a zero. $1,263 and $1,236.</dd></div>
+    <div><dt>Repeat payments with no invoice number</dt><dd>Same supplier and amount within two weeks, marked for you to review.</dd></div>
+  </dl>
+  <p>Rent, subscriptions and consecutive invoices for the same amount are left out. So are duplicates the supplier has already credited, when the credit is in your file.</p>
+</section>
+
+<section class="about" id="price">
+  <h2>{{PRICE}}, only if it finds something</h2>
+  <p>The check is free and shows one finding in full. You pay to see the rest. If the rest adds up to less than the price, it tells you not to buy.</p>
+  <h3>Which file do I need?</h3>
+  <p>A list of bills or payments with supplier, invoice number, date and amount. Accounting software can export one, usually from its reports section. In Excel, use Save As and pick CSV. Twelve months or more works best.</p>
+  <h3>Is every finding a real duplicate?</h3>
+  <p>No. Each one is a likely duplicate with the reason it was flagged. Check it against the invoice before you contact the supplier.</p>
+  <h3>Where does my data go?</h3>
+  <p>Nowhere. The check runs in your browser. If you buy, the file is kept in your browser&rsquo;s storage while you pay, then deleted when you come back. <a href="/privacy">Privacy details</a></p>
+</section>
+</main>
+<script type="module" src="/app.js"></script>
+<footer><p>Sold by {{SELLER}}. Support: {{SUPPORT}}</p><nav><a href="/find-duplicate-payments-excel">Find duplicates in Excel</a><a href="/duplicate-payment-letter">Refund letter template</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a></nav></footer>
+</body>
+</html>
