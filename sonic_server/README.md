@@ -3,7 +3,7 @@
 One small Node process (no dependencies) that:
 
 - serves the synths in `sonic_suite/`, so links work at `https://<app>.fly.dev` before you own a domain;
-- stores tapes: short links for long loops, and full tapes with audio layers;
+- stores tapes: short links for long loops, and tape-deck tapes as notes plus synth settings (a few KB each, no sound);
 - opens trading-card QR links (`/c/<slug>`) in the right synth.
 
 ## Deploy once
@@ -59,7 +59,7 @@ Fly takes daily snapshots of volumes (kept 5 days by default). `fly volumes snap
 
 ## Sonic cards: who can upload
 
-Anyone can open the suite and play a link someone sent them. Storing something on the server (short links for long loops, full tapes) needs a **Sonic card**: every printed trading card carries its own code, like `K7QM-3XPA`.
+Anyone can open the suite and play a link someone sent them. Storing something on the server (short links for long loops and tapes) needs a **Sonic card**: every printed trading card carries its own code, like `K7QM-3XPA`.
 
 - The card's QR code is `https://<app>/c/<card>?k=<code>`. Scanning it activates the card on that phone and opens the card's synth. Kids can also type the code on the home page, or when a synth asks for it.
 - Activating gives the phone a device token. Upload limits follow that token (10 per 10 minutes, 60 a day), so a whole class on one school Wi-Fi is fine.
@@ -110,9 +110,9 @@ On the home page, kids see which card the phone holds and a **Delete my short li
 
 | Call | What it does |
 | --- | --- |
-| `POST /api/tapes` | Needs a device token (`Authorization: Bearer`). Stores a tape. JSON body, or `multipart/form-data` with a `manifest` part and audio parts `layer0`, `layer1`, … Returns `{ id, url, deleteToken, expiresAt }`. |
+| `POST /api/tapes` | Needs a device token (`Authorization: Bearer`). Stores a tape. JSON body: `{ kind: 'link', synth, hash }` or `{ kind: 'notes', synth, tape }` (the tape format is at the top of `sonic_suite/sonic-tape.js`). With `AUDIO_UPLOADS=1` it also takes `multipart/form-data` with a `manifest` part and audio parts `layer0`, `layer1`, … Returns `{ id, url, deleteToken, expiresAt }`. |
 | `GET /api/tapes/<id>` | The tape's manifest (JSON). |
-| `GET /api/tapes/<id>/layers/<n>` | One layer's audio, as uploaded; supports byte ranges for Safari. |
+| `GET /api/tapes/<id>/layers/<n>` | One layer's audio, for tapes stored with sound; supports byte ranges for Safari. |
 | `DELETE /api/tapes/<id>` | Deletes it. Needs `Authorization: Bearer <deleteToken>`. |
 | `GET /t/<id>` | The link people receive. Opens the tape's synth. |
 | `GET /c/<slug>` | Trading-card QR codes. Opens the card's synth. With `?k=<code>`, it activates the card first. |
@@ -133,7 +133,8 @@ A short link's manifest is `{ "kind": "link", "synth": "say_it_again_synth.html"
 
 | Rule | Setting |
 | --- | --- |
-| Largest upload | 3 MB (`MAX_UPLOAD_BYTES`) |
+| Largest upload | 256 KB, or 3 MB with `AUDIO_UPLOADS=1` (`MAX_UPLOAD_BYTES` to change) |
+| Sound files | Refused, so they can't fill the disk. `AUDIO_UPLOADS=1` allows them |
 | Who may upload | Phones with a Sonic card's device token (`REQUIRE_CARD`) |
 | Uploads per card phone | 10 per 10 minutes, 60 per day |
 | Uploads per IP | 60 per 10 minutes, 300 per day (a school's shared Wi-Fi) |
@@ -191,6 +192,6 @@ The Docker build regenerates all of these, so a deploy always matches the pages.
   - The three MediaPipe pages also allow `unsafe-eval`, because iOS 15 Safari refuses WebAssembly without it.
 - Per-IP limits count an IPv6 address by its /64, because one phone or home gets a whole /64.
 - The server builds links from the `Host` header, never from `X-Forwarded-Host`, which clients can set.
-- Tapes loaded into TrackDeck (from a friend's file) are shown as plain text, so a tape can't carry code.
+- A tape can only call the sound functions listed in `sonic_suite/sonic-tape-synths.js`, with plain numbers and short text. Names and colours come from our own list.
 - Rate limits live in memory. They reset when the machine stops.
 - IP addresses appear only in Fly's logs. Reports store a one-way hash per tape and network.

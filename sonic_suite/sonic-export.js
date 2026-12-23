@@ -1,11 +1,14 @@
 /* ============================================================
    Sonic Suite: take a loop to GarageBand (sonic-export.js)
-   Notes go out as a General MIDI file, recorded tapes go out as WAV files.
+   Notes go out as a General MIDI file, sound goes out as WAV files.
 
-   SonicExport.midi({ bpm, tracks: [{ name, program, drum, notes: [{ at, len, n, v }] }] }) -> Uint8Array
+   SonicExport.midi({ bpm, data, tracks: [{ name, program, drum, notes: [{ at, len, n, v }] }] }) -> Uint8Array
+     data = text of ours, tucked into the file where other apps skip it
      at, len are in 16th notes; n = midi note; v = 0..1; program = General MIDI number, 0-based
    SonicExport.saveMidi(song, fileName)            share sheet on phones, download elsewhere
-   SonicExport.saveTape(tracks, bpm, name, say)    TrackDeck layers -> one WAV each (a zip when it can't share)
+   SonicExport.midiData(bytes)                     -> that text, or null
+   SonicExport.wav(channels, rate)                 Float32Arrays -> 16-bit WAV bytes
+   SonicExport.saveWavs(files, name)               one file per layer (a zip when it can't share)
    SonicExport.DRUM                                drum name -> General MIDI drum note
    ============================================================ */
 (function () {
@@ -14,6 +17,23 @@
   var DRUM = { kick: 36, rim: 37, snare: 38, clap: 39, floor: 43, hat: 42, tom2: 47, openhat: 46, tom1: 50, crash: 49, ride: 51, cowbell: 56, conga: 64, congahi: 63, bongo: 60, shaker: 70, wood: 76, tri: 81 };
   var PPQ = 480, TICK = PPQ / 4;
   function str(s) { var a = []; s = s.replace(/[^\x20-\x7e]/g, '').replace(/ +/g, ' ').trim(); for (var i = 0; i < s.length; i++) a.push(s.charCodeAt(i)); return a; }
+  // 0x7D is the MIDI maker number for "nobody in particular". Then our mark, then plain ASCII JSON.
+  var MARK = '\x7dSONICTAPE:';
+  function ascii(s) { s = s.replace(/[\u0080-\uffff]/g, function (c) { return '\\u' + ('000' + c.charCodeAt(0).toString(16)).slice(-4); }); var a = new Array(s.length); for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; }
+  function midiData(u) {
+    if (u.length < 14 || u[0] !== 0x4d || u[1] !== 0x54 || u[2] !== 0x68 || u[3] !== 0x64) return null;
+    for (var i = 14; i < u.length - MARK.length; i++) {
+      for (var k = 0; k < MARK.length && u[i + k] === MARK.charCodeAt(k); k++);
+      if (k < MARK.length) continue;
+      var len = 0, j = i - 1, mul = 1;   // the length sits just before it, 7 bits a byte, last byte first
+      do { len += (u[j] & 127) * mul; mul *= 128; j--; } while (j > 0 && u[j] & 128 && mul < 1e9);
+      var end = i + len, s = '';
+      if (end > u.length) return null;
+      for (var p = i + MARK.length; p < end; p += 8192) s += String.fromCharCode.apply(null, u.subarray(p, Math.min(end, p + 8192)));
+      return s;
+    }
+    return null;
+  }
   function vlq(v) { var a = [v & 127]; while ((v >>= 7) > 0) a.unshift((v & 127) | 128); return a; }
   function u32(v) { return [v >>> 24 & 255, v >>> 16 & 255, v >>> 8 & 255, v & 255]; }
   function chunk(id, body) { return str(id).concat(u32(body.length), body); }
@@ -22,7 +42,7 @@
   function midi(song) {
     var tracks = song.tracks.filter(function (t) { return t.notes.length; }), us = Math.round(60e6 / song.bpm), nextCh = 0;
     var out = chunk('MThd', [0, 1, 0, tracks.length + 1, PPQ >> 8, PPQ & 255]);
-    out = out.concat(chunk('MTrk', meta(0x51, [us >> 16 & 255, us >> 8 & 255, us & 255]).concat(meta(0x58, [4, 2, 24, 8]), meta(0x2f, []))));
+    out = out.concat(chunk('MTrk', meta(0x51, [us >> 16 & 255, us >> 8 & 255, us & 255]).concat(meta(0x58, [4, 2, 24, 8]), song.data ? meta(0x7f, ascii(MARK + song.data)) : [], meta(0x2f, []))));
     tracks.forEach(function (t) {
       var ch = t.drum ? 9 : nextCh; if (!t.drum) { nextCh = (nextCh + 1) % 16; if (nextCh === 9) nextCh = 10; }
       var ev = [], last = {};
@@ -73,17 +93,14 @@
     return deliver([{ bytes: bytes, name: name, type: 'audio/midi' }], function () { download(blob, name); }).then(function (r) { if (r !== 'cancelled') helpOnce('midi'); return r; });
   }
 
-  // ---------- recorded tapes ----------
-  function fromUri(uri) { var b = atob(uri.split(',')[1]), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
-  // Trim or pad a take that is meant to be 4 bars to exactly 4 bars, so GarageBand's loop lines up. (Our own 44-byte-header WAVs.)
-  function exact(wav, bpm) {
-    var dv = new DataView(wav.buffer, wav.byteOffset, wav.length), id = String.fromCharCode(wav[36], wav[37], wav[38], wav[39]);
-    if (wav.length < 44 || id !== 'data' || dv.getUint16(34, true) !== 16) return wav;
-    var ba = dv.getUint16(32, true), want = Math.round(16 * 60 / bpm * dv.getUint32(24, true)) * ba, have = wav.length - 44;
-    if (want === have || Math.abs(want - have) > want * 0.06) return wav;
-    var out = new Uint8Array(44 + want); out.set(wav.subarray(0, 44 + Math.min(want, have)));
-    var o = new DataView(out.buffer); o.setUint32(4, 36 + want, true); o.setUint32(40, want, true);
-    return out;
+  // ---------- sound files ----------
+  function wav(chs, rate) {
+    var n = chs[0].length, c = chs.length, u = new Uint8Array(44 + n * c * 2), v = new DataView(u.buffer), o = 44, i, k, x;
+    [['RIFF', 0], ['WAVEfmt ', 8], ['data', 36]].forEach(function (t) { for (var q = 0; q < t[0].length; q++) u[t[1] + q] = t[0].charCodeAt(q); });
+    v.setUint32(4, 36 + n * c * 2, true); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, c, true);
+    v.setUint32(24, rate, true); v.setUint32(28, rate * c * 2, true); v.setUint16(32, c * 2, true); v.setUint16(34, 16, true); v.setUint32(40, n * c * 2, true);
+    for (i = 0; i < n; i++) for (k = 0; k < c; k++) { x = Math.max(-1, Math.min(1, chs[k][i])); v.setInt16(o, Math.round(x * 32767), true); o += 2; }
+    return u;
   }
   var crcT = null;
   function crc(u) { if (!crcT) { crcT = []; for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; crcT[n] = c >>> 0; } } var r = -1; for (var i = 0; i < u.length; i++) r = crcT[(r ^ u[i]) & 255] ^ (r >>> 8); return (r ^ -1) >>> 0; }
@@ -100,13 +117,11 @@
     parts.push(new Uint8Array(dir.concat([0x50, 0x4b, 5, 6, 0, 0, 0, 0], le(files.length, 2), le(files.length, 2), le(dir.length, 4), le(off, 4), [0, 0])));
     return new Blob(parts, { type: 'application/zip' });
   }
-  function saveTape(tracks, bpm, name, say) {
-    say = say || function () {};
-    var files = tracks.filter(function (t) { return t.dataUri; }).map(function (t, i) { return { bytes: exact(fromUri(t.dataUri), bpm), type: 'audio/wav', name: name + '-layer' + (i + 1) + '-' + bpm + 'bpm.wav' }; });
-    if (!files.length) { say('Record a layer first'); return Promise.resolve('empty'); }
+  function saveWavs(files, name) {
+    files = files.map(function (f) { return { bytes: f.bytes, name: f.name, type: 'audio/wav' }; });
     return deliver(files, function () {
-      if (files.length === 1) download(new Blob([files[0].bytes], { type: 'audio/wav' }), files[0].name); else download(zip(files), name + '-' + bpm + 'bpm.zip');
-    }).then(function (r) { if (r !== 'cancelled') { say(files.length + (files.length === 1 ? ' layer' : ' layers') + ' ready for GarageBand at ' + bpm + ' BPM'); helpOnce('wav'); } return r; });
+      if (files.length === 1) download(new Blob([files[0].bytes], { type: 'audio/wav' }), files[0].name); else download(zip(files), name + '.zip');
+    }).then(function (r) { if (r !== 'cancelled') helpOnce('wav'); return r; });
   }
-  window.SonicExport = { midi: midi, saveMidi: saveMidi, saveTape: saveTape, zip: zip, exact: exact, DRUM: DRUM, help: help };
+  window.SonicExport = { midi: midi, midiData: midiData, saveMidi: saveMidi, wav: wav, saveWavs: saveWavs, zip: zip, DRUM: DRUM, help: help };
 })();

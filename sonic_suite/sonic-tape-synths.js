@@ -1,0 +1,248 @@
+/* ============================================================
+   Sonic Suite: what the tape deck needs to know about each synth (sonic-tape-synths.js)
+   Loaded on every page with a tape deck, before sonic-tape.js. One entry per page, by file name.
+
+   label, color, program    name on the tape, and the General MIDI sound for other apps
+   calls: { fn: ... }       page functions that make one sound. The deck records when they are called and calls them again.
+       time     which argument is the audio time (it is taken out of the recording)
+       auto     the machine calls it, not a finger, so there is no lag to take off
+       save / load   turn the arguments into plain numbers and back
+       notes    args -> [{ n: midi, v: 0..1, len: seconds, drum }], for the MIDI file
+   get / set                everything a slider doesn't cover. Sampled while recording; set() only gets what changed.
+   tones                    midi notes sounding right now, for synths that hold a note
+   run: { on, btn, auto, lead, reset }   the start button. auto (true, or a function that says so) = start it on the first beat of a recording.
+   first                    calls to make at the start of every pass
+   warn                     a reason the tape may not sound the same elsewhere
+   These functions read the page's own variables, so each only runs on its own page.
+   ============================================================ */
+(function () {
+  'use strict';
+  function m(hz) { return hz > 8 ? Math.round((69 + 12 * Math.log2(hz / 440)) * 100) / 100 : null; }
+  function glide(param, v, tc) { if (param) param.setTargetAtTime(v, audioCtx.currentTime, tc || 0.03); }
+  function drum(name, v) { return [{ n: window.SonicExport.DRUM[name], v: v == null ? 0.8 : v, len: 0.1, drum: true }]; }
+  function pick(from, keys) { var o = {}; keys.forEach(function (k) { o[k] = from[k]; }); return o; }
+  function idx(v, list) { return Math.max(0, Math.min(list.length - 1, Math.floor(v))); }
+
+  window.SonicTapeSynths = {
+    air_harp_synth: {
+      label: 'Light Harp', color: '#38bdf8', program: 46,
+      calls: { pluckBeam: { notes: function (a) { var b = beams[a[0]]; return b ? [{ n: b.midi, v: 0.9 - 0.4 * (a[1] == null ? 0.5 : a[1]), len: Math.min(1.5, state.decay) }] : []; } } },
+      run: { on: function () { return state.autoSweep; }, btn: 'arpeggioBtn' }
+    },
+    bounce_box_synth: {
+      label: 'Bounce Box', color: '#f472b6', program: 12,
+      calls: { playBounceNote: { auto: true, save: function (a) { return [a[0], a[1], a[2], a[3] ? 1 : 0]; }, notes: function (a) {
+        var s = MODES[currentMode], i = Math.floor((1 - Math.min(0.99, Math.max(0, a[1]))) * s.length);
+        return [{ n: m(rootHz * 2 * s[i % s.length]), v: Math.min(1, 0.4 + a[2] / 900), len: 0.3 }]; } } }
+    },
+    bow_and_rosin_synth: {
+      label: 'Slow Bow', color: '#d97706', program: 42,
+      get: function () { return { nodeRatio: nodeRatio, bowSpeed: bowSpeed, bowPressure: bowPressure, bowX: bowX }; },
+      set: function (s) { if ('nodeRatio' in s) nodeRatio = s.nodeRatio; if ('bowSpeed' in s) bowSpeed = s.bowSpeed; if ('bowPressure' in s) bowPressure = s.bowPressure; if ('bowX' in s) bowX = s.bowX; updateBowedSound(); },
+      tones: function () { return bowSpeed > 0.06 ? [m(rootHz * nodeRatio)] : []; },
+      run: { on: function () { return autoBow; }, btn: 'autoBowBtn' }
+    },
+    brass_slide_mute_synth: {
+      label: 'Slide Horn', color: '#f59e0b', program: 57,
+      get: function () { return pick(state, ['slidePos', 'plungerOpen', 'breath', 'partialIdx', 'flutter']); },
+      set: function (s) { Object.assign(state, s); state.partialIdx = idx(state.partialIdx, PARTIALS); syncBrass(); },
+      tones: function () { return state.breath > 0.02 ? [PARTIALS[state.partialIdx].baseMidi - state.slidePos] : []; }
+    },
+    cellular_groovebox_synth: {
+      label: 'Living Dots', color: '#4ade80', program: 38,
+      calls: {
+        triggerAcidNote: { time: 2, notes: function (a) { return [{ n: m(55 * Math.pow(2, SCALES[scaleMode][ROWS - 1 - a[0]] / 12)), v: 0.8, len: acidDecay }]; } },
+        triggerKick: { time: 0, notes: function () { return drum('kick', 0.9); } },
+        triggerHat: { time: 0, notes: function () { return drum('hat', 0.5); } }
+      },
+      run: { on: function () { return isPlaying; }, btn: 'playBtn', auto: true, lead: function () { return 15 / bpm; }, reset: function () { scanCol = 0; } }
+    },
+    counterpoint_loom_synth: {
+      label: 'Tune Weaver', color: '#fb923c', program: 11,
+      calls: { playVoice: { time: 3, notes: function (a) { return [{ n: m(rootHz * a[1] * Math.pow(2, SCALES[currentMode][((a[0] % 8) + 8) % 8] / 12)), v: Math.min(1, a[2]), len: 0.35 }]; } } },
+      run: { on: function () { return isPlaying; }, btn: 'playBtn', auto: true, lead: function () { return 60 / bpm; }, reset: function () { curStep = 0; } }
+    },
+    cut_scratch_lab_synth: {
+      label: 'Scratch Deck', color: '#f43f5e', program: 120,
+      calls: { startPlayback: { notes: function () { return []; } }, stopSource: { notes: function () { return []; } } },
+      get: function () { return { cut: faderGain ? faderGain.gain.value : state.fader }; },
+      set: function (s) { glide(faderGain && faderGain.gain, s.cut, 0.002); },
+      first: function () { return srcNode ? [['startPlayback', playPos, state.rate]] : [['stopSource']]; },
+      run: { on: function () { return state.playing; }, btn: 'playPlatterBtn' },
+      warn: function () { return /^Loaded/.test(document.getElementById('deckLabel').textContent) ? 'Your own sound file stays on this phone. Friends will hear the built-in beat instead.' : ''; }
+    },
+    dub_siren_desk_synth: {
+      label: 'Dub Siren', color: '#34d399', program: 80,
+      calls: { triggerSpringCrash: { notes: function (a) { return drum('crash', Math.min(1, 0.6 * (a[0] == null ? 1 : a[0]))); } }, playSwitchClick: { notes: function () { return []; } } },
+      get: function () { return pick(state, ['pitch', 'lfoRate', 'lfoDepth', 'tapeTime', 'tapeFdbk', 'waveIdx', 'firing']); },
+      set: function (s) { Object.assign(state, s); state.waveIdx = idx(state.waveIdx, WAVES); syncAudioParams(); },
+      tones: function () { return state.firing ? [m(110 * Math.pow(8.5, state.pitch))] : []; }
+    },
+    euclids_compass_synth: {
+      label: 'Orbit Drums', color: '#f59e0b', program: 13,
+      calls: { triggerVoice: {
+        time: 2, save: function (a) { return [a[0].id, a[1], Math.round(crossModMetric * 100) / 100]; },
+        load: function (a) { crossModMetric = +a[2] || 0; return [rings[idx(a[0], rings)], a[1]]; },
+        notes: function (a) { var r = rings[a[0]]; return r.muted ? [] : [{ n: m(rootFreq * (a[0] === 0 ? 1 : a[0] === 1 ? 2 : 4) * JI_RATIOS[(a[1] + a[0] * 2) % JI_RATIOS.length]), v: r.vol, len: r.decay }]; } } },
+      get: function () { var o = {}; rings.forEach(function (r, i) { o['r' + i] = [r.sides, r.decay, r.cutoff, r.vol, r.muted ? 1 : 0]; }); return o; },
+      set: function (s) { rings.forEach(function (r, i) { var a = s['r' + i]; if (a && a.length === 5) { r.sides = Math.max(1, a[0]); r.decay = Math.max(0.02, a[1]); r.cutoff = Math.max(40, a[2]); r.vol = a[3]; r.muted = !!a[4]; } }); },
+      run: { on: function () { return isPlaying; }, btn: 'playBtn', auto: true, reset: function () { rings.forEach(function (r) { r.rotation = -Math.PI / 2; r.lastStep = -1; }); } }
+    },
+    glass_armonica_synth: {
+      label: 'Singing Glass', color: '#67e8f9', program: 92,
+      calls: { playWaterDip: { notes: function () { return []; } } },
+      get: function () {
+        var on = []; activePointers.forEach(function (p) { if (p.type === 'bowl' && p.bowlIdx >= 0 && on.indexOf(p.bowlIdx) < 0) on.push(p.bowlIdx); });
+        return { on: on.sort(), scaleIdx: state.scaleIdx, moisture: Math.round(state.moisture * 50) / 50, spindleRpm: Math.round(state.spindleRpm * 50) / 50 };
+      },
+      set: function (s) {
+        if (s.on) { activePointers.clear(); s.on.forEach(function (b, i) { if (voices[b]) activePointers.set(i, { type: 'bowl', bowlIdx: b }); }); delete s.on; }
+        Object.assign(state, s); state.scaleIdx = idx(state.scaleIdx, SCALES); updateVoicesFromPointers(); retuneBowls();
+      },
+      tones: function () { return this.get().on.map(function (i) { return m(SCALES[state.scaleIdx].notes[i]); }); }
+    },
+    lipstick_and_tape_synth: {
+      label: 'Thunder Guitar', color: '#ef4444', program: 26,
+      calls: { pluckString: { notes: function (a) { return [{ n: m(a[1]), v: 0.85, len: 1.6 }]; } }, kickSpringTank: { notes: function () { return drum('crash', 0.7); } } },
+      get: function () { return { capstanMult: capstanMult }; },
+      set: function (s) { capstanMult = Math.max(0.35, Math.min(1.85, s.capstanMult)); glide(tapeDelay.delayTime, tapeTime / capstanMult, 0.04); }
+    },
+    mbira_thumb_piano_synth: {
+      label: 'Thumb Piano', color: '#fbbf24', program: 108,
+      calls: { pluckTine: {
+        save: function (a) { return [tines.indexOf(a[0]), a[1] == null ? 0.85 : a[1]]; }, load: function (a) { return [tines[idx(a[0], tines)], a[1]]; },
+        notes: function (a) { return [{ n: m(TUNINGS[state.tuningIdx].notes[tines[a[0]].noteIdx]), v: Math.min(1, a[1]), len: 1.2 }]; } } },
+      get: function () { return pick(state, ['tuningIdx', 'buzzOn', 'gourdCup']); },
+      set: function (s) { Object.assign(state, s); state.tuningIdx = idx(state.tuningIdx, TUNINGS); updateGourd(); }
+    },
+    omninote_studio_synth: {
+      label: 'Chord Board', color: '#a78bfa', program: 24,
+      calls: {
+        triggerHarpNote: { save: function (a) { return [a[0]]; }, notes: function (a) { return [{ n: a[0], v: 0.8, len: Math.min(1.5, state.release) }]; } },
+        tickGroove: { auto: true, save: function () { return [grooveStep % 2]; }, load: function (a) { grooveStep = a[0] ? 1 : 0; return []; },
+          notes: function (a) { var c = getActiveChordNotes(); return [{ n: c[a[0] ? Math.min(2, c.length - 1) : 0] - 12, v: 0.8, len: 0.22 }]; } },
+        bandStep: { time: 1, notes: function (a) {
+          var n = band.steps(), at = ((a[0] % n) + n) % n, sd = 15 / state.bpm, out = [];
+          band.midi(n).forEach(function (t) { t.notes.forEach(function (x) { if (Math.floor(x.at) === at) out.push({ n: x.n, v: x.v, len: x.len * sd, late: (x.at - at) * sd, drum: !!t.drum }); }); });
+          return out; } }
+      },
+      get: function () { return { rootIdx: state.rootIdx, qualId: state.qualId, holdPad: padOscs.length > 0, follow: !!state.follow, style: band ? band.style().id : 'pop4', key: band ? band.key() : 0 }; },
+      set: function (s) {
+        if (band && ('style' in s || 'key' in s)) band.set('style' in s ? s.style : band.style().id, idx('key' in s ? s.key : band.key(), new Array(12)));
+        if ('rootIdx' in s) state.rootIdx = idx(s.rootIdx, ROOTS); if ('qualId' in s) state.qualId = s.qualId; if ('holdPad' in s) state.holdPad = s.holdPad;
+        if ('follow' in s) state.follow = s.follow ? band.chord() : null;
+        updatePad();
+      },
+      tones: function () { return padOscs.length ? getActiveChordNotes() : []; /* it starts with the first chord you tap */ },
+      run: {   // the band, if it was going when you tapped Record
+        on: function () { return !!bandTimer || state.grooveOn; }, auto: function () { return !!bandTimer; },
+        start: function () { startBand(); }, stop: function () { stopBand(); stopGroove(); }, lead: function () { return 0.1; }
+      }
+    },
+    pedal_steel_prism_synth: {
+      label: 'Glide Strings', color: '#60a5fa', program: 48,
+      calls: { strumStrings: { notes: function () { return [0, 1, 2, 3, 4, 5].map(function (i) { return { n: m(rootHz * Math.pow(2, getStringSemitone(i) / 12)), v: 0.85, len: 0.9, late: i * 0.03 }; }); } } },
+      get: function () { return { barFret: barFret, pedals: Object.keys(activePedals).map(function (k) { return activePedals[k] ? 1 : 0; }) }; },
+      set: function (s) { if ('barFret' in s) barFret = Math.max(0, Math.min(12, s.barFret)); if (s.pedals) Object.keys(activePedals).forEach(function (k, i) { activePedals[k] = !!s.pedals[i]; }); updateStringPitches(); },
+      tones: function () { return audioCtx && swellLevel > 0.02 ? [0, 2, 4].map(function (i) { return m(rootHz * Math.pow(2, getStringSemitone(i) / 12)); }) : []; }
+    },
+    pendulum_phase_loom_synth: {
+      label: 'Swing Set', color: '#c084fc', program: 13,
+      calls: { triggerGateHit: { auto: true, notes: function (a) {
+        var r = MODES[currentMode], hz = a[0] === 0 ? rootHz : a[0] === 1 ? rootHz * r[1] * 2 : rootHz * r[Math.floor(Math.random() * r.length)] * 4;
+        return [{ n: m(hz), v: Math.min(1, 0.4 + Math.abs(a[1]) / 7), len: 0.16 + lpgDecay * 0.45 }]; } } },
+      run: { on: function () { return !!audioCtx && isRunning; }, btn: 'playBtn', auto: true }
+    },
+    ratchet_escapement_synth: {
+      label: 'Clockwork', color: '#facc15', program: 45,
+      calls: { triggerPawlTooth: { auto: true, save: function (a) { return [a[0], a[1], a[2] ? 1 : 0]; }, notes: function (a) {
+        var s = MODES[currentMode]; return [{ n: m(rootHz * (a[0] === 0 ? 1 : a[0] === 1 ? 2 : 4) * s[(a[1] + a[0]) % s.length]), v: a[0] === 0 ? 0.9 : 0.6, len: a[2] ? 0.07 : 0.18 }]; } } },
+      run: { on: function () { return isRunning; }, btn: 'windBtn', auto: true, reset: function () { gears.forEach(function (g) { g.angle = 0; g.lastTooth = -1; }); } }
+    },
+    shortwave_heterodyne_synth: {
+      label: 'Ghost Radio', color: '#22d3ee', program: 95,
+      get: function () { return { isPowered: isPowered, currentFreq: currentFreq }; },
+      set: function (s) { if ('currentFreq' in s) currentFreq = Math.max(5, Math.min(15, s.currentFreq)); if ('isPowered' in s) isPowered = s.isPowered; updateRadioTuning(); glide(masterGain.gain, isPowered ? masterVol : 0, 0.06); },
+      tones: function () { var s = STATIONS.filter(function (x) { return Math.abs(x.freq - currentFreq) < 0.35; })[0]; return isPowered && s ? [m(s.baseHz)] : []; },
+      run: { on: function () { return isPowered; }, btn: 'powerBtn' }
+    },
+    sonic_clay_v2_synth: {
+      label: 'Sound Clay', color: '#fb7185', program: 89,
+      calls: {
+        triggerTickleExcitation: { save: function (a) { return [a[0] === 'left' ? 0 : 1, a[1], a[2] ? 1 : 0]; }, load: function (a) { return [a[0] ? 'right' : 'left', a[1], !!a[2]]; }, notes: function (a) {
+          // the same dice, in the same order, as the page rolls
+          var s = MODES[currentMode].scaleRatios, i = a[0] ? 4 + Math.floor(Math.random() * (s.length - 4)) : Math.floor(Math.random() * 6), o = a[0] ? (Math.random() < octaveBellLevel ? 2 : 1) : a[2] ? 1.5 : 1, hz = rootFreq * s[i % s.length] * o;
+          if (feel === 'melodic') { var t = currentChord()[1 + Math.floor(Math.random() * 3)]; hz = keyHz() * ET(t + (a[0] ? 12 + (Math.random() < octaveBellLevel ? 12 : 0) : 0)); }
+          return [{ n: m(hz), v: Math.min(1, 0.4 + a[1] * 0.5), len: 0.4 }]; } },
+        playBell: { auto: true, notes: function (a) { return [{ n: m(a[0]), v: Math.min(1, a[1] * 6), len: a[2] }]; } }
+      },
+      get: function () { return { active: !!audioCtx && isAudioActive, melodic: feel === 'melodic', chordIdx: chordIdx, geo: [geoMetrics.extrusion, geoMetrics.roughness, geoMetrics.verticality, geoMetrics.asymmetry].map(function (x) { return Math.round(x * 100) / 100; }) }; },
+      set: function (s) {
+        if (s.geo && s.geo.length === 4) geoMetrics = { extrusion: s.geo[0], roughness: s.geo[1], verticality: s.geo[2], asymmetry: s.geo[3] };
+        if ('chordIdx' in s) chordIdx = idx(s.chordIdx, new Array(8)); if ('active' in s) isAudioActive = s.active; if ('melodic' in s) feel = s.melodic ? 'melodic' : 'drone';
+        applyFeel(); if ('active' in s) glide(masterGain.gain, isAudioActive ? masterVol : 0, 0.05);
+      },
+      tones: function () { return !audioCtx || !isAudioActive ? [] : feel === 'melodic' ? currentChord().slice(1).map(function (t) { return m(keyHz() * ET(t)); }) : [m(rootFreq), m(rootFreq * MODES[currentMode].droneRatios[1])]; },
+      run: { on: function () { return !!audioCtx && isAudioActive; }, btn: 'audioToggleBtn', auto: true }
+    },
+    spectral_prism_synth: {
+      label: 'Rainbow Pipes', color: '#818cf8', program: 19,
+      get: function () { return { isPlaying: isPlaying, stepIndex: stepIndex, partials: partials.map(function (x) { return Math.round(x * 100) / 100; }) }; },
+      set: function (s) {
+        if (s.partials) s.partials.slice(0, 16).forEach(function (x, i) { partials[i] = Math.max(0, Math.min(1, x)); });
+        if ('stepIndex' in s) stepIndex = idx(s.stepIndex, new Array(12)); if ('isPlaying' in s) { isPlaying = s.isPlaying; glide(masterGain.gain, isPlaying ? masterVol : 0, 0.05); }
+        updateSpectrum();
+      },
+      tones: function () { return isPlaying ? [m(rootHz * getStepRatio(stepIndex) * 2)] : []; },
+      run: { on: function () { return isPlaying; }, btn: 'organBtn' }
+    },
+    tape_choir_deck_synth: {
+      label: 'Tape Keys', color: '#a3e635', program: 52,
+      get: function () { return { held: Array.from(voices.keys()).sort(), cartIdx: state.cartIdx, vintageAge: state.vintageAge, tapeSpeed: Math.round(state.tapeSpeed * 200) / 200 }; },
+      set: function (s) {
+        if ('cartIdx' in s) state.cartIdx = idx(s.cartIdx, CARTRIDGES); if ('vintageAge' in s) state.vintageAge = s.vintageAge; if ('tapeSpeed' in s) state.tapeSpeed = Math.max(0.3, Math.min(1.5, s.tapeSpeed));
+        if (s.held) { Array.from(voices.keys()).forEach(function (k) { if (s.held.indexOf(k) < 0) stopKeyVoice(k); }); s.held.forEach(function (k) { if (KEYS[k]) startKeyVoice(k); }); }
+        updateTapePitch();
+      },
+      tones: function () { return Array.from(voices.keys()).map(function (k) { return m(KEYS[k].hz * state.tapeSpeed); }); }
+    },
+    tape_orchard_synth: {
+      label: 'Drift Loops', color: '#84cc16', program: 91,
+      calls: { injectNoteIntoReel: { notes: function (a) { var r = MODES[currentMode]; return [{ n: m(rootHz * r[(a[0] + Math.floor(Math.random() * 3)) % r.length] * capstanSpeed * (a[0] >= 2 ? 2 : 1)), v: 0.7, len: 1.2 }]; } } },
+      run: { on: function () { return isRunning; }, btn: 'runBtn' }
+    },
+    tr808_workstation_synth: {
+      label: '808 Grid', color: '#f97316', program: 38,
+      calls: {
+        playDrum: { time: 3, save: function (a) { return [a[0], a[1], a[2] ? 1 : 0]; }, notes: function (a) { return drum({ kick: 'kick', snare: 'snare', clap: 'clap', ch: 'hat', oh: 'openhat', cow: 'cowbell' }[a[0]], Math.min(1, a[1] * (a[2] ? 1.35 : 1))); } },
+        playSynthNote: { time: 2, save: function (a) { return [SYNTH_TRACKS.indexOf(a[0]), a[1]]; }, load: function (a) { return [SYNTH_TRACKS[idx(a[0], SYNTH_TRACKS)], a[1]]; },
+          notes: function (a) { if (a[1] < 0) return []; var s = MODES[currentMode] || MODES.fifths, t = SYNTH_TRACKS[a[0]]; return [{ n: m(rootHz * t.oct * s[a[1] % s.length]), v: t.vol, len: 0.25 }]; } }
+      },
+      run: { on: function () { return isPlaying; }, btn: 'playBtn', auto: true, lead: function () { return 0.05; } }
+    },
+    vowel_choir_talkbox_synth: {
+      label: 'Ooh & Aah', color: '#e879f9', program: 53,
+      get: function () { return { on: state.playing || state.drone, driverIdx: state.driverIdx, pitchMidi: state.pitchMidi, tongueX: state.tongueX, jawOpen: state.jawOpen }; },
+      set: function (s) { if ('on' in s) { state.playing = s.on; state.drone = false; delete s.on; } Object.assign(state, s); state.driverIdx = idx(state.driverIdx, DRIVERS); syncTalkbox(); },
+      tones: function () { return state.playing || state.drone ? [state.pitchMidi] : []; },
+      run: { on: function () { return state.drone; }, btn: 'holdBtn' }
+    },
+    wind_harp_canyon_synth: {
+      label: 'Wind Harp', color: '#2dd4bf', program: 88,
+      get: function () { return { isWindActive: isWindActive, gustBoost: Math.round(gustBoost * 50) / 50, canyonNarrow: canyonNarrow }; },
+      set: function (s) { if ('gustBoost' in s) gustBoost = Math.max(0, Math.min(1, s.gustBoost)); if ('canyonNarrow' in s) canyonNarrow = Math.max(0, Math.min(1, s.canyonNarrow)); if ('isWindActive' in s) { isWindActive = s.isWindActive; glide(masterGain.gain, isWindActive ? masterVol : 0, 0.08); } updateAeolianSound(); },
+      tones: function () { return isWindActive ? [0, 1, 2].map(function (i) { return m(rootHz * MODES[currentMode][i]); }) : []; },
+      run: { on: function () { return isWindActive; }, btn: 'windBtn' }
+    },
+    handpan_steel_drum_synth: {
+      label: 'Handpan', color: '#f59e0b', program: 114,
+      calls: { playHit: { time: 2, notes: function (a) { return a[1] >= 9 ? [{ n: a[1] === 9 ? 64 : 76, v: a[2], len: 0.1, drum: true }] : [{ n: m(fieldHz(a[1])), v: a[2], len: 0.8 }]; } } },
+      run: { on: function () { return isPlaying; }, btn: 'playBtn', auto: function () { return isPlaying || layers.length > 0; }, lead: function () { return 0.08; } }
+    },
+    mode_garden_looper_synth: {
+      label: 'Note Garden', color: '#a78bfa', program: 14,
+      calls: { playNote: { time: 2, notes: function (a) { return [{ n: m(degToHz(a[1], [1, 0, 0, -1][a[0]])), v: 0.75, len: Math.max(1, a[2] || 1) * stepDur() }]; } } },
+      run: { on: function () { return isPlaying; }, btn: 'playBtn', auto: function () { return isPlaying || layers.length > 0; }, lead: function () { return 0.08; } }
+    }
+  };
+})();

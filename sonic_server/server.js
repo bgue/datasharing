@@ -5,7 +5,7 @@
    Routes
      GET    /healthz
      GET    /t/<id>                         landing page for a shared tape (opens the right synth)
-     POST   /api/tapes                      store a tape (JSON, or multipart: manifest + layer files)
+     POST   /api/tapes                      store a loop link or a note tape (JSON; sound files only with AUDIO_UPLOADS=1)
      GET    /api/tapes/<id>                 the tape's manifest (JSON)
      GET    /api/tapes/<id>/layers/<n>      one layer's audio, as uploaded
      DELETE /api/tapes/<id>                 needs "Authorization: Bearer <deleteToken>"
@@ -18,7 +18,7 @@
 
    Rules (from the architecture review)
      - uploads need a device token from a card code (REQUIRE_CARD=0 turns that off)
-     - uploads over MAX_UPLOAD_BYTES (3 MB) are refused; uploads are rate-limited per device token and per IP
+     - uploads over MAX_UPLOAD_BYTES (256 KB) are refused; uploads are rate-limited per device token and per IP
      - ids are 128-bit random, base64url; there is no list or search
      - POST / DELETE only from ALLOWED_ORIGINS (the suite's own address by default)
      - tapes expire TTL_DAYS (90) after they were last opened
@@ -35,7 +35,9 @@ const PORT = +(ENV.PORT || 8080);
 const PUBLIC_DIR = path.resolve(ENV.PUBLIC_DIR || path.join(__dirname, '..', 'sonic_suite'));
 const DATA_DIR = path.resolve(ENV.DATA_DIR || path.join(__dirname, 'data'));
 const TAPES_DIR = path.join(DATA_DIR, 'tapes');
-const MAX_UPLOAD_BYTES = +(ENV.MAX_UPLOAD_BYTES || 3 * 1024 * 1024);
+// Tapes are notes and settings, a few KB each. Recorded sound would fill the disk, so it is refused unless you turn it on.
+const AUDIO_UPLOADS = ENV.AUDIO_UPLOADS === '1';
+const MAX_UPLOAD_BYTES = +(ENV.MAX_UPLOAD_BYTES || (AUDIO_UPLOADS ? 3 * 1024 * 1024 : 256 * 1024));
 const MAX_LAYERS = 16;
 const TTL_DAYS = +(ENV.TTL_DAYS || 90);
 const TTL_MS = TTL_DAYS * 86400e3;
@@ -217,7 +219,12 @@ function validateManifest(man) {
   if (man.kind === 'link') {
     if (!man.synth) return 'A link tape needs its synth.';
     if (typeof man.hash !== 'string' || !man.hash.length || man.hash.length > 64 * 1024 || !/^v=\d/.test(man.hash)) return 'A link tape needs the loop hash.';
-  }
+  } else if (man.kind === 'notes') {   // sonic-tape.js checks the rest when it opens one
+    const t = man.tape;
+    if (!man.synth) return 'A note tape needs its synth.';
+    if (!t || typeof t !== 'object' || t.v !== 2 || !(t.bpm >= 40 && t.bpm <= 220) || !Array.isArray(t.layers) || !t.layers.length || t.layers.length > MAX_LAYERS) return 'That is not a note tape.';
+    for (const L of t.layers) if (!L || typeof L.y !== 'string' || !SYNTH_RE.test(L.y + '.html') || !Array.isArray(L.e) || !Array.isArray(L.n)) return 'A layer in that tape is broken.';
+  } else if (!AUDIO_UPLOADS) return 'Only loop links and note tapes are stored here.';
   return null;
 }
 
@@ -235,7 +242,7 @@ async function createTape(req, res) {
 
   let body;
   try { body = await readBody(req, MAX_UPLOAD_BYTES); }
-  catch (e) { return err(res, e.status || 400, e.status === 413 ? 'too_big' : 'bad_body', e.status === 413 ? 'Tapes can be at most 3 MB.' : 'Could not read the upload.'); }
+  catch (e) { return err(res, e.status || 400, e.status === 413 ? 'too_big' : 'bad_body', e.status === 413 ? 'Tapes can be at most ' + (MAX_UPLOAD_BYTES >= 1048576 ? Math.round(MAX_UPLOAD_BYTES / 1048576) + ' MB.' : Math.round(MAX_UPLOAD_BYTES / 1024) + ' KB.') : 'Could not read the upload.'); }
 
   const ct = String(req.headers['content-type'] || '').toLowerCase();
   let manifest, layers = [];
@@ -243,6 +250,7 @@ async function createTape(req, res) {
     if (ct.startsWith('application/json')) {
       manifest = JSON.parse(body.toString('utf8'));
     } else if (ct.startsWith('multipart/form-data')) {
+      if (!AUDIO_UPLOADS) return err(res, 415, 'no_audio', 'Sound files are not stored here. Send the tape as notes.');
       const parts = parseMultipart(body, req.headers['content-type']);
       const mp = parts.find(p => p.name === 'manifest');
       if (!mp) return err(res, 400, 'no_manifest', 'The upload needs a "manifest" part.');
@@ -615,12 +623,12 @@ async function landing(req, res, id) {
   } else {
     target += '?tape=' + id;
   }
-  const title = synthTitle(meta.synth);
+  const title = synthTitle(meta.synth), what = (meta.kind === 'notes' ? 'A tape from ' : 'A loop from ') + esc(title);
   const nonce = b64url(crypto.randomBytes(12));
   const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>A loop from ${esc(title)} · Sonic Suite</title>
-<meta property="og:title" content="A loop from ${esc(title)}">
+<title>${what} · Sonic Suite</title>
+<meta property="og:title" content="${what}">
 <meta property="og:description" content="Tap to play it and add your own layer.">
 <meta property="og:site_name" content="Sonic Suite">
 <meta name="robots" content="noindex">

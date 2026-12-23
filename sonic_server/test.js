@@ -11,6 +11,7 @@ process.env.DATA_DIR = DATA;
 process.env.PORT = '0';
 delete process.env.TTL_DAYS;   // the default: 90 days
 process.env.TRUST_FLY_IP = '1';
+process.env.AUDIO_UPLOADS = '1';   // off by default; the sound-file tests need it
 process.env.ADMIN_TOKEN = 'test-admin-token-0123456789abcdef';
 const ADMIN = { Authorization: 'Bearer ' + process.env.ADMIN_TOKEN };
 const { start, sweep, keys, _setFreeBytes } = require('./server.js');
@@ -89,6 +90,39 @@ test('refuses uploads over 3 MB', async () => {
   const big = JSON.stringify({ kind: 'tape', synth: 'tr808_workstation_synth.html', blob: 'x'.repeat(3 * 1024 * 1024) });
   const r = await post(big).catch(e => ({ status: 'reset' }));
   assert.ok(r.status === 413 || r.status === 'reset', 'got ' + r.status);
+});
+
+const noteTape = () => ({ kind: 'notes', synth: 'air_harp_synth.html', tape: { v: 2, bpm: 104, beats: 16, layers: [{ y: 'air_harp_synth', m: 0, s: {}, v: {}, f: ['pluckBeam'], e: [[0, 0, 3, 0.5]], n: [[0, 60, 90, 400, 0]] }] } });
+test('note tape: stored, read back, and its link opens the synth with ?tape=', async () => {
+  const r = await post(noteTape());
+  assert.strictEqual(r.status, 201);
+  const j = await r.json();
+  assert.deepStrictEqual((await (await fetch(base + '/api/tapes/' + j.id)).json()).tape, noteTape().tape);
+  const page = await (await fetch(base + '/t/' + j.id)).text();
+  assert.ok(page.includes('/air_harp_synth.html?tape=' + j.id) && page.includes('A tape from'), page);
+  for (const bad of [t => { t.v = 1; }, t => { t.bpm = 9999; }, t => { t.layers = []; }, t => { t.layers[0].y = '../server'; }, t => { delete t.layers[0].e; }, t => { t.layers = new Array(17).fill(t.layers[0]); }]) {
+    const n = noteTape(); bad(n.tape); assert.strictEqual((await post(n)).status, 400, String(bad));
+  }
+  assert.strictEqual((await post({ kind: 'notes', tape: noteTape().tape })).status, 400, 'no synth');
+});
+
+test('by default sound files are refused and uploads stop at 256 KB', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sonic-noaudio-'));
+  const env = Object.assign({}, process.env, { DATA_DIR: dir, REQUIRE_CARD: '0', PORT: '0' }); delete env.AUDIO_UPLOADS;
+  const code = "const s=require('./server.js').start();s.once('listening',()=>console.log('PORT='+s.address().port))";
+  const child = require('child_process').spawn(process.execPath, ['-e', code], { env, cwd: __dirname });
+  try {
+    const port = await new Promise((ok, no) => { let o = ''; child.stdout.on('data', d => { o += d; const m = /PORT=(\d+)/.exec(o); if (m) ok(m[1]); }); child.on('exit', no); });
+    const b = 'http://127.0.0.1:' + port, H = { 'Content-Type': 'application/json', Origin: b };
+    const send = body => fetch(b + '/api/tapes', { method: 'POST', headers: H, body: JSON.stringify(body) });
+    assert.strictEqual((await send(noteTape())).status, 201);
+    assert.strictEqual((await send(linkTape)).status, 201);
+    assert.strictEqual((await send({ kind: 'tape', synth: 'air_harp_synth.html', tracks: [] })).status, 400);
+    const fd = new FormData(); fd.append('manifest', JSON.stringify({ kind: 'tape', synth: 'air_harp_synth.html' })); fd.append('layer0', new Blob([new Uint8Array(100)], { type: 'audio/wav' }), '0.wav');
+    assert.strictEqual((await fetch(b + '/api/tapes', { method: 'POST', headers: { Origin: b }, body: fd })).status, 415);
+    const big = noteTape(); big.pad = 'x'.repeat(300 * 1024);
+    const r = await send(big).catch(() => ({ status: 'reset' })); assert.ok(r.status === 413 || r.status === 'reset', 'got ' + r.status);
+  } finally { child.kill(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('rate limits one device to 10 uploads per 10 minutes, wherever it is', async () => {

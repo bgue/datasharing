@@ -5,6 +5,12 @@
    - The microphone needs a different iPhone audio mode, set just before asking for it. */
 (function () {
   'use strict';
+  // Opened by a tape deck (sonic-tape.js) in a hidden frame, to play one layer: borrow the deck's audio, draw nothing.
+  try {
+    if (window.parent !== window && /^sonic-tape-\d+$/.test(window.name) && window.parent.SonicTape) {
+      window.parent.SonicTape._guest(window); window.__sonicUnlock = true; return;
+    }
+  } catch (e) {}
   var Native = window.AudioContext || window.webkitAudioContext;
   if (!Native || window.__sonicUnlock) return;
   window.__sonicUnlock = true;
@@ -41,6 +47,8 @@
     if (!micOn) session('playback');
     var c = opts === undefined ? new Native() : new Native(opts);
     live.push(c);
+    // The page's own sound goes through one gain, so the tape deck can hush it without touching the page's volume.
+    try { var real = c.destination, gate = c.createGain(); gate.connect(real); Object.defineProperty(c, 'destination', { get: function () { return gate; } }); c.sonicOut = real; c.sonicGate = gate; } catch (e) {}
     pastSwitch();   // the first tap is often the one that creates the audio, so don't wait for the next
     return c;
   }
