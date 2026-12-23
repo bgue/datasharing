@@ -40,8 +40,8 @@ config! {
     t1 = 0.0017;
     /// what one unit of a settled goal is worth in units of the next, at the start and at the end
     lam0 = 2.2;
-    lam1 = 30.0;
-    /// share of children with two parents
+    lam1 = 300.0;
+    /// share of children with two parents (0 also needs explore=0)
     crossover = 0.068;
     /// how much of the second parent goes over, at most
     cross_share = 0.56;
@@ -49,6 +49,8 @@ config! {
     tournament = 7.0;
     /// share of children that start from the archive instead of the population
     p_archive = 0.8;
+    /// share of children that explore: weak selection, from the population, half of them with two parents
+    explore = 0.25;
     /// share of children judged by the worst goal (Chebyshev) instead of the weighted sum: reaches hollows in the front
     chebyshev = 0.14;
     /// how much worse the settled goals may be and still count as equal in selection, at the start (share); falls to 0

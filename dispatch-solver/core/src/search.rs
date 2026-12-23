@@ -143,10 +143,12 @@ fn tournament<'a>(from: &'a [Plan], aim: &Aim, st: &crate::front::Settle, size: 
 fn child(is: &Island, cfg: &Config, p: f64, rng: &mut Rng, x: &mut Scratch, stop: &dyn Fn() -> bool) -> (Plan, Front) {
     let a = aim(is, cfg, p, rng);
     let mut found = Front { settle: is.arch.settle.clone(), free: is.arch.free.clone(), plans: vec![] };
-    let size = cfg.tournament.max(1.0) as usize;
-    let first = if !is.arch.plans.is_empty() && rng.f() < cfg.p_archive { &is.arch.plans } else { &is.pop };
+    // most children are greedy, which pays on large problems; a share explores, or small ones get stuck a job short of the best
+    let explorer = rng.f() < cfg.explore;
+    let (size, p_archive, p_cross) = if explorer { (2, 0.3, 0.5) } else { (cfg.tournament.max(1.0) as usize, cfg.p_archive, cfg.crossover) };
+    let first = if !is.arch.plans.is_empty() && rng.f() < p_archive { &is.arch.plans } else { &is.pop };
     let one = tournament(first, &a, &is.arch.settle, size, rng);
-    let mut st = if rng.f() < cfg.crossover {
+    let mut st = if rng.f() < p_cross {
         let two = &is.pop[rng.below(is.pop.len())];
         let mut st = State::repair(&is.w, &cross(&is.w, one, two, cfg.cross_share, rng));
         recreate(&is.w, &mut st, cfg, &a, rng, x);

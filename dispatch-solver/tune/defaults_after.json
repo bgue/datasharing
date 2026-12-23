@@ -9,14 +9,14 @@
  "by_work": 3.4,
  "chebyshev": 0.14,
  "cross_share": 0.56,
- "crossover": 0.3,
+ "crossover": 0.068,
  "kids": 12,
  "lam0": 2.2,
  "lam1": 300,
  "ls_iters": 2875,
  "neighbours": 25.0,
  "nsga": 0.0,
- "p_archive": 0.3,
+ "p_archive": 0.8,
  "p_random": 0.071,
  "p_route": 0.029,
  "piece": 4,
@@ -27,5 +27,6 @@
  "split": 1.0,
  "t0": 3.7,
  "t1": 0.0017,
- "tournament": 3
+ "tournament": 7,
+ "explore": 0.25
 }
