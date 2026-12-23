@@ -1,0 +1,800 @@
+{
+ "format": "xray-dispatch-problem/1",
+ "id": "XDP-f930e4455a14792b",
+ "title": "Process plant: inspections and piping punch, morning",
+ "made": "2026-12-23T16:40:00Z",
+ "horizon_start": "2027-01-11T07:00:00+01:00",
+ "mode": "assignees",
+ "model": {
+  "name": "Process-Plant",
+  "sha256": "696df24338459f57edc8e12226d9126dab254952733fe6a97d8f2852ff965b6e"
+ },
+ "levels": [
+  {
+   "id": "grade",
+   "label": "Grade +0.0",
+   "index": 0,
+   "elevation": 0.0
+  },
+  {
+   "id": "platform",
+   "label": "Platform +3.5",
+   "index": 1,
+   "elevation": 3.5
+  },
+  {
+   "id": "rack-1",
+   "label": "Rack tier 1 +5.0",
+   "index": 2,
+   "elevation": 5.0
+  },
+  {
+   "id": "rack-2",
+   "label": "Rack tier 2 +8.0",
+   "index": 3,
+   "elevation": 8.0
+  }
+ ],
+ "zones": [
+  {
+   "id": "column-area-t-401",
+   "label": "Column area (T-401)",
+   "access_factor": 1.5
+  },
+  {
+   "id": "compressor",
+   "label": "Compressor"
+  },
+  {
+   "id": "control-building",
+   "label": "Control building"
+  },
+  {
+   "id": "interconnecting",
+   "label": "Interconnecting"
+  },
+  {
+   "id": "pump-and-exchanger-area-p-101a",
+   "label": "Pump and exchanger area (P-101A)"
+  },
+  {
+   "id": "pump-and-exchanger-area-p-102a",
+   "label": "Pump and exchanger area (P-102A)"
+  },
+  {
+   "id": "site-utilities",
+   "label": "Site / utilities"
+  }
+ ],
+ "teams": [
+  {
+   "id": "qa-mech",
+   "label": "QA Mechanical and piping"
+  },
+  {
+   "id": "qa-civil-ei",
+   "label": "QA Civil and E&I"
+  },
+  {
+   "id": "fm-piping",
+   "label": "Foreman Piping"
+  }
+ ],
+ "locations": [
+  {
+   "id": "gate",
+   "x": 8.0,
+   "y": 2.0,
+   "z": 0.0,
+   "level": "grade"
+  },
+  {
+   "id": "at-3",
+   "x": 42,
+   "y": 8.009,
+   "z": 1.1,
+   "level": "grade"
+  },
+  {
+   "id": "at-7",
+   "x": 51.875,
+   "y": 10.733,
+   "z": 1.65,
+   "level": "grade"
+  },
+  {
+   "id": "at-10",
+   "x": 12.701,
+   "y": 9.635,
+   "z": 4,
+   "level": "grade"
+  },
+  {
+   "id": "at-13",
+   "x": 17.7,
+   "y": 7.996,
+   "z": 2.425,
+   "level": "grade"
+  },
+  {
+   "id": "at-15",
+   "x": 41.7,
+   "y": 7.996,
+   "z": 2.425,
+   "level": "grade"
+  },
+  {
+   "id": "at-16",
+   "x": 45.75,
+   "y": 10.675,
+   "z": 3.405,
+   "level": "grade"
+  },
+  {
+   "id": "at-18",
+   "x": 12.697,
+   "y": 16.419,
+   "z": 5.296,
+   "level": "rack-1"
+  },
+  {
+   "id": "at-21",
+   "x": 8.008,
+   "y": 18,
+   "z": 5.45,
+   "level": "rack-1"
+  },
+  {
+   "id": "at-24",
+   "x": 8.044,
+   "y": 18.002,
+   "z": 8.195,
+   "level": "rack-2"
+  },
+  {
+   "id": "at-25",
+   "x": 20.751,
+   "y": 18.599,
+   "z": 5.155,
+   "level": "rack-1"
+  },
+  {
+   "id": "at-26",
+   "x": 25,
+   "y": 12.225,
+   "z": 0.509,
+   "level": "rack-1"
+  },
+  {
+   "id": "at-28",
+   "x": 5.076,
+   "y": 19.798,
+   "z": 5.195,
+   "level": "rack-1"
+  },
+  {
+   "id": "at-29",
+   "x": 20.024,
+   "y": 19.198,
+   "z": 8.195,
+   "level": "rack-2"
+  },
+  {
+   "id": "at-34",
+   "x": 50,
+   "y": 12.233,
+   "z": 0.22,
+   "level": "grade"
+  },
+  {
+   "id": "at-40",
+   "x": -23.2,
+   "y": 16,
+   "z": 1.6,
+   "level": "grade"
+  },
+  {
+   "id": "at-43",
+   "x": -33.3,
+   "y": 15.55,
+   "z": 1.1,
+   "level": "grade"
+  },
+  {
+   "id": "at-46",
+   "x": -7.9,
+   "y": 12,
+   "z": 4.4,
+   "level": "grade"
+  },
+  {
+   "id": "at-48",
+   "x": 29,
+   "y": 28.5,
+   "z": 4,
+   "level": "platform",
+   "access_factor": 1.5
+  },
+  {
+   "id": "at-49",
+   "x": -3.904,
+   "y": 19.197,
+   "z": 5.296,
+   "level": "rack-1"
+  },
+  {
+   "id": "at-50",
+   "x": 24.66,
+   "y": 14.943,
+   "z": 3.793,
+   "level": "rack-2"
+  },
+  {
+   "id": "at-53",
+   "x": 26,
+   "y": 33.996,
+   "z": 11.83,
+   "level": "rack-2",
+   "access_factor": 1.5
+  },
+  {
+   "id": "at-56",
+   "x": 27.542,
+   "y": 34.581,
+   "z": 9.55,
+   "level": "rack-1",
+   "access_factor": 1.5
+  },
+  {
+   "id": "at-59",
+   "x": 33,
+   "y": 28.5,
+   "z": 4,
+   "level": "platform",
+   "access_factor": 1.5
+  },
+  {
+   "id": "at-61",
+   "x": 33,
+   "y": 17,
+   "z": 7.77,
+   "level": "rack-2"
+  },
+  {
+   "id": "at-64",
+   "x": 5,
+   "y": 33,
+   "z": 5.35,
+   "level": "grade"
+  },
+  {
+   "id": "at-70",
+   "x": 3,
+   "y": 17,
+   "z": 5.17,
+   "level": "rack-1"
+  },
+  {
+   "id": "at-75",
+   "x": 30,
+   "y": 22.5,
+   "z": 12.69,
+   "level": "rack-2",
+   "access_factor": 1.5
+  }
+ ],
+ "jobs": [
+  {
+   "id": "process-plant-punch:pp-003",
+   "number": 3,
+   "title": "Pump P-102A baseplate grout voids",
+   "kind": "Inspection",
+   "discipline": "Civil",
+   "team": "qa-civil-ei",
+   "location": "at-3",
+   "zone": "pump-and-exchanger-area-p-102a",
+   "work_minutes": 15.0,
+   "work_basis": "standard",
+   "priority": 2,
+   "value": 100.0,
+   "due": 13560.0
+  },
+  {
+   "id": "process-plant-punch:pp-007",
+   "number": 7,
+   "title": "Exchanger E-202 saddle bolts",
+   "kind": "Inspection",
+   "discipline": "Mechanical",
+   "team": "qa-mech",
+   "location": "at-7",
+   "zone": "pump-and-exchanger-area-p-102a",
+   "work_minutes": 15.0,
+   "work_basis": "standard",
+   "priority": 3,
+   "value": 10.0,
+   "due": 30840.0
+  },
+  {
+   "id": "process-plant-punch:pp-010",
+   "number": 10,
+   "title": "Level transmitter LT-3001 impulse line slope",
+   "kind": "Inspection",
+   "discipline": "Instrumentation",
+   "team": "qa-civil-ei",
+   "location": "at-10",
+   "zone": "pump-and-exchanger-area-p-101a",
+   "work_minutes": 15.0,
+   "work_basis": "standard",
+   "priority": 3,
+   "value": 10.0,
+   "due": 33720.0
+  },
+  {
+   "id": "process-plant-punch:pp-013",
+   "number": 13,
+   "title": "Check valve CV-1011 flow arrow",
+   "kind": "Punch",
+   "discipline": "Piping",
+   "team": "fm-piping",
+   "location": "at-13",
+   "zone": "pump-and-exchanger-area-p-101a",
+   "work_minutes": 20.0,
+   "work_basis": "standard",
+   "priority": 2,
+   "value": 100.0,
+   "due": -3720.0
+  },
+  {
+   "id": "process-plant-punch:pp-015",
+   "number": 15,
+   "title": "Valve CV-1021 missing tag plate",
+   "kind": "Punch",
+   "discipline": "Piping",
+   "team": "fm-piping",
+   "location": "at-15",
+   "zone": "pump-and-exchanger-area-p-102a",
+   "work_minutes": 20.0,
+   "work_basis": "standard",
+   "priority": 4,
+   "value": 1.0,
+   "due": 51000.0
+  },
+  {
+   "id": "process-plant-punch:pp-016",
+   "number": 16,
+   "title": "Regulating valve FV-1025 actuator mounting",
+   "kind": "Inspection",
+   "discipline": "Instrumentation",
+   "team": "qa-civil-ei",
+   "location": "at-16",
+   "zone": "site-utilities",
+   "work_minutes": 15.0,
+   "work_basis": "standard",
+   "priority": 3,
+   "value": 10.0,
+   "due": 10680.0
+  },
+  {
+   "id": "process-plant-punch:pp-018",
+   "number": 18,
+   "title": "Isolating valve XV-1102 flange gasket",
+   "kind": "Punch",
+   "discipline": "Piping",
+   "team": "fm-piping",
+   "location": "at-18",
+   "zone": "interconnecting",
+   "work_minutes": 20.0,
+   "work_basis": "standard",
+   "priority": 2,
+   "value": 100.0,
+   "due": -2280.0
+  },
+  {
+   "id": "process-plant-punch:pp-021",
+   "number": 21,
+   "title": "Flow transmitter FT-1101 straight run",
+   "kind": "Inspection",
+   "discipline": "Instrumentation",
+   "team": "qa-civil-ei",
+   "location": "at-21",
+   "zone": "interconnecting",
+   "work_minutes": 15.0,
+   "work_basis": "standard",
+   "priority": 2,
+   "value": 100.0,
+   "due": 4920.0
+  },
+  {
+   "id": "process-plant-punch:pp-024",
+   "number": 24,
+   "title": "Steam line 150-ST-1201-A1A spool 05 support",
+   "kind": "Inspection",
+   "discipline": "Piping",
+   "team": "qa-mech",
+   "location": "at-24",
+   "zone": "interconnecting",
+   "work_minutes": 15.0,
+   "work_basis": "standard",
+   "priority": 2,
+   "value": 100.0,
+   "due": 7800.0
+  },
+  {
+   "id": "process-plant-punch:pp-025",
+   "number": 25,
+   "title": "Condensate line spool 08 insulation",
+   "kind": "Punch",
+   "discipline": "Piping",
+   "team": "fm-piping",
+   "location": "at-25",
+   "zone": "interconnecting",
+   "work_minutes": 20.0,
+   "work_basis": "standard",
+   "priority": 4,
+   "value": 1.0,
+   "due": 61080.0
+  },
+  {
+   "id": "process-plant-punch:pp-026",
+   "number": 26,
+   "title": "Fit steam trap ST-1202 strainer",
+   "kind": "Work order",
+   "discipline": "Piping",
+   "team": "fm-piping",
+   "location": "at-26",
+   "zone": "pump-and-exchanger-area-p-101a",
+   "work_minutes": 45.0,
+   "work_basis": "standard",
+   "priority": 3,
+   "value": 10.0,
+   "due": 23640.0
+  },
+  {
+   "id": "process-plant-punch:pp-028",
+   "number": 28,
+   "title": "Cooling water return 150-CW-1204-A1A weld 33",
+   "kind": "Inspection",
+   "discipline": "Piping",
+   "team": "qa-mech",
+   "location": "at-28",
+   "zone": "interconnecting",
+   "work_minutes": 15.0,
+   "work_basis": "standard",
+   "priority": 2,
+   "value": 100.0,
+   "due": 600.0
+  },
+  {
+   "id": "process-plant-punch:pp-029",
+   "number": 29,
+   "title": "Flare line 150-FL-1301-A1A sag",
+   "kind": "Punch",
+   "discipline": "Piping",
+   "team": "fm-piping",
+   "location": "at-29",
+   "zone": "interconnecting",
+   "work_minutes": 20.0,
+   "work_basis": "standard",
+   "priority": 2,
+   "value": 100.0,
+   "due": 3480.0
+  },
+  {
+   "id": "process-plant-punch:pp-034",
+   "number": 34,
+   "title": "Pipe sleeper PSL-03 level",
+   "kind": "Inspection",
+   "discipline": "Civil",
+   "team": "qa-civil-ei",
+   "location": "at-34",
+   "zone": "pump-and-exchanger-area-p-102a",
+   "work_minutes": 15.0,
+   "work_basis": "standard",
+   "priority": 3,
+   "value": 10.0,
+   "due": 42360.0
+  },
+  {
+   "id": "process-plant-punch:pp-040",
+   "number": 40,
+   "title": "Window WIN-04 seal",
+   "kind": "Inspection",
+   "discipline": "Architecture",
+   "team": "qa-civil-ei",
+   "location": "at-40",
+   "zone": "control-building",
+   "work_minutes": 15.0,
+   "work_basis": "standard",
+   "priority": 4,
+   "value": 1.0,
+   "due": 72600.0
+  },
+  {
+   "id": "process-plant-punch:pp-043",
+   "number": 43,
+   "title": "Lighting panel LP-101 torque marks",
+   "kind": "Inspection",
+   "discipline": "Electrical",
+   "team": "qa-civil-ei",
+   "location": "at-43",
+   "zone": "control-building",
+   "work_minutes": 15.0,
+   "work_basis": "standard",
+   "priority": 3,
+   "value": 10.0,
+   "due": 39480.0
+  },
+  {
+   "id": "process-plant-punch:pp-046",
+   "number": 46,
+   "title": "Cable tray CT-A-02 bonding",
+   "kind": "Inspection",
+   "discipline": "Electrical",
+   "team": "qa-civil-ei",
+   "location": "at-46",
+   "zone": "control-building",
+   "work_minutes": 15.0,
+   "work_basis": "standard",
+   "priority": 2,
+   "value": 100.0,
+   "due": 9240.0
+  },
+  {
+   "id": "process-plant-punch:pp-048",
+   "number": 48,
+   "title": "Railing RL-05 height",
+   "kind": "Inspection",
+   "discipline": "Safety",
+   "team": "qa-civil-ei",
+   "location": "at-48",
+   "zone": "column-area-t-401",
+   "work_minutes": 15.0,
+   "work_basis": "standard",
+   "priority": 2,
+   "value": 100.0,
+   "due": 17880.0
+  },
+  {
+   "id": "process-plant-punch:pp-049",
+   "number": 49,
+   "title": "Valve XV-1301 hand lever",
+   "kind": "Punch",
+   "discipline": "Piping",
+   "team": "fm-piping",
+   "location": "at-49",
+   "zone": "interconnecting",
+   "work_minutes": 20.0,
+   "work_basis": "standard",
+   "priority": 3,
+   "value": 10.0,
+   "due": 62520.0
+  },
+  {
+   "id": "process-plant-punch:pp-050",
+   "number": 50,
+   "title": "Valve FV-1201 positioner air supply",
+   "kind": "Inspection",
+   "discipline": "Instrumentation",
+   "team": "qa-civil-ei",
+   "location": "at-50",
+   "zone": "interconnecting",
+   "work_minutes": 15.0,
+   "work_basis": "standard",
+   "priority": 4,
+   "value": 1.0,
+   "due": 78360.0
+  },
+  {
+   "id": "process-plant-punch:pp-053",
+   "number": 53,
+   "title": "Column platform PL2 grating clips",
+   "kind": "Inspection",
+   "discipline": "Structural",
+   "team": "qa-civil-ei",
+   "location": "at-53",
+   "zone": "column-area-t-401",
+   "work_minutes": 15.0,
+   "work_basis": "standard",
+   "priority": 2,
+   "value": 100.0,
+   "due": 9240.0
+  },
+  {
+   "id": "process-plant-punch:pp-056",
+   "number": 56,
+   "title": "Column ladder LD-401-2 cage",
+   "kind": "Inspection",
+   "discipline": "Safety",
+   "team": "qa-civil-ei",
+   "location": "at-56",
+   "zone": "column-area-t-401",
+   "work_minutes": 15.0,
+   "work_basis": "standard",
+   "priority": 1,
+   "value": 1000.0,
+   "due": -8040.0
+  },
+  {
+   "id": "process-plant-punch:pp-059",
+   "number": 59,
+   "title": "Platform railing RL-09 mid rail",
+   "kind": "Inspection",
+   "discipline": "Safety",
+   "team": "qa-civil-ei",
+   "location": "at-59",
+   "zone": "column-area-t-401",
+   "work_minutes": 15.0,
+   "work_basis": "standard",
+   "priority": 2,
+   "value": 100.0,
+   "due": 15000.0
+  },
+  {
+   "id": "process-plant-punch:pp-061",
+   "number": 61,
+   "title": "Tier 2 beam B-T2-A07 camber",
+   "kind": "Inspection",
+   "discipline": "Structural",
+   "team": "qa-civil-ei",
+   "location": "at-61",
+   "zone": "interconnecting",
+   "work_minutes": 15.0,
+   "work_basis": "standard",
+   "priority": 3,
+   "value": 10.0,
+   "due": 33720.0
+  },
+  {
+   "id": "process-plant-punch:pp-064",
+   "number": 64,
+   "title": "Shelter rafter KS-R2 bolts",
+   "kind": "Inspection",
+   "discipline": "Structural",
+   "team": "qa-civil-ei",
+   "location": "at-64",
+   "zone": "compressor",
+   "work_minutes": 15.0,
+   "work_basis": "standard",
+   "priority": 3,
+   "value": 10.0,
+   "due": 35160.0
+  },
+  {
+   "id": "process-plant-punch:pp-070",
+   "number": 70,
+   "title": "Scaffold left on rack tier 1",
+   "kind": "Inspection",
+   "discipline": "Safety",
+   "team": "qa-civil-ei",
+   "location": "at-70",
+   "zone": "pump-and-exchanger-area-p-101a",
+   "work_minutes": 15.0,
+   "work_basis": "standard",
+   "priority": 3,
+   "value": 10.0,
+   "due": 22200.0
+  },
+  {
+   "id": "process-plant-punch:pp-075",
+   "number": 75,
+   "title": "Air cooler walkway handrail gap",
+   "kind": "Inspection",
+   "discipline": "Safety",
+   "team": "qa-civil-ei",
+   "location": "at-75",
+   "zone": "column-area-t-401",
+   "work_minutes": 15.0,
+   "work_basis": "standard",
+   "priority": 2,
+   "value": 100.0,
+   "due": 600.0
+  }
+ ],
+ "slots": [
+  {
+   "id": "qa-mech-1",
+   "label": "QA Mechanical and piping 1",
+   "teams": [
+    "qa-mech"
+   ],
+   "start": "gate",
+   "end": "gate",
+   "from_minute": 0.0,
+   "to_minute": 240.0
+  },
+  {
+   "id": "qa-civil-ei-1",
+   "label": "QA Civil and E&I 1",
+   "teams": [
+    "qa-civil-ei"
+   ],
+   "start": "gate",
+   "end": "gate",
+   "from_minute": 0.0,
+   "to_minute": 240.0,
+   "balance_group": "qa-civil-ei"
+  },
+  {
+   "id": "qa-civil-ei-2",
+   "label": "QA Civil and E&I 2",
+   "teams": [
+    "qa-civil-ei"
+   ],
+   "start": "gate",
+   "end": "gate",
+   "from_minute": 0.0,
+   "to_minute": 240.0,
+   "balance_group": "qa-civil-ei"
+  },
+  {
+   "id": "fm-piping-1",
+   "label": "Foreman Piping 1",
+   "teams": [
+    "fm-piping"
+   ],
+   "start": "gate",
+   "end": "gate",
+   "from_minute": 0.0,
+   "to_minute": 240.0,
+   "balance_group": "fm-piping"
+  },
+  {
+   "id": "fm-piping-2",
+   "label": "Foreman Piping 2",
+   "teams": [
+    "fm-piping"
+   ],
+   "start": "gate",
+   "end": "gate",
+   "from_minute": 0.0,
+   "to_minute": 240.0,
+   "balance_group": "fm-piping"
+  }
+ ],
+ "travel": {
+  "method": "formula",
+  "walk_speed": 1.0,
+  "grid_angle": 0.0,
+  "access_factor": 1.0,
+  "level_change_metres": 30.0
+ },
+ "rules": {
+  "priority_order": "first",
+  "one_zone_per_slot": false
+ },
+ "goals": {
+  "approach": "pareto",
+  "max_plans": 5,
+  "max_seconds": 60,
+  "seed": 1,
+  "terms": [
+   {
+    "goal": "unserved_value",
+    "tier": 1
+   },
+   {
+    "goal": "walk_minutes"
+   },
+   {
+    "goal": "imbalance_minutes"
+   }
+  ]
+ },
+ "excluded": [
+  {
+   "issue": "process-plant-punch:pp-012",
+   "number": 12,
+   "reason": "closed"
+  },
+  {
+   "issue": "process-plant-punch:pp-031",
+   "number": 31,
+   "reason": "closed"
+  },
+  {
+   "issue": "process-plant-punch:pp-074",
+   "number": 74,
+   "reason": "closed"
+  }
+ ]
+}

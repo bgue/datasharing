@@ -1,0 +1,451 @@
+{
+ "best-plan": {
+  "by": "xray-quick-split, 6.7 s",
+  "plans": [
+   {
+    "unserved_value": 21.0,
+    "late_minutes": 0.0,
+    "longest_minutes": 238.411,
+    "walk_minutes": 94.98,
+    "imbalance_minutes": 7.068,
+    "zone_changes": 46.0,
+    "slots_used": 12.0,
+    "value_delay": 629208.315
+   }
+  ]
+ },
+ "every-rule": {
+  "by": "skeleton, 60.0 s",
+  "plans": [
+   {
+    "unserved_value": 0.0,
+    "late_minutes": 2759.578,
+    "longest_minutes": 281.623,
+    "walk_minutes": 62.239,
+    "imbalance_minutes": 24.226,
+    "zone_changes": 21.0,
+    "slots_used": 6.0,
+    "value_delay": 82643.593
+   },
+   {
+    "unserved_value": 0.0,
+    "late_minutes": 2578.537,
+    "longest_minutes": 285.55,
+    "walk_minutes": 63.134,
+    "imbalance_minutes": 49.447,
+    "zone_changes": 23.0,
+    "slots_used": 6.0,
+    "value_delay": 86660.639
+   },
+   {
+    "unserved_value": 0.0,
+    "late_minutes": 2755.547,
+    "longest_minutes": 292.072,
+    "walk_minutes": 63.842,
+    "imbalance_minutes": 34.186,
+    "zone_changes": 20.0,
+    "slots_used": 6.0,
+    "value_delay": 91924.062
+   },
+   {
+    "unserved_value": 0.0,
+    "late_minutes": 2680.624,
+    "longest_minutes": 279.43,
+    "walk_minutes": 65.356,
+    "imbalance_minutes": 31.598,
+    "zone_changes": 21.0,
+    "slots_used": 6.0,
+    "value_delay": 90861.945
+   },
+   {
+    "unserved_value": 0.0,
+    "late_minutes": 2639.09,
+    "longest_minutes": 293.948,
+    "walk_minutes": 69.989,
+    "imbalance_minutes": 49.248,
+    "zone_changes": 21.0,
+    "slots_used": 6.0,
+    "value_delay": 68834.336
+   }
+  ],
+  "hypervolume_box": [
+   87,
+   62,
+   3449
+  ]
+ },
+ "large": {
+  "by": "xray-quick-split, 24.2 s",
+  "plans": [
+   {
+    "unserved_value": 684.0,
+    "late_minutes": 0.0,
+    "longest_minutes": 239.977,
+    "walk_minutes": 873.054,
+    "imbalance_minutes": 16.623,
+    "zone_changes": 174.0,
+    "slots_used": 40.0,
+    "value_delay": 3743376.129
+   }
+  ],
+  "hypervolume_box": [
+   1091,
+   21
+  ]
+ },
+ "limit": {
+  "by": "xray-quick-split, 37.1 s",
+  "plans": [
+   {
+    "unserved_value": 785.0,
+    "late_minutes": 0.0,
+    "longest_minutes": 239.937,
+    "walk_minutes": 6991.022,
+    "imbalance_minutes": 19.262,
+    "zone_changes": 1022.0,
+    "slots_used": 200.0,
+    "value_delay": 11595700.885
+   }
+  ],
+  "hypervolume_box": [
+   8739,
+   24
+  ]
+ },
+ "many-goals": {
+  "by": "xray-quick-split, 13.4 s",
+  "plans": [
+   {
+    "unserved_value": 0.0,
+    "late_minutes": 0.0,
+    "longest_minutes": 299.356,
+    "walk_minutes": 54.836,
+    "imbalance_minutes": 85.238,
+    "zone_changes": 21.0,
+    "slots_used": 6.0,
+    "value_delay": 179108.456
+   },
+   {
+    "unserved_value": 0.0,
+    "late_minutes": 0.0,
+    "longest_minutes": 298.409,
+    "walk_minutes": 68.239,
+    "imbalance_minutes": 92.529,
+    "zone_changes": 8.0,
+    "slots_used": 6.0,
+    "value_delay": 151134.05
+   },
+   {
+    "unserved_value": 0.0,
+    "late_minutes": 0.0,
+    "longest_minutes": 293.101,
+    "walk_minutes": 75.447,
+    "imbalance_minutes": 14.992,
+    "zone_changes": 30.0,
+    "slots_used": 6.0,
+    "value_delay": 124077.488
+   },
+   {
+    "unserved_value": 0.0,
+    "late_minutes": 0.0,
+    "longest_minutes": 297.899,
+    "walk_minutes": 75.576,
+    "imbalance_minutes": 15.464,
+    "zone_changes": 28.0,
+    "slots_used": 6.0,
+    "value_delay": 123247.755
+   },
+   {
+    "unserved_value": 0.0,
+    "late_minutes": 0.0,
+    "longest_minutes": 294.837,
+    "walk_minutes": 75.627,
+    "imbalance_minutes": 15.38,
+    "zone_changes": 24.0,
+    "slots_used": 6.0,
+    "value_delay": 123226.638
+   }
+  ],
+  "hypervolume_box": [
+   95,
+   116,
+   374,
+   38,
+   223886
+  ]
+ },
+ "plant": {
+  "by": "xray-quick-split, 5.9 s",
+  "plans": [
+   {
+    "unserved_value": 0.0,
+    "late_minutes": 14269.035,
+    "longest_minutes": 203.269,
+    "walk_minutes": 21.018,
+    "imbalance_minutes": 170.186,
+    "zone_changes": 13.0,
+    "slots_used": 4.0,
+    "value_delay": 89376.27
+   },
+   {
+    "unserved_value": 0.0,
+    "late_minutes": 14160.641,
+    "longest_minutes": 140.358,
+    "walk_minutes": 24.419,
+    "imbalance_minutes": 14.31,
+    "zone_changes": 10.0,
+    "slots_used": 5.0,
+    "value_delay": 58534.386
+   },
+   {
+    "unserved_value": 0.0,
+    "late_minutes": 14160.641,
+    "longest_minutes": 140.076,
+    "walk_minutes": 25.189,
+    "imbalance_minutes": 12.974,
+    "zone_changes": 12.0,
+    "slots_used": 5.0,
+    "value_delay": 59017.367
+   },
+   {
+    "unserved_value": 0.0,
+    "late_minutes": 14160.641,
+    "longest_minutes": 140.441,
+    "walk_minutes": 26.054,
+    "imbalance_minutes": 12.839,
+    "zone_changes": 12.0,
+    "slots_used": 5.0,
+    "value_delay": 49553.224
+   },
+   {
+    "unserved_value": 0.0,
+    "late_minutes": 14160.641,
+    "longest_minutes": 141.306,
+    "walk_minutes": 28.917,
+    "imbalance_minutes": 11.708,
+    "zone_changes": 13.0,
+    "slots_used": 5.0,
+    "value_delay": 56035.073
+   }
+  ],
+  "hypervolume_box": [
+   36,
+   213
+  ]
+ },
+ "tight": {
+  "by": "xray-quick-split, 34.1 s",
+  "plans": [
+   {
+    "unserved_value": 11.0,
+    "late_minutes": 0.0,
+    "longest_minutes": 179.61,
+    "walk_minutes": 38.81,
+    "imbalance_minutes": 11.88,
+    "zone_changes": 14.0,
+    "slots_used": 6.0,
+    "value_delay": 132390.069
+   },
+   {
+    "unserved_value": 11.0,
+    "late_minutes": 0.0,
+    "longest_minutes": 178.29,
+    "walk_minutes": 40.554,
+    "imbalance_minutes": 7.403,
+    "zone_changes": 17.0,
+    "slots_used": 6.0,
+    "value_delay": 113721.119
+   },
+   {
+    "unserved_value": 11.0,
+    "late_minutes": 0.0,
+    "longest_minutes": 179.018,
+    "walk_minutes": 41.64,
+    "imbalance_minutes": 4.591,
+    "zone_changes": 18.0,
+    "slots_used": 6.0,
+    "value_delay": 116541.808
+   },
+   {
+    "unserved_value": 11.0,
+    "late_minutes": 0.0,
+    "longest_minutes": 178.558,
+    "walk_minutes": 43.839,
+    "imbalance_minutes": 2.853,
+    "zone_changes": 21.0,
+    "slots_used": 6.0,
+    "value_delay": 95417.862
+   }
+  ],
+  "hypervolume_box": [
+   55,
+   15
+  ]
+ },
+ "tiny": {
+  "by": "every way to divide the jobs, each walked the shortest way: exact_front is all there is, plans the best 5 of it",
+  "plans": [
+   {
+    "unserved_value": 0.0,
+    "late_minutes": 0.0,
+    "longest_minutes": 153.07,
+    "walk_minutes": 8.069,
+    "imbalance_minutes": 153.07,
+    "zone_changes": 3.0,
+    "slots_used": 1.0,
+    "value_delay": 22185.736
+   },
+   {
+    "unserved_value": 0.0,
+    "late_minutes": 0.0,
+    "longest_minutes": 132.907,
+    "walk_minutes": 12.052,
+    "imbalance_minutes": 108.763,
+    "zone_changes": 2.0,
+    "slots_used": 2.0,
+    "value_delay": 24569.417
+   },
+   {
+    "unserved_value": 0.0,
+    "late_minutes": 0.0,
+    "longest_minutes": 117.907,
+    "walk_minutes": 12.26,
+    "imbalance_minutes": 78.554,
+    "zone_changes": 3.0,
+    "slots_used": 2.0,
+    "value_delay": 15214.027
+   },
+   {
+    "unserved_value": 0.0,
+    "late_minutes": 0.0,
+    "longest_minutes": 82.473,
+    "walk_minutes": 12.713,
+    "imbalance_minutes": 7.234,
+    "zone_changes": 4.0,
+    "slots_used": 2.0,
+    "value_delay": 10786.742
+   },
+   {
+    "unserved_value": 0.0,
+    "late_minutes": 0.0,
+    "longest_minutes": 80.418,
+    "walk_minutes": 13.218,
+    "imbalance_minutes": 2.618,
+    "zone_changes": 4.0,
+    "slots_used": 2.0,
+    "value_delay": 15294.442
+   }
+  ],
+  "hypervolume_box": [
+   17,
+   191
+  ],
+  "exact_front": [
+   {
+    "unserved_value": 0.0,
+    "late_minutes": 0.0,
+    "longest_minutes": 153.07,
+    "walk_minutes": 8.069,
+    "imbalance_minutes": 153.07,
+    "zone_changes": 3.0,
+    "slots_used": 1.0,
+    "value_delay": 22185.736
+   },
+   {
+    "unserved_value": 0.0,
+    "late_minutes": 0.0,
+    "longest_minutes": 132.907,
+    "walk_minutes": 12.052,
+    "imbalance_minutes": 108.763,
+    "zone_changes": 2.0,
+    "slots_used": 2.0,
+    "value_delay": 24569.417
+   },
+   {
+    "unserved_value": 0.0,
+    "late_minutes": 0.0,
+    "longest_minutes": 117.907,
+    "walk_minutes": 12.26,
+    "imbalance_minutes": 78.554,
+    "zone_changes": 3.0,
+    "slots_used": 2.0,
+    "value_delay": 15214.027
+   },
+   {
+    "unserved_value": 0.0,
+    "late_minutes": 0.0,
+    "longest_minutes": 115.718,
+    "walk_minutes": 12.404,
+    "imbalance_minutes": 74.033,
+    "zone_changes": 4.0,
+    "slots_used": 2.0,
+    "value_delay": 16874.284
+   },
+   {
+    "unserved_value": 0.0,
+    "late_minutes": 0.0,
+    "longest_minutes": 90.239,
+    "walk_minutes": 12.603,
+    "imbalance_minutes": 22.876,
+    "zone_changes": 4.0,
+    "slots_used": 2.0,
+    "value_delay": 16214.447
+   },
+   {
+    "unserved_value": 0.0,
+    "late_minutes": 0.0,
+    "longest_minutes": 82.473,
+    "walk_minutes": 12.713,
+    "imbalance_minutes": 7.234,
+    "zone_changes": 4.0,
+    "slots_used": 2.0,
+    "value_delay": 10786.742
+   },
+   {
+    "unserved_value": 0.0,
+    "late_minutes": 0.0,
+    "longest_minutes": 80.418,
+    "walk_minutes": 13.218,
+    "imbalance_minutes": 2.618,
+    "zone_changes": 4.0,
+    "slots_used": 2.0,
+    "value_delay": 15294.442
+   },
+   {
+    "unserved_value": 0.0,
+    "late_minutes": 0.0,
+    "longest_minutes": 80.611,
+    "walk_minutes": 13.805,
+    "imbalance_minutes": 2.417,
+    "zone_changes": 4.0,
+    "slots_used": 2.0,
+    "value_delay": 14795.176
+   },
+   {
+    "unserved_value": 0.0,
+    "late_minutes": 0.0,
+    "longest_minutes": 80.502,
+    "walk_minutes": 13.981,
+    "imbalance_minutes": 2.022,
+    "zone_changes": 3.0,
+    "slots_used": 2.0,
+    "value_delay": 14859.844
+   }
+  ]
+ },
+ "zones": {
+  "by": "xray-quick-split, 1.1 s",
+  "plans": [
+   {
+    "unserved_value": 34.0,
+    "late_minutes": 0.0,
+    "longest_minutes": 238.501,
+    "walk_minutes": 91.256,
+    "imbalance_minutes": 0.0,
+    "zone_changes": 0.0,
+    "slots_used": 12.0,
+    "value_delay": 128714.779
+   }
+  ]
+ }
+}

@@ -1,0 +1,1309 @@
+{
+    "$defs": {
+        "Approach": {
+            "description": "",
+            "enum": [
+                "tiers",
+                "pareto"
+            ],
+            "title": "Approach",
+            "type": "string"
+        },
+        "Backdrop": {
+            "additionalProperties": false,
+            "description": "",
+            "properties": {
+                "file": {
+                    "description": "A file beside the problem: svg, png or glb.",
+                    "pattern": "^[A-Za-z0-9._-]+$",
+                    "type": "string"
+                },
+                "level": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "sha256": {
+                    "pattern": "^[0-9a-f]{64}$",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "x0": {
+                    "type": [
+                        "number",
+                        "null"
+                    ]
+                },
+                "x1": {
+                    "type": [
+                        "number",
+                        "null"
+                    ]
+                },
+                "y0": {
+                    "type": [
+                        "number",
+                        "null"
+                    ]
+                },
+                "y1": {
+                    "type": [
+                        "number",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "file"
+            ],
+            "title": "Backdrop",
+            "type": "object"
+        },
+        "Excluded": {
+            "additionalProperties": false,
+            "description": "",
+            "properties": {
+                "issue": {
+                    "type": "string"
+                },
+                "number": {
+                    "type": [
+                        "integer",
+                        "null"
+                    ]
+                },
+                "reason": {
+                    "$ref": "#/$defs/ExcludedReason"
+                }
+            },
+            "required": [
+                "issue",
+                "reason"
+            ],
+            "title": "Excluded",
+            "type": "object"
+        },
+        "ExcludedReason": {
+            "description": "",
+            "enum": [
+                "no_position",
+                "closed",
+                "constrained",
+                "reported_done",
+                "given_out",
+                "no_team",
+                "no_zone",
+                "other"
+            ],
+            "title": "ExcludedReason",
+            "type": "string"
+        },
+        "FrameRoute": {
+            "additionalProperties": false,
+            "description": "",
+            "properties": {
+                "jobs": {
+                    "items": {
+                        "type": "string"
+                    },
+                    "type": "array"
+                },
+                "slot": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "slot",
+                "jobs"
+            ],
+            "title": "FrameRoute",
+            "type": "object"
+        },
+        "Goal": {
+            "description": "All are minimised.",
+            "enum": [
+                "unserved_value",
+                "late_minutes",
+                "longest_minutes",
+                "walk_minutes",
+                "imbalance_minutes",
+                "zone_changes",
+                "slots_used",
+                "value_delay"
+            ],
+            "title": "Goal",
+            "type": "string"
+        },
+        "GoalTerm": {
+            "additionalProperties": false,
+            "description": "",
+            "properties": {
+                "goal": {
+                    "$ref": "#/$defs/Goal"
+                },
+                "slack": {
+                    "description": "Tiers: how much worse, as a share, a later tier may make this goal. Of a value of 0, nothing. Default 0.",
+                    "minimum": 0,
+                    "type": [
+                        "number",
+                        "null"
+                    ]
+                },
+                "tier": {
+                    "description": "1 is settled first. Pareto: goals with a tier are settled as in tiers, and the plans trade only the goals without one.",
+                    "minimum": 1,
+                    "type": [
+                        "integer",
+                        "null"
+                    ]
+                },
+                "weight": {
+                    "description": "Tiers: weight among the goals of the same tier. Default 1.",
+                    "minimum": 0,
+                    "type": [
+                        "number",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "goal"
+            ],
+            "title": "GoalTerm",
+            "type": "object"
+        },
+        "GoalValue": {
+            "additionalProperties": false,
+            "description": "",
+            "properties": {
+                "goal": {
+                    "$ref": "#/$defs/Goal"
+                },
+                "value": {
+                    "type": "number"
+                }
+            },
+            "required": [
+                "goal",
+                "value"
+            ],
+            "title": "GoalValue",
+            "type": "object"
+        },
+        "Goals": {
+            "additionalProperties": false,
+            "description": "",
+            "properties": {
+                "approach": {
+                    "$ref": "#/$defs/Approach"
+                },
+                "max_plans": {
+                    "description": "Pareto: the most plans wanted.",
+                    "maximum": 50,
+                    "minimum": 1,
+                    "type": [
+                        "integer",
+                        "null"
+                    ]
+                },
+                "max_seconds": {
+                    "minimum": 1,
+                    "type": [
+                        "number",
+                        "null"
+                    ]
+                },
+                "seed": {
+                    "description": "The same seed should give the same answer.",
+                    "type": [
+                        "integer",
+                        "null"
+                    ]
+                },
+                "terms": {
+                    "items": {
+                        "$ref": "#/$defs/GoalTerm"
+                    },
+                    "type": "array"
+                }
+            },
+            "required": [
+                "approach",
+                "terms"
+            ],
+            "title": "Goals",
+            "type": "object"
+        },
+        "Job": {
+            "additionalProperties": false,
+            "description": "One issue, inspection or work order to do in one visit by one slot.",
+            "properties": {
+                "after": {
+                    "description": "Jobs that must be finished before this one starts, by any slot.",
+                    "items": {
+                        "type": "string"
+                    },
+                    "type": [
+                        "array",
+                        "null"
+                    ]
+                },
+                "discipline": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "due": {
+                    "description": "Wanted by. May be negative (overdue). Only late_minutes uses it.",
+                    "type": [
+                        "number",
+                        "null"
+                    ]
+                },
+                "earliest": {
+                    "description": "Work may not start before.",
+                    "type": [
+                        "number",
+                        "null"
+                    ]
+                },
+                "fixed_slot": {
+                    "description": "Already decided: only this slot may do it.",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "id": {
+                    "description": "The key of the issue; the import finds the issue by it.",
+                    "type": "string"
+                },
+                "kind": {
+                    "description": "Inspection, Punch, Work order...",
+                    "type": "string"
+                },
+                "latest": {
+                    "description": "Work may not finish after.",
+                    "type": [
+                        "number",
+                        "null"
+                    ]
+                },
+                "location": {
+                    "type": "string"
+                },
+                "mandatory": {
+                    "type": [
+                        "boolean",
+                        "null"
+                    ]
+                },
+                "number": {
+                    "description": "The pin number people see.",
+                    "type": [
+                        "integer",
+                        "null"
+                    ]
+                },
+                "priority": {
+                    "description": "1 is the most urgent.",
+                    "minimum": 1,
+                    "type": "integer"
+                },
+                "skills": {
+                    "description": "The slot must have all of them.",
+                    "items": {
+                        "type": "string"
+                    },
+                    "type": [
+                        "array",
+                        "null"
+                    ]
+                },
+                "team": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "value": {
+                    "description": "What leaving the job out costs in unserved_value.",
+                    "minimum": 0,
+                    "type": "number"
+                },
+                "work_basis": {
+                    "$ref": "#/$defs/WorkBasis"
+                },
+                "work_minutes": {
+                    "minimum": 0,
+                    "type": "number"
+                },
+                "zone": {
+                    "description": "Absent: in no zone. Such a job does not fit a slot that lists zones.",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "id",
+                "kind",
+                "team",
+                "location",
+                "work_minutes",
+                "work_basis",
+                "priority",
+                "value"
+            ],
+            "title": "Job",
+            "type": "object"
+        },
+        "Level": {
+            "additionalProperties": false,
+            "description": "",
+            "properties": {
+                "elevation": {
+                    "type": [
+                        "number",
+                        "null"
+                    ]
+                },
+                "id": {
+                    "type": "string"
+                },
+                "index": {
+                    "description": "0 is the lowest. Travel counts the difference of two indexes.",
+                    "minimum": 0,
+                    "type": "integer"
+                },
+                "label": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "id",
+                "label",
+                "index"
+            ],
+            "title": "Level",
+            "type": "object"
+        },
+        "Location": {
+            "additionalProperties": false,
+            "description": "",
+            "properties": {
+                "access_factor": {
+                    "description": "Harder to get to than the rest of the site (ladder, scaffold, congested). Absent: 1.",
+                    "minimum": 1,
+                    "type": [
+                        "number",
+                        "null"
+                    ]
+                },
+                "id": {
+                    "type": "string"
+                },
+                "level": {
+                    "type": "string"
+                },
+                "x": {
+                    "type": "number"
+                },
+                "y": {
+                    "type": "number"
+                },
+                "z": {
+                    "type": "number"
+                }
+            },
+            "required": [
+                "id",
+                "x",
+                "y",
+                "z",
+                "level"
+            ],
+            "title": "Location",
+            "type": "object"
+        },
+        "Mode": {
+            "description": "",
+            "enum": [
+                "zones",
+                "assignees"
+            ],
+            "title": "Mode",
+            "type": "string"
+        },
+        "ModelInfo": {
+            "additionalProperties": false,
+            "description": "",
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "sha256": {
+                    "description": "Of the IFC file. X-ray always writes it, so a plan can be traced to the model and its register entry.",
+                    "pattern": "^[0-9a-f]{64}$",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "name"
+            ],
+            "title": "ModelInfo",
+            "type": "object"
+        },
+        "Outcome": {
+            "description": "",
+            "enum": [
+                "solved",
+                "infeasible",
+                "failed"
+            ],
+            "title": "Outcome",
+            "type": "string"
+        },
+        "Plan": {
+            "additionalProperties": false,
+            "description": "",
+            "properties": {
+                "goals": {
+                    "items": {
+                        "$ref": "#/$defs/GoalValue"
+                    },
+                    "type": "array"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "label": {
+                    "description": "A few words on what this plan is best at.",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "proven_optimal": {
+                    "type": [
+                        "boolean",
+                        "null"
+                    ]
+                },
+                "routes": {
+                    "items": {
+                        "$ref": "#/$defs/Route"
+                    },
+                    "type": "array"
+                },
+                "unassigned": {
+                    "items": {
+                        "$ref": "#/$defs/Unassigned"
+                    },
+                    "type": [
+                        "array",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "id",
+                "goals",
+                "routes"
+            ],
+            "title": "Plan",
+            "type": "object"
+        },
+        "Point2": {
+            "additionalProperties": false,
+            "description": "",
+            "properties": {
+                "x": {
+                    "type": "number"
+                },
+                "y": {
+                    "type": "number"
+                }
+            },
+            "required": [
+                "x",
+                "y"
+            ],
+            "title": "Point2",
+            "type": "object"
+        },
+        "Point3": {
+            "additionalProperties": false,
+            "description": "",
+            "properties": {
+                "x": {
+                    "type": "number"
+                },
+                "y": {
+                    "type": "number"
+                },
+                "z": {
+                    "type": "number"
+                }
+            },
+            "required": [
+                "x",
+                "y",
+                "z"
+            ],
+            "title": "Point3",
+            "type": "object"
+        },
+        "PriorityOrder": {
+            "description": "",
+            "enum": [
+                "bands",
+                "first",
+                "free"
+            ],
+            "title": "PriorityOrder",
+            "type": "string"
+        },
+        "Problem": {
+            "additionalProperties": false,
+            "description": "Everything a solver needs. It needs no other file and no network.",
+            "properties": {
+                "backdrops": {
+                    "description": "Pictures for a visualizer. A solver ignores them.",
+                    "items": {
+                        "$ref": "#/$defs/Backdrop"
+                    },
+                    "type": [
+                        "array",
+                        "null"
+                    ]
+                },
+                "excluded": {
+                    "description": "Issues that were selected but are not jobs, with the reason.",
+                    "items": {
+                        "$ref": "#/$defs/Excluded"
+                    },
+                    "type": [
+                        "array",
+                        "null"
+                    ]
+                },
+                "format": {
+                    "const": "xray-dispatch-problem/1",
+                    "type": "string"
+                },
+                "goals": {
+                    "$ref": "#/$defs/Goals"
+                },
+                "horizon_start": {
+                    "description": "Minute 0 of every time in both files.",
+                    "format": "date-time",
+                    "type": "string"
+                },
+                "id": {
+                    "description": "Made from the content of the problem. The solution repeats it in problem_id.",
+                    "pattern": "^XDP-[0-9a-f]{16}$",
+                    "type": "string"
+                },
+                "jobs": {
+                    "items": {
+                        "$ref": "#/$defs/Job"
+                    },
+                    "type": "array"
+                },
+                "levels": {
+                    "items": {
+                        "$ref": "#/$defs/Level"
+                    },
+                    "type": "array"
+                },
+                "locations": {
+                    "description": "Every place a job is at or a slot starts or ends.",
+                    "items": {
+                        "$ref": "#/$defs/Location"
+                    },
+                    "type": "array"
+                },
+                "made": {
+                    "format": "date-time",
+                    "type": "string"
+                },
+                "mode": {
+                    "$ref": "#/$defs/Mode",
+                    "description": "How the slots were made. For information: a solver treats both the same."
+                },
+                "model": {
+                    "$ref": "#/$defs/ModelInfo"
+                },
+                "rules": {
+                    "$ref": "#/$defs/Rules"
+                },
+                "slots": {
+                    "items": {
+                        "$ref": "#/$defs/Slot"
+                    },
+                    "type": "array"
+                },
+                "teams": {
+                    "items": {
+                        "$ref": "#/$defs/Team"
+                    },
+                    "type": "array"
+                },
+                "title": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "travel": {
+                    "$ref": "#/$defs/Travel"
+                },
+                "zones": {
+                    "items": {
+                        "$ref": "#/$defs/Zone"
+                    },
+                    "type": [
+                        "array",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "format",
+                "id",
+                "made",
+                "horizon_start",
+                "mode",
+                "model",
+                "levels",
+                "teams",
+                "locations",
+                "jobs",
+                "slots",
+                "travel",
+                "rules",
+                "goals"
+            ],
+            "title": "Problem",
+            "type": "object"
+        },
+        "Route": {
+            "additionalProperties": false,
+            "description": "The dispatch of one slot. A slot without a route stays free.",
+            "properties": {
+                "finish": {
+                    "description": "After the last job and the walk to slot.end, if it has one.",
+                    "type": "number"
+                },
+                "slot": {
+                    "type": "string"
+                },
+                "stops": {
+                    "items": {
+                        "$ref": "#/$defs/Stop"
+                    },
+                    "minItems": 1,
+                    "type": "array"
+                }
+            },
+            "required": [
+                "slot",
+                "stops",
+                "finish"
+            ],
+            "title": "Route",
+            "type": "object"
+        },
+        "Rules": {
+            "additionalProperties": false,
+            "description": "",
+            "properties": {
+                "one_zone_per_slot": {
+                    "type": "boolean"
+                },
+                "priority_order": {
+                    "$ref": "#/$defs/PriorityOrder"
+                }
+            },
+            "required": [
+                "priority_order",
+                "one_zone_per_slot"
+            ],
+            "title": "Rules",
+            "type": "object"
+        },
+        "SearchFrame": {
+            "additionalProperties": false,
+            "description": "",
+            "properties": {
+                "goals": {
+                    "items": {
+                        "$ref": "#/$defs/GoalValue"
+                    },
+                    "type": "array"
+                },
+                "routes": {
+                    "items": {
+                        "$ref": "#/$defs/FrameRoute"
+                    },
+                    "type": [
+                        "array",
+                        "null"
+                    ]
+                },
+                "seconds": {
+                    "minimum": 0,
+                    "type": "number"
+                }
+            },
+            "required": [
+                "seconds",
+                "goals"
+            ],
+            "title": "SearchFrame",
+            "type": "object"
+        },
+        "Slot": {
+            "additionalProperties": false,
+            "description": "One dispatch to fill - one walk by one person or crew in one period. A person with two shifts has two slots.",
+            "properties": {
+                "balance_group": {
+                    "description": "Slots with the same text should get a similar amount of work. Absent: not balanced.",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "end": {
+                    "description": "Where the walk has to finish. Absent: at the last job.",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "from_minute": {
+                    "type": "number"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "label": {
+                    "description": "A role such as 'QA Mechanical 2', not the name of a person.",
+                    "type": "string"
+                },
+                "max_jobs": {
+                    "description": "A hard limit, only when the planner asks for one. Absent: time is the limit.",
+                    "minimum": 1,
+                    "type": [
+                        "integer",
+                        "null"
+                    ]
+                },
+                "skills": {
+                    "items": {
+                        "type": "string"
+                    },
+                    "type": [
+                        "array",
+                        "null"
+                    ]
+                },
+                "start": {
+                    "type": "string"
+                },
+                "teams": {
+                    "items": {
+                        "type": "string"
+                    },
+                    "type": "array"
+                },
+                "to_minute": {
+                    "type": "number"
+                },
+                "walk_speed": {
+                    "description": "Instead of travel.walk_speed.",
+                    "minimum": 0.1,
+                    "type": [
+                        "number",
+                        "null"
+                    ]
+                },
+                "zones": {
+                    "description": "Only these zones. Absent: any.",
+                    "items": {
+                        "type": "string"
+                    },
+                    "type": [
+                        "array",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "id",
+                "label",
+                "teams",
+                "start",
+                "from_minute",
+                "to_minute"
+            ],
+            "title": "Slot",
+            "type": "object"
+        },
+        "Solution": {
+            "additionalProperties": false,
+            "description": "What the solver found. X-ray checks every rule and works out every number again; it never trusts the values in this file.",
+            "properties": {
+                "format": {
+                    "const": "xray-dispatch-solution/1",
+                    "type": "string"
+                },
+                "made": {
+                    "format": "date-time",
+                    "type": "string"
+                },
+                "message": {
+                    "description": "For a person, mainly when nothing was found.",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "outcome": {
+                    "$ref": "#/$defs/Outcome"
+                },
+                "plans": {
+                    "items": {
+                        "$ref": "#/$defs/Plan"
+                    },
+                    "type": [
+                        "array",
+                        "null"
+                    ]
+                },
+                "problem_id": {
+                    "pattern": "^XDP-[0-9a-f]{16}$",
+                    "type": "string"
+                },
+                "recommended": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "search": {
+                    "description": "How the search went, for an animation.",
+                    "items": {
+                        "$ref": "#/$defs/SearchFrame"
+                    },
+                    "type": [
+                        "array",
+                        "null"
+                    ]
+                },
+                "solver": {
+                    "$ref": "#/$defs/SolverInfo"
+                }
+            },
+            "required": [
+                "format",
+                "problem_id",
+                "outcome",
+                "made",
+                "solver"
+            ],
+            "title": "Solution",
+            "type": "object"
+        },
+        "SolverInfo": {
+            "additionalProperties": false,
+            "description": "",
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "seconds": {
+                    "minimum": 0,
+                    "type": [
+                        "number",
+                        "null"
+                    ]
+                },
+                "seed": {
+                    "type": [
+                        "integer",
+                        "null"
+                    ]
+                },
+                "version": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "name"
+            ],
+            "title": "SolverInfo",
+            "type": "object"
+        },
+        "Stop": {
+            "additionalProperties": false,
+            "description": "",
+            "properties": {
+                "arrive": {
+                    "type": "number"
+                },
+                "finish": {
+                    "type": "number"
+                },
+                "job": {
+                    "type": "string"
+                },
+                "path": {
+                    "description": "The walk to this stop, for drawing. Absent: a straight line.",
+                    "items": {
+                        "$ref": "#/$defs/Point3"
+                    },
+                    "type": [
+                        "array",
+                        "null"
+                    ]
+                },
+                "start": {
+                    "description": "Later than arrive when the person has to wait.",
+                    "type": "number"
+                }
+            },
+            "required": [
+                "job",
+                "arrive",
+                "start",
+                "finish"
+            ],
+            "title": "Stop",
+            "type": "object"
+        },
+        "Team": {
+            "additionalProperties": false,
+            "description": "A responsibility, such as QA Mechanical or Foreman Piping. Never the name of a person.",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "label": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "id",
+                "label"
+            ],
+            "title": "Team",
+            "type": "object"
+        },
+        "Travel": {
+            "additionalProperties": false,
+            "allOf": [
+                {
+                    "if": {
+                        "properties": {
+                            "method": {
+                                "const": "formula"
+                            }
+                        },
+                        "required": [
+                            "method"
+                        ]
+                    },
+                    "then": {
+                        "properties": {
+                            "access_factor": {},
+                            "grid_angle": {},
+                            "level_change_metres": {}
+                        },
+                        "required": [
+                            "grid_angle",
+                            "access_factor",
+                            "level_change_metres"
+                        ]
+                    }
+                },
+                {
+                    "if": {
+                        "properties": {
+                            "method": {
+                                "const": "matrix"
+                            }
+                        },
+                        "required": [
+                            "method"
+                        ]
+                    },
+                    "then": {
+                        "properties": {
+                            "matrix": {
+                                "items": {},
+                                "type": "array"
+                            }
+                        },
+                        "required": [
+                            "matrix"
+                        ]
+                    }
+                }
+            ],
+            "description": "Walking on site, along the two directions of the building grid (Manhattan). No roads and no aisles.",
+            "properties": {
+                "access_factor": {
+                    "description": "Formula: the Manhattan distance times this, for detours over the whole site. 1: none.",
+                    "minimum": 1,
+                    "type": [
+                        "number",
+                        "null"
+                    ]
+                },
+                "grid_angle": {
+                    "description": "Formula: the walking directions, counter-clockwise from the x axis. The angle of the building grid.",
+                    "maximum": 45,
+                    "minimum": -45,
+                    "type": [
+                        "number",
+                        "null"
+                    ]
+                },
+                "level_change_metres": {
+                    "description": "Formula: metres added for each level up or down.",
+                    "minimum": 0,
+                    "type": [
+                        "number",
+                        "null"
+                    ]
+                },
+                "matrix": {
+                    "description": "Matrix: measured walking metres, one row for each location.",
+                    "items": {
+                        "$ref": "#/$defs/TravelRow"
+                    },
+                    "type": [
+                        "array",
+                        "null"
+                    ]
+                },
+                "method": {
+                    "$ref": "#/$defs/TravelMethod"
+                },
+                "walk_speed": {
+                    "minimum": 0.1,
+                    "type": "number"
+                }
+            },
+            "required": [
+                "method",
+                "walk_speed"
+            ],
+            "title": "Travel",
+            "type": "object"
+        },
+        "TravelMethod": {
+            "description": "",
+            "enum": [
+                "formula",
+                "matrix"
+            ],
+            "title": "TravelMethod",
+            "type": "string"
+        },
+        "TravelRow": {
+            "additionalProperties": false,
+            "description": "",
+            "properties": {
+                "from_location": {
+                    "type": "string"
+                },
+                "metres": {
+                    "description": "To each location, in the order of problem.locations. -1: cannot be reached.",
+                    "items": {
+                        "type": "number"
+                    },
+                    "type": "array"
+                }
+            },
+            "required": [
+                "from_location",
+                "metres"
+            ],
+            "title": "TravelRow",
+            "type": "object"
+        },
+        "Unassigned": {
+            "additionalProperties": false,
+            "description": "",
+            "properties": {
+                "job": {
+                    "type": "string"
+                },
+                "note": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "reason": {
+                    "$ref": "#/$defs/UnassignedReason"
+                }
+            },
+            "required": [
+                "job",
+                "reason"
+            ],
+            "title": "Unassigned",
+            "type": "object"
+        },
+        "UnassignedReason": {
+            "description": "",
+            "enum": [
+                "no_time",
+                "no_slot",
+                "window",
+                "max_jobs",
+                "after",
+                "other"
+            ],
+            "title": "UnassignedReason",
+            "type": "string"
+        },
+        "WorkBasis": {
+            "description": "",
+            "enum": [
+                "issue",
+                "standard"
+            ],
+            "title": "WorkBasis",
+            "type": "string"
+        },
+        "Zone": {
+            "additionalProperties": false,
+            "description": "",
+            "properties": {
+                "access_factor": {
+                    "description": "What the planner set for the zone. For information: X-ray has already put it on the locations.",
+                    "minimum": 1,
+                    "type": [
+                        "number",
+                        "null"
+                    ]
+                },
+                "id": {
+                    "type": "string"
+                },
+                "label": {
+                    "type": "string"
+                },
+                "level": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "outline": {
+                    "description": "For drawing only. The zone of a job is already on the job.",
+                    "items": {
+                        "$ref": "#/$defs/Point2"
+                    },
+                    "type": [
+                        "array",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "id",
+                "label"
+            ],
+            "title": "Zone",
+            "type": "object"
+        }
+    },
+    "$id": "https://example.org/xray/dispatch/1",
+    "$schema": "https://json-schema.org/draft/2019-09/schema",
+    "additionalProperties": false,
+    "description": "What the solver found. X-ray checks every rule and works out every number again; it never trusts the values in this file.",
+    "metamodel_version": "1.12.0",
+    "properties": {
+        "format": {
+            "const": "xray-dispatch-solution/1",
+            "type": "string"
+        },
+        "made": {
+            "format": "date-time",
+            "type": "string"
+        },
+        "message": {
+            "description": "For a person, mainly when nothing was found.",
+            "type": [
+                "string",
+                "null"
+            ]
+        },
+        "outcome": {
+            "$ref": "#/$defs/Outcome"
+        },
+        "plans": {
+            "items": {
+                "$ref": "#/$defs/Plan"
+            },
+            "type": [
+                "array",
+                "null"
+            ]
+        },
+        "problem_id": {
+            "pattern": "^XDP-[0-9a-f]{16}$",
+            "type": "string"
+        },
+        "recommended": {
+            "type": [
+                "string",
+                "null"
+            ]
+        },
+        "search": {
+            "description": "How the search went, for an animation.",
+            "items": {
+                "$ref": "#/$defs/SearchFrame"
+            },
+            "type": [
+                "array",
+                "null"
+            ]
+        },
+        "solver": {
+            "$ref": "#/$defs/SolverInfo"
+        }
+    },
+    "required": [
+        "format",
+        "problem_id",
+        "outcome",
+        "made",
+        "solver"
+    ],
+    "title": "xray_dispatch",
+    "type": "object",
+    "version": "1.0.0-draft"
+}
+

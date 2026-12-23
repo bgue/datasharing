@@ -1,0 +1,306 @@
+id: https://example.org/xray/dispatch/1
+name: xray_dispatch
+title: X-ray dispatch planning, version 1
+description: >-
+  Two files. The PROBLEM (xray-dispatch-problem/1) says what has to be done, where, by which teams and what a good plan is. The SOLUTION
+  (xray-dispatch-solution/1) is one or more plans: who does which jobs in which order. X-ray writes the problem and reads the solution; the solver
+  and the animated visualizer are separate programs. The rules H1-H10 and the goals are defined exactly in dispatch-planner.md.
+  Times are minutes from horizon_start. Coordinates are metres in the IFC project frame, z up.
+version: 1.0.0-draft
+license: UNLICENSED
+prefixes:
+  linkml: https://w3id.org/linkml/
+  xd: https://example.org/xray/dispatch/1/
+default_prefix: xd
+default_range: string
+imports:
+  - linkml:types
+
+classes:
+  # ------------------------------------------------------------------ problem
+  Problem:
+    description: Everything a solver needs. It needs no other file and no network.
+    attributes:
+      format: { required: true, equals_string: xray-dispatch-problem/1 }
+      id: { required: true, pattern: "^XDP-[0-9a-f]{16}$", description: "Made from the content of the problem. The solution repeats it in problem_id." }
+      title: { }
+      made: { required: true, range: datetime }
+      horizon_start: { required: true, range: datetime, description: "Minute 0 of every time in both files." }
+      mode: { required: true, range: Mode, description: "How the slots were made. For information: a solver treats both the same." }
+      model: { required: true, range: ModelInfo, inlined: true }
+      levels: { required: true, multivalued: true, range: Level, inlined_as_list: true }
+      zones: { multivalued: true, range: Zone, inlined_as_list: true }
+      teams: { required: true, multivalued: true, range: Team, inlined_as_list: true }
+      locations: { required: true, multivalued: true, range: Location, inlined_as_list: true, description: "Every place a job is at or a slot starts or ends." }
+      jobs: { required: true, multivalued: true, range: Job, inlined_as_list: true }
+      slots: { required: true, multivalued: true, range: Slot, inlined_as_list: true }
+      travel: { required: true, range: Travel, inlined: true }
+      rules: { required: true, range: Rules, inlined: true }
+      goals: { required: true, range: Goals, inlined: true }
+      excluded: { multivalued: true, range: Excluded, inlined_as_list: true, description: "Issues that were selected but are not jobs, with the reason." }
+      backdrops: { multivalued: true, range: Backdrop, inlined_as_list: true, description: "Pictures for a visualizer. A solver ignores them." }
+
+  ModelInfo:
+    attributes:
+      name: { required: true }
+      sha256: { pattern: "^[0-9a-f]{64}$", description: "Of the IFC file. X-ray always writes it, so a plan can be traced to the model and its register entry." }
+
+  Level:
+    attributes:
+      id: { identifier: true }
+      label: { required: true }
+      index: { required: true, range: integer, minimum_value: 0, description: "0 is the lowest. Travel counts the difference of two indexes." }
+      elevation: { range: float, unit: { ucum_code: m } }
+
+  Zone:
+    attributes:
+      id: { identifier: true }
+      label: { required: true }
+      level: { range: Level }
+      outline: { multivalued: true, range: Point2, inlined_as_list: true, description: "For drawing only. The zone of a job is already on the job." }
+      access_factor: { range: float, minimum_value: 1, description: "What the planner set for the zone. For information: X-ray has already put it on the locations." }
+
+  Point2:
+    attributes:
+      x: { required: true, range: float }
+      y: { required: true, range: float }
+
+  Team:
+    description: A responsibility, such as QA Mechanical or Foreman Piping. Never the name of a person.
+    attributes:
+      id: { identifier: true }
+      label: { required: true }
+
+  Location:
+    attributes:
+      id: { identifier: true }
+      x: { required: true, range: float }
+      y: { required: true, range: float }
+      z: { required: true, range: float }
+      level: { required: true, range: Level }
+      access_factor: { range: float, minimum_value: 1, description: "Harder to get to than the rest of the site (ladder, scaffold, congested). Absent: 1." }
+
+  Job:
+    description: One issue, inspection or work order to do in one visit by one slot.
+    attributes:
+      id: { identifier: true, description: "The key of the issue; the import finds the issue by it." }
+      number: { range: integer, description: "The pin number people see." }
+      title: { }
+      kind: { required: true, description: "Inspection, Punch, Work order..." }
+      discipline: { }
+      team: { required: true, range: Team }
+      location: { required: true, range: Location }
+      zone: { range: Zone, description: "Absent: in no zone. Such a job does not fit a slot that lists zones." }
+      work_minutes: { required: true, range: float, minimum_value: 0, unit: { ucum_code: min } }
+      work_basis: { required: true, range: WorkBasis }
+      priority: { required: true, range: integer, minimum_value: 1, description: "1 is the most urgent." }
+      value: { required: true, range: float, minimum_value: 0, description: "What leaving the job out costs in unserved_value." }
+      mandatory: { range: boolean, ifabsent: "false" }
+      earliest: { range: float, unit: { ucum_code: min }, description: "Work may not start before." }
+      latest: { range: float, unit: { ucum_code: min }, description: "Work may not finish after." }
+      due: { range: float, unit: { ucum_code: min }, description: "Wanted by. May be negative (overdue). Only late_minutes uses it." }
+      skills: { multivalued: true, range: string, description: "The slot must have all of them." }
+      after: { multivalued: true, range: Job, description: "Jobs that must be finished before this one starts, by any slot." }
+      fixed_slot: { range: Slot, description: "Already decided: only this slot may do it." }
+
+  Slot:
+    description: One dispatch to fill - one walk by one person or crew in one period. A person with two shifts has two slots.
+    attributes:
+      id: { identifier: true }
+      label: { required: true, description: "A role such as 'QA Mechanical 2', not the name of a person." }
+      teams: { required: true, multivalued: true, range: Team }
+      skills: { multivalued: true, range: string }
+      zones: { multivalued: true, range: Zone, description: "Only these zones. Absent: any." }
+      start: { required: true, range: Location }
+      end: { range: Location, description: "Where the walk has to finish. Absent: at the last job." }
+      from_minute: { required: true, range: float, unit: { ucum_code: min } }
+      to_minute: { required: true, range: float, unit: { ucum_code: min } }
+      max_jobs: { range: integer, minimum_value: 1, description: "A hard limit, only when the planner asks for one. Absent: time is the limit." }
+      walk_speed: { range: float, minimum_value: 0.1, unit: { ucum_code: m/s }, description: "Instead of travel.walk_speed." }
+      balance_group: { description: "Slots with the same text should get a similar amount of work. Absent: not balanced." }
+
+  Travel:
+    description: Walking on site, along the two directions of the building grid (Manhattan). No roads and no aisles.
+    attributes:
+      method: { required: true, range: TravelMethod }
+      walk_speed: { required: true, range: float, minimum_value: 0.1, unit: { ucum_code: m/s } }
+      grid_angle: { range: float, minimum_value: -45, maximum_value: 45, unit: { ucum_code: deg }, description: "Formula: the walking directions, counter-clockwise from the x axis. The angle of the building grid." }
+      access_factor: { range: float, minimum_value: 1, description: "Formula: the Manhattan distance times this, for detours over the whole site. 1: none." }
+      level_change_metres: { range: float, minimum_value: 0, description: "Formula: metres added for each level up or down." }
+      matrix: { multivalued: true, range: TravelRow, inlined_as_list: true, description: "Matrix: measured walking metres, one row for each location." }
+    rules:
+      - preconditions: { slot_conditions: { method: { equals_string: formula } } }
+        postconditions: { slot_conditions: { grid_angle: { required: true }, access_factor: { required: true }, level_change_metres: { required: true } } }
+      - preconditions: { slot_conditions: { method: { equals_string: matrix } } }
+        postconditions: { slot_conditions: { matrix: { required: true } } }
+
+  TravelRow:
+    attributes:
+      from_location: { required: true, range: Location }
+      metres: { required: true, multivalued: true, range: float, description: "To each location, in the order of problem.locations. -1: cannot be reached." }
+
+  Rules:
+    attributes:
+      priority_order: { required: true, range: PriorityOrder }
+      one_zone_per_slot: { required: true, range: boolean }
+
+  Goals:
+    attributes:
+      approach: { required: true, range: Approach }
+      terms: { required: true, multivalued: true, range: GoalTerm, inlined_as_list: true }
+      max_plans: { range: integer, minimum_value: 1, maximum_value: 50, description: "Pareto: the most plans wanted." }
+      max_seconds: { range: float, minimum_value: 1 }
+      seed: { range: integer, description: "The same seed should give the same answer." }
+
+  GoalTerm:
+    attributes:
+      goal: { required: true, range: Goal }
+      tier: { range: integer, minimum_value: 1, description: "1 is settled first. Pareto: goals with a tier are settled as in tiers, and the plans trade only the goals without one." }
+      weight: { range: float, minimum_value: 0, description: "Tiers: weight among the goals of the same tier. Default 1." }
+      slack: { range: float, minimum_value: 0, description: "Tiers: how much worse, as a share, a later tier may make this goal. Of a value of 0, nothing. Default 0." }
+
+  Excluded:
+    attributes:
+      issue: { required: true }
+      number: { range: integer }
+      reason: { required: true, range: ExcludedReason }
+
+  Backdrop:
+    attributes:
+      level: { range: Level }
+      file: { required: true, pattern: "^[A-Za-z0-9._-]+$", description: "A file beside the problem: svg, png or glb." }
+      sha256: { pattern: "^[0-9a-f]{64}$" }
+      x0: { range: float }
+      y0: { range: float }
+      x1: { range: float }
+      y1: { range: float }
+
+  # ------------------------------------------------------------------ solution
+  Solution:
+    description: What the solver found. X-ray checks every rule and works out every number again; it never trusts the values in this file.
+    attributes:
+      format: { required: true, equals_string: xray-dispatch-solution/1 }
+      problem_id: { required: true, pattern: "^XDP-[0-9a-f]{16}$" }
+      outcome: { required: true, range: Outcome }
+      message: { description: "For a person, mainly when nothing was found." }
+      made: { required: true, range: datetime }
+      solver: { required: true, range: SolverInfo, inlined: true }
+      plans: { multivalued: true, range: Plan, inlined_as_list: true }
+      recommended: { range: Plan }
+      search: { multivalued: true, range: SearchFrame, inlined_as_list: true, description: "How the search went, for an animation." }
+
+  SolverInfo:
+    attributes:
+      name: { required: true }
+      version: { }
+      seed: { range: integer }
+      seconds: { range: float, minimum_value: 0 }
+
+  Plan:
+    attributes:
+      id: { identifier: true }
+      label: { description: "A few words on what this plan is best at." }
+      proven_optimal: { range: boolean, ifabsent: "false" }
+      goals: { required: true, multivalued: true, range: GoalValue, inlined_as_list: true }
+      routes: { required: true, multivalued: true, range: Route, inlined_as_list: true }
+      unassigned: { multivalued: true, range: Unassigned, inlined_as_list: true }
+
+  GoalValue:
+    attributes:
+      goal: { required: true, range: Goal }
+      value: { required: true, range: float }
+
+  Route:
+    description: The dispatch of one slot. A slot without a route stays free.
+    attributes:
+      slot: { required: true, range: Slot }
+      stops: { required: true, multivalued: true, range: Stop, inlined_as_list: true, minimum_cardinality: 1 }
+      finish: { required: true, range: float, unit: { ucum_code: min }, description: "After the last job and the walk to slot.end, if it has one." }
+
+  Stop:
+    attributes:
+      job: { required: true, range: Job }
+      arrive: { required: true, range: float, unit: { ucum_code: min } }
+      start: { required: true, range: float, unit: { ucum_code: min }, description: "Later than arrive when the person has to wait." }
+      finish: { required: true, range: float, unit: { ucum_code: min } }
+      path: { multivalued: true, range: Point3, inlined_as_list: true, description: "The walk to this stop, for drawing. Absent: a straight line." }
+
+  Point3:
+    attributes:
+      x: { required: true, range: float }
+      y: { required: true, range: float }
+      z: { required: true, range: float }
+
+  Unassigned:
+    attributes:
+      job: { required: true, range: Job }
+      reason: { required: true, range: UnassignedReason }
+      note: { }
+
+  SearchFrame:
+    attributes:
+      seconds: { required: true, range: float, minimum_value: 0 }
+      goals: { required: true, multivalued: true, range: GoalValue, inlined_as_list: true }
+      routes: { multivalued: true, range: FrameRoute, inlined_as_list: true }
+
+  FrameRoute:
+    attributes:
+      slot: { required: true, range: Slot }
+      jobs: { required: true, multivalued: true, range: Job }
+
+enums:
+  Mode:
+    permissible_values:
+      zones: { description: "One or more slots for each zone." }
+      assignees: { description: "A number of slots for each team, free to go anywhere." }
+  WorkBasis:
+    permissible_values:
+      issue: { description: "The issue has its own estimate." }
+      standard: { description: "The standard time of its kind." }
+  TravelMethod:
+    permissible_values:
+      formula: { }
+      matrix: { }
+  PriorityOrder:
+    permissible_values:
+      bands: { description: "In a slot, no job comes before one of a more urgent priority." }
+      first: { description: "In a slot, every priority 1 job comes before all others. The goals decide the rest." }
+      free: { description: "The goals decide the whole order." }
+  Approach:
+    permissible_values:
+      tiers: { description: "One plan: settle tier 1, then tier 2 without making tier 1 worse, and so on." }
+      pareto: { description: "The goals with a tier are settled first. Then several plans, none better than another in every other goal." }
+  Goal:
+    description: All are minimised.
+    permissible_values:
+      unserved_value: { description: "Value of the jobs nobody does." }
+      late_minutes: { description: "Minutes finished after due, over all jobs done." }
+      longest_minutes: { description: "The longest slot, from its from_minute to its finish." }
+      walk_minutes: { description: "All walking." }
+      imbalance_minutes: { description: "The largest difference in walking plus work inside a balance group." }
+      zone_changes: { description: "Times a slot goes from one zone to another." }
+      slots_used: { description: "Slots with at least one job." }
+      value_delay: { description: "Value times start time, so valuable jobs come early." }
+  ExcludedReason:
+    permissible_values:
+      no_position: { }
+      closed: { }
+      constrained: { description: "Reported constrained, and not cleared." }
+      reported_done: { description: "Reported done from site, not accepted yet." }
+      given_out: { description: "On a crew page that is still running." }
+      no_team: { }
+      no_zone: { description: "In no zone, while every slot of its team lists zones." }
+      other: { }
+  Outcome:
+    permissible_values:
+      solved: { }
+      infeasible: { description: "The mandatory jobs cannot all be done under the rules." }
+      failed: { description: "Also when the problem has a goal the solver does not know." }
+  UnassignedReason:
+    permissible_values:
+      no_time: { }
+      no_slot: { description: "No slot has the team, skills or zone." }
+      window: { }
+      max_jobs: { }
+      after: { description: "A job it waits for is not done." }
+      other: { }
