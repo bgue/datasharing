@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sonic Suite: Liner Notes</title>
+<link rel="stylesheet" href="vendor/fonts.css">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Inter', system-ui, sans-serif; color: #111; background: #e9e6df; }
+  .panel { max-width: 8.5in; margin: 24px auto 16px; padding: 18px 20px; background: #fff; border-radius: 14px; }
+  .panel h1 { margin: 0 0 4px; font-size: 22px; font-weight: 900; letter-spacing: -.02em; }
+  .panel p { margin: 6px 0 12px; font-size: 14px; line-height: 1.45; color: #444; }
+  .panel a { color: #111; }
+  .panel select, .panel button { padding: 9px 14px; border-radius: 999px; border: 1.5px solid #111; font: 700 14px 'Inter', sans-serif; background: #fff; color: #111; margin: 0 6px 6px 0; max-width: 100%; }
+  .panel button { background: #111; color: #fff; cursor: pointer; }
+  .pg { width: 8.5in; height: 11in; margin: 0 auto 24px; padding: .55in .65in .5in; background: #fff; display: flex; flex-direction: column; overflow: hidden; }
+  .top { display: flex; gap: .3in; align-items: flex-end; border-bottom: 2pt solid #111; padding-bottom: .16in; }
+  .top .t { flex: 1; min-width: 0; }
+  .num { font: 700 10pt 'JetBrains Mono', monospace; }
+  .top h2 { margin: .04in 0 .07in; font: 900 34pt/1 'Inter', sans-serif; letter-spacing: -.035em; }
+  .who { font: 500 11pt/1.35 'Inter', sans-serif; color: #333; }
+  .art { width: 1.62in; flex: none; border: 1.3pt solid #111; border-radius: .1in; overflow: hidden; }
+  .art svg { display: block; width: 100%; height: auto; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: .36in; margin-top: .2in; flex: 1; align-content: start; }
+  h3 { margin: 0 0 .06in; font: 900 13pt/1.2 'Inter', sans-serif; letter-spacing: -.01em; }
+  .cols p { margin: 0 0 .1in; font: 400 11.7pt/1.5 'Inter', sans-serif; text-wrap: pretty; }
+  .cols h3:not(:first-child) { margin-top: .17in; }
+  .fig { margin: 0 0 .15in; padding: .13in .14in .11in; border: 1.1pt solid #111; border-radius: .08in; }
+  .fig svg { display: block; width: 100%; height: auto; }
+  .fig figcaption { margin-top: .08in; font: 500 9.4pt/1.4 'Inter', sans-serif; color: #333; }
+  .foot { display: grid; grid-template-columns: 1fr 1fr; gap: .36in; border-top: 1.1pt solid #111; padding-top: .15in; }
+  .foot p { margin: 0; font: 500 11.4pt/1.45 'Inter', sans-serif; }
+  .foot ul { margin: 0; padding: 0; list-style: none; font: 400 10.4pt/1.5 'Inter', sans-serif; }
+  .foot li b { font-weight: 700; } .foot li span { color: #555; }
+  @media screen and (max-width: 860px) {
+    .pg { width: auto; height: auto; margin: 0 10px 16px; padding: 20px 18px; border-radius: 12px; }
+    .panel { margin: 10px 10px 16px; }
+    .cols, .foot { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+    .top { gap: 14px; } .top h2 { font-size: 30px; } .art { width: 104px; }
+    .cols p, .foot p { font-size: 16px; } .foot ul { font-size: 15px; } .fig figcaption { font-size: 13px; } .foot { margin-top: 18px; }
+  }
+  @page { size: letter; margin: 0; }
+  @media print { body { background: #fff; } .panel { display: none; } .pg { margin: 0; break-after: page; } .pg:last-child { break-after: auto; } .pg.off { display: none; } }
+</style>
+</head>
+<body>
+<div class="panel">
+  <h1>Liner notes</h1>
+  <p>One page for each instrument: where it came from, what it did to music, and the theory inside it. Prints in black and white on letter paper. <a href="index.html">Back to the instruments</a></p>
+  <select id="pick" aria-label="Go to a page"></select>
+  <button type="button" id="one">Print this page</button><button type="button" id="all">Print all 39</button>
+</div>
+<main id="pages"></main>
+<script src="liner-art.js"></script>
+<script src="liner-notes.js"></script>
+<script>
+'use strict';
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const T = (x, y, s, size, a, w) => `<text x="${x}" y="${y}" font-family="Inter, sans-serif" font-size="${size}" font-weight="${w || 600}" text-anchor="${a || 'middle'}">${esc(s)}</text>`;
+function grid(f) {
+  const n = Math.max(...f.rows.map((r) => r[1].length)), named = f.rows.some((r) => r[0]), x0 = named ? 52 : 0, W = n <= 5 ? 22 : (320 - x0) / n, H = f.text ? 22 : Math.min(22, Math.max(13, W)), gap = 4;
+  let s = '';
+  f.rows.forEach((r, j) => {
+    const y = j * (H + gap); if (r[0]) s += T(0, y + H / 2 + 4, r[0], 11, 'start');
+    if (f.text) {   // words that start at their own step
+      s += `<rect x="${x0}" y="${y}" width="${n * W}" height="${H}" fill="none" stroke="#111" stroke-width=".8"/>`;
+      const words = r[0] === 'Feels' ? [[0, 'home'], [4, 'open'], [8, 'tense'], [12, 'sad']] : [...r[1].matchAll(/[^.]+/g)].flatMap((m) => /^[A-Ziv]/.test(m[0]) && m[0].length > 1 ? [[m.index, m[0]]] : [...m[0]].map((c, i) => [m.index + i, c]));
+      words.forEach(([i, w]) => { s += T(x0 + i * W + (w.length > 1 ? 3 : W / 2), y + 15, w === '>' ? '→' : w === '<' ? '←' : w, 11, w.length > 1 ? 'start' : 'middle', 700); });
+      return;
+    }
+    for (let i = 0; i < r[1].length; i++) s += `<rect x="${(x0 + i * W + .6).toFixed(1)}" y="${y}" width="${(W - 1.2).toFixed(1)}" height="${H}" rx="${Math.min(2, W / 4)}" fill="${r[1][i] === 'x' ? '#111' : n > 12 && i % 8 < 4 ? '#ececec' : '#fff'}" stroke="#111" stroke-width=".7"/>`;
+  });
+  const w = n <= 5 ? x0 + n * W : 320, pad = (320 - w) / 2;
+  return `<svg viewBox="${-pad - 1} -1 322 ${f.rows.length * (H + gap) - gap + 2}">${s}</svg>`;
+}
+function keys(f) {
+  const W = 320 / 7, wh = [0, 2, 4, 5, 7, 9, 11]; let s = '';
+  wh.forEach((k, i) => { const l = f.on[k]; s += `<rect x="${i * W}" y="0" width="${W}" height="92" fill="${l ? '#d2d2d2' : '#fff'}" stroke="#111"/>` + (l ? T((i + .5) * W, 84, l, 12, 'middle', 800) : ''); });
+  [[1, 1], [3, 2], [6, 4], [8, 5], [10, 6]].forEach(([k, i]) => { const l = f.on[k]; s += `<rect x="${i * W - 14}" y="0" width="28" height="56" fill="${l ? '#fff' : '#111'}" stroke="#111" stroke-width="${l ? 2.4 : 1}"/>` + (l ? T(i * W, 48, l, 12, 'middle', 800) : ''); });
+  return `<svg viewBox="-1.5 -1.5 323 95">${s}</svg>`;
+}
+function bars(f) {
+  const n = f.v.length, W = 320 / n, w = Math.min(34, W * .62);
+  return `<svg viewBox="0 0 320 100"><path d="M0 80.5H320" stroke="#111"/>${f.v.map((v, i) => `<rect x="${(i + .5) * W - w / 2}" y="${80 - v * 76}" width="${w}" height="${v * 76}" fill="#111"/>` + T((i + .5) * W, 95, f.lab[i], 11)).join('')}</svg>`;
+}
+const FIG = { grid, keys, bars }, P = (a) => a.map((x) => `<p>${esc(x)}</p>`).join('');
+document.getElementById('pages').innerHTML = LINER.map((d) => `<article class="pg" id="n${d.n}">
+  <header class="top"><div class="t"><div class="num">No. ${d.n}</div><h2>${esc(d.name)}</h2><div class="who">${esc(d.who)}</div></div><div class="art">${LINER_ART[d.name] || ''}</div></header>
+  <div class="cols"><section><h3>Where it came from</h3>${P(d.from)}<h3>What it did</h3>${P(d.did)}</section>
+  <section><h3>The music theory</h3><figure class="fig">${FIG[d.fig.t](d.fig)}<figcaption>${esc(d.fig.cap)}</figcaption></figure>${P(d.theory)}</section></div>
+  <footer class="foot"><section><h3>Try this</h3><p>${esc(d.tryit)}</p></section><section><h3>Listen to</h3><ul>${d.listen.map((l) => `<li><b>${esc(l[0])}</b>, ${esc(l[1])} <span>(${esc(l[2])})</span></li>`).join('')}</ul></section></footer>
+</article>`).join('');
+const pick = document.getElementById('pick'), pages = [...document.querySelectorAll('.pg')];
+pick.innerHTML = LINER.map((d) => `<option value="${d.n}">${d.n}. ${esc(d.name)}</option>`).join('');
+const go = () => document.getElementById('n' + pick.value).scrollIntoView();
+pick.addEventListener('change', go);
+document.getElementById('all').onclick = () => { pages.forEach((p) => p.classList.remove('off')); window.print(); };
+document.getElementById('one').onclick = () => { pages.forEach((p) => p.classList.toggle('off', p.id !== 'n' + pick.value)); window.print(); };
+window.addEventListener('afterprint', () => pages.forEach((p) => p.classList.remove('off')));
+if (/^#n\d+$/.test(location.hash) && document.querySelector(location.hash)) { pick.value = location.hash.slice(2); go(); }
+</script>
+</body>
+</html>
