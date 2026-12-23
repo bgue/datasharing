@@ -11,8 +11,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grote
 .band{padding:clamp(28px,4vw,56px) max(5vw,16px)}.band>*{max-width:1160px;margin-inline:auto}.slab{background:var(--slab)}
 h1{font-size:clamp(32px,4.6vw,50px);line-height:1.05;font-weight:500;margin-block:0 16px;letter-spacing:-.02em;text-wrap:balance}
 h2{font-size:clamp(23px,2.6vw,30px);line-height:1.15;font-weight:500;margin-block:0 12px;letter-spacing:-.01em;text-wrap:balance}h3{font-size:17px;margin:24px 0 6px}
-p,li{max-width:68ch}.band>p,.band>ul{margin-inline:auto}.band>p::after{content:""}
-.wide{width:100%}.txt{max-width:68ch;margin-inline:0}
+p,li{max-width:68ch}
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:14.5px}th{text-align:start;font-weight:500;color:var(--soft);vertical-align:bottom}td,th{padding:8px 14px 8px 0;border-bottom:1px solid var(--line)}td.n,th.n{text-align:end}
 .two{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:clamp(20px,3vw,44px);align-items:start}
 nav{display:flex;gap:20px;white-space:nowrap;padding:12px max(5vw,16px);font-size:14px}nav a{color:var(--ink)}
@@ -53,6 +52,6 @@ const drawTrials=()=>{const s=$('trials'),W=s.clientWidth,H=Math.min(400,Math.ma
  const F=T.filter(t=>t[2]).sort((p,q)=>p[0]-q[0]);o+=`<path d="${F.map((p,i)=>i?`H${x(p[0])}V${y(p[1])}`:`M${x(p[0])} ${y(p[1])}`).join('')}" fill="none" stroke="var(--a)" stroke-width="2"/>`+F.map(t=>`<circle cx="${x(t[0])}" cy="${y(t[1])}" r="5" fill="var(--a)" stroke="var(--bg)" stroke-width="2"/>`).join('');
  o+=D.before.map(t=>`<rect x="${x(t[0])-6}" y="${y(t[1])-6}" width="12" height="12" fill="var(--b)" stroke="var(--bg)" stroke-width="2"/>`).join('');s.innerHTML=o};
 const bars=(id,rows,d=1,unit='%')=>{const m=Math.max(...rows.map(r=>r[1]));$(id).innerHTML=rows.map(r=>`<div class="bar"><div>${r[0]}</div><span style="width:${Math.max(0,r[1])/m*100}%"></span><b>${fmt(r[1],d)}${unit}</b></div>`).join('')};
-bars('importance',D.importance,0);bars('ablation',D.ablation);
+bars('ablation',D.ablation);
 const ro=new ResizeObserver(()=>{drawFront();drawTrials()});ro.observe($('front'));ro.observe($('trials'));show('plant');
 }</script></body></html>
