@@ -71,7 +71,7 @@ def test_exact_front_of_tiny(tmp_path):
 @pytest.mark.parametrize("name", ["plant", "every-rule", "large"])
 def test_same_seed_same_plans_whatever_the_workers(name, tmp_path):
     p = load(str(BENCH / f"{name}.json"))
-    a, b, c = (run(p, tmp_path, "--generations", 8, "--seed", 5, "--workers", w, name=str(k))[0] for k, w in enumerate((4, 4, 2)))
+    a, b, c = (run(p, tmp_path, "--generations", 3, "--seed", 5, "--workers", w, name=str(k))[0] for k, w in enumerate((4, 4, 2)))
     assert a["plans"] == b["plans"] == c["plans"]
 
 

@@ -18,48 +18,48 @@ macro_rules! config {
 
 config! {
     /// plans in the population of each part
-    pop = 24.0;
+    pop = 29.0;
     /// children made per part and generation
     kids = 12.0;
     /// ruin-and-recreate steps each child gets; 1 switches local search off
-    ls_iters = 1000.0;
+    ls_iters = 2875.0;
     /// jobs taken out in one step, on average
-    ruin = 8.0;
+    ruin = 5.9;
     /// longest piece taken from one route
-    piece = 10.0;
+    piece = 4.0;
     /// share of steps that take out random jobs instead of neighbours
-    p_random = 0.1;
+    p_random = 0.071;
     /// share of steps that empty a whole route
-    p_route = 0.03;
+    p_route = 0.029;
     /// chance to skip a position when putting a job back
-    blink = 0.01;
+    blink = 0.0076;
     /// chance to leave a job out for now although it fits
     skip = 0.005;
     /// temperature at the start and the end, as a share of the average cost of a job
-    t0 = 0.5;
-    t1 = 0.01;
+    t0 = 3.7;
+    t1 = 0.0017;
     /// what one unit of a settled goal is worth in units of the next, at the start and at the end
-    lam0 = 10.0;
-    lam1 = 100.0;
+    lam0 = 2.2;
+    lam1 = 30.0;
     /// share of children with two parents
-    crossover = 0.3;
+    crossover = 0.068;
     /// how much of the second parent goes over, at most
-    cross_share = 0.5;
+    cross_share = 0.56;
     /// parents compared in a tournament
-    tournament = 3.0;
+    tournament = 7.0;
     /// share of children that start from the archive instead of the population
-    p_archive = 0.3;
+    p_archive = 0.8;
     /// share of children judged by the worst goal (Chebyshev) instead of the weighted sum: reaches hollows in the front
-    chebyshev = 0.3;
+    chebyshev = 0.14;
     /// how much worse the settled goals may be and still count as equal in selection, at the start (share); falls to 0
-    relax = 0.0;
+    relax = 0.28;
     /// weights of the orders in which jobs are put back
-    by_random = 4.0;
-    by_value = 4.0;
-    by_ratio = 2.0;
-    by_work = 2.0;
-    by_far = 1.0;
-    by_near = 1.0;
+    by_random = 3.4;
+    by_value = 4.7;
+    by_ratio = 1.5;
+    by_work = 3.4;
+    by_far = 3.7;
+    by_near = 0.58;
     /// a job looks only at slots with one of this many neighbours (when it has more than 24 slots)
     neighbours = 25.0;
     /// 1: split the problem into independent parts
