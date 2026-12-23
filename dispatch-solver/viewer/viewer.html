@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dispatch plan player</title>
+<meta name="claude:search" content="Animated player for a dispatch plan on a building site. People walk between jobs on stacked floors while a clock runs; below, one bar per person shows walking, working and waiting. Switch between plans, pick one person, or replay how the search found the plan. Opens other problem and solution files. Also: route animation, schedule or Gantt viewer.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1a19);--ink:light-dark(#191919,#efefef);--soft:light-dark(#5c5c58,#a8a8a2);--slab:light-dark(#e9e9e5,#2b2b29);--line:light-dark(#c4c4be,#4a4a46);--a:light-dark(#257de0,#338ced);--y:#ffe600}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:auto;padding:18px max(3vw,16px) 32px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 20px}h1{font-size:24px;font-weight:500;margin:0}#clock{font-size:clamp(32px,5vw,46px);line-height:1;font-weight:500;font-variant-numeric:tabular-nums;margin-inline-start:auto}
+#say{margin:4px 0 10px;color:var(--soft);min-height:1.45em}canvas{display:block;width:100%;touch-action:pan-y}canvas[hidden]{display:none}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}button,select,.file{font:inherit;min-height:44px;padding:6px 14px;border:1px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer;border-radius:0;max-width:100%}#play{background:var(--y);color:#191919;min-width:88px;font-weight:700}
+.file{display:inline-flex;align-items:center}.file input{position:absolute;opacity:0;width:1px}.file:focus-within,button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--a);outline-offset:2px}
+input[type=range]{flex:1 1 180px;height:44px;accent-color:var(--a)}.key{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;color:var(--soft)}.key i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-inline-end:6px;vertical-align:-1px;border:2px solid var(--ink)}
+</style></head><body><main>
+<header><h1 id="title"></h1><div id="clock"></div></header><p id="say"></p>
+<canvas id="site" role="img" aria-label="The site: floors, jobs, and people walking between them"></canvas>
+<div class="row"><button id="play">Pause</button><input id="time" type="range" min="0" max="1000" value="0" aria-label="Time"><select id="speed" aria-label="Speed"><option value=".5">Slow</option><option value="1" selected>Normal</option><option value="3">Fast</option></select></div>
+<canvas id="gantt" role="img" aria-label="One bar for each person: walking, working and waiting"></canvas>
+<div class="key"><span><i style="background:var(--bg)"></i>Still to do</span><span><i style="background:var(--y)"></i>In work</span><span><i style="background:var(--a);border-color:var(--a)"></i>Done</span><span>× Left out</span></div>
+<div class="row"><select id="mode" aria-label="What to play"><option value="day">The working day</option><option value="search">How the search got there</option></select><select id="plan" aria-label="Plan"></select><select id="team" aria-label="Team"></select><select id="who" aria-label="Person"></select><label class="file">Open problem and solution<input id="files" type="file" accept=".json" multiple></label></div>
+</main><script>{
+const DATA=__DATA__;
+const $=i=>document.getElementById(i),css=v=>{const e=document.createElement('i');e.style.color=`var(--${v})`;document.body.append(e);const c=getComputedStyle(e).color;e.remove();return c};
+let P,S,t=0,span=1,playing=!matchMedia('(prefers-reduced-motion:reduce)').matches,last=0,C={},loc,job,lev,slots,W,plan,walks,box;
+const WORDS={unserved_value:'value left undone',walk_minutes:'min walking',imbalance_minutes:'min uneven',late_minutes:'min late',longest_minutes:'min longest walk',zone_changes:'zone changes',slots_used:'people used',value_delay:'value × delay'};
+const num=v=>v.toLocaleString('en',{maximumFractionDigits:1}),goals=g=>g.map(x=>`${num(x.value)} ${WORDS[x.goal]||x.goal}`).join(', ');
+const option=(e,l)=>{e.replaceChildren(...l.map(([v,x])=>new Option(x,v)))};
+const load=(p,s)=>{P=p;S=s;loc=new Map(p.locations.map(l=>[l.id,l]));job=new Map(p.jobs.map(j=>[j.id,j]));lev=new Map(p.levels.map(l=>[l.id,l.index]));
+ $('title').textContent=p.title||p.id;const plans=s.plans||[];option($('plan'),plans.map(q=>[q.id,(q.label||q.id)+(q.id==s.recommended&&!/recommended/.test(q.label||'')?' (recommended)':'')]));if(s.recommended)$('plan').value=s.recommended;
+ const teams=p.teams.filter(q=>p.slots.some(z=>z.teams.includes(q.id)));option($('team'),[['','All teams'],...teams.map(q=>[q.id,q.label])]);if(p.slots.length>24&&teams.length>1)$('team').value=teams[0].id;
+ $('mode').querySelector('[value=search]').disabled=!(s.search||[]).length;$('mode').value='day';people();t=0;setup();t=span*.3};
+const people=()=>{const m=$('team').value;slots=P.slots.filter(z=>!m||z.teams.includes(m));option($('who'),[['','Everyone'],...slots.map((z,i)=>[z.id,`${i+1}: ${z.label}`])])};
+// a floor is a slanted plate; higher floors are drawn higher
+const flat=(x,y,l)=>[x+.42*y,-.42*y-l*box.up],at=id=>{const l=loc.get(id);return[l.x,l.y,lev.get(l.level)]};
+const along=(a,b,f)=>{ // people walk along the two directions of the grid
+ const r=(P.travel.grid_angle||0)*Math.PI/180,c=Math.cos(r),s=Math.sin(r),dx=b[0]-a[0],dy=b[1]-a[1],u=dx*c+dy*s,v=-dx*s+dy*c,q=f*(Math.abs(u)+Math.abs(v)),m=Math.min(q,Math.abs(u))*Math.sign(u),n=Math.max(0,q-Math.abs(u))*Math.sign(v);return[a[0]+m*c-n*s,a[1]+m*s+n*c,a[2]+(b[2]-a[2])*f]};
+const corner=(a,b)=>{const r=(P.travel.grid_angle||0)*Math.PI/180,c=Math.cos(r),s=Math.sin(r),dx=b[0]-a[0],dy=b[1]-a[1],u=Math.abs(dx*c+dy*s),v=Math.abs(-dx*s+dy*c);return u+v?u/(u+v):1};
+const setup=()=>{const xs=P.locations.map(l=>l.x),ys=P.locations.map(l=>l.y),n=P.levels.length;box={x0:Math.min(...xs),x1:Math.max(...xs),y0:Math.min(...ys),y1:Math.max(...ys)};box.up=(box.y1-box.y0)*.42*(n>4?.75:1)+(box.x1-box.x0)*.05;
+ const day=$('mode').value=='day';$('gantt').hidden=!day;$('plan').disabled=!day;plan=(S.plans||[]).find(q=>q.id==$('plan').value);const mine=new Map((plan?.routes||[]).map(r=>[r.slot,r]));
+ walks=slots.map(z=>{const r=mine.get(z.id);if(!r)return{z,legs:[],end:z.from_minute,stops:[]};let a=at(z.start),w=z.from_minute;const legs=[];for(const q of r.stops){const b=at(job.get(q.job).location);legs.push({a,b,from:w,arrive:q.arrive,start:q.start,finish:q.finish,job:q.job});a=b;w=q.finish}if(z.end)legs.push({a,b:at(z.end),from:w,arrive:r.finish,start:r.finish,finish:r.finish});return{z,legs,end:r.finish,stops:r.stops}});
+ span=day?Math.max(1,...walks.map(w=>w.end)):S.search.length-1||1;t=Math.min(t,span);draw()};
+const fit=(c,h)=>{const w=c.clientWidth,d=devicePixelRatio||1;if(c.width!=Math.round(w*d)||c.height!=Math.round(h*d)){c.width=Math.round(w*d);c.height=Math.round(h*d);c.style.height=h+'px'}const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);g.font='500 13px "Hanken Grotesk",system-ui,sans-serif';return[g,w,h]};
+const draw=()=>{if(!P||!$('site').clientWidth)return;const day=$('mode').value=='day',who=$('who').value,frame=day?null:S.search[Math.round(t)],n=P.levels.length;
+ const w0=box.x1-box.x0+.42*(box.y1-box.y0),h0=.42*(box.y1-box.y0)+(n-1)*box.up,wide=$('site').clientWidth,room=wide>600?110:4,k0=(wide-room-16)/w0,H=Math.max(200,Math.min(innerHeight*.58,h0*k0+50)),[g,W]=fit($('site'),H),k=Math.min(k0,(H-50)/h0),ox=room+(W-room-16-w0*k)/2-(box.x0+.42*box.y0)*k,oy=H-25+.42*box.y0*k;
+ const px=q=>{const[a,b]=flat(...q);return[ox+a*k,oy+b*k]},line=(ps,c,w)=>{g.strokeStyle=c;g.lineWidth=w;g.beginPath();ps.forEach((p,i)=>i?g.lineTo(...px(p)):g.moveTo(...px(p)));g.stroke()};
+ for(const l of [...P.levels].sort((a,b)=>a.index-b.index)){const m=(box.x1-box.x0)*.03,c=[[box.x0-m,box.y0-m],[box.x1+m,box.y0-m],[box.x1+m,box.y1+m],[box.x0-m,box.y1+m]].map(([x,y])=>px([x,y,l.index]));g.fillStyle=C.slab;g.strokeStyle=C.line;g.lineWidth=1;g.beginPath();c.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.closePath();g.globalAlpha=.82;g.fill();g.globalAlpha=1;g.stroke();g.fillStyle=C.soft;if(room>50){g.textAlign='right';g.fillText(l.label,c[0][0]-6,c[0][1])}else{g.textAlign='left';g.fillText(l.label,c[0][0]+14,c[0][1]-5)}}
+ const bend=(a,b,to=1)=>[0,Math.min(to,corner(a,b)),to].map(f=>along(a,b,f)),r=Math.max(3,Math.min(6,W/160)),state=new Map();
+ if(day)for(const w of walks){const on=who==w.z.id;for(const q of w.legs){if(!who||on){const f=q.arrive>q.from?Math.max(0,Math.min(1,(t-q.from)/(q.arrive-q.from))):t>=q.arrive?1:0;if(on)line(bend(q.a,q.b),C.line,2);if(f>0)line(bend(q.a,q.b,f),on?C.a:C.soft,on?3:1)}if(q.job)state.set(q.job,t>=q.finish?2:t>=q.start?1:0)}}
+ else for(const q of frame.routes||[]){const z=slots.find(z=>z.id==q.slot);if(!z||(who&&who!=z.id))continue;let a=at(z.start);for(const j of q.jobs){const b=at(job.get(j).location);line(bend(a,b),C.a,who?3:1.3);a=b;state.set(j,2)}if(z.end)line(bend(a,at(z.end)),C.a,who?3:1.3)}
+ const teams=new Set(slots.flatMap(z=>z.teams));let done=0,all=0,out=0;
+ for(const j of P.jobs){if(!teams.has(j.team))continue;all++;const[x,y]=px(at(j.location)),s=state.get(j.id);if(s===undefined){out++;g.strokeStyle=C.soft;g.lineWidth=1.5;g.beginPath();g.moveTo(x-r*.7,y-r*.7);g.lineTo(x+r*.7,y+r*.7);g.moveTo(x+r*.7,y-r*.7);g.lineTo(x-r*.7,y+r*.7);g.stroke();continue}if(s==2)done++;g.beginPath();g.arc(x,y,s==1?r*1.5:r,0,7);g.fillStyle=s==2?C.a:s==1?C.y:C.bg;g.fill();g.strokeStyle=s==2?C.bg:C.ink;g.lineWidth=1.5;g.stroke()}
+ if(day)walks.forEach((w,i)=>{if(!w.legs.length||(who&&who!=w.z.id))return;let p=w.legs[0].a;for(const q of w.legs){if(t<q.from)break;p=along(q.a,q.b,q.arrive>q.from?Math.min(1,(t-q.from)/(q.arrive-q.from)):1)}const[x,y]=px(p);g.fillStyle=C.y;g.strokeStyle='#191919';g.lineWidth=1.5;g.beginPath();g.roundRect(x-10,y-26,20,18,3);g.fill();g.stroke();g.beginPath();g.moveTo(x,y-8);g.lineTo(x,y);g.strokeStyle=C.ink;g.stroke();g.fillStyle='#191919';g.textAlign='center';g.fillText(i+1,x,y-12.5)});
+ if(day){const d=new Date(Date.parse(P.horizon_start.slice(0,16)+'Z')+t*6e4);$('clock').textContent=d.toISOString().slice(11,16);$('say').textContent=plan?`${done} of ${all} jobs done${out?`, ${out} left out`:''}. Whole plan: ${goals(plan.goals)}.`:S.message||S.outcome;gantt(who)}
+ else{$('clock').textContent=num(frame.seconds)+' s';$('say').textContent=`${goals(frame.goals)}.`}
+ $('time').value=t/span*1000};
+const gantt=who=>{const n=walks.length,h=n>14?9:n>8?14:20,[g,W]=fit($('gantt'),n*h+22),L=30,x=m=>L+m/span*(W-L-4);walks.forEach((w,i)=>{const y=i*h,b=h-3;g.globalAlpha=who&&who!=w.z.id?.25:1;if(h>10||i%5==4||!i){g.fillStyle=C.soft;g.textAlign='right';g.fillText(i+1,L-8,y+b-(h>14?3:0))}for(const q of w.legs){g.fillStyle=C.soft;g.fillRect(x(q.from),y+b/2-1,x(q.arrive)-x(q.from),2);if(q.job){g.fillStyle=t>=q.finish?C.a:t>=q.start?C.y:C.line;g.fillRect(x(q.start)+.5,y,Math.max(1,x(q.finish)-x(q.start)-1),b)}}g.globalAlpha=1});g.fillStyle=C.ink;g.fillRect(x(t)-1,0,2,n*h);g.fillStyle=C.soft;for(let m=0;m<=span;m+=60){g.textAlign=m?'center':'left';g.fillText(`${m/60} h`,x(m),n*h+16)}};
+const colours=()=>{for(const v of['bg','ink','soft','slab','line','a','y'])C[v]=css(v);draw()};
+const button=()=>$('play').textContent=playing?'Pause':'Play';
+const tick=now=>{if(playing&&P){t+=(now-last)/1000*span/($('mode').value=='day'?40:12)*$('speed').value;if(t>=span){t=span;playing=false;button()}draw()}last=now;requestAnimationFrame(tick)};
+$('play').onclick=()=>{playing=!playing;if(playing&&t>=span)t=0;button()};$('time').oninput=e=>{t=e.target.value/1000*span;playing=false;button();draw()};
+$('plan').onchange=setup;$('team').onchange=()=>{people();setup()};$('who').onchange=draw;$('mode').onchange=()=>{t=0;setup();playing=true;button()};
+$('files').onchange=async e=>{try{const f=await Promise.all([...e.target.files].map(async x=>JSON.parse(await x.text()))),clean=v=>Array.isArray(v)?v.map(clean):v&&typeof v=='object'?Object.fromEntries(Object.entries(v).filter(x=>x[1]!==null).map(([k,x])=>[k,clean(x)])):v,p=clean(f.find(x=>x.format=='xray-dispatch-problem/1')),s=clean(f.find(x=>x.format=='xray-dispatch-solution/1'));if(!p||!s)throw Error('Choose two files together: one problem and one solution.');if(s.problem_id!=p.id)throw Error('That solution belongs to another problem.');load(p,s)}catch(x){playing=false;button();$('say').textContent=x.message}e.target.value=''};
+const ro=new ResizeObserver(draw);ro.observe($('site'));matchMedia('(prefers-color-scheme:dark)').addEventListener('change',colours);const mo=new MutationObserver(colours);mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+load(DATA.problem,DATA.solution);button();colours();document.fonts?.ready.then(draw);requestAnimationFrame(tick);
+}</script></body></html>
