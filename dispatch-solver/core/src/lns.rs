@@ -546,15 +546,15 @@ pub fn improve(w: &World, st: &mut State, aim: &Aim, cfg: &Config, rng: &mut Rng
         let g = st.goals(w);
         let u = st.undone(w);
         let c = aim.cost(&g, u, &known.settle);
+        // every plan seen may belong to the front, also one this child's direction turns down
+        if n % look == 0 || c < best.0 {
+            offer(w, st, &g, u, known, found, x);
+        }
         if c >= cost - aim.hot * rng.f().max(1e-300).ln() {
             st.undo(w);
             continue;
         }
-        let same = g == goals;
         (goals, undone, cost) = (g, u, c);
-        if !same && (n % look == 0 || cost < best.0) {
-            offer(w, st, &goals, undone, known, found, x);
-        }
         if cost < best.0 - 1e-9 {
             best.0 = cost;
             best.1 = goals;
