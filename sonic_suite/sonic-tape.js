@@ -219,8 +219,9 @@
   function live(ev, ago) {
     if (!rec) { hush(false); return null; }
     if (spec.noHits) return null;
-    var ms = tapeMs(ctx.currentTime - lag() - ago, true); if (ms < 0 || ms >= rec.ms - 12 || rec.hits.length >= MAX_EVENTS) return null;
+    var ms = tapeMs(ctx.currentTime - (ago < 0 ? 0 : lag()) - ago, true); if (ms < 0 || ms >= rec.ms - 12 || rec.hits.length >= MAX_EVENTS) return null;
     var abs = core.nowAbs(), b = ev.b == null ? 24 : ev.b, h = { a: ev.a, twin: null }, hit = { ms: ms, voice: core.voice, h: h, abs: abs == null ? undefined : Math.round(abs), done: false };
+    if (ago < 0 && abs != null) hit.abs = Math.round(abs - ago / core.stepDur());   // scheduled ahead: the step it sounds on
     Object.defineProperty(h, 'b', { get: function () { return b; }, set: function (v) { b = v; hit.done = true; if (h.twin) h.twin.b = v & 255; } });
     rec.hits.push(hit); return h;
   }
@@ -258,7 +259,7 @@
   ['input', 'change'].forEach(function (type) {
     document.addEventListener(type, function (e) { if (rec && rec.v && e.target && e.target.id && controls().indexOf(e.target) >= 0) rec.moved[e.target.id] = read(e.target); }, true);
   });
-  function press(on) { var r = spec.run; if (on ? r.start : r.stop) (on ? r.start : r.stop)(); else $(r.btn).click(); }
+  function press(on, at) { var r = spec.run; if (on ? r.start : r.stop) (on ? r.start : r.stop)(at); else $(r.btn).click(); }
   function running() { return !!(spec.run && spec.run.on()); }
 
   function record() {
@@ -280,7 +281,7 @@
       if (go) {   // machines start themselves on the first beat
         if (running()) press();
         var lead = spec.run.lead ? spec.run.lead() : 0;
-        rec.timers.push(setTimeout(function () { if (spec.run.reset) spec.run.reset(); if (!running()) press(true); if (spec.run.reset) spec.run.reset(); }, (t0 - lead - ctx.currentTime) * 1000));
+        rec.timers.push(setTimeout(function () { if (spec.run.reset) spec.run.reset(); if (!running()) press(true, t0); if (spec.run.reset) spec.run.reset(); }, (t0 - lead - ctx.currentTime) * 1000));
       }
       if (layers.length) run(t0);
       rec.tick = setInterval(function () {

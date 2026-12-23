@@ -12,8 +12,8 @@
      vendor/fonts.css      Inter + JetBrains Mono (latin), and their .woff2 files
      vendor/qrcode.js      qrcode-generator 1.4.4
      vendor/three.min.js   three.js r128
-   Built at deploy time only (41 MB, see .gitignore and the Dockerfile):
-     vendor/mediapipe/hands, vendor/mediapipe/face_mesh
+   Built at deploy time only (60 MB, see .gitignore and the Dockerfile):
+     vendor/mediapipe/hands, vendor/mediapipe/face_mesh, vendor/mediapipe/pose (its smallest model only)
 
    Run it again after changing Tailwind classes in a page (or pass --css-only). */
 const fs = require('fs');
@@ -54,12 +54,12 @@ fs.writeFileSync(path.join(OUT, 'fonts.css'), '/* Inter and JetBrains Mono (SIL 
 copy(path.join(NM, 'qrcode-generator', 'qrcode.js'), path.join(OUT, 'qrcode.js'));
 copy(path.join(NM, 'three', 'build', 'three.min.js'), path.join(OUT, 'three.min.js'));
 
-// 4. MediaPipe (hand and face tracking): the script plus the wasm and model files it fetches.
+// 4. MediaPipe (hand, face and body tracking): the script plus the wasm and model files it fetches.
 if (!noMediapipe) {
-  for (const pkg of ['hands', 'face_mesh']) {
+  for (const pkg of ['hands', 'face_mesh', 'pose']) {
     const from = path.join(NM, '@mediapipe', pkg);
     for (const f of fs.readdirSync(from)) {
-      if (/\.(js|wasm|data|binarypb|tflite)$/.test(f)) copy(path.join(from, f), path.join(OUT, 'mediapipe', pkg, f));
+      if (/\.(js|wasm|data|binarypb|tflite)$/.test(f) && !/^pose_landmark_(full|heavy)/.test(f)) copy(path.join(from, f), path.join(OUT, 'mediapipe', pkg, f));
     }
     copy(path.join(from, 'package.json'), path.join(OUT, 'mediapipe', pkg, 'package.json'));
   }

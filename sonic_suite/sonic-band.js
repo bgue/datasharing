@@ -5,6 +5,10 @@
 
    const band = SonicBand.create({ core, mount: el, style: 'pop4', onChord(chord, i) {}, onChange() {} });
      core only has to offer ctx(), out(), noise() and stepDur().
+     silent: true = keep the chords but play nothing; the page plays the parts itself, using:
+   band.pattern(abs)      { k, s, h, b, c } one character each: what the style's kick, snare, hat, bass and chords do now
+   band.bass(ch, abs)     midi of a bass character
+   band.gap(what, abs)    steps until that part's next note
    band.step(abs, t)      call for every 16th note (SonicCore's onStep). Sets the chord, plays the band.
    band.swing(step)       seconds to push a note back so it swings with the band
    band.chord()           { root, type, roman, name, tones } now (root = midi, octave 3)
@@ -86,7 +90,7 @@
     '.sb-about{font:12px/1.45 system-ui,sans-serif;color:#94a3b8;margin:8px 0 0}';
 
   function create(o) {
-    var core = o.core, st, key = 0, prog = [], at = 0, playing = true, fuzz = null, B = {};
+    var core = o.core, st, key = 0, prog = [], at = 0, playing = !o.silent, fuzz = null, B = {};
     function find(id) { for (var i = 0; i < STYLES.length; i++) if (STYLES[i].id === id) return STYLES[i]; return null; }
     function setStyle(id, k) { st = find(id) || STYLES[0]; key = k == null ? st.key : k; prog = build(st, key); at = 0; render(); }
     B.style = function () { return st; };
@@ -103,6 +107,10 @@
     B.scaleNote = function (i) { var s = MODES[st.mode].s, n = s.length; return 60 + (key > 6 ? key - 12 : key) + 12 * Math.floor(i / n) + s[((i % n) + n) % n]; };
     B.scaleLen = function () { return MODES[st.mode].s.length; };
     B.isSafe = function (m) { var c = B.chord(); return c.tones.some(function (t) { return (c.pc + t - m) % 12 === 0; }); };
+    var PLAIN = { k: 'X.......X.......', s: '....X.......X...', h: 'x.x.x.x.x.x.x.x.', b: 'r.....r.5.....r.', c: 'x.......x.......' };   // for styles without a band
+    B.pattern = function (abs) { var s = ((abs % 16) + 16) % 16, p = st.off ? PLAIN : st; return { k: p.k[s], s: p.s[s], h: p.h[s], b: p.b[s], c: p.c[s], ride: !!st.ride }; };
+    B.bass = function (ch, abs) { return bassNote(ch, B.chordAt(abs), B.chordAt(abs + 16)); };
+    B.gap = function (what, abs) { return gap((st.off ? PLAIN : st)[what], abs % 16); };
     B.keyName = function () { return keyName(st, key); };
 
     // ---------- playing ----------
@@ -179,7 +187,7 @@
       ui = { style: document.createElement('select'), key: document.createElement('select'), on: document.createElement('button'), row: document.createElement('div'), chords: document.createElement('div'), about: document.createElement('p') };
       ui.style.className = 'sb-style'; ui.style.setAttribute('aria-label', 'Style'); ui.key.setAttribute('aria-label', 'Key'); ui.key.className = 'sb-key';
       var groups = {};
-      STYLES.forEach(function (x) { if (!groups[x.group]) { groups[x.group] = document.createElement('optgroup'); groups[x.group].label = x.group; ui.style.appendChild(groups[x.group]); } groups[x.group].appendChild(new Option(x.name, x.id)); });
+      STYLES.forEach(function (x) { if (o.silent && x.off) return; if (!groups[x.group]) { groups[x.group] = document.createElement('optgroup'); groups[x.group].label = x.group; ui.style.appendChild(groups[x.group]); } groups[x.group].appendChild(new Option(x.name, x.id)); });
       ui.on.type = 'button'; ui.on.className = 'sb-btn'; ui.row.className = 'sb-row'; ui.chords.className = 'sb-chords'; ui.about.className = 'sb-about';
       ui.row.appendChild(ui.style); ui.row.appendChild(ui.key); ui.row.appendChild(ui.on);
       [ui.row, ui.chords, ui.about].forEach(function (e) { o.mount.appendChild(e); });
@@ -192,14 +200,14 @@
       if (!ui) return;
       ui.style.value = st.id;
       ui.key.innerHTML = ''; (isMinor(st) ? KEYS_MIN : KEYS_FLAT).forEach(function (n, i) { ui.key.add(new Option('Key of ' + n, i)); }); ui.key.value = String(key);
-      ui.on.textContent = playing ? '🥁 Band: on' : '🥁 Band: off'; ui.on.setAttribute('aria-pressed', String(playing)); ui.on.style.display = st.off ? 'none' : '';
+      ui.on.textContent = playing ? '🥁 Band: on' : '🥁 Band: off'; ui.on.setAttribute('aria-pressed', String(playing)); ui.on.style.display = st.off || o.silent ? 'none' : '';
       ui.chords.innerHTML = ''; ui.chords.style.display = st.off ? 'none' : ''; ui.chords.style.gridTemplateColumns = 'repeat(' + (prog.length === 2 ? 2 : 4) + ',minmax(0,1fr))';
       cells = prog.map(function (c) { var d = document.createElement('div'); d.className = 'sb-chord'; d.textContent = c.name; var s = document.createElement('small'); s.textContent = c.roman; d.appendChild(s); ui.chords.appendChild(d); return d; });
       light(at);
       ui.about.textContent = st.about + ' Notes come from the ' + keyName(st, key) + ' ' + MODES[st.mode].name + '.';
     }
     B.params = function () { return { style: st.id, key: key, band: playing ? 1 : 0 }; };
-    B.load = function (p) { var k = +p.get('key'); playing = p.get('band') !== '0'; setStyle(find(p.get('style')) ? p.get('style') : 'free', p.has('key') && k >= 0 && k < 12 ? Math.floor(k) : null); };
+    B.load = function (p) { var k = +p.get('key'); playing = !o.silent && p.get('band') !== '0'; setStyle(find(p.get('style')) ? p.get('style') : 'free', p.has('key') && k >= 0 && k < 12 ? Math.floor(k) : null); };
     setStyle(o.style || 'pop4');
     return B;
   }

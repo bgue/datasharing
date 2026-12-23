@@ -171,7 +171,7 @@ Every page loads its styles, fonts and scripts from `sonic_suite/vendor/`. Nothi
 | `vendor/suite.css` | Tailwind 3.4.17, only the classes the pages use | `node build-vendor.js --css-only` (committed) |
 | `vendor/fonts.css`, `vendor/fonts/` | Inter, JetBrains Mono | @fontsource (committed) |
 | `vendor/qrcode.js`, `vendor/three.min.js` | QR codes, the 3D sculpture | npm (committed) |
-| `vendor/mediapipe/` | Hand and face tracking, 41 MB | npm, built into the image by the Dockerfile; not in git |
+| `vendor/mediapipe/` | Hand, face and body tracking, 60 MB | npm, built into the image by the Dockerfile; not in git |
 
 `sonic_server/vendor/package-lock.json` pins and checksums every version.
 
@@ -189,7 +189,7 @@ The Docker build regenerates all of these, so a deploy always matches the pages.
   - recordings and camera frames can only be sent back to this app (`connect-src 'self'`);
   - the pages can't be framed by other sites.
   - Inline scripts stay allowed, because each synth is one HTML file.
-  - The three MediaPipe pages also allow `unsafe-eval`, because iOS 15 Safari refuses WebAssembly without it.
+  - The four MediaPipe pages also allow `unsafe-eval`, because iOS 15 Safari refuses WebAssembly without it.
 - Per-IP limits count an IPv6 address by its /64, because one phone or home gets a whole /64.
 - The server builds links from the `Host` header, never from `X-Forwarded-Host`, which clients can set.
 - A tape can only call the sound functions listed in `sonic_suite/sonic-tape-synths.js`, with plain numbers and short text. Names and colours come from our own list.

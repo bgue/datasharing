@@ -31,7 +31,7 @@
   function core12(label, color, program, extra, more) {
     var notes = function (a) {
       var o = core.spec, sd = core.stepDur();
-      return o.midi(a[0], { step: a[3] || 0, a: a[1], b: a[2] }, a[4] || 0).map(function (x) { return { n: x.drum ? window.SonicExport.DRUM[x.n] : x.n, v: x.v == null ? 0.8 : x.v, len: (x.len || 1) * sd, late: (x.late || 0) * sd, drum: !!x.drum, p: (o.midiPrograms || [])[a[0]] }; });
+      return o.midi(a[0], { step: a[3] || 0, a: a[1], b: a[2] }, a[4] || 0).map(function (x) { return { n: x.drum ? window.SonicExport.DRUM[x.n] : x.n, v: x.v == null ? 0.8 : x.v, len: (x.len || 1) * sd, late: (x.late || 0) * sd, drum: !!x.drum, p: x.p == null ? (o.midiPrograms || [])[a[0]] : x.p }; });
     };
     var full = function () { return Object.assign({}, extra, core.spec.params ? core.spec.params.get() : {}); }, own = more || {};
     return Object.assign({}, own, {
@@ -51,7 +51,7 @@
         if (own.set) own.set(s);
       },
       run: {
-        on: function () { return core.isPlaying(); }, start: function () { core.play(); }, stop: function () { core.stop(); }, lead: function () { return 0.08; },
+        on: function () { return core.isPlaying(); }, start: function (at) { core.play(at); }, stop: function () { core.stop(); }, lead: function () { return 0.25; }   /* early, then it waits for the exact moment, however busy the phone is */,
         auto: function () { return core.isPlaying() || core.layers().length > 0; }
       }
     });
@@ -68,6 +68,7 @@
     robot_vocoder_synth: core12('Robot Voice', '#2dd4bf', 54, {}, { len: 'all', warn: function () { return mic ? 'Your words stay here. Friends hear the robot sing the chords.' : ''; } }),
     saber_swing_synth: core12('Glow Stick', '#fbbf24', 12, { ns: 0 }),
     say_it_again_synth: core12('Say It Again', '#fb923c', 54, { snd: '', shz: 0 }, { warn: function () { return custom && !inLink ? 'Your own sound is not on the tape. Tick “Put my sound in the link” and record again to send it.' : ''; } }),
+    body_band_synth: core12('Body Band', '#facc15', 81),
     // These two change shape while a note is held, so the breath and the face are recorded instead of the finished note.
     windpipe_synth: core12('Windpipe', '#5eead4', 65, {}, {
       noHits: true,

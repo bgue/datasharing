@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>Body Band — Sonic Suite</title>
+  <script src="sonic-unlock.js"></script>
+<style>
+  :root { --bg: #08070d; --panel: #13121b; --panel2: #1e1c2a; --line: rgba(203,213,225,.16); --text: #f1f5f9; --dim: #94a3b8; --accent: #facc15; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+  body { padding: env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + 8px); }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; }
+  header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+  h1 { font-size: 18px; margin: 0; } h1 small { display: block; font-size: 11px; color: var(--dim); font-weight: 500; }
+  .badge { font: 600 11px ui-monospace, Menlo, monospace; padding: 3px 8px; border-radius: 999px; background: rgba(250,204,21,.15); color: var(--accent); border: 1px solid rgba(250,204,21,.35); }
+  a.home { color: var(--dim); font-size: 12px; text-decoration: none; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 10px; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  button.b { font: inherit; cursor: pointer; border-radius: 12px; padding: 10px 12px; font-weight: 700; font-size: 13px; color: var(--text); background: var(--panel2); border: 1px solid var(--line); touch-action: manipulation; }
+  button.b.on { outline: 2px solid var(--accent); }
+  .ways { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .ways button { padding: 12px 4px; } #camBtn { background: #7c3aed; border-color: transparent; } #phoneBtn { background: #0369a1; border-color: transparent; } #showBtn { background: #be185d; border-color: transparent; }
+  .voices { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 8px; } .voices button { padding: 9px 2px; }
+  .stage { position: relative; width: 100%; max-width: 520px; margin: 8px auto 0; aspect-ratio: 1 / 1; border-radius: 16px; overflow: hidden; background: #050409; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .stage video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; transform: scaleX(-1); opacity: .5; } .stage.hide video { opacity: 0; }
+  .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .stage .msg { position: absolute; left: 50%; transform: translateX(-50%); top: 10px; width: max-content; max-width: 78%; text-align: center; font-size: 14px; font-weight: 600; pointer-events: none; background: rgba(2,6,23,.7); padding: 7px 14px; border-radius: 14px; }
+  .stage .big { position: absolute; right: 8px; top: 8px; width: 40px; height: 40px; padding: 0; background: rgba(2,6,23,.65); font-size: 17px; }
+  .stage.full { position: fixed; inset: 0; max-width: none; margin: 0; border-radius: 0; z-index: 50; aspect-ratio: auto !important; } .stage.full .msg { font-size: 24px; top: calc(env(safe-area-inset-top) + 12px); } .stage.full .big { top: calc(env(safe-area-inset-top) + 8px); }
+  .parts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
+  .part { position: relative; overflow: hidden; font: inherit; border-radius: 12px; background: var(--panel2); border: 1px solid var(--line); padding: 9px 4px; text-align: center; font-size: 12px; color: #cbd5e1; cursor: pointer; }
+  .part i { position: absolute; left: 0; right: 0; bottom: 0; height: 100%; transform-origin: 50% 100%; transform: scaleY(0); background: var(--c); opacity: .38; } .part b { display: block; font-size: 14px; color: #fff; } .part span { position: relative; } .part[aria-pressed=true] { outline: 2px solid var(--c); }
+  .hint { font-size: 12px; color: var(--dim); margin: 8px 0 0; line-height: 1.5; }
+  label.t { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dim); padding: 6px 2px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Body Band <small>Dance and the band plays. Stand still and it stops.</small></h1>
+    <div class="row"><span class="badge">#39</span><a class="home" href="index.html">← All synths</a></div>
+  </header>
+
+  <section class="panel">
+    <div class="ways">
+      <button class="b" id="camBtn" type="button">📷 Camera</button>
+      <button class="b" id="phoneBtn" type="button">📱 Hold phone</button>
+      <button class="b" id="showBtn" type="button">🕺 Show me</button>
+    </div>
+    <div class="stage" id="stage">
+      <video id="vid" playsinline muted></video>
+      <canvas id="cv" aria-label="A dancing figure. Drag its hands, hips and feet to play."></canvas>
+      <div class="msg" id="msg" aria-live="polite">Drag my hands and feet</div>
+      <button class="b big" id="bigBtn" type="button" aria-label="Fill the screen">⛶</button>
+    </div>
+    <div class="parts" id="parts"></div>
+    <div class="voices" id="voiceRow"></div>
+    <div class="row" style="justify-content: space-between; margin-top: 4px;">
+      <label class="t"><input id="tickBox" type="checkbox" checked /> Quiet tick when I stand still</label>
+      <label class="t"><input id="hideBox" type="checkbox" /> Hide the camera picture</label>
+    </div>
+    <p class="hint">Lift your right hand for higher notes. Clap for a clap, jump for a crash, and put both hands up to bring in everybody. Tap a player above to keep it going by itself. The camera picture stays on your phone.</p>
+  </section>
+
+  <section class="panel" id="bandMount" aria-label="Style and chords"></section>
+  <section class="panel" id="looperMount" aria-label="Looper"></section>
+  <section class="panel row" id="settingsMount" aria-label="Tempo"></section>
+
+<!-- TRACKDECK_V3_START -->
+  <section id="trackDeckBar" class="panel st-deck" aria-label="Tape deck">
+    <div class="st-row">
+      <span class="st-title">📼 Tape deck</span>
+      <button id="tdRecBtn" type="button">● Record</button>
+      <button id="tdRedoBtn" type="button" class="hidden">↻ Redo mine</button>
+      <button id="tdPlayBtn" type="button">▶ Play</button>
+      <button id="tdShareBtn" type="button">🔗 Send tape</button>
+      <label>📂 Load <input id="tdLoadInput" type="file" accept=".mid,.midi,audio/midi,audio/x-midi,.json" class="hidden" /></label>
+      <button id="tdExportBtn" type="button">Export…</button>
+    </div>
+    <div id="tdStatus">Record 4 bars, then stack more on top, from any synth</div>
+    <div id="tdLayersRow"></div>
+  </section>
+<!-- TRACKDECK_V3_END -->
+</div>
+
+<script src="vendor/mediapipe/pose/pose.js"></script>
+<script src="sonic-export.js"></script>
+<script src="sonic-core.js"></script>
+<script src="sonic-drums.js"></script>
+<script src="sonic-band.js"></script>
+<script>
+/* ============================================================
+   Body Band — Sonic Suite #39
+   Four body parts run four players. How much a part moves sets how much its player plays: feet = drums,
+   hips = bass, left hand = chords, right hand = tune (height picks the note).
+   Movement only opens and closes parts; the notes themselves land on the beat, so camera delay is not heard.
+   Three ways in, all ending in the same four levels: MediaPipe Pose, the phone's motion sensor, or a puppet to drag.
+   Events: a = player * 16 + which note, b = loudness 1..31. Notes are stored as steps, so a loop follows the chords.
+     0 drums (DR), 1 bass ('r5o3a'), 2 chords (how high), 3 tune (steps up the chord), 4 everybody
+   ============================================================ */
+const PARTS = [
+  { name: 'Feet', plays: 'drums', color: '#fb7185', low: .12 }, { name: 'Hips', plays: 'bass', color: '#a78bfa', low: .12 },
+  { name: 'Left hand', plays: 'chords', color: '#38bdf8', low: .12 }, { name: 'Right hand', plays: 'tune', color: '#facc15', low: .12 }
+];
+const VOICES = [{ name: '🪩 Disco', color: '#facc15' }, { name: '👾 Arcade', color: '#4ade80' }, { name: '🌴 Jungle', color: '#fb923c' }, { name: '🌙 Dreamy', color: '#a5b4fc' }];
+const GM = [[36, 4, 81], [38, 80, 80], [32, 12, 108], [38, 89, 11]];   // bass, chords, tune
+const DR = ['kick', 'snare', 'hat', 'clap', 'crash', 'rim', 'ride', 'tom1'], BASS = 'r5o3a';
+const $ = (id) => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+let core, band, linkParams;
+
+// ---------- Sounds ----------
+function env(g, t, pk, at, dc) { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(pk, t + at); g.gain.exponentialRampToValueAtTime(0.0001, t + at + dc); }
+// oscs: [[type, ratio, gain, cents]]; lp: [start, end, seconds]
+function tone(oscs, f, t, pk, at, dc, lp) {
+  const ctx = core.ctx(), g = ctx.createGain(); let into = g; env(g, t, pk, at, dc); g.connect(core.out());
+  if (lp) { const l = ctx.createBiquadFilter(); l.type = 'lowpass'; l.Q.value = 2; l.frequency.setValueAtTime(Math.min(12000, lp[0]), t); l.frequency.exponentialRampToValueAtTime(Math.max(60, lp[1]), t + lp[2]); l.connect(g); into = l; }
+  oscs.forEach(([type, ratio, a, cents]) => { const o = ctx.createOscillator(), og = ctx.createGain(); o.type = type; o.frequency.value = f * ratio; o.detune.value = cents || 0; og.gain.value = a; o.connect(og); og.connect(into); o.start(t); o.stop(t + at + dc + 0.05); });
+}
+function bassTone(v, f, t, vel, len) {
+  if (v === 0) tone([['sawtooth', 1, .7], ['square', 1, .4, 6]], f, t, .42 * vel, .004, clamp(len, .12, .5), [f * (5 + vel * 9), f * 2, .16]);
+  else if (v === 1) tone([['square', 1, .7], ['square', 2, .15]], f, t, .26 * vel, .002, clamp(len, .1, .35), [1400, 500, .2]);
+  else if (v === 2) tone([['sine', 1, 1], ['triangle', 2, .3], ['sine', 4, .12]], f, t, .5 * vel, .003, .45);
+  else tone([['sine', 1, 1], ['triangle', 1, .4]], f, t, .32 * vel, .03, clamp(len * 1.2, .3, 1.6));
+}
+function chordTone(v, fs, t, vel, len) {
+  fs.forEach((f, i) => {
+    const at = t + (v === 2 ? i * .03 : i * .004);
+    if (v === 0) tone([['sawtooth', 1, .5, -6], ['sawtooth', 1, .5, 6]], f, at, .135 * vel, .004, clamp(len, .14, .5), [900 + vel * 4200, 700, .22]);
+    else if (v === 1) tone([['square', 1, .6]], f, at, .075 * vel, .002, clamp(len, .1, .3), [3200, 1200, .2]);
+    else if (v === 2) tone([['sine', 1, 1], ['sine', 3.9, .3]], f, at, .2 * vel, .002, .5);
+    else tone([['triangle', 1, .7, -5], ['triangle', 1, .7, 5], ['sine', 2, .15]], f, at, .1 * vel, .14, clamp(len * 1.3, .8, 3));
+  });
+}
+function leadTone(v, f, t, vel) {
+  if (v === 0) tone([['sawtooth', 1, .5, -7], ['sawtooth', 1, .5, 7], ['square', .5, .2]], f, t, .21 * vel, .004, .26, [f * (3 + vel * 6), f * 1.5, .2]);
+  else if (v === 1) tone([['square', 1, .8]], f, t, .12 * vel, .001, .16, [6000, 2500, .15]);
+  else if (v === 2) tone([['sine', 1, 1], ['sine', 2.76, .22], ['sine', 5.4, .1]], f, t, .32 * vel, .002, .55);
+  else tone([['sine', 1, 1], ['sine', 2, .35], ['sine', 7, .06]], f * 2, t, .15 * vel, .003, 1.5);
+}
+const KIT = [1, 0, 1, 0];
+function drum(v, d, t, vel) {
+  const n = DR[d];
+  if (v === 2 && (n === 'kick' || n === 'snare' || n === 'hat')) {   // hand drums
+    if (n === 'hat') { SonicDrums.play(core, 1, 'hat', t, vel * .6, .3); return; }
+    const f = n === 'kick' ? 95 : 245; tone([['sine', 1, 1], ['triangle', 2.3, .2]], f, t, (n === 'kick' ? .7 : .55) * vel, .002, n === 'kick' ? .3 : .2); if (n === 'kick') SonicDrums.play(core, 1, 'kick', t, vel * .5, 0); return;
+  }
+  SonicDrums.play(core, KIT[v], n, t, vel * (v === 3 ? .7 : 1), n === 'hat' ? .25 : n === 'ride' ? -.25 : 0);
+}
+const chordNotes = (h, abs) => [0, 1, 2].map(i => band.note(i + Math.floor(h / 2), abs) - (h < 6 ? 12 : 0));
+function sound(v, a, t, vel, abs) {
+  const ctx = core.ctx(); if (!ctx) return;
+  t = Math.max(t, ctx.currentTime);
+  const p = a >> 4, k = a & 15, at = abs == null ? 0 : Math.max(0, abs), sd = core.stepDur();
+  if (p === 0) drum(v, k & 7, t, vel);
+  else if (p === 1) bassTone(v, hz(band.bass(BASS[k % 5], at)), t, vel, band.gap('b', at) * sd * .9);
+  else if (p === 2) chordTone(v, chordNotes(k & 7, at).map(hz), t, vel, Math.min(8, band.gap('c', at)) * sd * .9);
+  else if (p === 3) leadTone(v, hz(band.note(Math.min(9, k), at)), t, vel);
+  else if (p === 4) { drum(v, 0, t, 1); drum(v, 4, t, .8); chordTone(v, chordNotes(4, at).map(hz), t, 1, 1.2); bassTone(v, hz(band.bass('r', at)), t, 1, 1); }
+}
+
+// ---------- The four levels ----------
+const lv = [0, 0, 0, 0], want = [0, 0, 0, 0], locked = [false, false, false, false];
+let handHi = .5, leftHi = .4, source = 'puppet', allUp = false, still = 0, tickOn = true, awake = false;   // awake: someone here has used it (a tape playing in the background has not)
+const queued = [];
+function settle(dt) {   // up fast, down over half a second, and faster when everything has stopped
+  still = want.every(v => v < .03) ? still + dt : 0;
+  for (let i = 0; i < 4; i++) lv[i] += (want[i] - lv[i]) * (1 - Math.exp(-dt / (want[i] > lv[i] ? .07 : still > .3 ? .12 : .5)));
+}
+const levelOf = (i) => locked[i] ? Math.max(.6, lv[i]) : allUp ? Math.max(.8, lv[i]) : lv[i];
+function gesture(a, b) { awake = true; if (queued.length < 4 && !queued.some(q => q[0] === a)) queued.push([a, b]); }
+let walk = 0, lastRung = -1;
+function onStep(abs, t) {
+  band.step(abs, t);
+  if (abs < 0 || !awake) { queued.length = 0; return; }
+  const s = abs % 16, p = band.pattern(abs), sw = band.swing(s), L = [0, 1, 2, 3].map(levelOf);
+  const put = (a, vel) => {
+    const b = clamp(Math.round(vel * 31), 1, 31), ctx = core.ctx();
+    sound(core.voice, a, t + sw, b / 31, abs); core.hit({ a, b }, ctx.currentTime - t); show(a, b / 31, (t + sw - ctx.currentTime) * 1000);
+  };
+  const d = L[0], on = (i) => L[i] > PARTS[i].low;
+  if (on(0)) {
+    if (p.k === 'X' || (p.k === 'x' && d > .3)) put(0, p.k === 'X' ? .65 + d * .3 : .4 + d * .3);
+    if (p.s === 'X' ? d > .2 : p.s === 'x' && d > .5) put(p.ride && p.s === 'x' ? 5 : 1, p.s === 'X' ? .5 + d * .4 : .3);
+    if (p.h !== '.' ? d > (s % 4 ? .4 : .25) : d > .9) put(p.ride ? 6 : 2, (s % 4 ? .25 : .4) * (.6 + d * .5));
+  }
+  if (on(1) && p.b !== '.' && (L[1] > .3 || s % 8 === 0)) put(16 + BASS.indexOf(p.b), .5 + L[1] * .45);
+  if (on(2) && (p.c !== '.' || (L[2] > .55 && s % 8 === 6) || (L[2] > .85 && s % 4 === 2))) put(32 + clamp(Math.floor(leftHi * 8), 0, 7), .4 + L[2] * .5);
+  if (on(3) && (L[3] > .75 || s % (L[3] > .35 ? 2 : 4) === 0)) {   // faster hand, more notes; a held height wanders between neighbours
+    const r = clamp(Math.floor(handHi * 8), 0, 7); walk = r === lastRung ? walk + 1 : 0; lastRung = r;
+    put(48 + r + [0, 1, 0, 2][walk % 4], (s % 4 ? .45 : .6) + L[3] * .35);
+  }
+  while (queued.length) { const q = queued.shift(); put(q[0], q[1]); }
+  if (tickOn && !L.some((v, i) => v > PARTS[i].low) && s % 4 === 0 && !core.layers().length) SonicDrums.play(core, 1, 'rim', t, s ? .1 : .17, 0);
+}
+
+// ---------- From a body to levels ----------
+// J: joints as { x, y, v } with x and y in the same unit, v = how sure we are (0..1). Speeds are in body lengths per second.
+let prevJ = null, prevT = 0, jumpAt = 0, clapAt = 0, apart = true, restY = null, upFor = 0;
+const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, v: Math.min(a.v, b.v) }), dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const band01 = (v, lo, hi) => clamp((v - lo) / (hi - lo), 0, 1);
+function feel(raw, now) {
+  const dt = clamp((now - prevT) / 1000, .008, .25), k = 1 - Math.exp(-dt / .045); prevT = now;
+  if (!prevJ) { prevJ = JSON.parse(JSON.stringify(raw)); return; }
+  const J = {}; for (const n in raw) J[n] = { x: prevJ[n].x + (raw[n].x - prevJ[n].x) * k, y: prevJ[n].y + (raw[n].y - prevJ[n].y) * k, v: raw[n].v };   // a little smoothing against jitter
+  const sh = mid(J.ls, J.rs), osh = mid(prevJ.ls, prevJ.rs), hip = mid(J.lh, J.rh), ohip = mid(prevJ.lh, prevJ.rh);
+  const wide = dist(J.ls, J.rs), S = Math.max(.04, hip.v > .5 ? Math.max(dist(sh, hip), wide * 1.1) : wide * 1.35);
+  const sp = (n) => J[n].v < .5 ? 0 : dist(J[n], prevJ[n]) / dt / S;
+  const hand = (n) => J[n].v < .5 ? 0 : Math.hypot((J[n].x - sh.x) - (prevJ[n].x - osh.x), (J[n].y - sh.y) - (prevJ[n].y - osh.y)) / dt / S;
+  const feet = J.la.v > .5 || J.ra.v > .5 ? Math.max(sp('la'), sp('ra')) : J.lk.v > .5 || J.rk.v > .5 ? Math.max(sp('lk'), sp('rk')) * 1.2 : sp('nose') * 1.3;   // no legs in the picture: nod your head
+  const hips = hip.v > .5 ? dist(hip, ohip) / dt / S : dist(sh, osh) / dt / S;
+  want[0] = band01(feet, .3, 2.2); want[1] = band01(hips, .16, 1.1); want[2] = band01(hand('lw'), .4, 3.2); want[3] = band01(hand('rw'), .4, 3.2);
+  const high = (n) => clamp(((sh.y - J[n].y) / S + .9) / 2.1, 0, .999);
+  if (J.rw.v > .5) handHi += (high('rw') - handHi) * .6; if (J.lw.v > .5) leftHi += (high('lw') - leftHi) * .5;
+  if (want.some(v => v > .1)) awake = true;
+  // both hands up: everybody plays
+  upFor = J.lw.v > .5 && J.rw.v > .5 && J.lw.y < J.nose.y - S * .15 && J.rw.y < J.nose.y - S * .15 ? upFor + dt : 0; allUp = upFor > .15;
+  // clap: the hands meet after being apart
+  if (J.lw.v > .5 && J.rw.v > .5) { const g = dist(J.lw, J.rw) / S; if (g > .75) apart = true; else if (g < .38 && apart && now - clapAt > 250) { apart = false; clapAt = now; gesture(3, .9); } }
+  // jump: the shoulders shoot up well above where they usually are
+  if (restY == null) restY = sh.y; const vy = (osh.y - sh.y) / dt / S;
+  if (vy > 1.5 && restY - sh.y > S * .13 && now - jumpAt > 900) { jumpAt = now; gesture(64, 1); }
+  restY += (sh.y - restY) * (1 - Math.exp(-dt / .8));
+  prevJ = J; settle(dt);
+}
+function lose() { prevJ = null; restY = null; allUp = false; upFor = 0; want.fill(0); }
+
+// ---------- The puppet ----------
+const REST = { nose: [.5, .2], ls: [.41, .34], rs: [.59, .34], lw: [.27, .52], rw: [.73, .52], lh: [.445, .58], rh: [.555, .58], lk: [.42, .74], rk: [.58, .74], la: [.4, .91], ra: [.6, .91] };
+const pup = {}; for (const n in REST) pup[n] = { x: REST[n][0], y: REST[n][1], v: 1 };
+const drags = new Map(), GRAB = { nose: 'body', ls: 'body', rs: 'body', lh: 'body', rh: 'body', lk: 'la', rk: 'ra', lw: 'lw', rw: 'rw', la: 'la', ra: 'ra' };
+let showT = 0, showAmt = 0, body = [0, 0], amp = 0;
+function movePuppet(dt) {
+  const beat = core.isPlaying() ? core.nowAbs() / 4 : showT; showT += dt * core.state.bpm / 60;
+  const goal = source === 'show' ? 1 : source === 'phone' ? clamp(amp * 1.2, 0, 1) : 0; showAmt += (goal - showAmt) * Math.min(1, dt * 5);
+  const A = showAmt, w = Math.PI, off = {};
+  const sway = Math.sin(beat * w) * .035 * A, dip = Math.abs(Math.sin(beat * w)) * .025 * A, bar = ((Math.floor(beat / 8) % 4) + 4) % 4;   // the demo dancer brings players in and out
+  const use = (n) => source !== 'show' || [[1, 1, 0, 1], [1, 1, 1, 0], [0, 1, 1, 1], [1, 1, 1, 1]][bar][n] ? 1 : .05;
+  ['nose', 'ls', 'rs', 'lh', 'rh'].forEach(n => { off[n] = [sway * (n[1] === 'h' ? 1.5 : .7) * use(1), dip * (n[1] === 'h' ? .7 : 1)]; });
+  off.lw = [-.02 * A + .06 * A * Math.sin(beat * w) * use(2), (-.1 + .13 * Math.sin(beat * w)) * A * use(2)];
+  off.rw = [.03 * A * Math.cos(beat * w) * use(3), source === 'phone' ? (.6 - handHi) * .5 * A : (-.16 + .2 * Math.sin(beat * w / 2) + .05 * Math.sin(beat * w * 2)) * A * use(3)];
+  off.la = [0, -Math.max(0, Math.sin(beat * w)) * .09 * A * use(0)]; off.ra = [0, -Math.max(0, -Math.sin(beat * w)) * .09 * A * use(0)];
+  off.lk = [-.015 * A, off.la[1] * .8]; off.rk = [.015 * A, off.ra[1] * .8];
+  const held = {}; drags.forEach(d => { held[d.n] = d; });
+  body = held.body ? [clamp(held.body.x - held.body.ox, -.2, .2), clamp(held.body.y - held.body.oy, -.16, .12)] : body.map(v => v * Math.exp(-dt * 6));
+  for (const n in REST) {
+    const g = GRAB[n], feetish = /[ak]$/.test(n), h = n === g && held[n];
+    let x = REST[n][0] + off[n][0], y = REST[n][1] + off[n][1];
+    if (!feetish) { x += body[0]; y += body[1]; } else if (n[1] === 'k') { x += body[0] * .5; y += body[1] * .3; }
+    if (h) { x = h.x; y = h.y; }
+    const e = h ? 1 : 1 - Math.exp(-dt * 14); pup[n].x += (x - pup[n].x) * e; pup[n].y += (y - pup[n].y) * e;
+  }
+  [['lk', 'lh', 'la', -1], ['rk', 'rh', 'ra', 1]].forEach(([k, h, a, s]) => { if (held[a]) { pup[k].x = (pup[h].x + pup[a].x) / 2 + s * .03; pup[k].y = (pup[h].y + pup[a].y) / 2; } });
+}
+
+// ---------- The phone in your hand ----------
+let motionOn = false, gotMotion = false, acc = 0, lastAcc = 0, bumpAt = 0, elev = 0;
+function onMotion(e) {
+  const a = e.acceleration || {}, r = e.rotationRate || {}; if (a.x == null && r.alpha == null) return;
+  gotMotion = true; if (source !== 'phone') return;
+  const g = Math.hypot(a.x || 0, a.y || 0, a.z || 0) + Math.hypot(r.alpha || 0, r.beta || 0, r.gamma || 0) / 60, now = performance.now(), dt = clamp((now - lastAcc) / 1000, .004, .2); lastAcc = now;
+  acc += (g - acc) * (1 - Math.exp(-dt / .12)); amp = band01(acc, .8, 13);   // the harder you dance, the more players join
+  want[0] = clamp(amp * 2.2, 0, 1); want[1] = clamp((amp - .12) * 2, 0, 1); want[2] = clamp((amp - .3) * 1.8, 0, 1); want[3] = clamp((amp - .2) * 1.6, 0, 1);
+  if (amp > .06) awake = true;
+  if (g > 32 && now - bumpAt > 900) { bumpAt = now; gesture(64, 1); }
+}
+function onOrient(e) { if (e.beta == null || source !== 'phone') return; elev = Math.asin(Math.sin(e.beta * Math.PI / 180)) * 180 / Math.PI; handHi += (clamp((elev + 10) / 90, 0, .999) - handHi) * .15; leftHi = handHi; }
+async function startPhone() {
+  if (source === 'phone') { pick('puppet'); return; }
+  core.initAudio();
+  try {
+    if (window.DeviceMotionEvent && typeof DeviceMotionEvent.requestPermission === 'function') {
+      if (await DeviceMotionEvent.requestPermission() !== 'granted') { say('Motion is switched off for this page. Try the camera, or drag me around.'); return; }
+      if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function') await DeviceOrientationEvent.requestPermission().catch(() => {});
+    }
+  } catch (e) { say('No motion sensor here. Try the camera, or drag me around.'); return; }
+  if (!motionOn) { window.addEventListener('devicemotion', onMotion); window.addEventListener('deviceorientation', onOrient); motionOn = true; }
+  pick('phone'); say('Hold on tight and dance. Point it up for higher notes.');
+  setTimeout(() => { if (source === 'phone' && !gotMotion) { pick('puppet'); say('No motion sensor here. Try the camera, or drag me around.'); } }, 1200);
+}
+
+// ---------- The camera ----------
+const vid = $('vid'), stage = $('stage'); let pose = null, stream = null, camRun = 0, seen = 0, joints = null, ratio = 1;
+const IDX = { nose: 0, ls: 11, rs: 12, le: 13, re: 14, lw: 15, rw: 16, lh: 23, rh: 24, lk: 25, rk: 26, la: 27, ra: 28 };
+function onPose(res, t) {
+  const lm = res && res.poseLandmarks; if (source !== 'cam') return;
+  if (!lm) { if (performance.now() - seen > 500) { joints = null; lose(); } return; }
+  if (!joints) say('Got you. Dance!', 2500);
+  const J = {}; for (const n in IDX) { const p = lm[IDX[n]]; J[n] = { x: 1 - p.x, y: p.y * ratio, v: p.x > -.05 && p.x < 1.05 && p.y > -.05 && p.y < 1.05 ? (p.visibility == null ? 1 : p.visibility) : 0 }; }
+  seen = performance.now(); joints = J; feel(J, t);
+}
+async function startCam() {
+  if (source === 'cam') { pick('puppet'); say('Camera off. Drag my hands and feet.'); return; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { say('This browser has no camera access. Try holding the phone instead.'); return; }
+  if (!window.Pose) { say('The body tracker did not load. Try holding the phone instead.'); return; }
+  core.initAudio(); say('Starting the camera…');
+  let s; try { s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false }); }
+  catch (e) { say('The camera is blocked. Allow it in Settings, or hold the phone and dance.'); return; }
+  pick('cam'); stream = s; vid.srcObject = s; await vid.play().catch(() => {});
+  if (source !== 'cam') return;
+  ratio = (vid.videoHeight || 3) / (vid.videoWidth || 4); stage.style.aspectRatio = `${vid.videoWidth || 4} / ${vid.videoHeight || 3}`;
+  say('Prop the phone up and step back until your knees show. Loading…');
+  const run = ++camRun; let at = 0;
+  if (!pose) { pose = new window.Pose({ locateFile: (f) => 'vendor/mediapipe/pose/' + f }); pose.setOptions({ modelComplexity: 0, smoothLandmarks: true, enableSegmentation: false, minDetectionConfidence: .5, minTrackingConfidence: .5 }); }
+  pose.onResults((r) => onPose(r, at));
+  let fails = 0, first = true, lastV = -1;
+  (async function pump() {
+    if (run !== camRun || source !== 'cam') return;
+    if (vid.readyState >= 2 && vid.currentTime !== lastV) {
+      lastV = vid.currentTime; at = performance.now();
+      try { await pose.send({ image: vid }); fails = 0; if (first) { first = false; if (!joints) say('Prop the phone up and step back until your knees show.'); } }
+      catch (e) { if (++fails > 5) { pick('puppet'); say('The body tracker could not run here. Try holding the phone instead.'); return; } }
+    }
+    requestAnimationFrame(pump);
+  })();
+}
+
+// ---------- Choosing a way in ----------
+let lock = null;
+function pick(s) {
+  if (source === 'cam' && s !== 'cam') { camRun++; if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; vid.srcObject = null; joints = null; stage.style.aspectRatio = ''; }
+  source = s; lose(); amp = acc = 0; drags.clear();
+  [['camBtn', 'cam'], ['phoneBtn', 'phone'], ['showBtn', 'show']].forEach(([b, k]) => { $(b).classList.toggle('on', s === k); $(b).setAttribute('aria-pressed', String(s === k)); });
+  $('camBtn').textContent = s === 'cam' ? '⏹ Stop' : '📷 Camera'; $('phoneBtn').textContent = s === 'phone' ? '⏹ Stop' : '📱 Hold phone'; $('showBtn').textContent = s === 'show' ? '⏹ Stop' : '🕺 Show me';
+  if (s !== 'puppet') { awake = true; core.play(); }
+  if (s !== 'puppet' && navigator.wakeLock) navigator.wakeLock.request('screen').then(l => { if (source === 'puppet') l.release(); else lock = l; }).catch(() => {}); else if (lock) { lock.release().catch(() => {}); lock = null; }
+}
+let sayT = 0; function say(t, ms) { const m = $('msg'); m.textContent = t; m.hidden = false; clearTimeout(sayT); if (ms) sayT = setTimeout(() => { m.hidden = true; }, ms); }
+$('camBtn').onclick = startCam; $('phoneBtn').onclick = startPhone;
+$('showBtn').onclick = () => { core.initAudio(); if (source === 'show') { pick('puppet'); say('Your turn. Drag my hands and feet.'); } else { pick('show'); say('Watch who moves and listen for who plays.', 5000); } };
+$('bigBtn').onclick = () => { const f = stage.classList.toggle('full'); $('bigBtn').textContent = f ? '✕' : '⛶'; $('bigBtn').setAttribute('aria-label', f ? 'Back to the small size' : 'Fill the screen'); };
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && stage.classList.contains('full')) $('bigBtn').click(); });
+$('hideBox').onchange = (e) => stage.classList.toggle('hide', e.target.checked);
+$('tickBox').onchange = (e) => { tickOn = e.target.checked; };
+
+// ---------- Dragging ----------
+const cv = $('cv'), cx = cv.getContext('2d');
+function view() {   // where the picture (or the puppet's square) sits in the stage
+  const w = cv.clientWidth, h = cv.clientHeight, r = source === 'cam' ? ratio : 1, s = Math.min(w, h / r); return { w, h, s, x: (w - s) / 2, y: (h - s * r) / 2 };
+}
+const at = (e) => { const r = cv.getBoundingClientRect(), V = view(); return { x: (e.clientX - r.left - V.x) / V.s, y: (e.clientY - r.top - V.y) / V.s }; };
+cv.addEventListener('pointerdown', (e) => {
+  if (source === 'cam' || source === 'phone') return;
+  if (source === 'show') pick('puppet');
+  const p = at(e); let best = null, bd = 1; for (const n in pup) { const d = dist(p, pup[n]) * (/[wa]$/.test(n) ? .7 : 1); if (d < bd) { bd = d; best = GRAB[n]; } }
+  if (bd > .3) return; e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (x) {}
+  if ([...drags.values()].some(d => d.n === best)) return;
+  drags.set(e.pointerId, { n: best, x: p.x, y: p.y, ox: p.x - body[0], oy: p.y - body[1] });
+  awake = true; core.initAudio(); core.play(); say('Keep it moving', 2000);
+});
+cv.addEventListener('pointermove', (e) => { const d = drags.get(e.pointerId); if (d) { const p = at(e); d.x = clamp(p.x, .02, .98); d.y = clamp(p.y, .02, .98); } });
+['pointerup', 'pointercancel'].forEach(n => cv.addEventListener(n, (e) => drags.delete(e.pointerId)));
+
+// ---------- Drawing ----------
+const bursts = [];
+function show(a, v, wait) { const p = a >> 4; bursts.push({ p: p === 4 ? 4 : a === 3 ? 5 : p, a: a & 15, v, t: performance.now() + Math.max(0, wait || 0) }); if (bursts.length > 60) bursts.shift(); }
+const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${n >> 8 & 255},${n & 255},${a})`; };
+let last = performance.now();
+function draw() {
+  requestAnimationFrame(draw);
+  const now = performance.now(), dt = Math.min(.1, (now - last) / 1000); last = now;
+  if (source !== 'cam') { movePuppet(dt); if (source === 'phone') { if (now - lastAcc > 300) { want.fill(0); amp = 0; } settle(dt); } else feel(pup, now); }
+  else if (!joints) settle(dt);
+  const dpr = Math.min(2, window.devicePixelRatio || 1), V = view(); if (!V.w) return;
+  if (cv.width !== Math.round(V.w * dpr) || cv.height !== Math.round(V.h * dpr)) { cv.width = Math.round(V.w * dpr); cv.height = Math.round(V.h * dpr); }
+  const c = cx, J = source === 'cam' ? joints : pup, u = V.s; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, V.w, V.h);
+  while (bursts.length && now - bursts[0].t > 1000) bursts.shift();
+  const hit = [0, 0, 0, 0, 0, 0]; bursts.forEach(b => { const g = now - b.t; if (g >= 0) hit[b.p] = Math.max(hit[b.p], b.v * (1 - g / (b.p === 4 ? 700 : 260))); });
+  c.globalCompositeOperation = 'lighter';
+  // the dance floor: tiles light up with the drums
+  const fy = V.h * .8, beatN = core.isPlaying() ? Math.floor(core.nowAbs() / 4) : 0;
+  for (let r = 0; r < 3; r++) for (let q = -4; q < 4; q++) {
+    const y0 = fy + (V.h - fy) * [0, .24, .56][r], y1 = fy + (V.h - fy) * [.24, .56, 1][r], X = (g, y) => V.w / 2 + g * V.w * .2 * (.55 + (y - fy) / (V.h - fy) * .75);
+    const lit = (q * 3 + r * 5 + beatN * 7 & 3) === 0 ? hit[0] : 0; c.fillStyle = rgba(PARTS[((q + r + beatN) % 4 + 4) % 4].color, .05 + lit * .45);
+    c.beginPath(); c.moveTo(X(q + .04, y0), y0 + 1); c.lineTo(X(q + .96, y0), y0 + 1); c.lineTo(X(q + .96, y1), y1 - 1); c.lineTo(X(q + .04, y1), y1 - 1); c.fill();
+  }
+  if (J) {
+    const P = (n) => [V.x + J[n].x * u, V.y + J[n].y * u], ok = (n) => J[n].v > .4, size = u * clamp(dist(J.ls, J.rs) / .18, .35, 1.6);
+    const limb = (ns, i) => {
+      if (!ns.every(ok)) return; const l = Math.max(levelOf(i), hit[i]), pts = ns.map(P), w = size * (.018 + l * .02);
+      c.lineCap = c.lineJoin = 'round';
+      [[w * 4.2, .1 + l * .16], [w * 2.1, .22 + l * .25], [w, .95]].forEach(([lw, a], k) => { c.strokeStyle = k === 2 ? rgba(i === 1 ? '#ddd6fe' : '#ffffff', .55 + l * .45) : rgba(PARTS[i].color, a); c.lineWidth = lw; c.beginPath(); pts.forEach((p, m) => m ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.stroke(); });
+    };
+    const elbow = (s, w, out) => { const a = P(s), b = P(w), L = Math.hypot(b[0] - a[0], b[1] - a[1]), bend = Math.max(0, size * .3 - L) * .6 + size * .025, nx = (b[1] - a[1]) / (L || 1), ny = -(b[0] - a[0]) / (L || 1), side = ny + nx * out * .6 > 0 ? 1 : -1; return [(a[0] + b[0]) / 2 + nx * bend * side, (a[1] + b[1]) / 2 + ny * bend * side]; };
+    const arm = (s, w, i, side) => { if (!ok(s) || !ok(w)) return; const e = s[0] + 'e'; if (J[e] && ok(e)) { limb([s, e, w], i); return; } const m = elbow(s, w, side); J._e = { x: (m[0] - V.x) / u, y: (m[1] - V.y) / u, v: 1 }; limb([s, '_e', w], i); delete J._e; };
+    limb(['lh', 'lk', 'la'], 0); limb(['rh', 'rk', 'ra'], 0); limb(['ls', 'rs', 'rh', 'lh', 'ls'], 1); arm('ls', 'lw', 2, -1); arm('rs', 'rw', 3, 1);
+    const orb = (p, r, col, a) => { const g = c.createRadialGradient(p[0], p[1], 0, p[0], p[1], r); g.addColorStop(0, rgba('#ffffff', a)); g.addColorStop(.25, rgba(col, a)); g.addColorStop(1, rgba(col, 0)); c.fillStyle = g; c.beginPath(); c.arc(p[0], p[1], r, 0, 7); c.fill(); };
+    [['lw', 2], ['rw', 3], ['la', 0], ['ra', 0]].forEach(([n, i]) => { if (ok(n)) orb(P(n), size * (.05 + Math.max(levelOf(i), hit[i]) * .07), PARTS[i].color, .95); });
+    // rings fly off whoever just played
+    const from = [ok('la') && ok('ra') ? null : 'nose', null, 'lw', 'rw'];
+    bursts.forEach(b => {
+      const g = (now - b.t) / 1000; if (g < 0 || g > 1) return; let p, col = (PARTS[b.p] || PARTS[3]).color;
+      if (b.p === 0) { if (b.a === 2 || b.a === 6) return; p = from[0] ? P('nose') : P(b.a === 0 ? 'la' : 'ra'); } else if (b.p === 1) { const h = mid(J.lh, J.rh); p = [V.x + h.x * u, V.y + h.y * u]; } else if (b.p >= 4) { const h = b.p === 5 ? mid(J.lw, J.rw) : mid(J.ls, J.rs); p = [V.x + h.x * u, V.y + h.y * u]; } else p = P(from[b.p]);
+      c.strokeStyle = rgba(col, (1 - g) * .8 * b.v); c.lineWidth = 3 * (1 - g) + .5; c.beginPath(); c.arc(p[0], p[1] - (b.p === 3 ? g * size * .15 : 0), size * (.04 + g * (b.p === 4 ? 1.1 : .22)), 0, 7); c.stroke();
+    });
+    // the head
+    if (ok('nose')) {
+      const p = P('nose'), r = size * .085, sum = lv[0] + lv[1] + lv[2] + lv[3]; c.globalCompositeOperation = 'source-over';
+      if (source !== 'cam' || stage.classList.contains('hide')) {
+        c.fillStyle = '#12101c'; c.strokeStyle = '#fff'; c.lineWidth = Math.max(2, r * .13); c.beginPath(); c.arc(p[0], p[1], r, 0, 7); c.fill(); c.stroke();
+        c.fillStyle = '#fff'; [-1, 1].forEach(s => { c.beginPath(); c.ellipse(p[0] + s * r * .36, p[1] - r * .12, r * .1, r * (still > .6 ? .03 : .16), 0, 0, 7); c.fill(); });
+        const m = clamp(sum / 2.4 + hit[4], 0, 1); c.beginPath(); if (m > .15) { c.ellipse(p[0], p[1] + r * .36, r * (.2 + m * .16), r * m * .32, 0, 0, 7); c.fill(); } else { c.lineWidth = r * .1; c.moveTo(p[0] - r * .25, p[1] + r * .38); c.lineTo(p[0] + r * .25, p[1] + r * .38); c.stroke(); }
+      }
+    }
+  }
+  c.globalCompositeOperation = 'source-over';
+  meters.forEach((m, i) => { const v = Math.max(levelOf(i), hit[i] * .5), s = `scaleY(${v.toFixed(2)})`; if (m.style.transform !== s) m.style.transform = s; });
+}
+
+// ---------- Looper, chords and controls ----------
+core = SonicCore.create({
+  id: 'body', accent: '#facc15', voices: VOICES, bpm: 112, bars: 2, reverb: .16, echo: .07, reverbSeconds: 1.8,
+  hello: 'Tap Record, dance for two bars, and it loops.',
+  onStep: (abs, t) => { if (band) onStep(abs, t); },
+  play: (v, ev, t, abs) => sound(v, ev.a, t + band.swing(ev.step), ev.b / 31, abs == null ? ev.step : abs),
+  midi: (v, ev, abs) => {
+    const p = ev.a >> 4, k = ev.a & 15, vel = ev.b / 31, at = Math.max(0, abs || 0), D = (d, x) => ({ n: DR[d], drum: true, v: x });
+    if (p === 0) return [D(k & 7, vel)];
+    if (p === 1) return [{ n: band.bass(BASS[k % 5], at), len: band.gap('b', at) * .9, v: vel, p: GM[v][0] }];
+    if (p === 2) return chordNotes(k & 7, at).map(n => ({ n, len: Math.min(8, band.gap('c', at)) * .9, v: vel, p: GM[v][1] }));
+    if (p === 3) return [{ n: band.note(Math.min(9, k), at) + (v === 3 ? 12 : 0), len: 1.5, v: vel, p: GM[v][2] }];
+    if (p === 4) return [D(0, 1), D(4, .8)].concat(chordNotes(4, at).map(n => ({ n, len: 6, v: 1, p: GM[v][1] })), [{ n: band.bass('r', at), len: 6, v: 1, p: GM[v][0] }]);
+    return [];
+  },
+  midiSteps: () => band.steps(),
+  onPlayed: (v, ev) => show(ev.a, ev.b / 31 * .7),
+  evRow: (ev) => { const p = ev.a >> 4, k = ev.a & 15; return p === 0 ? (k === 0 ? 0 : k === 1 ? .08 : .16) : p === 1 ? .3 : p === 2 ? .42 + k * .015 : p === 3 ? .6 + k * .04 : 1; },
+  params: { get: () => band ? { style: band.style().id, key: band.key() } : {}, set: (p) => { linkParams = p; if (band && p.has('style')) band.load(p); } },
+  onLoad: () => buildVoices(),
+  shareText: (n) => n ? 'I danced this. Add a layer!' : 'Come and dance with me!',
+  mount: { looper: $('looperMount'), settings: $('settingsMount') }
+});
+band = SonicBand.create({ core, mount: $('bandMount'), style: 'pop4', silent: true, onChange: (tempo) => { if (tempo) core.setTempo(band.style().bpm); else core.save(); } });
+if (core.fromLink && linkParams && linkParams.has('style')) band.load(linkParams);
+const meters = PARTS.map((p, i) => {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'part'; b.style.setProperty('--c', p.color); b.setAttribute('aria-pressed', 'false'); b.innerHTML = '<i></i><span><b></b></span>'; b.querySelector('b').textContent = p.name; b.querySelector('span').append(p.plays);
+  b.onclick = () => { locked[i] = !locked[i]; b.setAttribute('aria-pressed', String(locked[i])); if (locked[i]) { awake = true; core.initAudio(); core.play(); } }; $('parts').appendChild(b); return b.querySelector('i');
+});
+function buildVoices() {
+  const row = $('voiceRow'); row.innerHTML = '';
+  VOICES.forEach((v, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'b' + (i === core.voice ? ' on' : ''); b.textContent = v.name; b.onclick = () => { core.voice = i; buildVoices(); const c = core.initAudio(); if (!core.isPlaying()) sound(i, 32 + 3, c.currentTime, .8, 0); }; row.appendChild(b); });
+}
+buildVoices();
+requestAnimationFrame(draw);
+</script>
+<script src="sonic-tape-synths.js"></script>
+<script src="sonic-tape.js"></script>
+</body>
+</html>

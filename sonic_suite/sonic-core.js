@@ -14,12 +14,13 @@
      shareText() { return 'Add a layer!' },
      onStep(abs, time) {},    // every 16th note while playing, before the loop's own notes (a backing band)
      midi(voice, ev, abs) { return [{ n, len, v, drum }] },   // an event as notes, for GarageBand (n: midi note, or a
-                              // SonicExport.DRUM name with drum: true; len in steps; v 0..1)
+                              // SonicExport.DRUM name with drum: true; len in steps; v 0..1; p: its own General MIDI sound)
      midiPrograms: [0, 11],   // General MIDI sound for each voice (0-based)
      midiExtra(steps) { return [tracks] }, midiSteps() { return 192 },   // a band's own tracks and full length
      mount: { looper: el, settings: el }  // where the looper panel and tempo controls go
    });
-   core.hit({ a, b }, ago)   // call when the player makes a sound; records it if recording (ago: seconds late)
+   core.hit({ a, b }, ago)   // call when the player makes a sound; records it if recording (ago: seconds late,
+                             // or minus the seconds until it sounds, for notes a page schedules from onStep)
    core.voice           // current voice index (set it when the player switches)
    ============================================================ */
 (function () {
@@ -130,9 +131,9 @@
     }
 
     // ---------- transport ----------
-    function start(countIn) {
+    function start(countIn, at) {   // at: the exact moment for step 0, a little ahead
       initAudio();
-      absStep = countIn ? -SPB : 0; nextT = ctx.currentTime + 0.08; playing = true;
+      absStep = countIn ? -SPB : 0; nextT = at > ctx.currentTime - 0.2 ? at : ctx.currentTime + 0.08; playing = true;
       clearInterval(timer); timer = setInterval(sched, 25); sched(); sync();
     }
     function stop() {
@@ -149,6 +150,7 @@
     function step(a, t) {
       var countIn = a < 0, s = stepOf(a);
       if ((S.click || countIn || recLayer) && s % 4 === 0) click(t, s % SPB === 0);
+      if (armed && a === 0 && !recLayer) beginRec(0);   // before onStep, which may play and record notes of its own
       if (o.onStep) window.sonicStep(a, t);
       if (!countIn) {
         var all = recLayer ? layers.concat([recLayer]) : layers;
@@ -161,7 +163,6 @@
           });
         });
       }
-      if (armed && a === 0 && !recLayer) beginRec(0);
       if (recLayer && a === recEnd + 1) finishRec(true);
       vq.push({ t: t, beat: a });
     }
@@ -191,7 +192,7 @@
     function loopHit(ev, ago, taped) {
       if (!recLayer) return null;
       var q = Math.round(nowAbs() - (ago || 0) / stepDur());
-      if (q < recStart || q > recEnd) return null;
+      if (q < recStart || q > recEnd || (ago < 0 && q === recEnd)) return null;   // ago < 0: a note scheduled ahead, so it is never late for the loop's end
       var e = { step: stepOf(q), a: ev.a & 255, b: (ev.b == null ? 24 : ev.b) & 255, skip: q };
       if (taped) taped.twin = e;   // both are recording: the page's later changes reach both
       for (var i = 0; i < recLayer.events.length; i++) {
@@ -419,14 +420,14 @@
       len = Math.ceil(len / T) * T;
       layers.forEach(function (L, i) {
         if (L.muted) return;
-        var mel = { name: (i + 1) + ' ' + vname(L.voice), program: (o.midiPrograms || [])[L.voice] || 0, notes: [] }, dr = { name: (i + 1) + ' ' + vname(L.voice) + ' drums', drum: true, notes: [] };
+        var mels = {}, first = (o.midiPrograms || [])[L.voice] || 0, mel = function (p) { return mels[p] || (mels[p] = { name: (i + 1) + ' ' + vname(L.voice), program: p, notes: [] }); }, dr = { name: (i + 1) + ' ' + vname(L.voice) + ' drums', drum: true, notes: [] };
         for (var off = 0; off < len; off += T) L.events.forEach(function (ev) {
           o.midi(L.voice, ev, off + ev.step).forEach(function (x) {
             var n = x.drum ? window.SonicExport.DRUM[x.n] : x.n;
-            if (n != null) (x.drum ? dr : mel).notes.push({ at: off + ev.step + (x.late || 0), len: x.len || 1, n: n, v: x.v });
+            if (n != null) (x.drum ? dr : mel(x.p == null ? first : x.p)).notes.push({ at: off + ev.step + (x.late || 0), len: x.len || 1, n: n, v: x.v });
           });
         });
-        tracks.push(mel, dr);
+        Object.keys(mels).forEach(function (p) { tracks.push(mels[p]); }); tracks.push(dr);
       });
       return { bpm: S.bpm, tracks: tracks };
     };
@@ -462,7 +463,7 @@
       return true;
     };
     core.totalSteps = total;
-    core.play = function () { if (!playing) start(false); };
+    core.play = function (at) { if (!playing) start(false, at); };
     core.stop = function () { if (playing) stop(); };
     core.setTempo = function (b) { S.bpm = b; syncControls(); if (delay) delay.delayTime.setTargetAtTime(stepDur() * 3, ctx.currentTime, 0.1); saveHash(); };
     core.initAudio = initAudio;

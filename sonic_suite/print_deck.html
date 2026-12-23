@@ -213,7 +213,9 @@ const DECK = [
     "Listening games and question cards, from first piano lesson to jazz nerd. Pick a level and a topic, and there's a hint if you're stuck. Every question you answer counts on the leaderboard, even the ones you get wrong."],
   // ADDED LATER (last, so the other sheets stay as they were)
   ['sing', 'Windpipe', 'windpipe38', "Take a big breath first.", 'windpipe',
-    "Blow across the bottom of your phone and hold a button to pick the note. Blow harder and it gets louder and brighter, like a real horn. The flute jumps up an octave if you really go for it. A band plays underneath."]
+    "Blow across the bottom of your phone and hold a button to pick the note. Blow harder and it gets louder and brighter, like a real horn. The flute jumps up an octave if you really go for it. A band plays underneath."],
+  ['twist', 'Body Band', 'body-bnd39', "Get somebody's dad to try it.", 'bodyband',
+    "Prop your phone up, start the camera and step back until it can see your knees. Your feet play the drums, your hips play bass, your left hand does chords and your right hand gets the tune. Stop moving and the music stops too."]
 ];
 
 // ---------------------------------------------------------------------------
@@ -389,6 +391,16 @@ const ART = {
     s += line(134, 128, 148, 128, K, 2.5);
     s += stroke('M14 112 H78 C98 112 98 86 82 86 C72 86 70 98 79 100', K, 3.5) + stroke('M26 130 H96', K, 3.5) + stroke('M14 148 H100 C124 148 124 174 106 174 C95 174 93 162 102 160', K, 3.5);
     return s;
+  },
+  bodyband(A, B) {
+    const T = 5, L = (d) => stroke(d, K, T);   // 5 or more becomes a hollow tube
+    let s = L('M84 70 L60 50 L48 22') + L('M118 70 L146 78 L166 50') + L('M90 122 L70 142 L78 170') + L('M112 122 L134 138 L126 170');
+    s += path('M80 66 Q101 58 122 66 L114 124 Q101 130 88 124 Z', '#fff', ` stroke="${K}" stroke-width="3"`) + circ(101, 40, 17, '#fff', ` stroke="${K}" stroke-width="3"`);
+    s += circ(95, 37, 2, K) + circ(107, 37, 2, K) + stroke('M94 45 Q101 53 108 45', K, 2);
+    [[48, 22, 10], [166, 50, 10], [78, 170, 0], [126, 170, 0]].forEach(([x, y, r]) => { if (r) s += `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" stroke="${K}" stroke-width="2.5"/>`; });
+    s += `<ellipse cx="72" cy="172" rx="13" ry="6" fill="#fff" stroke="${K}" stroke-width="2.5"/><ellipse cx="133" cy="172" rx="13" ry="6" fill="#fff" stroke="${K}" stroke-width="2.5"/>`;
+    const note = (x, y) => `<ellipse cx="${x}" cy="${y}" rx="6" ry="4.5" fill="#fff" stroke="${K}" stroke-width="2"/>` + line(x + 6, y, x + 6, y - 20, K, 2) + stroke(`M${x + 6} ${y - 20} q8 3 7 11`, K, 2);
+    return s + note(176, 34) + note(158, 24) + stroke('M30 34 Q22 22 30 10', K, 2.5) + stroke('M20 38 Q8 22 20 6', K, 2.5) + stroke('M46 160 Q38 168 44 178', K, 2.5) + stroke('M158 160 Q166 168 160 178', K, 2.5);
   },
   beatbox(A, B) {
     let s = rect(84, 28, 40, 64, K, 20) + rect(90, 34, 28, 52, '#fff', 14, ' opacity=".2"');
@@ -605,7 +617,7 @@ function frontHtml(c) {
     return `<div class="card front">
       <div class="art">${artSvg('intro', 'none')}</div>
       <div class="ititle">Sonic<br>Suite</div>
-      <div class="txt"><div class="tag">38 instruments for your phone. Colour the cards in however you like.</div></div>
+      <div class="txt"><div class="tag">39 instruments for your phone. Colour the cards in however you like.</div></div>
       <div class="suits">${['hit', 'strum', 'sing', 'glow', 'twist'].map(k => `<span>${glyph(k)}${SUITS[k].word}</span>`).join('')}</div>
     </div>`;
   }
