@@ -50,7 +50,7 @@ config! {
     /// share of children that start from the archive instead of the population
     p_archive = 0.8;
     /// share of children that explore: weak selection, from the population, half of them with two parents
-    explore = 0.25;
+    explore = 0.4;
     /// share of children judged by the worst goal (Chebyshev) instead of the weighted sum: reaches hollows in the front
     chebyshev = 0.14;
     /// how much worse the settled goals may be and still count as equal in selection, at the start (share); falls to 0

@@ -524,7 +524,7 @@ pub fn improve(w: &World, st: &mut State, aim: &Aim, cfg: &Config, rng: &mut Rng
     // with slack it can pay to leave a job out on purpose
     let slack = Config { skip: cfg.skip.max(0.1), ..cfg.clone() };
     let cfg = if known.settle.has_slack() { &slack } else { cfg };
-    let look = if known.free.len() > 3 { 8 } else { 1 };
+    let look = if known.free.len() > 3 && w.i.nj > 15 { 8 } else { 1 };
     let mut goals = st.goals(w);
     let mut undone = st.undone(w);
     let mut cost = aim.cost(&goals, undone, &known.settle);
