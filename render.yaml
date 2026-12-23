@@ -1,12 +1,12 @@
 services:
   - type: web
-    name: paidtwice
+    name: softopen
     runtime: node
-    rootDir: service
+    rootDir: openings
     plan: free
     buildCommand: npm test
     startCommand: npm start
-    healthCheckPath: /api/config
+    healthCheckPath: /health
     envVars:
       - key: NODE_VERSION
         value: 22
