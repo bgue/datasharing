@@ -16,6 +16,8 @@ VARIANTS = {
     "no crossover": {"crossover": 0},
     "no selection from the archive": {"p_archive": 0},
     "no Chebyshev direction": {"chebyshev": 0},
+    "no exploring children": {"explore": 0},
+    "settings before tuning": {**json.loads((ROOT / "tune/defaults_before.json").read_text()), "explore": 0},
     "no annealing": {"t0": 1e-9, "t1": 1e-9},
     "one long search, no population": {"pop": 2, "kids": 1, "crossover": 0},
     "NSGA-II everywhere": {"nsga": 2},

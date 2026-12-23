@@ -41,7 +41,7 @@ config! {
     /// what one unit of a settled goal is worth in units of the next, at the start and at the end
     lam0 = 2.2;
     lam1 = 300.0;
-    /// share of children with two parents (0 also needs explore=0)
+    /// share of children with two parents; 0 switches crossover off everywhere
     crossover = 0.068;
     /// how much of the second parent goes over, at most
     cross_share = 0.56;
