@@ -119,7 +119,7 @@ On the home page, kids see which card the phone holds and a **Delete my short li
 | `POST /api/redeem` | `{ code }` → `{ token, card, serial }`. 10 tries per 10 minutes per IP, plus a cap on wrong codes from everyone. |
 | `GET /api/me` | Checks a device token (`Authorization: Bearer`). |
 | `GET /api/scores` | The Ear Gym leaderboard, one list per level, most questions answered first. Needs a device token. |
-| `POST /api/scores` | `{ name, level, fielded, right }` adds to a nickname's count. `POST /api/scores/rename` takes `{ from, to }`. `DELETE /api/scores` takes `{ name }` and only works on your own. |
+| `POST /api/scores` | `{ name, level, fielded, right }` adds to the count for those initials. `POST /api/scores/rename` takes `{ from, to }`. `DELETE /api/scores` takes `{ name }` and only works on your own. |
 | `POST /api/tapes/<id>/report` | `{ reason }`. Anyone with the link. |
 | `/api/admin/…` | `stats`, `codes`, `revoke`, `reset`, `reports`, `scores`, `scores/<id>` (DELETE), `tapes/<id>` (GET, DELETE, `/restore`). Needs `Authorization: Bearer <ADMIN_TOKEN>`. Use `admin.js`. |
 
@@ -127,7 +127,7 @@ A short link's manifest is `{ "kind": "link", "synth": "say_it_again_synth.html"
 
 ### The Ear Gym leaderboard
 
-`scores.json` in the data folder holds nicknames (up to 14 letters and numbers), counts per level and which phone they came from. Names are unique, a phone can have four, and only people with a card can see the board. The game runs in the browser, so someone determined could send made-up answers. The server limits that: a phone earns room for one more question every 1.5 seconds, with 200 saved up at most and 1,000 a day.
+`scores.json` in the data folder holds initials (one to three letters), counts per level and which phone they came from. Two people can have the same initials; each phone keeps its own row and sees it outlined. A short list of rude ones is refused (`RUDE` in `server.js`). Nicknames from before still work. A phone can have four names, and only people with a card can see the board. The game runs in the browser, so someone determined could send made-up answers. The server limits that: a phone earns room for one more question every 1.5 seconds, with 200 saved up at most and 1,000 a day.
 
 ### Rules
 

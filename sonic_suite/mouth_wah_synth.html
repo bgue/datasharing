@@ -74,9 +74,26 @@
 
   <section class="panel" id="looperMount" aria-label="Looper"></section>
   <section class="panel row" id="settingsMount" aria-label="Tempo"></section>
+
+<!-- TRACKDECK_V3_START -->
+  <section id="trackDeckBar" class="panel st-deck" aria-label="Tape deck">
+    <div class="st-row">
+      <span class="st-title">📼 Tape deck</span>
+      <button id="tdRecBtn" type="button">● Record</button>
+      <button id="tdRedoBtn" type="button" class="hidden">↻ Redo mine</button>
+      <button id="tdPlayBtn" type="button">▶ Play</button>
+      <button id="tdShareBtn" type="button">🔗 Send tape</button>
+      <label>📂 Load <input id="tdLoadInput" type="file" accept=".mid,.midi,audio/midi,audio/x-midi,.json" class="hidden" /></label>
+      <button id="tdExportBtn" type="button">Export…</button>
+    </div>
+    <div id="tdStatus">Record 4 bars, then stack more on top, from any synth</div>
+    <div id="tdLayersRow"></div>
+  </section>
+<!-- TRACKDECK_V3_END -->
 </div>
 
 <script src="vendor/mediapipe/face_mesh/face_mesh.js"></script>
+<script src="sonic-export.js"></script>
 <script src="sonic-core.js"></script>
 <script>
 /* ============================================================
@@ -146,7 +163,7 @@ function makeVoice(voice, midi, t) {
       oscs.forEach(o => o.detune.setTargetAtTime(bend + (o._d || 0), tt, s));
       vg.gain.setTargetAtTime(c.brow * 45, tt, 0.08);
     },
-    stop(tt) { out.gain.cancelScheduledValues(tt); out.gain.setValueAtTime(out.gain.value, tt); out.gain.linearRampToValueAtTime(0, tt + 0.06); oscs.concat([vib]).forEach(o => o.stop(tt + 0.1)); }
+    stop(tt) { out.gain.cancelScheduledValues(tt); out.gain.setTargetAtTime(0, tt, 0.015); oscs.concat([vib]).forEach(o => o.stop(tt + 0.1)); }
   };
   oscs.forEach(o => { o._d = o.detune.value; });
   v.apply(ctl, t, 0.001);
@@ -374,5 +391,7 @@ function buildVoices() {
 keySel.value = key; buildKeys(); buildVoices();
 requestAnimationFrame(draw);
 </script>
+<script src="sonic-tape-synths.js"></script>
+<script src="sonic-tape.js"></script>
 </body>
 </html>

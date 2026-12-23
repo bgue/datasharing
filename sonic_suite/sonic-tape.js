@@ -6,7 +6,7 @@
 
    Tape:  { v: 2, bpm, beats: 16, layers: [Layer] }
    Layer: { y: synth page without .html, m: muted, s: { slider id: value }, v: { state at the start },
-            f: [function names], e: [event], n: [[ms, midi, velocity, ms long, drum?]] }
+            f: [function names], e: [event], n: [[ms, midi, velocity, ms long, drum?, MIDI sound?]] }
    Event: [ms, i, ...args]   call f[i]        [ms, 's', { changed state }]        [ms, 'c', slider id, value]
    Older tapes (.tape.json with recorded sound) still load and play.
 
@@ -28,6 +28,7 @@
   function round(x) { return typeof x !== 'number' ? x : !isFinite(x) ? 0 : Math.abs(x) < 10 ? Math.round(x * 1000) / 1000 : +x.toPrecision(5); }
   function state() { var s = spec.get ? spec.get() : {}, o = {}; Object.keys(s).forEach(function (k) { o[k] = Array.isArray(s[k]) ? s[k].map(round) : round(s[k]); }); return o; }
   function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
+  function start() { if (spec.init) spec.init(); else initAudio(); }
   function controls() {
     return Array.prototype.filter.call(document.querySelectorAll('input[type=range][id],input[type=checkbox][id],select[id]'), function (e) {
       return !/^(td|interop)|preset|skin|timeSig|bars|click|feelSelect/i.test(e.id) && !(e.closest && e.closest('#trackDeckBar'));
@@ -36,6 +37,7 @@
   function read(e) { return e.type === 'checkbox' ? (e.checked ? 1 : 0) : e.type === 'range' ? Number(e.value) : e.value; }
   function write(e, v) {
     if (read(e) === v) return;
+    if (e.id === 'bpmSlider') { if (v >= 40 && v < +e.min) e.min = v; if (v <= 220 && v > +e.max) e.max = v; }   // a tape keeps its speed even where this synth's own slider stops short
     if (e.type === 'checkbox') e.checked = !!v;
     else if (e.type === 'range') { if (typeof v !== 'number' || !isFinite(v)) return; e.value = String(v); }
     else { if (!Array.prototype.some.call(e.options, function (o) { return o.value === v; })) return; e.value = v; }
@@ -68,7 +70,7 @@
     function fit(a, v) {   // v, if it is the same kind of thing as a
       if (typeof a === 'number') return typeof v === 'number' && isFinite(v) && Math.abs(v) < 1e6 ? v : undefined;
       if (typeof a === 'boolean') return !!v;
-      if (typeof a === 'string') return typeof v === 'string' && v.length < 40 ? v : undefined;
+      if (typeof a === 'string') return typeof v === 'string' && v.length < (spec.long || 40) ? v : undefined;
       if (Array.isArray(a)) return Array.isArray(v) && v.length <= 64 && v.every(function (x) { return typeof x === 'number' && isFinite(x) && Math.abs(x) < 1e6; }) ? Array.prototype.slice.call(v) : undefined;
     }
     function at(t, fn) { G.time = t; try { fn(); } catch (e) { if (window.parent.__sonicTapeDebug) console.error(HERE, e); } finally { G.time = null; } }
@@ -79,7 +81,7 @@
     }
     var api = {
       load: function (layer) {
-        L = layer; at(null, function () { initAudio(); });
+        L = layer; at(null, start);
         like = state(); now = {}; controls().forEach(function (e) { els[e.id] = e; });
         api.rewind(null);
       },
@@ -114,7 +116,7 @@
   function hostBpm() { var e = $('bpmSlider'), v = e ? Number(e.value) : typeof bpm !== 'undefined' ? Number(bpm) : 112; return Math.max(50, Math.min(200, Math.round(v) || 112)); }
   function loopLen() { return 16 * 60 / (tapeBpm || hostBpm()); }
   function audio() {
-    initAudio();
+    start();
     if (!ctx) {
       ctx = audioCtx; out = ctx.createGain(); out.gain.value = 0.85;
       // a tape from a stranger can't be louder than full scale
@@ -194,6 +196,9 @@
   var inside = 0;
   function put(ev) { if (rec.e.length < MAX_EVENTS) rec.e.push(ev); }
   function tapeMs(t, early) { var x = t - rec.t0; return x > -0.12 && x < 0 && early ? 0 : Math.round(x * 1000); }
+  function jot(c, a, ms, i) {   // the same sound as MIDI notes
+    try { seeded(ms, i, function () { c.notes(a).forEach(function (x) { if (x.n != null) rec.n.push([ms + Math.round((x.late || 0) * 1000), Math.round(x.n), Math.max(1, Math.min(127, Math.round(x.v * 127))), Math.max(20, Math.round(x.len * 1000)), x.drum ? 1 : 0].concat(x.p == null || x.drum ? [] : [x.p])); }); }); } catch (e) {}
+  }
   function wrap(name, c) {
     var real = window[name];
     if (typeof real !== 'function') { console.warn('tape: no function ' + name); return; }
@@ -206,14 +211,33 @@
       if (ms < 0 || ms >= rec.ms - 12) { inside++; try { return real.apply(self, args); } finally { inside--; } }
       if (i < 0) i = rec.f.push(name) - 1;
       put([ms, i].concat(a));
-      try { seeded(ms, i, function () { c.notes(a).forEach(function (x) { if (x.n != null) rec.n.push([ms + Math.round((x.late || 0) * 1000), Math.round(x.n), Math.max(1, Math.min(127, Math.round(x.v * 127))), Math.max(20, Math.round(x.len * 1000)), x.drum ? 1 : 0]); }); }); } catch (e) {}
+      jot(c, a, ms, i);
       inside++; try { return seeded(ms, i, function () { return real.apply(self, args); }); } finally { inside--; }
     };
+  }
+  // A sound someone just made on a sonic-core.js synth. Returns the event; the page fills in its length when the note ends.
+  function live(ev, ago) {
+    if (!rec) { hush(false); return null; }
+    if (spec.noHits) return null;
+    var ms = tapeMs(ctx.currentTime - lag() - ago, true); if (ms < 0 || ms >= rec.ms - 12 || rec.hits.length >= MAX_EVENTS) return null;
+    var abs = core.nowAbs(), b = ev.b == null ? 24 : ev.b, h = { a: ev.a, twin: null }, hit = { ms: ms, voice: core.voice, h: h, abs: abs == null ? undefined : Math.round(abs), done: false };
+    Object.defineProperty(h, 'b', { get: function () { return b; }, set: function (v) { b = v; hit.done = true; if (h.twin) h.twin.b = v & 255; } });
+    rec.hits.push(hit); return h;
+  }
+  function settle() {   // the live sounds, now that their lengths are known
+    var c = spec.calls && spec.calls.sonicPlay; if (!c || !rec.hits.length) return;
+    var i = rec.f.indexOf('sonicPlay'); if (i < 0) i = rec.f.push('sonicPlay') - 1;
+    rec.hits.forEach(function (x) {
+      var b = x.h.b;
+      if (spec.len && !x.done) { var n = Math.max(1, Math.round((rec.ms - x.ms) / 1000 / core.stepDur())); b = spec.len === 'low' ? (b & 240) | (Math.min(16, n) - 1) : n; }   // still held at the end
+      var a = [x.voice, x.h.a, b, 0, x.abs]; if (a[4] === undefined) a.pop();
+      put([x.ms, i].concat(a)); jot(c, a, x.ms, i);
+    });
   }
   function tones(ms) {   // held notes for the MIDI file
     if (!spec.tones) return;
     var on = {}; try { spec.tones().forEach(function (n) { if (n != null && isFinite(n)) on[Math.round(n)] = 1; }); } catch (e) {}
-    Object.keys(rec.held).forEach(function (n) { if (!on[n]) { rec.n.push([rec.held[n], +n, 96, Math.max(30, ms - rec.held[n]), 0]); delete rec.held[n]; } });
+    Object.keys(rec.held).forEach(function (n) { if (!on[n]) { rec.n.push([rec.held[n], +n, 96, Math.max(30, ms - rec.held[n]), 0].concat(spec.programs ? [spec.programs[core.voice]] : [])); delete rec.held[n]; } });
     Object.keys(on).forEach(function (n) { if (!(n in rec.held)) rec.held[n] = ms; });
   }
   function sample() {
@@ -250,7 +274,7 @@
       if (ctx.state !== 'running') { r[0].frame.remove(); say('Tap Record again to start the sound.'); return; }
       var beat = 60 / tapeBpm, t0 = ctx.currentTime + 0.15 + 4 * beat, i, go = spec.run && spec.run.auto; if (typeof go === 'function') go = go();
       hush(false);
-      rec = { t0: t0, go: go, ms: loopLen() * 1000, e: [], n: [], f: [], held: {}, moved: {}, v: null, guest: r[0], clicks: [], timers: [] };
+      rec = { t0: t0, go: go, ms: loopLen() * 1000, e: [], n: [], f: [], held: {}, hits: [], moved: {}, v: null, guest: r[0], clicks: [], timers: [] };
       for (i = 0; i < 4; i++) rec.clicks.push(click(t0 - (4 - i) * beat, true));
       if (!layers.some(function (L) { return !L.m; }) && !go) for (i = 0; i < 16; i++) rec.clicks.push(click(t0 + i * beat, false));   // nothing to play along with yet
       if (go) {   // machines start themselves on the first beat
@@ -275,8 +299,8 @@
     if (playing) stop(); say(msg); render();
   }
   function finish(L) {
-    tones(Math.round(rec.ms));
-    Object.keys(rec.held).forEach(function (n) { rec.n.push([rec.held[n], +n, 96, Math.max(30, Math.round(rec.ms) - rec.held[n]), 0]); });
+    settle(); tones(Math.round(rec.ms));
+    Object.keys(rec.held).forEach(function (n) { rec.n.push([rec.held[n], +n, 96, Math.max(30, Math.round(rec.ms) - rec.held[n]), 0].concat(spec.programs ? [spec.programs[core.voice]] : [])); });
     var r = endRec(), quiet = !r.n.length && !r.e.length, warn = spec.warn ? spec.warn() : '';
     if (running()) press();   // the tape takes over from here
     if (quiet) { r.guest.frame.remove(); replaceAt = -1; if (!playing) render(); say('Nothing played that time. Tap Record and have another go.'); render(); return; }
@@ -305,7 +329,7 @@
           return Array.isArray(e) && e.length < 12 && num(e[0], 0, ms) && (e[1] === 's' ? plain(e[2]) : e[1] === 'c' ? typeof e[2] === 'string' : num(e[1], 0, 15) &&
             e.slice(2).every(function (x) { return x === null || num(x, -1e6, 1e6) || typeof x === 'boolean' || (typeof x === 'string' && x.length < 24); }));
         }).map(function (e) { return e.map(function (x) { return x === null ? undefined : x; }); }).sort(function (a, b) { return a[0] - b[0]; }),
-        n: L.n.slice(0, MAX_EVENTS).filter(function (n) { return Array.isArray(n) && num(n[0], 0, ms + 2000) && num(n[1], 0, 127) && num(n[2], 0, 127) && num(n[3], 0, 60000); })
+        n: L.n.slice(0, MAX_EVENTS).filter(function (n) { return Array.isArray(n) && num(n[0], 0, ms + 2000) && num(n[1], 0, 127) && num(n[2], 0, 127) && num(n[3], 0, 60000) && (n[5] == null || num(n[5], 0, 127)); })
       };
     });
     return ls.length ? { bpm: t.bpm, layers: ls } : null;
@@ -327,9 +351,12 @@
     var q = 60000 / tapeBpm / 4, tracks = [];
     layers.forEach(function (L, i) {
       if (L.audio || L.m) return;
-      var s = SYN[L.y], a = { name: (i + 1) + ' ' + s.label, program: s.program, notes: [] }, d = { name: (i + 1) + ' ' + s.label + ' drums', drum: true, notes: [] };
-      L.n.forEach(function (x) { (x[4] ? d : a).notes.push({ at: x[0] / q, n: x[1], v: x[2] / 127, len: x[3] / q }); });
-      tracks.push(a, d);
+      var s = SYN[L.y], by = {}, d = { name: (i + 1) + ' ' + s.label + ' drums', drum: true, notes: [] };
+      L.n.forEach(function (x) {
+        var p = x[5] == null ? s.program : Math.round(x[5]), t = x[4] ? d : by[p] || (by[p] = { name: (i + 1) + ' ' + s.label, program: p, notes: [] });
+        t.notes.push({ at: x[0] / q, n: x[1], v: x[2] / 127, len: x[3] / q });
+      });
+      Object.keys(by).forEach(function (p) { tracks.push(by[p]); }); tracks.push(d);
     });
     return { bpm: tapeBpm, tracks: tracks, data: JSON.stringify(tape()) };
   }
@@ -500,7 +527,9 @@
   }
   function redo(L) { if (rec || busy) return; var i = layers.indexOf(L); if (i < 0) return; if (playing) stop(); closeGuest(L); layers.splice(i, 1); replaceAt = i; render(); record(); }
 
-  var CSS = '.st-frame{position:fixed;left:-2000px;top:0;width:390px;height:760px;border:0;opacity:0;pointer-events:none}' +
+  var CSS = '.st-deck{font:13px system-ui,sans-serif}.st-deck .hidden{display:none!important}.st-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.st-title{font-weight:800;color:#fde68a;font-size:13px;margin-right:4px}' +
+    '.st-deck .st-row button,.st-deck .st-row label{font:700 14px system-ui,sans-serif;padding:10px 14px;border-radius:12px;border:1px solid rgba(203,213,225,.16);background:#1f2430;color:#f1f5f9;cursor:pointer}.st-deck #tdRecBtn{background:#be123c}.st-deck #tdRedoBtn{background:#b45309}.st-deck #tdPlayBtn{background:#047857}.st-deck #tdShareBtn{background:#1d4ed8}.st-deck #tdStatus{margin-top:8px;font:12px ui-monospace,Menlo,monospace;color:#94a3b8}' +
+    '.st-frame{position:fixed;left:-2000px;top:0;width:390px;height:760px;border:0;opacity:0;pointer-events:none}' +
     '#tdLayersRow{display:flex;flex-wrap:wrap;gap:6px}#tdLayersRow:not(:empty){margin-top:8px}' +
     '.st-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 6px 4px 10px;border-radius:99px;background:#0f172a;border:1px solid #334155;color:#e2e8f0;font:600 12px system-ui,sans-serif}' +
     '.st-dot{width:8px;height:8px;border-radius:50%}.st-name{color:inherit}.st-off .st-name{opacity:.5;text-decoration:line-through}' +
@@ -538,7 +567,7 @@
   window.SonicTape = {
     _guest: prepareGuest,
     _ready: function (n, api) { var w = waiting[n]; delete waiting[n]; if (w) w(api); },
-    tape: tape, clean: clean, layers: function () { return layers; }, isPlaying: function () { return playing; }
+    live: live, tape: tape, clean: clean, layers: function () { return layers; }, isPlaying: function () { return playing; }
   };
   if (spec && $('trackDeckBar')) boot();
 })();

@@ -392,7 +392,7 @@ test('leaderboard: needs a card, counts per level, ranks by questions answered',
   assert.strictEqual((await (await S('POST', { name: 'Ana Two', level: 1, fielded: 200, right: 200 }, a)).json()).accepted, 0);
   for (const bad of [{ name: '<b>x</b>' }, { name: '' }, { name: 'x'.repeat(15) }, { level: 5 }, { level: '1' }, { fielded: 201 }, { fielded: -1 }, { right: 6 }, { fielded: 1.5 }])
     assert.strictEqual((await S('POST', Object.assign({ name: 'Ana', level: 1, fielded: 5, right: 5 }, bad), a)).status, 400, JSON.stringify(bad));
-  assert.strictEqual((await S('POST', { name: 'ANA', level: 1, fielded: 1, right: 1 }, b)).status, 409, 'name is taken');
+  assert.strictEqual((await S('POST', { name: 'aNa', level: 1, fielded: 1, right: 1 }, b)).status, 409, 'name is taken');
   assert.strictEqual((await S('POST', { from: 'Zoë 2', to: 'ana' }, b, '/api/scores/rename')).status, 409);
   assert.strictEqual((await S('POST', { from: 'Zoë 2', to: 'Zed' }, b, '/api/scores/rename')).status, 200);
   assert.strictEqual((await S('DELETE', { name: 'Ana' }, b)).status, 404, 'cannot remove someone else');
@@ -404,6 +404,23 @@ test('leaderboard: needs a card, counts per level, ranks by questions answered',
   assert.strictEqual((await fetch(base + '/api/admin/scores/' + list.find(e => e.name === 'Zed').id, { method: 'DELETE', headers: ADMIN })).status, 200);
   assert.strictEqual((await S('DELETE', { name: 'Ana' }, a)).status, 200);
   assert.deepStrictEqual((await (await S('GET', null, a)).json()).levels[1], []);
+});
+
+test('leaderboard: two phones can share initials, and each keeps its own row', async () => {
+  const S = async (method, body, token, p = '/api/scores') => { const r = await fetch(base + p, { method, headers: { 'Content-Type': 'application/json', Origin: base, Authorization: 'Bearer ' + token }, body: body && JSON.stringify(body) }); return { status: r.status, j: await r.json() }; };
+  const a = freshToken(), b = freshToken(), row = async (t) => (await S('GET', null, t)).j.levels[4].map(x => [x.name, x.fielded, !!x.you]);
+  assert.strictEqual((await S('POST', { name: 'JB', level: 4, fielded: 9, right: 5 }, a)).status, 200);
+  assert.strictEqual((await S('POST', { name: 'JB', level: 4, fielded: 4, right: 4 }, b)).status, 200);
+  assert.strictEqual((await S('POST', { name: 'JB', level: 4, fielded: 1, right: 1 }, b)).j.fielded, 5);
+  assert.deepStrictEqual(await row(b), [['JB', 9, false], ['JB', 5, true]]);
+  assert.strictEqual((await S('POST', { from: 'JB', to: 'JBX' }, b, '/api/scores/rename')).status, 200);
+  assert.strictEqual((await S('POST', { from: 'JBX', to: 'JB' }, b, '/api/scores/rename')).status, 200, 'changing to initials someone else has');
+  assert.strictEqual((await S('POST', { name: 'QQ', level: 4, fielded: 1, right: 1 }, b)).status, 200);
+  assert.strictEqual((await S('POST', { from: 'QQ', to: 'JB' }, b, '/api/scores/rename')).status, 409, 'one row per phone for the same initials');
+  assert.strictEqual((await S('POST', { name: 'FUK', level: 4, fielded: 1, right: 1 }, b)).status, 400);
+  assert.strictEqual((await S('POST', { from: 'QQ', to: 'KKK' }, b, '/api/scores/rename')).status, 400);
+  assert.strictEqual((await S('DELETE', { name: 'JB' }, a)).status, 200);
+  assert.deepStrictEqual(await row(a), [['JB', 5, false], ['QQ', 1, false]], 'only your own row goes');
 });
 
 // Keep this last: it empties the disk of tapes.

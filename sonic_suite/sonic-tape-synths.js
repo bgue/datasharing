@@ -11,6 +11,7 @@
    get / set                everything a slider doesn't cover. Sampled while recording; set() only gets what changed.
    tones                    midi notes sounding right now, for synths that hold a note
    run: { on, btn, auto, lead, reset }   the start button. auto (true, or a function that says so) = start it on the first beat of a recording.
+   init                     starts the page's audio (a page function called initAudio when left out)
    first                    calls to make at the start of every pass
    warn                     a reason the tape may not sound the same elsewhere
    These functions read the page's own variables, so each only runs on its own page.
@@ -23,7 +24,73 @@
   function pick(from, keys) { var o = {}; keys.forEach(function (k) { o[k] = from[k]; }); return o; }
   function idx(v, list) { return Math.max(0, Math.min(list.length - 1, Math.floor(v))); }
 
+  // Synths built on sonic-core.js. Their loops already describe every sound as (voice, a, b), so one entry fits them all.
+  //   len    where a held note's length sits in b: 'all' of it, or the 'low' 4 bits (0 = one step)
+  //   extra  link settings that only show up sometimes, with what they are otherwise
+  //   more   anything else for the entry: a synth with its own state adds get / set / tones there
+  function core12(label, color, program, extra, more) {
+    var notes = function (a) {
+      var o = core.spec, sd = core.stepDur();
+      return o.midi(a[0], { step: a[3] || 0, a: a[1], b: a[2] }, a[4] || 0).map(function (x) { return { n: x.drum ? window.SonicExport.DRUM[x.n] : x.n, v: x.v == null ? 0.8 : x.v, len: (x.len || 1) * sd, late: (x.late || 0) * sd, drum: !!x.drum, p: (o.midiPrograms || [])[a[0]] }; });
+    };
+    var full = function () { return Object.assign({}, extra, core.spec.params ? core.spec.params.get() : {}); }, own = more || {};
+    return Object.assign({}, own, {
+      label: label, color: color, program: program, init: function () { return core.initAudio(); }, long: 40000,
+      calls: {
+        sonicPlay: { time: 5, notes: notes },
+        sonicStep: { time: 1, notes: function (a) {
+          var o = core.spec; if (!o.midiExtra) return [];
+          var n = o.midiSteps(), at = ((a[0] % n) + n) % n, sd = core.stepDur(), out = [];
+          o.midiExtra(n).forEach(function (t) { t.notes.forEach(function (x) { if (Math.floor(x.at) === at) out.push({ n: x.n, v: x.v, len: x.len * sd, late: (x.at - at) * sd, drum: !!t.drum, p: t.program }); }); });
+          return out; } }
+      },
+      get: function () { return Object.assign(full(), own.get ? own.get() : {}); },
+      set: function (s) {
+        var now = full(), link = false; Object.keys(now).forEach(function (k) { if (k in s) { now[k] = s[k]; link = true; } });
+        if (link && core.spec.params) { core.spec.params.set(new URLSearchParams(now)); if (core.spec.onLoad) core.spec.onLoad(); }
+        if (own.set) own.set(s);
+      },
+      run: {
+        on: function () { return core.isPlaying(); }, start: function () { core.play(); }, stop: function () { core.stop(); }, lead: function () { return 0.08; },
+        auto: function () { return core.isPlaying() || core.layers().length > 0; }
+      }
+    });
+  }
+
   window.SonicTapeSynths = {
+    air_drum_kit_synth: core12('Air Drums', '#f97316', 0, { lefty: 0 }),
+    beatbox_machine_synth: core12('Beatbox', '#e879f9', 0),
+    knock_kit_synth: core12('Knock Kit', '#d97706', 0),
+    chip_arcade_synth: core12('Chip Arcade', '#4ade80', 80, {}, { len: 'all' }),
+    color_scanner_synth: core12('Colour Beats', '#f43f5e', 12),
+    doodle_wave_synth: core12('Doodle Wave', '#facc15', 4, {}, { len: 'low' }),
+    hum_harmonizer_synth: core12('Hum Choir', '#38bdf8', 48, {}, { len: 'all' }),
+    robot_vocoder_synth: core12('Robot Voice', '#2dd4bf', 54, {}, { len: 'all', warn: function () { return mic ? 'Your words stay here. Friends hear the robot sing the chords.' : ''; } }),
+    saber_swing_synth: core12('Glow Stick', '#fbbf24', 12, { ns: 0 }),
+    say_it_again_synth: core12('Say It Again', '#fb923c', 54, { snd: '', shz: 0 }, { warn: function () { return custom && !inLink ? 'Your own sound is not on the tape. Tick “Put my sound in the link” and record again to send it.' : ''; } }),
+    // These two change shape while a note is held, so the breath and the face are recorded instead of the finished note.
+    windpipe_synth: core12('Windpipe', '#5eead4', 65, {}, {
+      noHits: true,
+      get: function () { return { voice: core.voice, note: now.midi || 0, breath: now.sounding ? now.breath : 0, bend: Math.round(bendC) }; },
+      set: function (s) {
+        if ('voice' in s) core.voice = idx(s.voice, VOICES);
+        if ('note' in s) now.midi = s.note ? Math.max(12, Math.min(120, Math.round(s.note))) : null;
+        if ('breath' in s) now.touch = Math.max(0, Math.min(1, s.breath));
+        update(); if ('bend' in s && live) live.bend(Math.max(-200, Math.min(200, s.bend)), audioCtx.currentTime);
+      },
+      tones: function () { return now.sounding ? [now.midi] : []; }, programs: [65, 73, 56, 81]
+    }),
+    mouth_wah_synth: core12('Wah Face', '#e879f9', 85, {}, {
+      noHits: true,
+      get: function () { var c = function (x) { return Math.round(x * 50) / 50; }; return { voice: core.voice, on: Array.from(held.values()).map(function (h) { return h.d; }).filter(function (d, i, a) { return a.indexOf(d) === i; }).sort(), open: c(ctl.open), wide: c(ctl.wide), tilt: c(ctl.tilt), brow: c(ctl.brow) }; },
+      set: function (s) {
+        if ('voice' in s) core.voice = idx(s.voice, VOICES);
+        ['open', 'wide', 'tilt', 'brow'].forEach(function (k) { if (k in s) ctl[k] = Math.max(0, Math.min(1, s[k])); });
+        if (s.on) { var on = s.on.filter(function (d) { return d >= 0 && d < 16; }).map(Math.floor); Array.from(held.keys()).forEach(function (k) { if (on.indexOf(held.get(k).d) < 0) noteOff(k); }); on.forEach(function (d) { if (!held.has('t' + d)) noteOn('t' + d, d); }); }
+        applyAll();
+      },
+      tones: function () { return Array.from(held.values()).map(function (h) { return degToMidi(h.d) - (core.voice === 2 ? 24 : 0) + (core.voice === 3 ? 12 : 0); }); }, programs: [85, 28, 38, 80]
+    }),
     air_harp_synth: {
       label: 'Light Harp', color: '#38bdf8', program: 46,
       calls: { pluckBeam: { notes: function (a) { var b = beams[a[0]]; return b ? [{ n: b.midi, v: 0.9 - 0.4 * (a[1] == null ? 0.5 : a[1]), len: Math.min(1.5, state.decay) }] : []; } } },

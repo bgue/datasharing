@@ -457,10 +457,18 @@ function loadScores() {
 }
 function saveScores() { scoreSave = scoreSave.catch(() => {}).then(() => writeJsonAtomic(SCORES_FILE(), scores)); return scoreSave; }
 const cleanName = (n) => { const s = typeof n === 'string' ? n.normalize('NFC').trim().replace(/\s+/g, ' ') : ''; return NAME_RE.test(s) ? s : null; };
+// Initials (1 to 3 capitals), like an arcade machine. Two people can have the same ones, so they belong to a phone.
+const isInitials = (n) => /^[A-Z]{1,3}$/.test(n);
+const RUDE = new Set('ASS CUM FAG FAP FUC FUK FUQ FUX FCK COK COC DIK DIC DIX KKK KYS JIZ JAP NIG NGR PIS POO SEX SHT SLT TIT TWT VAG WTF CNT CUN'.split(' '));
 const foldName = (n) => n.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 // Who has this name? A name whose phone was switched off or reset is free to take over, scores included.
-function nameOwner(name) {
-  const e = loadScores().entries.find(x => foldName(x.name) === foldName(name));
+function nameOwner(name, device) {
+  const all = loadScores().entries;
+  if (isInitials(name)) {
+    const same = all.filter(x => x.name === name), e = same.find(x => x.device === device) || same.find(x => !keys.serialOfDevice(x.device));
+    return e ? { e, free: e.device !== device } : null;
+  }
+  const e = all.find(x => !isInitials(x.name) && foldName(x.name) === foldName(name));
   return e ? { e, free: !keys.serialOfDevice(e.device) } : null;
 }
 function boardsFor(device) {
@@ -488,8 +496,9 @@ async function scoresApi(req, res, p) {
   if (p === '/api/scores/rename') {
     if (req.method !== 'POST') return err(res, 405, 'method', 'Use POST.', { Allow: 'POST' });
     const to = cleanName(b.to), from = cleanName(b.from); if (!to || !from) return err(res, 400, 'bad_name', badName);
-    const mine = db.entries.find(x => x.device === d.id && x.name === from), other = nameOwner(to);
-    if (other && other.e !== mine) return err(res, 409, 'taken', 'Someone already has that name.');
+    const mine = db.entries.find(x => x.device === d.id && x.name === from), other = nameOwner(to, d.id);
+    if (RUDE.has(to)) return err(res, 400, 'bad_name', 'Pick different letters.');
+    if (other && other.e !== mine && !(isInitials(to) && other.free)) return err(res, 409, 'taken', isInitials(to) ? 'This phone already has those initials on the board.' : 'Someone already has that name.');
     if (mine) { mine.name = to; await saveScores(); }
     return send(res, 200, { name: to });
   }
@@ -501,9 +510,10 @@ async function scoresApi(req, res, p) {
   }
   if (req.method !== 'POST') return err(res, 405, 'method', 'Use GET, POST or DELETE.', { Allow: 'GET, POST, DELETE' });
   const name = cleanName(b.name); if (!name) return err(res, 400, 'bad_name', badName);
+  if (RUDE.has(name)) return err(res, 400, 'bad_name', 'Pick different letters.');
   const L = b.level, n = b.fielded, r = b.right;
   if (![L, n, r].every(Number.isInteger) || L < 1 || L > SCORE.levels || n < 0 || n > SCORE.perPost || r < 0 || r > n) return err(res, 400, 'bad_score', 'Those numbers do not add up.');
-  const now = Date.now(), day = Math.floor(now / 86400e3), found = nameOwner(name);
+  const now = Date.now(), day = Math.floor(now / 86400e3), found = nameOwner(name, d.id);
   let e = found && found.e;
   if (e && e.device !== d.id) {
     if (!found.free) return err(res, 409, 'taken', 'Someone already has that name.');

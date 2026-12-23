@@ -28,6 +28,10 @@
     .q-board li.me { outline: 2px solid #f59e0b; } .q-board .rk { width: 26px; color: #94a3b8; } .q-board .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .q-board small { color: #94a3b8; font-weight: 500; }
     .q-name { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; font: 13px system-ui, sans-serif; color: #94a3b8; }
     .q-name input { flex: 1 1 140px; min-width: 0; font: 600 16px system-ui, sans-serif; padding: 10px; border-radius: 10px; border: 1px solid #334155; background: #0b1020; color: #fff; } .q-name button { font: 700 14px system-ui, sans-serif; padding: 11px 14px; border-radius: 10px; border: 0; background: #2563eb; color: #fff; cursor: pointer; }
+    .q-abc { display: flex; gap: 10px; } .q-abc div { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+    .q-abc button.ab { width: 56px; height: 40px; padding: 0; background: #1e293b; color: #fcd34d; font-size: 16px; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+    .q-abc input { flex: none; width: 56px; height: 60px; padding: 0; text-align: center; font: 800 34px/1 ui-monospace, Menlo, Consolas, monospace; color: #fcd34d; text-transform: uppercase; caret-color: transparent; } .q-abc input:focus { outline: 2px solid #f59e0b; }
+    .q-join { display: block; width: 100%; margin-top: 12px; padding: 12px; border-radius: 12px; border: 1px solid #f59e0b; background: #2a1d05; color: #fcd34d; font: 600 14px system-ui, sans-serif; cursor: pointer; }
     [hidden] { display: none !important; }
   </style>
   <style id="sonic-suite-theme-tokens">
@@ -204,6 +208,7 @@
         <h2 id="cardQ"></h2>
         <div class="q-opts" id="cardOpts"></div>
         <div class="q-why" id="cardWhy" aria-live="polite" hidden></div>
+        <button type="button" class="q-join" id="joinBtn" hidden></button>
         <div class="q-links">
           <button type="button" id="hintBtn" aria-expanded="false">Hint</button>
           <button type="button" id="backBtn" aria-expanded="false">Background</button>
@@ -225,11 +230,10 @@
         <ol id="boardList" class="q-board"></ol>
         <p id="boardMsg" class="q-dim" aria-live="polite"></p>
         <form id="nameForm" class="q-name">
-          <label for="nameIn">Your nickname</label>
-          <input id="nameIn" maxlength="14" autocomplete="off" spellcheck="false" placeholder="e.g. Bassface" />
+          <div class="q-abc" id="abc" role="group" aria-label="Your initials"></div>
           <button type="submit" id="nameBtn">Put me on the board</button>
         </form>
-        <p class="q-dim">Everyone with a card can see the board, so use a nickname and leave out your last name. <button type="button" id="nameOff" class="q-text">Take me off the board</button></p>
+        <p class="q-dim">Everyone with a card can see the board, so it only takes initials. One, two or three letters. <button type="button" id="nameOff" class="q-text">Take me off the board</button></p>
       </div>
     </section>
 
@@ -670,20 +674,27 @@
     let card = null, answered = false, lastQ = '';
 
     function pool() { return T.CARDS.filter(c => c[0] === level() && (gym.topic === 'all' || c[1] === gym.topic)); }
+    // The written cards come first and most often. In between, sonic-theory.js makes new ones in random keys, more of them once every written card has been right.
+    let missed = [], recent = [];   // made cards that went wrong (they come back a few cards later), and the last few made questions
     function dealCard() {
-      const p = pool().filter(c => c[2] !== lastQ), least = Math.min(...p.map(c => gym.seen[c[2]] || 0)), fresh = p.filter(c => (gym.seen[c[2]] || 0) === least);
-      card = fresh[Math.floor(Math.random() * fresh.length)]; answered = false; lastQ = card[2];
+      const all = pool(), p = all.filter(c => c[2] !== lastQ), least = Math.min(...p.map(c => gym.seen[c[2]] || 0)), fresh = p.filter(c => (gym.seen[c[2]] || 0) === least);
+      const i = missed.findIndex(m => m.at <= attemptsTotal && m.c[0] === level() && (gym.topic === 'all' || m.c[1] === gym.topic) && m.c[2] !== lastQ);
+      let made = null;
+      if (i >= 0) made = missed.splice(i, 1)[0].c;
+      else if (Math.random() < (least ? 0.8 : 0.4)) for (let k = 0; k < 8 && !made; k++) { const c = T.make(level(), gym.topic === 'all' ? T.TOPICS[Math.floor(Math.random() * T.TOPICS.length)][0] : gym.topic); if (c && !recent.includes(c[2])) made = c; }
+      if (made) { recent.push(made[2]); if (recent.length > 5) recent.shift(); }
+      card = made || fresh[Math.floor(Math.random() * fresh.length)]; answered = false; lastQ = card[2];
       renderCard();
     }
     function renderCard() {
       const all = pool();
       $('cardCategory').textContent = `Level ${card[0]} · ${T.TOPICS.find(t => t[0] === card[1])[1]}`;
-      $('cardCounter').textContent = `Got right so far: ${all.filter(c => gym.seen[c[2]]).length} of ${all.length}`;
+      $('cardCounter').textContent = `Written cards right: ${all.filter(c => gym.seen[c[2]]).length} of ${all.length}`;
       $('cardQ').textContent = card[2];
       const opts = [card[3]].concat(card[4]); for (let i = opts.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [opts[i], opts[j]] = [opts[j], opts[i]]; }
       $('cardOpts').innerHTML = '';
       opts.forEach(o => { const b = document.createElement('button'); b.type = 'button'; b.textContent = o; b.addEventListener('click', () => answerCard(o)); $('cardOpts').appendChild(b); });
-      $('cardWhy').hidden = $('hintBox').hidden = $('backBox').hidden = true;
+      $('joinBtn').hidden = $('cardWhy').hidden = $('hintBox').hidden = $('backBox').hidden = true;
       ['hintBtn', 'backBtn'].forEach(b => $(b).setAttribute('aria-expanded', 'false'));
       $('hearBtn').hidden = !card[8] || (card[1] !== 'progs' && card[1] !== 'chords');   // hearing it can give a count away, so those wait for the answer
       $('nextCardBtn').textContent = 'Skip →'; $('nextCardBtn').classList.remove('go');
@@ -693,14 +704,17 @@
       answered = true;
       const ok = o === card[3];
       $('cardOpts').querySelectorAll('button').forEach(b => { b.disabled = true; if (b.textContent === card[3]) b.classList.add('right'); else if (b.textContent === o) b.classList.add('wrong'); });
-      gym.seen[card[2]] = ok ? (gym.seen[card[2]] || 0) + 1 : 0;
+      if (T.CARDS.includes(card)) gym.seen[card[2]] = ok ? (gym.seen[card[2]] || 0) + 1 : 0;
+      else if (!ok) missed.push({ c: card, at: attemptsTotal + 4 });
       attemptsTotal++; if (ok) { correctTotal++; streak++; } else streak = 0;
       $('streakVal').textContent = streak; $('scoreVal').textContent = `${correctTotal} / ${attemptsTotal}`;
       const why = $('cardWhy'); why.textContent = ' ' + card[5]; const b = document.createElement('b'); b.textContent = ok ? 'Yes.' : `It’s ${card[3]}.`; why.prepend(b); why.hidden = false;
       $('hearBtn').hidden = !card[8]; $('nextCardBtn').textContent = 'Next →'; $('nextCardBtn').classList.add('go');
-      const all = pool(); $('cardCounter').textContent = `Got right so far: ${all.filter(c => gym.seen[c[2]]).length} of ${all.length}`;
+      const all = pool(); $('cardCounter').textContent = `Written cards right: ${all.filter(c => gym.seen[c[2]]).length} of ${all.length}`;
       fielded(ok);
+      const n = gym.tally[level()].n; $('joinBtn').hidden = !!gym.name || !online || n < 5; $('joinBtn').textContent = `${n} answered at Level ${level()}. Put your initials on the board →`;
     }
+    $('joinBtn').addEventListener('click', () => document.querySelector('.tab-btn[data-tab="board"]').click());
     function toggleBox(btn, box) { const show = $(box).hidden; $(box).hidden = !show; $(btn).setAttribute('aria-expanded', String(show)); }
     $('hintBtn').addEventListener('click', () => { $('hintBox').textContent = card[6]; toggleBox('hintBtn', 'hintBox'); });
     $('backBtn').addEventListener('click', () => {
@@ -723,7 +737,7 @@
 
     // =========================================================================
     // 5b. LEADERBOARD: questions answered at each level
-    // Counts are kept on this phone. With a Sonic card and a nickname they also go to the suite's server.
+    // Counts are kept on this phone. With a Sonic card and initials they also go to the suite's server.
     // =========================================================================
     const online = /^https?:$/.test(location.protocol) && !!window.fetch;
     let boards = null, sending = null;
@@ -733,6 +747,29 @@
       saveGym();
       if (gym.name && gym.pending[L].n >= 5) sendScores();
     }
+    // Initials, arcade style: type them, or step through the alphabet with the arrows (hold to run).
+    const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', slots = [];
+    const initials = () => slots.map(i => i.value).join('');
+    const setInitials = (t) => slots.forEach((i, k) => { i.value = /^[A-Z]{1,3}$/.test(t) ? t[k] || '' : ''; });
+    [0, 1, 2].forEach(k => {
+      const d = document.createElement('div'), inp = document.createElement('input');
+      inp.maxLength = 2; inp.autocomplete = 'off'; inp.spellcheck = false; inp.setAttribute('autocapitalize', 'characters'); inp.setAttribute('aria-label', `Letter ${k + 1}`);
+      const step = (by) => { const i = ABC.indexOf(inp.value); inp.value = i < 0 ? (by > 0 ? 'A' : 'Z') : ABC[i + by] || ''; };
+      const arrow = (txt, by, name) => {
+        const b = document.createElement('button'); let t = 0, held = false; b.type = 'button'; b.className = 'ab'; b.textContent = txt; b.setAttribute('aria-label', `Letter ${k + 1} ${name}`);
+        const stop = () => { clearTimeout(t); }, run = () => { held = true; step(by); t = setTimeout(run, 110); };
+        b.addEventListener('pointerdown', () => { held = false; stop(); t = setTimeout(run, 400); });
+        ['pointerup', 'pointerleave', 'pointercancel'].forEach(e => b.addEventListener(e, stop));
+        b.addEventListener('contextmenu', e => e.preventDefault());
+        b.addEventListener('click', () => { if (!held) step(by); held = false; });
+        return b;
+      };
+      inp.addEventListener('focus', () => inp.select());
+      inp.addEventListener('input', () => { inp.value = inp.value.toUpperCase().replace(/[^A-Z]/g, '').slice(-1); if (inp.value && slots[k + 1]) slots[k + 1].focus(); });
+      inp.addEventListener('keydown', e => { if (e.key === 'Backspace' && !inp.value && k) { e.preventDefault(); slots[k - 1].value = ''; slots[k - 1].focus(); } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); step(e.key === 'ArrowUp' ? 1 : -1); } });
+      d.append(arrow('▲', 1, 'next'), inp, arrow('▼', -1, 'back')); slots.push(inp); $('abc').appendChild(d);
+    });
+    setInitials(gym.name);
     const auth = () => (window.SonicCard ? SonicCard.auth() : {});
     async function api(method, path, body) {
       const r = await fetch(path, { method, headers: Object.assign(body ? { 'Content-Type': 'application/json' } : {}, auth()), body: body ? JSON.stringify(body) : undefined });
@@ -762,7 +799,7 @@
       try {
         const x = await api('GET', '/api/scores');
         if (x.ok) { boards = x.j.levels; $('boardMsg').textContent = ''; }
-        else { boards = null; $('boardMsg').textContent = x.status === 401 ? 'You need the code from a Sonic card to see the board. Put in a nickname and it will ask for it.' : 'The board is not answering right now. Your count is safe on this phone.'; }
+        else { boards = null; $('boardMsg').textContent = x.status === 401 ? 'You need the code from a Sonic card to see the board. Put in your initials and it will ask for it.' : 'The board is not answering right now. Your count is safe on this phone.'; }
       } catch (e) { boards = null; $('boardMsg').textContent = 'No connection to the board. Your count is safe on this phone.'; }
       renderBoard();
     }
@@ -775,27 +812,26 @@
       const list = $('boardList'), rows = (boards && boards[L]) || []; list.innerHTML = '';
       rows.forEach(x => { const li = document.createElement('li'); li.className = x.you ? 'me' : ''; li.innerHTML = '<span class="rk"></span><span class="nm"></span><span class="ct"></span><small></small>'; li.querySelector('.rk').textContent = x.rank; li.querySelector('.nm').textContent = x.name; li.querySelector('.ct').textContent = x.fielded; li.querySelector('small').textContent = `${Math.round(x.right / Math.max(1, x.fielded) * 100)}% right`; list.appendChild(li); });
       if (boards && !rows.length) { const li = document.createElement('li'); li.textContent = 'Nobody yet. Five questions would put you on top.'; list.appendChild(li); }
-      $('nameIn').value = document.activeElement === $('nameIn') ? $('nameIn').value : gym.name;
-      $('nameBtn').textContent = gym.name ? 'Change my name' : 'Put me on the board'; $('nameOff').hidden = !gym.name;
+      $('nameBtn').textContent = gym.name ? 'Change my initials' : 'Put me on the board'; $('nameOff').hidden = !gym.name;
     }
     $('nameForm').addEventListener('submit', async (e) => {
-      e.preventDefault(); $('nameIn').blur();
-      const nm = $('nameIn').value.trim().replace(/\s+/g, ' '), msg = $('boardMsg');
-      if (!nm) { msg.textContent = 'Type a nickname first.'; return; }
+      e.preventDefault(); if (document.activeElement) document.activeElement.blur();
+      const nm = initials(), msg = $('boardMsg');
+      if (!nm) { msg.textContent = 'Put in at least one letter.'; return; }
       if (!online) { msg.textContent = 'The shared board needs the website.'; return; }
       if (window.SonicCard && !SonicCard.get() && !(await SonicCard.ask('The leaderboard needs the code printed on your Sonic card. You only type it once on this phone.'))) return;
       const old = gym.name;
       try {
-        if (old && old !== nm) { const x = await api('POST', '/api/scores/rename', { from: old, to: nm }); if (!x.ok) { msg.textContent = x.j.message || 'That name didn’t work.'; renderBoard(); return; } gym.name = nm; }
+        if (old && old !== nm) { const x = await api('POST', '/api/scores/rename', { from: old, to: nm }); if (!x.ok) { msg.textContent = x.j.message || 'Those initials didn’t work.'; renderBoard(); return; } gym.name = nm; }
         else { gym.name = nm; const x = await sendScores(true); if (!x || !x.ok) { gym.name = old; msg.textContent = (x && x.j.message) || 'No connection. Try again in a moment.'; renderBoard(); return; } }
       } catch (err) { gym.name = old; msg.textContent = 'No connection. Try again in a moment.'; return; }
       saveGym(); refreshBoard();
     });
     $('nameOff').addEventListener('click', async () => {
-      if (!confirm('Take your name and scores off the board? Your count stays on this phone.')) return;
+      if (!confirm('Take your initials and scores off the board? Your count stays on this phone.')) return;
       try { const x = await api('DELETE', '/api/scores', { name: gym.name }); if (!x.ok && x.status !== 404) { $('boardMsg').textContent = x.j.message || 'That didn’t work. Try again in a moment.'; return; } }
       catch (e) { $('boardMsg').textContent = 'No connection. Try again in a moment.'; return; }
-      gym.name = ''; saveGym(); $('nameIn').value = ''; refreshBoard();
+      gym.name = ''; saveGym(); setInitials(''); refreshBoard();
     });
     document.addEventListener('visibilitychange', () => { if (document.hidden && gym.name) sendScores(); });
 

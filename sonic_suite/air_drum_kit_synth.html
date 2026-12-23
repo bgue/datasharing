@@ -66,9 +66,26 @@
   </section>
 
   <section class="panel row" id="settingsMount" aria-label="Tempo"></section>
+
+<!-- TRACKDECK_V3_START -->
+  <section id="trackDeckBar" class="panel st-deck" aria-label="Tape deck">
+    <div class="st-row">
+      <span class="st-title">📼 Tape deck</span>
+      <button id="tdRecBtn" type="button">● Record</button>
+      <button id="tdRedoBtn" type="button" class="hidden">↻ Redo mine</button>
+      <button id="tdPlayBtn" type="button">▶ Play</button>
+      <button id="tdShareBtn" type="button">🔗 Send tape</button>
+      <label>📂 Load <input id="tdLoadInput" type="file" accept=".mid,.midi,audio/midi,audio/x-midi,.json" class="hidden" /></label>
+      <button id="tdExportBtn" type="button">Export…</button>
+    </div>
+    <div id="tdStatus">Record 4 bars, then stack more on top, from any synth</div>
+    <div id="tdLayersRow"></div>
+  </section>
+<!-- TRACKDECK_V3_END -->
 </div>
 
 <script src="vendor/mediapipe/hands/hands.js"></script>
+<script src="sonic-export.js"></script>
 <script src="sonic-core.js"></script>
 <script src="sonic-drums.js"></script>
 <script src="sonic-kitart.js"></script>
@@ -425,5 +442,7 @@ buildKits();
 requestAnimationFrame(drawStage);
 renderLatency();
 </script>
+<script src="sonic-tape-synths.js"></script>
+<script src="sonic-tape.js"></script>
 </body>
 </html>

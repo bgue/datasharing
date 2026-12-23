@@ -80,7 +80,10 @@
     var layers = [], recLayer = null, recStart = 0, recEnd = 0, playing = false, armed = false;
     var absStep = 0, nextT = 0, timer = null, vq = [], lastBeat = null, hashTimer = null;
     var ctx = null, master = null, out = null, comp = null, delay = null, noise = null;
-    var core = { voice: 0 };
+    var core = { voice: 0, spec: o };
+    // Looped sounds go through these two page-wide names, so the tape deck (sonic-tape.js) can record and replay them.
+    window.sonicPlay = function (voice, a, b, step, abs, t) { o.play(voice, { step: step, a: a, b: b }, t, abs); };
+    window.sonicStep = function (abs, t) { o.onStep(abs, t); };
 
     function total() { return S.bars * SPB; }
     function stepDur() { return 60 / S.bpm / 4; }
@@ -146,14 +149,14 @@
     function step(a, t) {
       var countIn = a < 0, s = stepOf(a);
       if ((S.click || countIn || recLayer) && s % 4 === 0) click(t, s % SPB === 0);
-      if (o.onStep) o.onStep(a, t);
+      if (o.onStep) window.sonicStep(a, t);
       if (!countIn) {
         var all = recLayer ? layers.concat([recLayer]) : layers;
         all.forEach(function (L) {
           if (L.muted) return;
           L.events.forEach(function (ev) {
             if (ev.step !== s || ev.skip === a) return;
-            o.play(L.voice, ev, t, a);
+            window.sonicPlay(L.voice, ev.a, ev.b, ev.step, a, t);
             vq.push({ t: t, voice: L.voice, ev: ev, color: L.color });
           });
         });
@@ -182,17 +185,22 @@
     // Returns the stored event (callers may update e.b later, e.g. a note's length), or null.
     core.hit = function (ev, ago) {
       initAudio();
+      var taped = window.SonicTape && window.SonicTape.live ? window.SonicTape.live(ev, ago || 0) : null;
+      return loopHit(ev, ago, taped) || taped;
+    };
+    function loopHit(ev, ago, taped) {
       if (!recLayer) return null;
       var q = Math.round(nowAbs() - (ago || 0) / stepDur());
       if (q < recStart || q > recEnd) return null;
       var e = { step: stepOf(q), a: ev.a & 255, b: (ev.b == null ? 24 : ev.b) & 255, skip: q };
+      if (taped) taped.twin = e;   // both are recording: the page's later changes reach both
       for (var i = 0; i < recLayer.events.length; i++) {
         var x = recLayer.events[i];
-        if (x.step === e.step && x.a === e.a) { x.b = Math.max(x.b, e.b); return x; }
+        if (x.step === e.step && x.a === e.a) { x.b = Math.max(x.b, e.b); if (taped) taped.twin = x; return taped || x; }
       }
       recLayer.events.push(e);
-      return e;
-    };
+      return taped || e;
+    }
 
     // ---------- UI ----------
     var E = {};
@@ -208,7 +216,7 @@
       '<canvas class="sc-canvas"></canvas>' +
       '<div class="sc-foot"><div class="sc-layers"></div><span class="sc-status"></span></div></div>');
     var settings = h('<div style="display:contents">' +
-      '<label class="sc-ctl">BPM <input class="sc-bpm" type="range" min="60" max="160" /> <b class="sc-bpmv"></b></label>' +
+      '<label class="sc-ctl">BPM <input class="sc-bpm" id="bpmSlider" type="range" min="60" max="160" /> <b class="sc-bpmv"></b></label>' +
       '<label class="sc-ctl">Loop <select class="sc-bars"><option value="1">1 bar</option><option value="2">2 bars</option><option value="4">4 bars</option></select></label>' +
       '<label class="sc-ctl"><input class="sc-click" type="checkbox" /> Click</label></div>');
     o.mount.looper.appendChild(looper);
