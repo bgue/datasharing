@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dispatch solver trade-offs</title>
+<meta name="claude:search" content="Report on a solver that plans who does which jobs on a building site. Shows results on nine test problems, an interactive front of walking against evenness, how solver settings trade quality for computer time, and what each part of the search brings. White page with black type, concrete grey bands and one safety-yellow accent. Also: benchmark report, Pareto front explorer, ablation study.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1a19);--ink:light-dark(#191919,#efefef);--soft:light-dark(#5c5c58,#a8a8a2);--slab:light-dark(#e9e9e5,#262624);--line:light-dark(#cfcfca,#40403c);--a:light-dark(#257de0,#338ced);--b:light-dark(#f47230,#e76624);--y:#ffe600}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}.band>*{max-width:1160px;margin-inline:auto}.slab{background:var(--slab)}
+h1{font-size:clamp(32px,4.6vw,50px);line-height:1.05;font-weight:500;margin-block:0 16px;letter-spacing:-.02em;text-wrap:balance}
+h2{font-size:clamp(23px,2.6vw,30px);line-height:1.15;font-weight:500;margin-block:0 12px;letter-spacing:-.01em;text-wrap:balance}h3{font-size:17px;margin:24px 0 6px}
+p,li{max-width:68ch}.band>p,.band>ul{margin-inline:auto}.band>p::after{content:""}
+.wide{width:100%}.txt{max-width:68ch;margin-inline:0}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:14.5px}th{text-align:start;font-weight:500;color:var(--soft);vertical-align:bottom}td,th{padding:8px 14px 8px 0;border-bottom:1px solid var(--line)}td.n,th.n{text-align:end}
+.two{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:clamp(20px,3vw,44px);align-items:start}
+nav{display:flex;gap:20px;white-space:nowrap;padding:12px max(5vw,16px);font-size:14px}nav a{color:var(--ink)}
+.pick{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}.pick button{font:inherit;font-size:15px;min-height:44px;padding:6px 16px;border:1px solid var(--ink);background:none;color:var(--ink);cursor:pointer}.pick button[aria-pressed=true]{background:var(--ink);color:var(--bg)}button:focus-visible,a:focus-visible{outline:3px solid var(--a);outline-offset:2px}
+svg{display:block;width:100%;overflow:visible}svg text{fill:var(--soft);font-size:13px}svg .k{fill:var(--ink);font-weight:500}
+.key{display:flex;flex-wrap:wrap;gap:6px 20px;font-size:14px;color:var(--soft);margin:8px 0}.key i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-inline-end:7px}
+.read{min-height:3.2em;padding:12px 14px;background:var(--y);color:#191919;font-size:15px}
+.bar{display:grid;grid-template-columns:minmax(120px,15em) minmax(0,1fr) 5em;gap:12px;align-items:center;padding:5px 0;font-size:15px}.bar span{height:16px;border-radius:0 4px 4px 0;background:var(--a);min-width:2px}.bar b{font-weight:500;text-align:end;font-variant-numeric:tabular-nums}
+small{color:var(--soft);font-size:13.5px}code{font-size:.92em;overflow-wrap:anywhere}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}.bar{grid-template-columns:minmax(0,9em) minmax(0,1fr) 4em}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td,.stack td.n{display:flow-root;border:0;padding:3px 0;padding-inline-start:9em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:8.5em;margin-inline-start:-9em;color:var(--soft)}}
+</style></head><body>
+<nav class="scroll"><a href="#plans">Plans</a><a href="#results">Nine problems</a><a href="#settings">Settings</a><a href="#parts">What each part brings</a><a href="#trust">Can it be trusted</a><a href="#kit">Notes on the kit</a></nav>
+__BODY__
+<script>{
+const D=__DATA__;
+const $=i=>document.getElementById(i),fmt=(x,d=1)=>x.toLocaleString('en',{maximumFractionDigits:d,minimumFractionDigits:d});
+const ticks=(a,b,n=5)=>{const s=(b-a)/n,m=10**Math.floor(Math.log10(s)),k=[1,2,5,10].find(q=>q*m>=s)*m,o=[];for(let x=Math.ceil(a/k)*k;x<=b+1e-9;x+=k)o.push(+x.toFixed(6));return o};
+document.querySelectorAll('.stack').forEach(t=>{const h=[...t.rows[0].cells].map(c=>c.textContent);[...t.tBodies[0].rows].forEach(r=>[...r.cells].forEach((c,i)=>c.dataset.l=h[i]))});
+let now='plant',sel=null;
+const frame=(s,W,H,x,y,xt,yt,xl,yl,L=52)=>{let o='';for(const v of yt)o+=`<line x1="${L}" x2="${W-8}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end">${v}</text>`;for(const v of xt)o+=`<text x="${x(v)}" y="${H-26}" text-anchor="middle">${v}</text>`;return o+`<text class="k" x="${W-8}" y="${H-6}" text-anchor="end">${xl}</text><text class="k" x="0" y="14">${yl}</text>`};
+const drawFront=()=>{const s=$('front'),d=D.fronts[now],W=s.clientWidth,H=Math.min(440,Math.max(320,W*.6)),L=52;if(!W)return;s.setAttribute('height',H);
+ const all=[...d.front,...d.beat],mx=a=>Math.max(...a),mn=a=>Math.min(...a);let x0=mn(all.map(p=>p[0])),x1=mx(all.map(p=>p[0])),y1=mx(all.map(p=>p[1]));const px=(x1-x0)*.06||1;x0-=px;x1+=px;y1*=1.06;
+ const x=v=>L+(v-x0)/(x1-x0)*(W-L-12),y=v=>H-48-v/y1*(H-48-30);
+ let o=frame(s,W,H,x,y,ticks(x0,x1),ticks(0,y1),'Walking, minutes','Unevenness, minutes');
+ o+=`<path d="${d.front.map((p,i)=>i?`H${x(p[0])}V${y(p[1])}`:`M${x(p[0])} ${y(p[1])}`).join('')}" fill="none" stroke="var(--a)" stroke-width="2"/>`;
+ o+=d.front.map(p=>`<circle cx="${x(p[0])}" cy="${y(p[1])}" r="3" fill="var(--a)"/>`).join('');
+ o+=d.beat.map(p=>`<rect x="${x(p[0])-5}" y="${y(p[1])-5}" width="10" height="10" fill="var(--b)" stroke="var(--bg)" stroke-width="2"/>`).join('');
+ o+=d.offered.map((p,i)=>`<g data-i="${i}" style="cursor:pointer"><circle cx="${x(p[0])}" cy="${y(p[1])}" r="22" fill="transparent"/><circle cx="${x(p[0])}" cy="${y(p[1])}" r="${i==sel?10:8}" fill="${i==sel?'var(--y)':'var(--bg)'}" stroke="var(--ink)" stroke-width="2.5"/></g>`).join('');
+ s.innerHTML=o;s.querySelectorAll('g').forEach(g=>{const f=()=>{if(sel!=+g.dataset.i){sel=+g.dataset.i;say();drawFront()}};g.onclick=f;g.onpointerenter=f})};
+const say=()=>{const d=D.fronts[now],p=d.offered,i=sel,q=p[i];let t=`Plan ${i+1}: ${fmt(q[0])} min of walking, ${fmt(q[1])} min uneven.`;if(i>0){const a=p[i-1],w=q[0]-a[0],u=a[1]-q[1];t+=` Against plan ${i}: ${fmt(w)} min more walking makes it ${fmt(u)} min more even, ${fmt(u/w)} for each minute.`}else t+=' The least walking on offer.';$('read').textContent=t;
+ $('steps').innerHTML=p.map((q,k)=>`<tr${k==i?' style="font-weight:700"':''}><td>${k+1}</td><td class="n">${fmt(q[0])}</td><td class="n">${fmt(q[1])}</td><td class="n">${k?fmt((p[k-1][1]-q[1])/(q[0]-p[k-1][0])):''}</td></tr>`).join('')};
+const show=n=>{now=n;sel=D.fronts[n].best;$('which').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.n==n));$('about').textContent=D.fronts[n].about;say();drawFront()};
+$('which').innerHTML=Object.keys(D.fronts).map(n=>`<button data-n="${n}">${n}</button>`).join('');$('which').onclick=e=>{const b=e.target.closest('button');if(b)show(b.dataset.n)};
+const drawTrials=()=>{const s=$('trials'),W=s.clientWidth,H=Math.min(400,Math.max(300,W*.58)),L=52;if(!W)return;s.setAttribute('height',H);const T=D.trials,cap=60,lx=Math.log,a=lx(.36),b=lx(6.6),x=v=>L+(lx(v)-a)/(b-a)*(W-L-12),y=v=>H-48-Math.min(v,cap)/cap*(H-48-30);
+ let o=frame(s,W,H,x,y,[.5,1,2,3,6],ticks(0,cap),'Seconds for each problem, one core','Percent worse than best known');
+ o+=T.map(t=>t[2]?'':`<circle cx="${x(t[0])}" cy="${y(t[1])}" r="4" fill="var(--soft)" opacity=".4"/>`).join('');
+ const F=T.filter(t=>t[2]).sort((p,q)=>p[0]-q[0]);o+=`<path d="${F.map((p,i)=>i?`H${x(p[0])}V${y(p[1])}`:`M${x(p[0])} ${y(p[1])}`).join('')}" fill="none" stroke="var(--a)" stroke-width="2"/>`+F.map(t=>`<circle cx="${x(t[0])}" cy="${y(t[1])}" r="5" fill="var(--a)" stroke="var(--bg)" stroke-width="2"/>`).join('');
+ o+=D.before.map(t=>`<rect x="${x(t[0])-6}" y="${y(t[1])-6}" width="12" height="12" fill="var(--b)" stroke="var(--bg)" stroke-width="2"/>`).join('');s.innerHTML=o};
+const bars=(id,rows,d=1,unit='%')=>{const m=Math.max(...rows.map(r=>r[1]));$(id).innerHTML=rows.map(r=>`<div class="bar"><div>${r[0]}</div><span style="width:${Math.max(0,r[1])/m*100}%"></span><b>${fmt(r[1],d)}${unit}</b></div>`).join('')};
+bars('importance',D.importance,0);bars('ablation',D.ablation);
+const ro=new ResizeObserver(()=>{drawFront();drawTrials()});ro.observe($('front'));ro.observe($('trials'));show('plant');
+}</script></body></html>
