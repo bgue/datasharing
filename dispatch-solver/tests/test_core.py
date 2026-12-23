@@ -62,7 +62,7 @@ def test_finds_the_exact_front(block, tmp_path):
 
 def test_exact_front_of_tiny(tmp_path):
     want = [[p["walk_minutes"], p["imbalance_minutes"]] for p in json.loads((BENCH / "scores.json").read_text())["tiny"]["exact_front"]]
-    for seed in (1, 2, 3):
+    for seed in (1, 2, 3, 8, 17, 20, 54):  # the last four once lost a plan to one with a hidden detour
         _, front = run(load(str(BENCH / "tiny.json")), tmp_path, "--seconds", 1, "--seed", seed)
         got = front[:, [3, 4]]
         assert len(got) == 9 and np.allclose(sorted(got.tolist()), sorted(want), atol=2e-3)

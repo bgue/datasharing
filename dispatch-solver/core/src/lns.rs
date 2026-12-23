@@ -579,7 +579,8 @@ fn offer(w: &World, st: &State, g: &Goals, undone: usize, known: &Front, found: 
     }
     x.tried[seat] = h;
     x.tidy.copy(st);
-    tidy(w, &mut x.tidy, &mut x.trial, false);
+    // thoroughly, also here: a hidden detour looks more even, pushes the honest plan out of the front, and is only found out at the end
+    tidy(w, &mut x.tidy, &mut x.trial, true);
     let g = x.tidy.goals(w);
     if known.wants(&g, 0) && found.wants(&g, 0) {
         found.add(Plan { goals: g, undone: 0, routes: Arc::new(x.tidy.routes()) });

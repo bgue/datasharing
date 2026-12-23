@@ -240,8 +240,14 @@ pub fn solve(i: &Instance, cfg: &Config, seed: u64, lim: &Limits, start: &[Vec<V
         // leaving everything is a plan too, when nothing is mandatory
         let none = State::new(&is.w, &vec![vec![]; is.w.i.ns]);
         is.arch.add(Plan { goals: none.goals(&is.w), undone: none.undone(&is.w), routes: Arc::new(none.routes()) });
-        for p in &is.pop {
-            is.arch.add(p.clone());
+        // tidied first, like everything that enters the front
+        let mut trial = Slot::default();
+        for p in is.pop.iter().filter(|p| p.undone == 0) {
+            let mut st = State::new(&is.w, &p.routes);
+            tidy(&is.w, &mut st, &mut trial, true);
+            if st.all_ok() {
+                is.arch.add(Plan { goals: st.goals(&is.w), undone: 0, routes: Arc::new(st.routes()) });
+            }
         }
     }
     let (mut gen, mut look, mut next_frame) = (0u64, 0.25, 0.0);
