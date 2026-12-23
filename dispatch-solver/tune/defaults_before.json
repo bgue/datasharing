@@ -27,5 +27,6 @@
  "split": 1.0,
  "t0": 0.5,
  "t1": 0.01,
- "tournament": 3.0
+ "tournament": 3.0,
+ "explore": 0.0
 }
