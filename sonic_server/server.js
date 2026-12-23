@@ -62,6 +62,7 @@ const LIMITS = {   // [max requests, per window ms]
   redeem: [[10, 10 * 60e3], [40, 86400e3]],         // per IP
   redeemFail: [[300, 3600e3]],                      // wrong codes from everyone together
   report: [[10, 3600e3]],
+  score: [[40, 10 * 60e3], [600, 86400e3]],         // leaderboard posts, per device token
   adminFail: [[10, 10 * 60e3]]
 };
 
@@ -431,6 +432,96 @@ function cardPage(req, res, file, code) {
 }
 
 // ---------------------------------------------------------------------------
+// Ear Gym leaderboard: questions answered per level. Needs a card to post or to look.
+// scores.json: { entries: [{ id, device, name, at, levels: { 1: [answered, right], … } }],
+//                phones: { device: { at, credit, day, today } } }   how many more questions a phone may send
+// ---------------------------------------------------------------------------
+const SCORES_FILE = () => path.join(DATA_DIR, 'scores.json');
+const NAME_RE = /^[\p{L}\p{N}][\p{L}\p{M}\p{N} _.'’-]{0,13}$/u;
+const SCORE = { levels: 4, perPost: 200, perDay: 1000, secondsEach: 1.5, namesPerDevice: 4, maxEntries: 2000, show: 25 };
+let scores = null, scoreSave = Promise.resolve();
+function loadScores() {
+  if (scores) return scores;
+  let raw = null;
+  try { raw = fs.readFileSync(SCORES_FILE(), 'utf8'); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+  scores = raw == null ? { entries: [], phones: {} } : JSON.parse(raw);   // a broken file is an error, never an empty board that gets saved over it
+  return scores;
+}
+function saveScores() { scoreSave = scoreSave.catch(() => {}).then(() => writeJsonAtomic(SCORES_FILE(), scores)); return scoreSave; }
+const cleanName = (n) => { const s = typeof n === 'string' ? n.normalize('NFC').trim().replace(/\s+/g, ' ') : ''; return NAME_RE.test(s) ? s : null; };
+const foldName = (n) => n.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+// Who has this name? A name whose phone was switched off or reset is free to take over, scores included.
+function nameOwner(name) {
+  const e = loadScores().entries.find(x => foldName(x.name) === foldName(name));
+  return e ? { e, free: !keys.serialOfDevice(e.device) } : null;
+}
+function boardsFor(device) {
+  const out = {};
+  for (let L = 1; L <= SCORE.levels; L++) {
+    const rows = loadScores().entries.filter(e => e.levels[L] && e.levels[L][0] > 0).sort((a, b) => b.levels[L][0] - a.levels[L][0] || b.levels[L][1] - a.levels[L][1] || a.at - b.at)
+      .map((e, i) => Object.assign({ rank: i + 1, name: e.name, fielded: e.levels[L][0], right: e.levels[L][1] }, e.device === device ? { you: true } : {}));
+    out[L] = rows.filter((x, i) => i < SCORE.show || x.you);
+  }
+  return out;
+}
+async function scoresApi(req, res, p) {
+  if (req.method !== 'GET' && !originOk(req)) return err(res, 403, 'origin', 'Scores can only be sent from the suite itself.');
+  const d = keys.check(bearer(req));
+  if (!d) return err(res, 401, 'card_needed', 'The leaderboard needs a Sonic card.');
+  if (req.method === 'GET') {
+    const w = limited('read', d.id); if (w) return err(res, 429, 'rate_limited', 'Slow down a little.', { 'Retry-After': String(w) });
+    return send(res, 200, { levels: boardsFor(d.id) }, { 'Cache-Control': 'no-store' });
+  }
+  const w = limited('score', d.id); if (w) return err(res, 429, 'rate_limited', 'Too many updates. Try again in a few minutes.', { 'Retry-After': String(w) });
+  let b = null; try { b = JSON.parse((await readBody(req, 2048)).toString('utf8')); } catch (e) {}
+  if (!b || typeof b !== 'object') return err(res, 400, 'bad_json', 'Send JSON.');
+  const db = loadScores(), badName = 'Use letters and numbers, up to 14 of them.';
+
+  if (p === '/api/scores/rename') {
+    if (req.method !== 'POST') return err(res, 405, 'method', 'Use POST.', { Allow: 'POST' });
+    const to = cleanName(b.to), from = cleanName(b.from); if (!to || !from) return err(res, 400, 'bad_name', badName);
+    const mine = db.entries.find(x => x.device === d.id && x.name === from), other = nameOwner(to);
+    if (other && other.e !== mine) return err(res, 409, 'taken', 'Someone already has that name.');
+    if (mine) { mine.name = to; await saveScores(); }
+    return send(res, 200, { name: to });
+  }
+  if (req.method === 'DELETE') {
+    const i = db.entries.findIndex(x => x.device === d.id && x.name === cleanName(b.name));
+    if (i < 0) return err(res, 404, 'not_found', 'That name is not on the board.');
+    db.entries.splice(i, 1); await saveScores();
+    return send(res, 200, { removed: true });
+  }
+  if (req.method !== 'POST') return err(res, 405, 'method', 'Use GET, POST or DELETE.', { Allow: 'GET, POST, DELETE' });
+  const name = cleanName(b.name); if (!name) return err(res, 400, 'bad_name', badName);
+  const L = b.level, n = b.fielded, r = b.right;
+  if (![L, n, r].every(Number.isInteger) || L < 1 || L > SCORE.levels || n < 0 || n > SCORE.perPost || r < 0 || r > n) return err(res, 400, 'bad_score', 'Those numbers do not add up.');
+  const now = Date.now(), day = Math.floor(now / 86400e3), found = nameOwner(name);
+  let e = found && found.e;
+  if (e && e.device !== d.id) {
+    if (!found.free) return err(res, 409, 'taken', 'Someone already has that name.');
+    if (db.entries.filter(x => x.device === d.id).length >= SCORE.namesPerDevice) return err(res, 409, 'names', 'This phone already has its four names.');
+    e.device = d.id;
+  }
+  if (!e) {
+    if (db.entries.filter(x => x.device === d.id).length >= SCORE.namesPerDevice) return err(res, 409, 'names', 'This phone already has its four names.');
+    if (db.entries.length >= SCORE.maxEntries) return err(res, 507, 'full', 'The board is full.');
+    e = { id: b64url(crypto.randomBytes(6)), device: d.id, name, at: now, levels: {} };
+    db.entries.push(e);
+  }
+  // Nobody reads and answers a question in under a second and a half, so a phone earns room for one more every
+  // 1.5 s, up to 200 saved up. A script posting big numbers gets no further than a fast kid.
+  const ph = db.phones[d.id] || (db.phones[d.id] = { at: now, credit: SCORE.perPost, day, today: 0 });
+  ph.credit = Math.min(SCORE.perPost, ph.credit + Math.max(0, now - ph.at) / 1000 / SCORE.secondsEach); ph.at = now;
+  if (ph.day !== day) { ph.day = day; ph.today = 0; for (const k of Object.keys(db.phones)) if (day - db.phones[k].day > 2) delete db.phones[k]; }
+  const take = Math.max(0, Math.min(n, Math.floor(ph.credit), SCORE.perDay - ph.today));
+  const lv = e.levels[L] || (e.levels[L] = [0, 0]);
+  lv[0] += take; lv[1] += n ? Math.min(take, Math.round(r * take / n)) : 0; ph.credit -= take; ph.today += take;
+  if (take) e.at = now;
+  await saveScores();
+  send(res, 200, { name: e.name, accepted: take, fielded: lv[0], right: lv[1] });
+}
+
+// ---------------------------------------------------------------------------
 // Admin API: Authorization: Bearer <ADMIN_TOKEN>. Off (404) when ADMIN_TOKEN is not set.
 // ---------------------------------------------------------------------------
 async function admin(req, res, p) {
@@ -480,6 +571,13 @@ async function admin(req, res, p) {
     let lines = [];
     try { lines = (await fsp.readFile(REPORTS_FILE(), 'utf8')).trim().split('\n').filter(Boolean).slice(-200).map(l => JSON.parse(l)); } catch (e) {}
     return send(res, 200, { reports: lines.reverse() });
+  }
+  if (p === '/api/admin/scores' && req.method === 'GET') return send(res, 200, { entries: loadScores().entries.map(e => ({ id: e.id, name: e.name, serial: keys.serialOfDevice(e.device), levels: e.levels })) });
+  if ((m = /^\/api\/admin\/scores\/([A-Za-z0-9_-]{8})$/.exec(p)) && req.method === 'DELETE') {
+    const db = loadScores(), i = db.entries.findIndex(e => e.id === m[1]);
+    if (i < 0) return err(res, 404, 'not_found', 'No such entry.');
+    const [gone] = db.entries.splice(i, 1); await saveScores();
+    return send(res, 200, { removed: gone.name });
   }
   if ((m = /^\/api\/admin\/tapes\/([A-Za-z0-9_-]{22})(\/restore)?$/.exec(p))) {
     const id = m[1], meta = await readMeta(id);
@@ -609,6 +707,7 @@ async function handle(req, res) {
   }
   if ((m = /^\/api\/tapes\/([A-Za-z0-9_-]+)\/report$/.exec(p)) && req.method === 'POST') return reportTape(req, res, m[1]);
   if (p === '/api/redeem' && req.method === 'POST') return redeem(req, res);
+  if (p === '/api/scores' || p === '/api/scores/rename') return scoresApi(req, res, p);
   if (p === '/api/me' && req.method === 'GET') return me(req, res);
   if (p.startsWith('/api/admin/')) return admin(req, res, p);
   if ((m = /^\/api\/tapes\/([A-Za-z0-9_-]+)\/layers\/(\d{1,2})(?:\.\w+)?$/.exec(p)) && req.method === 'GET') return getLayer(req, res, m[1], +m[2]);

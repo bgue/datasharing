@@ -79,7 +79,7 @@
 
 <div class="panel">
   <h1>Print the deck</h1>
-  <p>38 instrument cards, a how-it-works card and 6 blanks to invent your own: 5 sheets of 9, each followed by its backs. Everything is black and white, ready to colour in. Print on letter card stock, <b>two-sided, flip on long edge</b>, at <b>Actual size (100%)</b>, not "Fit to page". Then cut on the grey marks.</p>
+  <p>39 instrument cards, a how-it-works card and 5 blanks to invent your own: 5 sheets of 9, each followed by its backs. Everything is black and white, ready to colour in. Print on letter card stock, <b>two-sided, flip on long edge</b>, at <b>Actual size (100%)</b>, not "Fit to page". Then cut on the grey marks.</p>
   <div class="row">
     <label class="file">Load codes.csv <input id="csv" type="file" accept=".csv,text/csv" hidden></label>
     <label>Deck # <input id="deckNo" type="number" min="1" value="1"></label>
@@ -206,11 +206,14 @@ const DECK = [
     "Sound system crews in Jamaica used sirens like this to get a crowd yelling. Hold Fire, turn a knob while it's going, then let go and listen to it echo away. You can pluck the three springs at the bottom, or kick them."],
   ['twist', 'Colour Beats', 'color-scn33', "Play your sock drawer.", 'scanner',
     "Line up some colourful things and point the camera at them. Each colour gets its own sound, so move one sock and the tune changes. If all your socks are grey, there's a toy box on the screen."],
-  ['twist', 'Saber Swing', 'saber-sw35', "Swing it slower than you want to.", 'saber',
-    "Tap Ignite and swing your phone. It hums when you move slowly, whooshes when you're fast, and clashes if you stop hard. Hold on tight. We're not paying for the TV."],
+  ['twist', 'Glow Stick', 'saber-sw35', "Play along with whatever's in the dishwasher.", 'glowstick',
+    "Pretend your phone is a drumstick. Flick your wrist and it plays a note, and point it higher for higher notes. A small band plays along and picks the chords, so you can't hit a wrong one. Works best with the lights off."],
   // JOKER
   ['joker', 'Ear Gym', 'rcm-studio', "Sing the note before you press it.", 'staff',
-    "Listening games: how far apart are two notes, what kind of chord was that, how did the tune end. Sing into the mic and it shows if you're sharp or flat. Do ten minutes a day and you'll start hearing this stuff in songs you already like."]
+    "Listening games and question cards, from first piano lesson to jazz nerd. Pick a level and a topic, and there's a hint if you're stuck. Every question you answer counts on the leaderboard, even the ones you get wrong."],
+  // ADDED LATER (last, so the other sheets stay as they were)
+  ['sing', 'Windpipe', 'windpipe38', "Take a big breath first.", 'windpipe',
+    "Blow across the bottom of your phone and hold a button to pick the note. Blow harder and it gets louder and brighter, like a real horn. The flute jumps up an octave if you really go for it. A band plays underneath."]
 ];
 
 // ---------------------------------------------------------------------------
@@ -374,11 +377,18 @@ const ART = {
     s += rect(134, 40, 18, 54, '#fff', 9, ` stroke="${K}" stroke-width="2.5" transform="rotate(18 143 67)"`) + `<ellipse cx="145" cy="51" rx="5" ry="6" fill="${B}" transform="rotate(18 143 67)"${MB}/>`;
     return s + [0, 1, 2].map(i => stroke(`M${100 - i * 12} ${70 - i * 10} a${30 + i * 14} ${30 + i * 14} 0 0 1 ${10 + i * 6} -${18 + i * 8}`, A, 3, ` opacity="${.9 - i * .25}"`)).join('');
   },
-  saber(A, B) {
-    return stroke('M30 170 Q60 40 180 20', A, 30, MB + ' opacity=".55"') + stroke('M30 170 Q60 40 180 20', '#fff', 8) +
-      stroke('M30 170 Q60 40 180 20', B, 4, MB) + rect(14, 150, 34, 30, K, 6, ' transform="rotate(-24 31 165)"') +
-      stroke('M70 176 Q98 70 192 48', K, 2.5, ' stroke-dasharray="14 9"') + stroke('M98 178 Q124 96 194 80', K, 2.5, ' stroke-dasharray="10 10" opacity=".6"') +
-      stroke('M124 180 Q146 124 196 110', K, 2.5, ' stroke-dasharray="6 10" opacity=".35"');
+  glowstick(A, B) {
+    let s = '';
+    for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; s += line(112 + 58 * Math.cos(a), 78 + 58 * Math.sin(a), 112 + (i % 2 ? 68 : 76) * Math.cos(a), 78 + (i % 2 ? 68 : 76) * Math.sin(a), K, 3); }
+    s += `<g transform="rotate(28 112 78)">` + rect(88, 34, 48, 90, '#fff', 9, ` stroke="${K}" stroke-width="3.5"`) + rect(95, 44, 34, 66, '#fff', 3, ` stroke="${K}" stroke-width="2"`) + `<circle cx="112" cy="77" r="11" fill="#fff" stroke="${K}" stroke-width="2.5"/>` + line(106, 117, 118, 117, K, 2.5) + '</g>';
+    return s + stroke('M22 128 Q36 156 66 164', K, 3) + stroke('M36 118 Q46 138 68 146', K, 3) + stroke('M12 142 Q30 172 62 180', K, 3);
+  },
+  windpipe(A, B) {
+    let s = rect(112, 24, 58, 112, '#fff', 10, ` stroke="${K}" stroke-width="3.5"`) + rect(120, 36, 42, 84, '#fff', 3, ` stroke="${K}" stroke-width="2"`);
+    [[131, 58], [131, 88], [151, 58], [151, 88]].forEach(p => { s += `<circle cx="${p[0]}" cy="${p[1]}" r="7.5" fill="#fff" stroke="${K}" stroke-width="2.5"/>`; });
+    s += line(134, 128, 148, 128, K, 2.5);
+    s += stroke('M14 112 H78 C98 112 98 86 82 86 C72 86 70 98 79 100', K, 3.5) + stroke('M26 130 H96', K, 3.5) + stroke('M14 148 H100 C124 148 124 174 106 174 C95 174 93 162 102 160', K, 3.5);
+    return s;
   },
   beatbox(A, B) {
     let s = rect(84, 28, 40, 64, K, 20) + rect(90, 34, 28, 52, '#fff', 14, ' opacity=".2"');
@@ -722,7 +732,7 @@ document.getElementById('csv').addEventListener('change', (e) => {
   rd.onload = () => {
     codeRows = parseCsv(String(rd.result));
     const per = {}; codeRows.forEach(r => { per[r.card] = (per[r.card] || 0) + 1; });
-    const decks = Math.min(...DECK.map(d => per[d[2]] || 0));
+    const decks = Math.min(...DECK.map(d => per[d[2]] || Infinity).concat(codeRows.length ? [] : [0]));   // a card added after minting has no codes yet
     const missing = DECK.filter(d => !per[d[2]]).map(d => d[1]);
     const info = document.getElementById('csvInfo');
     info.innerHTML = codeRows.length

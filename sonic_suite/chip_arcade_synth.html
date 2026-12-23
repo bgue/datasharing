@@ -311,6 +311,13 @@ core = SonicCore.create({
   id: 'chip', accent: '#4ade80', voices: CHANS, bpm: 128, bars: 2, reverb: 0.05, echo: 0.06, reverbSeconds: 1,
   hello: 'Level 1: record a noise-drum loop with 4+ hits.',
   play: (voice, ev, t) => chip(voice, ev.a & 7, t, voice === 0 ? 0.1 : Math.max(1, ev.b) * core.stepDur()),
+  midiPrograms: [80, 38, 80, 80],
+  midi: (voice, ev) => {
+    const b = ev.a & 7, len = Math.max(1, ev.b);
+    if (voice === 0) return [{ n: ['kick', 'snare', 'hat', 'openhat', 'tom1', 'floor', 'crash', 'tri'][b], drum: true }];
+    if (voice < 3) return [{ n: degMidi(b, voice === 1 ? 36 : 60), len }];
+    return Array.from({ length: len * 2 }, (_, k) => ({ n: degMidi(CHORDS[b] + [0, 2, 4, 7][k % 4], 60), len: 0.5, late: k / 2 }));
+  },
   onPlayed: (voice, ev) => { flashBtn(ev.a & 7); if (voice === core.voice) hero.jump = performance.now(); },
   evRow: (ev) => (ev.a & 7) / 7,
   params: {

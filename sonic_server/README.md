@@ -76,7 +76,7 @@ Run this on your own computer:
 ```sh
 cd sonic_server
 export SONIC_URL=https://<app>.fly.dev ADMIN_TOKEN=<your admin token>
-node admin.js mint all 50 "first print run" > codes.csv      # 50 codes for each of the 25 cards
+node admin.js mint all 50 "first print run" > codes.csv      # 50 codes for every card
 node admin.js mint tr808-work 200 "808 restock" > more.csv
 ```
 
@@ -97,6 +97,8 @@ node admin.js revoke-tape <id>        # switch off the phone that made it
 node admin.js revoke-tape <id> --card # switch off the whole card
 node admin.js revoke tr808-work#0042  # same, by serial or code
 node admin.js reset tr808-work#0042   # kid got a new phone: free the card's slots
+node admin.js scores                  # the Ear Gym leaderboard, with entry ids and the card behind each name
+node admin.js unscore <entry-id>      # take a name off it
 node admin.js stats
 ```
 
@@ -116,10 +118,16 @@ On the home page, kids see which card the phone holds and a **Delete my short li
 | `GET /c/<slug>` | Trading-card QR codes. Opens the card's synth. With `?k=<code>`, it activates the card first. |
 | `POST /api/redeem` | `{ code }` → `{ token, card, serial }`. 10 tries per 10 minutes per IP, plus a cap on wrong codes from everyone. |
 | `GET /api/me` | Checks a device token (`Authorization: Bearer`). |
+| `GET /api/scores` | The Ear Gym leaderboard, one list per level, most questions answered first. Needs a device token. |
+| `POST /api/scores` | `{ name, level, fielded, right }` adds to a nickname's count. `POST /api/scores/rename` takes `{ from, to }`. `DELETE /api/scores` takes `{ name }` and only works on your own. |
 | `POST /api/tapes/<id>/report` | `{ reason }`. Anyone with the link. |
-| `/api/admin/…` | `stats`, `codes`, `revoke`, `reset`, `reports`, `tapes/<id>` (GET, DELETE, `/restore`). Needs `Authorization: Bearer <ADMIN_TOKEN>`. Use `admin.js`. |
+| `/api/admin/…` | `stats`, `codes`, `revoke`, `reset`, `reports`, `scores`, `scores/<id>` (DELETE), `tapes/<id>` (GET, DELETE, `/restore`). Needs `Authorization: Bearer <ADMIN_TOKEN>`. Use `admin.js`. |
 
 A short link's manifest is `{ "kind": "link", "synth": "say_it_again_synth.html", "hash": "v=1&…" }`. The synths make these themselves: when a loop's link is longer than 1,500 characters, Send loop stores it and shares `/t/<id>` instead.
+
+### The Ear Gym leaderboard
+
+`scores.json` in the data folder holds nicknames (up to 14 letters and numbers), counts per level and which phone they came from. Names are unique, a phone can have four, and only people with a card can see the board. The game runs in the browser, so someone determined could send made-up answers. The server limits that: a phone earns room for one more question every 1.5 seconds, with 200 saved up at most and 1,000 a day.
 
 ### Rules
 

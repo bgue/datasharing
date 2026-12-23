@@ -315,6 +315,7 @@ core = SonicCore.create({
   id: 'beatbox', accent: '#e879f9', voices: SonicDrums.KITS, bpm: 90, bars: 2, reverb: 0.1, echo: 0.03,
   hello: 'Start the mic, beatbox a groove, then tap Record.',
   play: (voice, ev, t) => drum(voice, ev.a & 3, t, ev.b / 31),
+  midi: (voice, ev) => [{ n: SOUNDS[ev.a & 3].piece, drum: true, v: ev.b / 31 }],
   onPlayed: (voice, ev, color) => { flashPad(ev.a & 3, color); popWord(ev.a & 3, ev.b / 31); },
   evRow: (ev) => (ev.a & 3) / 3,
   shareText: (n) => n ? 'I beatboxed this. Add a layer!' : 'Beatbox with me!',

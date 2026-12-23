@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>Windpipe — Sonic Suite</title>
+  <script src="sonic-unlock.js"></script>
+<style>
+  :root { --bg: #071013; --panel: #0f1a1f; --panel2: #18272e; --line: rgba(203,213,225,.16); --text: #f1f5f9; --dim: #94a3b8; --accent: #5eead4; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+  body { padding: env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + 8px); }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; }
+  header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+  h1 { font-size: 18px; margin: 0; } h1 small { display: block; font-size: 11px; color: var(--dim); font-weight: 500; }
+  .badge { font: 600 11px ui-monospace, Menlo, monospace; padding: 3px 8px; border-radius: 999px; background: rgba(94,234,212,.12); color: var(--accent); border: 1px solid rgba(94,234,212,.35); }
+  a.home { color: var(--dim); font-size: 12px; text-decoration: none; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 10px; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  button.b { font: inherit; cursor: pointer; border-radius: 12px; padding: 9px 12px; font-weight: 700; font-size: 13px; color: var(--text); background: var(--panel2); border: 1px solid var(--line); touch-action: manipulation; }
+  button.b.on { outline: 2px solid var(--accent); }
+  #micBtn { font-size: 15px; padding: 12px 16px; background: #0f766e; border-color: transparent; } #micBtn.live { background: #be123c; }
+  .voices { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 8px; } .voices button { padding: 9px 4px; }
+  .scope { width: 100%; height: 130px; display: block; border-radius: 14px; background: #040a0c; margin-top: 8px; }
+  .play { touch-action: none; user-select: none; -webkit-user-select: none; margin-top: 8px; }
+  .keys { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 5px; }
+  .key { height: 150px; border-radius: 14px; background: var(--panel2); border: 1px solid var(--line); display: flex; flex-direction: column; justify-content: flex-end; align-items: center; padding-bottom: 8px; font-weight: 800; font-size: 14px; cursor: pointer; }
+  .key.safe { border-color: var(--accent); box-shadow: inset 0 -5px 0 var(--accent); } .key.lit { background: var(--accent); color: #042f2e; }
+  .holes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .side { display: grid; gap: 10px; } .hole { height: 82px; border-radius: 41px; background: #040a0c; border: 3px solid #475569; display: flex; align-items: center; justify-content: center; font: 700 12px system-ui; color: var(--dim); cursor: pointer; }
+  .hole.lit { background: var(--accent); border-color: var(--accent); color: #042f2e; }
+  .chart { display: grid; grid-template-columns: repeat(auto-fit, minmax(44px, 1fr)); gap: 4px; margin-top: 8px; }
+  .fing { text-align: center; border-radius: 8px; padding: 4px 0; background: var(--panel2); font: 700 12px system-ui; color: var(--dim); } .fing.on { background: var(--accent); color: #042f2e; }
+  .fing svg { display: block; margin: 2px auto 0; }
+  .oct { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
+  .hint { font-size: 12px; color: var(--dim); margin: 8px 0 0; line-height: 1.45; } .say { font-size: 13px; margin: 8px 0 0; min-height: 1.4em; }
+  label.t { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dim); } label.t select { font: 600 13px system-ui; color: var(--text); background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Windpipe <small>Blow on your phone. Harder is louder and brighter.</small></h1>
+    <div class="row"><span class="badge">#38</span><a class="home" href="index.html">← All synths</a></div>
+  </header>
+
+  <section class="panel">
+    <div class="row" style="justify-content: space-between;">
+      <button class="b" id="micBtn" type="button">🎤 Blow for real</button>
+      <label class="t">Buttons <select id="modeSel"><option value="keys">One button per note</option><option value="holes">Four finger holes</option></select></label>
+    </div>
+    <div class="voices" id="voiceRow"></div>
+    <canvas class="scope" id="cv" aria-label="How hard you are blowing and which note is playing"></canvas>
+    <p class="say" id="say">Hold a note. Slide your finger up the button to blow harder.</p>
+    <div class="play" id="play"></div>
+    <div class="oct" id="octRow"></div>
+    <div class="row" style="margin-top: 10px;">
+      <label class="t" id="sensWrap" style="display: none;">Puff needed <input id="sens" type="range" min="1" max="10" value="5" aria-label="How hard you have to blow" /></label>
+      <button class="b" id="bendBtn" type="button">📱 Tilt bends notes: off</button>
+      <button class="b" id="midiBtn" type="button" style="display: none;">🔌 Plug in a wind controller</button>
+    </div>
+    <p class="hint">Blow across the bottom of the phone, where the microphone is. Headphones help, because then it only hears you. On the flute, a really hard blow jumps up an octave.</p>
+  </section>
+
+  <section class="panel" id="bandMount" aria-label="Backing band"></section>
+  <section class="panel" id="looperMount" aria-label="Looper"></section>
+  <section class="panel row" id="settingsMount" aria-label="Tempo"></section>
+</div>
+
+<script src="sonic-mic.js"></script>
+<script src="sonic-drums.js"></script>
+<script src="sonic-band.js"></script>
+<script src="sonic-core.js"></script>
+<script>
+/* ============================================================
+   Windpipe — Sonic Suite #38
+   A breath-controlled solo voice, in the spirit of the 1980s wind controllers: breath sets loudness
+   and brightness, fingers set the pitch, tilt bends it. One note at a time, and notes slur together
+   while you keep blowing.
+   Breath comes from the mic (only the rumble below about 120 Hz, which a phone's speaker can't make),
+   from how high you touch a button, or from a MIDI wind controller (CC 2).
+   Loop events: a = midi note, b = breath (high 4 bits) and length in steps - 1 (low 4 bits).
+   ============================================================ */
+const VOICES = [
+  { name: '🎷 Reed', color: '#fbbf24' },
+  { name: '🪈 Flute', color: '#5eead4' },
+  { name: '🎺 Brass', color: '#fb923c' },
+  { name: '🚀 Synth', color: '#a78bfa' }
+];
+const NOTE = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
+const HOLE = [5, 4, 2, 1];   // semitones each open hole adds, so four holes cover a whole octave
+const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+const $ = (id) => document.getElementById(id);
+let core, band, oct = 0, mode = 'keys', linkParams;
+
+// ---------- The voice ----------
+let curve = null, reedWave = null;
+function makeVoice(v, t) {
+  const ctx = core.ctx(), src = ctx.createGain(), lp = ctx.createBiquadFilter(), amp = ctx.createGain(), oscs = [], extra = [];
+  amp.gain.value = 0; lp.type = 'lowpass'; lp.Q.value = [2.5, 0.7, 1.5, 6][v];
+  const add = (type, mul, det, lev) => { const o = ctx.createOscillator(), g = ctx.createGain(); if (type === 'reed') o.setPeriodicWave(reedWave); else o.type = type; o._m = mul; o.detune.value = det; o._d = det; g.gain.value = lev; o.connect(g); g.connect(src); o.start(t); oscs.push(o); };
+  if (!reedWave) { const re = new Float32Array(20), im = new Float32Array(20); for (let k = 1; k < 20; k++) im[k] = (k % 2 ? 1 : 0.45) / Math.pow(k, 0.85); reedWave = ctx.createPeriodicWave(re, im); }
+  if (v === 0) { add('reed', 1, 0, 0.55); add('sawtooth', 1, 5, 0.12); }
+  else if (v === 1) { add('sine', 1, 0, 0.8); add('sine', 2, 0, 0.16); add('triangle', 1, 0, 0.12); }
+  else if (v === 2) { add('sawtooth', 1, -3, 0.4); add('sawtooth', 1, 4, 0.4); }
+  else { add('sawtooth', 1, -9, 0.32); add('square', 1, 8, 0.25); add('square', 0.5, 0, 0.2); }
+  let head = src;
+  if (v !== 1) { if (!curve) { curve = new Float32Array(513); for (let i = 0; i < 513; i++) { const x = i / 256 - 1; curve[i] = Math.tanh(x * 1.8 + 0.12) - Math.tanh(0.12); } } const ws = ctx.createWaveShaper(); ws.curve = curve; src.connect(ws); head = ws; }
+  head.connect(lp); lp.connect(amp); amp.connect(core.out());
+  const ns = ctx.createBufferSource(), nf = ctx.createBiquadFilter(), ng = ctx.createGain();   // air
+  ns.buffer = core.noise(); ns.loop = true; nf.type = 'bandpass'; nf.Q.value = v === 1 ? 3 : 1; ng.gain.value = 0; ns.connect(nf); nf.connect(ng); ng.connect(core.out()); ns.start(t);
+  const vib = ctx.createOscillator(), vg = ctx.createGain(); vib.frequency.value = 5.2; vg.gain.value = 0; vib.connect(vg); oscs.forEach(o => vg.connect(o.detune)); vib.start(t);
+  let f0 = 440, over = false;
+  return {
+    note(m, tt, glide) { f0 = hz(m + (over ? 12 : 0)); oscs.forEach(o => glide ? o.frequency.setTargetAtTime(f0 * o._m, tt, glide) : o.frequency.setValueAtTime(f0 * o._m, tt)); nf.frequency.setTargetAtTime(Math.min(9000, f0 * (v === 1 ? 2 : 3)), tt, 0.01); vg.gain.cancelScheduledValues(tt); vg.gain.setTargetAtTime(0, tt, 0.02); vg.gain.setTargetAtTime([14, 12, 9, 16][v], tt + 0.45, 0.25); this.m = m; },
+    breath(b, tt, slew) {
+      slew = slew || 0.018;
+      if (v === 1) { const was = over; over = over ? b > 0.72 : b > 0.93; if (was !== over && this.m != null) { f0 = hz(this.m + (over ? 12 : 0)); oscs.forEach(o => o.frequency.setTargetAtTime(f0 * o._m, tt, 0.012)); } }
+      const lo = f0 * [1.2, 2, 0.9, 1][v], hi = Math.min(12000, f0 * [9, 5, 13, 14][v]);
+      lp.frequency.setTargetAtTime(lo * Math.pow(hi / lo, Math.pow(b, 0.8)), tt, slew);
+      amp.gain.setTargetAtTime(b < 0.01 ? 0 : [0.34, 0.42, 0.3, 0.26][v] * Math.pow(b, 1.15), tt, slew);
+      ng.gain.setTargetAtTime(b * [0.035, 0.13, 0.02, 0.012][v], tt, slew);
+    },
+    bend(c, tt) { oscs.forEach(o => o.detune.setTargetAtTime(o._d + c, tt, 0.03)); },
+    stop(tt) { oscs.concat([ns, vib]).forEach(o => o.stop(tt)); }
+  };
+}
+function loopNote(voice, ev, t) {
+  if (!core.ctx()) return;
+  t = Math.max(t, core.ctx().currentTime);
+  const br = 0.2 + (ev.b >> 4) / 15 * 0.8, len = ((ev.b & 15) + 1) * core.stepDur(), v = makeVoice(voice, t);
+  v.note(ev.a, t); v.breath(br * 0.75, t, 0.012); v.breath(Math.min(0.92, br), t + 0.05, len * 0.3); v.breath(0, t + len * 0.92, 0.03); v.stop(t + len + 0.35);
+}
+
+// ---------- Breath + fingers -> the live voice ----------
+const now = { midi: null, breath: 0, touch: 0, mic: 0, ext: 0, sounding: false };
+let live = null, liveVoice = -1, rec = null, bendC = 0;
+const trail = [];
+function ensureLive() {
+  const ctx = core.initAudio();
+  if (live && liveVoice === core.voice) return;
+  if (live) { live.breath(0, ctx.currentTime); live.stop(ctx.currentTime + 0.3); }
+  live = makeVoice(core.voice, ctx.currentTime); liveVoice = core.voice; now.sounding = false;
+}
+function endRec() { if (!rec) return; const len = Math.max(1, Math.min(16, Math.round((core.ctx().currentTime - rec.t0) / core.stepDur()))); if (rec.e) rec.e.b = (Math.round(rec.pk * 15) << 4) | (len - 1); rec = null; }
+function startRec(m, b) { endRec(); rec = { e: core.hit({ a: m, b: Math.round(b * 15) << 4 }, mic ? 0.03 : 0), t0: core.ctx().currentTime, pk: b }; }
+function update() {   // called whenever the breath or the fingering changes
+  const b = Math.max(now.mic, now.touch, now.ext), on = b > 0.03 && now.midi != null;
+  if (!live) { if (!on) { now.breath = b; return; } ensureLive(); }
+  const t = core.ctx().currentTime;
+  if (on) {
+    if (live.m !== now.midi || !now.sounding) { live.note(now.midi, t, now.sounding ? 0.009 : 0); startRec(now.midi, b); }
+    else if (rec) rec.pk = Math.max(rec.pk, b);
+  } else if (now.sounding) endRec();
+  if (on !== now.sounding || Math.abs(b - now.breath) > 0.002 || !on) live.breath(on ? b : 0, t, on ? 0.018 : 0.03);
+  now.breath = b; now.sounding = on;
+}
+
+// ---------- Mic breath ----------
+let mic = null, micBusy = false, lpA = 0, lpB = 0, lpC = 0, lpD = 0, floor = 0.004;
+function micBlock(d) {
+  const k = 1 - Math.exp(-2 * Math.PI * 120 / mic.sampleRate); let s = 0;
+  for (let i = 0; i < d.length; i++) { lpA += k * (d[i] - lpA); lpB += k * (lpA - lpB); lpC += k * (lpB - lpC); lpD += k * (lpC - lpD); s += lpD * lpD; }
+  const r = Math.sqrt(s / d.length), need = 0.24 * Math.pow(0.78, 10 - +$('sens').value);
+  floor = r < floor ? r : Math.min(0.02, floor * 1.0015 + 1e-6);   // room rumble
+  const raw = Math.max(0, Math.min(1, (r - floor * 2.5 - need * 0.12) / need)), want = Math.pow(raw, 0.6);
+  now.mic += (want - now.mic) * (want > now.mic ? 0.6 : 0.35); if (now.mic < 0.02) now.mic = 0;
+  update();
+}
+$('micBtn').onclick = async () => {
+  if (micBusy) return;
+  if (mic) { mic.close(); mic = null; now.mic = 0; update(); $('micBtn').textContent = '🎤 Blow for real'; $('micBtn').classList.remove('live'); $('sensWrap').style.display = 'none'; say('Hold a note. Slide your finger up the button to blow harder.'); buildPlay(); return; }
+  core.initAudio(); micBusy = true; $('micBtn').textContent = 'Starting…';
+  try { mic = await SonicMic.open(core.ctx(), { echoCancellation: false, block: 512 }); }
+  catch (e) { micBusy = false; $('micBtn').textContent = '🎤 Blow for real'; core.toast('The microphone is blocked. Allow it in Settings.'); return; }
+  micBusy = false; floor = 0.004; lpA = lpB = lpC = lpD = 0; mic.onBlock = micBlock; clearFingers();
+  $('micBtn').textContent = '■ Stop the mic'; $('micBtn').classList.add('live'); $('sensWrap').style.display = '';
+  say('Hold a note and blow across the bottom of the phone.');
+};
+function say(t) { if ($('say').textContent !== t) $('say').textContent = t; }
+
+// ---------- Fingers ----------
+const fingers = new Map();   // pointer -> { el, y }
+function clearFingers() { fingers.clear(); now.touch = 0; now.midi = mode === 'holes' && mic ? holeMidi() : null; update(); lit(); }
+function keyMidi(i) { return band.scaleNote(i) + oct * 12; }
+function covered() { const c = [0, 0, 0, 0]; fingers.forEach(f => { if (f.el.dataset.h != null) c[+f.el.dataset.h] = 1; }); return c; }
+function holeMidi() { const c = covered(), k = band.key(); return 60 + (k > 6 ? k - 12 : k) + oct * 12 + HOLE.reduce((s, v, i) => s + (c[i] ? 0 : v), 0); }
+function refinger() {
+  if (mode === 'holes') { now.midi = fingers.size || mic ? holeMidi() : null; }
+  else { let last = null; fingers.forEach(f => { last = f; }); now.midi = last ? keyMidi(+last.el.dataset.k) : null; }
+  let t = 0; if (!mic) fingers.forEach(f => { t = Math.max(t, f.y); });
+  now.touch = t; update(); lit();
+}
+function touchY(e, el) { const r = el.getBoundingClientRect(); return Math.max(0.25, Math.min(1, 1.05 - (e.clientY - r.top) / r.height * 0.8)); }
+const play = $('play');
+play.addEventListener('pointerdown', (e) => {
+  const el = e.target.closest('.key,.hole'); if (!el) return;
+  e.preventDefault(); if (e.target.releasePointerCapture) try { e.target.releasePointerCapture(e.pointerId); } catch (x) {}
+  core.initAudio(); fingers.set(e.pointerId, { el, y: touchY(e, el) }); refinger();
+});
+window.addEventListener('pointermove', (e) => {
+  const f = fingers.get(e.pointerId); if (!f) return;
+  if (mode === 'keys') { const el = document.elementFromPoint(e.clientX, e.clientY), k = el && el.closest && el.closest('.key'); if (k) f.el = k; }   // slide across to slur
+  f.y = touchY(e, f.el); refinger();
+});
+['pointerup', 'pointercancel'].forEach(n => window.addEventListener(n, (e) => { if (fingers.delete(e.pointerId)) refinger(); }));
+window.addEventListener('blur', () => { if (fingers.size) clearFingers(); });
+const KEYS = 'asdfghjk', down = new Set();
+document.addEventListener('keydown', (e) => {
+  if (/INPUT|SELECT/.test(e.target.tagName) || e.metaKey || e.ctrlKey) return;
+  const i = KEYS.indexOf(e.key.toLowerCase()); if (e.repeat || e.key.length !== 1 || i < 0) return;
+  const el = play.querySelector(mode === 'keys' ? `[data-k="${i}"]` : `[data-h="${i}"]`); if (el) { down.add(i); fingers.set('k' + i, { el, y: 0.75 }); refinger(); }
+});
+document.addEventListener('keyup', (e) => { const i = KEYS.indexOf(e.key.toLowerCase()); if (down.delete(i)) { fingers.delete('k' + i); refinger(); } });
+
+function buildPlay() {
+  play.innerHTML = '';
+  if (mode === 'keys') {
+    const g = document.createElement('div'); g.className = 'keys';
+    for (let i = 0; i < 8; i++) { const k = document.createElement('div'); k.className = 'key'; k.dataset.k = i; g.appendChild(k); }
+    play.appendChild(g);
+  } else {
+    play.innerHTML = '<div class="holes"><div class="side"><div class="hole" data-h="0">left pointer</div><div class="hole" data-h="1">left middle</div></div><div class="side"><div class="hole" data-h="2">right pointer</div><div class="hole" data-h="3">right middle</div></div></div>';
+    const ch = document.createElement('div'); ch.className = 'chart';
+    [0, 2, 4, 5, 7, 9, 11, 12].forEach(s => {
+      let c = [1, 1, 1, 1], best = null; for (let m = 0; m < 16; m++) { const o = [m & 8, m & 4, m & 2, m & 1].map(x => x ? 1 : 0); if (HOLE.reduce((a, v, i) => a + o[i] * v, 0) === s && (!best || o.join('') > best.join(''))) best = o; } c = best.map(x => 1 - x);
+      const f = document.createElement('div'); f.className = 'fing'; f.dataset.s = s; f.innerHTML = '<span></span><svg width="26" height="26" aria-hidden="true">' + [[7, 7], [7, 19], [19, 7], [19, 19]].map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="4.5" fill="${c[i] ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.5"/>`).join('') + '</svg>'; ch.appendChild(f);
+    });
+    play.appendChild(ch);
+    if (!mic) say('Cover holes with your fingers. Filled dots in the chart are fingers down. The last note needs no fingers, so it only plays with the mic.');
+  }
+  const or = $('octRow'); or.innerHTML = '';
+  [['Low', -1], ['Middle', 0], ['High', 1]].forEach(([n, v]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'b' + (oct === v ? ' on' : ''); b.textContent = n; b.onclick = () => { oct = v; buildPlay(); refinger(); core.save(); }; or.appendChild(b); });
+  lit();
+}
+function lit() {
+  if (!band) return;
+  play.querySelectorAll('.key').forEach(k => { const m = keyMidi(+k.dataset.k), nm = NOTE[m % 12]; if (k.textContent !== nm) k.textContent = nm; k.classList.toggle('lit', now.midi === m && fingers.size > 0); k.classList.toggle('safe', !band.style().off && band.isSafe(m)); });
+  const c = covered(); play.querySelectorAll('.hole').forEach(h => h.classList.toggle('lit', !!c[+h.dataset.h]));
+  const k = band.key(), root = 60 + (k > 6 ? k - 12 : k) + oct * 12;
+  play.querySelectorAll('.fing').forEach(f => { f.firstChild.textContent = NOTE[(root + +f.dataset.s) % 12]; f.classList.toggle('on', now.midi === root + +f.dataset.s); });
+}
+
+// ---------- Tilt bends the note ----------
+let bendOn = false, gamma0 = null;
+function onOrient(e) {
+  if (!bendOn || e.gamma == null) return;
+  if (gamma0 == null || !now.sounding) { gamma0 = e.gamma; bendC = 0; }   // however you hold it when the note starts is straight
+  else { let d = e.gamma - gamma0; if (d > 90) d -= 180; if (d < -90) d += 180; const x = Math.sign(d) * Math.max(0, Math.abs(d) - 6) / 34; bendC = Math.max(-1, Math.min(1, x)) * 200; }
+  if (live) live.bend(bendC, core.ctx().currentTime);
+}
+$('bendBtn').onclick = async () => {
+  if (!bendOn && window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function') {
+    try { if (await DeviceOrientationEvent.requestPermission() !== 'granted') { core.toast('Motion is switched off in Settings.'); return; } } catch (e) { return; }
+  }
+  bendOn = !bendOn; bendC = 0; if (live) live.bend(0, core.ctx().currentTime);
+  $('bendBtn').textContent = '📱 Tilt bends notes: ' + (bendOn ? 'on' : 'off'); $('bendBtn').classList.toggle('on', bendOn);
+};
+window.addEventListener('deviceorientation', onOrient);
+
+// ---------- A real MIDI wind controller (Chrome, Edge and Firefox; Safari has no MIDI) ----------
+let extNotes = [], extCC = false;
+function onMidi(e) {
+  const [s, a, b] = e.data, k = s & 0xf0;
+  if (k === 0x90 && b) { extNotes = extNotes.filter(n => n !== a).concat(a); now.midi = a; if (!extCC) now.ext = b / 127; core.initAudio(); }
+  else if (k === 0x80 || k === 0x90) { extNotes = extNotes.filter(n => n !== a); if (extNotes.length) now.midi = extNotes[extNotes.length - 1]; else now.ext = 0; }
+  else if (k === 0xb0 && (a === 2 || a === 11)) { extCC = true; now.ext = extNotes.length ? b / 127 : 0; }   // breath
+  else if (k === 0xd0) { extCC = true; now.ext = extNotes.length ? a / 127 : 0; }   // some send breath as aftertouch
+  else if (k === 0xe0) { if (live) live.bend((((b << 7) | a) - 8192) / 8192 * 200, core.ctx().currentTime); return; }
+  else return;
+  update(); lit();
+}
+if (navigator.requestMIDIAccess) {
+  $('midiBtn').style.display = '';
+  $('midiBtn').onclick = async () => {
+    core.initAudio();
+    try {
+      const acc = await navigator.requestMIDIAccess(), hook = () => { const names = []; acc.inputs.forEach(i => { i.onmidimessage = onMidi; names.push(i.name); }); $('midiBtn').textContent = names.length ? '🔌 ' + names[0] : '🔌 Nothing plugged in yet'; };
+      hook(); acc.onstatechange = hook;
+    } catch (e) { core.toast('This browser said no to MIDI.'); }
+  };
+}
+
+// ---------- Picture: the breath as a ribbon, its height is the pitch ----------
+const cv = $('cv'), cx = cv.getContext('2d');
+function draw() {
+  requestAnimationFrame(draw);
+  const dpr = Math.min(2, window.devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight; if (!w) return;
+  if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, w, h);
+  const b = now.sounding ? now.breath : 0, m = now.midi == null ? (trail.length ? trail[trail.length - 1].m : 66) : now.midi + bendC / 100;
+  trail.push({ b, m, c: VOICES[core.voice].color }); const N = Math.floor((w - 60) / 3); while (trail.length > N) trail.shift();
+  const Y = (x) => h - 16 - Math.max(0, Math.min(1, (x - 46) / 42)) * (h - 32), x0 = w - 50 - trail.length * 3;
+  for (let i = 1; i < trail.length; i++) { const p = trail[i]; if (p.b < 0.02) continue; const r = 1 + p.b * 17; cx.globalAlpha = 0.25 + 0.75 * i / trail.length; cx.fillStyle = p.c; cx.fillRect(x0 + i * 3, Y(p.m) - r, 3.4, r * 2); }
+  cx.globalAlpha = 1;
+  const raw = Math.max(now.mic, now.touch, now.ext); cx.fillStyle = '#1e293b'; cx.fillRect(w - 26, 10, 14, h - 20); cx.fillStyle = raw > 0.93 ? '#fb7185' : VOICES[core.voice].color; cx.fillRect(w - 26, 10 + (h - 20) * (1 - raw), 14, (h - 20) * raw);
+  if (now.sounding) { cx.fillStyle = '#f1f5f9'; cx.font = '800 24px system-ui'; cx.fillText(NOTE[now.midi % 12], 14, 32); }
+}
+
+// ---------- Looper and band ----------
+core = SonicCore.create({
+  id: 'windpipe', accent: '#5eead4', voices: VOICES, bpm: 126, bars: 4, reverb: 0.28, echo: 0.12, reverbSeconds: 2.4,
+  hello: 'Tap Play for the band, then blow over the top.',
+  onStep: (abs, t) => { if (band) band.step(abs, t); },
+  play: (voice, ev, t) => loopNote(voice, ev, t + (band ? band.swing(ev.step) : 0)),
+  midiPrograms: [65, 73, 56, 81],
+  midi: (voice, ev) => [{ n: ev.a, len: (ev.b & 15) + 1, v: 0.3 + (ev.b >> 4) / 15 * 0.7, late: band.swing(ev.step) / core.stepDur() }],
+  midiExtra: (steps) => band.midi(steps), midiSteps: () => band.steps(),
+  evRow: (ev) => (ev.a - 46) / 42,
+  params: { get: () => band ? Object.assign(band.params(), { oct, fing: mode }) : {}, set: (p) => { linkParams = p; if (band) loadParams(); } },
+  onLoad: () => { buildVoices(); buildPlay(); },
+  shareText: (n) => n ? 'I blew this solo on my phone. Add a layer!' : 'Blow on your phone with me!',
+  mount: { looper: $('looperMount'), settings: $('settingsMount') }
+});
+band = SonicBand.create({ core, mount: $('bandMount'), style: 'jazz251', onChord: () => lit(), onChange: (tempo) => { if (tempo) core.setTempo(band.style().bpm); else core.save(); refinger(); } });
+function loadParams() { band.load(linkParams); oct = Math.max(-1, Math.min(1, Math.round(+linkParams.get('oct') || 0))); mode = linkParams.get('fing') === 'holes' ? 'holes' : 'keys'; $('modeSel').value = mode; }
+if (core.fromLink && linkParams) loadParams();
+$('modeSel').onchange = (e) => { mode = e.target.value; clearFingers(); say(mode === 'keys' ? 'Hold a note. Slide your finger up the button to blow harder.' : ''); buildPlay(); core.save(); };
+function buildVoices() {
+  const row = $('voiceRow'); row.innerHTML = '';
+  VOICES.forEach((v, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'b' + (i === core.voice ? ' on' : ''); b.textContent = v.name; b.onclick = () => { endRec(); core.voice = i; buildVoices(); ensureLive(); }; row.appendChild(b); });
+}
+buildVoices(); buildPlay();
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>

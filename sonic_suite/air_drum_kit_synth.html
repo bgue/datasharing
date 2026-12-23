@@ -405,6 +405,7 @@ core = SonicCore.create({
   id: 'air-drum', accent: '#f97316', voices: KITS, bpm: 96, bars: 2, reverb: 0.12, echo: 0.04,
   hello: 'Tap or air-drum a beat, then tap Record.',
   play: (voice, ev, t) => drum(voice, ev.a, t, ev.b / 31),
+  midi: (voice, ev) => PIECES[ev.a] ? [{ n: PIECES[ev.a].id, drum: true, v: ev.b / 31 }] : [],
   onPlayed: (voice, ev, color) => flash(ev.a, ev.b / 31, color),
   evRow: (ev) => ev.a / (PIECES.length - 1),
   params: { get: () => (lefty ? { lefty: 1 } : {}), set: (p) => { lefty = p.get('lefty') === '1'; document.getElementById('leftyToggle').checked = lefty; } },

@@ -104,6 +104,7 @@
         <button id="playBtn" class="big">▶ Play</button>
         <button id="shareBtn">🔗 Send loop</button>
         <button id="clipBtn">🎬 Clip</button>
+        <button id="gbBtn">🎼 GarageBand</button>
         <button id="undoBtn">↶ Undo</button>
         <button id="clearBtn">✕ Clear</button>
       </div>
@@ -137,6 +138,7 @@
     <label class="ctl"><input id="droneToggle" type="checkbox" /> Low hum</label>
   </section>
 
+<script src="sonic-export.js"></script>
 <!-- TRACKDECK_V3_START -->
   <section id="trackDeckBar" class="panel">
     <div class="row" style="justify-content: space-between;">
@@ -146,6 +148,7 @@
         <button id="tdRedoBtn" type="button" class="hidden">↻ Redo My Layer</button>
         <button id="tdPlayBtn" type="button">▶ Play Layers (0)</button>
         <button id="tdSaveBtn" type="button">⬇ Save Tape</button>
+        <button id="tdGbBtn" type="button">🎼 GarageBand</button>
         <button id="tdShareBtn" type="button">📤 Share Tape</button>
         <label class="filebtn">📂 Load Tape <input id="tdLoadInput" type="file" accept=".json,.tape.json,.synth.json" class="hidden" /></label>
       </div>
@@ -158,6 +161,7 @@
 <div id="toast"></div>
 
 <script src="sonic-clip.js"></script>
+<script src="sonic-export.js"></script>
 <script>
 /* ============================================================
    Mode Garden Looper — Sonic Suite #25
@@ -773,6 +777,13 @@ $('recBtn').onclick = () => {
 };
 $('playBtn').onclick = () => { if (isPlaying) stopTransport(); else { startTransport(false); setStatus(layers.length ? 'Looping. Tap Overdub to add a layer.' : 'Playing. Tap Record to capture a loop.'); } };
 $('undoBtn').onclick = () => { if (recLayer) { recLayer = null; } else layers.pop(); renderLayers(); syncButtons(); updateHash(); setStatus('Removed the last layer.'); };
+$('gbBtn').onclick = () => {
+  const on = layers.filter(L => !L.muted); if (!on.length) { setStatus('Record a loop first, then send it to GarageBand.'); return; }
+  // same notes as degToHz, rounded to the piano's tuning
+  const midiOf = (ev, voice) => Math.round(69 + 12 * Math.log2(degToHz(degFromStored(ev.deg), [1, 0, 0, -1][voice]) / 440));
+  SonicExport.saveMidi({ bpm: state.bpm, tracks: on.map((L, i) => ({ name: (i + 1) + ' ' + VOICES[L.voice].name, program: [14, 4, 89, 32][L.voice], notes: L.events.map(ev => ({ at: ev.step, len: Math.max(1, ev.len), n: midiOf(ev, L.voice), v: 0.8 })) })) }, 'note-garden-' + state.bpm + 'bpm.mid')
+    .then(r => { if (r !== 'cancelled') setStatus('Notes saved for GarageBand at ' + state.bpm + ' BPM.'); });
+};
 $('clearBtn').onclick = () => { if (layers.length && !confirm('Clear every layer?')) return; recLayer = null; layers = []; renderLayers(); syncButtons(); updateHash(); setStatus('Cleared. Tap Record to start fresh.'); };
 $('shareBtn').onclick = shareLoop;
 
@@ -1077,6 +1088,7 @@ function shareUrlNow() {
       });
       elPlayBtn.addEventListener('click', () => tdPlaying ? stopLayers() : startLayers());
       document.getElementById('tdSaveBtn').addEventListener('click', () => saveOrShareTape(false));
+      document.getElementById('tdGbBtn').addEventListener('click', () => { if (window.SonicExport) SonicExport.saveTape(tdTracks, getBpm(), 'sonic-tape', m => { elStatus.textContent = m; }); });
       document.getElementById('tdShareBtn').addEventListener('click', () => saveOrShareTape(true));
 
       document.getElementById('tdLoadInput').addEventListener('change', e => {

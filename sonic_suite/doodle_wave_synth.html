@@ -278,6 +278,8 @@ core = SonicCore.create({
   id: 'doodle', accent: '#facc15', voices: VOICES, bpm: 100, bars: 2, reverb: 0.22, echo: 0.14,
   hello: 'Draw two waves, play the keys, then tap Record.',
   play: (voice, ev, t) => playLoopNote(voice, ev, t),
+  midiPrograms: [4, 89, 38, 84],
+  midi: (voice, ev) => [{ n: degToMidi(ev.a) + VOICES[voice].oct * 12, len: (ev.b & 15) + 1 }],
   onPlayed: (voice, ev) => { const k = document.querySelector(`.key[data-d="${ev.a}"]`); if (k) { k.classList.add('lit'); setTimeout(litKeys, 120); } },
   evRow: (ev) => Math.max(0, Math.min(1, (ev.a - scale().length * 2) / (scale().length * 2 + 1))),
   params: {

@@ -340,6 +340,8 @@ core = SonicCore.create({
   id: 'scanner', accent: '#f43f5e', voices: VOICES, bpm: 100, bars: 2, reverb: 0.2, echo: 0.12,
   hello: 'Scan something colorful, or tap the slots to make a pattern.',
   play: (voice, ev, t) => play(voice, ev.a, t, ev.b / 31),
+  midiPrograms: [12, 14, 81, 0],
+  midi: (voice, ev) => voice === 3 ? [{ n: DRUMS[ev.a % 8] || 'rim', drum: true, v: ev.b / 31 }] : [{ n: noteOf(ev.a) + (voice === 1 ? 12 : 0), len: voice === 1 ? 4 : 2, v: ev.b / 31 }],
   evRow: (ev) => Math.min(1, ((ev.a >> 3) * 7 + (ev.a % 8)) / 20),
   params: {
     get: () => ({ key, scale: SCALES[scaleI].id }),

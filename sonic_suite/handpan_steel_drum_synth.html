@@ -120,6 +120,7 @@
     <label class="ctl"><input id="clickToggle" type="checkbox" /> Click</label>
   </section>
 
+<script src="sonic-export.js"></script>
 <!-- TRACKDECK_V3_START -->
   <section id="trackDeckBar" class="panel">
     <div class="row" style="justify-content: space-between;">
@@ -129,6 +130,7 @@
         <button id="tdRedoBtn" type="button" class="hidden">↻ Redo My Layer</button>
         <button id="tdPlayBtn" type="button">▶ Play Layers (0)</button>
         <button id="tdSaveBtn" type="button">⬇ Save Tape</button>
+        <button id="tdGbBtn" type="button">🎼 GarageBand</button>
         <button id="tdShareBtn" type="button">📤 Share Tape</button>
         <label class="filebtn">📂 Load Tape <input id="tdLoadInput" type="file" accept=".json,.tape.json,.synth.json" class="hidden" /></label>
       </div>
@@ -933,6 +935,7 @@ if (window.SonicClip) SonicClip.register({
       });
       elPlayBtn.addEventListener('click', () => tdPlaying ? stopLayers() : startLayers());
       document.getElementById('tdSaveBtn').addEventListener('click', () => saveOrShareTape(false));
+      document.getElementById('tdGbBtn').addEventListener('click', () => { if (window.SonicExport) SonicExport.saveTape(tdTracks, getBpm(), 'sonic-tape', m => { elStatus.textContent = m; }); });
       document.getElementById('tdShareBtn').addEventListener('click', () => saveOrShareTape(true));
 
       document.getElementById('tdLoadInput').addEventListener('change', e => {

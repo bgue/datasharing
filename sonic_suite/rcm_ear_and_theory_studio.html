@@ -9,11 +9,26 @@
   <style>
     body { font-family: 'Inter', sans-serif; background: #0a0d14; color: #f1f5f9; }
     .mono { font-family: 'JetBrains Mono', monospace; }
-    .card-perspective { perspective: 1000px; }
-    .card-inner { transition: transform 0.45s cubic-bezier(0.4, 0, 0.2, 1); transform-style: preserve-3d; }
-    .card-inner.flipped { transform: rotateY(180deg); }
-    .card-face { backface-visibility: hidden; }
-    .card-back { transform: rotateY(180deg); }
+    .q-topics { display: flex; flex-wrap: wrap; gap: 6px; }
+    .q-topics button { font: 600 13px system-ui, sans-serif; padding: 8px 12px; border-radius: 10px; border: 1px solid #334155; background: #1e293b; color: #cbd5e1; cursor: pointer; }
+    .q-topics button.on { background: #f59e0b; border-color: #f59e0b; color: #0b0d14; }
+    .q-card { max-width: 680px; width: 100%; margin: 0 auto; background: #101522; border: 1px solid #1e293b; border-radius: 18px; padding: 18px 16px; }
+    .q-card h2 { font: 700 20px/1.35 system-ui, sans-serif; color: #fff; margin: 10px 0 14px; }
+    .q-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; font-size: 12px; color: #94a3b8; }
+    .q-opts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .q-opts button { font: 600 15px/1.3 system-ui, sans-serif; padding: 13px 10px; border-radius: 12px; border: 1px solid #334155; background: #0b1020; color: #f1f5f9; cursor: pointer; overflow-wrap: anywhere; }
+    .q-opts button.right { background: #065f46; border-color: #34d399; } .q-opts button.wrong { background: #881337; border-color: #fb7185; } .q-opts button:disabled { cursor: default; }
+    .q-why { margin-top: 12px; padding: 12px; border-radius: 12px; background: #0c1a2b; border: 1px solid #1e3a5f; font: 15px/1.5 system-ui, sans-serif; color: #e2e8f0; } .q-why b { color: #fff; }
+    .q-links { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 14px; }
+    .q-links button, .q-text { font: 600 14px system-ui, sans-serif; background: none; border: 0; padding: 8px 0; color: #67e8f9; text-decoration: underline; cursor: pointer; } .q-text { font-size: 12px; padding: 0; }
+    .q-links .q-next { margin-left: auto; text-decoration: none; background: #334155; color: #fff; border-radius: 10px; padding: 10px 14px; } .q-links .q-next.go { background: #f59e0b; color: #0b0d14; }
+    .q-note { margin-top: 10px; padding: 12px; border-radius: 12px; background: #151b2b; font: 14px/1.5 system-ui, sans-serif; color: #cbd5e1; } .q-note b { color: #fff; } .q-note a { color: #67e8f9; margin-right: 14px; }
+    .q-dim { font: 13px/1.5 system-ui, sans-serif; color: #94a3b8; margin: 8px 0; } .q-you { font: 600 15px/1.5 system-ui, sans-serif; color: #fcd34d; margin: 8px 0; }
+    .q-board { list-style: none; margin: 10px 0; padding: 0; } .q-board li { display: flex; gap: 10px; align-items: baseline; padding: 9px 10px; border-radius: 10px; font: 600 15px system-ui, sans-serif; color: #e2e8f0; } .q-board li:nth-child(odd) { background: #151b2b; }
+    .q-board li.me { outline: 2px solid #f59e0b; } .q-board .rk { width: 26px; color: #94a3b8; } .q-board .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .q-board small { color: #94a3b8; font-weight: 500; }
+    .q-name { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; font: 13px system-ui, sans-serif; color: #94a3b8; }
+    .q-name input { flex: 1 1 140px; min-width: 0; font: 600 16px system-ui, sans-serif; padding: 10px; border-radius: 10px; border: 1px solid #334155; background: #0b1020; color: #fff; } .q-name button { font: 700 14px system-ui, sans-serif; padding: 11px 14px; border-radius: 10px; border: 0; background: #2563eb; color: #fff; cursor: pointer; }
+    [hidden] { display: none !important; }
   </style>
   <style id="sonic-suite-theme-tokens">
     :root {
@@ -50,9 +65,11 @@
         <span class="text-amber-300">Streak: <strong id="streakVal">0</strong></span>
         <span class="text-emerald-300">Score: <strong id="scoreVal">0 / 0</strong></span>
       </div>
-      <select id="levelSelect" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-cyan-300">
-        <option value="foundations">RCM Level: Prep – Grade 4</option>
-        <option value="advanced" selected>RCM Level: Grade 5 – ARCT</option>
+      <select id="levelSelect" aria-label="Level" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-cyan-300">
+        <option value="1">Level 1: Just starting</option>
+        <option value="2">Level 2: Getting going</option>
+        <option value="3">Level 3: Digging in</option>
+        <option value="4">Level 4: Deep end</option>
       </select>
       <button id="syncRoomBtn" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-cyan-300 transition">
         🌐 Use this key in the synths
@@ -69,10 +86,13 @@
       🎼 Read the notes
     </button>
     <button data-tab="cards" class="tab-btn px-4 py-1.5 rounded-lg text-xs font-medium bg-slate-800/80 text-slate-300 hover:bg-slate-800 transition">
-      🃏 Flashcards
+      🃏 Question cards
     </button>
     <button data-tab="voice" class="tab-btn px-4 py-1.5 rounded-lg text-xs font-medium bg-slate-800/80 text-slate-300 hover:bg-slate-800 transition">
       🎤 Sing in tune
+    </button>
+    <button data-tab="board" class="tab-btn px-4 py-1.5 rounded-lg text-xs font-medium bg-slate-800/80 text-slate-300 hover:bg-slate-800 transition">
+      🏆 Leaderboard
     </button>
   </nav>
 
@@ -176,38 +196,40 @@
       </div>
     </section>
 
-    <!-- TAB 3: RCM THEORY FLASHCARDS -->
+    <!-- TAB 3: QUESTION CARDS -->
     <section id="tab-cards" class="tab-panel hidden flex-col gap-4">
-      <div class="flex flex-wrap items-center justify-between gap-2 bg-[#101522] border border-slate-800 rounded-xl p-3">
-        <div class="flex flex-wrap gap-1.5">
-          <button data-cat="all" class="cat-btn px-3 py-1 rounded-lg text-xs font-semibold bg-amber-500 text-slate-950">All Cards</button>
-          <button data-cat="intervals" class="cat-btn px-3 py-1 rounded-lg text-xs font-medium bg-slate-800 text-slate-300">Intervals &amp; Chords</button>
-          <button data-cat="keys" class="cat-btn px-3 py-1 rounded-lg text-xs font-medium bg-slate-800 text-slate-300">Keys &amp; Modes</button>
-          <button data-cat="cadences" class="cat-btn px-3 py-1 rounded-lg text-xs font-medium bg-slate-800 text-slate-300">Cadences &amp; Meter</button>
+      <div class="q-topics" id="topicRow" role="group" aria-label="Topic"></div>
+      <div class="q-card">
+        <div class="q-top"><span id="cardCategory"></span><span id="cardCounter"></span></div>
+        <h2 id="cardQ"></h2>
+        <div class="q-opts" id="cardOpts"></div>
+        <div class="q-why" id="cardWhy" aria-live="polite" hidden></div>
+        <div class="q-links">
+          <button type="button" id="hintBtn" aria-expanded="false">Hint</button>
+          <button type="button" id="backBtn" aria-expanded="false">Background</button>
+          <button type="button" id="hearBtn">🔊 Hear it</button>
+          <button type="button" id="nextCardBtn" class="q-next">Skip →</button>
         </div>
-        <span id="cardCounter" class="mono text-xs text-slate-400">Card 1 / 12 · Mastered: 0</span>
+        <div class="q-note" id="hintBox" hidden></div>
+        <div class="q-note" id="backBox" hidden></div>
       </div>
+    </section>
 
-      <div class="card-perspective max-w-2xl w-full mx-auto h-64 cursor-pointer" id="flashcardBox">
-        <div id="flashcardInner" class="card-inner relative w-full h-full">
-          <!-- Front -->
-          <div class="card-face absolute inset-0 rounded-2xl border border-slate-700 bg-[#121828] p-6 flex flex-col items-center justify-center text-center shadow-2xl">
-            <span id="cardCategory" class="text-[11px] mono uppercase tracking-widest text-amber-400 mb-2">RCM Harmony</span>
-            <h3 id="cardFrontText" class="text-lg sm:text-xl font-bold text-white"></h3>
-            <span class="text-xs text-slate-400 mt-4">Click card to flip</span>
-          </div>
-          <!-- Back -->
-          <div class="card-face card-back absolute inset-0 rounded-2xl border border-cyan-500/40 bg-[#0d1824] p-6 flex flex-col items-center justify-center text-center shadow-2xl">
-            <span class="text-[11px] mono uppercase tracking-widest text-cyan-400 mb-2">Answer &amp; Rule</span>
-            <p id="cardBackText" class="text-sm sm:text-base text-slate-100 leading-relaxed"></p>
-          </div>
-        </div>
-      </div>
-
-      <div class="flex items-center justify-center gap-3">
-        <button id="prevCardBtn" class="px-4 py-2 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200">← Previous</button>
-        <button id="masterCardBtn" class="px-4 py-2 rounded-lg text-xs font-semibold bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/50 text-emerald-300">✓ Mark Mastered</button>
-        <button id="nextCardBtn" class="px-4 py-2 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200">Next →</button>
+    <!-- LEADERBOARD -->
+    <section id="tab-board" class="tab-panel hidden flex-col gap-4">
+      <div class="q-card">
+        <div class="q-topics" id="boardLevels" role="group" aria-label="Level"></div>
+        <h2 id="boardTitle"></h2>
+        <p class="q-dim">Most questions answered wins. Right and wrong both count, so have a go. The cards and “Name that sound” both add to your number.</p>
+        <p id="boardYou" class="q-you"></p>
+        <ol id="boardList" class="q-board"></ol>
+        <p id="boardMsg" class="q-dim" aria-live="polite"></p>
+        <form id="nameForm" class="q-name">
+          <label for="nameIn">Your nickname</label>
+          <input id="nameIn" maxlength="14" autocomplete="off" spellcheck="false" placeholder="e.g. Bassface" />
+          <button type="submit" id="nameBtn">Put me on the board</button>
+        </form>
+        <p class="q-dim">Everyone with a card can see the board, so use a nickname and leave out your last name. <button type="button" id="nameOff" class="q-text">Take me off the board</button></p>
       </div>
     </section>
 
@@ -305,6 +327,8 @@
 
   </main>
 
+  <script src="sonic-theory.js"></script>
+  <script src="sonic-card.js"></script>
   <script>
     // =========================================================================
     // 1. WEB AUDIO WARM ELECTRIC PIANO ENGINE
@@ -446,41 +470,41 @@
     // =========================================================================
     const DRILL_BANK = {
       intervals: [
-        { label: 'Minor 2nd', offsets: [0, 1], basic: false },
-        { label: 'Major 2nd', offsets: [0, 2], basic: true },
-        { label: 'Minor 3rd', offsets: [0, 3], basic: true },
-        { label: 'Major 3rd', offsets: [0, 4], basic: true },
-        { label: 'Perfect 4th', offsets: [0, 5], basic: true },
-        { label: 'Tritone', offsets: [0, 6], basic: false },
-        { label: 'Perfect 5th', offsets: [0, 7], basic: true },
-        { label: 'Minor 6th', offsets: [0, 8], basic: false },
-        { label: 'Major 6th', offsets: [0, 9], basic: true },
-        { label: 'Minor 7th', offsets: [0, 10], basic: false },
-        { label: 'Major 7th', offsets: [0, 11], basic: false },
-        { label: 'Perfect Octave', offsets: [0, 12], basic: true }
+        { label: 'Minor 2nd', offsets: [0, 1], lv: 3 },
+        { label: 'Major 2nd', offsets: [0, 2], lv: 1 },
+        { label: 'Minor 3rd', offsets: [0, 3], lv: 2 },
+        { label: 'Major 3rd', offsets: [0, 4], lv: 1 },
+        { label: 'Perfect 4th', offsets: [0, 5], lv: 2 },
+        { label: 'Tritone', offsets: [0, 6], lv: 3 },
+        { label: 'Perfect 5th', offsets: [0, 7], lv: 1 },
+        { label: 'Minor 6th', offsets: [0, 8], lv: 4 },
+        { label: 'Major 6th', offsets: [0, 9], lv: 2 },
+        { label: 'Minor 7th', offsets: [0, 10], lv: 3 },
+        { label: 'Major 7th', offsets: [0, 11], lv: 3 },
+        { label: 'Perfect Octave', offsets: [0, 12], lv: 1 }
       ],
       chords: [
-        { label: 'Major Triad', offsets: [0, 4, 7], basic: true },
-        { label: 'Minor Triad', offsets: [0, 3, 7], basic: true },
-        { label: 'Diminished Triad', offsets: [0, 3, 6], basic: true },
-        { label: 'Augmented Triad', offsets: [0, 4, 8], basic: false },
-        { label: 'Dominant 7th', offsets: [0, 4, 7, 10], basic: false },
-        { label: 'Major 7th', offsets: [0, 4, 7, 11], basic: false },
-        { label: 'Minor 7th', offsets: [0, 3, 7, 10], basic: false }
+        { label: 'Major Triad', offsets: [0, 4, 7], lv: 1 },
+        { label: 'Minor Triad', offsets: [0, 3, 7], lv: 1 },
+        { label: 'Diminished Triad', offsets: [0, 3, 6], lv: 2 },
+        { label: 'Augmented Triad', offsets: [0, 4, 8], lv: 3 },
+        { label: 'Dominant 7th', offsets: [0, 4, 7, 10], lv: 3 },
+        { label: 'Major 7th', offsets: [0, 4, 7, 11], lv: 4 },
+        { label: 'Minor 7th', offsets: [0, 3, 7, 10], lv: 4 }
       ],
       cadences: [
-        { label: 'Authentic (V → I)', chords: [[7, 11, 14], [0, 4, 7]], basic: true },
-        { label: 'Plagal (IV → I)', chords: [[5, 9, 12], [0, 4, 7]], basic: true },
-        { label: 'Half (I → V)', chords: [[0, 4, 7], [7, 11, 14]], basic: true },
-        { label: 'Deceptive (V → vi)', chords: [[7, 11, 14], [9, 12, 16]], basic: false }
+        { label: 'Authentic (V → I)', chords: [[7, 11, 14], [0, 4, 7]], lv: 1 },
+        { label: 'Plagal (IV → I)', chords: [[5, 9, 12], [0, 4, 7]], lv: 2 },
+        { label: 'Half (I → V)', chords: [[0, 4, 7], [7, 11, 14]], lv: 1 },
+        { label: 'Deceptive (V → vi)', chords: [[7, 11, 14], [9, 12, 16]], lv: 3 }
       ],
       modes: [
-        { label: 'Ionian (Major)', offsets: [0, 2, 4, 5, 7, 9, 11, 12], basic: true },
-        { label: 'Dorian', offsets: [0, 2, 3, 5, 7, 9, 10, 12], basic: true },
-        { label: 'Phrygian', offsets: [0, 1, 3, 5, 7, 8, 10, 12], basic: false },
-        { label: 'Lydian', offsets: [0, 2, 4, 6, 7, 9, 11, 12], basic: false },
-        { label: 'Mixolydian', offsets: [0, 2, 4, 5, 7, 9, 10, 12], basic: true },
-        { label: 'Aeolian (Natural Minor)', offsets: [0, 2, 3, 5, 7, 8, 10, 12], basic: true }
+        { label: 'Ionian (Major)', offsets: [0, 2, 4, 5, 7, 9, 11, 12], lv: 1 },
+        { label: 'Dorian', offsets: [0, 2, 3, 5, 7, 9, 10, 12], lv: 2 },
+        { label: 'Phrygian', offsets: [0, 1, 3, 5, 7, 8, 10, 12], lv: 3 },
+        { label: 'Lydian', offsets: [0, 2, 4, 6, 7, 9, 11, 12], lv: 3 },
+        { label: 'Mixolydian', offsets: [0, 2, 4, 5, 7, 9, 10, 12], lv: 2 },
+        { label: 'Aeolian (Natural Minor)', offsets: [0, 2, 3, 5, 7, 8, 10, 12], lv: 1 }
       ]
     };
 
@@ -491,9 +515,7 @@
     let streak = 0, correctTotal = 0, attemptsTotal = 0;
 
     function getActivePool() {
-      const lvl = document.getElementById('levelSelect').value;
-      const items = DRILL_BANK[currentDrill];
-      return lvl === 'foundations' ? items.filter(i => i.basic) : items;
+      return DRILL_BANK[currentDrill].filter(i => i.lv <= level());
     }
 
     function generatePrompt() {
@@ -563,6 +585,9 @@
           }
           document.getElementById('streakVal').textContent = streak;
           document.getElementById('scoreVal').textContent = `${correctTotal} / ${attemptsTotal}`;
+          const said = currentPrompt.item.label, about = SonicTheory.SOUNDS[said + (currentDrill === 'chords' && /^(Major|Minor) 7th$/.test(said) ? ' chord' : '')];
+          if (about) document.getElementById('earFeedback').textContent += ' ' + about;
+          fielded(opt.label === said);
           revealPromptOnStaff();
         });
         grid.appendChild(btn);
@@ -631,65 +656,148 @@
     });
 
     // =========================================================================
-    // 5. RCM THEORY FLASHCARDS
+    // 5. QUESTION CARDS (the questions live in sonic-theory.js)
     // =========================================================================
-    const FLASHCARDS = [
-      { cat: 'intervals', q: 'What is the Rule of 9 for Interval Inversions?', a: 'An interval and its inversion always sum to 9, and qualities flip: Major ↔ Minor, Augmented ↔ Diminished, Perfect ↔ Perfect (e.g., M3 inverts to m6).' },
-      { cat: 'intervals', q: 'Why does a Perfect 5th (3:2) sound so stable in drones?', a: 'Its 3:2 frequency ratio aligns the 3rd harmonic of the root with the 2nd harmonic of the fifth, minimizing roughness/beating.' },
-      { cat: 'keys', q: 'Order of Sharps & Flats in Key Signatures?', a: 'Sharps: F–C–G–D–A–E–B ("Father Charles Goes Down And Ends Battle"). Flats: B–E–A–D–G–C–F (exact reverse).' },
-      { cat: 'keys', q: 'How do you build Dorian & Lydian from Major?', a: 'Dorian is Major with b3 and b7 (mode II). Lydian is Major with a raised #4 (mode IV), giving a bright floating lift.' },
-      { cat: 'cadences', q: 'Distinguish Authentic, Plagal, Half, and Deceptive Cadences.', a: 'Authentic: V(7) → I. Plagal: IV → I ("Amen"). Half: ends on V. Deceptive: V → vi (avoids expected tonic).' },
-      { cat: 'cadences', q: 'What defines Compound Meter (6/8, 9/8, 12/8)?', a: 'Each main beat divides into 3 equal subdivisions (dotted-quarter pulse). 6/8 has 2 dotted-quarter beats per bar; 3/4 has 3 quarter-note beats.' }
-    ];
+    const $ = (id) => document.getElementById(id);
+    const T = SonicTheory;
+    const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+    const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || 'null') || d; } catch (e) { return d; } };
+    // seen: how many times each question came up right (missed ones go back to 0 and return sooner)
+    const gym = Object.assign({ level: 1, topic: 'all', name: '', tally: {}, pending: {}, seen: {} }, load('sonic-ear-gym', {}));
+    const saveGym = () => store('sonic-ear-gym', gym);
+    function level() { return +$('levelSelect').value || 1; }
+    $('levelSelect').value = String(gym.level);
+    let card = null, answered = false, lastQ = '';
 
-    let cardFilter = 'all';
-    let cardIdx = 0;
-    const masteredSet = new Set();
-
-    function getFilteredCards() {
-      return cardFilter === 'all' ? FLASHCARDS : FLASHCARDS.filter(c => c.cat === cardFilter);
+    function pool() { return T.CARDS.filter(c => c[0] === level() && (gym.topic === 'all' || c[1] === gym.topic)); }
+    function dealCard() {
+      const p = pool().filter(c => c[2] !== lastQ), least = Math.min(...p.map(c => gym.seen[c[2]] || 0)), fresh = p.filter(c => (gym.seen[c[2]] || 0) === least);
+      card = fresh[Math.floor(Math.random() * fresh.length)]; answered = false; lastQ = card[2];
+      renderCard();
     }
-
-    function renderFlashcard() {
-      const list = getFilteredCards();
-      const card = list[cardIdx % list.length];
-      document.getElementById('flashcardInner').classList.remove('flipped');
-      document.getElementById('cardCategory').textContent = `RCM · ${card.cat.toUpperCase()}`;
-      document.getElementById('cardFrontText').textContent = card.q;
-      document.getElementById('cardBackText').textContent = card.a;
-      document.getElementById('cardCounter').textContent = `Card ${(cardIdx % list.length) + 1} / ${list.length} · Mastered: ${masteredSet.size}`;
+    function renderCard() {
+      const all = pool();
+      $('cardCategory').textContent = `Level ${card[0]} · ${T.TOPICS.find(t => t[0] === card[1])[1]}`;
+      $('cardCounter').textContent = `Got right so far: ${all.filter(c => gym.seen[c[2]]).length} of ${all.length}`;
+      $('cardQ').textContent = card[2];
+      const opts = [card[3]].concat(card[4]); for (let i = opts.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [opts[i], opts[j]] = [opts[j], opts[i]]; }
+      $('cardOpts').innerHTML = '';
+      opts.forEach(o => { const b = document.createElement('button'); b.type = 'button'; b.textContent = o; b.addEventListener('click', () => answerCard(o)); $('cardOpts').appendChild(b); });
+      $('cardWhy').hidden = $('hintBox').hidden = $('backBox').hidden = true;
+      ['hintBtn', 'backBtn'].forEach(b => $(b).setAttribute('aria-expanded', 'false'));
+      $('hearBtn').hidden = !card[8] || (card[1] !== 'progs' && card[1] !== 'chords');   // hearing it can give a count away, so those wait for the answer
+      $('nextCardBtn').textContent = 'Skip →'; $('nextCardBtn').classList.remove('go');
     }
+    function answerCard(o) {
+      if (answered) return;
+      answered = true;
+      const ok = o === card[3];
+      $('cardOpts').querySelectorAll('button').forEach(b => { b.disabled = true; if (b.textContent === card[3]) b.classList.add('right'); else if (b.textContent === o) b.classList.add('wrong'); });
+      gym.seen[card[2]] = ok ? (gym.seen[card[2]] || 0) + 1 : 0;
+      attemptsTotal++; if (ok) { correctTotal++; streak++; } else streak = 0;
+      $('streakVal').textContent = streak; $('scoreVal').textContent = `${correctTotal} / ${attemptsTotal}`;
+      const why = $('cardWhy'); why.textContent = ' ' + card[5]; const b = document.createElement('b'); b.textContent = ok ? 'Yes.' : `It’s ${card[3]}.`; why.prepend(b); why.hidden = false;
+      $('hearBtn').hidden = !card[8]; $('nextCardBtn').textContent = 'Next →'; $('nextCardBtn').classList.add('go');
+      const all = pool(); $('cardCounter').textContent = `Got right so far: ${all.filter(c => gym.seen[c[2]]).length} of ${all.length}`;
+      fielded(ok);
+    }
+    function toggleBox(btn, box) { const show = $(box).hidden; $(box).hidden = !show; $(btn).setAttribute('aria-expanded', String(show)); }
+    $('hintBtn').addEventListener('click', () => { $('hintBox').textContent = card[6]; toggleBox('hintBtn', 'hintBox'); });
+    $('backBtn').addEventListener('click', () => {
+      const k = T.BACK[card[7]], box = $('backBox'); box.innerHTML = '<b></b><p style="margin:4px 0 8px"></p>';
+      box.querySelector('b').textContent = k[0]; box.querySelector('p').textContent = k[1];
+      const link = (t, u, out) => { const a = document.createElement('a'); a.textContent = t; a.href = u; if (out) { a.target = '_blank'; a.rel = 'noopener noreferrer'; } box.appendChild(a); };
+      link('Read more ↗', k[2], true); if (k[3]) link('Try it on ' + k[3][0], k[3][1]);
+      toggleBox('backBtn', 'backBox');
+    });
+    $('hearBtn').addEventListener('click', () => {
+      let t = 0; card[8].split(' ').forEach(g => { const ns = g.split('+').map(Number), chord = ns.length > 1; ns.forEach(n => playTone(n, t, chord ? 1.1 : 0.5, chord ? 0.16 : 0.25)); t += chord ? 0.95 : 0.3; });
+    });
+    $('nextCardBtn').addEventListener('click', dealCard);
+    function buildTopics() {
+      $('topicRow').innerHTML = '';
+      [['all', 'Mix it up']].concat(T.TOPICS).forEach(([id, name]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.classList.toggle('on', gym.topic === id); b.setAttribute('aria-pressed', String(gym.topic === id)); b.addEventListener('click', () => { gym.topic = id; saveGym(); buildTopics(); dealCard(); }); $('topicRow').appendChild(b); });
+    }
+    if (!T.TOPICS.some(t => t[0] === gym.topic)) gym.topic = 'all';
+    $('levelSelect').addEventListener('change', () => { gym.level = level(); saveGym(); dealCard(); generatePrompt(); renderBoard(); });
 
-    document.getElementById('flashcardBox').addEventListener('click', () => {
-      document.getElementById('flashcardInner').classList.toggle('flipped');
+    // =========================================================================
+    // 5b. LEADERBOARD: questions answered at each level
+    // Counts are kept on this phone. With a Sonic card and a nickname they also go to the suite's server.
+    // =========================================================================
+    const online = /^https?:$/.test(location.protocol) && !!window.fetch;
+    let boards = null, sending = null;
+    function fielded(ok) {
+      const L = level();
+      [gym.tally, gym.pending].forEach(o => { const x = o[L] || (o[L] = { n: 0, r: 0 }); x.n++; if (ok) x.r++; });
+      saveGym();
+      if (gym.name && gym.pending[L].n >= 5) sendScores();
+    }
+    const auth = () => (window.SonicCard ? SonicCard.auth() : {});
+    async function api(method, path, body) {
+      const r = await fetch(path, { method, headers: Object.assign(body ? { 'Content-Type': 'application/json' } : {}, auth()), body: body ? JSON.stringify(body) : undefined });
+      let j = {}; try { j = await r.json(); } catch (e) {}
+      if (r.status === 401 && window.SonicCard) SonicCard.forget();
+      return { ok: r.ok, status: r.status, j };
+    }
+    function sendScores(join) {   // one at a time; what didn't go stays in pending for next time
+      if (!online || !gym.name || (sending && !join)) return sending || Promise.resolve(null);
+      sending = (async () => {
+        let last = null;
+        for (let L = 1; L <= 4; L++) {
+          const p = gym.pending[L]; if (!(p && p.n) && !(join && L === level())) continue;
+          const send = p ? { n: Math.min(p.n, 200), r: 0 } : { n: 0, r: 0 }; if (p) send.r = Math.min(p.r, send.n);
+          try { last = await api('POST', '/api/scores', { name: gym.name, level: L, fielded: send.n, right: send.r }); } catch (e) { break; }
+          if (!last.ok) break;
+          if (p) { p.n -= send.n; p.r = Math.min(p.n, Math.max(0, p.r - send.r)); saveGym(); }
+        }
+        return last;
+      })().finally(() => { sending = null; });
+      return sending;
+    }
+    async function refreshBoard() {
+      renderBoard();
+      if (!online) { $('boardMsg').textContent = 'The shared board needs the website. Your own count is kept here.'; return; }
+      if (gym.name) await sendScores();
+      try {
+        const x = await api('GET', '/api/scores');
+        if (x.ok) { boards = x.j.levels; $('boardMsg').textContent = ''; }
+        else { boards = null; $('boardMsg').textContent = x.status === 401 ? 'You need the code from a Sonic card to see the board. Put in a nickname and it will ask for it.' : 'The board is not answering right now. Your count is safe on this phone.'; }
+      } catch (e) { boards = null; $('boardMsg').textContent = 'No connection to the board. Your count is safe on this phone.'; }
+      renderBoard();
+    }
+    function renderBoard() {
+      const L = level(), mine = gym.tally[L] || { n: 0, r: 0 };
+      $('boardLevels').innerHTML = '';
+      T.LEVELS.forEach((n, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = `Level ${i + 1}`; b.classList.toggle('on', i + 1 === L); b.setAttribute('aria-pressed', String(i + 1 === L)); b.addEventListener('click', () => { $('levelSelect').value = String(i + 1); $('levelSelect').dispatchEvent(new Event('change')); }); $('boardLevels').appendChild(b); });
+      $('boardTitle').textContent = `Level ${L}: ${T.LEVELS[L - 1]}`;
+      $('boardYou').textContent = mine.n ? `On this phone: ${mine.n} answered, ${mine.r} right.` : 'You haven’t answered any at this level yet.';
+      const list = $('boardList'), rows = (boards && boards[L]) || []; list.innerHTML = '';
+      rows.forEach(x => { const li = document.createElement('li'); li.className = x.you ? 'me' : ''; li.innerHTML = '<span class="rk"></span><span class="nm"></span><span class="ct"></span><small></small>'; li.querySelector('.rk').textContent = x.rank; li.querySelector('.nm').textContent = x.name; li.querySelector('.ct').textContent = x.fielded; li.querySelector('small').textContent = `${Math.round(x.right / Math.max(1, x.fielded) * 100)}% right`; list.appendChild(li); });
+      if (boards && !rows.length) { const li = document.createElement('li'); li.textContent = 'Nobody yet. Five questions would put you on top.'; list.appendChild(li); }
+      $('nameIn').value = document.activeElement === $('nameIn') ? $('nameIn').value : gym.name;
+      $('nameBtn').textContent = gym.name ? 'Change my name' : 'Put me on the board'; $('nameOff').hidden = !gym.name;
+    }
+    $('nameForm').addEventListener('submit', async (e) => {
+      e.preventDefault(); $('nameIn').blur();
+      const nm = $('nameIn').value.trim().replace(/\s+/g, ' '), msg = $('boardMsg');
+      if (!nm) { msg.textContent = 'Type a nickname first.'; return; }
+      if (!online) { msg.textContent = 'The shared board needs the website.'; return; }
+      if (window.SonicCard && !SonicCard.get() && !(await SonicCard.ask('The leaderboard needs the code printed on your Sonic card. You only type it once on this phone.'))) return;
+      const old = gym.name;
+      try {
+        if (old && old !== nm) { const x = await api('POST', '/api/scores/rename', { from: old, to: nm }); if (!x.ok) { msg.textContent = x.j.message || 'That name didn’t work.'; renderBoard(); return; } gym.name = nm; }
+        else { gym.name = nm; const x = await sendScores(true); if (!x || !x.ok) { gym.name = old; msg.textContent = (x && x.j.message) || 'No connection. Try again in a moment.'; renderBoard(); return; } }
+      } catch (err) { gym.name = old; msg.textContent = 'No connection. Try again in a moment.'; return; }
+      saveGym(); refreshBoard();
     });
-    document.getElementById('prevCardBtn').addEventListener('click', () => {
-      const len = getFilteredCards().length;
-      cardIdx = (cardIdx - 1 + len) % len;
-      renderFlashcard();
+    $('nameOff').addEventListener('click', async () => {
+      if (!confirm('Take your name and scores off the board? Your count stays on this phone.')) return;
+      try { const x = await api('DELETE', '/api/scores', { name: gym.name }); if (!x.ok && x.status !== 404) { $('boardMsg').textContent = x.j.message || 'That didn’t work. Try again in a moment.'; return; } }
+      catch (e) { $('boardMsg').textContent = 'No connection. Try again in a moment.'; return; }
+      gym.name = ''; saveGym(); $('nameIn').value = ''; refreshBoard();
     });
-    document.getElementById('nextCardBtn').addEventListener('click', () => {
-      cardIdx = (cardIdx + 1) % getFilteredCards().length;
-      renderFlashcard();
-    });
-    document.getElementById('masterCardBtn').addEventListener('click', () => {
-      const card = getFilteredCards()[cardIdx % getFilteredCards().length];
-      masteredSet.add(card.q);
-      cardIdx = (cardIdx + 1) % getFilteredCards().length;
-      renderFlashcard();
-    });
-    document.querySelectorAll('.cat-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        cardFilter = btn.dataset.cat;
-        cardIdx = 0;
-        document.querySelectorAll('.cat-btn').forEach(b => {
-          b.className = b === btn
-            ? 'cat-btn px-3 py-1 rounded-lg text-xs font-semibold bg-amber-500 text-slate-950'
-            : 'cat-btn px-3 py-1 rounded-lg text-xs font-medium bg-slate-800 text-slate-300';
-        });
-        renderFlashcard();
-      });
-    });
+    document.addEventListener('visibilitychange', () => { if (document.hidden && gym.name) sendScores(); });
 
     // =========================================================================
     // 6. TAB SWITCHING & SYNTH SUITE BROADCAST SYNC
@@ -697,6 +805,7 @@
     document.querySelectorAll('.tab-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         const target = btn.dataset.tab;
+        if (target === 'board') refreshBoard();
         document.querySelectorAll('.tab-panel').forEach(p => {
           p.classList.toggle('hidden', p.id !== `tab-${target}`);
           if (p.id === `tab-${target}` && target !== 'ear') p.classList.add('flex');
@@ -899,7 +1008,7 @@
       generatePrompt();
       buildPiano();
       renderStaff(document.getElementById('explorerStaffSvg'), explorerNotes, 0);
-      renderFlashcard();
+      buildTopics(); dealCard(); renderBoard();
       pickNewVoiceTarget();
       requestAnimationFrame(drawVoiceTrace);
     };

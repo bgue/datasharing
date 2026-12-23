@@ -67,6 +67,13 @@
         <div id="chordGrid" class="space-y-2"></div>
       </div>
 
+      <div style="border-top:1px solid rgba(148,163,184,.18);padding-top:12px">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">Or let a band pick the chords</h2>
+        <div id="bandMount" style="margin-top:8px;--sc-accent:#fbbf24"></div>
+        <button id="bandBtn" type="button" style="margin-top:10px;font:700 14px system-ui,sans-serif;padding:11px 16px;border-radius:12px;border:0;background:#059669;color:#fff;cursor:pointer">▶ Start the band</button>
+        <span style="font:12px system-ui,sans-serif;color:#94a3b8;margin-left:8px">The strum strip follows along.</span>
+      </div>
+
       <!-- Controls Row -->
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-slate-800">
         <div>
@@ -105,6 +112,8 @@
     </div>
   </footer>
 
+  <script src="sonic-drums.js"></script>
+  <script src="sonic-band.js"></script>
   <script>
     const ROOTS = [
       { name: 'Eb', midi: 51 }, { name: 'Bb', midi: 58 }, { name: 'F', midi: 53 },
@@ -146,6 +155,7 @@
     }
 
     function getActiveChordNotes() {
+      if (state.follow) return (state.follow.tones.length < 3 ? [0, 7, 12] : state.follow.tones).map(iv => state.follow.root + iv);
       const root = ROOTS[state.rootIdx];
       const qual = QUALITIES.find(q => q.id === state.qualId) || QUALITIES[0];
       return qual.intervals.map(iv => root.midi + iv);
@@ -164,7 +174,7 @@
       if (!audioCtx) return;
       padOscs.forEach(o => { try { o.stop(); } catch {} });
       padOscs = [];
-      if (!state.holdPad || state.padLevel <= 0.01) return;
+      if (!state.holdPad || state.padLevel <= 0.01 || state.follow) return;   // the band plays its own chords
 
       const now = audioCtx.currentTime;
       padGain = audioCtx.createGain();
@@ -211,8 +221,36 @@
       }
     }
 
+    // ---------- Backing band (sonic-band.js): the style sets the groove, the chords and the key ----------
+    let band = null, bandTimer = null, bandAbs = 0, bandT = 0, bandNoise = null;
+    const bandCore = {
+      ctx: () => audioCtx, out: () => masterGain, stepDur: () => 60 / state.bpm / 4,
+      noise: () => { if (!bandNoise) { bandNoise = audioCtx.createBuffer(1, audioCtx.sampleRate, audioCtx.sampleRate); const d = bandNoise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } return bandNoise; }
+    };
+    function follow(c) {
+      state.follow = c;
+      document.getElementById('activeChordBadge').textContent = c.name;
+      renderChordGrid(); renderStrumplate();
+    }
+    function bandTempo() { state.bpm = Math.max(65, Math.min(150, band.style().bpm)); document.getElementById('bpmSlider').value = state.bpm; document.getElementById('valBpm').textContent = state.bpm; }
+    function startBand() {
+      initAudio(); stopGroove(); bandAbs = 0; bandT = audioCtx.currentTime + 0.1; follow(band.chords()[0]); updatePad();
+      bandTimer = setInterval(() => {
+        if (bandT < audioCtx.currentTime - 0.25) { const miss = Math.ceil((audioCtx.currentTime - bandT) / bandCore.stepDur()); bandAbs += miss; bandT += miss * bandCore.stepDur(); }
+        while (bandT < audioCtx.currentTime + 0.12) { band.step(bandAbs++, bandT); bandT += bandCore.stepDur(); }
+      }, 25);
+      document.getElementById('bandBtn').textContent = '■ Stop the band';
+    }
+    function stopBand() {
+      if (!bandTimer) return;
+      clearInterval(bandTimer); bandTimer = null; state.follow = null;
+      document.getElementById('bandBtn').textContent = '▶ Start the band';
+    }
+    function stopGroove() { clearInterval(grooveTimer); state.grooveOn = false; document.getElementById('rhythmBtn').textContent = '▶ Add a bass line'; }
+
     function selectChord(rIdx, qId) {
       initAudio();
+      stopBand();
       state.rootIdx = rIdx;
       state.qualId = qId;
       const qObj = QUALITIES.find(q => q.id === qId);
@@ -243,7 +281,7 @@
         const row = document.createElement('div');
         row.className = 'grid grid-cols-7 gap-1.5';
         ROOTS.forEach((r, idx) => {
-          const active = state.rootIdx === idx && state.qualId === q.id;
+          const active = !state.follow && state.rootIdx === idx && state.qualId === q.id;
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.textContent = r.name + q.suffix;
@@ -315,6 +353,7 @@
     }
 
     function exportMidi() {
+      if (state.follow) { SonicExport.saveMidi({ bpm: state.bpm, tracks: band.midi(Math.max(64, band.steps())) }, 'chord-board-' + band.style().id + '.mid'); return; }
       const chords = recordedChords.length ? recordedChords : [getActiveChordNotes()];
       const ppq = 480, mpqn = Math.round(60000000 / state.bpm);
       const vlq = v => { let out = [v & 0x7f]; v >>= 7; while (v > 0) { out.unshift((v & 0x7f) | 0x80); v >>= 7; } return out; };
@@ -337,6 +376,9 @@
     }
 
     window.addEventListener('DOMContentLoaded', () => {
+      band = SonicBand.create({ core: bandCore, mount: document.getElementById('bandMount'), style: 'pop4', onChord: c => { if (bandTimer) follow(c); }, onChange: tempo => { if (tempo) bandTempo(); } });
+      document.querySelector('#bandMount option[value="free"]').parentNode.remove();   // "no band" makes no sense here
+      document.getElementById('bandBtn').addEventListener('click', () => { if (bandTimer) selectChord(state.rootIdx, state.qualId); else { bandTempo(); startBand(); } });
       renderChordGrid();
       renderStrumplate();
 
@@ -357,6 +399,7 @@
 
       document.getElementById('rhythmBtn').addEventListener('click', e => {
         initAudio();
+        if (state.follow) selectChord(state.rootIdx, state.qualId);
         state.grooveOn = !state.grooveOn;
         clearInterval(grooveTimer);
         if (state.grooveOn) {
@@ -376,6 +419,7 @@
     });
   </script>
 
+<script src="sonic-export.js"></script>
 <!-- TRACKDECK_V3_START -->
   <section id="trackDeckBar" class="border-t border-slate-800 bg-[#0b101b] px-3 py-2 text-xs">
     <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
@@ -385,6 +429,7 @@
         <button id="tdRedoBtn" type="button" class="hidden px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold transition">↻ Redo My Layer</button>
         <button id="tdPlayBtn" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition">▶ Play Layers (0)</button>
         <button id="tdSaveBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold transition">⬇ Save Tape</button>
+        <button id="tdGbBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold transition">🎼 GarageBand</button>
         <button id="tdShareBtn" type="button" class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-semibold transition">📤 Share Tape</button>
         <label class="cursor-pointer px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 font-semibold transition">
           📂 Load Tape
@@ -658,6 +703,7 @@
       });
       elPlayBtn.addEventListener('click', () => tdPlaying ? stopLayers() : startLayers());
       document.getElementById('tdSaveBtn').addEventListener('click', () => saveOrShareTape(false));
+      document.getElementById('tdGbBtn').addEventListener('click', () => { if (window.SonicExport) SonicExport.saveTape(tdTracks, getBpm(), 'sonic-tape', m => { elStatus.textContent = m; }); });
       document.getElementById('tdShareBtn').addEventListener('click', () => saveOrShareTape(true));
 
       document.getElementById('tdLoadInput').addEventListener('change', e => {

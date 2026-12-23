@@ -326,6 +326,8 @@ moodSel.onchange = () => { mood = +moodSel.value; buildChords(); setCarrier(chor
 // ---------- Looper ----------
 core = SonicCore.create({
   id: 'vocoder', accent: '#2dd4bf', voices: VOICES, bpm: 88, bars: 2, reverb: 0.2, echo: 0.08,
+  midiPrograms: [54, 52, 19, 91],
+  midi: (voice, ev) => chordMidis(ev.a % 6).map(n => ({ n, len: Math.max(1, ev.b), v: 0.7 })),
   hello: 'Pick chords and talk, then tap Record.',
   play: (voice, ev, t) => {
     robotChord(voice, ev.a % 6, t, ev.b * core.stepDur(), 0.9);

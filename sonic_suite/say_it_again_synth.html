@@ -316,6 +316,8 @@ core = SonicCore.create({
   id: 'sayit', accent: '#fb923c', voices: MODES, bpm: 96, bars: 2, reverb: 0.18, echo: 0.1,
   hello: 'Record a sound, play the pads, then tap Record.',
   play: (voice, ev, t) => playSample(voice, ev.a, t, ev.b / 31),
+  midiPrograms: [54, 54, 54, 54],
+  midi: (voice, ev) => [{ n: degToMidi(ev.a) + 12, len: 2, v: ev.b / 31 }],
   onPlayed: (voice, ev) => flash(ev.a),
   evRow: (ev) => Math.min(1, ev.a / (scale().length * 2)),
   params: {

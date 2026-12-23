@@ -12,6 +12,11 @@
      evRow(ev) { return 0..1 },       // height of the event in the loop view
      params: { get() { return { key: '2' } }, set(p) {} },   // synth settings carried in links
      shareText() { return 'Add a layer!' },
+     onStep(abs, time) {},    // every 16th note while playing, before the loop's own notes (a backing band)
+     midi(voice, ev, abs) { return [{ n, len, v, drum }] },   // an event as notes, for GarageBand (n: midi note, or a
+                              // SonicExport.DRUM name with drum: true; len in steps; v 0..1)
+     midiPrograms: [0, 11],   // General MIDI sound for each voice (0-based)
+     midiExtra(steps) { return [tracks] }, midiSteps() { return 192 },   // a band's own tracks and full length
      mount: { looper: el, settings: el }  // where the looper panel and tempo controls go
    });
    core.hit({ a, b }, ago)   // call when the player makes a sound; records it if recording (ago: seconds late)
@@ -29,6 +34,10 @@
     sc.onerror = function () { resolve(null); };
     document.head.appendChild(sc);
   });
+  if (!window.SonicExport) {   // and so does the GarageBand export
+    var sx = document.createElement('script'), here = document.currentScript;
+    sx.src = (here && here.src ? here.src.replace(/[^\/]*$/, '') : '') + 'sonic-export.js'; document.head.appendChild(sx);
+  }
   var CSS = '' +
     '.sc-looperBtns{display:flex;flex-wrap:wrap;gap:8px}' +
     '.sc-btn{font:inherit;cursor:pointer;border-radius:12px;padding:10px 14px;font-weight:700;font-size:14px;color:#f1f5f9;background:#1f2430;border:1px solid rgba(203,213,225,.16);touch-action:manipulation}' +
@@ -37,7 +46,7 @@
     '.sc-play{background:#059669;border-color:transparent}.sc-share{background:#2563eb;border-color:transparent}' +
     '@keyframes scblink{50%{opacity:.55}}' +
     '.sc-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}' +
-    '.sc-beat{display:flex;gap:6px;align-items:center}.sc-beat span{width:12px;height:12px;border-radius:99px;background:#1f2937}' +
+    '.sc-beat{display:flex;gap:6px;align-items:center}.sc-beat span:not(.sc-bar){width:12px;height:12px;border-radius:99px;background:#1f2937}' +
     '.sc-beat span.on{background:var(--sc-accent);box-shadow:0 0 10px var(--sc-accent)}.sc-beat span.on.down{background:#fde68a;box-shadow:0 0 12px #fde68a}' +
     '.sc-bar{font:700 13px ui-monospace,Menlo,monospace;color:#fde68a;min-width:54px}' +
     '.sc-canvas{width:100%;height:100px;display:block;border-radius:12px;background:#07090e;border:1px solid rgba(203,213,225,.16)}' +
@@ -137,13 +146,14 @@
     function step(a, t) {
       var countIn = a < 0, s = stepOf(a);
       if ((S.click || countIn || recLayer) && s % 4 === 0) click(t, s % SPB === 0);
+      if (o.onStep) o.onStep(a, t);
       if (!countIn) {
         var all = recLayer ? layers.concat([recLayer]) : layers;
         all.forEach(function (L) {
           if (L.muted) return;
           L.events.forEach(function (ev) {
             if (ev.step !== s || ev.skip === a) return;
-            o.play(L.voice, ev, t);
+            o.play(L.voice, ev, t, a);
             vq.push({ t: t, voice: L.voice, ev: ev, color: L.color });
           });
         });
@@ -191,6 +201,7 @@
       '<button class="sc-btn sc-rec" type="button">● Record</button>' +
       '<button class="sc-btn sc-play" type="button">▶ Play</button>' +
       '<button class="sc-btn sc-share" type="button">🔗 Send loop</button>' +
+      '<button class="sc-btn sc-midi" type="button">🎼 GarageBand</button>' +
       '<button class="sc-btn sc-undo" type="button">↶ Undo</button>' +
       '<button class="sc-btn sc-clear" type="button">✕ Clear</button>' +
       '</div><div class="sc-beat"><span class="sc-bar">1.1</span><span></span><span></span><span></span><span></span></div></div>' +
@@ -202,7 +213,7 @@
       '<label class="sc-ctl"><input class="sc-click" type="checkbox" /> Click</label></div>');
     o.mount.looper.appendChild(looper);
     (o.mount.settings || o.mount.looper).appendChild(settings);
-    ['rec', 'play', 'share', 'undo', 'clear', 'layers', 'status', 'canvas', 'bpm', 'bpmv', 'bars', 'click'].forEach(function (k) {
+    ['rec', 'play', 'share', 'midi', 'undo', 'clear', 'layers', 'status', 'canvas', 'bpm', 'bpmv', 'bars', 'click'].forEach(function (k) {
       E[k] = looper.querySelector('.sc-' + k) || settings.querySelector('.sc-' + k);
     });
     E.dots = looper.querySelectorAll('.sc-beat span:not(.sc-bar)'); E.barText = looper.querySelector('.sc-bar');
@@ -393,6 +404,29 @@
     E.undo.onclick = function () { if (recLayer) recLayer = null; else layers.pop(); renderLayers(); sync(); saveHash(); status('Removed the last layer.'); };
     E.clear.onclick = function () { if (layers.length && !confirm('Clear every layer?')) return; recLayer = null; layers = []; renderLayers(); sync(); saveHash(); status('Cleared. Tap Record to start fresh.'); };
     E.share.onclick = share;
+    if (!o.midi) E.midi.style.display = 'none';
+    // The loop as a General MIDI file: one track per layer, muted layers left out.
+    core.midiSong = function () {
+      var T = total(), len = Math.max(T, o.midiSteps ? o.midiSteps() : 0), tracks = o.midiExtra ? o.midiExtra(Math.ceil(len / T) * T) : [];
+      len = Math.ceil(len / T) * T;
+      layers.forEach(function (L, i) {
+        if (L.muted) return;
+        var mel = { name: (i + 1) + ' ' + vname(L.voice), program: (o.midiPrograms || [])[L.voice] || 0, notes: [] }, dr = { name: (i + 1) + ' ' + vname(L.voice) + ' drums', drum: true, notes: [] };
+        for (var off = 0; off < len; off += T) L.events.forEach(function (ev) {
+          o.midi(L.voice, ev, off + ev.step).forEach(function (x) {
+            var n = x.drum ? window.SonicExport.DRUM[x.n] : x.n;
+            if (n != null) (x.drum ? dr : mel).notes.push({ at: off + ev.step + (x.late || 0), len: x.len || 1, n: n, v: x.v });
+          });
+        });
+        tracks.push(mel, dr);
+      });
+      return { bpm: S.bpm, tracks: tracks };
+    };
+    E.midi.onclick = function () {
+      if (!window.SonicExport) { toast('Still loading. Try again in a second.'); return; }
+      if (!layers.length) { status('Record a loop first, then send it to GarageBand.'); return; }
+      window.SonicExport.saveMidi(core.midiSong(), 'sonic-' + (o.id || 'loop') + '-' + S.bpm + 'bpm.mid').then(function (r) { if (r !== 'cancelled') status('Notes saved for GarageBand at ' + S.bpm + ' BPM.'); });
+    };
     E.bpm.oninput = function () { S.bpm = Number(E.bpm.value); E.bpmv.textContent = S.bpm; if (delay) delay.delayTime.setTargetAtTime(stepDur() * 3, ctx.currentTime, 0.1); saveHash(); };
     E.bars.onchange = function () {
       var nb = Number(E.bars.value);
@@ -420,6 +454,9 @@
       return true;
     };
     core.totalSteps = total;
+    core.play = function () { if (!playing) start(false); };
+    core.stop = function () { if (playing) stop(); };
+    core.setTempo = function (b) { S.bpm = b; syncControls(); if (delay) delay.delayTime.setTargetAtTime(stepDur() * 3, ctx.currentTime, 0.1); saveHash(); };
     core.initAudio = initAudio;
     core.ctx = function () { return ctx; };
     core.out = function () { initAudio(); return out; };

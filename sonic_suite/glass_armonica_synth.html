@@ -504,6 +504,7 @@
     });
   </script>
 
+<script src="sonic-export.js"></script>
 <!-- TRACKDECK_V3_START -->
   <section id="trackDeckBar" class="border-t border-slate-800 bg-[#0b101b] px-3 py-2 text-xs">
     <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
@@ -513,6 +514,7 @@
         <button id="tdRedoBtn" type="button" class="hidden px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold transition">↻ Redo My Layer</button>
         <button id="tdPlayBtn" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition">▶ Play Layers (0)</button>
         <button id="tdSaveBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold transition">⬇ Save Tape</button>
+        <button id="tdGbBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold transition">🎼 GarageBand</button>
         <button id="tdShareBtn" type="button" class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-semibold transition">📤 Share Tape</button>
         <label class="cursor-pointer px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 font-semibold transition">
           📂 Load Tape
@@ -786,6 +788,7 @@
       });
       elPlayBtn.addEventListener('click', () => tdPlaying ? stopLayers() : startLayers());
       document.getElementById('tdSaveBtn').addEventListener('click', () => saveOrShareTape(false));
+      document.getElementById('tdGbBtn').addEventListener('click', () => { if (window.SonicExport) SonicExport.saveTape(tdTracks, getBpm(), 'sonic-tape', m => { elStatus.textContent = m; }); });
       document.getElementById('tdShareBtn').addEventListener('click', () => saveOrShareTape(true));
 
       document.getElementById('tdLoadInput').addEventListener('change', e => {

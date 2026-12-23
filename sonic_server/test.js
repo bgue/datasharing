@@ -339,6 +339,39 @@ test('a layer file vanishing mid-request does not crash the server', async () =>
   assert.strictEqual((await fetch(base + '/healthz')).status, 200, 'still up');
 });
 
+test('leaderboard: needs a card, counts per level, ranks by questions answered', async () => {
+  const S = (method, body, token, p = '/api/scores', extra) => fetch(base + p, { method, headers: Object.assign({ 'Content-Type': 'application/json', Origin: base }, token ? { Authorization: 'Bearer ' + token } : {}, extra || {}), body: body && JSON.stringify(body) });
+  const a = freshToken(), b = freshToken();
+  assert.strictEqual((await S('GET')).status, 401);
+  assert.strictEqual((await S('POST', { name: 'Ana', level: 1, fielded: 5, right: 5 })).status, 401);
+  assert.strictEqual((await S('POST', { name: 'Ana', level: 1, fielded: 5, right: 5 }, a, '/api/scores', { Origin: 'https://evil.example' })).status, 403);
+  assert.strictEqual((await S('POST', { name: 'Ana', level: 1, fielded: 10, right: 9 }, a)).status, 200);
+  assert.strictEqual((await S('POST', { name: 'Zoë 2', level: 1, fielded: 30, right: 3 }, b)).status, 200);
+  const g = await (await S('GET', null, a)).json();
+  assert.deepStrictEqual(g.levels[1].map(x => [x.rank, x.name, x.fielded, x.right, !!x.you]), [[1, 'Zoë 2', 30, 3, false], [2, 'Ana', 10, 9, true]]);
+  assert.deepStrictEqual(g.levels[2], []);
+  assert.ok(!JSON.stringify(g).includes('device') && !JSON.stringify(g).includes('#'), 'no card or device ids');
+  // the first post may cover several levels, but a phone can't pour in more than 200 at once
+  assert.strictEqual((await (await S('POST', { name: 'Ana', level: 2, fielded: 60, right: 50 }, a)).json()).accepted, 60);
+  assert.strictEqual((await (await S('POST', { name: 'Ana', level: 3, fielded: 200, right: 200 }, a)).json()).accepted, 130);
+  // and neither does a new name on the same phone
+  assert.strictEqual((await (await S('POST', { name: 'Ana Two', level: 1, fielded: 200, right: 200 }, a)).json()).accepted, 0);
+  for (const bad of [{ name: '<b>x</b>' }, { name: '' }, { name: 'x'.repeat(15) }, { level: 5 }, { level: '1' }, { fielded: 201 }, { fielded: -1 }, { right: 6 }, { fielded: 1.5 }])
+    assert.strictEqual((await S('POST', Object.assign({ name: 'Ana', level: 1, fielded: 5, right: 5 }, bad), a)).status, 400, JSON.stringify(bad));
+  assert.strictEqual((await S('POST', { name: 'ANA', level: 1, fielded: 1, right: 1 }, b)).status, 409, 'name is taken');
+  assert.strictEqual((await S('POST', { from: 'Zoë 2', to: 'ana' }, b, '/api/scores/rename')).status, 409);
+  assert.strictEqual((await S('POST', { from: 'Zoë 2', to: 'Zed' }, b, '/api/scores/rename')).status, 200);
+  assert.strictEqual((await S('DELETE', { name: 'Ana' }, b)).status, 404, 'cannot remove someone else');
+  // saved to disk, and the admin can take a name down
+  const disk = JSON.parse(fs.readFileSync(path.join(DATA, 'scores.json'), 'utf8'));
+  assert.deepStrictEqual(disk.entries.map(e => e.name), ['Ana', 'Zed', 'Ana Two']);
+  assert.strictEqual((await fetch(base + '/api/admin/scores')).status, 401);
+  const list = (await (await fetch(base + '/api/admin/scores', { headers: ADMIN })).json()).entries;
+  assert.strictEqual((await fetch(base + '/api/admin/scores/' + list.find(e => e.name === 'Zed').id, { method: 'DELETE', headers: ADMIN })).status, 200);
+  assert.strictEqual((await S('DELETE', { name: 'Ana' }, a)).status, 200);
+  assert.deepStrictEqual((await (await S('GET', null, a)).json()).levels[1], []);
+});
+
 // Keep this last: it empties the disk of tapes.
 test('low disk: the least recently opened tapes make room, and uploads never stay blocked', async () => {
   const mk = async (daysAgo) => {
