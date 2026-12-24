@@ -103,8 +103,9 @@ word = lambda v: "clear" if ch[v][1] > 0 or ch[v][2] < 0 else "not clear"
 sg = lambda x: f"{round(x, 1) + 0.0:+.1f}"
 cap = lambda v: v[0].upper() + v[1:]
 ablation = [["Everything on", on, ""]] + [[cap(v), m6[v], f"{sg(c)} ({sg(a)} to {sg(b)})" + (", clear" if word(v) == "clear" else "")] for v, (c, a, b) in sorted(ch.items(), key=lambda r: -r[1][0])]
-item = lambda name, v, good, bad: f"<li><b>{name}</b> " + (good if ch[v][1] > 0 else bad if ch[v][2] < 0 else "brings nothing we can measure on average") + f": {m6[v]:.1f}% without it, {on:.1f}% with it.</li>"
-parts = item("Splitting by team", "no splitting", "clearly pays", "does harm") + item("Local search", "no local search", "clearly pays", "does harm") + item("Crossover", "no crossover", "clearly pays", "does harm")
+item = lambda name, v, good, bad: f"<li><b>{name}</b> " + (good if ch[v][1] > 0 else bad if ch[v][2] < 0 else "is not proven to help") + f": {m6[v]:.1f}% without it, {on:.1f}% with it.</li>"
+parts = item("Splitting by team", "no splitting", "clearly pays", "does harm") + item("Local search", "no local search", "clearly pays", "does harm") + f"<li>On <b>limit</b> in 10 seconds local search hurts instead: {lim['no local search']:.0f}% off without it, {lim['everything on']:.0f}% with it.</li>" + item("Crossover", "no crossover", "clearly pays", "does harm")
+head = "Splitting by team and local search clearly pay, crossover is not proven" if ch['no splitting'][1] > 0 and ch['no local search'][1] > 0 and ch['no crossover'][1] < 0 < ch['no crossover'][2] else "What each part brings"
 o1 = ch["one long search, no population"]
 parts += "<li><b>The population</b> " + ("clearly pays" if o1[1] > 0 else "costs more than it brings in runs this short" if o1[2] < 0 else "is not proven") + f": one long search without it ends at {m6['one long search, no population']:.1f}%.</li>"
 parts += f"<li><b>How much is luck?</b> NSGA-II is already used on every problem here except many-goals, so forcing it everywhere should change little. It moved by {sg(ch['NSGA-II everywhere'][0])} points, which shows how much of these numbers is chance.</li>"
@@ -149,7 +150,7 @@ body = f"""
 </div></section>
 
 <section class="band slab" id="parts"><div>
-<h2>What each part brings</h2>
+<h2>{head}</h2>
 <p>Each row changes one thing. The number is how far the plans end up from the best known, on average over six of the nine problems, {k} seeds and 10 seconds on one core. Lower is better. The last column is the change against everything on, in points, with its 95% range.</p>
 <div id="ablation"></div>
 <ul>{parts}</ul>
