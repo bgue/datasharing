@@ -5,7 +5,7 @@
 until done   the shift is as long as it has to be. The plan is the one for the shortest shift in which the solver gets everything
              done (found by halving), then followed over the simulated days without a limit
 one shift    the normal shift, what gets done in it
-People join in the order of the problem. Everybody is paid until the last one is back."""
+People join in the order of the problem. Everybody's time counts until the last one is back."""
 import json
 import pathlib
 import statistics as st
