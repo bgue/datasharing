@@ -40,4 +40,4 @@ For Python tools: `python -m venv .venv && .venv/bin/pip install numpy jsonschem
 
 ## Where things are
 
-`refsolver/` slow, exact solver with its proof. `core/` the fast solver in Rust. `tune/` settings. `reports/` measurements and the report. `viewer/` the player. `sites/` a made-up process plant in three inspection phases, with walkways and stairs. `ROADMAP.md` the way here and what is next.
+`refsolver/` slow, exact solver with its proof. `core/` the fast solver in Rust. `tune/` settings. `reports/` measurements and the report. `viewer/` the player. `sites/` a made-up process plant in five inspection phases, one discipline each, with walkways, stairs, hold points and appointments. `ROADMAP.md` the way here and what is next.
