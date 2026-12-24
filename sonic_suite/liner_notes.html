@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sonic Suite: Liner Notes</title>
+<meta name="robots" content="noindex">
+<title>HDVG Sonic Suite: Liner Notes</title>
 <link rel="stylesheet" href="vendor/fonts.css">
 <style>
   * { box-sizing: border-box; }
@@ -18,6 +19,8 @@
   .top { display: flex; gap: .3in; align-items: flex-end; border-bottom: 2pt solid #111; padding-bottom: .16in; }
   .top .t { flex: 1; min-width: 0; }
   .num { font: 700 10pt 'JetBrains Mono', monospace; }
+  .num { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; } .num b { padding: .035in .08in; border-radius: .05in; background: #111; color: #fff; font: 900 12pt/1 'Inter', sans-serif; letter-spacing: .02em; -webkit-print-color-adjust: exact; print-color-adjust: exact; } .num span { font: 600 9pt/1.2 'Inter', sans-serif; }
+  .clan { display: flex; align-items: center; gap: 14px; margin: -18px -20px 16px; padding: 16px 20px; border-radius: 14px 14px 0 0; background: #111; color: #fff; } .clan b { font: 900 34px/1 'Inter', sans-serif; letter-spacing: -.03em; } .clan span { font: 600 14px/1.35 'Inter', sans-serif; }
   .top h2 { margin: .04in 0 .07in; font: 900 34pt/1 'Inter', sans-serif; letter-spacing: -.035em; }
   .who { font: 500 11pt/1.35 'Inter', sans-serif; color: #333; }
   .art { width: 1.62in; flex: none; border: 1.3pt solid #111; border-radius: .1in; overflow: hidden; }
@@ -46,6 +49,7 @@
 </head>
 <body>
 <div class="panel">
+  <div class="clan"><b>HDVG</b><span>For the cousins of the Hamelin Drouin Vladicka Gue clan</span></div>
   <h1>Liner notes</h1>
   <p>One page for each instrument: where it came from, what it did to music, and the theory inside it. Prints in black and white on letter paper. <a href="index.html">Back to the instruments</a></p>
   <select id="pick" aria-label="Go to a page"></select>
@@ -86,7 +90,7 @@ function bars(f) {
 }
 const FIG = { grid, keys, bars }, P = (a) => a.map((x) => `<p>${esc(x)}</p>`).join('');
 document.getElementById('pages').innerHTML = LINER.map((d) => `<article class="pg" id="n${d.n}">
-  <header class="top"><div class="t"><div class="num">No. ${d.n}</div><h2>${esc(d.name)}</h2><div class="who">${esc(d.who)}</div></div><div class="art">${LINER_ART[d.name] || ''}</div></header>
+  <header class="top"><div class="t"><div class="num"><b>HDVG</b>No. ${d.n}<span>For the Hamelin Drouin Vladicka Gue cousins</span></div><h2>${esc(d.name)}</h2><div class="who">${esc(d.who)}</div></div><div class="art">${LINER_ART[d.name] || ''}</div></header>
   <div class="cols"><section><h3>Where it came from</h3>${P(d.from)}<h3>What it did</h3>${P(d.did)}</section>
   <section><h3>The music theory</h3><figure class="fig">${FIG[d.fig.t](d.fig)}<figcaption>${esc(d.fig.cap)}</figcaption></figure>${P(d.theory)}</section></div>
   <footer class="foot"><section><h3>Try this</h3><p>${esc(d.tryit)}</p></section><section><h3>Listen to</h3><ul>${d.listen.map((l) => `<li><b>${esc(l[0])}</b>, ${esc(l[1])} <span>(${esc(l[2])})</span></li>`).join('')}</ul></section></footer>

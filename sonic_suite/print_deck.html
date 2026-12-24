@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sonic Suite — Print the Deck</title>
+<title>HDVG Sonic Suite — Print the Deck</title>
 <link rel="stylesheet" href="vendor/fonts.css">
 <script src="vendor/qrcode.js"></script>
 <style>
@@ -52,6 +52,7 @@
 
   /* ---------- card back ---------- */
   .back .frame { position: absolute; inset: .12in; border: 1.3pt solid #000; border-radius: .1in; }
+  .back .hdvg { position: absolute; left: 50%; bottom: .075in; transform: translateX(-50%); padding: 0 .06in; background: #fff; font: 900 7pt/1 'Inter', sans-serif; letter-spacing: .08em; }
   .back .bname { position: absolute; left: .26in; right: .56in; top: .27in; font: 900 14pt/1.05 'Inter', sans-serif; letter-spacing: -.02em; white-space: nowrap; }
   .back .bglyph { position: absolute; right: .25in; top: .24in; width: .26in; height: .26in; }
   .back .bglyph svg { width: 100%; height: 100%; display: block; }
@@ -698,7 +699,7 @@ function frontHtml(c) {
     return `<div class="card front">
       <div class="art">${artSvg('intro', 'none')}</div>
       <div class="ititle">Sonic<br>Suite</div>
-      <div class="txt"><div class="tag">48 instruments for your phone. Colour the cards in however you like.</div></div>
+      <div class="txt"><div class="tag">48 instruments for the cousins of the Hamelin Drouin Vladicka Gue clan. Colour the cards in however you like.</div></div>
       <div class="suits">${['hit', 'strum', 'sing', 'glow', 'twist'].map(k => `<span>${glyph(k)}${SUITS[k].word}</span>`).join('')}</div>
     </div>`;
   }
@@ -735,7 +736,7 @@ function backHtml(c) {
     body = '';
   }
   if (c.kind === 'blank') {
-    return `<div class="card back"><div class="frame"></div><div class="bname">${name}</div>
+    return `<div class="card back"><div class="frame"></div><div class="hdvg">HDVG</div><div class="bname">${name}</div>
       <div class="fill" style="top:.72in;height:.2in">WHAT IT SOUNDS LIKE</div>
       ${[1.02, 1.3, 1.58].map(y => `<div class="fill" style="top:${y}in;height:.2in"></div>`).join('')}
       <div class="fill" style="top:2.0in;height:.2in">MADE BY</div>
@@ -745,7 +746,7 @@ function backHtml(c) {
     ? `<div class="scan">Scan to play</div><div class="hint">The first scan also lets you save and send.</div><div class="code">${esc(c.code)}</div><div class="serial">${esc(c.serial || '')}</div>`
     : `<div class="scan">Scan to play</div><div class="hint">Headphones are a good idea.</div>`;
   const g = c.suit === 'none' ? '' : `<div class="bglyph">${glyph(c.suit)}</div>`;
-  return `<div class="card back"><div class="frame"></div>
+  return `<div class="card back"><div class="frame"></div><div class="hdvg">HDVG</div>
     <div class="bname">${name}</div>${g}
     <div class="inside">${body}</div>
     <div class="tile">${qrSvg(c.url)}</div><div class="side">${side}</div>

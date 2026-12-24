@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sonic Suite — Mobile Synth Launcher</title>
+  <meta name="robots" content="noindex" />
+  <title>HDVG Sonic Suite</title>
   <style id="sonic-suite-theme-tokens">
     :root {
       --synth-bg: #080c14;
@@ -14,6 +15,8 @@
       --font-mono: 'JetBrains Mono', ui-monospace, monospace;
     }
     body { font-family: var(--font-ui); background: var(--synth-bg); color: var(--synth-text); }
+    .clan { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; padding: 14px 16px; border-radius: 16px; background: #fbbf24; color: #1c1402; }
+    .clan b { font: 900 34px/1 var(--font-ui); letter-spacing: -.03em; } .clan span { font: 600 14px/1.35 var(--font-ui); } .clan strong { font-weight: 800; }
     .mono { font-family: var(--font-mono); }
   </style>
   <link rel="stylesheet" href="vendor/suite.css">
@@ -39,6 +42,7 @@
   </header>
 
   <main class="max-w-5xl mx-auto px-4 pt-5">
+    <div class="clan"><b>HDVG</b><span>For the cousins of the <strong>Hamelin Drouin Vladicka Gue</strong> clan</span></div>
     <div id="cardPanel" class="mb-4"></div>
     <div id="board" style="margin-bottom:16px"></div>
     <div id="grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
