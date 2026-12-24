@@ -741,7 +741,7 @@ function scanPages() {
   try { for (const f of fs.readdirSync(PUBLIC_DIR)) if (f.endsWith('.html') && fs.readFileSync(path.join(PUBLIC_DIR, f), 'utf8').includes('vendor/mediapipe/')) WASM_PAGES.add(f); } catch (e) {}
 }
 const pageCspFor = (file) => PAGE_CSP.replace('%EVAL%', WASM_PAGES.has(path.basename(file)) ? " 'unsafe-eval'" : '');
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.mp4': 'video/mp4', '.webp': 'image/webp', '.md': 'text/plain; charset=utf-8', '.txt': 'text/plain; charset=utf-8', '.wasm': 'application/wasm', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.wav': 'audio/wav' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.pdf': 'application/pdf', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.mp4': 'video/mp4', '.webp': 'image/webp', '.md': 'text/plain; charset=utf-8', '.txt': 'text/plain; charset=utf-8', '.wasm': 'application/wasm', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.wav': 'audio/wav' };
 const HIDDEN = /(^|\/)(\.|synth_collab_relay\.py$|synth_suite_architecture\.md$)/;   // dotfiles and the old relay script stay private
 async function serveStatic(req, res, urlPath) {
   let rel;
