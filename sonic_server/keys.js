@@ -166,6 +166,10 @@ function createKeys({ dataDir, pepper, maxDevices = 3, evictIdleDays = 14 }) {
       const codes = Object.values(db.codes);
       return { codes: codes.length, redeemed: codes.filter(c => c.redeemed).length, revoked: codes.filter(c => c.revoked).length, devices: Object.keys(db.devices).length };
     },
+    // For backups. The tag tells two peppers apart without giving either away.
+    dump() { return JSON.parse(JSON.stringify(db)); },
+    load(d) { db = Object.assign({ v: 1, serials: {}, codes: {}, devices: {} }, d); save(); },
+    pepperTag: () => codeHash('backup-tag').slice(0, 12),
     flush: saveNow
   };
 }

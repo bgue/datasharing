@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>Name Song — Sonic Suite</title>
+  <script src="sonic-unlock.js"></script>
+<link rel="stylesheet" href="sonic-page.css" />
+<style>
+  :root { --accent: #fb923c; }
+  .namebox { display: flex; gap: 8px; }
+  .namebox input { flex: 1; min-width: 0; font: 800 24px system-ui; letter-spacing: .04em; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: #0f0d15; color: var(--text); }
+  .stage canvas { height: 270px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Name Song <small>Type a name and hear what it plays.</small></h1>
+    <div class="row"><span class="badge">#40</span><a class="home" href="index.html">← All synths</a></div>
+  </header>
+  <section class="panel">
+    <div class="namebox"><input id="name" maxlength="16" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" aria-label="A name" placeholder="Type a name" /><button class="b go" id="go" type="button">▶ Hear it</button></div>
+    <div class="stage" style="margin-top:10px"><canvas id="cv" aria-label="The name as notes. Drag a letter up or down to change its note."></canvas></div>
+    <p class="hint">Each letter has its own note, and vowels last longer. Drag a letter up or down if you'd rather have a different note. The name goes in the link when you send it.</p>
+    <div class="row" style="margin-top:8px"><label class="t">Rhythm <select id="rhythm"></select></label><label class="t"><input id="band" type="checkbox" checked /> Band</label><button class="b" id="reset" type="button">Undo my changes</button></div>
+  </section>
+</div>
+
+<script src="sonic-export.js"></script>
+<script src="sonic-core.js"></script>
+<script src="sonic-drums.js"></script>
+<script src="sonic-page.js"></script>
+<script>
+/* ============================================================
+   Name Song — Sonic Suite #40
+   A = the first note of the scale, B = the second, and so on, starting
+   again at the bottom when the scale runs out. Vowels last twice as long.
+   Loop event: a = 0-31 tune, 32-63 bass, 64+ drums; b = (length-1) | loudness << 4.
+   ============================================================ */
+const $ = (id) => document.getElementById(id), clamp = SonicPage.clamp, rr = SonicPage.rr;
+const STYLES = [
+  { name: '🎠 Music box', color: '#fb923c', drums: { 0: 'rim', 8: 'rim' }, bass: [0, 8] },
+  { name: '🎺 Parade', color: '#facc15', drums: { 0: 'kick', 4: 'snare', 6: 'snare', 8: 'kick', 12: 'snare', 14: 'snare', 15: 'snare' }, bass: [0, 4, 8, 12] },
+  { name: '🕹 Arcade', color: '#4ade80', drums: { 0: 'kick', 2: 'hat', 4: 'snare', 6: 'hat', 8: 'kick', 10: 'kick', 12: 'snare', 14: 'openhat' }, bass: [0, 3, 6, 8, 11, 14] },
+  { name: '🌙 Lullaby', color: '#a78bfa', drums: {}, bass: [0] }
+];
+const RHYTHMS = [
+  { id: 'say', name: 'Like saying it', f: (v) => v ? 4 : 2 },
+  { id: 'even', name: 'All the same', f: () => 2 },
+  { id: 'skip', name: 'Skipping', f: (v, i) => i % 2 ? 1 : 3 },
+  { id: 'morse', name: 'Morse code' }
+];
+const MORSE = { A: '.-', B: '-...', C: '-.-.', D: '-..', E: '.', F: '..-.', G: '--.', H: '....', I: '..', J: '.---', K: '-.-', L: '.-..', M: '--', N: '-.', O: '---', P: '.--.', Q: '--.-', R: '.-.', S: '...', T: '-', U: '..-', V: '...-', W: '.--', X: '-..-', Y: '-.--', Z: '--..' };
+const DRUMS = ['kick', 'snare', 'hat', 'openhat', 'rim'], COL = ['#fb923c', '#f472b6', '#facc15', '#4ade80', '#38bdf8', '#a78bfa', '#fb7185'];
+let name = 'Banana', rhythm = 0, band = true, moves = [], notes = [], letters = [], len = 32, lit = {}, drag = null;
+
+const TOP = 14;
+function build() {   // the name -> letters[] (what you see) and notes[] (what plays)
+  const n = P.scale().length; letters = []; notes = []; let at = 0;
+  Array.from(name.normalize('NFC')).forEach((ch, i) => {
+    const base = ch.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase(), code = base.codePointAt(0);
+    if (/\s/.test(ch)) { at += 2; letters.push({ ch: ' ', at, len: 0 }); return; }
+    const vowel = /[AEIOUY]/.test(base[0]), step = /[A-Z]/.test(base[0]) ? code - 65 : /[0-9]/.test(base[0]) ? code - 48 : code;
+    const d = clamp((step % (n === 3 ? 6 : n)) + (moves[i] || 0), 0, TOP), L = { ch, i, d, at, vowel, notes: [] };
+    if (RHYTHMS[rhythm].id === 'morse') { (MORSE[base[0]] || '.-').split('').forEach((x) => { const l = x === '.' ? 1 : 3; L.notes.push([at, l]); at += l + 1; }); at += 1; }
+    else { const l = RHYTHMS[rhythm].f(vowel, i); L.notes.push([at, l]); at += l; }
+    L.len = at - L.at; letters.push(L);
+    L.notes.forEach(([s, l]) => notes.push({ s, l, d, i }));
+  });
+  const bars = at <= 16 ? 1 : at <= 32 ? 2 : 4; len = bars * 16;
+  const sel = document.querySelector('.sc-bars');   // the looper takes the name's length, so Record gets all of it
+  if (sel && !core.layers().length && +sel.value !== bars) { sel.value = String(bars); sel.dispatchEvent(new Event('change')); }
+}
+
+const P = SonicPage({
+  id: 'name-song', accent: '#fb923c', voices: STYLES, bpm: 108, bars: 2, reverb: 0.24, echo: 0.12, scale: 'pent', low: 60, selfPlaying: true,
+  hello: 'Type a name and tap Hear it. Record keeps it as a layer.',
+  play: sound, onStep: step,
+  midiPrograms: [10, 56, 80, 79],
+  midi: (v, ev) => ev.a >= 64 ? [{ drum: true, n: DRUMS[(ev.a - 64) % 5], v: (ev.b >> 4) / 15 }] : ev.a >= 32 ? [{ n: P.midi(ev.a - 32) - 24, len: 2, p: 32, v: .7 }] : [{ n: P.midi(ev.a), len: (ev.b & 15) + 1, v: (ev.b >> 4) / 15 }],
+  evRow: (ev) => ev.a >= 64 ? .04 : ev.a >= 32 ? .14 : .28 + ev.a / 20,
+  onScale: () => build(), onVoice: () => {},
+  params: {
+    get: () => ({ name, r: RHYTHMS[rhythm].id, band: band ? 1 : 0, mv: moves.some(Boolean) ? Array.from(name).map((_, i) => moves[i] || 0).join('.') : '' }),
+    set: (p) => {
+      if (p.has('name')) name = Array.from(p.get('name')).slice(0, 16).join('');
+      const i = RHYTHMS.findIndex(x => x.id === p.get('r')); if (i >= 0) rhythm = i;
+      if (p.has('band')) band = p.get('band') !== '0';
+      moves = (p.get('mv') || '').split('.').slice(0, 16).map(x => clamp(Math.round(+x) || 0, -TOP, TOP));
+    }
+  },
+  onLoad: () => { sync(); build(); },
+  shareText: () => name.trim() ? 'This is what ' + name.trim() + ' sounds like. What does yours sound like?' : 'What does your name sound like?'
+});
+const core = P.core;
+
+function sound(voice, ev, t) {
+  if (!core.ctx()) return;
+  const a = ev.a, v = Math.max(.15, (ev.b >> 4) / 15), dur = ((ev.b & 15) + 1) * core.stepDur();
+  if (a >= 64) return SonicDrums.play(core, voice === 2 ? 0 : 1, DRUMS[(a - 64) % 5], t, v * .7, 0);
+  if (a >= 32) return P.osc(t, { type: voice === 2 ? 'square' : 'triangle', f: P.hz(a - 32) / 4, peak: voice === 2 ? .1 * v : .3 * v, hold: .1, r: voice === 3 ? 1.6 : .22, lp: voice === 2 ? 700 : 900 });
+  const f = P.hz(a);
+  if (voice === 0) P.bell(t, f * 2, [[1, .3, 1.5], [2.76, .1, .5], [5.4, .05, .18]], v);
+  else if (voice === 1) { P.osc(t, { type: 'sawtooth', f, peak: .17 * v, a: .03, hold: Math.max(.03, dur - .08), r: .1, lp: 500, lpTo: 2600, lpT: .09, q: 1.2, vib: [5.5, 9] }); P.osc(t, { type: 'sawtooth', f: f * 1.004, peak: .1 * v, a: .04, hold: Math.max(.03, dur - .08), r: .1, lp: 1800 }); }
+  else if (voice === 2) { P.osc(t, { type: 'square', f, peak: .1 * v, a: .002, hold: dur * .55, r: .07 }); P.osc(t + .045, { type: 'square', f: f * 2, peak: .035 * v, a: .002, r: .08 }); }
+  else { P.osc(t, { f, peak: .26 * v, a: .07, hold: Math.max(.05, dur - .05), r: .5, vib: [4.6, 12] }); P.hiss(t, { f: f * 2, q: 6, peak: .03 * v, a: .06, hold: dur * .6, r: .2 }); }
+}
+function step(abs, t) {
+  if (abs < 0 || !P.live()) return;
+  const s = abs % len, S = STYLES[core.voice];
+  notes.forEach((n) => { if (n.s === s) P.put(n.d, (n.l - 1) | ((s % 4 ? 11 : 14) << 4), t); });
+  if (!band || !notes.length) return;
+  const q = s % 16, piece = S.drums[q]; if (piece) P.put(64 + DRUMS.indexOf(piece), (q % 8 ? 6 : 9) << 4, t);
+  if (S.bass.includes(q)) P.put(32 + (q === 8 && P.scale().length >= 5 ? P.scale().indexOf(7) + 1 || 1 : 1) - 1, 12 << 4, t);
+}
+
+// ---------- Picture ----------
+const cv = $('cv');
+let geo = [];
+P.canvas(cv, (c, w, h, dt, now) => {
+  const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#2a1a3d'); g.addColorStop(1, '#130d1f'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+  const pad = 14, end = Math.max(8, ...letters.map(L => L.at + L.len)), u = (w - pad * 2) / end, y = (d) => h - 62 - d / TOP * (h - 118);
+  c.strokeStyle = 'rgba(255,255,255,.06)'; c.lineWidth = 1;
+  for (let d = 0; d <= TOP; d += P.scale().length) { c.beginPath(); c.moveTo(0, y(d) + 20); c.lineTo(w, y(d) + 20); c.stroke(); }
+  geo = [];
+  const abs = core.nowAbs(), head = abs == null || abs < 0 ? null : abs % len;
+  // the thread that ties the letters together
+  c.strokeStyle = 'rgba(255,255,255,.22)'; c.lineWidth = 2; c.setLineDash([2, 6]); c.beginPath(); let first = true;
+  letters.forEach((L) => { if (L.ch === ' ') return; const x = pad + (L.at + L.len / 2) * u; first ? c.moveTo(x, y(L.d)) : c.lineTo(x, y(L.d)); first = false; }); c.stroke(); c.setLineDash([]);
+  letters.forEach((L) => {
+    if (L.ch === ' ') return;
+    const x = pad + L.at * u + 2, bw = Math.max(10, L.len * u - 4), hot = head != null && P.live() && L.notes.some(([s, l]) => head >= s && head < s + l), on = Math.max(hot ? 1 : 0, (lit[L.i] || 0) - now), yy = y(L.d) - (hot ? 6 : 0) + Math.sin(now * 1.6 + L.i) * 1.5, bh = 40;
+    const col = COL[L.i % COL.length];
+    c.fillStyle = 'rgba(0,0,0,.35)'; rr(c, x + 2, yy - bh / 2 + 5, bw, bh, 11); c.fill();
+    if (on > 0) { c.shadowColor = col; c.shadowBlur = 24; }
+    c.fillStyle = col; rr(c, x, yy - bh / 2, bw, bh, 11); c.fill(); c.shadowBlur = 0;
+    c.fillStyle = 'rgba(255,255,255,.28)'; rr(c, x + 3, yy - bh / 2 + 3, bw - 6, 9, 5); c.fill();
+    c.fillStyle = '#1a1024'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `800 ${clamp(bw * .8, 11, 25)}px system-ui`; c.fillText(L.ch, x + bw / 2, yy + 2);
+    c.fillStyle = 'rgba(255,255,255,.7)'; c.font = '600 11px system-ui'; if (bw > 15) c.fillText(P.name(L.d), x + bw / 2, h - 14);
+    L.notes.forEach(([s, l]) => { c.fillStyle = col; c.globalAlpha = .55; rr(c, pad + s * u + 2, h - 32, Math.max(2, l * u - 3), 5, 2.5); c.fill(); c.globalAlpha = 1; });
+    geo.push({ x, w: bw, i: L.i, d: L.d, len: L.notes[0][1] });
+  });
+  if (head != null) { c.fillStyle = '#fff'; c.globalAlpha = .7; c.fillRect(pad + head * u, 10, 2, h - 20); c.globalAlpha = 1; }
+  if (!letters.length) { c.fillStyle = '#cbd5e1'; c.font = '600 16px system-ui'; c.textAlign = 'center'; c.fillText('Type a name up there', w / 2, h / 2); }
+  else if (P.parked()) { c.fillStyle = 'rgba(255,255,255,.85)'; c.font = '600 13px system-ui'; c.textAlign = 'center'; c.fillText('The loop has it now. Touch a letter or type another name to play on top.', w / 2, 18, w - 20); }
+});
+function poke(i, d, l) { P.now(d, (l - 1) | (13 << 4)); lit[i] = performance.now() / 1000 + .25; }
+P.touch(cv, {
+  down: (p) => { const L = geo.find(g => p.x >= g.x - 3 && p.x <= g.x + g.w + 3); if (!L) return null; poke(L.i, L.d, L.len); return { i: L.i, y: p.y, d: L.d, m: moves[L.i] || 0, len: L.len }; },
+  move: (p) => { const s = p.data; if (!s) return; const d = clamp(s.d + Math.round((s.y - p.y) / (p.h - 118) * TOP), 0, TOP), m = s.m + d - s.d; if (m !== (moves[s.i] || 0)) { moves[s.i] = m; build(); poke(s.i, d, s.len); } },
+  up: (p) => { if (p.data) core.save(); }
+});
+
+// ---------- Controls ----------
+RHYTHMS.forEach((r, i) => $('rhythm').add(new Option(r.name, i)));
+function sync() { $('name').value = name; $('rhythm').value = rhythm; $('band').checked = band; }
+$('name').oninput = () => { const v = $('name').value; if (v.length < name.length || !v.startsWith(name)) moves = []; name = v; build(); P.wake(); core.save(); };
+$('name').onkeydown = (e) => { if (e.key === 'Enter') { $('name').blur(); $('go').click(); } };
+$('go').onclick = () => { P.wake(); if (!core.isPlaying()) core.play(); };
+$('rhythm').onchange = () => { rhythm = +$('rhythm').value; build(); P.wake(); core.save(); };
+$('band').onchange = () => { band = $('band').checked; core.save(); };
+$('reset').onclick = () => { moves = []; build(); core.save(); };
+sync(); build();
+</script>
+<script src="sonic-tape-synths.js"></script>
+<script src="sonic-tape.js"></script>
+</body>
+</html>

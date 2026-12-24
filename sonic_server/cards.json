@@ -38,5 +38,14 @@
  "doodle-wv36": "doodle_wave_synth.html",
  "chip-arc37": "chip_arcade_synth.html",
  "windpipe38": "windpipe_synth.html",
- "body-bnd39": "body_band_synth.html"
+ "body-bnd39": "body_band_synth.html",
+ "name-sng40": "name_song_synth.html",
+ "pass-lp41": "pass_the_loop_synth.html",
+ "bottles42": "bottle_band_synth.html",
+ "constel43": "constellation_synth.html",
+ "rubber-b44": "rubber_band_bass_synth.html",
+ "rain-win45": "rain_window_synth.html",
+ "monster46": "pet_monster_choir_synth.html",
+ "zoetrop47": "zoetrope_synth.html",
+ "foley48": "story_foley_synth.html"
 }

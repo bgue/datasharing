@@ -57,6 +57,14 @@ Only if you want to: `node admin.js reports` shows what was reported, and the co
 
 Fly takes daily snapshots of volumes (kept 5 days by default). `fly volumes snapshots list <volume id>` shows them.
 
+For a copy of your own, run this on your computer after minting codes, and now and then after that:
+
+```sh
+node admin.js backup backup.json
+```
+
+It holds the card codes (scrambled), the scores and any loops being passed around. Tapes and short links are not in it. The codes only work with the same `CODE_PEPPER`, so keep that somewhere safe as well. If the server is ever lost: deploy again, set the old `CODE_PEPPER`, then `node admin.js restore-backup backup.json`. It refuses to write over a server that already has codes or scores.
+
 ## Sonic cards: who can upload
 
 Anyone can open the suite and play a link someone sent them. Storing something on the server (short links for long loops and tapes) needs a **Sonic card**: every printed trading card carries its own code, like `K7QM-3XPA`.

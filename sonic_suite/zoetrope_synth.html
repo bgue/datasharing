@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>Zoetrope — Sonic Suite</title>
+  <script src="sonic-unlock.js"></script>
+<link rel="stylesheet" href="sonic-page.css" />
+<style>
+  :root { --accent: #f0abfc; }
+  .stage canvas { height: min(100vw, 430px); }
+  .inks button i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 6px; background: var(--c); vertical-align: -1px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Zoetrope <small>Draw on a spinning disc. The needle plays what passes under it.</small></h1>
+    <div class="row"><span class="badge">#47</span><a class="home" href="index.html">← All synths</a></div>
+  </header>
+  <section class="panel">
+    <div class="stage"><canvas id="cv" aria-label="A disc you can draw on. It turns under a needle."></canvas><div class="note" id="note">Draw something on the disc</div></div>
+    <div class="row inks" id="inks" style="margin-top:10px"></div>
+    <div class="row" style="margin-top:8px"><button class="b go" id="go" type="button">▶ Spin</button><button class="b" id="rub" type="button">🧽 Rub out</button><button class="b" id="wipe" type="button">Wipe the disc</button><label class="t">One turn <select id="turn"><option value="16">1 bar</option><option value="32">2 bars</option></select></label></div>
+    <p class="hint">Near the edge is high, near the middle is low. You can draw while it spins: hold your finger still and the disc draws the line for you.</p>
+  </section>
+</div>
+
+<script src="sonic-export.js"></script>
+<script src="sonic-core.js"></script>
+<script src="sonic-drums.js"></script>
+<script src="sonic-page.js"></script>
+<script>
+/* ============================================================
+   Zoetrope — Sonic Suite #47
+   The disc has 32 slices and 8 rings; each cell holds one ink. It turns
+   once every 16 or 32 sixteenths, and the needle at the top reads a slice at a time.
+   Loop event: a = ink << 5 | ring, b = loudness 0-31.
+   ============================================================ */
+const $ = (id) => document.getElementById(id), clamp = SonicPage.clamp, SL = 32, RG = 8;
+const INKS = [{ name: 'Pluck', c: '#f472b6', p: 24 }, { name: 'Bell', c: '#38bdf8', p: 11 }, { name: 'Bass', c: '#a3e635', p: 38 }, { name: 'Drums', c: '#fb923c' }];
+const KIT = ['kick', 'floor', 'tom1', 'snare', 'clap', 'cowbell', 'hat', 'openhat'];
+const cells = new Map(); let ink = 0, rub = false, turn = 32, rot = 0, spin = 0, hot = new Map(), lastSlice = -1;
+
+const P = SonicPage({
+  id: 'zoetrope', accent: '#f0abfc', voices: [{ name: 'Disc', color: '#f0abfc' }], bpm: 104, bars: 2, reverb: 0.2, echo: 0.16, scale: 'pent', low: 48, selfPlaying: true,
+  hello: 'Draw on the disc, press Spin, then Record to keep it.',
+  play: sound, onStep: step, evRow: (ev) => .05 + (ev.a & 31) / RG,
+  midiPrograms: [24], midi: (v, ev) => { const k = ev.a >> 5 & 3, r = ev.a & 7; return k === 3 ? [{ drum: true, n: KIT[r], v: ev.b / 31 }] : [{ n: P.midi(r) + (k === 1 ? 24 : k === 2 ? -12 : 12), len: 2, v: ev.b / 31, p: INKS[k].p }]; },
+  params: {
+    get: () => ({ d: [0, 1, 2, 3].map(k => SonicPage.b64(Array.from(cells).filter(x => x[1] === k).map(x => x[0]).sort((a, b) => a - b))).join('.'), turn }),
+    set: (p) => { if (p.has('d')) { cells.clear(); p.get('d').split('.').slice(0, 4).forEach((s, k) => SonicPage.unb64(s).slice(0, 256).forEach(b => cells.set(b, k))); } if (p.get('turn') === '16' || p.get('turn') === '32') turn = +p.get('turn'); }
+  },
+  onLoad: () => sync(), shareText: () => 'I drew a tune on a disc. Give it a spin.'
+});
+const core = P.core;
+
+function sound(v, ev, t) {
+  const k = ev.a >> 5 & 3, r = ev.a & 7, vel = Math.max(.15, ev.b / 31), f = P.hz(r);
+  if (k === 0) { P.osc(t, { type: 'triangle', f: f * 2, peak: .26 * vel, a: .002, r: .5, lp: 5000, lpTo: 700, pan: -.2 }); P.osc(t, { type: 'sawtooth', f: f * 2, peak: .06 * vel, a: .001, r: .12, lp: 3000, pan: -.2 }); }
+  else if (k === 1) P.bell(t, f * 4, [[1, .17, 1.3], [2.76, .06, .5], [5.4, .03, .2]], vel, .25);
+  else if (k === 2) { P.osc(t, { type: 'sawtooth', f: f / 2, peak: .24 * vel, a: .003, hold: .05, r: .2, lp: 1000, lpTo: 220, q: 4 }); P.osc(t, { f: f / 2, peak: .24 * vel, a: .003, hold: .06, r: .18 }); }
+  else SonicDrums.play(core, 0, KIT[r], t, .7 * vel, 0);
+}
+function slice(s) { const o = []; for (let r = 0; r < RG; r++) { const k = cells.get(s << 3 | r); if (k != null) o.push([k, r]); } return o; }
+function step(abs, t) {
+  if (abs < 0 || !P.live()) return; const m = SL / turn;   // a one-bar turn reads two slices a step, the second one half a step later
+  for (let q = 0; q < m; q++) {
+    const s = (abs * m + q) % SL, at = t + q * core.stepDur() / m, was = new Set(slice((s + SL - 1) % SL).map(x => x[0] * 8 + x[1]));
+    slice(s).forEach(([k, r]) => { const run = was.has(k * 8 + r); if (run && k !== 1 && k !== 3 && s % 2) return; P.put(k << 5 | r, run ? 13 : 24, at); setTimeout(() => hot.set(s << 3 | r, performance.now() / 1000), Math.max(0, (at - core.ctx().currentTime) * 1000)); });
+  }
+}
+
+// ---------- Drawing on it ----------
+const cv = $('cv'), fingers = new Map(); let geo = { x: 0, y: 0, R: 1 };
+function cellAt(x, y) { const dx = x - geo.x, dy = y - geo.y, d = Math.hypot(dx, dy) / geo.R; if (d > 1.04 || d < .28) return null; let a = Math.atan2(dy, dx) + Math.PI / 2 - rot; a = ((a % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI); return Math.floor(a / (2 * Math.PI) * SL) % SL << 3 | clamp(Math.floor((d - .3) / .7 * RG), 0, RG - 1); }
+function mark(f, x, y) {
+  const c = cellAt(x, y); if (c == null || c === f.last) return; f.last = c; if (f.add == null) f.add = rub ? false : cells.get(c) !== ink;
+  if (f.add) { if (cells.get(c) !== ink) { cells.set(c, ink); if (!core.isPlaying()) P.now(ink << 5 | (c & 7), 20); hot.set(c, performance.now() / 1000); } } else cells.delete(c);
+}
+P.touch(cv, {
+  down: (p) => { tell(''); const f = { x: p.x, y: p.y, last: null, add: null }; fingers.set(p.id, f); mark(f, p.x, p.y); return f; },
+  move: (p) => { const f = p.data, n = Math.ceil(Math.hypot(p.x - f.x, p.y - f.y) / 6); for (let i = 1; i <= n; i++) mark(f, f.x + (p.x - f.x) * i / n, f.y + (p.y - f.y) * i / n); f.x = p.x; f.y = p.y; },
+  up: (p) => { fingers.delete(p.id); core.save(); if (cells.size && !core.isPlaying()) tell('Now spin it'); }
+});
+function tell(m) { $('note').textContent = m; $('note').style.opacity = m ? 1 : 0; }
+
+// ---------- Picture ----------
+P.canvas(cv, (c, w, h, dt, now) => {
+  const abs = core.nowAbs(), going = abs != null && abs >= 0; if (going) { rot = -((abs % turn) / turn) * 2 * Math.PI; spin = Math.min(1, spin + dt * 2); fingers.forEach(f => mark(f, f.x, f.y)); } else spin = Math.max(0, spin - dt * 2);
+  const g = c.createRadialGradient(w / 2, h * .4, 20, w / 2, h / 2, w * .75); g.addColorStop(0, '#4a2a4d'); g.addColorStop(1, '#170d1d'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+  const R = Math.min(w, h) / 2 - 22, X = w / 2, Y = h / 2 + 8; geo = { x: X, y: Y, R };
+  c.fillStyle = 'rgba(0,0,0,.4)'; c.beginPath(); c.ellipse(X + 5, Y + 9, R + 6, R + 5, 0, 0, 7); c.fill();
+  c.save(); c.translate(X, Y); c.rotate(rot);
+  c.fillStyle = '#2a1a16'; c.beginPath(); c.arc(0, 0, R + 7, 0, 7); c.fill(); const pp = c.createRadialGradient(-R * .3, -R * .3, 5, 0, 0, R); pp.addColorStop(0, '#fffaf0'); pp.addColorStop(1, '#e9d9ba'); c.fillStyle = pp; c.beginPath(); c.arc(0, 0, R, 0, 7); c.fill();
+  c.strokeStyle = 'rgba(120,80,40,.13)'; c.lineWidth = 1; for (let r = 0; r <= RG; r++) { c.beginPath(); c.arc(0, 0, R * (.3 + .7 * r / RG), 0, 7); c.stroke(); }
+  const an = (s) => s / SL * 2 * Math.PI - Math.PI / 2; for (let s = 0; s < SL; s++) { const a = an(s), b = turn === 32 ? s % 4 === 0 : s % 8 === 0; c.strokeStyle = `rgba(120,80,40,${b ? .3 : .08})`; c.beginPath(); c.moveTo(Math.cos(a) * R * .3, Math.sin(a) * R * .3); c.lineTo(Math.cos(a) * R, Math.sin(a) * R); c.stroke(); }
+  for (let s = 0; s < 16; s++) { const a = an(s * 2 + 1); c.fillStyle = '#120a10'; c.save(); c.rotate(a); c.fillRect(R + .5, -2.5, 6, 5); c.restore(); }
+  cells.forEach((k, id) => {
+    const s = id >> 3, r = id & 7, r0 = R * (.3 + .7 * (r + .5) / RG), th = R * .7 / RG, e = clamp(1 - (now - (hot.get(id) || -9)) / .35, 0, 1), next = cells.get(((s + 1) % SL) << 3 | r) === k, prev = cells.get(((s + SL - 1) % SL) << 3 | r) === k;
+    c.strokeStyle = INKS[k].c; c.lineWidth = th * (.74 + e * .35); c.lineCap = prev && next ? 'butt' : 'round'; const pad = .5 * c.lineWidth / r0, a0 = an(s) + (prev ? -.004 : Math.min(pad, .5 * 2 * Math.PI / SL - .004)), a1 = an(s + 1) - (next ? -.004 : Math.min(pad, .5 * 2 * Math.PI / SL - .004));
+    if (e > 0) { c.shadowColor = INKS[k].c; c.shadowBlur = 16 * e; } c.beginPath(); c.arc(0, 0, r0, a0, Math.max(a1, a0 + .002)); c.stroke(); c.shadowBlur = 0;
+    if (e > .3) { c.strokeStyle = '#fff'; c.lineWidth = th * .22; c.beginPath(); c.arc(0, 0, r0, a0, Math.max(a1, a0 + .002)); c.stroke(); }
+  });
+  c.restore();
+  // The little film in the middle: a bird in eight drawings, one per step, the way a real zoetrope does it
+  const r = R * .29; c.fillStyle = '#1b1024'; c.beginPath(); c.arc(X, Y, r, 0, 7); c.fill(); c.save(); c.beginPath(); c.arc(X, Y, r - 3, 0, 7); c.clip(); const sk = c.createLinearGradient(0, Y - r, 0, Y + r); sk.addColorStop(0, '#fde68a'); sk.addColorStop(1, '#fb7185'); c.fillStyle = sk; c.fillRect(X - r, Y - r, r * 2, r * 2);
+  const fr = going ? Math.floor(abs) % 8 : 0, fl = Math.cos(fr / 8 * 2 * Math.PI), by = Y - fl * r * .1; c.fillStyle = 'rgba(255,255,255,.65)'; for (let k = 0; k < 3; k++) { const x = X + r - ((fr + (going ? Math.floor(abs / 8) * 8 : 0)) * r * .16 + k * r * .9) % (r * 2.7); c.beginPath(); c.ellipse(x, Y + r * (.45 + k * .14), r * .3, r * .08, 0, 0, 7); c.fill(); }
+  c.fillStyle = '#2b1233'; c.beginPath(); c.ellipse(X, by, r * .34, r * .13, -.1, 0, 7); c.fill(); c.beginPath(); c.arc(X + r * .32, by - r * .08, r * .11, 0, 7); c.fill(); c.beginPath(); c.moveTo(X + r * .41, by - r * .1); c.lineTo(X + r * .58, by - r * .04); c.lineTo(X + r * .41, by - r * .01); c.fill(); c.beginPath(); c.moveTo(X - r * .28, by); c.lineTo(X - r * .6, by - r * .1); c.lineTo(X - r * .56, by + r * .08); c.fill();
+  c.beginPath(); c.moveTo(X + r * .16, by); c.quadraticCurveTo(X + r * .02, by - r * .72 * fl, X - r * .24, by - r * .62 * fl); c.quadraticCurveTo(X - r * .14, by - r * .2 * fl, X - r * .16, by); c.fill(); c.restore(); c.strokeStyle = '#8a5a2b'; c.lineWidth = 3; c.beginPath(); c.arc(X, Y, r - 1, 0, 7); c.stroke();
+  // needle
+  c.fillStyle = 'rgba(225,29,72,.13)'; c.fillRect(X - 3, Y - R, 6, R * .7); c.strokeStyle = '#e11d48'; c.lineWidth = 2; c.beginPath(); c.moveTo(X, Y - R - 4); c.lineTo(X, Y - R * .3); c.stroke(); c.fillStyle = '#e2e8f0'; c.beginPath(); c.moveTo(X - 11, 2); c.lineTo(X + 11, 2); c.lineTo(X + 4, Y - R - 3); c.lineTo(X - 4, Y - R - 3); c.fill();
+  if (P.parked()) tell('The loop has this one. Draw some more to play on top.');
+});
+
+// ---------- Controls ----------
+function sync() {
+  $('inks').innerHTML = ''; $('turn').value = turn; $('rub').classList.toggle('on', rub);
+  INKS.forEach((L, k) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'b' + (k === ink && !rub ? ' on' : ''); b.style.setProperty('--c', L.c); b.innerHTML = '<i></i>'; b.append(L.name); b.onclick = () => { ink = k; rub = false; sync(); }; $('inks').appendChild(b); });
+}
+$('go').onclick = () => { P.wake(); if (core.isPlaying()) core.stop(); else { tell(cells.size ? '' : 'It\'s blank. Draw while it goes round'); core.play(); } };
+setInterval(() => { const t = core.isPlaying() ? '■ Stop' : '▶ Spin'; if ($('go').textContent !== t) $('go').textContent = t; }, 200);
+$('rub').onclick = () => { rub = !rub; sync(); }; $('wipe').onclick = () => { cells.clear(); core.save(); }; $('turn').onchange = () => { turn = +$('turn').value; core.save(); };
+sync(); if (cells.size) tell('');
+</script>
+<script src="sonic-tape-synths.js"></script>
+<script src="sonic-tape.js"></script>
+</body>
+</html>

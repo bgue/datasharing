@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>Constellation — Sonic Suite</title>
+  <script src="sonic-unlock.js"></script>
+<link rel="stylesheet" href="sonic-page.css" />
+<style>
+  :root { --accent: #a5b4fc; }
+  .stage canvas { height: 400px; }
+  .lines button { min-width: 74px; } .lines button i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; background: var(--c); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Constellation <small>Join up some stars and they play themselves.</small></h1>
+    <div class="row"><span class="badge">#43</span><a class="home" href="index.html">← All synths</a></div>
+  </header>
+  <section class="panel">
+    <div class="stage"><canvas id="cv" aria-label="A night sky. Tap stars to join them into a constellation."></canvas><div class="note" id="note">Tap a star, then another one</div></div>
+    <div class="row lines" id="lines" style="margin-top:10px"></div>
+    <div class="row" style="margin-top:8px"><button class="b go" id="go" type="button">▶ Play the sky</button><button class="b" id="undo" type="button">↶ Undo star</button><button class="b" id="sky" type="button">🌌 New stars</button><label class="t">Speed <select id="speed"><option value="4">Slow</option><option value="2">Medium</option><option value="1">Fast</option></select></label></div>
+    <p class="hint">High stars play high notes. Four constellations can go at once, and they come round at different times if they have different numbers of stars. Tap the last star again to take it off.</p>
+  </section>
+</div>
+
+<script src="sonic-export.js"></script>
+<script src="sonic-core.js"></script>
+<script src="sonic-page.js"></script>
+<script>
+/* ============================================================
+   Constellation — Sonic Suite #43
+   Up to four chains of stars, each an arpeggio with its own sound and
+   its own length. The stars come from a seed, so a link brings the same sky.
+   Loop event: a = chain << 5 | scale step, b = loudness 0-31.
+   ============================================================ */
+const $ = (id) => document.getElementById(id), clamp = SonicPage.clamp;
+const LINES = [{ name: 'Glass', c: '#a5b4fc', p: 98, o: 12 }, { name: 'Harp', c: '#fcd34d', p: 46, o: 0 }, { name: 'Choir', c: '#f9a8d4', p: 52, o: 0 }, { name: 'Deep bell', c: '#5eead4', p: 14, o: -12 }];
+const COUNT = 46, STEPS = 13, MAX = 16;
+let seed = 7, stars = [], chains = [[], [], [], []], cur = 0, every = 2, glow = {}, shots = [], dust = [];
+
+function rng(s) { return () => { s = (s * 16807 + 11) % 2147483647; return s / 2147483647; }; }
+function makeSky() {
+  const r = rng(seed * 7919 + 13); stars = []; let tries = 0;
+  while (stars.length < COUNT && tries++ < 4000) { const s = { x: .05 + r() * .9, y: .06 + r() * .8, m: r(), p: r() * 7 }; if (stars.every(q => Math.hypot(q.x - s.x, (q.y - s.y) * 1.1) > .1 - tries / 80000)) stars.push(s); }
+  dust = Array.from({ length: 170 }, () => [r(), r(), r()]);
+}
+const deg = (i) => clamp(Math.round((1 - (stars[i].y - .06) / .8) * (STEPS - 1)), 0, STEPS - 1);
+
+const P = SonicPage({
+  id: 'constellation', accent: '#a5b4fc', voices: [{ name: 'Sky', color: '#a5b4fc' }], bpm: 84, bars: 2, reverb: 0.42, reverbSeconds: 4, echo: 0.2, scale: 'pent', low: 55, selfPlaying: true,
+  hello: 'Join some stars, press Play the sky, then Record to keep it.',
+  play: sound, onStep: step, evRow: (ev) => .06 + (ev.a & 31) / STEPS * .9,
+  midiPrograms: [98], midi: (v, ev) => { const L = LINES[ev.a >> 5 & 3]; return [{ n: P.midi(ev.a & 31) + L.o, len: 3, v: ev.b / 31, p: L.p }]; },
+  params: {
+    get: () => ({ sky: seed, ev: every, ch: chains.map(c => c.map(i => i.toString(36).padStart(2, '0')).join('')).join('.') }),
+    set: (p) => {
+      if (p.has('sky')) seed = clamp(Math.round(+p.get('sky')) || 0, 0, 9999);
+      if ([1, 2, 4].includes(+p.get('ev'))) every = +p.get('ev');
+      if (p.has('ch')) { const a = p.get('ch').split('.'); chains = [0, 1, 2, 3].map(k => ((a[k] || '').match(/../g) || []).map(x => parseInt(x, 36)).filter(x => x >= 0 && x < COUNT).slice(0, MAX)); }
+      makeSky(); chains = chains.map(c => c.filter(i => i < stars.length));
+    }
+  },
+  onLoad: () => { sync(); }, onPlayed: (v, ev) => { const k = ev.a >> 5 & 3, i = chains[k].find(x => deg(x) === (ev.a & 31)); if (i != null) glow[i] = performance.now() / 1000; },
+  shareText: () => 'I made you some constellations. Press play.'
+});
+const core = P.core; if (!stars.length) makeSky();
+
+function sound(v, ev, t) {
+  const k = ev.a >> 5 & 3, f = P.mhz(P.midi(ev.a & 31) + LINES[k].o), vel = Math.max(.15, ev.b / 31), pan = [-.3, .3, 0, .1][k];
+  if (k === 0) P.bell(t, f, [[1, .16, 2.2], [2.01, .06, 1.5], [3.9, .03, .7]], vel, pan);
+  else if (k === 1) { P.osc(t, { type: 'triangle', f, peak: .24 * vel, a: .003, r: 1.1, lp: 3600, lpTo: 500, pan }); }
+  else if (k === 2) { [-7, 7].forEach(d => P.osc(t, { type: 'sawtooth', f: f * Math.pow(2, d / 1200), peak: .045 * vel, a: .14, hold: .25, r: 1, lp: 950, q: 2, vib: [4.8, 10], pan: d / 14 })); }
+  else P.bell(t, f, [[1, .3, 3], [2.4, .08, 1.6], [.5, .12, 2.4]], vel, pan);
+}
+function step(abs, t) {
+  if (abs < 0 || !P.live()) return;
+  chains.forEach((c, k) => {
+    const gap = every * (k === 3 ? 4 : k === 2 ? 2 : 1); if (!c.length || abs % gap) return;
+    const i = c[(abs / gap) % c.length], n = (abs / gap) % c.length;
+    P.put(k << 5 | deg(i), n === 0 ? 27 : 20, t);
+    const late = Math.max(0, (t - core.ctx().currentTime) * 1000); setTimeout(() => { glow[i] = performance.now() / 1000; const j = c[(n + 1) % c.length]; if (c.length > 1) shots.push({ a: i, b: j, k, t0: performance.now() / 1000, d: gap * core.stepDur() }); }, late);
+  });
+}
+
+// ---------- Touch ----------
+const cv = $('cv'), near = (p) => { let b = -1, d = 34; stars.forEach((s, i) => { const q = Math.hypot(s.x * p.w - p.x, s.y * p.h - p.y); if (q < d) { d = q; b = i; } }); return b; };
+let finger = null;
+function join(i) {
+  const c = chains[cur]; if (c[c.length - 1] === i) return false; if (c.length >= MAX) { tell('Sixteen stars is plenty for one. Start the next colour.'); return false; }
+  c.push(i); glow[i] = performance.now() / 1000; P.now(cur << 5 | deg(i), 24); sync(); core.save(); tell(c.length === 1 ? 'Now another one' : c.length === 2 && !core.isPlaying() ? 'Keep going, or press Play the sky' : ''); return true;
+}
+P.touch(cv, {
+  down: (p) => { const i = near(p), c = chains[cur]; finger = { x: p.x, y: p.y }; if (i < 0) return { last: -1 }; if (c.length && c[c.length - 1] === i) { c.pop(); sync(); core.save(); return { last: i }; } join(i); return { last: i }; },
+  move: (p) => { finger = { x: p.x, y: p.y }; const i = near({ x: p.x, y: p.y, w: p.w, h: p.h }); if (i >= 0 && i !== p.data.last) { const s = stars[i]; if (Math.hypot(s.x * p.w - p.x, s.y * p.h - p.y) < 20) { p.data.last = i; join(i); } } },
+  up: () => { finger = null; }
+});
+function tell(m) { $('note').textContent = m; $('note').style.opacity = m ? 1 : 0; }
+
+// ---------- Picture ----------
+P.canvas(cv, (c, w, h, dt, now) => {
+  const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#070a1c'); g.addColorStop(.6, '#141a3e'); g.addColorStop(1, '#33305e'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+  c.save(); c.translate(w * .5, h * .42); c.rotate(-.5); const mw = c.createRadialGradient(0, 0, 0, 0, 0, w * .7); mw.addColorStop(0, 'rgba(190,180,255,.17)'); mw.addColorStop(1, 'rgba(190,180,255,0)'); c.scale(1, .24); c.fillStyle = mw; c.beginPath(); c.arc(0, 0, w * .7, 0, 7); c.fill(); c.restore();
+  dust.forEach(([x, y, m]) => { c.globalAlpha = .15 + m * .4; c.fillStyle = '#dfe6ff'; c.fillRect(x * w, y * h * .9, 1 + m * .8, 1 + m * .8); }); c.globalAlpha = 1;
+  const X = (i) => stars[i].x * w, Y = (i) => stars[i].y * h;
+  chains.forEach((ch, k) => {
+    if (!ch.length) return; c.strokeStyle = LINES[k].c; c.lineWidth = k === cur ? 2 : 1.4; c.globalAlpha = k === cur ? .75 : .45;
+    c.beginPath(); ch.forEach((i, n) => n ? c.lineTo(X(i), Y(i)) : c.moveTo(X(i), Y(i))); c.stroke();
+    if (ch.length > 2) { c.setLineDash([2, 7]); c.globalAlpha = .3; c.beginPath(); c.moveTo(X(ch[ch.length - 1]), Y(ch[ch.length - 1])); c.lineTo(X(ch[0]), Y(ch[0])); c.stroke(); c.setLineDash([]); }
+    c.globalAlpha = 1;
+  });
+  if (finger && chains[cur].length) { const i = chains[cur][chains[cur].length - 1]; c.strokeStyle = LINES[cur].c; c.globalAlpha = .35; c.beginPath(); c.moveTo(X(i), Y(i)); c.lineTo(finger.x, finger.y); c.stroke(); c.globalAlpha = 1; }
+  for (let q = shots.length - 1; q >= 0; q--) { const s = shots[q], u = (now - s.t0) / s.d; if (u > 1 || !stars[s.a] || !stars[s.b]) { shots.splice(q, 1); continue; } for (let z = 0; z < 6; z++) { const v = Math.max(0, u - z * .035), x = X(s.a) + (X(s.b) - X(s.a)) * v, y = Y(s.a) + (Y(s.b) - Y(s.a)) * v; c.globalAlpha = (1 - z / 6) * .9; c.fillStyle = z ? LINES[s.k].c : '#fff'; c.beginPath(); c.arc(x, y, 3.2 - z * .4, 0, 7); c.fill(); } } c.globalAlpha = 1;
+  stars.forEach((s, i) => {
+    const e = clamp(1 - (now - (glow[i] || -9)) / .8, 0, 1), own = chains.findIndex(ch => ch.includes(i)), col = own < 0 ? '#f1f5ff' : LINES[own].c, r = (own < 0 ? 1.5 + s.m * 1.6 : 3.4) * (1 + Math.sin(now * (1 + s.m) + s.p) * .12) + e * 3.5, x = X(i), y = Y(i);
+    const h0 = c.createRadialGradient(x, y, 0, x, y, r * 5); h0.addColorStop(0, col); h0.addColorStop(.25, col + '55'); h0.addColorStop(1, col + '00'); c.globalAlpha = .5 + e * .5; c.fillStyle = h0; c.beginPath(); c.arc(x, y, r * 5, 0, 7); c.fill();
+    c.globalAlpha = 1; c.fillStyle = '#fff'; c.beginPath(); c.arc(x, y, r * .8, 0, 7); c.fill();
+    if (e > .02 || s.m > .75) { c.strokeStyle = col; c.globalAlpha = .3 + e * .7; c.lineWidth = 1; const L = r * (3 + e * 4); c.beginPath(); c.moveTo(x - L, y); c.lineTo(x + L, y); c.moveTo(x, y - L); c.lineTo(x, y + L); c.stroke(); c.globalAlpha = 1; }
+  });
+  c.fillStyle = '#090a18'; c.beginPath(); c.moveTo(0, h); for (let x = 0; x <= w; x += 12) c.lineTo(x, h - 20 - Math.sin(x * .018 + 1) * 12 - Math.sin(x * .05) * 4); c.lineTo(w, h); c.fill();
+  if (P.parked()) tell('The loop is playing your sky. Tap a star to play on top.');
+});
+
+// ---------- Controls ----------
+function sync() {
+  $('lines').innerHTML = ''; $('speed').value = every; $('undo').disabled = !chains[cur].length;
+  LINES.forEach((L, k) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'b' + (k === cur ? ' on' : ''); b.style.setProperty('--c', L.c); b.innerHTML = '<i></i>'; b.append(L.name + (chains[k].length ? ' · ' + chains[k].length : '')); b.onclick = () => { cur = k; sync(); }; $('lines').appendChild(b); });
+}
+$('go').onclick = () => { P.wake(); if (!chains.some(c => c.length)) { tell('Tap some stars first'); return; } if (core.isPlaying()) core.stop(); else core.play(); };
+setInterval(() => { const t = core.isPlaying() ? '■ Stop' : '▶ Play the sky'; if ($('go').textContent !== t) $('go').textContent = t; }, 200);
+$('undo').onclick = () => { chains[cur].pop(); sync(); core.save(); };
+$('sky').onclick = () => { if (chains.some(c => c.length) && !confirm('Swap this sky for a new one? Your constellations go with it.')) return; seed = Math.floor(Math.random() * 9999); chains = [[], [], [], []]; makeSky(); sync(); core.save(); tell('Tap a star, then another one'); };
+$('speed').onchange = () => { every = +$('speed').value; core.save(); };
+if (chains.some(c => c.length)) tell('');
+sync();
+</script>
+<script src="sonic-tape-synths.js"></script>
+<script src="sonic-tape.js"></script>
+</body>
+</html>

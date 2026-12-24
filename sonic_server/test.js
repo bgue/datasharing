@@ -444,3 +444,52 @@ test('low disk: the least recently opened tapes make room, and uploads never sta
   _setFreeBytes(async () => 1e12);
   assert.strictEqual((await post(linkTape)).status, 201);
 });
+
+test('Pass the Loop: bars stay hidden until the last one, turns alternate, finished bars count', async () => {
+  const S = async (m, p, body, token) => { const r = await fetch(base + p, { method: m, headers: Object.assign({ 'Content-Type': 'application/json', Origin: base, 'Fly-Client-IP': freshIp() }, token ? { Authorization: 'Bearer ' + token } : {}), body: body ? JSON.stringify(body) : undefined }); return { status: r.status, j: await r.json() }; };
+  const a = freshToken(), b = freshToken(), bar = (name, v = 0) => ({ name, voice: v, ev: [0, 3, 4, 5, 13, 7] });
+  const start = { len: 4, bpm: 100, key: 0, scale: 'pent', bar: bar('AA', 2) };
+  assert.strictEqual((await S('POST', '/api/chains', start)).status, 401, 'a card is needed');
+  for (const bad of [{ len: 5 }, { bpm: 9 }, { scale: '<b>' }, { bar: bar('Ana Smith') }, { bar: bar('KKK') }, { bar: { name: 'AA', voice: 0, ev: [16, 0] } }, { bar: { name: 'AA', voice: 0, ev: [] } }]) assert.strictEqual((await S('POST', '/api/chains', Object.assign({}, start, bad), a)).status, 400, JSON.stringify(bad));
+  const made = await S('POST', '/api/chains', start, a); assert.strictEqual(made.status, 201);
+  const id = made.j.id, add = (n, name, t) => S('POST', `/api/chains/${id}/bars`, { n, bar: bar(name) }, t);
+  assert.strictEqual(made.j.url, base + '/p/' + id);
+  assert.match((await fetch(base + '/p/' + id, { redirect: 'manual' })).headers.get('location'), /pass_the_loop_synth\.html\?loop=/);
+  const seen = (await S('GET', '/api/chains/' + id)).j;
+  assert.deepStrictEqual([seen.count, seen.done, seen.bars, seen.tail], [1, false, undefined, { voice: 2, ev: [13, 7] }], 'only the last beat shows');
+  assert.strictEqual((await add(1, 'AA', a)).j.error, 'your_turn_is_over');
+  const race = await Promise.all([add(1, 'BB', b), add(1, 'CC', freshToken())]);
+  assert.deepStrictEqual(race.map(x => x.status).sort(), [200, 409], 'two people cannot both write bar 2');
+  assert.strictEqual((await add(2, 'AA', a)).status, 200);
+  const last = await add(3, 'BB', b); assert.strictEqual(last.status, 200);
+  assert.ok(last.j.done && last.j.bars.length === 4 && !JSON.stringify(last.j).includes('device'), 'everything shows, but not whose phone');
+  assert.strictEqual((await add(4, 'AA', a)).j.error, 'done');
+  const board = (await S('GET', '/api/scores', null, a)).j.loops;
+  assert.deepStrictEqual(board.find(x => x.you), { rank: 1, name: 'AA', bars: 2, loops: 1, you: true });
+  assert.strictEqual((await S('GET', '/api/chains/AAAAAAAAAAAAAAAA')).status, 404);
+  const f = path.join(DATA, 'chains', id + '.json'), c = JSON.parse(fs.readFileSync(f, 'utf8')); c.touched -= 91 * 86400e3; fs.writeFileSync(f, JSON.stringify(c));
+  assert.strictEqual((await S('GET', '/api/chains/' + id)).status, 404, 'gone after 90 days');
+});
+
+test('backup: holds no plain codes, and restores only onto an empty server with the same pepper', async () => {
+  const minted = keys().mint('tr808-work', 1)[0].code;
+  const r = await fetch(base + '/api/admin/backup', { headers: ADMIN }), text = await r.text(), b = JSON.parse(text);
+  assert.ok(b.scores.entries.length && Object.keys(b.keys.codes).length && !text.includes(minted) && !text.includes(minted.replace('-', '')));
+  assert.strictEqual((await fetch(base + '/api/admin/backup')).status, 401);
+  const put = (x) => fetch(base + '/api/admin/backup', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, ADMIN), body: JSON.stringify(x) });
+  assert.strictEqual((await (await put(b)).json()).error, 'not_empty');
+  assert.strictEqual((await (await put(Object.assign({}, b, { pepper: 'other' }))).json()).error, 'pepper');
+  assert.strictEqual((await put({})).status, 400);
+  // The same pepper on a new, empty server: the printed code works again.
+  const { spawn } = require('child_process'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sonic-restore-'));
+  fs.mkdirSync(path.join(dir, 'keys')); fs.copyFileSync(path.join(DATA, 'keys', 'pepper'), path.join(dir, 'keys', 'pepper'));
+  const child = spawn(process.execPath, [path.join(__dirname, 'server.js')], { env: Object.assign({}, process.env, { DATA_DIR: dir, PORT: '18943' }) });
+  try {
+    await new Promise((ok) => child.stdout.on('data', (d) => { if (/ on :/.test(d)) ok(); }));
+    const u = 'http://127.0.0.1:18943';
+    const back = await fetch(u + '/api/admin/backup', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, ADMIN), body: text });
+    assert.strictEqual(back.status, 200, await back.clone().text());
+    const red = await fetch(u + '/api/redeem', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: u }, body: JSON.stringify({ code: minted }) });
+    assert.strictEqual(red.status, 200);
+  } finally { child.kill(); fs.rmSync(dir, { recursive: true, force: true }); }
+});

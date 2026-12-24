@@ -15,6 +15,8 @@
    node admin.js reset <code|serial>                                free a card's phone slots (new phone); old phones stop
    node admin.js scores                                             the Ear Gym leaderboard, with entry ids
    node admin.js unscore <entry-id>                                 take a name off the leaderboard
+   node admin.js backup backup.json                                 save card codes (scrambled), scores and passed loops
+   node admin.js restore-backup backup.json                         put one back, onto an empty server only
    node admin.js stats
 */
 const BASE = (process.env.SONIC_URL || 'http://localhost:8080').replace(/\/$/, '');
@@ -58,6 +60,12 @@ const out = (t) => { try { console.log(JSON.stringify(JSON.parse(t), null, 2)); 
     case 'reset': return out(await call('POST', '/api/admin/reset', { code: a }));
     case 'scores': return out(await call('GET', '/api/admin/scores'));
     case 'unscore': return out(await call('DELETE', '/api/admin/scores/' + a));
+    case 'backup': {
+      const f = a || 'sonic-backup.json'; if (require('fs').existsSync(f)) { console.error(f + ' is already there. Pick another name.'); process.exit(1); }
+      require('fs').writeFileSync(f, await call('GET', '/api/admin/backup'), { mode: 0o600 });
+      return console.log('Saved ' + f + '. It holds no readable codes. Keep your CODE_PEPPER too: the codes need it.');
+    }
+    case 'restore-backup': return out(await call('POST', '/api/admin/backup', JSON.parse(require('fs').readFileSync(a, 'utf8').replace(/^\uFEFF/, ''))));
     case 'stats': return out(await call('GET', '/api/admin/stats'));
     default:
       console.log(require('fs').readFileSync(__filename, 'utf8').split('*/')[0].split('\n').slice(2).join('\n'));

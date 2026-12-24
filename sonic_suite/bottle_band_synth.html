@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>Bottle Band — Sonic Suite</title>
+  <script src="sonic-unlock.js"></script>
+<link rel="stylesheet" href="sonic-page.css" />
+<style>
+  :root { --accent: #34d399; }
+  .stage canvas { height: 330px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Bottle Band <small>Eight bottles and some water. Tap them or blow across them.</small></h1>
+    <div class="row"><span class="badge">#42</span><a class="home" href="index.html">← All synths</a></div>
+  </header>
+  <section class="panel">
+    <div class="stage"><canvas id="cv" aria-label="A row of eight bottles. Tap one, or slide along the row."></canvas><div class="note" id="note"></div></div>
+    <div class="row" style="margin-top:10px"><button class="b" id="micBtn" type="button">🎤 Blow on the phone</button><button class="b" id="realBtn" type="button">🍾 Use real bottles</button></div>
+    <p class="hint" id="hint"></p>
+  </section>
+</div>
+
+<script src="sonic-export.js"></script>
+<script src="sonic-core.js"></script>
+<script src="sonic-mic.js"></script>
+<script src="sonic-page.js"></script>
+<script>
+/* ============================================================
+   Bottle Band — Sonic Suite #42
+   Clink: more water, lower note (the glass has to shake the water too).
+   Blow: more water, higher note (less air left to bounce).
+   So the water moves when you change over, and the notes stay put.
+   Loop event: a = bottle 0-7, b = (length-1) | loudness << 4.
+   ============================================================ */
+const $ = (id) => document.getElementById(id), clamp = SonicPage.clamp, rr = SonicPage.rr, N = 8;
+const VOICES = [{ name: '🥄 Clink', color: '#34d399' }, { name: '🌬 Blow', color: '#38bdf8' }, { name: '🏺 Big jugs', color: '#fb923c' }];
+const HINT = ['Tap a bottle, or slide a finger along the row like a stick on a fence. More water makes a lower clink.', 'Hold a bottle to blow across the top. More water makes a higher hoot, because there is less air inside.', 'Hold a jug and keep puffing. This is the bass section of a jug band.'];
+const TINT = ['#fb7185', '#fb923c', '#facc15', '#a3e635', '#34d399', '#38bdf8', '#818cf8', '#e879f9'];
+const lev = new Float32Array(N), wob = new Float32Array(N), puff = new Float32Array(N), drops = [];
+let aim = 0, held = new Map();
+
+const P = SonicPage({
+  id: 'bottles', accent: '#34d399', voices: VOICES, bpm: 104, bars: 2, reverb: 0.26, echo: 0.08, scale: 'major', low: 60,
+  hello: 'Tap the bottles, then tap Record and do it again.',
+  play: (v, ev, t) => { const vel = Math.max(.2, (ev.b >> 4) / 15); if (v === 0) clink(ev.a, t, vel); else hoot(v, ev.a, t, vel).stop(t + ((ev.b & 15) + 1) * core.stepDur()); },
+  midiPrograms: [13, 76, 58], midi: (v, ev) => [{ n: note(v, ev.a), len: v ? (ev.b & 15) + 1 : 2, v: (ev.b >> 4) / 15 }],
+  onPlayed: (v, ev) => { hitLook(ev.a, .8, v); heard.push([ev.a, performance.now()]); },
+  evRow: (ev) => ev.a / 7, onVoice: () => { talk(); stopAll(); }, onLoad: () => talk(),
+  shareText: (n) => n ? 'I played this on bottles. Add a layer!' : 'Come and play some bottles.'
+});
+const core = P.core, heard = [];
+const note = (v, i) => P.midi(i) + (v === 0 ? 12 : v === 2 ? -24 : 0);
+function clink(i, t, vel) {
+  const f = P.mhz(note(0, i));
+  P.bell(t, f, [[1, .34, 1.1], [2.32, .13, .5], [4.25, .08, .22], [6.6, .04, .09]], vel); P.hiss(t, { f: 5200, q: 1.2, peak: .12 * vel, r: .025 });
+}
+// A blown bottle is nearly a plain sine wave with some breath in it. It takes a moment to start.
+function hoot(v, i, t, vel) {
+  const ctx = core.initAudio(), f = P.mhz(note(v, i)), big = v === 2, o = ctx.createOscillator(), o2 = ctx.createOscillator(), g2 = ctx.createGain(), g = ctx.createGain(), nz = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), ng = ctx.createGain(); t = Math.max(t, ctx.currentTime);
+  o.frequency.setValueAtTime(f * .955, t); o.frequency.exponentialRampToValueAtTime(f, t + (big ? .09 : .06)); o2.type = big ? 'triangle' : 'sine'; o2.frequency.value = f * (big ? 2 : 3); g2.gain.value = big ? .3 : .06;
+  nz.buffer = core.noise(); nz.loop = true; bp.type = 'bandpass'; bp.frequency.value = f * (big ? 3 : 1.6); bp.Q.value = 1.4; ng.gain.value = big ? .22 : .3;
+  o.connect(g); o2.connect(g2); g2.connect(g); nz.connect(bp); bp.connect(ng); ng.connect(g); g.connect(core.out());
+  g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime((big ? .42 : .3) * vel, t + (big ? .04 : .07)); [o, o2, nz].forEach(x => x.start(t));
+  return { level: (x) => g.gain.setTargetAtTime((big ? .42 : .3) * x, ctx.currentTime, .04), stop: (at) => { at = Math.max(at, t + .06); g.gain.cancelScheduledValues(at); g.gain.setTargetAtTime(0, at, .045); [o, o2, nz].forEach(x => x.stop(at + .35)); } };
+}
+function hitLook(i, v, voice) { wob[i] = 1; if (voice) puff[i] = 1; for (let k = 0; k < 4; k++) drops.push({ i, x: Math.random() - .5, y: 0, vy: -40 - Math.random() * 70 * v, t: 0 }); if (drops.length > 80) drops.splice(0, 20); }
+
+// ---------- Playing ----------
+function begin(id, i, vel, quiet) {
+  end(id); aim = i; hitLook(i, vel, core.voice); const v = core.voice, ctx = core.initAudio(), b = Math.round(vel * 15) << 4;
+  if (v === 0) { if (quiet) core.hit({ a: i, b: b | 1 }, 0); else P.now(i, b | 1); return; }
+  held.set(id, { i, h: quiet ? null : hoot(v, i, ctx.currentTime, vel), rec: core.hit({ a: i, b }, 0), t0: ctx.currentTime });
+}
+function end(id) {
+  const x = held.get(id); if (!x) return; held.delete(id); const t = core.ctx().currentTime; if (x.h) x.h.stop(t);
+  if (x.rec) x.rec.b = (x.rec.b & 240) | (clamp(Math.round((t - x.t0) / core.stepDur()), 1, 16) - 1);
+}
+function stopAll() { Array.from(held.keys()).forEach(end); }
+const cv = $('cv'), at = (p) => clamp(Math.floor((p.x - 6) / ((p.w - 12) / N)), 0, N - 1);
+P.touch(cv, {
+  down: (p) => { const i = at(p); if (mic && !real) { aim = i; return { i }; } begin('p' + p.id, i, .85); return { i }; },
+  move: (p) => { const i = at(p); if (i === p.data.i) return; p.data.i = i; if (mic && !real) aim = i; else begin('p' + p.id, i, clamp(.5 + Math.abs(p.x - p.from.x) / 60, .5, 1)); },
+  up: (p) => end('p' + p.id)
+});
+const KB = 'asdfghjk';
+document.addEventListener('keydown', (e) => { const i = KB.indexOf(e.key.toLowerCase()); if (i < 0 || e.repeat || /INPUT|SELECT/.test(e.target.tagName)) return; begin('k' + i, i, .85); });
+document.addEventListener('keyup', (e) => { const i = KB.indexOf(e.key.toLowerCase()); if (i >= 0) end('k' + i); });
+
+// ---------- The mic ----------
+// Blowing on it makes a rumble below 120 Hz that a phone speaker can't. Real bottles are followed by pitch, and
+// the page stays silent then, since you can hear the bottle in the room.
+let mic = null, real = false, lp = [0, 0, 0, 0], floor = .004, buf = [], lastMidi = -1, same = 0, quietFor = 0;
+function block(s) {
+  if (real) return listen(s);
+  const k = 1 - Math.exp(-2 * Math.PI * 120 / mic.sampleRate); let e = 0;
+  for (let i = 0; i < s.length; i++) { lp[0] += (s[i] - lp[0]) * k; lp[1] += (lp[0] - lp[1]) * k; lp[2] += (lp[1] - lp[2]) * k; lp[3] += (lp[2] - lp[3]) * k; e += lp[3] * lp[3]; }
+  const r = Math.sqrt(e / s.length); floor = r < floor ? r : Math.min(.02, floor * 1.0015 + 1e-6);
+  const b = Math.pow(clamp((r - floor * 2.5 - .006) / .05, 0, 1), .6), x = held.get('mic');
+  if (x && (b < .05 || x.i !== aim)) { end('mic'); if (b >= .05) begin('mic', aim, b); } else if (x && x.h) x.h.level(.3 + b * .7); else if (!x && b > .15) { if (core.voice === 0) P.setVoice(1); begin('mic', aim, .3 + b * .7); }
+}
+function listen(s) {
+  for (let i = 0; i + 1 < s.length; i += 2) buf.push((s[i] + s[i + 1]) / 2);
+  if (buf.length < 1024) return; const a = new Float32Array(buf.slice(-1024)); buf = buf.slice(-768);
+  const p = SonicMic.pitch(a, mic.sampleRate / 2, 80, 1800);
+  if (!p || p.clarity < .88 || p.rms < .015) { same = 0; if (++quietFor > 4) end('mic'); return; }
+  quietFor = 0; const m = 69 + 12 * Math.log2(p.hz / 440); let best = 0, bd = 99;
+  for (let i = 0; i < N; i++) { const d = Math.abs(((m - P.midi(i)) % 12 + 18) % 12 - 6); if (d < bd - .01) { bd = d; best = i; } }
+  same = best === lastMidi ? same + 1 : 1; lastMidi = best; if (same < 2) return;
+  while (heard.length && performance.now() - heard[0][1] > 900) heard.shift(); if (heard.some(h => h[0] === best)) return;   // that's our own loop coming out of the speaker
+  const x = held.get('mic'); if (!x || x.i !== best) { if (core.voice === 0) { if (aim !== best || quietFor > 0 || performance.now() - lastClink > 350) { lastClink = performance.now(); begin('mic', best, .8, true); } } else begin('mic', best, .8, true); }
+}
+let lastClink = 0;
+async function openMic(wantReal) {
+  const was = mic && real === wantReal; closeMic(); if (was) return;
+  let m; try { m = await SonicMic.open(core.initAudio(), { echoCancellation: false, block: 512 }); }
+  catch (e) { say('The mic didn\'t open. Allow it in your browser settings, or play with your fingers.'); return; }
+  if (mic) { m.close(); return; } mic = m; real = wantReal; floor = .004; lp = [0, 0, 0, 0]; buf = []; mic.onBlock = block; if (!real && core.voice === 0) P.setVoice(1); talk();
+}
+function closeMic() { if (mic) { mic.close(); mic = null; } end('mic'); talk(); }
+$('micBtn').onclick = () => openMic(false); $('realBtn').onclick = () => openMic(true);
+document.addEventListener('visibilitychange', () => { if (document.hidden) { closeMic(); stopAll(); } });
+function say(m) { $('note').textContent = m; $('note').style.opacity = m ? 1 : 0; }
+function talk() {
+  $('micBtn').textContent = mic && !real ? '■ Stop the mic' : '🎤 Blow on the phone'; $('realBtn').textContent = mic && real ? '■ Stop listening' : '🍾 Use real bottles';
+  say(mic ? real ? 'Play a real bottle and its twin lights up' : 'Tap a bottle to pick it, then blow at the bottom of the phone' : '');
+  $('hint').textContent = mic && real ? 'Fill some bottles and match them to the letters by adding water. What you play is recorded into the loop with this page\'s sounds. Turn the speaker down while you record over a loop.' : HINT[core.voice];
+}
+
+// ---------- Picture ----------
+P.canvas(cv, (c, w, h, dt, now) => {
+  const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#14312f'); g.addColorStop(.72, '#1d4a41'); g.addColorStop(.73, '#5b3a22'); g.addColorStop(1, '#2f1c10'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+  const sun = c.createRadialGradient(w * .5, h * .3, 10, w * .5, h * .3, w * .6); sun.addColorStop(0, 'rgba(255,240,190,.28)'); sun.addColorStop(1, 'rgba(255,240,190,0)'); c.fillStyle = sun; c.fillRect(0, 0, w, h);
+  c.strokeStyle = 'rgba(0,0,0,.22)'; c.lineWidth = 1; for (let y = h * .78; y < h; y += 13) { c.beginPath(); c.moveTo(0, y); c.lineTo(w, y + 3); c.stroke(); }
+  const v = core.voice, cw = (w - 12) / N, base = h * .86, big = v === 2;
+  for (let i = 0; i < N; i++) {
+    const want = v === 0 ? .86 - .68 * i / 7 : .16 + .66 * i / 7; lev[i] += (want - lev[i]) * Math.min(1, dt * 3.5); wob[i] *= Math.exp(-dt * 5); puff[i] *= Math.exp(-dt * 4);
+    const holding = Array.from(held.values()).some(x => x.i === i); if (holding) puff[i] = 1;
+    const x = 6 + cw * (i + .5), bw = Math.min(cw * (big ? .92 : .76), 74), H = h * (big ? .56 : .62), nk = bw * (big ? .3 : .34), top = base - H, sh = big ? H * .28 : H * .4, tilt = Math.sin(now * 46) * wob[i] * .018;
+    c.save(); c.translate(x, base); c.rotate(tilt); c.translate(-x, -base);
+    c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.ellipse(x + 5, base + 3, bw * .56, 6, 0, 0, 7); c.fill();
+    const shape = () => { c.beginPath(); c.moveTo(x - nk / 2, top); c.lineTo(x - nk / 2, top + sh * .45); c.bezierCurveTo(x - nk / 2, top + sh * .8, x - bw / 2, top + sh * .75, x - bw / 2, top + sh * 1.2); c.lineTo(x - bw / 2, base - 9); c.quadraticCurveTo(x - bw / 2, base, x - bw / 2 + 9, base); c.lineTo(x + bw / 2 - 9, base); c.quadraticCurveTo(x + bw / 2, base, x + bw / 2, base - 9); c.lineTo(x + bw / 2, top + sh * 1.2); c.bezierCurveTo(x + bw / 2, top + sh * .75, x + nk / 2, top + sh * .8, x + nk / 2, top + sh * .45); c.lineTo(x + nk / 2, top); c.closePath(); };
+    shape();
+    if (big) { const j = c.createLinearGradient(x - bw / 2, 0, x + bw / 2, 0); j.addColorStop(0, '#7c4a24'); j.addColorStop(.35, '#c98d55'); j.addColorStop(1, '#5d3517'); c.fillStyle = j; c.fill(); }
+    else { c.fillStyle = 'rgba(190,240,225,.13)'; c.fill(); }
+    c.save(); shape(); c.clip();
+    if (!big) {
+      const wy = base - H * .86 * lev[i], r = 1.5 + wob[i] * 5 + puff[i] * 2; c.beginPath(); c.moveTo(x - bw, base + 4); for (let k = -10; k <= 10; k++) c.lineTo(x + k / 10 * bw, wy + Math.sin(k * .9 + now * 7 + i) * r * .5); c.lineTo(x + bw, base + 4); c.closePath();
+      const wg = c.createLinearGradient(0, wy, 0, base); wg.addColorStop(0, TINT[i]); wg.addColorStop(1, TINT[i] + '99'); c.fillStyle = wg; c.globalAlpha = .82; c.fill(); c.globalAlpha = 1;
+      c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(x - bw, wy - 1, bw * 2, 2);
+    } else { c.fillStyle = TINT[i]; c.globalAlpha = .9; c.fillRect(x - bw, base - H * .34, bw * 2, H * .13); c.globalAlpha = 1; }
+    c.fillStyle = 'rgba(255,255,255,.22)'; c.fillRect(x - bw * .36, top + sh * 1.15, bw * .11, H); c.fillStyle = 'rgba(255,255,255,.1)'; c.fillRect(x + bw * .28, top + sh * 1.15, bw * .06, H); c.restore();
+    shape(); c.strokeStyle = wob[i] > .25 || holding ? '#fff' : 'rgba(215,255,240,.6)'; c.lineWidth = wob[i] > .25 || holding ? 2.5 : 1.5; c.stroke();
+    c.fillStyle = 'rgba(235,255,248,.8)'; rr(c, x - nk / 2 - 3, top - 4, nk + 6, 8, 4); c.fill();
+    if (puff[i] > .05 && v) { c.strokeStyle = '#e0f7ff'; c.lineWidth = 2; for (let k = 0; k < 3; k++) { const q = (now * 1.8 + k / 3) % 1; c.globalAlpha = puff[i] * (1 - q) * .8; c.beginPath(); c.moveTo(x - 24 + q * 30, top - 12 - k * 5); c.quadraticCurveTo(x - 6 + q * 30, top - 20 - k * 5, x + 10 + q * 30, top - 11 - k * 5); c.stroke(); } c.globalAlpha = 1; }
+    c.restore();
+    if (mic && !real && aim === i) { c.fillStyle = '#fff'; c.beginPath(); c.moveTo(x - 7, 14); c.lineTo(x + 7, 14); c.lineTo(x, 24); c.fill(); }
+    c.fillStyle = '#fff'; c.font = '800 15px system-ui'; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillText(P.name(i), x, base + 24);
+  }
+  if (!big) for (let k = drops.length - 1; k >= 0; k--) { const d = drops[k]; d.t += dt; d.vy += 320 * dt; d.y += d.vy * dt; if (d.t > .7) { drops.splice(k, 1); continue; } c.fillStyle = TINT[d.i]; c.globalAlpha = 1 - d.t / .7; c.beginPath(); c.arc(6 + cw * (d.i + .5) + d.x * 26 * (1 + d.t), base - h * .62 + d.y, 2.4, 0, 7); c.fill(); } else drops.length = 0;
+  c.globalAlpha = 1;
+});
+talk();
+</script>
+<script src="sonic-tape-synths.js"></script>
+<script src="sonic-tape.js"></script>
+</body>
+</html>

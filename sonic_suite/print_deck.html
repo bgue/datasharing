@@ -79,7 +79,7 @@
 
 <div class="panel">
   <h1>Print the deck</h1>
-  <p>39 instrument cards, a how-it-works card and 5 blanks to invent your own: 5 sheets of 9, each followed by its backs. Everything is black and white, ready to colour in. Print on letter card stock, <b>two-sided, flip on long edge</b>, at <b>Actual size (100%)</b>, not "Fit to page". Then cut on the grey marks.</p>
+  <p>48 instrument cards, a how-it-works card and 5 blanks to invent your own: 6 sheets of 9, each followed by its backs. Everything is black and white, ready to colour in. Print on letter card stock, <b>two-sided, flip on long edge</b>, at <b>Actual size (100%)</b>, not "Fit to page". Then cut on the grey marks.</p>
   <div class="row">
     <label class="file">Load codes.csv <input id="csv" type="file" accept=".csv,text/csv" hidden></label>
     <label>Deck # <input id="deckNo" type="number" min="1" value="1"></label>
@@ -215,7 +215,25 @@ const DECK = [
   ['sing', 'Windpipe', 'windpipe38', "Take a big breath first.", 'windpipe',
     "Blow across the bottom of your phone and hold a button to pick the note. Blow harder and it gets louder and brighter, like a real horn. The flute jumps up an octave if you really go for it. A band plays underneath."],
   ['twist', 'Body Band', 'body-bnd39', "Get somebody's dad to try it.", 'bodyband',
-    "Prop your phone up, start the camera and step back until it can see your knees. Your feet play the drums, your hips play bass, your left hand does chords and your right hand gets the tune. Stop moving and the music stops too."]
+    "Prop your phone up, start the camera and step back until it can see your knees. Your feet play the drums, your hips play bass, your left hand does chords and your right hand gets the tune. Stop moving and the music stops too."],
+  ['sing', 'Name Song', 'name-sng40', "Type in the dog.", 'namesong',
+    "Every letter has a note of its own and the vowels last longer, so your name comes with a tune already in it. Try your whole family and see who got the good one. Then send it to them."],
+  ['twist', 'Pass the Loop', 'pass-lp41', "Send it to your gran.", 'passloop',
+    "You write one bar and pass the link on. The next person only hears the last beat of yours before they write theirs. When the last bar is in, everybody hears the whole thing, and it's usually odd."],
+  ['hit', 'Bottle Band', 'bottles42', "Drink the lemonade first.", 'bottles',
+    "Eight bottles, eight different amounts of water. Tap them, run a finger along the row, or blow across the phone. If you have real bottles, the page listens and tells you how much water each one needs."],
+  ['glow', 'Constellation', 'constel43', "Draw a shape and give it a silly name.", 'stars',
+    "Tap some stars and they join up and start to play. High stars play high notes. Make a second shape with a different number of stars and the two will keep sliding past each other."],
+  ['strum', 'Rubber Band Bass', 'rubber-b44', "Pull it further than you should.", 'rubber',
+    "Six rubber bands on a wooden board. Slide the pegs to tune them, then pull one back and let go. It's a bass, so stay down low and don't play too much. Leave some room for everybody else."],
+  ['strum', 'Rain Window', 'rain-win45', "Leave it on while you do your homework.", 'rainwin',
+    "Rain runs down the window and rings the wires. You decide how hard it's raining and which way the wind blows, or tilt the phone to steer it. The notes come out in a different order every time."],
+  ['sing', 'Pet Monster Choir', 'monster46', "Feed Grumbo last. That one gets loud.", 'monsters',
+    "Four monsters, and they eat notes. Each one sings back whatever you fed it, round and round, and gets bigger the more it has. You can hum to them as well, if you don't mind them copying you."],
+  ['hit', 'Zoetrope', 'zoetrop47', "Draw a face and see how it goes.", 'zoetrope',
+    "Draw on the disc while it turns, and the needle plays whatever goes under it. Near the edge is high and near the middle is low. If you want a long note, hold your finger still and let the disc do the work."],
+  ['twist', 'Story Foley Board', 'foley48', "Do the voices too.", 'foley',
+    "One person reads the story out loud and the rest of you do the noises. There's a haunted house, a jungle, a storm at sea and a space station. Leave the wind running underneath and come in late with the ghost."]
 ];
 
 // ---------------------------------------------------------------------------
@@ -401,6 +419,69 @@ const ART = {
     s += `<ellipse cx="72" cy="172" rx="13" ry="6" fill="#fff" stroke="${K}" stroke-width="2.5"/><ellipse cx="133" cy="172" rx="13" ry="6" fill="#fff" stroke="${K}" stroke-width="2.5"/>`;
     const note = (x, y) => `<ellipse cx="${x}" cy="${y}" rx="6" ry="4.5" fill="#fff" stroke="${K}" stroke-width="2"/>` + line(x + 6, y, x + 6, y - 20, K, 2) + stroke(`M${x + 6} ${y - 20} q8 3 7 11`, K, 2);
     return s + note(176, 34) + note(158, 24) + stroke('M30 34 Q22 22 30 10', K, 2.5) + stroke('M20 38 Q8 22 20 6', K, 2.5) + stroke('M46 160 Q38 168 44 178', K, 2.5) + stroke('M158 160 Q166 168 160 178', K, 2.5);
+  },
+  namesong(A, B) {
+    const t = [['P', 28, 96], ['E', 62, 70], ['T', 98, 112], ['E', 132, 70], ['R', 168, 44]]; let s = '';
+    for (let i = 0; i < 5; i++) s += line(8, 40 + i * 24, 192, 40 + i * 24, K, 1.2);
+    t.forEach(([c, x, y], i) => { const w = i % 2 ? 36 : 28; s += rect(x - w / 2, y - 16, w, 32, '#fff', 8, ` stroke="${K}" stroke-width="3"`) + `<text x="${x}" y="${y + 9}" text-anchor="middle" font-family="Inter,sans-serif" font-weight="800" font-size="25">${c}</text>`; });
+    return s + stroke('M22 168 Q60 152 98 166 T178 156', K, 2.5) + stroke('M168 150 L180 156 L170 165', K, 2.5);
+  },
+  passloop(A, B) {
+    let s = rect(58, 18, 84, 148, '#fff', 4, ` stroke="${K}" stroke-width="3"`);
+    [55, 92, 129].forEach(y => { s += line(58, y, 142, y, K, 1.6, ' stroke-dasharray="4 5"'); });
+    s += circ(100, 40, 9, '#fff', ` stroke="${K}" stroke-width="2.5"`) + circ(97, 39, 1.6, K) + circ(103, 39, 1.6, K);
+    s += stroke('M82 60 Q100 52 118 60 L114 88 H86 Z', K, 2.5) + stroke('M80 66 L64 82 M120 66 L136 82', K, 2.5);
+    s += stroke('M86 96 Q74 112 88 126 M114 96 Q128 112 112 126 M92 108 h16 M90 116 h20', K, 2.5);
+    s += stroke('M90 132 L84 156 L72 158 M110 132 L116 156 L128 158', K, 2.5);
+    return s + stroke('M44 60 Q14 92 44 126', K, 2.5) + stroke('M34 118 L45 127 L47 113', K, 2.5) + stroke('M156 126 Q186 92 156 60', K, 2.5) + stroke('M166 68 L155 59 L153 73', K, 2.5);
+  },
+  bottles(A, B) {
+    let s = line(8, 160, 192, 160, K, 3);
+    [104, 90, 74, 58, 38].forEach((h, i) => { const x = 26 + i * 37; s += path(`M${x - 5} 34 h10 v26 q9 12 9 26 V158 h-28 V86 q0 -14 9 -26 Z`, '#fff', ` stroke="${K}" stroke-width="3"`) + rect(x - 7, 28, 14, 7, '#fff', 2, ` stroke="${K}" stroke-width="2.5"`);
+      const y = Math.max(92, 158 - h * .62), q = 158 - h * .62; s += stroke(`M${x - 13} ${f(q)} q6.5 -5 13 0 t13 0`, K, 2.5); s += circ(x + 3, q + 14, 2, '#fff', ` stroke="${K}" stroke-width="1.4"`); });
+    return s + stroke('M150 18 L186 6', K, 3) + circ(147, 19, 5, '#fff', ` stroke="${K}" stroke-width="2.5"`);
+  },
+  stars(A, B) {
+    const p = [[30, 126], [62, 96], [52, 48], [98, 28], [132, 62], [172, 50], [150, 116], [104, 142]]; let s = '';
+    p.forEach((a, i) => { if (i) s += line(p[i - 1][0], p[i - 1][1], a[0], a[1], K, 2, ' stroke-dasharray="1 6"'); }); s += line(104, 142, 62, 96, K, 2, ' stroke-dasharray="1 6"');
+    p.forEach(([x, y], i) => { const r = i % 3 ? 9 : 14; s += poly(Array.from({ length: 10 }, (_, k) => { const a = -Math.PI / 2 + k * Math.PI / 5, q = k % 2 ? r * .45 : r; return [x + q * Math.cos(a), y + q * Math.sin(a)]; }), '#fff', ` stroke="${K}" stroke-width="2.5"`); });
+    [[20, 30], [80, 70], [120, 104], [186, 90], [30, 164], [176, 150], [140, 20], [70, 160], [12, 80]].forEach(([x, y]) => { s += line(x - 3, y, x + 3, y, K, 1.4) + line(x, y - 3, x, y + 3, K, 1.4); });
+    return s;
+  },
+  rubber(A, B) {
+    let s = rect(10, 16, 180, 152, '#fff', 8, ` stroke="${K}" stroke-width="3"`) + stroke('M18 54 q40 -8 84 0 t80 -2 M18 128 q50 8 90 0 t74 2', K, 1);
+    [[38, 172], [74, 146], [110, 122], [146, 98]].forEach(([y, x], i) => {
+      s += i === 1 ? stroke(`M26 ${y - 7} Q86 ${y + 22} ${x} ${y - 7} M26 ${y + 7} Q86 ${y + 32} ${x} ${y + 7}`, K, 2.5) + stroke(`M26 ${y - 7} Q86 ${y - 26} ${x} ${y - 7}`, K, 1.4, ' stroke-dasharray="3 5"') : stroke(`M26 ${y - 7} H${x} M26 ${y + 7} H${x}`, K, 2.5);
+      s += circ(26, y, 8, '#fff', ` stroke="${K}" stroke-width="2.5"`) + circ(x, y, 10, '#fff', ` stroke="${K}" stroke-width="3"`) + circ(x, y, 3, K); });
+    return s;
+  },
+  rainwin(A, B) {
+    let s = rect(14, 10, 172, 146, '#fff', 4, ` stroke="${K}" stroke-width="4"`) + rect(22, 18, 156, 130, '#fff', 2, ` stroke="${K}" stroke-width="2"`) + rect(6, 156, 188, 12, '#fff', 3, ` stroke="${K}" stroke-width="3"`);
+    [[44, 60, 96, 70], [116, 50, 160, 42], [70, 106, 134, 94], [40, 130, 76, 134]].forEach(([a, b, c, d]) => { s += line(a, b, c, d, K, 2.5) + circ(a, b, 4, '#fff', ` stroke="${K}" stroke-width="2"`) + circ(c, d, 4, '#fff', ` stroke="${K}" stroke-width="2"`); });
+    [[60, 34, 8], [92, 46, 6], [136, 28, 7], [168, 70, 6], [104, 78, 9], [48, 96, 7], [150, 116, 9], [98, 126, 7], [124, 136, 5]].forEach(([x, y, r]) => { s += path(`M${x} ${y - r * 1.5} Q${x + r * 1.1} ${y} ${x + r * .8} ${y + r * .5} A${r * .85} ${r * .85} 0 0 1 ${x - r * .8} ${y + r * .5} Q${x - r * 1.1} ${y} ${x} ${y - r * 1.5}Z`, '#fff', ` stroke="${K}" stroke-width="2"`); });
+    return s;
+  },
+  monsters(A, B) {
+    const body = (d) => path(d, '#fff', ` stroke="${K}" stroke-width="3"`), eye = (x, y, r) => circ(x, y, r, '#fff', ` stroke="${K}" stroke-width="2.5"`) + circ(x + 1, y + 1, r * .36, K);
+    let s = body('M22 88 L12 66 L36 78 M66 78 L88 64 L82 90') + body('M14 160 Q8 84 50 80 Q92 84 88 160 Z') + eye(38, 106, 9) + eye(62, 106, 9) + `<ellipse cx="50" cy="134" rx="14" ry="11" fill="#fff" stroke="${K}" stroke-width="2.5"/>` + poly([[42, 125], [47, 125], [44.5, 131]], '#fff', ` stroke="${K}" stroke-width="1.5"`);
+    s += stroke('M122 44 Q120 26 130 18', K, 2.5) + circ(131, 15, 5, '#fff', ` stroke="${K}" stroke-width="2.5"`) + body('M98 160 V74 Q100 42 122 42 Q144 42 146 74 V160 Z') + eye(122, 72, 13) + stroke('M110 104 Q122 116 134 104', K, 2.5) + stroke('M104 132 h36 M104 144 h36', K, 1.5);
+    s += body('M152 110 L148 84 L164 102 M178 102 L192 84 L190 110') + body('M150 160 Q146 102 171 102 Q196 102 192 160 Z') + eye(163, 122, 6) + eye(179, 122, 6) + circ(171, 140, 6, '#fff', ` stroke="${K}" stroke-width="2.5"`);
+    const n = (x, y) => `<ellipse cx="${x}" cy="${y}" rx="6" ry="4.5" fill="#fff" stroke="${K}" stroke-width="2"/>` + line(x + 6, y, x + 6, y - 20, K, 2);
+    return s + n(30, 40) + n(62, 52) + n(172, 60) + line(6, 160, 196, 160, K, 3);
+  },
+  zoetrope(A, B) {
+    const x = 100, y = 100, arc = (r, a, b) => stroke(`M${f(x + r * Math.cos(a))} ${f(y + r * Math.sin(a))} A${r} ${r} 0 ${b - a > Math.PI ? 1 : 0} 1 ${f(x + r * Math.cos(b))} ${f(y + r * Math.sin(b))}`, K, 7);
+    let s = circ(x, y, 76, '#fff', ` stroke="${K}" stroke-width="3.5"`) + circ(x, y, 69, '#fff', ` stroke="${K}" stroke-width="1.2"`);
+    for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8; s += line(x + 24 * Math.cos(a), y + 24 * Math.sin(a), x + 69 * Math.cos(a), y + 69 * Math.sin(a), K, .8); }
+    s += arc(60, .2, 1.1) + arc(60, 2.2, 2.7) + arc(60, 3.6, 4.3) + arc(48, 1.2, 2.4) + arc(48, 4.9, 6.1) + arc(36, .1, .7) + arc(36, 2.8, 4.2);
+    s += circ(x, y, 22, '#fff', ` stroke="${K}" stroke-width="3"`) + stroke('M86 100 q7 -9 14 0 q7 -9 14 0', K, 2.5);
+    return s + path('M92 4 h16 l-5 30 h-6 Z', '#fff', ` stroke="${K}" stroke-width="2.5"`) + line(100, 34, 100, 76, K, 2);
+  },
+  foley(A, B) {
+    let s = path('M20 160 V60 L52 26 L84 60 V160 Z', '#fff', ` stroke="${K}" stroke-width="3"`) + path('M40 160 V112 a12 12 0 0 1 24 0 V160 Z', '#fff', ` stroke="${K}" stroke-width="2.5"`) + circ(59, 136, 2, K) + rect(43, 66, 18, 20, '#fff', 1, ` stroke="${K}" stroke-width="2.5"`) + line(52, 66, 52, 86, K, 2) + line(43, 76, 61, 76, K, 2);
+    s += path('M112 160 V104 c0 -40 58 -40 58 0 V160 l-10 -9 -9.5 9 -9.5 -9 -9.5 9 -9.5 -9 Z', '#fff', ` stroke="${K}" stroke-width="3"`) + `<ellipse cx="131" cy="104" rx="5" ry="7" fill="${K}"/><ellipse cx="151" cy="104" rx="5" ry="7" fill="${K}"/><ellipse cx="141" cy="126" rx="7" ry="10" fill="#fff" stroke="${K}" stroke-width="2.5"/>`;
+    s += path('M104 40 a14 14 0 0 1 12 -22 a18 18 0 0 1 34 0 a13 13 0 0 1 8 22 Z', '#fff', ` stroke="${K}" stroke-width="2.5"`) + path('M134 42 L122 60 H132 L126 74 L146 54 H136 L142 42 Z', '#fff', ` stroke="${K}" stroke-width="2"`);
+    return s + stroke('M180 92 q8 12 0 26 M188 84 q13 21 0 42', K, 2.5) + line(6, 160, 194, 160, K, 3);
   },
   beatbox(A, B) {
     let s = rect(84, 28, 40, 64, K, 20) + rect(90, 34, 28, 52, '#fff', 14, ' opacity=".2"');
@@ -617,7 +698,7 @@ function frontHtml(c) {
     return `<div class="card front">
       <div class="art">${artSvg('intro', 'none')}</div>
       <div class="ititle">Sonic<br>Suite</div>
-      <div class="txt"><div class="tag">39 instruments for your phone. Colour the cards in however you like.</div></div>
+      <div class="txt"><div class="tag">48 instruments for your phone. Colour the cards in however you like.</div></div>
       <div class="suits">${['hit', 'strum', 'sing', 'glow', 'twist'].map(k => `<span>${glyph(k)}${SUITS[k].word}</span>`).join('')}</div>
     </div>`;
   }

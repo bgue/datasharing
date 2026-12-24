@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>Rubber Band Bass — Sonic Suite</title>
+  <script src="sonic-unlock.js"></script>
+<link rel="stylesheet" href="sonic-page.css" />
+<style>
+  :root { --accent: #fb7185; }
+  .stage canvas { height: 360px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Rubber Band Bass <small>Six rubber bands on a board. Move the pegs, pluck the bands.</small></h1>
+    <div class="row"><span class="badge">#44</span><a class="home" href="index.html">← All synths</a></div>
+  </header>
+  <section class="panel">
+    <div class="stage"><canvas id="cv" aria-label="Six rubber bands. Drag the round pegs to tune them. Pull a band and let go to play it."></canvas></div>
+    <div class="row" style="margin-top:10px"><button class="b" id="tune" type="button">Line them up in order</button><button class="b" id="mix" type="button">Mix them up</button></div>
+    <p class="hint">Drag the big pegs on the right to change the notes: a longer band plays lower. Tap a band, pull it and let go for a bigger twang, or swipe across all six.</p>
+  </section>
+</div>
+
+<script src="sonic-export.js"></script>
+<script src="sonic-core.js"></script>
+<script src="sonic-page.js"></script>
+<script>
+/* ============================================================
+   Rubber Band Bass — Sonic Suite #44
+   Each band runs from a fixed peg to one you can drag. Length sets pitch.
+   (Real rubber cheats: see the liner notes.)
+   Loop event: a = scale step 0-12, b = band << 5 | loudness 0-31.
+   ============================================================ */
+const $ = (id) => document.getElementById(id), clamp = SonicPage.clamp, rr = SonicPage.rr, N = 6, TOP = 12;
+const VOICES = [{ name: '🟠 Rubber', color: '#fb7185' }, { name: '👋 Slap', color: '#facc15' }, { name: '🐝 Fuzz', color: '#a3e635' }, { name: '🌀 Boing', color: '#38bdf8' }];
+const COL = ['#ef4444', '#f59e0b', '#facc15', '#4ade80', '#38bdf8', '#c084fc'];
+let degs = [0, 2, 3, 4, 5, 7];
+const amp = new Float32Array(N), born = new Float32Array(N), shown = new Float32Array(N).fill(.5), pull = {};
+
+const P = SonicPage({
+  id: 'rubber-band', accent: '#fb7185', voices: VOICES, bpm: 98, bars: 2, reverb: 0.1, echo: 0.05, scale: 'mpent', low: 36,
+  hello: 'Pluck a bass line, then tap Record and play it again.',
+  play: sound, evRow: (ev) => ev.a / TOP,
+  midiPrograms: [32, 36, 38, 39], midi: (v, ev) => [{ n: P.midi(ev.a), len: 3, v: Math.max(.3, (ev.b & 31) / 31) }],
+  onPlayed: (v, ev) => shake(Math.min(N - 1, ev.b >> 5), (ev.b & 31) / 31),
+  params: { get: () => ({ pegs: degs.join('.') }), set: (p) => { if (p.has('pegs')) p.get('pegs').split('.').slice(0, N).forEach((x, i) => { degs[i] = clamp(Math.round(+x) || 0, 0, TOP); }); } },
+  preview: () => P.now(degs[0], 24), shareText: (n) => n ? 'I made a bass line out of rubber bands. Add something on top!' : 'Come and twang these.'
+});
+const core = P.core;
+
+function sound(v, ev, t) {
+  const a = Math.min(ev.a, TOP), f = P.hz(a), vel = Math.max(.25, (ev.b & 31) / 31), len = .55 + (1 - a / TOP) * .5;
+  if (v === 3) { P.osc(t, { f: f * 2.4, to: f, glide: .16, peak: .5 * vel, r: len * .9, vib: [9, 70] }); P.osc(t, { type: 'triangle', f: f * 4.8, to: f * 2, glide: .13, peak: .16 * vel, r: .35, vib: [9, 70] }); return; }
+  const bend = 1 + .05 * vel;   // a hard pull starts sharp and settles
+  P.osc(t, { f: f * bend, to: f, glide: .07, peak: .46 * vel, a: .004, r: len });
+  P.osc(t, { type: v === 2 ? 'square' : 'sawtooth', f: f * bend, to: f, glide: .07, peak: (v === 2 ? .2 : .26) * vel, a: .003, r: len * (v === 1 ? .6 : .8), lp: v === 1 ? 4200 : v === 2 ? 1500 : 1500, lpTo: v === 2 ? 700 : 240, lpT: v === 1 ? .16 : .3, q: v === 0 ? 4 : 2 });
+  if (v === 2) P.osc(t, { type: 'sawtooth', f: f * 2.01, peak: .08 * vel, r: len * .7, lp: 2200, lpTo: 600 });
+  P.hiss(t, { f: v === 1 ? 3400 : 1500, q: 1, peak: (v === 1 ? .35 : .1) * vel, r: v === 1 ? .03 : .018 });
+}
+function shake(i, v) { amp[i] = Math.max(amp[i], v); born[i] = performance.now() / 1000; }
+function pluck(i, vel) { P.now(degs[i], i << 5 | clamp(Math.round(vel * 31), 1, 31)); shake(i, vel); }
+
+// ---------- Touch ----------
+const cv = $('cv'), L = (w, h) => ({ x0: 26, x1: Math.max(120, w * .36), x2: w - 30, y: (i) => h * (i + .62) / (N + .25) });
+const pegX = (g, d) => g.x1 + (g.x2 - g.x1) * (1 - d / TOP);
+const bandAt = (p, g) => { let b = -1, best = p.h / N * .46; for (let i = 0; i < N; i++) { const q = Math.abs(p.y - g.y(i)); if (q < best) { best = q; b = i; } } return b; };
+P.touch(cv, {
+  down: (p) => {
+    const g = L(p.w, p.h), i = bandAt(p, g); if (i < 0) return { swipe: true };
+    const x = pegX(g, degs[i]); if (Math.abs(p.x - x) < 26) return { peg: i };
+    if (p.x < x + 10) { pluck(i, .55); pull[p.id] = { i, x: p.x, y: 0 }; return { band: i, y: g.y(i) }; }
+    return { swipe: true };
+  },
+  move: (p) => {
+    const g = L(p.w, p.h), d = p.data;
+    if (d.peg != null) { const n = clamp(Math.round((1 - (p.x - g.x1) / (g.x2 - g.x1)) * TOP), 0, TOP); if (n !== degs[d.peg]) { degs[d.peg] = n; pluck(d.peg, .5); } return; }
+    if (d.band != null) {
+      const dy = p.y - d.y, q = pull[p.id]; q.y = dy; q.x = p.x; const next = bandAt(p, g);
+      if (Math.abs(dy) > p.h / N * .72 && next !== d.band) { delete pull[p.id]; d.swipe = true; pluck(d.band, .8); d.band = null; } return;
+    }
+    for (let i = 0; i < N; i++) { const y = g.y(i); if ((p.from.y - y) * (p.y - y) < 0 && p.x < pegX(g, degs[i])) pluck(i, clamp(.45 + Math.abs(p.y - p.from.y) / 50, .45, 1)); }
+  },
+  up: (p) => { const q = pull[p.id]; delete pull[p.id]; if (q && Math.abs(q.y) > 12) pluck(q.i, clamp(.5 + Math.abs(q.y) / 70, .5, 1)); if (p.data && p.data.peg != null) core.save(); }
+});
+const KB = 'asdfgh'; document.addEventListener('keydown', (e) => { const i = KB.indexOf(e.key.toLowerCase()); if (i < 0 || e.repeat || /INPUT|SELECT/.test(e.target.tagName)) return; pluck(i, .8); });
+$('tune').onclick = () => { degs.sort((a, b) => a - b); core.save(); };
+$('mix').onclick = () => { degs = degs.map(() => Math.floor(Math.random() * (TOP + 1))); core.save(); core.initAudio(); degs.forEach((d, i) => setTimeout(() => pluck(i, .5), i * 90)); };
+
+// ---------- Picture ----------
+P.canvas(cv, (c, w, h, dt, now) => {
+  const g = L(w, h), bg = c.createLinearGradient(0, 0, w, h); bg.addColorStop(0, '#c28a52'); bg.addColorStop(.5, '#d9a469'); bg.addColorStop(1, '#a9713c'); c.fillStyle = bg; c.fillRect(0, 0, w, h);
+  c.lineWidth = 1; for (let k = 0; k < 26; k++) { c.strokeStyle = `rgba(90,50,20,${.08 + (k * 37 % 10) / 90})`; c.beginPath(); const y = k * h / 25; c.moveTo(0, y); c.bezierCurveTo(w * .3, y + Math.sin(k) * 9, w * .6, y - Math.cos(k * 2) * 10, w, y + Math.sin(k * 3) * 6); c.stroke(); }
+  for (let i = 0; i < N; i++) for (let d = 0; d <= TOP; d++) { c.fillStyle = 'rgba(60,32,12,.42)'; c.beginPath(); c.arc(pegX(g, d), g.y(i), 2.6, 0, 7); c.fill(); }
+  for (let i = 0; i < N; i++) {
+    const y = g.y(i), xT = pegX(g, degs[i]); shown[i] += (xT / w - shown[i]) * Math.min(1, dt * 14); const x = shown[i] * w, len = x - g.x0; amp[i] *= Math.exp(-dt * 3.4);
+    const thick = clamp(9 - len / w * 6.5, 3, 9), P0 = Object.values(pull).find(q => q.i === i), hand = P0 && Math.abs(P0.y) > 3 ? P0 : null, a = amp[i] * (6 + len / w * 13), ph = Math.cos((now - born[i]) * (38 + degs[i] * 5)), R = 9;
+    const line = (off, sh) => { c.beginPath(); c.moveTo(g.x0, y + off + sh); if (hand) { const hx = clamp(hand.x, g.x0 + 10, x - 10); c.lineTo(hx, y + off + sh + hand.y); c.lineTo(x, y + off + sh); } else c.quadraticCurveTo((g.x0 + x) / 2, y + off + sh + a * 2 * ph, x, y + off + sh); c.stroke(); };
+    c.lineCap = 'round'; c.strokeStyle = 'rgba(50,25,8,.35)'; c.lineWidth = thick; line(-R, 7); line(R, 7);
+    c.strokeStyle = COL[i]; c.lineWidth = thick; line(-R, 0); line(R, 0); if (a > .5 && !hand) { c.globalAlpha = .3; c.beginPath(); c.moveTo(g.x0, y - R); c.quadraticCurveTo((g.x0 + x) / 2, y - R - a * 2 * ph, x, y - R); c.stroke(); c.globalAlpha = 1; }
+    c.beginPath(); c.arc(g.x0, y, R, Math.PI / 2, Math.PI * 1.5); c.stroke(); c.beginPath(); c.arc(x, y, R, -Math.PI / 2, Math.PI / 2); c.stroke();
+    c.strokeStyle = 'rgba(255,255,255,.4)'; c.lineWidth = Math.max(1, thick * .22); line(-R, -thick * .25);
+    const peg = (px, r, big) => { c.fillStyle = 'rgba(50,25,8,.35)'; c.beginPath(); c.arc(px + 3, y + 5, r, 0, 7); c.fill(); const q = c.createRadialGradient(px - r * .4, y - r * .4, 1, px, y, r); q.addColorStop(0, '#fff'); q.addColorStop(.35, big ? '#e2e8f0' : '#cbd5e1'); q.addColorStop(1, '#64748b'); c.fillStyle = q; c.beginPath(); c.arc(px, y, r, 0, 7); c.fill(); };
+    peg(g.x0, 7); peg(x, 14, true); c.fillStyle = '#1e293b'; c.font = '800 12px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(P.name(degs[i]), x, y + 1);
+  }
+});
+</script>
+<script src="sonic-tape-synths.js"></script>
+<script src="sonic-tape.js"></script>
+</body>
+</html>

@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>Pet Monster Choir — Sonic Suite</title>
+  <script src="sonic-unlock.js"></script>
+<link rel="stylesheet" href="sonic-page.css" />
+<style>
+  :root { --accent: #a3e635; }
+  .stage canvas { height: 330px; }
+  .food { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; margin-top: 10px; }
+  .food button { height: 66px; border: 0; border-radius: 50% 50% 46% 46%; font: 800 14px system-ui; color: #1c1917; background: radial-gradient(circle at 35% 28%, #fff 0 8%, var(--c) 34%, var(--d)); touch-action: none; padding: 0; user-select: none; -webkit-user-select: none; box-shadow: 0 4px 0 rgba(0,0,0,.35); }
+  .food button.lit { transform: translateY(4px); box-shadow: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Pet Monster Choir <small>Feed them notes. They sing back whatever they ate.</small></h1>
+    <div class="row"><span class="badge">#46</span><a class="home" href="index.html">← All synths</a></div>
+  </header>
+  <section class="panel">
+    <div class="stage"><canvas id="cv" aria-label="Four monsters. Tap one to choose who gets fed."></canvas><div class="note" id="note">Tap a monster, then feed it</div></div>
+    <div class="food" id="food"></div>
+    <div class="row" style="margin-top:10px"><button class="b go" id="go" type="button">▶ Sing</button><button class="b" id="hush" type="button">🤫 Hush this one</button><button class="b" id="burp" type="button">Empty its tummy</button><button class="b" id="hum" type="button">🎤 Hum to it</button></div>
+    <p class="hint">Each monster remembers the last eight notes it ate and sings them round and round. They get bigger the more they eat.</p>
+  </section>
+</div>
+
+<script src="sonic-export.js"></script>
+<script src="sonic-core.js"></script>
+<script src="sonic-mic.js"></script>
+<script src="sonic-page.js"></script>
+<script>
+/* ============================================================
+   Pet Monster Choir — Sonic Suite #46
+   Four monsters, each with a tummy of up to eight notes and a voice made
+   from a buzz and two mouth resonances. A tummy with 1-4 notes comes round
+   every 4 slots, 5-8 every 8, so they always meet up at the bar line.
+   Loop event: a = monster << 5 | scale step, b = vowel << 4 | (length-1).
+   ============================================================ */
+const $ = (id) => document.getElementById(id), clamp = SonicPage.clamp, FOODS = 8, FULL = 8;
+const M = [
+  { name: 'Grumbo', c: '#a78bfa', d: '#5b3fb0', o: -12, slot: 4, f: .8, p: 53 }, { name: 'Blip', c: '#a3e635', d: '#4d7c0f', o: 0, slot: 2, f: 1, p: 52 },
+  { name: 'Fuzzwick', c: '#fb923c', d: '#b45309', o: 0, slot: 2, f: 1.12, p: 54 }, { name: 'Peep', c: '#f9a8d4', d: '#be185d', o: 12, slot: 2, f: 1.35, p: 85 }
+];
+const VOW = [[730, 1090], [530, 1840], [300, 870], [570, 840], [400, 2200]];   // ah, eh, oo, oh, ee
+const FCOL = [['#fca5a5', '#dc2626'], ['#fdba74', '#ea580c'], ['#fde047', '#ca8a04'], ['#bef264', '#65a30d'], ['#6ee7b7', '#059669'], ['#7dd3fc', '#0284c7'], ['#a5b4fc', '#4f46e5'], ['#f0abfc', '#a21caf']];
+let tum = [[], [0, 2, 1, 2], [], []], hush = [false, false, false, false], who = 1, mouth = [0, 0, 0, 0], shape = [0, 0, 0, 0], size = [.7, .7, .7, .7], sung = [0, 0, 0, 0], fly = [], blink = [2, 3, 1, 4], hop = [0, 0, 0, 0];
+
+const P = SonicPage({
+  id: 'monsters', accent: '#a3e635', voices: [{ name: 'Choir', color: '#a3e635' }], bpm: 100, bars: 2, reverb: 0.22, echo: 0.1, scale: 'pent', low: 55, selfPlaying: true,
+  hello: 'Feed somebody, press Sing, then Record to keep it.',
+  play: sound, onStep: step, evRow: (ev) => .05 + (ev.a >> 5) * .24 + (ev.a & 31) / 9 * .2,
+  midiPrograms: [52], midi: (v, ev) => { const m = M[ev.a >> 5 & 3]; return [{ n: P.midi(ev.a & 31) + m.o, len: (ev.b & 15) + 1, v: .8, p: m.p }]; },
+  onPlayed: (v, ev) => open(ev.a >> 5 & 3, ev.b >> 4, ((ev.b & 15) + 1) * core.stepDur()),
+  onScale: () => foods(),
+  params: {
+    get: () => ({ t: tum.map(x => x.join('')).join('-'), h: hush.map(x => x ? 1 : 0).join('') }),
+    set: (p) => { if (p.has('t')) { const a = p.get('t').split('-'); tum = [0, 1, 2, 3].map(i => (a[i] || '').split('').filter(x => x >= '0' && x <= '7').map(Number).slice(0, FULL)); } if (p.has('h')) hush = [0, 1, 2, 3].map(i => p.get('h')[i] === '1'); }
+  },
+  onLoad: () => { foods(); sync(); }, shareText: () => 'These are my monsters. Feed them something.'
+});
+const core = P.core;
+
+function sound(v, ev, t) {
+  const m = M[ev.a >> 5 & 3], ctx = core.ctx(), f = P.mhz(P.midi(ev.a & 31) + m.o), dur = Math.max(.12, ((ev.b & 15) + 1) * core.stepDur() * .86), vw = VOW[(ev.b >> 4) % 5]; t = Math.max(t, ctx.currentTime);
+  const o = ctx.createOscillator(), o2 = ctx.createOscillator(), l = ctx.createOscillator(), lg = ctx.createGain(), g = ctx.createGain(), end = t + dur + .12;
+  o.type = 'sawtooth'; o2.type = 'square'; o2.detune.value = -9; [o, o2].forEach(x => { x.frequency.setValueAtTime(f * .84, t); x.frequency.exponentialRampToValueAtTime(f, t + .07); x.frequency.setValueAtTime(f, t + dur * .8); x.frequency.exponentialRampToValueAtTime(f * .93, end); });
+  l.frequency.value = 5.6 + (ev.a >> 5) * .5; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(24, t + dur * .7); l.connect(lg); lg.connect(o.detune); lg.connect(o2.detune);
+  [[vw[0], 1, 5], [vw[1], .55, 9], [2600, .14, 6]].forEach(([hz, k, q], i) => { const b = ctx.createBiquadFilter(), bg = ctx.createGain(); b.type = 'bandpass'; b.Q.value = q; const F = Math.min(9000, hz * m.f); b.frequency.setValueAtTime(i ? F * .7 : F * .55, t); b.frequency.exponentialRampToValueAtTime(F, t + .09); bg.gain.value = k; o.connect(b); o2.connect(b); b.connect(bg); bg.connect(g); });
+  const low = ctx.createBiquadFilter(), wg = ctx.createGain(); low.type = 'lowpass'; low.frequency.value = f * 1.5; wg.gain.value = .22; o.connect(low); low.connect(wg); wg.connect(g);
+  g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(.25, t + .03); g.gain.setValueAtTime(.25, t + dur * .75); g.gain.exponentialRampToValueAtTime(.0001, end); g.connect(core.out());
+  [o, o2, l].forEach(x => { x.start(t); x.stop(end + .02); });
+}
+function open(i, vowel, secs) { mouth[i] = performance.now() / 1000 + secs * .85; shape[i] = vowel % 5; hop[i] = 1; sung[i]++; }
+const vowelFor = (i, d, n) => (d * 2 + n + i) % 5;
+function step(abs, t) {
+  if (abs < 0 || !P.live()) return;
+  M.forEach((m, i) => {
+    const x = tum[i]; if (!x.length || hush[i] || abs % m.slot) return; const round = x.length > 4 ? 8 : 4, n = (abs / m.slot) % round; if (n >= x.length) return;
+    const last = n === x.length - 1 && x.length < round, len = m.slot * (last ? 2 : 1), v = vowelFor(i, x[n], n); P.put(i << 5 | x[n], v << 4 | Math.min(15, len - 1), t);
+    setTimeout(() => open(i, v, len * core.stepDur()), Math.max(0, (t - core.ctx().currentTime) * 1000));
+  });
+}
+function feed(d) {
+  const x = tum[who]; P.wake(); x.push(d); if (x.length > FULL) x.shift(); const v = vowelFor(who, d, x.length - 1); P.now(who << 5 | d, v << 4 | 2); open(who, v, .35);
+  fly.push({ d, i: who, t: performance.now() / 1000 }); tell(x.length === 1 && !core.isPlaying() ? 'Yum. Keep going, then press Sing' : ''); sync(); core.save();
+}
+
+// ---------- Hum to it: 4 seconds of humming turned into notes. Nothing is recorded or sent. ----------
+let mic = null, heard = [], buf = [], until = 0;
+async function hum() {
+  if (mic) return doneHum(); core.stop();
+  let m; try { m = await SonicMic.open(core.initAudio(), { echoCancellation: true, block: 512 }); } catch (e) { tell('The mic didn\'t open. Feed it with your fingers.'); return; }
+  if (mic) { m.close(); return; } mic = m; heard = []; buf = []; until = performance.now() + 4500; tell(M[who].name + ' is listening. Hum it a tune'); sync();
+  let cand = null, n = 0, cur = null;
+  mic.onBlock = (s) => {
+    for (let i = 0; i + 1 < s.length; i += 2) buf.push((s[i] + s[i + 1]) / 2); if (buf.length >= 1024) {
+      const a = new Float32Array(buf.slice(-1024)); buf = buf.slice(-768); const p = SonicMic.pitch(a, mic.sampleRate / 2, 75, 900);
+      if (p && p.clarity > .8) { let mm = 69 + 12 * Math.log2(p.hz / 440); while (mm < P.midi(0) - 1) mm += 12; while (mm > P.midi(FOODS - 1) + 1) mm -= 12; let b = 0; for (let d = 1; d < FOODS; d++) if (Math.abs(P.midi(d) - mm) < Math.abs(P.midi(b) - mm)) b = d; if (b === cand) n++; else { cand = b; n = 1; } if (n === 4 && cur !== b) { cur = b; if (heard.length < FULL) { heard.push(b); fly.push({ d: b, i: who, t: performance.now() / 1000 }); } } } else { cand = null; if (--n < -3) cur = null; }
+    }
+    if (performance.now() > until) doneHum();
+  };
+}
+function doneHum() { if (!mic) return; mic.close(); mic = null; if (heard.length) { tum[who] = heard.slice(); tell(M[who].name + ' got ' + heard.length + (heard.length === 1 ? ' note' : ' notes')); core.save(); P.wake(); core.play(); } else tell('Didn\'t catch that. Get closer and hum a bit louder.'); sync(); }
+
+// ---------- Picture ----------
+const cv = $('cv'), cx = (i, w) => w * [.17, .4, .63, .85][i];
+P.touch(cv, { down: (p) => { let b = 0; M.forEach((m, i) => { if (Math.abs(cx(i, p.w) - p.x) < Math.abs(cx(b, p.w) - p.x)) b = i; }); who = b; hop[b] = 1; if (tum[b].length) { const d = tum[b][0], v = vowelFor(b, d, 0); P.now(b << 5 | d, v << 4 | 2); open(b, v, .3); } else tell(M[b].name + ' is hungry'); sync(); return null; } });
+function tell(m) { $('note').textContent = m; $('note').style.opacity = m ? 1 : 0; }
+P.canvas(cv, (c, w, h, dt, now) => {
+  const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#3b1d4f'); g.addColorStop(.7, '#7a2f5d'); g.addColorStop(.71, '#4a2338'); g.addColorStop(1, '#27111d'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+  c.fillStyle = 'rgba(0,0,0,.18)'; for (let i = 0; i < 9; i++) { c.beginPath(); c.moveTo(i * w / 8 - 14, 0); c.quadraticCurveTo(i * w / 8 + 8, h * .35, i * w / 8 - 12, h * .7); c.lineTo(i * w / 8 + 14, h * .7); c.quadraticCurveTo(i * w / 8 + 30, h * .35, i * w / 8 + 12, 0); c.fill(); }
+  const base = h * .87, U = Math.min(w / 4.6, 105);
+  M.forEach((m, i) => {
+    const want = .66 + tum[i].length * .036 + Math.min(.16, sung[i] * .003); size[i] += (want - size[i]) * Math.min(1, dt * 4); hop[i] *= Math.exp(-dt * 7);
+    const s = U * size[i], x = cx(i, w), on = mouth[i] > now, sq = 1 + (on ? Math.sin(now * 30) * .012 : Math.sin(now * 2 + i) * .015) + hop[i] * .06, y = base - hop[i] * 9, H = s * [1.25, 1.5, 1.35, 1.1][i], W = s * [1.12, .84, 1, .8][i];
+    if (i === who) { const q = c.createRadialGradient(x, base, 4, x, base, s * 1.3); q.addColorStop(0, 'rgba(255,240,170,.55)'); q.addColorStop(1, 'rgba(255,240,170,0)'); c.fillStyle = q; c.save(); c.translate(x, base); c.scale(1, .28); c.translate(-x, -base); c.beginPath(); c.arc(x, base, s * 1.3, 0, 7); c.fill(); c.restore(); }
+    c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.ellipse(x, base + 3, W * .58, 6, 0, 0, 7); c.fill();
+    c.save(); c.translate(x, y); c.scale(1 / Math.sqrt(sq), sq); c.globalAlpha = hush[i] ? .55 : 1;
+    const body = c.createRadialGradient(-W * .2, -H * .75, 4, 0, -H * .45, H * .8); body.addColorStop(0, '#fff'); body.addColorStop(.12, m.c); body.addColorStop(1, m.d);
+    // horns, ears, tufts
+    c.fillStyle = i === 0 ? '#fde68a' : m.d; if (i === 0) [-1, 1].forEach(k => { c.beginPath(); c.moveTo(k * W * .3, -H * .9); c.quadraticCurveTo(k * W * .62, -H * 1.08, k * W * .5, -H * 1.26); c.quadraticCurveTo(k * W * .3, -H * 1.1, k * W * .12, -H * .97); c.fill(); });
+    if (i === 1) { c.strokeStyle = m.d; c.lineWidth = 3; c.beginPath(); c.moveTo(0, -H * .95); c.quadraticCurveTo(W * .12, -H * 1.14, W * .04 + Math.sin(now * 3) * 4, -H * 1.22); c.stroke(); c.fillStyle = '#fef08a'; c.beginPath(); c.arc(W * .04 + Math.sin(now * 3) * 4, -H * 1.24, 6 + (on ? 3 : 0), 0, 7); c.fill(); }
+    if (i === 3) [-1, 1].forEach(k => { c.beginPath(); c.ellipse(k * W * .38, -H * .98, W * .17, H * .24, k * .35, 0, 7); c.fill(); c.fillStyle = '#fbcfe8'; c.beginPath(); c.ellipse(k * W * .38, -H * .98, W * .08, H * .14, k * .35, 0, 7); c.fill(); c.fillStyle = m.d; });
+    c.fillStyle = body; c.beginPath();
+    if (i === 2) { const n = 26; for (let k = 0; k <= n; k++) { const a = k / n * Math.PI * 2, r = k % 2 ? 1.07 : .95, px = Math.cos(a) * W * .54 * r, py = -H * .5 + Math.sin(a) * H * .5 * r; k ? c.lineTo(px, py) : c.moveTo(px, py); } }
+    else { c.moveTo(-W * .5, -4); c.bezierCurveTo(-W * (i === 1 ? .52 : .66), -H * .7, -W * .42, -H, 0, -H); c.bezierCurveTo(W * .42, -H, W * (i === 1 ? .52 : .66), -H * .7, W * .5, -4); c.quadraticCurveTo(W * .25, 5, 0, 0); c.quadraticCurveTo(-W * .25, 5, -W * .5, -4); }
+    c.closePath(); c.fill(); c.strokeStyle = 'rgba(20,8,20,.55)'; c.lineWidth = 2; c.stroke();
+    if (i === 0) { c.fillStyle = 'rgba(255,255,255,.2)'; [[-.3, .3, 5], [.32, .36, 7], [.2, .18, 4], [-.38, .5, 4]].forEach(([a, b, r]) => { c.beginPath(); c.arc(a * W, -b * H, r, 0, 7); c.fill(); }); }
+    if (i === 1) { c.fillStyle = 'rgba(40,70,0,.25)'; [.18, .28].forEach(b => { c.beginPath(); c.ellipse(0, -b * H, W * .38, 4, 0, 0, 7); c.fill(); }); }
+    // eyes: Grumbo two, Blip one, Fuzzwick three, Peep two big ones
+    if (now > blink[i]) blink[i] = now + 2 + Math.random() * 4; const shut = blink[i] - now < .12 || hush[i], ey = -H * (i === 1 ? .72 : .7), E = [[-.2, .2], [0], [-.26, 0, .26], [-.2, .2]][i], er = s * [.11, .2, .09, .14][i];
+    E.forEach((a, k) => { const yy = ey - (i === 2 && k === 1 ? H * .07 : 0); if (shut) { c.strokeStyle = '#1b0f1c'; c.lineWidth = 2.5; c.beginPath(); c.arc(a * W, yy, er * .8, .2, Math.PI - .2); c.stroke(); return; } c.fillStyle = '#fff'; c.beginPath(); c.arc(a * W, yy, er, 0, 7); c.fill(); c.stroke(); c.fillStyle = '#1b0f1c'; const lk = i === who ? .32 : Math.sin(now * .6 + i) * .25; c.beginPath(); c.arc(a * W + (i === who ? 0 : lk * er), yy + (i === who ? lk * er : 0), er * .5, 0, 7); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(a * W - er * .15, yy - er * .2, er * .17, 0, 7); c.fill(); });
+    // mouth: a different shape for each vowel
+    const my = -H * (i === 1 ? .43 : .42), sh = [[.24, .2], [.27, .13], [.09, .1], [.15, .18], [.3, .08]][shape[i]], op = on ? 1 : 0, mw = W * (op ? sh[0] : .2), mh = H * (op ? sh[1] : .012);
+    c.fillStyle = '#3a0a1c'; c.beginPath(); c.ellipse(0, my, mw, Math.max(2, mh), 0, 0, 7); c.fill(); c.strokeStyle = '#1b0f1c'; c.lineWidth = 2; c.stroke();
+    if (op && mh > 6) { c.save(); c.clip(); c.fillStyle = '#fb7185'; c.beginPath(); c.ellipse(0, my + mh * .8, mw * .7, mh * .5, 0, 0, 7); c.fill(); c.fillStyle = '#fff'; [-.35, .35].forEach(k => { c.beginPath(); c.moveTo(k * mw - 4, my - mh); c.lineTo(k * mw + 4, my - mh); c.lineTo(k * mw, my - mh + 8); c.fill(); }); c.restore(); }
+    c.restore();
+    // what's in the tummy
+    const x0 = x - Math.max(0, tum[i].length - 1) * 4.2; tum[i].forEach((d, k) => { c.fillStyle = FCOL[d][0]; c.beginPath(); c.arc(x0 + k * 8.4, base - H * .13, 3.6, 0, 7); c.fill(); c.strokeStyle = 'rgba(0,0,0,.4)'; c.lineWidth = 1; c.stroke(); });
+    c.fillStyle = i === who ? '#fef3c7' : 'rgba(255,255,255,.75)'; c.font = '700 12px system-ui'; c.textAlign = 'center'; c.fillText(m.name + (hush[i] ? ' 🤫' : ''), x, base + 22);
+  });
+  for (let k = fly.length - 1; k >= 0; k--) { const f = fly[k], u = (now - f.t) / .28; if (u >= 1) { fly.splice(k, 1); continue; } const x0 = (f.d + .5) * w / 8, x1 = cx(f.i, w), y1 = base - U * size[f.i] * .6; c.fillStyle = FCOL[f.d][0]; c.beginPath(); c.arc(x0 + (x1 - x0) * u, h + (y1 - h) * u - Math.sin(u * Math.PI) * 60, 9 * (1 - u * .4), 0, 7); c.fill(); }
+  if (P.parked()) tell('The loop is singing it for you. Feed somebody to sing on top.');
+});
+
+// ---------- Controls ----------
+function foods() {
+  $('food').innerHTML = ''; for (let d = 0; d < FOODS; d++) { const b = document.createElement('button'); b.type = 'button'; b.textContent = P.name(d); b.style.setProperty('--c', FCOL[d][0]); b.style.setProperty('--d', FCOL[d][1]); b.setAttribute('aria-label', 'Feed it ' + P.name(d)); b.onpointerdown = (e) => { e.preventDefault(); core.initAudio(); feed(d); b.classList.add('lit'); setTimeout(() => b.classList.remove('lit'), 140); }; $('food').appendChild(b); }
+}
+document.addEventListener('keydown', (e) => { const i = 'asdfghjk'.indexOf(e.key.toLowerCase()); if (i < 0 || e.repeat || /INPUT|SELECT/.test(e.target.tagName)) return; core.initAudio(); feed(i); });
+function sync() { $('hush').textContent = hush[who] ? '🎶 Let it sing' : '🤫 Hush this one'; $('burp').disabled = !tum[who].length; $('hum').textContent = mic ? '■ That\'s it' : '🎤 Hum to it'; }
+$('go').onclick = () => { P.wake(); if (core.isPlaying()) core.stop(); else core.play(); };
+setInterval(() => { const t = core.isPlaying() ? '■ Stop' : '▶ Sing'; if ($('go').textContent !== t) $('go').textContent = t; }, 200);
+$('hush').onclick = () => { hush[who] = !hush[who]; sync(); core.save(); }; $('burp').onclick = () => { tum[who] = []; sung[who] = 0; P.hiss && core.ctx() && P.osc(core.ctx().currentTime, { type: 'sawtooth', f: 95, to: 55, glide: .3, peak: .2, r: .3, lp: 500, q: 5, vib: [24, 200] }); tell('Pardon me'); sync(); core.save(); }; $('hum').onclick = hum;
+document.addEventListener('visibilitychange', () => { if (document.hidden && mic) doneHum(); });
+foods(); sync();
+</script>
+<script src="sonic-tape-synths.js"></script>
+<script src="sonic-tape.js"></script>
+</body>
+</html>

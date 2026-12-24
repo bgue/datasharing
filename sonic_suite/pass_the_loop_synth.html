@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>Pass the Loop — Sonic Suite</title>
+  <script src="sonic-unlock.js"></script>
+<link rel="stylesheet" href="sonic-page.css" />
+<style>
+  :root { --accent: #38bdf8; }
+  .slots { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
+  .slot { position: relative; height: 58px; border-radius: 8px; background: #2c3550; color: #dbe4ff; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; overflow: hidden; }
+  .slot b { font: 800 15px ui-monospace, Menlo, monospace; }
+  .slot.in { background: linear-gradient(100deg, #f4ecd8 0 48%, #d8ccb0 50%, #efe5cd 53%); color: #3a3324; }
+  .slot.me { outline: 2px dashed var(--accent); outline-offset: -2px; background: #16233a; }
+  .slot.open { background: var(--c); color: #111527; } .slot.now { box-shadow: 0 0 0 3px #fff inset; }
+  .stage canvas { height: 252px; }
+  #full { height: 300px; }
+  .pads { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; margin-top: 8px; }
+  .pads button { height: 58px; border-radius: 10px; border: 1px solid var(--line); background: linear-gradient(#2a3350, #1a2036); color: #fff; font: 800 13px system-ui; padding: 0; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .pads button.lit { background: var(--accent); color: #0b1220; }
+  h2 { font-size: 15px; margin: 0 0 6px; } #say { font-size: 14px; line-height: 1.45; margin: 8px 0 0; min-height: 20px; }
+  #ini { width: 76px; text-transform: uppercase; font: 800 20px ui-monospace, Menlo, monospace; letter-spacing: .15em; text-align: center; padding: 6px; border-radius: 10px; border: 1px solid var(--line); background: #0f0d15; color: var(--text); }
+  .mine { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 7px 0; border-top: 1px solid var(--line); font-size: 13px; }
+  .mine a { color: var(--accent); font-weight: 700; padding: 6px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Pass the Loop <small>You write one bar and hand it on. Nobody hears all of it until it's finished.</small></h1>
+    <div class="row"><span class="badge">#41</span><a class="home" href="index.html">← All synths</a></div>
+  </header>
+  <section class="panel">
+    <h2 id="title">Start a loop</h2>
+    <div class="slots" id="slots"></div>
+    <p id="say" role="status"></p>
+  </section>
+
+  <section class="panel" id="setup">
+    <div class="row">
+      <label class="t">How long <select id="len"><option value="8">8 bars, 8 turns</option><option value="4">4 bars, 4 turns</option></select></label>
+      <label class="t">Speed <select id="bpm"><option value="76">Slow</option><option value="96" selected>Medium</option><option value="116">Quick</option><option value="138">Fast</option></select></label>
+      <label class="t">Mood <select id="mood"></select></label>
+    </div>
+  </section>
+
+  <section class="panel" id="write">
+    <div class="row" id="voiceBtns" style="margin-bottom:8px"></div>
+    <div class="stage"><canvas id="grid" aria-label="Your bar. Tap a square to put a note in or take it out."></canvas></div>
+    <div class="pads" id="pads"></div>
+    <div class="row" style="margin-top:10px"><button class="b" id="play" type="button">▶ Play my bar</button><button class="b" id="wipe" type="button">Clear</button>
+      <label class="t">Initials <input id="ini" maxlength="3" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Your initials" /></label>
+      <button class="b go" id="send" type="button">Fold it and pass it on</button></div>
+    <p class="hint">Tap squares, or press Play and tap the pads in time. The shaded squares on the left are the end of the last person's bar. That's all you get to hear of it.</p>
+  </section>
+
+  <section class="panel" id="reveal" hidden>
+    <div class="stage"><canvas id="full" aria-label="The whole loop"></canvas></div>
+    <div class="row" style="margin-top:10px"><button class="b go" id="playAll" type="button">▶ One after another</button><button class="b" id="pile" type="button">▶ Pile them up</button><button class="b" id="midi" type="button">🎼 GarageBand</button><button class="b" id="fresh" type="button">Start a new one</button></div>
+    <p class="hint">Pile them up keeps every bar going while the next one joins in.</p>
+  </section>
+
+  <section class="panel" id="after" hidden><div class="row"><button class="b go" id="share" type="button">🔗 Send the link</button><button class="b" id="check" type="button">Any news?</button></div></section>
+  <section class="panel" id="mineBox" hidden><h2>Loops you're in</h2><div id="mine"></div></section>
+  <div id="board"></div>
+</div>
+
+<script src="sonic-export.js"></script>
+<script src="sonic-core.js"></script>
+<script src="sonic-card.js"></script>
+<script src="sonic-drums.js"></script>
+<script src="sonic-board.js"></script>
+<script src="sonic-page.js"></script>
+<script>
+/* ============================================================
+   Pass the Loop — Sonic Suite #41
+   One bar each. The server keeps the bars and gives back only the last
+   beat of the newest one until they are all in (sonic_server/chains.js).
+   With no server or no card the whole loop travels in the link, packed
+   small, and this page hides it instead.
+   ============================================================ */
+const $ = (id) => document.getElementById(id), clamp = SonicPage.clamp, rr = SonicPage.rr, ROWS = 8;
+const VOICES = [
+  { name: '🎹 Keys', color: '#facc15', p: 4 }, { name: '🔔 Bells', color: '#38bdf8', p: 9 }, { name: '🎸 Bass', color: '#fb7185', p: 33 },
+  { name: '🎻 Strings', color: '#a78bfa', p: 48 }, { name: '🕹 Arcade', color: '#4ade80', p: 80 }, { name: '🥁 Drums', color: '#fb923c', drum: true }
+];
+const KIT = ['kick', 'tom1', 'floor', 'snare', 'clap', 'cowbell', 'hat', 'openhat'], KITNAME = ['Kick', 'Tom', 'Floor', 'Snare', 'Clap', 'Bell', 'Hat', 'Open'];
+const online = /^https?:$/.test(location.protocol) && !!window.fetch;
+const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }, load = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || 'null') || d; } catch (e) { return d; } };
+
+// C: the loop we are in. bars is there only when it is finished (or for link loops, where the page knows but doesn't tell).
+let C = { how: 'new', len: 8, bpm: 96, key: 0, scale: 'pent', count: 0, who: [], tail: null }, voice = 0, mine = [], sent = false, mode = null, t0 = 0, litPad = {};
+
+const P = SonicPage({ id: 'pass-the-loop', bare: true, accent: '#38bdf8', voices: VOICES, bpm: 96, bars: 1, reverb: 0.2, echo: 0.1, scale: 'pent', play: () => {}, evRow: () => 0, onStep: step });
+const core = P.core;
+
+function sound(v, n, t, vel) {
+  if (v === 5) return SonicDrums.play(core, 0, KIT[n % 8], t, .75 * vel, 0);
+  const f = P.hz(n);
+  if (v === 0) { P.osc(t, { type: 'triangle', f: f * 2, peak: .24 * vel, r: .55, lp: 4200, lpTo: 900 }); P.osc(t, { f: f * 4, peak: .06 * vel, r: .25 }); }
+  else if (v === 1) P.bell(t, f * 4, [[1, .22, 1.4], [2.76, .08, .6], [5.4, .04, .2]], vel);
+  else if (v === 2) { P.osc(t, { type: 'sawtooth', f: f / 2, peak: .24 * vel, hold: .08, r: .22, lp: 1100, lpTo: 260, q: 3 }); P.osc(t, { f: f / 2, peak: .24 * vel, hold: .08, r: .2 }); }
+  else if (v === 3) [-6, 6].forEach(d => P.osc(t, { type: 'sawtooth', f: f * 2 * Math.pow(2, d / 1200), peak: .075 * vel, a: .05, hold: .16, r: .4, lp: 2400, pan: d / 12 }));
+  else { P.osc(t, { type: 'square', f: f * 2, peak: .09 * vel, a: .002, hold: .05, r: .08 }); P.osc(t + .04, { type: 'square', f: f * 4, peak: .03 * vel, a: .002, r: .07 }); }
+}
+const has = (s, n) => mine.findIndex(x => x[0] === s && x[1] === n);
+const flat = () => mine.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]).reduce((o, x) => o.concat(x), []);
+const each = (ev, fn) => { for (let i = 0; i < ev.length; i += 2) fn(ev[i], ev[i + 1]); };
+
+// ---------- Playing ----------
+const lead = () => C.tail && C.tail.ev.length ? 4 : 0;
+function step(abs, t) {
+  if (abs < 0 || !mode) return;
+  if (mode === 'bar') {
+    const L = 16 + lead(), s = abs % L;
+    if (s < lead()) each(C.tail.ev, (st, n) => { if (st === 12 + s) sound(C.tail.voice, n, t, .7); });
+    else mine.forEach(([st, n]) => { if (st === s - lead()) sound(voice, n, t, 1); });
+    if ((s - lead()) % 4 === 0) SonicDrums.play(core, 1, 'rim', t, .12, 0);
+    return;
+  }
+  const n = C.bars.length, total = (mode === 'pile' ? n + 2 : n) * 16, s = abs % total, b = Math.floor(s / 16);
+  C.bars.forEach((x, i) => { if (mode === 'pile' ? i <= b : i === b) each(x.ev, (st, k) => { if (st === s % 16) sound(x.voice, k, t, mode === 'pile' ? Math.max(.5, 1 - b * .06) : 1); }); });
+}
+function play(m) {
+  if (mode === m) { mode = null; core.stop(); } else { core.stop(); core.initAudio(); core.state.bpm = C.bpm; mode = m; core.play(); }
+  $('play').textContent = mode === 'bar' ? '■ Stop' : '▶ Play my bar'; $('playAll').textContent = mode === 'all' ? '■ Stop' : '▶ One after another'; $('pile').textContent = mode === 'pile' ? '■ Stop' : '▶ Pile them up';
+}
+
+// ---------- The bar you write ----------
+let g = {};
+P.canvas($('grid'), (c, w, h) => {
+  c.fillStyle = '#101728'; c.fillRect(0, 0, w, h);
+  const T = lead(), cols = 16 + T, cw = w / cols, rh = h / ROWS; g = { T, cw, rh };
+  const abs = mode === 'bar' ? core.nowAbs() : null, s = abs == null || abs < 0 ? -1 : Math.floor(abs) % cols;
+  for (let i = 0; i < cols; i++) for (let r = 0; r < ROWS; r++) {
+    const old = i < T, on = old ? (() => { let y = false; each(C.tail.ev, (st, n) => { if (st === 12 + i && n === r) y = true; }); return y; })() : has(i - T, r) >= 0, k = i - T;
+    c.fillStyle = on ? VOICES[old ? C.tail.voice : voice].color : old ? '#2f3040' : Math.floor(k / 4) % 2 ? '#1a2440' : '#212d50'; c.globalAlpha = old && on ? .6 : 1;
+    if (on && i === s) { c.shadowColor = '#fff'; c.shadowBlur = 14; }
+    rr(c, i * cw + 1, h - (r + 1) * rh + 1, cw - 2, rh - 2, 4); c.fill(); c.shadowBlur = 0; c.globalAlpha = 1;
+    if (i === s && !on) { c.fillStyle = 'rgba(255,255,255,.09)'; c.fill(); }
+  }
+  if (T) { c.fillStyle = '#e8dcc0'; c.fillRect(T * cw - 1.5, 0, 3, h); }
+});
+P.touch($('grid'), {
+  down: (p) => { const c = cell(p); if (!c) return null; const i = has(c[0], c[1]); return { add: i < 0, seen: {}, first: put(c, i < 0) }; },
+  move: (p) => { const c = cell(p); if (c && p.data) put(c, p.data.add); }
+});
+function cell(p) { const s = Math.floor(p.x / g.cw) - g.T, n = ROWS - 1 - Math.floor(p.y / g.rh); return s >= 0 && s < 16 && n >= 0 && n < ROWS ? [s, n] : null; }
+function put(c, add) {
+  const i = has(c[0], c[1]);
+  if (add && i < 0) { if (mine.length >= 40) { say('That bar is full. Forty notes is a lot for one bar.'); return; } mine.push(c); if (mode !== 'bar') sound(voice, c[1], core.ctx().currentTime, 1); }
+  else if (!add && i >= 0) mine.splice(i, 1);
+}
+function buildPads() {
+  $('pads').innerHTML = '';
+  for (let n = 0; n < ROWS; n++) {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = voice === 5 ? KITNAME[n] : P.name(n); if (voice === 5) b.style.fontSize = '10px';
+    b.onpointerdown = (e) => {
+      e.preventDefault(); const ctx = core.initAudio(); sound(voice, n, ctx.currentTime, 1); b.classList.add('lit'); setTimeout(() => b.classList.remove('lit'), 130);
+      const abs = mode === 'bar' ? core.nowAbs() : null; if (abs == null || abs < 0) return;
+      const L = 16 + lead(), s = (Math.round(abs) % L) - lead(); if (s >= 0 && has(s, n) < 0 && mine.length < 40) mine.push([s, n]);
+    };
+    $('pads').appendChild(b);
+  }
+}
+function buildVoices() {
+  $('voiceBtns').innerHTML = '';
+  VOICES.forEach((v, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'b' + (i === voice ? ' on' : ''); b.textContent = v.name; b.onclick = () => { voice = i; buildVoices(); buildPads(); core.initAudio(); sound(i, i === 5 ? 3 : 2, core.ctx().currentTime, 1); }; $('voiceBtns').appendChild(b); });
+}
+
+// ---------- The whole thing ----------
+P.canvas($('full'), (c, w, h, dt, now) => {
+  c.fillStyle = '#0c1322'; c.fillRect(0, 0, w, h); if (!C.bars || !showAll()) return;
+  const n = C.bars.length, cols = 4, lines = Math.ceil(n / cols), bw = w / cols, bh = h / lines, abs = mode && mode !== 'bar' ? core.nowAbs() : null;
+  const tot = (mode === 'pile' ? n + 2 : n) * 16, s = abs == null || abs < 0 ? -1 : abs % tot, cur = s < 0 ? -1 : Math.floor(s / 16);
+  C.bars.forEach((b, i) => {
+    const o = clamp((now - t0 - i * .22) / .45, 0, 1); if (!o) return;   // each fold opens in turn
+    const x = (i % cols) * bw + 3, y = Math.floor(i / cols) * bh + 3, W = (bw - 6), H = bh - 6, on = mode === 'pile' ? i <= cur : i === cur, V = VOICES[b.voice];
+    c.save(); c.translate(x + W / 2, 0); c.scale(Math.sin(o * Math.PI / 2), 1); c.translate(-W / 2, 0);
+    c.fillStyle = on ? '#fff8e6' : '#e9dfc8'; rr(c, 0, y, W, H, 8); c.fill(); if (on) { c.strokeStyle = V.color; c.lineWidth = 3; c.stroke(); }
+    c.fillStyle = '#3a3324'; c.font = '800 14px ui-monospace, Menlo, monospace'; c.textAlign = 'left'; c.fillText(b.name, 8, y + 18);
+    c.font = '14px system-ui'; c.textAlign = 'right'; c.fillText(V.name.split(' ')[0], W - 7, y + 19);
+    each(b.ev, (st, k) => { const nx = 6 + st * (W - 12) / 16, ny = y + H - 10 - (k + 1) * (H - 40) / 8, hit = on && Math.floor(s) % 16 === st; c.fillStyle = V.color; rr(c, nx, ny - (hit ? 2 : 0), (W - 12) / 16 - 1, Math.max(4, (H - 40) / 8 - 2) + (hit ? 3 : 0), 2); c.fill(); c.strokeStyle = 'rgba(40,30,10,.5)'; c.lineWidth = 1; c.stroke(); });
+    c.restore();
+  });
+  if (s >= 0) { const i = mode === 'pile' ? Math.min(cur, n - 1) : cur, x = (i % cols) * bw + 9 + (s % 16) * (bw - 18) / 16, y = Math.floor(i / cols) * bh + 3; c.fillStyle = '#e11d48'; c.fillRect(x, y, 2, bh - 6); }
+});
+const showAll = () => C.count >= C.len && !!C.bars;
+
+// ---------- Screens ----------
+const say = (m) => { $('say').textContent = m; };
+const nextUp = () => C.count + 1;
+function show(msg) {
+  const done = showAll(), wait = !done && (sent || C.yours);
+  P.key = C.key; const i = SonicPage.SCALES.findIndex(s => s.id === C.scale); P.scaleI = i < 0 ? 2 : i;
+  $('title').textContent = done ? 'It\'s finished' : C.how === 'new' ? 'Start a loop' : wait ? 'Bar ' + nextUp() + ' is next' : 'You\'re writing bar ' + nextUp() + ' of ' + C.len;
+  const box = $('slots'); box.innerHTML = ''; box.style.gridTemplateColumns = `repeat(${C.len}, 1fr)`;
+  for (let k = 0; k < C.len; k++) {
+    const d = document.createElement('div'), b = document.createElement('b'), inn = k < C.count; d.className = 'slot' + (done ? ' open' : inn ? ' in' : !wait && k === C.count ? ' me' : '');
+    if (done) d.style.setProperty('--c', VOICES[C.bars[k].voice].color); b.textContent = inn ? C.who[k] : !wait && k === C.count ? 'you' : k + 1; d.appendChild(b); box.appendChild(d);
+  }
+  $('setup').hidden = C.how !== 'new' || wait; $('write').hidden = done || wait; $('reveal').hidden = !done; $('after').hidden = !(done || wait); $('check').hidden = done || C.how !== 'server';
+  $('send').textContent = nextUp() === C.len ? 'Put the last bar in' : 'Fold it and pass it on';
+  say(msg || (done ? 'All ' + C.len + ' bars are in. Have a listen.' : C.how === 'new' ? 'Write the first bar, then send it to a friend for the second. They only hear your last beat.' : wait ? 'Send the link to whoever should write bar ' + nextUp() + '. You can write again after them.' : 'You get to hear one beat of what came before. Carry on from there.'));
+  buildPads(); listMine();
+}
+function adopt(c, how) { C = Object.assign({ how }, c); if (how === 'server') remember(); }
+function remember() { const a = load('sonic-loops', []).filter(x => x.id !== C.id); a.unshift({ id: C.id, count: C.count, len: C.len, who: C.who }); store('sonic-loops', a.slice(0, 12)); }
+function listMine() {
+  const a = load('sonic-loops', []).filter(x => x.id !== C.id); $('mineBox').hidden = !a.length || !online; $('mine').innerHTML = '';
+  a.forEach(x => { const d = document.createElement('div'), s = document.createElement('span'), l = document.createElement('a'); d.className = 'mine'; s.textContent = `${x.count} of ${x.len} bars: ${x.who.join(', ')}`; l.textContent = x.count >= x.len ? 'Listen' : 'Open'; l.href = '?loop=' + encodeURIComponent(x.id); d.append(s, l); $('mine').appendChild(d); });
+}
+
+// ---------- Link loops (no server or no card) ----------
+function pack(c) {
+  const o = [1, c.len, c.bpm, c.key, SonicPage.SCALES.findIndex(s => s.id === c.scale), c.bars.length];
+  c.bars.forEach(b => { for (let i = 0; i < 3; i++) o.push(b.name.charCodeAt(i) || 0); o.push(b.voice, b.ev.length / 2); each(b.ev, (s, n) => o.push(s << 4 | n)); });
+  return SonicPage.b64(o);
+}
+function unpack(str) {
+  const u = SonicPage.unb64(str); if (u[0] !== 1 || (u[1] !== 4 && u[1] !== 8) || !(u[2] >= 60 && u[2] <= 160) || u[3] > 11 || !SonicPage.SCALES[u[4]] || !u[5] || u[5] > u[1]) return null;
+  const bars = []; let i = 6;
+  for (let k = 0; k < u[5]; k++) {
+    const name = String.fromCharCode(u[i], u[i + 1], u[i + 2]).replace(/[^A-Z]/g, ''), v = u[i + 3], n = u[i + 4], ev = []; i += 5;
+    if (!name || !(v < VOICES.length) || !n || i + n > u.length) return null;
+    for (let q = 0; q < n; q++) ev.push(u[i + q] >> 4, u[i + q] & 15); i += n; bars.push({ name, voice: v, ev });
+  }
+  return { len: u[1], bpm: u[2], key: u[3], scale: SonicPage.SCALES[u[4]].id, bars };
+}
+function linkView(c) { const last = c.bars[c.bars.length - 1], ev = []; each(last.ev, (s, n) => { if (s >= 12) ev.push(s, n); }); return Object.assign({}, c, { count: c.bars.length, who: c.bars.map(b => b.name), tail: { voice: last.voice, ev } }); }
+
+// ---------- Sending ----------
+async function api(method, path, body) {
+  const r = await fetch(path, { method, headers: Object.assign(body ? { 'Content-Type': 'application/json' } : {}, window.SonicCard ? SonicCard.auth() : {}), body: body ? JSON.stringify(body) : undefined });
+  let j = {}; try { j = await r.json(); } catch (e) {}
+  if (r.status === 401 && window.SonicCard) SonicCard.forget();
+  return { ok: r.ok, status: r.status, j };
+}
+$('ini').value = load('sonic-initials', '') || (load('sonic-ear-gym', {}) || {}).name || '';
+$('ini').oninput = () => { $('ini').value = $('ini').value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3); };
+$('send').onclick = async () => {
+  const nm = $('ini').value;
+  if (!mine.length) { say('Your bar is empty. Put at least one note in it.'); return; }
+  if (!nm) { say('Put your initials in, so people know whose bar it is.'); $('ini').focus(); return; }
+  store('sonic-initials', nm); if (mode) play(mode);
+  const bar = { name: nm, voice, ev: flat() }, base = { len: C.len, bpm: C.bpm, key: C.key, scale: C.scale };
+  let byLink = C.how === 'link' || !online;
+  if (!byLink && !SonicCard.get()) {
+    const ok = await SonicCard.ask(C.how === 'new' ? 'Type the code from your Sonic card and the loop is kept on the website, where nobody can peek. Without one it travels inside the link, which works too.' : 'This loop is kept on the website. Adding a bar needs the code printed on a Sonic card. You only type it once on this phone.');
+    if (!ok) { if (C.how === 'server') { say('This one needs a Sonic card code to add a bar.'); return; } byLink = true; }
+  }
+  if (byLink) {
+    const bars = (C.bars || []).concat([bar]); adopt(linkView(Object.assign(base, { bars })), 'link'); history.replaceState(null, '', location.pathname + '#c=' + pack(C)); finish(); return;
+  }
+  $('send').disabled = true; say('Sending your bar…');
+  try {
+    const x = C.how === 'new' ? await api('POST', '/api/chains', Object.assign(base, { bar })) : await api('POST', '/api/chains/' + C.id + '/bars', { n: C.count, bar });
+    if (x.ok) { adopt(x.j, 'server'); history.replaceState(null, '', location.pathname + '?loop=' + C.id); finish(); }
+    else if (x.j.chain) { adopt(x.j.chain, 'server'); t0 = performance.now() / 1000; show(x.j.message + (x.j.error === 'moved_on' && !x.j.chain.done ? ' Yours is still here, so it can be bar ' + nextUp() + '.' : '')); }
+    else say(x.status === 401 ? 'That card code has stopped working. Tap send to type another.' : x.j.message || 'That didn’t go through. Try again in a moment.');
+  } catch (e) { say('No connection. Your bar is still here, so try again in a moment.'); }
+  $('send').disabled = false;
+};
+function finish() {
+  sent = true; mine = []; t0 = performance.now() / 1000;
+  show(showAll() ? 'That was the last bar. Here\'s all of it.' : 'Your bar is folded over. Now send the link to somebody.'); if (board && showAll()) board.reload();
+}
+const url = () => C.how === 'server' ? location.origin + '/p/' + C.id : location.href.split('#')[0].split('?')[0] + '#c=' + pack(C);
+$('share').onclick = () => {
+  const u = url(), text = showAll() ? 'Our loop is finished. Have a listen!' : 'Your turn. Write bar ' + nextUp() + ' of ' + C.len + ' and pass it on.';
+  const copy = () => { if (navigator.clipboard) navigator.clipboard.writeText(u).then(() => say('Link copied. Paste it in a message.'), () => prompt('Copy this link:', u)); else prompt('Copy this link:', u); };
+  if (navigator.share) navigator.share({ title: 'Pass the Loop', text, url: u }).catch((e) => { if (!e || e.name !== 'AbortError') copy(); }); else copy();
+};
+async function open(id, quiet) {
+  try {
+    const x = await api('GET', '/api/chains/' + encodeURIComponent(id));
+    if (!x.ok) { say(x.j.message || 'That loop isn’t answering. Try again in a moment.'); return; }
+    const before = C.count; if (quiet && x.j.count === before) { say('Nothing yet. Still waiting for bar ' + nextUp() + '.'); return; }
+    adopt(x.j, 'server'); sent = false; t0 = performance.now() / 1000; show();
+  } catch (e) { say('No connection. Try again in a moment.'); }
+}
+$('check').onclick = () => open(C.id, true);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && C.how === 'server' && !showAll() && (sent || C.yours)) open(C.id, true); });
+
+// ---------- Buttons ----------
+$('play').onclick = () => play('bar'); $('playAll').onclick = () => play('all'); $('pile').onclick = () => play('pile');
+$('wipe').onclick = () => { mine = []; };
+$('fresh').onclick = () => { if (mode) play(mode); location.href = location.pathname; };
+$('midi').onclick = () => {
+  const tr = C.bars.map((b, i) => { const V = VOICES[b.voice], t = { name: (i + 1) + ' ' + b.name, notes: [] }; if (V.drum) t.drum = true; else t.program = V.p; each(b.ev, (s, n) => t.notes.push({ at: i * 16 + s, len: 2, v: .8, n: V.drum ? SonicExport.DRUM[KIT[n % 8]] : P.midi(n) + (b.voice === 1 ? 24 : b.voice === 2 ? -12 : 12) })); return t; });
+  SonicExport.saveMidi({ bpm: C.bpm, tracks: tr }, 'pass-the-loop.mid').then(r => { if (r !== 'cancelled') say('Saved for GarageBand at ' + C.bpm + ' BPM.'); });
+};
+SonicPage.scaleMenu($('mood')); $('mood').value = 2;
+$('len').onchange = () => { C.len = +$('len').value; show(); };
+$('bpm').onchange = () => { C.bpm = core.state.bpm = +$('bpm').value; };
+$('mood').onchange = () => { C.scale = SonicPage.SCALES[+$('mood').value].id; show(); };
+buildVoices(); show();
+const board = window.SonicBoard && online ? SonicBoard.panel($('board'), 'loops') : null;
+const q = new URLSearchParams(location.search).get('loop'), hc = /^#c=(.+)$/.exec(location.hash);
+if (q && online) { say('Fetching the loop…'); $('setup').hidden = $('write').hidden = true; open(q); }
+else if (hc) { const c = unpack(hc[1]); if (c) { adopt(linkView(c), 'link'); t0 = performance.now() / 1000; show(); } else say('That link got cut short somewhere. Ask for it again, or start a new loop.'); }
+window.addEventListener('hashchange', () => location.reload());
+</script>
+</body>
+</html>

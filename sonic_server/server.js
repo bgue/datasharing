@@ -13,6 +13,11 @@
      POST   /api/redeem                     a trading card's code -> a device token
      GET    /api/me                         is this device token still good?
      GET    /c/<slug>[?k=<code>]            card QR codes: activate the card, then open its synth
+     GET    /p/<id>                         a Pass the Loop link: opens the page on that loop
+     POST   /api/chains                     start a loop with bar 1; needs a card
+     GET    /api/chains/<id>                how far it got (every bar once it is finished)
+     POST   /api/chains/<id>/bars           add the next bar; needs a card
+     *      /api/scores                     the leaderboard
      *      /api/admin/...                  takedowns and card codes; needs ADMIN_TOKEN (see README)
      GET    /*                              the suite's static files
 
@@ -29,6 +34,7 @@ const fsp = require('fs/promises');
 const path = require('path');
 const crypto = require('crypto');
 const { createKeys } = require('./keys.js');
+const { createChains } = require('./chains.js');
 
 const ENV = process.env;
 const PORT = +(ENV.PORT || 8080);
@@ -64,6 +70,7 @@ const LIMITS = {   // [max requests, per window ms]
   redeem: [[10, 10 * 60e3], [40, 86400e3]],         // per IP
   redeemFail: [[300, 3600e3]],                      // wrong codes from everyone together
   report: [[10, 3600e3]],
+  bar: [[12, 10 * 60e3], [100, 86400e3]],           // Pass the Loop bars, per device token
   score: [[40, 10 * 60e3], [600, 86400e3]],         // leaderboard posts, per device token
   adminFail: [[10, 10 * 60e3]]
 };
@@ -82,6 +89,7 @@ const b64url = (buf) => buf.toString('base64').replace(/\+/g, '-').replace(/\//g
 const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const tapeDir = (id) => path.join(TAPES_DIR, id.slice(0, 2), id);
 let usedBytes = 0;
+let chains = null;   // Pass the Loop, opened in start()
 let keys = null;   // card codes + device tokens, opened in start()
 const bearer = (req) => { const m = /^Bearer\s+(\S+)$/i.exec(req.headers.authorization || ''); return m ? m[1] : null; };
 function sameSecret(a, b) {
@@ -480,13 +488,72 @@ function boardsFor(device) {
   }
   return out;
 }
+// Pass the Loop, by bars written in loops that got finished. The server counts these itself.
+function loopBoard(device) {
+  const rows = loadScores().entries.filter(e => e.loops && e.loops[0] > 0).sort((a, b) => b.loops[0] - a.loops[0] || a.at - b.at)
+    .map((e, i) => Object.assign({ rank: i + 1, name: e.name, bars: e.loops[0], loops: e.loops[1] }, e.device === device ? { you: true } : {}));
+  return rows.filter((x, i) => i < SCORE.show || x.you);
+}
+async function creditLoop(writers) {
+  const db = loadScores(), once = new Set(); let any = false;
+  for (const w of writers) {
+    if (!w.device) continue;
+    const mine = db.entries.filter(x => x.device === w.device); let e = mine.find(x => x.name === w.name);
+    if (!e) {
+      if (mine.length >= SCORE.namesPerDevice || db.entries.length >= SCORE.maxEntries) continue;
+      e = { id: b64url(crypto.randomBytes(6)), device: w.device, name: w.name, at: Date.now(), levels: {} }; db.entries.push(e);
+    }
+    e.loops = e.loops || [0, 0]; e.loops[0]++; any = true;
+    if (!once.has(e.id)) { once.add(e.id); e.loops[1]++; }
+  }
+  if (any) await saveScores();
+}
+
+// ---------------------------------------------------------------------------
+// Pass the Loop (chains.js)
+// ---------------------------------------------------------------------------
+const CHAIN_ERRORS = {
+  bad_bar: [400, 'That bar did not make sense to the server.'], not_found: [404, 'This loop does not exist, or nobody opened it for a long time.'], full: [507, 'There are too many loops going around. Try again later.'],
+  done: [409, 'This loop is already finished.'], moved_on: [409, 'Somebody else got to this bar first.'], your_turn_is_over: [409, 'You wrote the last bar. Send it to somebody else.']
+};
+async function chainsApi(req, res, id, bars) {
+  const d = keys.check(bearer(req));
+  if (req.method === 'GET' && id && !bars) {
+    const w = limited('read', clientIp(req)); if (w) return err(res, 429, 'rate_limited', 'Slow down a little.', { 'Retry-After': String(w) });
+    const c = await chains.get(id, d && d.id);
+    return c ? send(res, 200, c) : err(res, 404, 'not_found', CHAIN_ERRORS.not_found[1]);
+  }
+  if (req.method !== 'POST' || (id && !bars)) return err(res, 405, 'method', id && !bars ? 'Use GET.' : 'Use POST.', { Allow: id && !bars ? 'GET' : 'POST' });
+  if (!originOk(req)) return err(res, 403, 'origin', 'Bars can only be sent from the suite itself.');
+  if (REQUIRE_CARD && !d) return err(res, 401, 'card_needed', 'Adding a bar needs a Sonic card.', { 'WWW-Authenticate': 'Bearer' });
+  const w = limited('uploadIp', clientIp(req)) || limited('bar', d ? d.id : clientIp(req));
+  if (w) return err(res, 429, 'rate_limited', 'That is a lot of bars. Try again in a few minutes.', { 'Retry-After': String(w) });
+  let b = null; try { b = JSON.parse((await readBody(req, 4096)).toString('utf8')); } catch (e) {}
+  if (!b || typeof b !== 'object') return err(res, 400, 'bad_json', 'Send JSON.');
+  if (b.bar && RUDE.has(b.bar.name)) return err(res, 400, 'bad_name', 'Pick different letters.');
+  const r = id ? await chains.add(id, b, d ? d.id : null) : await chains.create(b, d ? d.id : null);
+  if (r.error) return send(res, CHAIN_ERRORS[r.error][0], Object.assign({ error: r.error, message: CHAIN_ERRORS[r.error][1] }, r.chain ? { chain: r.chain } : {}));
+  if (r.writers) await creditLoop(r.writers);
+  return send(res, id ? 200 : 201, Object.assign({ url: publicBase(req) + '/p/' + r.chain.id }, r.chain));
+}
+// Everything that can't be made again: card codes, scores and loops being passed around. Not the tapes.
+const pepperTag = () => keys.pepperTag();
+async function backup() { return { sonicBackup: 1, at: new Date().toISOString(), pepper: pepperTag(), keys: keys.dump(), scores: loadScores(), chains: await chains.dump() }; }
+async function restoreBackup(b) {
+  if (!b || b.sonicBackup !== 1 || !b.keys || !b.keys.codes || !b.scores || !Array.isArray(b.scores.entries)) return [400, 'bad_backup', 'That is not a backup file.'];
+  if (b.pepper !== pepperTag()) return [409, 'pepper', 'This server has a different CODE_PEPPER, so the printed codes would not work. Set the old one first.'];
+  if (keys.stats().codes || loadScores().entries.length) return [409, 'not_empty', 'This server already has codes or scores. A backup only goes onto an empty one.'];
+  keys.load(b.keys); scores = b.scores; await saveScores(); await chains.load(b.chains);
+  return null;
+}
+
 async function scoresApi(req, res, p) {
   if (req.method !== 'GET' && !originOk(req)) return err(res, 403, 'origin', 'Scores can only be sent from the suite itself.');
   const d = keys.check(bearer(req));
   if (!d) return err(res, 401, 'card_needed', 'The leaderboard needs a Sonic card.');
   if (req.method === 'GET') {
     const w = limited('read', d.id); if (w) return err(res, 429, 'rate_limited', 'Slow down a little.', { 'Retry-After': String(w) });
-    return send(res, 200, { levels: boardsFor(d.id) }, { 'Cache-Control': 'no-store' });
+    return send(res, 200, { levels: boardsFor(d.id), loops: loopBoard(d.id) }, { 'Cache-Control': 'no-store' });
   }
   const w = limited('score', d.id); if (w) return err(res, 429, 'rate_limited', 'Too many updates. Try again in a few minutes.', { 'Retry-After': String(w) });
   let b = null; try { b = JSON.parse((await readBody(req, 2048)).toString('utf8')); } catch (e) {}
@@ -552,8 +619,10 @@ async function admin(req, res, p) {
     return err(res, w ? 429 : 401, 'admin', 'Admin token needed.', w ? { 'Retry-After': String(w) } : undefined);
   }
   let body = {};
-  if (req.method === 'POST') { try { body = JSON.parse((await readBody(req, 64 * 1024)).toString('utf8') || '{}'); } catch (e) { return err(res, 400, 'bad_json', 'Send JSON.'); } }
+  if (req.method === 'POST') { try { body = JSON.parse((await readBody(req, p === '/api/admin/backup' ? 32 * 1024 * 1024 : 64 * 1024)).toString('utf8') || '{}'); } catch (e) { return err(res, 400, 'bad_json', 'Send JSON.'); } }
   let m;
+  if (p === '/api/admin/backup' && req.method === 'GET') return send(res, 200, await backup());
+  if (p === '/api/admin/backup' && req.method === 'POST') { const bad = await restoreBackup(body); return bad ? err(res, ...bad) : send(res, 200, { restored: keys.stats() }); }
   if (p === '/api/admin/stats' && req.method === 'GET') return send(res, 200, Object.assign({ usedMB: +(usedBytes / 1048576).toFixed(1) }, keys.stats()));
   if (p === '/api/admin/codes' && req.method === 'POST') {
     const card = String(body.card || ''), count = Math.floor(+body.count || 0);
@@ -590,7 +659,7 @@ async function admin(req, res, p) {
     try { lines = (await fsp.readFile(REPORTS_FILE(), 'utf8')).trim().split('\n').filter(Boolean).slice(-200).map(l => JSON.parse(l)); } catch (e) {}
     return send(res, 200, { reports: lines.reverse() });
   }
-  if (p === '/api/admin/scores' && req.method === 'GET') return send(res, 200, { entries: loadScores().entries.map(e => ({ id: e.id, name: e.name, serial: keys.serialOfDevice(e.device), levels: e.levels })) });
+  if (p === '/api/admin/scores' && req.method === 'GET') return send(res, 200, { entries: loadScores().entries.map(e => ({ id: e.id, name: e.name, serial: keys.serialOfDevice(e.device), levels: e.levels, loops: e.loops })) });
   if ((m = /^\/api\/admin\/scores\/([A-Za-z0-9_-]{8})$/.exec(p)) && req.method === 'DELETE') {
     const db = loadScores(), i = db.entries.findIndex(e => e.id === m[1]);
     if (i < 0) return err(res, 404, 'not_found', 'No such entry.');
@@ -714,6 +783,9 @@ async function handle(req, res) {
     if (k && keys.normalizeCode(k)) return cardPage(req, res, file, keys.normalizeCode(k));
     res.writeHead(302, Object.assign({ Location: '/' + file, 'Cache-Control': 'public, max-age=3600' }, securityHeaders(req))); return res.end();
   }
+  if ((m = /^\/p\/([A-Za-z0-9_-]{16})$/.exec(p)) && req.method === 'GET') { res.writeHead(302, Object.assign({ Location: '/pass_the_loop_synth.html?loop=' + m[1], 'Cache-Control': 'no-store' }, securityHeaders(req))); return res.end(); }
+  if (p === '/api/chains') return chainsApi(req, res, null, false);
+  if ((m = /^\/api\/chains\/([A-Za-z0-9_-]{16})(\/bars)?$/.exec(p))) return chainsApi(req, res, m[1], !!m[2]);
   if (p === '/api/tapes') {
     if (req.method === 'POST') return createTape(req, res);
     return err(res, 405, 'method', 'Use POST.', { Allow: 'POST' });
@@ -749,6 +821,7 @@ async function roomFor(bytes) {
 }
 
 async function sweep() {
+  if (chains) await chains.sweep();
   let total = 0, removed = 0, evicted = 0;
   const live = [];
   let shards = [];
@@ -799,6 +872,7 @@ function start() {
   dropPrivileges();
   scanPages();
   keys = createKeys({ dataDir: DATA_DIR, pepper: ENV.CODE_PEPPER, maxDevices: +(ENV.MAX_DEVICES_PER_CARD || 3), evictIdleDays: +(ENV.EVICT_IDLE_DAYS || 14) });
+  chains = createChains({ dataDir: DATA_DIR, ttlMs: TTL_MS, writeJsonAtomic, okName: (n) => typeof n === 'string' && isInitials(n) && !RUDE.has(n) });
   if (!ADMIN_TOKEN) console.log('ADMIN_TOKEN is not set (or shorter than 24 characters): the admin API is off.');
   if (!REQUIRE_CARD) console.log('REQUIRE_CARD=0: anyone can upload.');
   const server = http.createServer((req, res) => {

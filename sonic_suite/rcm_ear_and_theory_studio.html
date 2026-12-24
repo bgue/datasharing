@@ -86,6 +86,9 @@
     <button data-tab="ear" class="tab-btn px-4 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 text-slate-950 transition">
       🎧 Name that sound
     </button>
+    <button data-tab="modes" class="tab-btn px-4 py-1.5 rounded-lg text-xs font-medium bg-slate-800/80 text-slate-300 hover:bg-slate-800 transition">
+      🎛 Pick a mode
+    </button>
     <button data-tab="staff" class="tab-btn px-4 py-1.5 rounded-lg text-xs font-medium bg-slate-800/80 text-slate-300 hover:bg-slate-800 transition">
       🎼 Read the notes
     </button>
@@ -164,6 +167,9 @@
       </aside>
     </section>
 
+    <!-- PICK A MODE (sonic-modes.js) -->
+    <section id="tab-modes" class="tab-panel hidden flex-col gap-4"></section>
+
     <!-- TAB 2: GRAND STAFF & SCORE EXPLORER -->
     <section id="tab-staff" class="tab-panel hidden flex-col gap-4">
       <div class="rounded-2xl border border-slate-800 bg-[#101522] p-4 flex flex-col gap-3">
@@ -225,7 +231,7 @@
       <div class="q-card">
         <div class="q-topics" id="boardLevels" role="group" aria-label="Level"></div>
         <h2 id="boardTitle"></h2>
-        <p class="q-dim">Most questions answered wins. Right and wrong both count, so have a go. The cards and “Name that sound” both add to your number.</p>
+        <p class="q-dim">Most questions answered wins. Right and wrong both count, so have a go. The cards, “Name that sound” and the “Pick a mode” drills all add to your number.</p>
         <p id="boardYou" class="q-you"></p>
         <ol id="boardList" class="q-board"></ol>
         <p id="boardMsg" class="q-dim" aria-live="polite"></p>
@@ -332,6 +338,7 @@
   </main>
 
   <script src="sonic-theory.js"></script>
+  <script src="sonic-modes.js"></script>
   <script src="sonic-card.js"></script>
   <script>
     // =========================================================================
@@ -838,10 +845,15 @@
     // =========================================================================
     // 6. TAB SWITCHING & SYNTH SUITE BROADCAST SYNC
     // =========================================================================
+    const modeLab = ModeLab($('tab-modes'), {
+      tone: playTone, ctx: () => audioCtx, out: () => compressor, saved: gym.lab, save: (s) => { gym.lab = s; saveGym(); },
+      answered: (ok, counts) => { attemptsTotal++; if (ok) { correctTotal++; streak++; } else streak = 0; $('streakVal').textContent = streak; $('scoreVal').textContent = `${correctTotal} / ${attemptsTotal}`; if (counts) fielded(ok); }
+    });
     document.querySelectorAll('.tab-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         const target = btn.dataset.tab;
         if (target === 'board') refreshBoard();
+        if (target !== 'modes') modeLab.leave();
         document.querySelectorAll('.tab-panel').forEach(p => {
           p.classList.toggle('hidden', p.id !== `tab-${target}`);
           if (p.id === `tab-${target}` && target !== 'ear') p.classList.add('flex');

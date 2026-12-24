@@ -69,6 +69,14 @@
     saber_swing_synth: core12('Glow Stick', '#fbbf24', 12, { ns: 0 }),
     say_it_again_synth: core12('Say It Again', '#fb923c', 54, { snd: '', shz: 0 }, { warn: function () { return custom && !inLink ? 'Your own sound is not on the tape. Tick “Put my sound in the link” and record again to send it.' : ''; } }),
     body_band_synth: core12('Body Band', '#facc15', 81),
+    name_song_synth: core12('Name Song', '#fb923c', 10, {}, { len: 'low' }),
+    bottle_band_synth: core12('Bottle Band', '#34d399', 13, {}, { len: 'low' }),
+    constellation_synth: core12('Constellation', '#a5b4fc', 98),
+    rubber_band_bass_synth: core12('Rubber Band Bass', '#fb7185', 32),
+    rain_window_synth: core12('Rain Window', '#7dd3fc', 46),
+    pet_monster_choir_synth: core12('Pet Monster Choir', '#a3e635', 52),
+    zoetrope_synth: core12('Zoetrope', '#f0abfc', 24),
+    story_foley_synth: core12('Story Foley Board', '#fcd34d', 120),
     // These two change shape while a note is held, so the breath and the face are recorded instead of the finished note.
     windpipe_synth: core12('Windpipe', '#5eead4', 65, {}, {
       noHits: true,

@@ -290,5 +290,5 @@
   function inKey(L, keys, ns) { var k = rnd(keys), n = rnd(ns), m = [2, 3, 6].indexOf(n) >= 0, f = function (x) { return deg(k, x) + ([2, 3, 6].indexOf(x) >= 0 ? 'm' : ''); };
     return card(L, 'progs', 'In ' + k + ' major, which chord is ' + ROMAN[n] + '?', f(n), (L === 1 ? [f(1), deg(k, 2), deg(k, 3), deg(k, 6), f(4), f(5)] : [m ? deg(k, n) : deg(k, n) + 'm', f(n - 1), f(n + 1), f(n === 6 ? 3 : 6)]), 'The ' + ORD[n] + ' note of ' + k + ' major is ' + deg(k, n) + (m ? ', and small numerals mean minor.' : ', and capital numerals mean major.'), 'Count up the scale from ' + k + '. ' + k + ' is 1.', 'numerals', block(chord(k, ''), 60) + ' ' + block(chord(deg(k, n), m ? 'm' : ''), 60) + ' ' + block(chord(k, ''), 60)); }
   function make(L, topic) { for (var i = 0; i < 20; i++) { var c = MAKE[topic][L - 1](); if (c && c[4].length === 3) return c; } return null; }
-  window.SonicTheory = { LEVELS: LEVELS, TOPICS: TOPICS, CARDS: CARDS, BACK: BACK, SOUNDS: SOUNDS, make: make };
+  window.SonicTheory = { LEVELS: LEVELS, TOPICS: TOPICS, CARDS: CARDS, BACK: BACK, SOUNDS: SOUNDS, make: make, up: up };
 })();
