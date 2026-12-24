@@ -1,8 +1,10 @@
-//! <solver> problem.json solution.json [--seconds N] [--seed N] [--workers N] [--start solution.json]
+//! <solver> problem.json solution.json [--seconds N] [--seed N] [--workers N] [--start solution.json] [--grid 1]
+//! --grid 1: one area of the site for each person, then a plan inside each; for teams of up to 5
 //! For tests and tuning: [--generations N] [--set name=value,...] [--config file.json] [--stats file.json]
 use dispatch_core::calm::wait_less;
 use dispatch_core::config::Config;
 use dispatch_core::front::{pick, recommended};
+use dispatch_core::grid::grid;
 use dispatch_core::problem::*;
 use dispatch_core::score::{walk, Scorer, Stop};
 use dispatch_core::search::{solve, Limits, Outcome};
@@ -59,6 +61,7 @@ fn run(started: Instant) -> Result<(), String> {
     let (mut files, mut cfg) = (vec![], Config::default());
     let (mut seconds, mut seed, mut workers, mut generations, mut start, mut stats) = (None, None, None, None, None, None);
     let mut args = std::env::args().skip(1);
+    let mut gridded = false;
     while let Some(a) = args.next() {
         if !a.starts_with("--") {
             files.push(a);
@@ -72,6 +75,7 @@ fn run(started: Instant) -> Result<(), String> {
             "--workers" => workers = Some(n()?.max(1.0) as usize),
             "--generations" => generations = Some(n()? as u64),
             "--start" => start = Some(v),
+            "--grid" => gridded = n()? != 0.0,
             "--stats" => stats = Some(v),
             "--config" => cfg.read(&read(&v)?)?,
             "--set" => {
@@ -83,8 +87,10 @@ fn run(started: Instant) -> Result<(), String> {
             _ => return Err(format!("unknown option {a}")),
         }
     }
-    let [problem, solution] = &files[..] else { return Err("usage: dispatch-solver problem.json solution.json [--seconds N] [--seed N] [--workers N] [--start solution.json]".into()) };
-    let p = read(problem)?;
+    let [problem, solution] = &files[..] else { return Err("usage: dispatch-solver problem.json solution.json [--seconds N] [--seed N] [--workers N] [--start solution.json] [--grid 1]".into()) };
+    let mut p = read(problem)?;
+    let own: Vec<usize> = p["jobs"].as_array().map_or(vec![], |a| (0..a.len()).filter(|&j| !a[j]["fixed_slot"].is_null()).collect());
+    let areas = if gridded { grid(&mut p) } else { vec![] };
     let mut info = json!({"name": "dispatch-solver", "version": env!("CARGO_PKG_VERSION")});
     let (i, f) = match compile(&p) {
         Ok(x) => x,
@@ -95,8 +101,8 @@ fn run(started: Instant) -> Result<(), String> {
         }
     };
     let seed = seed.unwrap_or(f.seed);
-    let start = start.map_or(Ok(vec![]), |s| start_plans(&read(&s)?, &f))?;
-    let lim = Limits {
+    let mut start = start.map_or(Ok(vec![]), |s| start_plans(&read(&s)?, &f))?;
+    let mut lim = Limits {
         started,
         // a little is kept back for the last comparison and for writing
         seconds: { let s: f64 = seconds.unwrap_or(f.seconds); (s - 0.05 - i.nj as f64 * 1e-4).max(s * 0.5) },
@@ -105,6 +111,24 @@ fn run(started: Instant) -> Result<(), String> {
         ended: &|| ENDED.load(Ordering::Relaxed),
     };
     let named = i.goals.named();
+    let (whole, mut i) = (lim.seconds, i);
+    if !areas.is_empty() {
+        // first everybody in their own area; then what did not fit there may go to anybody
+        lim.seconds = whole * 0.4;
+        let out = solve(&i, &cfg, seed, &lim, &start, &mut |_, _, _, _, _| ());
+        let mut left = out.undone.clone();
+        if let Some(best) = out.front.first() {
+            left = (0..i.nj as u32).filter(|j| !best.1.iter().any(|r| r.contains(j))).collect();
+            start.extend(out.front.iter().map(|x| x.1.clone()));
+        }
+        for j in left {
+            if !own.contains(&(j as usize)) {
+                p["jobs"][j as usize]["fixed_slot"] = Value::Null;
+            }
+        }
+        i = compile(&p)?.0;
+        lim.seconds = whole;
+    }
     let mut told = 0.0;
     let out = solve(&i, &cfg, seed, &lim, &start, &mut |t, gen, steps, front, low| {
         if t - told >= 1.0 {
@@ -119,7 +143,7 @@ fn run(started: Instant) -> Result<(), String> {
     write(solution, &doc)?;
     if let Some(s) = stats {
         let front: Vec<&Goals> = out.front.iter().map(|x| &x.0).collect();
-        write(&s, &json!({"front": front, "moments": out.moments, "generations": out.generations, "steps": out.steps, "parts": out.parts, "seconds": started.elapsed().as_secs_f64(), "config": cfg.list().into_iter().map(|(k, v)| (k.to_string(), json!(v))).collect::<Map<_, _>>()}))?;
+        write(&s, &json!({"areas": areas, "front": front, "moments": out.moments, "generations": out.generations, "steps": out.steps, "parts": out.parts, "seconds": started.elapsed().as_secs_f64(), "config": cfg.list().into_iter().map(|(k, v)| (k.to_string(), json!(v))).collect::<Map<_, _>>()}))?;
     }
     Ok(())
 }

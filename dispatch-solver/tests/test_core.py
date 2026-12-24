@@ -128,3 +128,23 @@ def test_no_needless_waiting(tmp_path):
     for o in study(p, s):
         for x in o["people"]:
             assert all(q >= x["wait"] - 0.05 for w, q in x["orders"] if w <= x["walk"] + 1e-6)
+
+
+@pytest.mark.parametrize("name", ["1-structural", "2-mechanical", "3-piping", "4-architectural", "5-electrical"])
+def test_grid_is_a_plan_for_the_problem_without_it(name, tmp_path):
+    """--grid 1: everybody has a rectangle, nearly all of their jobs are in it, and no job is lost for it."""
+    f, out, st = ROOT / f"sites/process-plant/{name}.json", tmp_path / "s.json", tmp_path / "st.json"
+    subprocess.run([str(ROOT / "core/target/release/dispatch-solver"), str(f), str(out), "--generations", "4", "--seed", "1", "--grid", "1", "--stats", str(st)], check=True, capture_output=True)
+    p, s, areas = json.loads(f.read_text()), json.loads(out.read_text()), {a["slot"]: a["rect"] for a in json.loads(st.read_text())["areas"]}
+    assert check(p, s)["errors"] == []
+    assert set(areas) == {z["id"] for z in p["slots"]}
+    size = lambda r: (r[2] - r[0]) * (r[3] - r[1])
+    whole = [min(r[0] for r in areas.values()), min(r[1] for r in areas.values()), max(r[2] for r in areas.values()), max(r[3] for r in areas.values())]
+    assert abs(sum(map(size, areas.values())) - size(whole)) < 1e-6 * size(whole)  # no gap and no overlap
+    at = {x["id"]: (x["x"], x["y"]) for x in p["locations"]}
+    job = {j["id"]: j for j in p["jobs"]}
+    plan = next(x for x in s["plans"] if x["id"] == s["recommended"])
+    stops = [(r["slot"], job[q["job"]]) for r in plan["routes"] for q in r["stops"]]
+    inside = [areas[z][0] <= at[j["location"]][0] <= areas[z][2] and areas[z][1] <= at[j["location"]][1] <= areas[z][3] for z, j in stops]
+    assert sum(inside) >= 0.8 * len(inside)
+    assert sum(j["value"] for j in job.values()) - sum(j["value"] for _, j in stops) <= 2

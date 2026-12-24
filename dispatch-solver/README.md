@@ -8,9 +8,12 @@ Plans who does which jobs, in which order, on a building site, and offers up to 
 cd core && cargo build --release && cd ..
 core/target/release/dispatch-solver problem.json solution.json                       # up to the time limit in the file, all cores
 core/target/release/dispatch-solver problem.json solution.json --seconds 10 --seed 3
+core/target/release/dispatch-solver problem.json solution.json --grid 1               # one area of the site for each person, then a plan inside each
 core/target/release/dispatch-solver problem.json solution.json --set pop=2,kids=1     # change any setting
 core/target/release/dispatch-solver problem.json solution.json --config tune/defaults_before.json
 ```
+
+`--grid 1` is for teams of 2 to 5 people. It cuts the site into one rectangle for each person with about equal work, and plans inside. A job goes to somebody else when its owner lacks the skill or has no time for it. The result is an ordinary solution of the same problem; `--stats file.json` also has the rectangles. For teams of a few people half a second on four cores is enough: `--seconds 1`.
 
 Every setting, with its meaning and default, is in `core/src/config.rs`. The same `--seed` and `--generations` give the same plans on any number of cores.
 
@@ -24,8 +27,8 @@ For Python tools: `python -m venv .venv && .venv/bin/pip install numpy jsonschem
 | `python viewer/animate.py problem.json solution.json plan.html` | a page that plays the plan and replays the search |
 | `python viewer/animate.py p1.json s1.json p2.json s2.json page.html --site site.json` | the same with several phases to switch between, on a drawing of the real place |
 | `python reports/waiting.py problem.json solution.json` | who waits for an appointment, how long, and the least walking it would take not to (problems with a table of distances) |
-| `python reports/legacy.py 1000 --find plan=1,radio=2,paper=3 problem.json …` | the plan against handing out 1 or 2 priority items at a time, over 1,000 simulated days: mean and variance of finding, walking, idle time and more. `--find` sets the minutes to find the thing to inspect for each method; the page made by `reports/legacy_page.py` has sliders for it |
-| `python reports/crew.py problem.json` | wall time, person-hours and productive time with 1, 2, 3 … people |
+| `python reports/legacy.py site.json … --crew one.json` | a free plan and a gridded one against handing out 1 or 2 priority items at a time, over 1,000 simulated days, for 10 finding times and 5 walking speeds; with `--crew` also for 1, 2, 3 … people. About 10 minutes. `python reports/legacy_page.py page.html` makes the page with the sliders |
+| `python reports/speed.py` | plans scored and tried a second, and the time to the proven best, against the reference |
 | `python tune/tune.py 30` | Optuna: the front of quality against computer time |
 | `python tune/tune.py 30 8` | Optuna: the best settings for 8 seconds |
 | `python tune/validate.py 25 a=one.json b=two.json` | two sets of settings on problems neither was tuned on (run with `PYTHONPATH=tune`) |

@@ -250,6 +250,7 @@ fn put_in(w: &World, st: &mut State, cfg: &Config, aim: &Aim, rng: &mut Rng, x: 
     let worth = p[UNSERVED] * i.value[j] + if i.mandatory[j] { MUST } else { 0.0 };
     let mut best = (worth, NONE, 0u32);
     x.best.clear();
+    let mut known_other = (-1, 0.0);
     let slots: &[u32] = if few { &x.cand } else { mine };
     for &su in slots {
         let s = su as usize;
@@ -268,15 +269,14 @@ fn put_in(w: &World, st: &mut State, cfg: &Config, aim: &Aim, rng: &mut Rng, x: 
             continue;
         }
         let pace = i.pace[s];
-        let (mut hi, mut lo, mut other, mut uneven) = (0.0, 0.0, 0.0, 0.0);
+        let (mut hi, mut lo, mut other, mut uneven): (f64, f64, f64, f64) = (0.0, 0.0, 0.0, 0.0);
         let g = i.balance[s];
         if wi > 0.0 && g >= 0 {
             (hi, lo) = st.ends[g as usize].without(su);
-            for (k, e) in st.ends.iter().enumerate() {
-                if k as i32 != g {
-                    other = f64::max(other, e.all());
-                }
+            if known_other.0 != g {
+                known_other = (g, st.ends.iter().enumerate().filter(|x| x.0 as i32 != g).map(|x| x.1.all()).fold(0.0, f64::max));
             }
+            other = known_other.1;
             uneven = f64::max(other, st.ends[g as usize].all());
         }
         let long = if long1.1 == su { long2 } else { long1.0 };
@@ -482,9 +482,10 @@ fn tidy_once(w: &World, st: &mut State, trial: &mut Slot, s: usize) -> bool {
     false
 }
 
-/// All orders of a short route, cut off as soon as they walk more than the route does now.
+/// All orders of a short route, cut off as soon as they walk more than the route does now, even if every job still to come had
+/// its shortest way in. `least`: that way for each job of the route; `rest`: their sum over the jobs still to come, and home.
 fn every_order(w: &World, st: &mut State, trial: &mut Slot, s: usize) -> bool {
-    fn go(w: &World, st: &mut State, trial: &mut Slot, s: usize, way: &mut Vec<u32>, left: &mut Vec<u32>, at: usize, walked: f64, most: f64) -> bool {
+    fn go(w: &World, st: &mut State, trial: &mut Slot, s: usize, way: &mut Vec<u32>, left: &mut Vec<(u32, f64)>, at: usize, walked: f64, rest: f64, most: f64) -> bool {
         let i = &w.i;
         if left.is_empty() {
             let home = if i.end[s] != NONE { i.metres[at * i.nl + i.end[s] as usize] } else { 0.0 };
@@ -495,15 +496,16 @@ fn every_order(w: &World, st: &mut State, trial: &mut Slot, s: usize) -> bool {
             return accept_order(w, st, trial, s);
         }
         for k in 0..left.len() {
-            let j = left[k];
+            let (j, least) = left[k];
             let to = i.loc[j as usize] as usize;
             let d = walked + i.metres[at * i.nl + to];
-            if d < most && way.last().map_or(true, |&p| i.key[p as usize] <= i.key[j as usize]) {
+            let after = rest - least;
+            if d + after < most - 1e-5 + 1e-7 && way.last().map_or(true, |&p| i.key[p as usize] <= i.key[j as usize]) {
                 left.swap_remove(k);
                 way.push(j);
-                let found = go(w, st, trial, s, way, left, to, d, most);
+                let found = go(w, st, trial, s, way, left, to, d, after, most);
                 way.pop();
-                left.push(j);
+                left.push((j, least));
                 let e = left.len() - 1;
                 left.swap(k, e);
                 if found {
@@ -513,9 +515,19 @@ fn every_order(w: &World, st: &mut State, trial: &mut Slot, s: usize) -> bool {
         }
         false
     }
-    let mut left = st.slots[s].r.clone();
-    let most = st.slots[s].walk / w.i.pace[s];
-    go(w, st, trial, s, &mut vec![], &mut left, w.i.start[s] as usize, 0.0, most)
+    let (i, r) = (&w.i, &st.slots[s].r);
+    let most = st.slots[s].walk / i.pace[s];
+    let m = |a: usize, b: usize| i.metres[a * i.nl + b];
+    let place = |j: u32| i.loc[j as usize] as usize;
+    let start = i.start[s] as usize;
+    let mut left: Vec<(u32, f64)> = r.iter().map(|&j| (j, r.iter().filter(|&&a| a != j).map(|&a| m(place(a), place(j))).fold(m(start, place(j)), f64::min))).collect();
+    let home = if i.end[s] != NONE { r.iter().map(|&a| m(place(a), i.end[s] as usize)).fold(f64::INFINITY, f64::min) } else { 0.0 };
+    let rest = left.iter().map(|x| x.1).sum::<f64>() + home;
+    if !(rest < most) {
+        return false;
+    }
+    let mut way = Vec::with_capacity(left.len());
+    go(w, st, trial, s, &mut way, &mut left, start, 0.0, rest, most)
 }
 
 /// Runs `steps` steps from `st` towards `aim`. Returns the best plan by the aim. Everything new for the front goes to `found`, tidied.

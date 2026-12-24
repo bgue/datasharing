@@ -1,33 +1,41 @@
 """The plan against the way it is often done without one: a dispatcher hands out 1 or 2 priority items at a time.
 
-    python reports/legacy.py [days] [--find plan=1,radio=2,paper=3] [--upto 10] [--seconds 5] problem.json [problem.json ...]
+    python reports/legacy.py site.json ... [--crew site.json] [--days 1000]      writes reports/legacy.json; about 10 minutes on 4 cores
 
-writes reports/legacy.json. --find sets the minutes it takes to find the thing to inspect once somebody is at the place, for each
-way of working. Every whole number from 0 to --upto is worked out for all of them, so that the page can change it.
+Everything is worked out for each of the FINDS (minutes to find the thing to inspect, once at the place) with each of the SPEEDS
+(metres a second), so that the page can change both. The routes are made again for every pair.
+--crew: also with 1, 2, 3 ... people for this problem, in the normal shift and with as much time as it takes.
 
 Every simulated day has its own work times (standard minutes x a random factor, mean 1, standard deviation 25%), finding times
 (the same, standard deviation 50%) and its own order in which requests of equal priority came in. All ways of working get the same days, people, jobs and walkways.
 
 plan      the recommended plan of the solver, made with its finding time in it, followed in its order; who runs late leaves out smaller jobs that would push a
           hold point out of the shift
+grid      the same, but the site is cut into one rectangle for each person first, and each plans inside their own (--grid 1)
 blind     the same plan, followed in its order whatever the day brings
 radio     no plan, a careful dispatcher: 1 or 2 items by radio, highest priority first, no thought of the way; an appointment is
-          given out when it is nearly time (15 minutes)
+          given out when it is nearly time (15 minutes and the finding time ahead)
 paper     no plan, on paper: the same, but everybody comes back to the gate for the next items, and an appointment is handed out
           as soon as it is on top of the pile
 Finding can be done before the time of an appointment. In all of them nobody starts a job that would, by its standard time and the usual finding time, end after its window or after the shift."""
 import argparse
 import json
 import math
+import os
 import pathlib
 import random
 import statistics as st
 import subprocess
 import sys
+import tempfile
+import time
+from multiprocessing import Pool
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CV, FIND_CV, EARLY = 0.25, 0.5, 15.0
-FIND = {"plan": 1.0, "radio": 2.0, "paper": 3.0}  # interactive map, talked in by radio, nothing; see the page for the source
+FINDS, SPEEDS = [0, 1, 2, 3, 5, 10, 15, 20, 25, 30], [0.5, 0.75, 1, 1.25, 1.5]
+START = {"plan": 1, "radio": 10, "paper": 10}  # where the sliders of the page begin; the grid has the map too
+WAYS, SECONDS = ["plan", "blind", "grid", "radio", "paper"], 1.3  # on one core; 0.5 s on four finds the best known plans
 METRICS = ["inspecting_min", "finding_min", "idle_min", "unused_min", "waiting_min", "waited_longest_min", "walking_min", "distance_m", "distance_per_job_m", "jobs_done", "jobs_left", "hold_points_left", "uneven_min", "overtime_min", "wall_min"]
 
 
@@ -118,7 +126,7 @@ def dispatch(site, day, r, paper):
                 break
             if not set(j.get("skills", [])) <= set(w.z.get("skills", [])) or not w.can(j):
                 continue
-            ripe = j.get("earliest", 0.0) - EARLY
+            ripe = j.get("earliest", 0.0) - EARLY - site.find
             if not paper and w.t + site.metres(w.here, j["location"]) / site.speed < ripe:
                 later = min(later or 1e9, ripe)
                 continue
@@ -147,74 +155,124 @@ def measure(site, people):
                               sum(j.get("mandatory", False) for k, j in site.jobs.items() if k not in done), max(busy) - min(busy), sum(max(0.0, w.t - w.z["to_minute"]) for w in people), max(w.t - w.z["from_minute"] for w in people)]))
 
 
-def plan_for(path, p, find, seconds):
+def solve(p, find, grid=False, done=False):
     """The recommended plan with the finding time in it. For the solver finding is work that may start before the appointment does,
-    so neither the solver nor the file format has to know about it."""
+    so neither the solver nor the file format has to know about it. `done`: everything, as early as possible."""
     q = json.loads(json.dumps(p))
     for j in q["jobs"]:
         j["work_minutes"] += find
         if "earliest" in j:
             j["earliest"] = max(0.0, j["earliest"] - find)
-    a, b = (ROOT / f"out/find/{path.stem}-{find:g}{x}.json" for x in ("", "-plan"))
-    a.parent.mkdir(parents=True, exist_ok=True)
-    text = json.dumps(q)
-    if not (a.exists() and b.exists() and a.read_text() == text):  # delete out/find after a change to the solver
-        a.write_text(text)
-        b.unlink(missing_ok=True)
-        subprocess.run([ROOT / "core/target/release/dispatch-solver", a, b, "--seconds", str(seconds)], check=True, stderr=subprocess.DEVNULL)
-    s = json.loads(b.read_text())
-    return next(x for x in s["plans"] if x["id"] == s["recommended"])
+    if done:
+        q["goals"].update(approach="tiers", terms=[{"goal": g, "tier": k + 1} for k, g in enumerate(("unserved_value", "longest_minutes", "walk_minutes"))])
+    with tempfile.TemporaryDirectory() as d:
+        a, b, c = (os.path.join(d, x) for x in "abc")
+        for _ in range(2):
+            pathlib.Path(a).write_text(json.dumps(q))
+            subprocess.run([ROOT / "core/target/release/dispatch-solver", a, b, "--seconds", str(SECONDS), "--workers", "1", "--grid", str(int(grid)), "--stats", c], check=True, stderr=subprocess.DEVNULL)
+            s = json.loads(pathlib.Path(b).read_text())
+            if s["outcome"] == "solved":
+                break
+            for j in q["jobs"]:  # not every hold point fits: then as many as possible, by their value
+                j.pop("mandatory", None)
+        areas = json.loads(pathlib.Path(c).read_text())["areas"]
+    return next(x for x in s["plans"] if x["id"] == s.get("recommended", x["id"])), areas
 
 
-def simulate(p, plan, days, find):
+def simulate(p, plans, days, find, ways=WAYS):
     site = Site(p, find)
-    out = {"plan": [], "blind": [], "radio": [], "paper": []}
+    out = {how: [] for how in ways}
     sd, sf = (math.sqrt(math.log(1 + c * c)) for c in (CV, FIND_CV))
     for d in range(days):
         r = random.Random(f"{p['id']}-{d}")
         day = {"factor": {k: r.lognormvariate(-sd * sd / 2, sd) for k in site.jobs}, "came": {k: r.random() for k in site.jobs}, "hunt": {k: r.lognormvariate(-sf * sf / 2, sf) for k in site.jobs}}
-        for how in ("plan", "blind"):
-            out[how].append(measure(site, follow(site, plan, day, how == "blind")))
-        for how in ("radio", "paper"):
-            out[how].append(measure(site, dispatch(site, day, random.Random(f"{p['id']}-{d}-items"), how == "paper")))
+        for how in ways:
+            if how in ("radio", "paper"):
+                people = dispatch(site, day, random.Random(f"{p['id']}-{d}-items"), how == "paper")
+            else:
+                people = follow(site, plans["grid" if how == "grid" else "plan"], day, how == "blind")
+            out[how].append(measure(site, people))
     return {how: {m: [x[m] for x in v] for m in METRICS} for how, v in out.items()}
 
 
 def together(runs):
     t = {how: {m: [sum(x) for x in zip(*(r[how][m] for r in runs))] for m in METRICS} for how in runs[0]}
     for how in t:  # these do not add up
-        t[how]["distance_per_job_m"] = [a / b for a, b in zip(t[how]["distance_m"], t[how]["jobs_done"])]
+        t[how]["distance_per_job_m"] = [a / max(b, 1) for a, b in zip(t[how]["distance_m"], t[how]["jobs_done"])]
         for m in ("waited_longest_min", "uneven_min", "wall_min"):
             t[how][m] = [max(x) for x in zip(*(r[how][m] for r in runs))]
     return t
 
 
+def crew(p, n, to=None):
+    q = json.loads(json.dumps(p))
+    q["slots"] = q["slots"][:n]
+    for z in q["slots"]:
+        z["to_minute"] = float(to or z["to_minute"])
+    return q
+
+
+CREW = ["wall_min", "productive_pct", "finding_min", "walking_min", "idle_min", "jobs_done", "hold_points_left"]
+brief = lambda v: [round(st.mean(v), 2), round(st.stdev(v), 2)]
+name = lambda p: p["title"].split(". ")[-1]
+
+
+def one(task):
+    """Everything for one finding time and one walking speed."""
+    find, speed, problems, team, days = task
+    for p in [*problems, *([team] if team else [])]:
+        p["travel"]["walk_speed"] = speed
+    res, out, kept, maps = {}, {"phases": {}, "crew": {}}, {}, {}
+    for p in problems:
+        plans = {"plan": solve(p, find)[0], "grid": solve(p, find, True)[0]}
+        res[name(p)] = simulate(p, plans, days, find)
+        kept[p["id"]] = plans
+    res["All five together"] = together(list(res.values()))
+    out["phases"] = {n: {how: [x for m in METRICS for x in brief(v[m])] for how, v in r.items()} for n, r in res.items()}
+    ways = [w for w in WAYS if w != "blind"]
+    for n in range(1, len(team["slots"]) + 1) if team else []:
+        for kind in ("until_done", "one_shift"):
+            q = crew(team, n, 100000 if kind == "until_done" else None)
+            full = kind == "one_shift" and n == len(team["slots"]) and team["id"] in kept
+            plans = kept[team["id"]] if full else {"plan": solve(q, find, False, kind == "until_done")[0]}
+            if not full:
+                plans["grid"], areas = solve(q, find, True, kind == "until_done") if n > 1 else (plans["plan"], [])
+                if kind == "until_done" and find == START["plan"] and speed == 1:
+                    maps[n] = {"areas": [a["rect"] for a in areas], "jobs": [[s["job"] for s in r["stops"]] for r in plans["grid"]["routes"]], "slots": [r["slot"] for r in plans["grid"]["routes"]], "order": [a["slot"] for a in areas]}
+            r = simulate(q, plans, days // 2, find, ways)
+            shift = q["slots"][0]["to_minute"] - q["slots"][0]["from_minute"]
+            for how in ways:
+                v = r[how]
+                wall = v["wall_min"] if kind == "until_done" else [shift] * len(v["wall_min"])
+                v["wall_min"] = wall
+                v["productive_pct"] = [100 * a / (n * b) for a, b in zip(v["inspecting_min"], wall)]
+                v["idle_min"] = [n * b - v["inspecting_min"][k] - v["finding_min"][k] - v["walking_min"][k] for k, b in enumerate(wall)]
+                out["crew"].setdefault(kind, {}).setdefault(how, {})[n] = [x for m in CREW for x in brief(v[m])]
+    return f"{find:g}|{speed:g}", out, maps
+
+
 if __name__ == "__main__":
     args = argparse.ArgumentParser()
-    args.add_argument("days", type=int, nargs="?", default=500)
     args.add_argument("problems", type=pathlib.Path, nargs="+")
-    args.add_argument("--find", default="", help="minutes to find the thing to inspect, for example plan=1,radio=2,paper=3")
-    args.add_argument("--upto", type=int, default=10)
-    args.add_argument("--seconds", type=float, default=5)
+    args.add_argument("--crew", type=pathlib.Path)
+    args.add_argument("--days", type=int, default=1000)
     args = args.parse_args()
-    find = {**FIND, **{k: float(v) for k, v in (x.split("=") for x in args.find.split(",") if x)}}
-    find = {k: find[k] for k in FIND}
-    ALL, problems, totals = "All five together", [(x, json.loads(x.read_text())) for x in args.problems], {}
-    name = lambda p: p["title"].split(". ")[-1]
-    for _, p in problems:
+    began = time.time()
+    problems, team, totals = [json.loads(x.read_text()) for x in args.problems], args.crew and json.loads(args.crew.read_text()), {}
+    for p in problems:
         shift = [z["to_minute"] - z["from_minute"] for z in p["slots"]]
         totals[name(p)] = {"people": len(shift), "shift_min": sum(shift), "one_shift_min": max(shift), "jobs": len(p["jobs"]), "hold_points": sum(j.get("mandatory", False) for j in p["jobs"])}
-    totals[ALL] = {k: (max if k == "one_shift_min" else sum)(x[k] for x in totals.values()) for k in ("people", "shift_min", "one_shift_min", "jobs", "hold_points")}
-    out = {n: {how: {} for how in ("plan", "blind", "radio", "paper")} for n in totals}
-    for f in sorted({float(x) for x in range(args.upto + 1)} | set(find.values())):
-        res = {name(p): simulate(p, plan_for(path, p, f, args.seconds), args.days, f) for path, p in problems}
-        res[ALL] = together(list(res.values()))
-        for n, r in res.items():
-            for how, ms in r.items():
-                out[n][how][f"{f:g}"] = {m: [round(st.mean(v), 4), round(st.stdev(v), 4)] for m, v in ms.items()}
-    (ROOT / "reports/legacy.json").write_text(json.dumps({"days": args.days, "cv": CV, "find_cv": FIND_CV, "find": find, "totals": totals, "phases": out}))
-    print("mean and variance; minutes to find the thing:", find)
-    for n, r in out.items():
-        print(f"\n{n}\n{'':22}" + "".join(f"{h:>14}{'variance':>12}" for h in find))
-        for m in METRICS:
-            print(f"{m:22}" + "".join(f"{x[0]:14.1f}{x[1] ** 2:12.1f}" for x in (r[h][f"{find[h]:g}"][m] for h in find)))
+    totals["All five together"] = {k: (max if k == "one_shift_min" else sum)(x[k] for x in totals.values()) for k in ("people", "shift_min", "one_shift_min", "jobs", "hold_points")}
+    grid, maps = {}, {}
+    with Pool(os.cpu_count()) as pool:
+        for k, (key, out, m) in enumerate(pool.imap_unordered(one, [(f, v, problems, team, args.days) for f in FINDS for v in SPEEDS])):
+            grid[key] = out
+            maps.update(m)
+            print(f"{k + 1} of {len(FINDS) * len(SPEEDS)}, {time.time() - began:.0f} s", flush=True)
+    if team:
+        at = {x["id"]: [x["x"], x["y"]] for x in team["locations"]}
+        place = {j["id"]: at[j["location"]] for j in team["jobs"]}
+        for m in maps.values():
+            m["jobs"] = {s: [place[j] for j in js] for s, js in zip(m.pop("slots"), m["jobs"])}
+            m["jobs"] = [m["jobs"].get(s, []) for s in m["order"]]
+    (ROOT / "reports/legacy.json").write_text(json.dumps({"days": args.days, "cv": CV, "find_cv": FIND_CV, "start": START, "finds": FINDS, "speeds": SPEEDS, "metrics": METRICS, "crew_metrics": CREW, "crew_title": team and name(team), "totals": totals, "maps": maps, "grid": grid}))

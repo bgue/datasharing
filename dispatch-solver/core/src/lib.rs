@@ -2,6 +2,7 @@ pub mod calm;
 pub mod problem;
 pub mod config;
 pub mod front;
+pub mod grid;
 pub mod lns;
 pub mod nsga;
 pub mod rng;
