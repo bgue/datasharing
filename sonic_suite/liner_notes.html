@@ -27,13 +27,13 @@
   .art svg { display: block; width: 100%; height: auto; }
   .cols { display: grid; grid-template-columns: 1fr 1fr; gap: .36in; margin-top: .2in; flex: 1; align-content: start; }
   h3 { margin: 0 0 .06in; font: 900 13pt/1.2 'Inter', sans-serif; letter-spacing: -.01em; }
-  .cols p { margin: 0 0 .1in; font: 400 11.7pt/1.5 'Inter', sans-serif; text-wrap: pretty; }
+  .cols p { margin: 0 0 .1in; font: 400 12.2pt/1.5 'Inter', sans-serif; text-wrap: pretty; }
   .cols h3:not(:first-child) { margin-top: .17in; }
   .fig { margin: 0 0 .15in; padding: .13in .14in .11in; border: 1.1pt solid #111; border-radius: .08in; }
   .fig svg { display: block; width: 100%; height: auto; }
   .fig figcaption { margin-top: .08in; font: 500 9.4pt/1.4 'Inter', sans-serif; color: #333; }
   .foot { display: grid; grid-template-columns: 1fr 1fr; gap: .36in; border-top: 1.1pt solid #111; padding-top: .15in; }
-  .foot p { margin: 0; font: 500 11.4pt/1.45 'Inter', sans-serif; }
+  .foot p { margin: 0; font: 500 12pt/1.45 'Inter', sans-serif; }
   .foot ul { margin: 0; padding: 0; list-style: none; font: 400 10.4pt/1.5 'Inter', sans-serif; }
   .foot li b { font-weight: 700; } .foot li span { color: #555; }
   @media screen and (max-width: 860px) {
@@ -51,7 +51,7 @@
 <div class="panel">
   <div class="clan"><b>HDVG</b><span>For the cousins of the Hamelin Drouin Vladicka Gue clan</span></div>
   <h1>Liner notes</h1>
-  <p>One page for each instrument: where it came from, what it did to music, and the theory inside it. Prints in black and white on letter paper. <a href="index.html">Back to the instruments</a></p>
+  <p>One page for each instrument, with where it came from, some records to listen to, and the theory. Prints in black and white on letter paper. <a href="index.html">Back to the instruments</a></p>
   <select id="pick" aria-label="Go to a page"></select>
   <button type="button" id="one">Print this page</button><button type="button" id="all">Print all 48</button>
 </div>
@@ -91,7 +91,7 @@ function bars(f) {
 const FIG = { grid, keys, bars }, P = (a) => a.map((x) => `<p>${esc(x)}</p>`).join('');
 document.getElementById('pages').innerHTML = LINER.map((d) => `<article class="pg" id="n${d.n}">
   <header class="top"><div class="t"><div class="num"><b>HDVG</b>No. ${d.n}<span>For the Hamelin Drouin Vladicka Gue cousins</span></div><h2>${esc(d.name)}</h2><div class="who">${esc(d.who)}</div></div><div class="art">${LINER_ART[d.name] || ''}</div></header>
-  <div class="cols"><section><h3>Where it came from</h3>${P(d.from)}<h3>What it did</h3>${P(d.did)}</section>
+  <div class="cols"><section><h3>Where it came from</h3>${P(d.from)}<h3>Where you'll hear it</h3>${P(d.did)}</section>
   <section><h3>The music theory</h3><figure class="fig">${FIG[d.fig.t](d.fig)}<figcaption>${esc(d.fig.cap)}</figcaption></figure>${P(d.theory)}</section></div>
   <footer class="foot"><section><h3>Try this</h3><p>${esc(d.tryit)}</p></section><section><h3>Listen to</h3><ul>${d.listen.map((l) => `<li><b>${esc(l[0])}</b>, ${esc(l[1])} <span>(${esc(l[2])})</span></li>`).join('')}</ul></section></footer>
 </article>`).join('');
