@@ -22,7 +22,7 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CV, EARLY = 0.25, 15.0
-METRICS = ["waiting_min", "waited_longest_min", "walking_min", "distance_m", "distance_per_job_m", "jobs_done", "jobs_left", "hold_points_left", "uneven_min", "overtime_min"]
+METRICS = ["inspecting_min", "unused_min", "waiting_min", "waited_longest_min", "walking_min", "distance_m", "distance_per_job_m", "jobs_done", "jobs_left", "hold_points_left", "uneven_min", "overtime_min"]
 
 
 class Site:
@@ -134,7 +134,7 @@ def measure(site, people):
     done = {j for w in people for j in w.done}
     busy = [w.metres / site.speed + w.work for w in people]
     m = sum(w.metres for w in people)
-    return dict(zip(METRICS, [sum(w.wait for w in people), max(w.longest for w in people), m / site.speed, m, m / max(n, 1), n, len(site.jobs) - n,
+    return dict(zip(METRICS, [sum(w.work for w in people), sum(max(0.0, w.z["to_minute"] - w.t) for w in people), sum(w.wait for w in people), max(w.longest for w in people), m / site.speed, m, m / max(n, 1), n, len(site.jobs) - n,
                               sum(j.get("mandatory", False) for k, j in site.jobs.items() if k not in done), max(busy) - min(busy), sum(max(0.0, w.t - w.z["to_minute"]) for w in people)]))
 
 
@@ -155,20 +155,23 @@ def simulate(p, s, days):
 if __name__ == "__main__":
     args = sys.argv[1:]
     days = int(args.pop(0)) if args[0].isdigit() else 500
-    res = {}
+    res, totals = {}, {}
     for a, b in zip(args[::2], args[1::2]):
         p, s = json.load(open(a)), json.load(open(b))
         name = p["title"].split(". ")[-1]
         runs = simulate(p, s, days)
+        shift = [z["to_minute"] - z["from_minute"] for z in p["slots"]]
+        totals[name] = {"people": len(shift), "shift_min": sum(shift), "one_shift_min": max(shift), "jobs": len(p["jobs"]), "hold_points": sum(j.get("mandatory", False) for j in p["jobs"])}
         res[name] = {how: {m: [x[m] for x in v] for m in METRICS} for how, v in runs.items()}
     res["All five together"] = {how: {m: [sum(x) for x in zip(*(r[how][m] for r in res.values()))] for m in METRICS} for how in ("plan", "blind", "radio", "paper")}
+    totals["All five together"] = {k: (max if k == "one_shift_min" else sum)(x[k] for x in totals.values()) for k in ("people", "shift_min", "one_shift_min", "jobs", "hold_points")}
     t = res["All five together"]
     for how in t:  # these do not add up
         t[how]["distance_per_job_m"] = [a / b for a, b in zip(t[how]["distance_m"], t[how]["jobs_done"])]
         for m in ("waited_longest_min", "uneven_min"):
             t[how][m] = [max(x) for x in zip(*(r[how][m] for k, r in res.items() if k != "All five together"))]
     out = {n: {how: {m: {"mean": st.mean(v), "sd": st.stdev(v), "variance": st.variance(v), "p5": sorted(v)[len(v) // 20], "p95": sorted(v)[-len(v) // 20 - 1]} for m, v in ms.items()} for how, ms in r.items()} for n, r in res.items()}
-    (ROOT / "reports/legacy.json").write_text(json.dumps({"days": days, "cv": CV, "phases": out}, indent=1))
+    (ROOT / "reports/legacy.json").write_text(json.dumps({"days": days, "cv": CV, "totals": totals, "phases": out}, indent=1))
     for n, r in out.items():
         print(f"\n{n}\n{'':22}" + "".join(f"{h + ' mean':>14}{'variance':>12}" for h in r))
         for m in METRICS:
