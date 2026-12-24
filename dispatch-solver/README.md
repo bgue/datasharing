@@ -23,6 +23,7 @@ For Python tools: `python -m venv .venv && .venv/bin/pip install numpy jsonschem
 | `python reports/explain.py problem.json` | one problem in words: what each plan costs and buys, and where giving more stops paying |
 | `python viewer/animate.py problem.json solution.json plan.html` | a page that plays the plan and replays the search |
 | `python viewer/animate.py p1.json s1.json p2.json s2.json page.html --site site.json` | the same with several phases to switch between, on a drawing of the real place |
+| `python reports/waiting.py problem.json solution.json` | who waits for an appointment, how long, and the least walking it would take not to (problems with a table of distances) |
 | `python tune/tune.py 30` | Optuna: the front of quality against computer time |
 | `python tune/tune.py 30 8` | Optuna: the best settings for 8 seconds |
 | `python tune/validate.py 25 a=one.json b=two.json` | two sets of settings on problems neither was tuned on (run with `PYTHONPATH=tune`) |
