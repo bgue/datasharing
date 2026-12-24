@@ -81,7 +81,7 @@
   <h1>Print the deck</h1>
   <p>48 instrument cards, a how-it-works card and 5 blanks to invent your own: 6 sheets of 9, each followed by its backs. Everything is black and white, ready to colour in. Print on letter card stock, <b>two-sided, flip on long edge</b>, at <b>Actual size (100%)</b>, not "Fit to page". Then cut on the grey marks.</p>
   <div class="row">
-    <label class="file">Load codes.csv <input id="csv" type="file" accept=".csv,text/csv" hidden></label>
+    <label class="file">Load codes.csv (pick more than one if you have them) <input id="csv" type="file" multiple accept=".csv,text/csv" hidden></label>
     <label>Deck # <input id="deckNo" type="number" min="1" value="1"></label>
     <span id="csvInfo" class="note">No codes loaded: QR codes open the instrument but don't unlock sending short links.</span>
   </div>
@@ -820,10 +820,10 @@ function parseCsv(text) {
   return rows.slice(hasHead ? 1 : 0).filter(r => r[iC] && r[iK] && /^https?:\/\//.test(r[iU] || '')).map(r => ({ serial: r[iS], card: r[iC], code: r[iK], url: r[iU] }));
 }
 document.getElementById('csv').addEventListener('change', (e) => {
-  const file = e.target.files && e.target.files[0]; if (!file) return;
-  const rd = new FileReader();
-  rd.onload = () => {
-    codeRows = parseCsv(String(rd.result));
+  const files = Array.from(e.target.files || []); if (!files.length) return;
+  Promise.all(files.map(f => new Promise(ok => { const rd = new FileReader(); rd.onload = () => ok({ at: f.lastModified, rows: parseCsv(String(rd.result)) }); rd.onerror = () => ok({ at: 0, rows: [] }); rd.readAsText(f); }))).then(all => {
+    const have = new Set();
+    codeRows = [].concat(...all.sort((a, b) => a.at - b.at).map(x => x.rows)).filter(r => !have.has(r.code) && have.add(r.code));   // oldest file first, so deck 1 stays deck 1
     const per = {}; codeRows.forEach(r => { per[r.card] = (per[r.card] || 0) + 1; });
     const decks = Math.min(...DECK.map(d => per[d[2]] || Infinity).concat(codeRows.length ? [] : [0]));   // a card added after minting has no codes yet
     const missing = DECK.filter(d => !per[d[2]]).map(d => d[1]);
@@ -833,8 +833,7 @@ document.getElementById('csv').addEventListener('change', (e) => {
       : 'That file had no codes in it (expected the CSV from admin.js mint).';
     document.getElementById('deckNo').max = Math.max(1, decks);
     render();
-  };
-  rd.readAsText(file);
+  });
   e.target.value = '';
 });
 ['deckNo', 'site', 'which', 'flip', 'nx', 'ny'].forEach(id => document.getElementById(id).addEventListener('input', render));

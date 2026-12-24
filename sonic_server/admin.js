@@ -5,7 +5,7 @@
    export SONIC_URL=https://sonic-suite.fly.dev
    export ADMIN_TOKEN=...            # the same value you gave: fly secrets set ADMIN_TOKEN=...
 
-   node admin.js mint <card-slug|all> <count> [note]   > codes.csv   new card codes (CSV for printing)
+   node admin.js mint <card-slug|40-48|all> <count> [note]   > codes.csv   new card codes (CSV for printing)
    node admin.js reports                                            newest reports first
    node admin.js tape <id>                                          a tape: synth, owner card, reports, contents
    node admin.js delete <id>                                        delete a tape
@@ -41,7 +41,9 @@ const out = (t) => { try { console.log(JSON.stringify(JSON.parse(t), null, 2)); 
   switch (cmd) {
     case 'mint': {
       const count = +b;
-      const slugs = a === 'all' ? Object.keys(cards) : [a];
+      const span = /^(\d+)-(\d+)$/.exec(a || '');   // 40-48: the cards with those numbers
+      const slugs = a === 'all' ? Object.keys(cards) : span ? Object.keys(cards).filter((c) => { const n = +(/(\d+)$/.exec(c) || [])[1]; return n >= +span[1] && n <= +span[2]; }) : [a];
+      if (!slugs.length) { console.error('No cards have those numbers.'); process.exit(1); }
       let first = true;
       for (const card of slugs) {
         const csv = await call('POST', '/api/admin/codes', { card, count, note: rest.join(' ') }, 'text/csv');
