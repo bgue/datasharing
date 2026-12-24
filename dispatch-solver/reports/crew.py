@@ -1,6 +1,6 @@
 """How many people?  Wall time, person-hours and productive time for one phase with 1, 2, 3 ... people.
 
-    python reports/crew.py problem.json [days] [--find plan=1,radio=2,paper=3]        writes reports/crew.json
+    python reports/crew.py problem.json [days] [--find=plan=1,radio=2,paper=3] [--out=crew]        writes reports/crew.json
 
 until done   the shift is as long as it has to be. The plan is the one for the shortest shift in which the solver gets everything
              done (found by halving), then followed over the simulated days without a limit
@@ -62,8 +62,10 @@ def shortest(p, n, find):
 
 if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    find = dict(FIND)
+    find, name = dict(FIND), "crew"
     for a in sys.argv[1:]:
+        if a.startswith("--out="):
+            name = a[6:]
         if a.startswith("--find="):
             find.update({k: float(v) for k, v in (x.split("=") for x in a[7:].split(","))})
     p, days = json.loads(pathlib.Path(args[0]).read_text()), int(args[1]) if len(args) > 1 else 1000
@@ -92,7 +94,7 @@ if __name__ == "__main__":
 
     with ThreadPoolExecutor(1) as pool:  # the solver itself uses all cores
         res = dict(pool.map(one, N))
-    (ROOT / "reports/crew.json").write_text(json.dumps({"title": p["title"], "days": days, "find": find, "crew": res}))
+    (ROOT / f"reports/{name}.json").write_text(json.dumps({"title": p["title"], "days": days, "find": find, "crew": res}))
     for kind in ("until_done", "one_shift"):
         for how in FIND:
             print(f"\n{kind} {how}\n{'people':>7}" + "".join(f"{x:>16}" for x in ("wall h", "person-hours", "productive %", "idle min", "walking", "finding", "jobs left", "holds left")))
