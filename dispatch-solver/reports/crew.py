@@ -1,6 +1,6 @@
 """How many people?  Wall time, person-hours and productive time for one phase with 1, 2, 3 ... people.
 
-    python reports/crew.py problem.json [days] [--find plan=1,radio=4,paper=4]        writes reports/crew.json
+    python reports/crew.py problem.json [days] [--find plan=1,radio=2,paper=3]        writes reports/crew.json
 
 until done   the shift is as long as it has to be. The plan is the one for the shortest shift in which the solver gets everything
              done (found by halving), then followed over the simulated days without a limit

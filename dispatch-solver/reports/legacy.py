@@ -1,6 +1,6 @@
 """The plan against the way it is often done without one: a dispatcher hands out 1 or 2 priority items at a time.
 
-    python reports/legacy.py [days] [--find plan=1,radio=4,paper=4] [--upto 10] [--seconds 5] problem.json [problem.json ...]
+    python reports/legacy.py [days] [--find plan=1,radio=2,paper=3] [--upto 10] [--seconds 5] problem.json [problem.json ...]
 
 writes reports/legacy.json. --find sets the minutes it takes to find the thing to inspect once somebody is at the place, for each
 way of working. Every whole number from 0 to --upto is worked out for all of them, so that the page can change it.
@@ -27,7 +27,7 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CV, FIND_CV, EARLY = 0.25, 0.5, 15.0
-FIND = {"plan": 1.0, "radio": 4.0, "paper": 4.0}  # assumptions: with an interactive map, and without
+FIND = {"plan": 1.0, "radio": 2.0, "paper": 3.0}  # interactive map, talked in by radio, nothing; see the page for the source
 METRICS = ["inspecting_min", "finding_min", "idle_min", "unused_min", "waiting_min", "waited_longest_min", "walking_min", "distance_m", "distance_per_job_m", "jobs_done", "jobs_left", "hold_points_left", "uneven_min", "overtime_min", "wall_min"]
 
 
@@ -193,7 +193,7 @@ if __name__ == "__main__":
     args = argparse.ArgumentParser()
     args.add_argument("days", type=int, nargs="?", default=500)
     args.add_argument("problems", type=pathlib.Path, nargs="+")
-    args.add_argument("--find", default="", help="minutes to find the thing to inspect, for example plan=1,radio=4,paper=4")
+    args.add_argument("--find", default="", help="minutes to find the thing to inspect, for example plan=1,radio=2,paper=3")
     args.add_argument("--upto", type=int, default=10)
     args.add_argument("--seconds", type=float, default=5)
     args = args.parse_args()
