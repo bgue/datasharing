@@ -26,8 +26,8 @@ Four things make it harder than a textbook routing problem:
 | 1 | **Reference solver** (`refsolver/`): slow, clear, exact | two methods that share only the scorer agree on 300 random problems, and both find the known front of `tiny` | done |
 | 2 | **Fast scorer** (`core/src/score.rs`) | `check.py --evaluator` says `same` for all nine | done |
 | 3 | **Fast core** (`core/`, Rust): ruin-and-recreate local search inside NSGA-II / III, split and join | finds the *whole* exact front of step 1 on 600 other random problems | done |
-| 4 | **Tuning** (`tune/`, Optuna): quality against computer time | a better front of settings on problems not used for tuning | study running |
-| 5 | **Reports** (`reports/`): plans, settings, and what each part brings | every claim has a number beside it | after step 4 |
+| 4 | **Tuning** (`tune/`, Optuna): quality against computer time | a better front of settings on problems not used for tuning | done, with a sober result: once two faults in the search were fixed, tuned settings are no better than the hand-set ones on unseen problems |
+| 5 | **Reports** (`reports/`): plans, settings, and what each part brings | every claim has a number beside it | done |
 | 5b | **Player** (`viewer/`), optional: one HTML page that plays a plan and replays the search | opens any problem and solution pair | works |
 | 6 | Real files | `plant` is the only real one in the kit. More real problems should replace the made ones in `tune/problems.py` | **next, needs you** |
 | 7 | Bounds for larger problems | a lower bound (column generation over routes) would say how far from perfect `plant` and `tight` are; today we only know "better than before" | later |

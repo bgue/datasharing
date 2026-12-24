@@ -14,14 +14,14 @@ h2{font-size:clamp(23px,2.6vw,30px);line-height:1.15;font-weight:500;margin-bloc
 p,li{max-width:68ch}
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:14.5px}th{text-align:start;font-weight:500;color:var(--soft);vertical-align:bottom}td,th{padding:8px 14px 8px 0;border-bottom:1px solid var(--line)}td.n,th.n{text-align:end}
 .two{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:clamp(20px,3vw,44px);align-items:start}
-nav{display:flex;gap:20px;white-space:nowrap;padding:12px max(5vw,16px);font-size:14px}nav a{color:var(--ink)}
+nav{display:flex;gap:20px;white-space:nowrap;padding:12px max(5vw,16px);font-size:14px}nav a{color:var(--ink);flex:none}
 .pick{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}.pick button{font:inherit;font-size:15px;min-height:44px;padding:6px 16px;border:1px solid var(--ink);background:none;color:var(--ink);cursor:pointer}.pick button[aria-pressed=true]{background:var(--ink);color:var(--bg)}button:focus-visible,a:focus-visible{outline:3px solid var(--a);outline-offset:2px}
 svg{display:block;width:100%;overflow:visible}svg text{fill:var(--soft);font-size:13px}svg .k{fill:var(--ink);font-weight:500}
 .key{display:flex;flex-wrap:wrap;gap:6px 20px;font-size:14px;color:var(--soft);margin:8px 0}.key i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-inline-end:7px}
 .read{min-height:3.2em;padding:12px 14px;background:var(--y);color:#191919;font-size:15px}
-.bar{display:grid;grid-template-columns:minmax(120px,15em) minmax(0,1fr) 5em;gap:12px;align-items:center;padding:5px 0;font-size:15px}.bar span{height:16px;border-radius:0 4px 4px 0;background:var(--a);min-width:2px}.bar b{font-weight:500;text-align:end;font-variant-numeric:tabular-nums}
+.bar{display:grid;grid-template-columns:minmax(120px,15em) minmax(0,1fr) 4em 14em;gap:12px;align-items:center;padding:5px 0;font-size:15px}.bar span{height:16px;border-radius:0 4px 4px 0;background:var(--a);min-width:2px}.bar b{font-weight:500;text-align:end;font-variant-numeric:tabular-nums}
 small{color:var(--soft);font-size:13.5px}code{font-size:.92em;overflow-wrap:anywhere}
-@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}.bar{grid-template-columns:minmax(0,9em) minmax(0,1fr) 4em}}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}.bar{grid-template-columns:minmax(0,9em) minmax(0,1fr) 4em}.bar small{grid-column:2/4;margin-top:-10px}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td,.stack td.n{display:flow-root;border:0;padding:3px 0;padding-inline-start:9em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:8.5em;margin-inline-start:-9em;color:var(--soft)}}
 </style></head><body>
 <nav class="scroll"><a href="#plans">Plans</a><a href="#results">Nine problems</a><a href="#settings">Settings</a><a href="#parts">What each part brings</a><a href="#trust">Can it be trusted</a><a href="#kit">Notes on the kit</a></nav>
@@ -51,7 +51,7 @@ const drawTrials=()=>{const s=$('trials'),W=s.clientWidth,H=Math.min(400,Math.ma
  o+=T.map(t=>t[2]?'':`<circle cx="${x(t[0])}" cy="${y(t[1])}" r="4" fill="var(--soft)" opacity=".4"/>`).join('');
  const F=T.filter(t=>t[2]).sort((p,q)=>p[0]-q[0]);o+=`<path d="${F.map((p,i)=>i?`H${x(p[0])}V${y(p[1])}`:`M${x(p[0])} ${y(p[1])}`).join('')}" fill="none" stroke="var(--a)" stroke-width="2"/>`+F.map(t=>`<circle cx="${x(t[0])}" cy="${y(t[1])}" r="5" fill="var(--a)" stroke="var(--bg)" stroke-width="2"/>`).join('');
  o+=D.before.map(t=>`<rect x="${x(t[0])-6}" y="${y(t[1])-6}" width="12" height="12" fill="var(--b)" stroke="var(--bg)" stroke-width="2"/>`).join('');s.innerHTML=o};
-const bars=(id,rows,d=1,unit='%')=>{const m=Math.max(...rows.map(r=>r[1]));$(id).innerHTML=rows.map(r=>`<div class="bar"><div>${r[0]}</div><span style="width:${Math.max(0,r[1])/m*100}%"></span><b>${fmt(r[1],d)}${unit}</b></div>`).join('')};
+const bars=(id,rows,d=1,unit='%')=>{const m=Math.max(...rows.map(r=>r[1]));$(id).innerHTML=rows.map(r=>`<div class="bar"><div>${r[0]}</div><span style="width:${Math.max(0,r[1])/m*100}%"></span><b>${fmt(r[1],d)}${unit}</b><small>${r[2]}</small></div>`).join('')};
 bars('ablation',D.ablation);
 const ro=new ResizeObserver(()=>{drawFront();drawTrials()});ro.observe($('front'));ro.observe($('trials'));show('plant');
 }</script></body></html>

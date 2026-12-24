@@ -4,6 +4,7 @@ Reads bench.json, ablation.json, big_full.json (reports/), study.csv and validat
 import csv
 import json
 import pathlib
+import random
 import statistics as st
 import sys
 
@@ -15,6 +16,7 @@ rows = {n: sorted((r for r in bench if r["problem"] == n), key=lambda r: r["seed
 prob = {n: J(f"kit/bench/{n}.json") for n in ORDER}
 num = lambda x, d=1: f"{x:,.{d}f}".rstrip("0").rstrip(".") if d else f"{x:,.0f}"
 mean = lambda x: sum(x) / len(x)
+f1 = lambda x: f"{round(x, 1) + 0.0:.1f}"
 seeds = len(rows["plant"])
 
 # --- the nine problems
@@ -69,14 +71,43 @@ kinds = {}
 for n in B:
     kinds.setdefault(n.split("-")[1], []).append(n)
 KIND = {"plant": "Like the plant", "tight": "More work than time", "tiers": "One plan, strict order", "rules": "Every rule at once", "goals": "Five free goals", "team8": "8 teams", "team20": "20 teams"}
-vrows = "".join(f"<tr><td>{KIND.get(k, k)}</td><td class=n>{mean([mean(B[n]) for n in ns]):.1f}</td><td class=n>{mean([mean(A[n]) for n in ns]):.1f}</td></tr>" for k, ns in kinds.items())
+vrows = "".join(f"<tr><td>{KIND.get(k, k)}</td><td class=n>{f1(mean([mean(B[n]) for n in ns]))}</td><td class=n>{f1(mean([mean(A[n]) for n in ns]))}</td></tr>" for k, ns in kinds.items())
+
+pair = [mean(A[n]) - mean(B[n]) for n in B]
+rand = random.Random(1)
+boot = sorted(mean(rand.choices(pair, k=len(pair))) for _ in range(5000))
+lo, hi = boot[125], boot[4874]
+hold = f"The tuned settings end up {ma:.1f}% off the best known plans, against {mb:.1f}% before tuning, over {len(B)} unseen problems, 3 seeds and 25 seconds on one core. Tuned is better on {sum(x < 0 for x in pair)} problems. The 95% interval for the difference runs from {lo:+.1f} to {hi:+.1f} points, "
+hold += "so this does not show that either set is better." if lo < 0 < hi else ("so the gain is real." if hi < 0 else "so tuning made it worse.")
+if lo < 0 < hi:
+    hold += " An early version of the search did gain from tuning. Once its two faults were fixed, that lead was gone. The benchmark above uses the tuned settings. The earlier ones are kept in <code>tune/defaults_before.json</code>, and are the safer choice for very large problems with little time."
 
 # --- parts
 six = [n for n in abl["everything on"] if n != "limit"]
 m6 = {v: mean([mean(r[n]) for n in six]) for v, r in abl.items()}
 lim = {v: mean(r["limit"]) for v, r in abl.items()}
 on = m6["everything on"]
-ablation = [["Everything on", on]] + sorted(([v[0].upper() + v[1:], x] for v, x in m6.items() if v != "everything on"), key=lambda r: -r[1])
+k = len(abl["everything on"][six[0]])
+T975 = {3: 4.303, 6: 2.571, 9: 2.306}[k]
+
+
+def change(v):
+    """Difference with everything on, seed by seed over the six problems, with its 95% interval."""
+    d = [mean([abl[v][n][s] - abl["everything on"][n][s] for n in six]) for s in range(k)]
+    half = T975 * st.stdev(d) / k ** 0.5
+    return mean(d), mean(d) - half, mean(d) + half
+
+
+ch = {v: change(v) for v in abl if v != "everything on"}
+word = lambda v: "clear" if ch[v][1] > 0 or ch[v][2] < 0 else "not clear"
+sg = lambda x: f"{round(x, 1) + 0.0:+.1f}"
+cap = lambda v: v[0].upper() + v[1:]
+ablation = [["Everything on", on, ""]] + [[cap(v), m6[v], f"{sg(c)} ({sg(a)} to {sg(b)})" + (", clear" if word(v) == "clear" else "")] for v, (c, a, b) in sorted(ch.items(), key=lambda r: -r[1][0])]
+item = lambda name, v, good, bad: f"<li><b>{name}</b> " + (good if ch[v][1] > 0 else bad if ch[v][2] < 0 else "brings nothing we can measure on average") + f": {m6[v]:.1f}% without it, {on:.1f}% with it.</li>"
+parts = item("Splitting by team", "no splitting", "clearly pays", "does harm") + item("Local search", "no local search", "clearly pays", "does harm") + item("Crossover", "no crossover", "clearly pays", "does harm")
+o1 = ch["one long search, no population"]
+parts += "<li><b>The population</b> " + ("clearly pays" if o1[1] > 0 else "costs more than it brings in runs this short" if o1[2] < 0 else "is not proven") + f": one long search without it ends at {m6['one long search, no population']:.1f}%.</li>"
+parts += f"<li><b>How much is luck?</b> NSGA-II is already used on every problem here except many-goals, so forcing it everywhere should change little. It moved by {sg(ch['NSGA-II everywhere'][0])} points, which shows how much of these numbers is chance.</li>"
 fr = lambda n, v: [r[3] for r in full if r[0] == n and r[1] == v]
 defaults = {n: [r["tiers"][0] for r in rows[n]] for n in ("limit", "large")}
 rng = lambda x: f"{min(x):.0f} to {max(x):.0f}" if x and min(x) != max(x) else (f"{x[0]:.0f}" if x else "not run")
@@ -93,7 +124,7 @@ body = f"""
 <div class="two"><div><svg id="front" role="img" aria-label="Walking against unevenness"></svg>
 <div class="key"><span><i style="background:var(--a)"></i>Every plan found</span><span><i style="border:2.5px solid var(--ink)"></i>Offered</span><span><i style="background:var(--b);border-radius:0"></i>Plans to beat, from the kit</span></div></div>
 <div><p class="read" id="read" aria-live="polite"></p><div class="scroll"><table><thead><tr><th>Plan</th><th class="n">Walking, min</th><th class="n">Uneven, min</th><th class="n">Evened per minute walked</th></tr></thead><tbody id="steps"></tbody></table></div>
-<p><small>Unevenness is the gap between the busiest and the least busy person in a group. The plan shown first is the one the solver recommends.</small></p></div></div>
+<p><small>Unevenness is the gap between the busiest and the least busy person in a group. The plan marked when you open a problem is the one the solver recommends.</small></p></div></div>
 </div></header>
 
 <section class="band slab" id="results"><div>
@@ -105,29 +136,25 @@ body = f"""
 </div></section>
 
 <section class="band" id="settings"><div>
-<h2>Settings: the first seconds buy the most</h2>
+<h2>Settings: computer time buys the most, and tuning no gain we can show</h2>
 <div class="two"><div><svg id="trials" role="img" aria-label="Computer time against quality for every setting tried"></svg>
 <div class="key"><span><i style="background:var(--soft);opacity:.5"></i>A setting tried</span><span><i style="background:var(--a)"></i>Best for its time</span><span><i style="background:var(--b);border-radius:0"></i>Settings before tuning</span></div></div>
 <div><p>Optuna tried {len(trials)} combinations of {sum(c.startswith("params_") for c in open(ROOT / "tune/study.csv").readline().split(",")) - 1} settings, each on 7 made-up problems. The best ones went from {F[0][1]:.0f}% off the best known plans at {F[0][0]:.1f} seconds to {F[-1][1]:.0f}% at {F[-1][0]:.1f} seconds.</p>
 <p>Values above 60% are drawn at the top edge. A second study with 102 trials then looked for the best settings at a fixed 8 seconds.</p>
-<p>We do not rank the settings by importance. The two studies agree that time matters most, and disagree on the rest.</p></div></div>
+<p>We do not rank the settings by importance. In the first study time mattered most. On the rest the two studies disagree.</p></div></div>
 <h3>Do the tuned settings hold on problems they never saw?</h3>
-<p>{'Yes, on average, though not on every kind' if ma < mb else 'Not on average'}: {ma:.1f}% off the best known against {mb:.1f}% before, over 14 unseen problems, 3 seeds and 25 seconds on one core.</p>
+<p>{hold}</p>
 <div class="scroll"><table style="max-width:560px"><thead><tr><th>Kind of problem</th><th class="n">Before, % off</th><th class="n">Now, % off</th></tr></thead><tbody>{vrows}</tbody></table></div>
 <p><small>Below 0 means better than the best plans we knew when the yardstick was set.</small></p>
 </div></section>
 
 <section class="band slab" id="parts"><div>
-<h2>Splitting by team and local search earn their place. Crossover does not</h2>
-<p>Each row switches one thing off. The number is how far the plans end up from the best known, on average over six of the nine problems, 3 seeds and 10 seconds on one core. Lower is better.</p>
+<h2>What each part brings</h2>
+<p>Each row changes one thing. The number is how far the plans end up from the best known, on average over six of the nine problems, {k} seeds and 10 seconds on one core. Lower is better. The last column is the change against everything on, in points, with its 95% range.</p>
 <div id="ablation"></div>
-<ul><li><b>Splitting</b> a problem into its separate teams brings the most: without it the shortfall is {m6['no splitting']:.1f}% instead of {on:.1f}%.</li>
-<li><b>Local search</b> is next, at {m6['no local search']:.1f}% without it.</li>
-<li><b>Crossover brings nothing we can measure</b>: {m6['no crossover']:.2f}% without it, {on:.2f}% with it.</li>
-<li><b>The population is not proven either.</b> In these short runs one long search did {'at least as well' if m6['one long search, no population'] <= on else 'nearly as well'}, at {m6['one long search, no population']:.1f}%.</li>
-<li>With 3 seeds, differences below about 2 points are within the noise.</li></ul>
+<ul>{parts}</ul>
 <h3>The largest problems need their full time</h3>
-<p>With only 10 seconds on one core, the settings in use are poor on <b>limit</b> (2,000 jobs): {lim['everything on']:.0f}% off, against {lim['settings before tuning']:.0f}% for the settings before tuning. Tuning never saw a problem that size. At full length this is the value left undone, lower is better:</p>
+<p>With only 10 seconds on one core (3 seeds), the settings in use are poor on <b>limit</b> (2,000 jobs): {lim['everything on']:.0f}% off, against {lim['settings before tuning']:.0f}% for the settings before tuning. Tuning never saw a problem that size. At full length this is the value left undone, lower is better:</p>
 <div class="scroll"><table style="max-width:640px"><thead><tr><th>Settings</th><th class="n">large, 2 min</th><th class="n">limit, 5 min</th></tr></thead><tbody>{ftab}</tbody></table></div>
 <p>__VERDICT__</p>
 </div></section>

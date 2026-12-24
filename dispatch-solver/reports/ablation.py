@@ -1,4 +1,4 @@
-"""What does each part bring? Every variant switches ONE part off; same problems, seeds and time.  python reports/ablation.py [seconds]
+"""What does each part bring? Every variant switches ONE part off; same problems, seeds and time.  python reports/ablation.py [seconds] [seeds]
 
 One core for each run, so the cores a run gets do not depend on the others."""
 import json
@@ -24,7 +24,7 @@ VARIANTS = {
     "NSGA-III everywhere": {"nsga": 3},
 }
 NAMES = ["plant", "tight", "best-plan", "every-rule", "many-goals", "large", "limit"]
-sec, seeds = float(sys.argv[1]) if len(sys.argv) > 1 else 10, (1, 2, 3)
+sec, count = float(sys.argv[1]) if len(sys.argv) > 1 else 10, int(sys.argv[2]) if len(sys.argv) > 2 else 9
 bench = json.loads((ROOT / "reports/bench.json").read_text())
 best = {}
 for n in NAMES:  # the best of all full-length runs
@@ -37,11 +37,14 @@ for n in NAMES:  # the best of all full-length runs
         box = SCORES[n]["hypervolume_box"]
         best[n] |= {"box": box, "hv": max(hv(f, free, np.array(box, float)) for f in fronts if abs(tier_values(f, tiers)[0] - low[0]) < 1e-3)}
 path = lambda n: ROOT / f"kit/bench/{n}.json"
-out = json.loads((ROOT / "reports/ablation.json").read_text()) if (ROOT / "reports/ablation.json").exists() else {}
-for v, cfg in VARIANTS.items():
-    if v in out:
-        continue
-    runs = iter(batch([(path(n), sec, s, 1, cfg) for n in NAMES for s in seeds]))
-    out[v] = {n: [loss(path(n), next(runs)["front"], best[n]) for _ in seeds] for n in NAMES}
-    print(f"{v:32}" + " ".join(f"{np.mean(out[v][n]):8.2f}" for n in NAMES) + f"   mean {np.mean(list(out[v].values())):.2f}", flush=True)
-    (ROOT / "reports/ablation.json").write_text(json.dumps(out, indent=1))
+OUT = ROOT / "reports/ablation.json"
+out = json.loads(OUT.read_text()) if OUT.exists() else {v: {n: [] for n in NAMES} for v in VARIANTS}
+# seed by seed and all variants side by side, so a slow spell of the machine hits every variant alike
+for s in range(1, count + 1):
+    todo = [(v, n) for n in NAMES for v in VARIANTS if len(out[v][n]) < s and (n != "limit" or s <= 3)]
+    for (v, n), r in zip(todo, batch([(path(n), sec, s, 1, VARIANTS[v]) for v, n in todo])):
+        out[v][n].append(loss(path(n), r["front"], best[n]))
+    OUT.write_text(json.dumps(out, indent=1))
+    print("seed", s, flush=True)
+for v in VARIANTS:
+    print(f"{v:32}" + " ".join(f"{np.mean(out[v][n]):8.2f}" for n in NAMES))
