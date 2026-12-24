@@ -12,7 +12,7 @@ m = lambda how, k: T[how][k]["mean"]
 cut = lambda k, a="radio": 100 * (1 - m("plan", k) / m(a, k))
 WAYS = [("plan", "With the plan"), ("radio", "No plan, careful dispatcher"), ("paper", "No plan, back to the gate")]
 # name, words, decimals, what it is a share of
-ROWS = [("inspecting_min", "Inspecting, min", 0, "shift_min"), ("walking_min", "Walking, min", 1, "shift_min"), ("waiting_min", "Waiting, min", 1, "shift_min"), ("unused_min", "Unused at the end of the shift, min", 0, "shift_min"), ("overtime_min", "Overtime, min", 1, "shift_min"),
+ROWS = [("inspecting_min", "Inspecting, min", 0, "shift_min"), ("walking_min", "Walking, min", 1, "shift_min"), ("idle_min", "Idle, min", 0, "shift_min"), ("waiting_min", "Idle: waiting for an appointment, min", 1, "shift_min"), ("unused_min", "Idle: finished before the end of the shift, min", 0, "shift_min"), ("overtime_min", "Overtime, min", 1, "shift_min"),
         ("waited_longest_min", "Longest single wait, min", 1, "one_shift_min"), ("uneven_min", "Unevenness between people, min", 1, "one_shift_min"),
         ("jobs_done", "Jobs done", 1, "jobs"), ("jobs_left", "Jobs not done", 1, "jobs"), ("hold_points_left", "Hold points missed", 2, "hold_points"), ("distance_m", "Distance walked, m", 0, ""), ("distance_per_job_m", "Distance for each job done, m", 1, "")]
 TOT = d["totals"]["All five together"]
@@ -20,7 +20,7 @@ OF = {r[0]: r[3] for r in ROWS}
 share = lambda w, k: f"{100 * m(w, k) / TOT[OF[k]]:.1f}%" if OF[k] else ""
 f = lambda x, n: f"{x + 0.0:,.{n}f}"
 bars = ""
-for k, title, n, unit in (("walking_min", "Walking", 0, "min"), ("waiting_min", "Waiting", 0, "min"), ("jobs_left", "Jobs not done", 1, "")):
+for k, title, n, unit in (("walking_min", "Walking", 0, "min"), ("idle_min", "Idle, waiting or finished early", 0, "min"), ("waiting_min", "Of that, waiting", 0, "min"), ("jobs_left", "Jobs not done", 1, "")):
     scale = 1000 if unit == "km" else 1
     top = max(m(w, k) for w, _ in WAYS)
     bars += f"<h3>{title}</h3>" + "".join(f'<div class="bar"><div>{l}</div><span style="width:{100 * m(w, k) / top:.1f}%{";background:var(--b)" if w != "plan" else ""}"></span><b>{share(w, k)}<small> {f(m(w, k) / scale, n)} {unit or "jobs"}</small></b></div>' for w, l in WAYS)
@@ -34,6 +34,7 @@ page = f"""<!DOCTYPE html>
 <header class="band"><div><h1>With a plan, inspectors walk {cut("distance_m"):.0f}% less and hardly ever wait</h1>
 <p>Five inspection mornings on the made-up process plant, {total:.0f} jobs in all, compared with handing out one or two priority items at a time. Averages over {d["days"]:,} simulated versions of each morning. Percentages of time are of the whole paid shift: {TOT["people"]} people x {TOT["one_shift_min"]:.0f} minutes, {TOT["shift_min"]:,.0f} in all.</p>{bars}</div></header>
 <section class="band slab"><div><h2>What the plan does less well</h2><ul>
+<li><b>It leaves more idle time:</b> {share("plan", "idle_min")} of the shift, against {share("radio", "idle_min")} with a careful dispatcher. Nearly all of it comes after the last job. The time saved on walking has not been given new work, so it shows up here.</li>
 <li><b>It can miss a hold point.</b> The plan misses {m("plan", "hold_points_left"):.1f} on average over the five mornings, and the dispatchers none, because they always hand out hold points first. The plan puts them where the walk is shortest, which can be late in the shift. When earlier jobs overrun, there may be no time left.</li>
 <li><b>Following it blindly is worse:</b> {m("blind", "hold_points_left"):.1f} missed. The numbers on this page assume that somebody running late leaves out a smaller job to protect a hold point.</li>
 <li><b>Work is less evenly spread than with a careful dispatcher:</b> {m("plan", "uneven_min"):.0f} against {m("radio", "uneven_min"):.0f} minutes in the most uneven phase. A dispatcher gives work to whoever is free, which corrects itself when jobs overrun. A fixed plan does not.</li>
@@ -46,7 +47,7 @@ page = f"""<!DOCTYPE html>
 <li><b>Careful dispatcher:</b> gives one or two items by radio, highest priority first, without looking at the way there. Appointments are handed out 15 minutes ahead.</li>
 <li><b>Back to the gate:</b> the same, but everybody walks back for the next items, and gets an appointment as soon as it is on top of the pile.</li>
 <li><b>Everybody</b> starts a job only if it should end within the shift.</li>
-<li><b>Inspecting, walking, waiting and unused time</b> add up to the paid shift plus overtime.</li>
+<li><b>Idle</b> is all paid time without inspecting or walking: waiting for an appointment, plus what is left of the shift after the last job. Inspecting, walking and idle time add up to the paid shift plus overtime.</li>
 <li><b>Distance</b> has no total of its own, so it has no share. Its share of the shift is the walking time.</li>
 <li><b>Walkways:</b> distance follows walkways and stairs. Climbing one level counts as 30 m, as in the kit.</li>
 <li><b>Your real legacy process was not measured.</b> The two dispatchers are models of it. Real records of who went where and when would replace them.</li></ul></div></section>

@@ -22,7 +22,7 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CV, EARLY = 0.25, 15.0
-METRICS = ["inspecting_min", "unused_min", "waiting_min", "waited_longest_min", "walking_min", "distance_m", "distance_per_job_m", "jobs_done", "jobs_left", "hold_points_left", "uneven_min", "overtime_min"]
+METRICS = ["inspecting_min", "idle_min", "unused_min", "waiting_min", "waited_longest_min", "walking_min", "distance_m", "distance_per_job_m", "jobs_done", "jobs_left", "hold_points_left", "uneven_min", "overtime_min"]
 
 
 class Site:
@@ -134,7 +134,7 @@ def measure(site, people):
     done = {j for w in people for j in w.done}
     busy = [w.metres / site.speed + w.work for w in people]
     m = sum(w.metres for w in people)
-    return dict(zip(METRICS, [sum(w.work for w in people), sum(max(0.0, w.z["to_minute"] - w.t) for w in people), sum(w.wait for w in people), max(w.longest for w in people), m / site.speed, m, m / max(n, 1), n, len(site.jobs) - n,
+    return dict(zip(METRICS, [sum(w.work for w in people), sum(w.wait + max(0.0, w.z["to_minute"] - w.t) for w in people), sum(max(0.0, w.z["to_minute"] - w.t) for w in people), sum(w.wait for w in people), max(w.longest for w in people), m / site.speed, m, m / max(n, 1), n, len(site.jobs) - n,
                               sum(j.get("mandatory", False) for k, j in site.jobs.items() if k not in done), max(busy) - min(busy), sum(max(0.0, w.t - w.z["to_minute"]) for w in people)]))
 
 
