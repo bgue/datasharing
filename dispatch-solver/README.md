@@ -22,6 +22,7 @@ For Python tools: `python -m venv .venv && .venv/bin/pip install numpy jsonschem
 |---|---|
 | `python reports/explain.py problem.json` | one problem in words: what each plan costs and buys, and where giving more stops paying |
 | `python viewer/animate.py problem.json solution.json plan.html` | a page that plays the plan and replays the search |
+| `python viewer/animate.py p1.json s1.json p2.json s2.json page.html --site site.json` | the same with several phases to switch between, on a drawing of the real place |
 | `python tune/tune.py 30` | Optuna: the front of quality against computer time |
 | `python tune/tune.py 30 8` | Optuna: the best settings for 8 seconds |
 | `python tune/validate.py 25 a=one.json b=two.json` | two sets of settings on problems neither was tuned on (run with `PYTHONPATH=tune`) |
@@ -39,4 +40,4 @@ For Python tools: `python -m venv .venv && .venv/bin/pip install numpy jsonschem
 
 ## Where things are
 
-`refsolver/` slow, exact solver with its proof. `core/` the fast solver in Rust. `tune/` settings. `reports/` measurements and the report. `viewer/` the player. `ROADMAP.md` the way here and what is next.
+`refsolver/` slow, exact solver with its proof. `core/` the fast solver in Rust. `tune/` settings. `reports/` measurements and the report. `viewer/` the player. `sites/` a made-up process plant in three inspection phases, with walkways and stairs. `ROADMAP.md` the way here and what is next.
