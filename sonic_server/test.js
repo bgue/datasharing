@@ -52,6 +52,12 @@ test('static files cannot escape the folder or show private files', async () => 
   }
 });
 
+test('a saved sound can be a short link too', async () => {
+  const j = await (await post({ kind: 'link', synth: 'bounce_box_synth.html', hash: 'patch=eyJhIjoxfQ==' })).json();
+  assert.ok((await (await fetch(base + '/t/' + j.id)).text()).includes('/bounce_box_synth.html#patch=eyJhIjoxfQ=='));
+  for (const hash of ['patch=', 'patch=a"><script>', 'tape=x']) assert.strictEqual((await post({ kind: 'link', synth: 'bounce_box_synth.html', hash })).status, 400, hash);
+});
+
 test('link tape: create, read, landing redirect, delete', async () => {
   const r = await post(linkTape);
   assert.strictEqual(r.status, 201);

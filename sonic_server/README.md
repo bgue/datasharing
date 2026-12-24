@@ -131,7 +131,7 @@ On the home page, kids see which card the phone holds and a **Delete my short li
 | `POST /api/tapes/<id>/report` | `{ reason }`. Anyone with the link. |
 | `/api/admin/…` | `stats`, `codes`, `revoke`, `reset`, `reports`, `scores`, `scores/<id>` (DELETE), `tapes/<id>` (GET, DELETE, `/restore`). Needs `Authorization: Bearer <ADMIN_TOKEN>`. Use `admin.js`. |
 
-A short link's manifest is `{ "kind": "link", "synth": "say_it_again_synth.html", "hash": "v=1&…" }`. The synths make these themselves: when a loop's link is longer than 1,500 characters, Send loop stores it and shares `/t/<id>` instead.
+A short link's manifest is `{ "kind": "link", "synth": "say_it_again_synth.html", "hash": "v=1&…" }`. `hash` can also be `patch=…`, a saved sound from one of the older synths. The Send sheet makes these: when a link is longer than 300 characters and the phone has used a Sonic card, it stores the link and shares `/t/<id>` instead, which also makes the QR code easier to scan. Without a card it offers a "short link" button that asks for the code.
 
 ### The Ear Gym leaderboard
 

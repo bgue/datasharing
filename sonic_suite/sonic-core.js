@@ -332,71 +332,10 @@
       layers.forEach(function (L) { L.events = L.events.filter(function (e) { return e.step < total(); }); });
       return true;
     }
-    // Long links (e.g. a recorded sound in the hash) are stored on the suite's server and
-    // shared as a short /t/<id> link. No server (opened as a file, or another host) = the long link.
-    var SHORTEN_OVER = 1500;
-    // Resolves to a short URL, 'card' (the server wants a Sonic card code first) or null.
-    function shorten(hash) {
-      if (!window.fetch || !/^https?:$/.test(location.protocol)) return Promise.resolve(null);
-      var file = location.pathname.split('/').pop() || 'index.html';
-      var ctl = window.AbortController ? new AbortController() : null, timer = setTimeout(function () { if (ctl) ctl.abort(); }, 5000);
-      return cardReady.then(function (card) {
-        var headers = Object.assign({ 'Content-Type': 'application/json' }, card ? card.auth() : {});
-        return fetch('/api/tapes', { method: 'POST', headers: headers, body: JSON.stringify({ kind: 'link', synth: file, hash: hash }), signal: ctl ? ctl.signal : undefined })
-          .then(function (r) {
-            clearTimeout(timer);
-            if (r.status === 401 && card) { card.forget(); return 'card'; }
-            return r.ok ? r.json() : null;
-          })
-          .then(function (j) {
-            if (j === 'card') return j;
-            if (!j || !j.url) return null;
-            if (card) card.remember(j, file);   // delete tokens stay on this phone ("delete my links")
-            return j.url;
-          });
-      }).catch(function () { clearTimeout(timer); return null; });
-    }
     function share() {
       clearTimeout(hashTimer);
       var hash = params(); try { history.replaceState(null, '', '#' + hash); } catch (e) {}
-      var url = location.href, text = o.shareText ? o.shareText(layers.length) : 'Add a layer!';
-      if (url.length <= SHORTEN_OVER) { offer(url, text, true); return; }
-      E.share.disabled = true; status('Making a short link…');
-      function done(short) {
-        E.share.disabled = false; status(short ? 'Short link ready.' : 'Sending the full link (it is long).');
-        offer(short || url, text, false);
-      }
-      shorten(hash).then(function (short) {
-        if (short !== 'card') return done(short);
-        status('Short links need a Sonic card.');
-        window.SonicCard.ask('This loop makes a long link. To send a short one, type the code printed on your Sonic card (once per phone). Or send the long link: it works too.')
-          .then(function (ok) { return ok ? shorten(hash) : null; })
-          .then(function (short2) { done(short2 === 'card' ? null : short2); });
-      });
-    }
-    function offer(url, text, fresh) {
-      if (navigator.share) {
-        navigator.share({ title: document.title, text: text, url: url }).catch(function (e) {
-          if (e && e.name === 'AbortError') return;
-          if (!fresh) sheet(url, text); else copy(url);   // the wait used up the tap: ask for a fresh one
-        });
-        return;
-      }
-      if (fresh) copy(url); else sheet(url, text);
-    }
-    function sheet(url, text) {
-      var el = h('<div class="sc-sheet"><div class="sc-sheet-card"><b>Your link is ready</b><div class="sc-sheet-url"></div><div class="sc-sheet-btns"><button type="button" class="sc-btn sc-share">Share</button><button type="button" class="sc-btn">Copy</button><button type="button" class="sc-btn">Close</button></div></div></div>');
-      el.querySelector('.sc-sheet-url').textContent = url;
-      var b = el.querySelectorAll('button');
-      if (!navigator.share) b[0].style.display = 'none';
-      b[0].onclick = function () { navigator.share({ title: document.title, text: text, url: url }).catch(function () {}); el.remove(); };
-      b[1].onclick = function () { copy(url); el.remove(); };
-      b[2].onclick = function () { el.remove(); };
-      document.body.appendChild(el);
-    }
-    function copy(url) {
-      if (navigator.clipboard) navigator.clipboard.writeText(url).then(function () { toast('Link copied — paste it in a message'); }, function () { prompt('Copy this link:', url); });
-      else prompt('Copy this link:', url);
+      window.SonicExport.share({ url: location.href, text: o.shareText ? o.shareText(layers.length) : 'Add a layer!' });
     }
 
     // ---------- wiring ----------

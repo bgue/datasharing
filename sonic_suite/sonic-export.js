@@ -9,6 +9,8 @@
    SonicExport.midiData(bytes)                     -> that text, or null
    SonicExport.wav(channels, rate)                 Float32Arrays -> 16-bit WAV bytes
    SonicExport.saveWavs(files, name)               one file per layer (a zip when it can't share)
+   SonicExport.menu(title, items)                  the sheet behind every "…" button; items: [label, what it does, more words]
+   SonicExport.share({ url, text, title })         the sheet behind every "Send": a QR code, Send and Copy
    SonicExport.DRUM                                drum name -> General MIDI drum note
    ============================================================ */
 (function () {
@@ -123,5 +125,149 @@
       if (files.length === 1) download(new Blob([files[0].bytes], { type: 'audio/wav' }), files[0].name); else download(zip(files), name + '.zip');
     }).then(function (r) { if (r !== 'cancelled') helpOnce('wav'); return r; });
   }
-  window.SonicExport = { midi: midi, midiData: midiData, saveMidi: saveMidi, wav: wav, saveWavs: saveWavs, zip: zip, DRUM: DRUM, help: help };
+  // ---------- the "…" menu ----------
+  // Saving and loading files is for the few people who want it, so those buttons are listed in one sheet.
+  // The buttons themselves stay on the page, hidden, and the menu presses them.
+  var CSS = '.sx-more{min-width:44px;align-self:stretch;font-weight:800!important}.sx-qr{align-self:center;width:min(270px,72vw);aspect-ratio:1;background:#fff;border-radius:14px;padding:8px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;color:#475569;text-align:center;font-size:14px}.sx-qr svg{width:100%;height:100%;display:block}.sx-menu p{margin:0;text-align:center;color:#cbd5e1}.sx-menu .sx-url{font:12px ui-monospace,Menlo,monospace;color:#fde68a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sx-two{display:flex;gap:10px}.sx-menu .sx-two button{flex:1;text-align:center}.sx-menu .sx-go{background:#2563eb;border-color:transparent}.sx-menu button:disabled{opacity:.5}.sx-menu{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;z-index:88;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}' +
+    '.sx-menu>div{background:#111827;color:#f1f5f9;border:1px solid rgba(203,213,225,.2);border-radius:18px;padding:16px;width:100%;max-width:440px;max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:10px;font:14px/1.5 system-ui,sans-serif}' +
+    '.sx-menu b{font-size:16px}.sx-menu button{font:700 14px system-ui,sans-serif;padding:12px;border-radius:12px;border:1px solid rgba(203,213,225,.2);background:#1f2937;color:#f1f5f9;cursor:pointer;text-align:left}' +
+    '.sx-menu small{display:block;margin-top:3px;font:400 13px/1.4 system-ui,sans-serif;color:#cbd5e1}.sx-menu .sx-close{background:none;text-align:center}@media (min-width:600px){.sx-menu{align-items:center}}';
+  function style() { if (document.getElementById('sx-css')) return; var st = document.createElement('style'); st.id = 'sx-css'; st.textContent = CSS; document.head.appendChild(st); }
+  function menu(title, items) {
+    var from = document.activeElement, s = document.createElement('div'), c = document.createElement('div'), t = document.createElement('b');
+    style();
+    function shut() { s.remove(); document.removeEventListener('keydown', key, true); if (from && from.focus) from.focus(); }
+    function key(e) { e.stopPropagation(); if (e.key === 'Escape') shut(); }   // the letters play notes on some pages
+    s.className = 'sx-menu'; s.setAttribute('role', 'dialog'); s.setAttribute('aria-modal', 'true'); s.setAttribute('aria-label', title);
+    t.textContent = title; c.appendChild(t);
+    items.concat([['Close', null]]).forEach(function (x) {
+      var b = document.createElement('button'); b.type = 'button'; b.textContent = x[0]; if (!x[1]) b.className = 'sx-close';
+      if (x[2]) { var d = document.createElement('small'); d.textContent = x[2]; b.appendChild(d); }
+      b.onclick = function () { shut(); if (x[1]) x[1](); }; c.appendChild(b);
+    });
+    s.onclick = function (e) { if (e.target === s) shut(); };
+    s.appendChild(c); document.body.appendChild(s); document.addEventListener('keydown', key, true); c.querySelector('button').focus();
+  }
+  function moreBtn(like, words) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = (like.className || '').replace(/\bsc-midi\b/, '') + ' sx-more';
+    b.textContent = words || '⋯'; b.setAttribute('aria-label', 'More: save and load files'); b.setAttribute('aria-haspopup', 'dialog'); return b;
+  }
+  var NOTES = ['MIDI file (.mid)', 'Only the notes. GarageBand, Ableton and most music apps can open it.'], GB = ['How to open it in GarageBand', function () { help('midi'); }];
+  var SAVE = ['Save this sound', 'A small file with all your settings on this page.'], LOAD = ['Load a sound', 'Open one you saved, or one somebody sent you.'];
+  var FOLD = { '.sc-midi': NOTES, '#gbBtn': NOTES, '#midi': NOTES, '#exportMidiBtn': NOTES, '#shareMidiBtn': ['Send the MIDI file', 'Opens the share sheet, for Messages, Mail or AirDrop.'],
+    '#exportPatchBtn': SAVE, '#exportBtn': SAVE, '#interopDownloadBtn': SAVE, '#exportJsonBtn': SAVE, '#importPatchInput': LOAD, '#importInput': LOAD, '#interopUploadInput': LOAD, '#importJsonInput': LOAD };
+  function fold() {
+    style();
+    var rows = [];
+    Object.keys(FOLD).forEach(function (q) {
+      var e = document.querySelector(q); if (!e || e.sxDone) return; e.sxDone = true;
+      var box = e.tagName === 'INPUT' ? e.closest('label') || e : e, row = rows.filter(function (r) { return r.at === box.parentNode; })[0];
+      if (!row) rows.push(row = { at: box.parentNode, first: box, items: [], midi: false });
+      if (box.compareDocumentPosition(row.first) & 4) row.first = box;
+      row.items.push([FOLD[q][0], function () { e.click(); }, FOLD[q][1]]); if (FOLD[q] === NOTES) row.midi = true;
+      box.style.setProperty('display', 'none', 'important');
+    });
+    rows.forEach(function (r) {
+      var alone = !Array.prototype.some.call(r.at.children, function (k) { return k.style.display !== 'none' && /^(BUTTON|LABEL)$/.test(k.tagName); });
+      var b = moreBtn(r.first.tagName === 'LABEL' ? r.at.querySelector('button') || r.first : r.first, alone && !r.midi ? '⋯ Save or load' : ''), looper = r.first.matches('.sc-midi,#gbBtn,#midi');
+      if (r.midi) r.items.push(GB);
+      b.onclick = function () { menu(looper ? 'Save this loop' : 'Save and load', r.items); };
+      if (looper) r.at.appendChild(b); else r.at.insertBefore(b, r.first);
+    });
+  }
+  // ---------- the "Send" sheet ----------
+  // Anything up to EASY characters makes a code a phone reads at arm's length. Longer links are swapped for a
+  // short /t/ one when this phone has a Sonic card. Past MOST the squares are too small to bother with.
+  var EASY = 300, MOST = 1000, made = {};
+  function script(src, ok) { return ok() ? Promise.resolve() : new Promise(function (r) { var s = document.createElement('script'); s.src = src; s.onload = s.onerror = function () { r(); }; document.head.appendChild(s); }); }
+  // Every dark square gets a grey tile, dark enough for a camera to count it, with a black note on top for people. Dark squares stacked in a column
+  // become a note with a stem, pairs side by side are beamed, and loners are note heads or rests.
+  // Long links have tiny squares, so those stay plain.
+  function qr(url) {   // -> svg text, or '' if it won't fit
+    try {
+      var fancy = url.length <= EASY, q = window.qrcode(0, fancy ? 'M' : 'L'), n, r, c, k, d = '', used = {}; q.addData(url); q.make(); n = q.getModuleCount();
+      var eye = function (r, c) { return (r < 7 && (c < 7 || c >= n - 7)) || (r >= n - 7 && c < 7); };
+      var dark = function (r, c) { return r >= 0 && c >= 0 && r < n && c < n && q.isDark(r, c) && !eye(r, c) && !used[r * n + c]; };
+      var take = function (r, c) { used[r * n + c] = 1; };
+      var head = function (r, c) { return '<ellipse cx="' + (c + .5) + '" cy="' + (r + .5) + '" rx=".52" ry=".41" transform="rotate(-20 ' + (c + .5) + ' ' + (r + .5) + ')"/>'; };
+      var bar = function (x, y, w, h) { return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '"/>'; };
+      var out = '';
+      if (!fancy) {
+        for (r = 0; r < n; r++) for (c = 0; c < n; c++) if (q.isDark(r, c)) d += 'M' + c + ' ' + r + 'h1v1h-1z';
+        out = '<path shape-rendering="crispEdges" d="' + d + '"/>';
+      } else {
+        [[0, 0], [n - 7, 0], [0, n - 7]].forEach(function (p) {
+          out += '<rect x="' + (p[0] + .5) + '" y="' + (p[1] + .5) + '" width="6" height="6" fill="none" stroke="#000"/><rect x="' + (p[0] + 2) + '" y="' + (p[1] + 2) + '" width="3" height="3"/>';
+        });
+        for (r = 0; r < n; r++) for (c = 0; c < n; c++) if (dark(r, c)) d += 'M' + c + ' ' + r + 'h1v1h-1z';
+        out += '<path shape-rendering="crispEdges" fill="#999" d="' + d + '"/>';
+        for (r = 0; r < n; r++) for (c = 0; c < n; c++) {
+          if (!dark(r, c)) continue;
+          if (dark(r, c + 1) && dark(r + 1, c) && dark(r + 1, c + 1)) {   // two beamed notes
+            [[r, c], [r, c + 1], [r + 1, c], [r + 1, c + 1]].forEach(function (p) { take(p[0], p[1]); });
+            out += bar(c + .2, r + .15, 1.6, .55) + bar(c + .3, r + .3, .4, 1.1) + bar(c + 1.3, r + .3, .4, 1.1) + head(r + 1, c) + head(r + 1, c + 1);
+          } else if (dark(r + 1, c)) {   // a note with a stem, up to three tall
+            for (k = 1; k < 3 && dark(r + k, c); k++) take(r + k, c); take(r, c);
+            out += bar(c + .27, r + .08, .46, k - .5) + '<path d="M' + (c + .5) + ' ' + (r + .08) + 'q.15 .3 .48 .42v.4q-.25-.22-.48-.2z"/>' + head(r + k - 1, c);
+          } else if ((r * 7 + c * 3) % 4 === 0) {   // a quarter rest
+            take(r, c); out += '<path d="M' + (c + .28) + ' ' + (r + .02) + 'l.5 .4-.18 .2 .24 .3q-.42-.06-.3 .1l-.36-.3 .08-.24-.2-.16 .3-.12z" stroke="#000" stroke-width=".16" stroke-linejoin="round"/>';
+          } else { take(r, c); out += head(r, c); }
+        }
+      }
+      return '<svg viewBox="-3 -3 ' + (n + 6) + ' ' + (n + 6) + '" role="img" aria-label="QR code for this link">' + out + '</svg>';
+    } catch (e) { return ''; }
+  }
+  // -> a short url, 'card' (it wants a card code) or null
+  function shorten(url) {
+    if (made[url]) return Promise.resolve(made[url]);
+    var ctl = window.AbortController ? new AbortController() : null, to = setTimeout(function () { if (ctl) ctl.abort(); }, 6000), card = window.SonicCard, file = location.pathname.split('/').pop() || 'index.html';
+    return fetch('/api/tapes', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, card ? card.auth() : {}), body: JSON.stringify({ kind: 'link', synth: file, hash: url.split('#')[1] || '' }), signal: ctl ? ctl.signal : undefined })
+      .then(function (r) { clearTimeout(to); if (r.status === 401) { if (card) card.forget(); return 'card'; } return r.ok ? r.json() : null; })
+      .then(function (j) { if (j === 'card') return j; if (!j || !j.url) return null; if (card) card.remember(j, file); return (made[url] = j.url); })
+      .catch(function () { clearTimeout(to); return null; });
+  }
+  function share(o) {
+    style();
+    var url = o.url, web = /^https?:/.test(url) && !!window.fetch, from = document.activeElement, s = document.createElement('div');
+    s.className = 'sx-menu sx-send'; s.setAttribute('role', 'dialog'); s.setAttribute('aria-modal', 'true'); s.setAttribute('aria-label', 'Send it');
+    s.innerHTML = '<div><b>Send it</b><div class="sx-qr"></div><p class="sx-say" aria-live="polite"></p><p class="sx-url"></p><button type="button" class="sx-short" hidden>Make the link shorter</button>' +
+      '<div class="sx-two"><button type="button" class="sx-go">Send</button><button type="button" class="sx-copy">Copy link</button></div><button type="button" class="sx-close">Close</button></div>';
+    function $(c) { return s.querySelector('.sx-' + c); }
+    function shut() { s.remove(); document.removeEventListener('keydown', key, true); if (from && from.focus) from.focus(); }
+    function key(e) { if (document.querySelector('.scd-sheet')) return; e.stopPropagation(); if (e.key === 'Escape') shut(); }
+    function wait(on) { $('go').disabled = $('copy').disabled = $('short').disabled = on; }
+    function show() {
+      var pic = web && url.length <= MOST ? qr(url) : '', long = web && url.length > EASY && url.indexOf('#') > 0;
+      $('qr').innerHTML = pic; $('qr').style.display = pic ? '' : 'none'; $('url').textContent = url.replace(/^https?:\/\//, ''); $('short').hidden = !long; $('short').textContent = pic ? 'Make the link shorter' : 'Make a short link and a QR code'; $('short').style.textAlign = 'center';
+      $('say').textContent = pic ? 'Point another phone’s camera at this.' : web ? 'This link is too long for a QR code. You can still send it.' : 'The QR code only works on the website.';
+      wait(false);
+    }
+    function trim(ask) {
+      wait(true); $('say').textContent = 'Making a short link…';
+      return script('sonic-card.js', function () { return window.SonicCard; }).then(function () { return shorten(url); }).then(function (u) {
+        if (u !== 'card' || !ask || !window.SonicCard) return u;
+        return window.SonicCard.ask('Short links need the code printed on your Sonic card. You only type it once on this phone.').then(function (ok) { return ok ? shorten(url) : 'no'; });
+      }).then(function (u) {
+        var got = u && u !== 'card' && u !== 'no'; if (got) url = u; show();
+        if (!got && ask && u !== 'no') $('say').textContent = 'That didn’t work this time. The long link is still fine.';
+      });
+    }
+    if (navigator.share) $('go').onclick = function () { navigator.share({ title: o.title || document.title, text: o.text, url: url }).then(shut, function () {}); };
+    else $('go').style.display = 'none';
+    $('copy').onclick = function () {
+      var ok = function () { $('copy').textContent = 'Copied'; };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(ok, function () { prompt('Copy this link:', url); }); else prompt('Copy this link:', url);
+    };
+    $('short').onclick = function () { trim(true); }; $('close').onclick = shut; s.onclick = function (e) { if (e.target === s) shut(); };
+    document.body.appendChild(s); document.addEventListener('keydown', key, true); wait(true); $('close').focus();
+    script('vendor/qrcode.js', function () { return window.qrcode || !web; }).then(function () {
+      var card = null; try { card = localStorage.getItem('sonic-card'); } catch (e) {}
+      if (web && card && url.length > EASY && url.indexOf('#') > 0) return trim(false);
+      show();
+    });
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fold); else setTimeout(fold, 0);
+
+  window.SonicExport = { menu: menu, share: share, qr: qr, midi: midi, midiData: midiData, saveMidi: saveMidi, wav: wav, saveWavs: saveWavs, zip: zip, DRUM: DRUM, help: help };
 })();

@@ -37,7 +37,7 @@
     '<button id="tdRecBtn" type="button">● Record</button><button id="tdRedoBtn" type="button" class="hidden">↻ Redo mine</button>' +
     '<button id="tdPlayBtn" type="button">▶ Play</button><button id="tdShareBtn" type="button">🔗 Send tape</button>' +
     '<label>📂 Load <input id="tdLoadInput" type="file" accept=".mid,.midi,audio/midi,audio/x-midi,.json" class="hidden" /></label>' +
-    '<button id="tdExportBtn" type="button">Export…</button></div>' +
+    '<button id="tdExportBtn" type="button">⋯</button></div>' +
     '<div id="tdStatus">Record 4 bars, then stack more on top, from any synth</div><div id="tdLayersRow"></div>';
   function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }

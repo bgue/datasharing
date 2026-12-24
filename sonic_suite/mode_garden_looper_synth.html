@@ -149,7 +149,7 @@
         <button id="tdPlayBtn" type="button">▶ Play</button>
         <button id="tdShareBtn" type="button">🔗 Send tape</button>
         <label class="filebtn">📂 Load <input id="tdLoadInput" type="file" accept=".mid,.midi,audio/midi,audio/x-midi,.json" class="hidden" /></label>
-        <button id="tdExportBtn" type="button">Export…</button>
+        <button id="tdExportBtn" type="button">⋯</button>
       </div>
       <span id="tdStatus" style="font: 11px ui-monospace, Menlo, monospace; color: var(--dim);">Record 4 bars, then stack more on top</span>
     </div>
@@ -728,11 +728,7 @@ async function shareLoop() {
   history.replaceState(null, '', '#' + p.toString());
   const url = location.href;
   const text = layers.length ? `Here's my ${MODES[state.mode].mood} loop in ${NOTE_NAMES[state.root]} ${MODES[state.mode].name}. Add a layer!` : `Jam with me in ${NOTE_NAMES[state.root]} ${MODES[state.mode].name}`;
-  if (navigator.share) {
-    try { await navigator.share({ title: 'Note Garden loop', text, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
-  }
-  try { await navigator.clipboard.writeText(url); toast('Link copied — paste it in a message'); }
-  catch (e) { prompt('Copy this link:', url); }
+  SonicExport.share({ title: 'Note Garden loop', text, url });
 }
 
 // ---------- Controls ----------

@@ -362,7 +362,7 @@
     return { bpm: tapeBpm, tracks: tracks, data: JSON.stringify(tape()) };
   }
   function fileName(ext) { return 'sonic-tape-' + plural(layers.length).replace(' ', '-') + '-' + tapeBpm + 'bpm' + ext; }
-  function saveMidi() { return window.SonicExport.saveMidi(song(), fileName('.mid')).then(function (r) { if (r !== 'cancelled') say('Saved. It opens here again with Load, or in any music app.'); }); }
+  function saveMidi() { return window.SonicExport.saveMidi(song(), fileName('.mid')).then(function (r) { if (r !== 'cancelled') say('Saved. To open it here again, use Load a tape in the ⋯ menu.'); }); }
 
   function needTape() {
     if (rec || busy) return false;
@@ -371,7 +371,7 @@
   }
   function needNotes() {
     if (!needTape()) return false;
-    if (layers.every(function (L) { return L.audio; })) { say('This is an older tape made of sound recordings. Use Export to save them.'); return false; }
+    if (layers.every(function (L) { return L.audio; })) { say('This is an older tape made of sound recordings. Save them from the ⋯ menu.'); return false; }
     return true;
   }
   function script(src, ok) { return ok() ? Promise.resolve() : new Promise(function (r) { var s = document.createElement('script'); s.src = src; s.onload = s.onerror = function () { r(); }; document.head.appendChild(s); }); }
@@ -386,7 +386,7 @@
   }
   function share() {
     if (!needNotes()) return;
-    if (link) { offer(link, true); return; }
+    if (link) { offer(link); return; }
     if (!window.fetch || !/^https?:$/.test(location.protocol)) { noLink(); return; }
     var from = tape(), btn = $('tdShareBtn'); btn.disabled = true; say('Making a link…');
     script('sonic-card.js', function () { return window.SonicCard; }).then(upload).then(function (u) {
@@ -395,33 +395,25 @@
       return window.SonicCard.ask('To send a tape as a link, type the code printed on your Sonic card. You only do this once on this phone.').then(function (ok) { return ok ? upload() : 'no'; });
     }).then(function (u) {
       btn.disabled = false;
-      if (u && u !== 'card' && u !== 'no') { if (same(from, tape())) link = u; say('Link ready' + (layers.some(function (L) { return L.audio; }) ? '. Older sound recordings were left out.' : '.')); offer(u, false); } else noLink(u === 'no');
+      if (u && u !== 'card' && u !== 'no') { if (same(from, tape())) link = u; say('Link ready' + (layers.some(function (L) { return L.audio; }) ? '. Older sound recordings were left out.' : '.')); offer(u); } else noLink(u === 'no');
     });
   }
   function noLink(chose) {
-    sheet(chose ? 'Send it as a file' : 'No link this time', chose ? 'No card needed. Your friend opens it with Load on any synth here.' : 'The server didn’t answer. You can send the tape as a small file instead, and your friend opens it with Load.', [['Send the file', saveMidi]]);
+    sheet(chose ? 'Send it as a file' : 'No link this time', chose ? 'No card needed. Your friend opens it from the ⋯ menu on any synth here.' : 'The server didn’t answer. You can send the tape as a small file instead, and your friend opens it from the ⋯ menu.', [['Send the file', saveMidi]]);
     say('');
   }
-  function offer(url, fresh) {
-    var text = 'I made a tape. Add a layer!';
-    function mineSheet() {
-      var b = [['Copy', function () { copy(url); }]];
-      if (navigator.share) b.unshift(['Send', function () { navigator.share({ title: 'Sonic Suite tape', text: text, url: url }).catch(function () {}); }]);
-      sheet('Your link is ready', url, b, true);
-    }
-    if (!navigator.share) { if (fresh) copy(url); else mineSheet(); return; }
-    navigator.share({ title: 'Sonic Suite tape', text: text, url: url }).catch(function (e) { if (!e || e.name !== 'AbortError') mineSheet(); });   // the upload can use up the tap
-  }
-  function copy(url) { if (navigator.clipboard) navigator.clipboard.writeText(url).then(function () { say('Link copied'); }, function () { prompt('Copy this link:', url); }); else prompt('Copy this link:', url); }
+  function offer(url) { window.SonicExport.share({ url: url, title: 'Sonic Suite tape', text: 'I made a tape. Add a layer!' }); }
 
   // ---------- big sound files ----------
-  function exportMenu() {
-    if (!needTape()) return;
+  function moreMenu() {   // the … button
+    if (rec || busy) return;
     var n = layers.filter(function (L) { return !L.m; }).length, notes = layers.some(function (L) { return !L.audio; });
     var mb = Math.max(1, Math.round(loopLen() * ctxRate() * 4 * n / 1e6)), secs = Math.round(loopLen() * 2) + 1, b = [];
-    if (notes) b.push(['MIDI file (small)', saveMidi, 'The notes, plus our synth settings. Load it here and it sounds the same. GarageBand and Ableton read the notes and play them on their own instruments.']);
-    if (n) b.push(['Sound files (about ' + mb + ' MB)', bounce, 'Full-quality WAV, one per layer, cut to exactly 4 bars. For finishing the track in GarageBand or Ableton. Takes ' + secs + ' seconds because the tape has to play through twice.']);
-    sheet('Export', '', b);
+    if (notes) b.push(['MIDI file (.mid)', saveMidi, 'Small. Load it here and it sounds the same. GarageBand and Ableton read the notes and play them on their own instruments.']);
+    if (n) b.push(['Sound files (.wav, about ' + mb + ' MB)', bounce, 'One file for each layer, exactly 4 bars long, for GarageBand or Ableton. Takes ' + secs + ' seconds.']);
+    b.push(['Load a tape', function () { $('tdLoadInput').click(); }, 'Open a tape file somebody sent you.']);
+    if (n) b.push(['How to open it in GarageBand', function () { window.SonicExport.help(notes ? 'midi' : 'wav'); }]);
+    window.SonicExport.menu(layers.length ? 'Save or load a tape' : 'Tape files', b);
   }
   function ctxRate() { return ctx ? ctx.sampleRate : 48000; }
   function bounce() {
@@ -429,7 +421,7 @@
     busy = true; say('Getting the synths ready…');
     var off = function (m) { busy = false; say(m); };
     wireAll().then(function () {
-      var ls = layers.filter(function (L) { return !L.m && L.g; }); if (!ls.length || ctx.state !== 'running') return off('Tap Export again to start the sound.');
+      var ls = layers.filter(function (L) { return !L.m && L.g; }); if (!ls.length || ctx.state !== 'running') return off('Open the ⋯ menu and tap Sound files again.');
       var rate = ctx.sampleRate, len = Math.round(loopLen() * rate), chans = ls.length * 2 + 1, parts = [], have = 0, start = -1;
       var merge = ctx.createChannelMerger(chans), sp = ctx.createScriptProcessor(4096, chans, 1), mark = ctx.createConstantSource(), splits = [], t0 = ctx.currentTime + 0.5;
       ls.forEach(function (L, i) { var s = ctx.createChannelSplitter(2), st = ctx.createGain(); st.channelCount = 2; st.channelCountMode = 'explicit'; L.tap = st; st.connect(s); s.connect(merge, 0, i * 2); s.connect(merge, 1, i * 2 + 1); splits.push(st); });
@@ -547,10 +539,11 @@
     Object.keys(spec.calls || {}).forEach(function (k) { wrap(k, spec.calls[k]); });
     $('tdRecBtn').onclick = record; $('tdRedoBtn').onclick = function () { redo(mine); };
     $('tdPlayBtn').onclick = function () { if (rec) cancelRec('Stopped. That take was not kept.'); else if (playing) { stop(); say('Stopped'); } else play(); };
-    $('tdShareBtn').onclick = share; $('tdExportBtn').onclick = exportMenu;
+    $('tdShareBtn').onclick = share; var more = $('tdExportBtn'), load = $('tdLoadInput'); more.onclick = moreMenu; more.textContent = '⋯'; more.classList.add('sx-more'); more.setAttribute('aria-label', 'More: save and load tape files'); more.setAttribute('aria-haspopup', 'dialog');
+    (load.closest('label') || load).style.setProperty('display', 'none', 'important');
     $('tdLoadInput').onchange = function (e) { var f = e.target.files[0]; e.target.value = ''; if (f && !rec && !busy) loadFile(f); };
     // The synth goes quiet when its take starts looping, so you hear the tape. Touch it and it's back.
-    ['pointerdown', 'keydown', 'click'].forEach(function (ev) { window.addEventListener(ev, function (e) { if (e.target && e.target.closest && e.target.closest('#trackDeckBar,.st-sheet')) return; if (e.isTrusted) hush(false); }, true); });
+    ['pointerdown', 'keydown', 'click'].forEach(function (ev) { window.addEventListener(ev, function (e) { if (e.target && e.target.closest && e.target.closest('#trackDeckBar,.st-sheet,.sx-menu,.sx-sheet')) return; if (e.isTrusted) hush(false); }, true); });
     render();
     var id = new URLSearchParams(location.search).get('tape'); if (!id) return;
     try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) {}

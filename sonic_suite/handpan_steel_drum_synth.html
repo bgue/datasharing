@@ -131,7 +131,7 @@
         <button id="tdPlayBtn" type="button">▶ Play</button>
         <button id="tdShareBtn" type="button">🔗 Send tape</button>
         <label class="filebtn">📂 Load <input id="tdLoadInput" type="file" accept=".mid,.midi,audio/midi,audio/x-midi,.json" class="hidden" /></label>
-        <button id="tdExportBtn" type="button">Export…</button>
+        <button id="tdExportBtn" type="button">⋯</button>
       </div>
       <span id="tdStatus" style="font: 11px ui-monospace, Menlo, monospace; color: var(--dim);">Record 4 bars, then stack more on top</span>
     </div>
@@ -616,8 +616,7 @@ async function shareLoop() {
   clearTimeout(hashTimer); history.replaceState(null, '', '#' + hashParams());
   const url = location.href, sc = SCALES[state.scale];
   const text = layers.length ? `Here's my ${sc.mood} handpan loop in ${NOTE_NAMES[state.root]} ${sc.name}. Add a layer!` : `Jam with me on handpan in ${NOTE_NAMES[state.root]} ${sc.name}`;
-  if (navigator.share) { try { await navigator.share({ title: 'Handpan loop', text, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
-  try { await navigator.clipboard.writeText(url); toast('Link copied — paste it in a message'); } catch (e) { prompt('Copy this link:', url); }
+  SonicExport.share({ title: 'Handpan loop', text, url });
 }
 
 // ---------- Controls ----------

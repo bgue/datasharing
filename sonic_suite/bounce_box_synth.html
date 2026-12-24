@@ -589,27 +589,8 @@
         const f = e.target.files && e.target.files[0]; if (!f) return;
         const r = new FileReader(); r.onload = () => { try { applyEnvelope(JSON.parse(r.result), false); broadcastState(); } catch (_) {} }; r.readAsText(f);
       });
-      // Send link: open the phone's share sheet (iMessage, email…); copy when there is none
-      function sendPatchLink(url) {
-        function legacyCopy() {
-          try {
-            const ta = document.createElement('textarea');
-            ta.value = url; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
-            document.body.appendChild(ta); ta.focus(); ta.select(); ta.setSelectionRange(0, url.length);
-            const ok = document.execCommand('copy'); ta.remove(); return ok;
-          } catch (_) { return false; }
-        }
-        function copy() {
-          const done = (ok) => showToast(ok ? 'Link copied: paste it in a message' : 'Press and hold the address bar to copy the link');
-          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(() => done(true), () => done(legacyCopy()));
-          else done(legacyCopy());
-        }
-        if (navigator.share) {
-          navigator.share({ title: document.title, url: url }).catch((e) => { if (!e || e.name !== 'AbortError') copy(); });
-          return;
-        }
-        copy();
-      }
+      // Send link: a sheet with a QR code, Send and Copy
+      function sendPatchLink(url) { window.SonicExport.share({ url: url }); }
       document.getElementById('interopShareUrlBtn').addEventListener('click', () => {
         let url;
         try {
@@ -643,7 +624,7 @@
           📂 Load
           <input id="tdLoadInput" type="file" accept=".mid,.midi,audio/midi,audio/x-midi,.json" class="hidden" />
         </label>
-        <button id="tdExportBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold transition">Export…</button>
+        <button id="tdExportBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold transition">⋯</button>
       </div>
       <span id="tdStatus" class="font-mono text-[11px] text-slate-400">Record 4 bars, then stack more on top</span>
     </div>

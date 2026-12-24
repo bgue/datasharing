@@ -22,7 +22,7 @@
   if (window.SonicCard) return;
   var KEY = 'sonic-card', MINE = 'sonic-my-tapes';
   var CSS = '' +
-    '.scd-sheet{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center;z-index:80;padding:16px}' +
+    '.scd-sheet{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center;z-index:95;padding:16px}' +
     '.scd-card{background:#111827;color:#f1f5f9;border:1px solid rgba(203,213,225,.16);border-radius:18px;padding:16px;width:100%;max-width:420px;display:flex;flex-direction:column;gap:10px;font:14px system-ui,sans-serif}' +
     '.scd-card p{margin:0;color:#94a3b8;font-size:13px;line-height:1.4}' +
     '.scd-in{font:700 22px ui-monospace,Menlo,monospace;letter-spacing:.12em;text-transform:uppercase;text-align:center;padding:10px;border-radius:12px;background:#07090e;color:#fde68a;border:1px solid rgba(203,213,225,.25);width:100%;box-sizing:border-box}' +

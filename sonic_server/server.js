@@ -226,7 +226,7 @@ function validateManifest(man) {
   if (man.synth != null && !(typeof man.synth === 'string' && SYNTH_RE.test(man.synth) && fs.existsSync(path.join(PUBLIC_DIR, man.synth)))) return 'Unknown synth.';
   if (man.kind === 'link') {
     if (!man.synth) return 'A link tape needs its synth.';
-    if (typeof man.hash !== 'string' || !man.hash.length || man.hash.length > 64 * 1024 || !/^v=\d/.test(man.hash)) return 'A link tape needs the loop hash.';
+    if (typeof man.hash !== 'string' || !man.hash.length || man.hash.length > 64 * 1024 || !/^(v=\d|patch=[\w+/=%-]+$)/.test(man.hash)) return 'A link tape needs the loop hash.';
   } else if (man.kind === 'notes') {   // sonic-tape.js checks the rest when it opens one
     const t = man.tape;
     if (!man.synth) return 'A note tape needs its synth.';

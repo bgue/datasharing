@@ -270,8 +270,7 @@ function finish() {
 const url = () => C.how === 'server' ? location.origin + '/p/' + C.id : location.href.split('#')[0].split('?')[0] + '#c=' + pack(C);
 $('share').onclick = () => {
   const u = url(), text = showAll() ? 'Our loop is finished. Have a listen!' : 'Your turn. Write bar ' + nextUp() + ' of ' + C.len + ' and pass it on.';
-  const copy = () => { if (navigator.clipboard) navigator.clipboard.writeText(u).then(() => say('Link copied. Paste it in a message.'), () => prompt('Copy this link:', u)); else prompt('Copy this link:', u); };
-  if (navigator.share) navigator.share({ title: 'Pass the Loop', text, url: u }).catch((e) => { if (!e || e.name !== 'AbortError') copy(); }); else copy();
+  SonicExport.share({ title: 'Pass the Loop', text, url: u });
 };
 async function open(id, quiet) {
   try {
