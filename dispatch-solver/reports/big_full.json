@@ -19,5 +19,40 @@
   1,
   412.0,
   40392650
+ ],
+ [
+  "limit",
+  "one long search, no population",
+  2,
+  423.0,
+  48413680
+ ],
+ [
+  "large",
+  "settings before tuning",
+  1,
+  527.0,
+  40340660
+ ],
+ [
+  "large",
+  "settings before tuning",
+  2,
+  526.0,
+  40984892
+ ],
+ [
+  "large",
+  "one long search, no population",
+  1,
+  526.0,
+  25349169
+ ],
+ [
+  "large",
+  "one long search, no population",
+  2,
+  523.0,
+  30018740
  ]
 ]
