@@ -1,3 +1,4 @@
+pub mod calm;
 pub mod problem;
 pub mod config;
 pub mod front;

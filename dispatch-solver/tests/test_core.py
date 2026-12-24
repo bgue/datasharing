@@ -115,3 +115,16 @@ def test_start_plan_is_not_lost(tmp_path):
     again, front = run(p, tmp_path, "--generations", 0, "--start", tmp_path / "p.sol.json")
     walk = lambda s: min(g["value"] for q in s["plans"] for g in q["goals"] if g["goal"] == "walk_minutes")
     assert walk(again) <= walk(first) + 1e-3
+
+
+def test_no_needless_waiting(tmp_path):
+    """Appointments must not leave somebody standing around when another order of the same jobs is just as good."""
+    sys.path.insert(0, str(ROOT / "reports"))
+    from waiting import study
+    f = ROOT / "sites/process-plant/3-piping.json"
+    subprocess.run([SOLVER, str(f), str(tmp_path / "s"), "--generations", "5", "--seed", "1"], check=True, stderr=subprocess.DEVNULL)
+    p, s = json.loads(f.read_text()), json.loads((tmp_path / "s").read_text())
+    assert not check(p, s)["errors"]
+    for o in study(p, s):
+        for x in o["people"]:
+            assert all(q >= x["wait"] - 0.05 for w, q in x["orders"] if w <= x["walk"] + 1e-6)

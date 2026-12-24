@@ -1,5 +1,6 @@
 //! <solver> problem.json solution.json [--seconds N] [--seed N] [--workers N] [--start solution.json]
 //! For tests and tuning: [--generations N] [--set name=value,...] [--config file.json] [--stats file.json]
+use dispatch_core::calm::wait_less;
 use dispatch_core::config::Config;
 use dispatch_core::front::{pick, recommended};
 use dispatch_core::problem::*;
@@ -188,6 +189,10 @@ fn solution_of(i: &Instance, f: &File, out: &Outcome, info: Value) -> Result<Val
         if broken.iter().any(|b| *b > 0.0) || (0..8).any(|c| (g[c] - rows[r][c]).abs() > 1e-6 * g[c].abs().max(1.0)) {
             return Err(format!("internal error: the search and the scorer disagree: {:?} {g:?} {broken:?}", rows[r]));
         }
+        // a tie-break, not a goal: the same plan with less standing around before appointments
+        let mut calm = routes.clone();
+        wait_less(i, &mut calm);
+        let (routes, g) = (&calm, sc.score_plan(i, &calm).0);
         sc.settle_waits(i, |s| &routes[s][..]);
         let mut done = vec![false; i.nj];
         let mut rs = vec![];

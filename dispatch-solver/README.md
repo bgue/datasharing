@@ -24,6 +24,7 @@ For Python tools: `python -m venv .venv && .venv/bin/pip install numpy jsonschem
 | `python viewer/animate.py problem.json solution.json plan.html` | a page that plays the plan and replays the search |
 | `python viewer/animate.py p1.json s1.json p2.json s2.json page.html --site site.json` | the same with several phases to switch between, on a drawing of the real place |
 | `python reports/waiting.py problem.json solution.json` | who waits for an appointment, how long, and the least walking it would take not to (problems with a table of distances) |
+| `python reports/legacy.py 1000 problem.json solution.json` | the plan against handing out 1 or 2 priority items at a time, over 1,000 simulated days: mean and variance of waiting, walking and more. `reports/legacy_page.py` makes the page |
 | `python tune/tune.py 30` | Optuna: the front of quality against computer time |
 | `python tune/tune.py 30 8` | Optuna: the best settings for 8 seconds |
 | `python tune/validate.py 25 a=one.json b=two.json` | two sets of settings on problems neither was tuned on (run with `PYTHONPATH=tune`) |
