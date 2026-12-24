@@ -58,6 +58,8 @@ function sound(v, ev, t) {
   const bend = 1 + .05 * vel;   // a hard pull starts sharp and settles
   P.osc(t, { f: f * bend, to: f, glide: .07, peak: .46 * vel, a: .004, r: len });
   P.osc(t, { type: v === 2 ? 'square' : 'sawtooth', f: f * bend, to: f, glide: .07, peak: (v === 2 ? .2 : .26) * vel, a: .003, r: len * (v === 1 ? .6 : .8), lp: v === 1 ? 4200 : v === 2 ? 1500 : 1500, lpTo: v === 2 ? 700 : 240, lpT: v === 1 ? .16 : .3, q: v === 0 ? 4 : 2 });
+  if (v !== 2) P.osc(t, { type: 'triangle', f: f * 2 * bend, to: f * 2, glide: .07, peak: .15 * vel, a: .003, r: len * .7 });
+  P.osc(t, { f: f * 4, peak: .05 * vel, a: .002, r: len * .4 });
   if (v === 2) P.osc(t, { type: 'sawtooth', f: f * 2.01, peak: .08 * vel, r: len * .7, lp: 2200, lpTo: 600 });
   P.hiss(t, { f: v === 1 ? 3400 : 1500, q: 1, peak: (v === 1 ? .35 : .1) * vel, r: v === 1 ? .03 : .018 });
 }

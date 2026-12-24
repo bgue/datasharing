@@ -10,6 +10,8 @@
 <style>
   :root { --accent: #34d399; }
   .stage canvas { height: 330px; }
+  .tune { margin-top: 10px; padding: 10px; border-radius: 14px; background: #0f1a17; border: 1px solid rgba(52,211,153,.3); } .tune b { display: block; font-size: 13px; margin-bottom: 8px; }
+  .tune .chips { margin-bottom: 8px; }
 </style>
 </head>
 <body>
@@ -20,6 +22,7 @@
   </header>
   <section class="panel">
     <div class="stage"><canvas id="cv" aria-label="A row of eight bottles. Tap one, or slide along the row."></canvas><div class="note" id="note"></div></div>
+    <div class="tune"><b>Tune the bottles to</b><div class="row chips" id="chips"></div><div class="row" id="tuneRow"></div></div>
     <div class="row" style="margin-top:10px"><button class="b" id="micBtn" type="button">🎤 Blow on the phone</button><button class="b" id="realBtn" type="button">🍾 Use real bottles</button></div>
     <p class="hint" id="hint"></p>
   </section>
@@ -45,12 +48,12 @@ const lev = new Float32Array(N), wob = new Float32Array(N), puff = new Float32Ar
 let aim = 0, held = new Map();
 
 const P = SonicPage({
-  id: 'bottles', accent: '#34d399', voices: VOICES, bpm: 104, bars: 2, reverb: 0.26, echo: 0.08, scale: 'major', low: 60,
+  id: 'bottles', accent: '#34d399', voices: VOICES, bpm: 104, bars: 2, reverb: 0.26, echo: 0.08, scale: 'major', low: 60, tuneAt: document.getElementById('tuneRow'), onScale: () => { chips(); runUp(); },
   hello: 'Tap the bottles, then tap Record and do it again.',
   play: (v, ev, t) => { const vel = Math.max(.2, (ev.b >> 4) / 15); if (v === 0) clink(ev.a, t, vel); else hoot(v, ev.a, t, vel).stop(t + ((ev.b & 15) + 1) * core.stepDur()); },
   midiPrograms: [13, 76, 58], midi: (v, ev) => [{ n: note(v, ev.a), len: v ? (ev.b & 15) + 1 : 2, v: (ev.b >> 4) / 15 }],
   onPlayed: (v, ev) => { hitLook(ev.a, .8, v); heard.push([ev.a, performance.now()]); },
-  evRow: (ev) => ev.a / 7, onVoice: () => { talk(); stopAll(); }, onLoad: () => talk(),
+  evRow: (ev) => ev.a / 7, onVoice: () => { talk(); stopAll(); }, onLoad: () => { talk(); chips(); },
   shareText: (n) => n ? 'I played this on bottles. Add a layer!' : 'Come and play some bottles.'
 });
 const core = P.core, heard = [];
@@ -69,6 +72,18 @@ function hoot(v, i, t, vel) {
   return { level: (x) => g.gain.setTargetAtTime((big ? .42 : .3) * x, ctx.currentTime, .04), stop: (at) => { at = Math.max(at, t + .06); g.gain.cancelScheduledValues(at); g.gain.setTargetAtTime(0, at, .045); [o, o2, nz].forEach(x => x.stop(at + .35)); } };
 }
 function hitLook(i, v, voice) { wob[i] = 1; if (voice) puff[i] = 1; for (let k = 0; k < 4; k++) drops.push({ i, x: Math.random() - .5, y: 0, vy: -40 - Math.random() * 70 * v, t: 0 }); if (drops.length > 80) drops.splice(0, 20); }
+
+// ---------- Tuning ----------
+const CHIPS = [['major', 'Happy'], ['minor', 'Sad'], ['pent', "Can't miss"], ['blues', 'Blues'], ['spooky', 'Spooky'], ['desert', 'Desert'], ['hira', 'Misty'], ['whole', 'Floating']];
+function chips() {
+  const now = SonicPage.SCALES[P.scaleI].id; $('chips').innerHTML = '';
+  CHIPS.forEach(([id, name]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'b' + (id === now ? ' on' : ''); b.textContent = name; b.setAttribute('aria-pressed', String(id === now)); b.onclick = () => P.setScale(id); $('chips').appendChild(b); });
+}
+let runs = [];
+function runUp() {   // hear the new tuning, bottom to top. It isn't recorded.
+  runs.forEach(clearTimeout); runs = []; core.initAudio(); if (core.isPlaying()) return;
+  for (let i = 0; i < N; i++) runs.push(setTimeout(() => { const v = core.voice, t = core.ctx().currentTime; if (v) hoot(v, i, t, .7).stop(t + .13); else clink(i, t, .75); hitLook(i, .5, v); }, 120 + i * 150));
+}
 
 // ---------- Playing ----------
 function begin(id, i, vel, quiet) {
@@ -164,7 +179,7 @@ P.canvas(cv, (c, w, h, dt, now) => {
   if (!big) for (let k = drops.length - 1; k >= 0; k--) { const d = drops[k]; d.t += dt; d.vy += 320 * dt; d.y += d.vy * dt; if (d.t > .7) { drops.splice(k, 1); continue; } c.fillStyle = TINT[d.i]; c.globalAlpha = 1 - d.t / .7; c.beginPath(); c.arc(6 + cw * (d.i + .5) + d.x * 26 * (1 + d.t), base - h * .62 + d.y, 2.4, 0, 7); c.fill(); } else drops.length = 0;
   c.globalAlpha = 1;
 });
-talk();
+talk(); chips();
 </script>
 <script src="sonic-tape-synths.js"></script>
 <script src="sonic-tape.js"></script>

@@ -20,9 +20,9 @@
     <div class="row"><span class="badge">#43</span><a class="home" href="index.html">← All synths</a></div>
   </header>
   <section class="panel">
-    <div class="stage"><canvas id="cv" aria-label="A night sky. Tap stars to join them into a constellation."></canvas><div class="note" id="note">Tap a star, then another one</div></div>
+    <div class="stage"><canvas id="cv" aria-label="A night sky. Tap stars to join them into a constellation."></canvas><div class="note" id="note">Press Play the sky, or tap some stars</div></div>
     <div class="row lines" id="lines" style="margin-top:10px"></div>
-    <div class="row" style="margin-top:8px"><button class="b go" id="go" type="button">▶ Play the sky</button><button class="b" id="undo" type="button">↶ Undo star</button><button class="b" id="sky" type="button">🌌 New stars</button><label class="t">Speed <select id="speed"><option value="4">Slow</option><option value="2">Medium</option><option value="1">Fast</option></select></label></div>
+    <div class="row" style="margin-top:8px"><button class="b go" id="go" type="button">▶ Play the sky</button><button class="b" id="undo" type="button">↶ Undo star</button><button class="b" id="clear" type="button">Rub this one out</button><button class="b" id="sky" type="button">🌌 New stars</button><label class="t">Speed <select id="speed"><option value="4">Slow</option><option value="2">Medium</option><option value="1">Fast</option></select></label></div>
     <p class="hint">High stars play high notes. Four constellations can go at once, and they come round at different times if they have different numbers of stars. Tap the last star again to take it off.</p>
   </section>
 </div>
@@ -68,6 +68,10 @@ const P = SonicPage({
   shareText: () => 'I made you some constellations. Press play.'
 });
 const core = P.core; if (!stars.length) makeSky();
+if (!/[#&]ch=/.test(location.hash)) {   // the Plough, more or less, and a slow bell under it
+  const pick = (pts) => pts.reduce((o, [x, y]) => { let b = -1, d = 9; stars.forEach((s, i) => { const q = Math.hypot(s.x - x, s.y - y); if (q < d && !o.includes(i)) { d = q; b = i; } }); return o.concat(b); }, []);
+  chains[0] = pick([[.12, .22], [.26, .27], [.38, .34], [.5, .42], [.52, .58], [.76, .6], [.8, .42]]); chains[3] = pick([[.3, .76], [.62, .8]]); cur = 1;
+}
 
 function sound(v, ev, t) {
   const k = ev.a >> 5 & 3, f = P.mhz(P.midi(ev.a & 31) + LINES[k].o), vel = Math.max(.15, ev.b / 31), pan = [-.3, .3, 0, .1][k];
@@ -126,15 +130,15 @@ P.canvas(cv, (c, w, h, dt, now) => {
 
 // ---------- Controls ----------
 function sync() {
-  $('lines').innerHTML = ''; $('speed').value = every; $('undo').disabled = !chains[cur].length;
+  $('lines').innerHTML = ''; $('speed').value = every; $('undo').disabled = $('clear').disabled = !chains[cur].length;
   LINES.forEach((L, k) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'b' + (k === cur ? ' on' : ''); b.style.setProperty('--c', L.c); b.innerHTML = '<i></i>'; b.append(L.name + (chains[k].length ? ' · ' + chains[k].length : '')); b.onclick = () => { cur = k; sync(); }; $('lines').appendChild(b); });
 }
-$('go').onclick = () => { P.wake(); if (!chains.some(c => c.length)) { tell('Tap some stars first'); return; } if (core.isPlaying()) core.stop(); else core.play(); };
+$('go').onclick = () => { P.wake(); if (!chains.some(c => c.length)) { tell('Tap some stars first'); return; } if (core.isPlaying()) core.stop(); else { tell(''); core.play(); } };
 setInterval(() => { const t = core.isPlaying() ? '■ Stop' : '▶ Play the sky'; if ($('go').textContent !== t) $('go').textContent = t; }, 200);
 $('undo').onclick = () => { chains[cur].pop(); sync(); core.save(); };
-$('sky').onclick = () => { if (chains.some(c => c.length) && !confirm('Swap this sky for a new one? Your constellations go with it.')) return; seed = Math.floor(Math.random() * 9999); chains = [[], [], [], []]; makeSky(); sync(); core.save(); tell('Tap a star, then another one'); };
+$('clear').onclick = () => { chains[cur] = []; sync(); core.save(); tell('Tap a star to start again'); };
+$('sky').onclick = () => { if (chains.some(c => c.length) && !confirm('Swap this sky for a new one? The constellations go with it.')) return; seed = Math.floor(Math.random() * 9999); chains = [[], [], [], []]; makeSky(); sync(); core.save(); tell('Tap a star, then another one'); };
 $('speed').onchange = () => { every = +$('speed').value; core.save(); };
-if (chains.some(c => c.length)) tell('');
 sync();
 </script>
 <script src="sonic-tape-synths.js"></script>

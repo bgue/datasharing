@@ -20,7 +20,7 @@
     <div class="row"><span class="badge">#47</span><a class="home" href="index.html">← All synths</a></div>
   </header>
   <section class="panel">
-    <div class="stage"><canvas id="cv" aria-label="A disc you can draw on. It turns under a needle."></canvas><div class="note" id="note">Draw something on the disc</div></div>
+    <div class="stage under"><canvas id="cv" aria-label="A disc you can draw on. It turns under a needle."></canvas><div class="note" id="note">Press Spin, or draw something on it</div></div>
     <div class="row inks" id="inks" style="margin-top:10px"></div>
     <div class="row" style="margin-top:8px"><button class="b go" id="go" type="button">▶ Spin</button><button class="b" id="rub" type="button">🧽 Rub out</button><button class="b" id="wipe" type="button">Wipe the disc</button><label class="t">One turn <select id="turn"><option value="16">1 bar</option><option value="32">2 bars</option></select></label></div>
     <p class="hint">Near the edge is high, near the middle is low. You can draw while it spins: hold your finger still and the disc draws the line for you.</p>
@@ -55,6 +55,9 @@ const P = SonicPage({
   onLoad: () => sync(), shareText: () => 'I drew a tune on a disc. Give it a spin.'
 });
 const core = P.core;
+if (!/[#&]d=/.test(location.hash)) {   // something on the disc to start with: [ink, ring, slices]
+  [[3, 0, [0, 8, 16, 24]], [3, 6, [4, 12, 20, 28]], [2, 1, [2, 3, 4, 18, 19, 20]], [2, 3, [10, 11, 12]], [2, 2, [26, 27, 28]], [0, 4, [0, 1, 14, 15, 16]], [0, 5, [6, 7, 22, 23]], [1, 7, [10, 30]]].forEach(([k, r, a]) => a.forEach(s => cells.set(s << 3 | r, k)));
+}
 
 function sound(v, ev, t) {
   const k = ev.a >> 5 & 3, r = ev.a & 7, vel = Math.max(.15, ev.b / 31), f = P.hz(r);
@@ -117,12 +120,12 @@ P.canvas(cv, (c, w, h, dt, now) => {
 // ---------- Controls ----------
 function sync() {
   $('inks').innerHTML = ''; $('turn').value = turn; $('rub').classList.toggle('on', rub);
-  INKS.forEach((L, k) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'b' + (k === ink && !rub ? ' on' : ''); b.style.setProperty('--c', L.c); b.innerHTML = '<i></i>'; b.append(L.name); b.onclick = () => { ink = k; rub = false; sync(); }; $('inks').appendChild(b); });
+  INKS.forEach((L, k) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'b' + (k === ink && !rub ? ' on' : ''); b.style.setProperty('--c', L.c); b.innerHTML = '<i></i>'; b.append(L.name); b.onclick = () => { ink = k; rub = false; sync(); tell(k === 3 ? 'Kick in the middle, cymbals at the edge' : ''); }; $('inks').appendChild(b); });
 }
 $('go').onclick = () => { P.wake(); if (core.isPlaying()) core.stop(); else { tell(cells.size ? '' : 'It\'s blank. Draw while it goes round'); core.play(); } };
 setInterval(() => { const t = core.isPlaying() ? '■ Stop' : '▶ Spin'; if ($('go').textContent !== t) $('go').textContent = t; }, 200);
-$('rub').onclick = () => { rub = !rub; sync(); }; $('wipe').onclick = () => { cells.clear(); core.save(); }; $('turn').onchange = () => { turn = +$('turn').value; core.save(); };
-sync(); if (cells.size) tell('');
+$('rub').onclick = () => { rub = !rub; sync(); }; $('wipe').onclick = () => { cells.clear(); core.save(); tell('All yours. Draw something'); }; $('turn').onchange = () => { turn = +$('turn').value; core.save(); };
+sync();
 </script>
 <script src="sonic-tape-synths.js"></script>
 <script src="sonic-tape.js"></script>

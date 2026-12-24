@@ -459,7 +459,7 @@ const LINER = [
   did: ["In 1961 a computer at Bell Labs sang \"Daisy Bell\", with an accompaniment by Max Mathews. Every talking phone comes out of the same line of work: make a buzz, then shape it like a mouth."],
   fig: { t: 'bars', v: [1, .78, .73, .55, .41], lab: ['ah', 'oh', 'eh', 'ee', 'oo'], cap: 'The lowest of the two big echoes in each monster vowel, from 730 vibrations a second for ah down to 300 for oo.' },
   theory: ["Your throat makes a buzz and your mouth is a room it echoes in. Move your tongue and lips and the room changes shape, so different parts of the buzz get louder. Those loud parts are called formants. Two of them are enough to tell ah from oo, whatever note you're on.",
-    "Choirs sort people by how high they sing: soprano, alto, tenor, bass. The monsters are split up the same way, with Peep on top and Grumbo at the bottom. If they all sang in the same place, you couldn't tell them apart."],
+    "Choirs sort people by how high they sing: soprano, alto, tenor, bass. The monsters are split up the same way, with the little pink one on top and the one with horns at the bottom. If they all sang in the same place, you couldn't tell them apart."],
   tryit: "Hold one note yourself and go slowly from oo to ah to ee. The note stays put, and everything else about it changes.",
   listen: [['Bell Labs, IBM 7094', 'Daisy Bell', '1961'], ['Karlheinz Stockhausen', 'Stimmung', '1968, six singers, one chord, a lot of vowels'], ['The Swingle Singers', "Bach's Greatest Hits", '1963, sung to doo and ba']] },
 

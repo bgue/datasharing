@@ -9,7 +9,8 @@
 <link rel="stylesheet" href="sonic-page.css" />
 <style>
   :root { --accent: #fcd34d; }
-  .scene { position: relative; border-radius: 14px; overflow: hidden; }
+  .scene { position: relative; border-radius: 14px; overflow: hidden; max-width: 640px; margin: 0 auto; }
+  @media (min-width: 640px) { .thing svg { max-width: 120px !important; height: 112px !important; } .thing { font-size: 14px !important; } .story { font-size: 20px !important; } }
   .scene > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
   .things { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 26px 8px 14px; }
   .thing { border: 0; background: none; color: #fff; padding: 4px 0; font: 700 12px system-ui; text-shadow: 0 1px 4px #000; touch-action: none; user-select: none; -webkit-user-select: none; display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; }
@@ -18,7 +19,8 @@
   .thing.want svg { filter: drop-shadow(0 0 10px #fde68a) drop-shadow(0 0 3px #fff); }
   @keyframes jig { 0% { transform: scale(1); } 25% { transform: scale(1.16) rotate(-5deg); } 60% { transform: scale(.96) rotate(4deg); } 100% { transform: none; } }
   .story { font: 500 18px/1.6 Georgia, 'Times New Roman', serif; margin: 0; padding: 4px 6px; }
-  .story p { margin: 0 0 10px; padding: 4px 8px; border-radius: 8px; color: #cfcfd8; } .story p.here { background: var(--panel2); color: #fff; }
+  .story p { margin: 0 0 10px; padding: 4px 8px; border-radius: 8px; color: #cfcfd8; } .story.one p { display: none; } .story.one p.here, .story.one p.after { display: block; } .story.one p.here { font-size: 1.15em; } .story.one p.after { opacity: .5; } .story { max-width: 640px !important; margin: 0 auto !important; }
+  .story p.here { background: var(--panel2); color: #fff; }
   .story button { font: inherit; font-weight: 700; color: var(--accent); background: none; border: 0; border-bottom: 2px dotted var(--accent); padding: 0 1px; cursor: pointer; }
 </style>
 </head>
@@ -33,8 +35,8 @@
     <p class="hint">Tap the things to hear them. Record a loop of the quiet ones, like wind or waves, and let it run under the story.</p>
   </section>
   <section class="panel">
-    <div class="row" style="justify-content:space-between;margin-bottom:6px"><b id="title" style="font-size:16px"></b><div class="row"><button class="b" id="prev" type="button" aria-label="Line before">←</button><button class="b go" id="next" type="button">Next line</button></div></div>
-    <div class="story" id="story"></div>
+    <div class="row" style="justify-content:space-between;margin:0 auto 6px;max-width:640px"><div><b id="title" style="font-size:16px"></b><div id="where" style="font-size:12px;color:var(--dim)"></div></div><div class="row"><button class="b" id="all" type="button">Whole story</button><button class="b" id="prev" type="button" aria-label="Line before">←</button><button class="b go" id="next" type="button">Next line</button></div></div>
+    <div class="story one" id="story"></div>
   </section>
 </div>
 
@@ -123,7 +125,7 @@ core = P.core;
 function jig(i) { const b = $('scene').querySelectorAll('.thing')[i]; if (!b) return; b.classList.remove('go'); void b.offsetWidth; b.classList.add('go'); setTimeout(() => b.classList.remove('go'), 380); }
 function hit(i, vel) { P.now(i, Math.round((vel || .85) * 31)); jig(i); }
 function build() {
-  const s = core.voice, box = $('scene'); box.innerHTML = `<svg viewBox="0 0 400 260" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${BACK[s]}</svg><div class="things"></div>`;
+  const s = core.voice, box = $('scene'); box.innerHTML = `<svg viewBox="0 0 400 260" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${BACK[s]}</svg><div class="things"></div>`;
   THINGS[s].forEach((x, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'thing'; b.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true">${x[1]}</svg>`; b.append(x[0]); b.onpointerdown = (e) => { e.preventDefault(); hit(i); }; b.onkeydown = (e) => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); hit(i); } }; box.lastChild.appendChild(b); });
   $('title').textContent = STORIES[s][0]; const st = $('story'); st.innerHTML = '';
   STORIES[s][1].forEach((txt, n) => {
@@ -133,10 +135,12 @@ function build() {
   here();
 }
 function here(scroll) {
-  const ps = $('story').children, p = ps[line]; Array.from(ps).forEach((x, i) => x.classList.toggle('here', i === line));
+  const ps = $('story').children, p = ps[line]; Array.from(ps).forEach((x, i) => { x.classList.toggle('here', i === line); x.classList.toggle('after', i === line + 1); });
+  $('where').textContent = 'Line ' + (line + 1) + ' of ' + ps.length;
   wants = Array.from(p.querySelectorAll('button'), b => +b.dataset.i); $('scene').querySelectorAll('.thing').forEach((b, i) => b.classList.toggle('want', wants.includes(i)));
   $('next').textContent = line === ps.length - 1 ? 'Back to the start' : 'Next line'; $('prev').disabled = !line;
 }
+$('all').onclick = () => { const one = $('story').classList.toggle('one'); $('all').textContent = one ? 'Whole story' : 'One line at a time'; };
 $('next').onclick = () => { line = (line + 1) % $('story').children.length; here(); }; $('prev').onclick = () => { line = Math.max(0, line - 1); here(); };
 document.addEventListener('keydown', (e) => { if (/INPUT|SELECT/.test(e.target.tagName) || e.repeat) return; const i = '12345678'.indexOf(e.key); if (i >= 0) hit(i); else if (e.key === 'ArrowRight') $('next').click(); else if (e.key === 'ArrowLeft') $('prev').click(); });
 if (want) P.setVoice(want); else build();

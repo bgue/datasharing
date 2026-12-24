@@ -18,9 +18,14 @@ button.b.go { background: var(--accent); color: #14101c; border-color: transpare
 button.b:disabled { opacity: .45; }
 .stage { position: relative; border-radius: 14px; overflow: hidden; background: #0b0a10; }
 .stage canvas { width: 100%; display: block; touch-action: none; user-select: none; -webkit-user-select: none; }
-.stage .note { position: absolute; left: 0; right: 0; bottom: 10px; text-align: center; font-size: 13px; font-weight: 600; color: #fff; text-shadow: 0 1px 6px #000; pointer-events: none; transition: opacity .4s; }
+.stage .note { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 20px); text-align: center; font-size: 13px; line-height: 1.35; font-weight: 600; color: #fff; background: rgba(12,9,18,.78); border-radius: 14px; padding: 6px 12px; pointer-events: none; transition: opacity .4s; }
+.stage .note:empty { opacity: 0; }
 label.t { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--dim); background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 6px 9px; min-height: 38px; }
 label.t select, label.t input[type=text] { background: #0f0d15; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 5px 4px; font: inherit; font-size: 16px; max-width: 168px; }
+label.t.wide { flex: 1 1 200px; min-width: 0; max-width: 400px; } label.t.wide select { flex: 1; width: 100%; min-width: 0; max-width: none; }
+@media (max-width: 480px) { label.t.wide { padding: 6px; gap: 5px; } label.t.wide select { letter-spacing: -.45px; padding: 5px 0 5px 2px; } }
+.stage.under { background: none; } .stage.under canvas { border-radius: 14px; }
+.stage.under .note { position: static; transform: none; width: 100%; max-width: none; min-height: 32px; border-radius: 0; }
 label.t input[type=range] { accent-color: var(--accent); width: 110px; }
 label.t input[type=checkbox] { accent-color: var(--accent); width: 18px; height: 18px; }
 .hint { font-size: 13px; line-height: 1.45; color: var(--dim); margin: 8px 2px 0; }

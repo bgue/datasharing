@@ -11,7 +11,7 @@
   :root { --accent: #fb923c; }
   .namebox { display: flex; gap: 8px; }
   .namebox input { flex: 1; min-width: 0; font: 800 24px system-ui; letter-spacing: .04em; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: #0f0d15; color: var(--text); }
-  .stage canvas { height: 270px; }
+  .stage canvas { height: 270px; } #go { min-width: 92px; }
 </style>
 </head>
 <body>
@@ -118,12 +118,13 @@ function step(abs, t) {
 
 // ---------- Picture ----------
 const cv = $('cv');
-let geo = [];
+let geo = [], view = 8;   // view: how many steps fit on the screen. It grows if a letter goes high.
 P.canvas(cv, (c, w, h, dt, now) => {
   const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#2a1a3d'); g.addColorStop(1, '#130d1f'); c.fillStyle = g; c.fillRect(0, 0, w, h);
-  const pad = 14, end = Math.max(8, ...letters.map(L => L.at + L.len)), u = (w - pad * 2) / end, y = (d) => h - 62 - d / TOP * (h - 118);
+  const pad = 14, end = Math.max(8, ...letters.map(L => L.at + L.len)), u = (w - pad * 2) / end, y = (d) => h - 62 - d / view * (h - 118);
+  view += (clamp(Math.max(5, ...letters.filter(L => L.ch !== ' ').map(L => L.d)) + 1, 6, TOP) - view) * Math.min(1, dt * 6);
   c.strokeStyle = 'rgba(255,255,255,.06)'; c.lineWidth = 1;
-  for (let d = 0; d <= TOP; d += P.scale().length) { c.beginPath(); c.moveTo(0, y(d) + 20); c.lineTo(w, y(d) + 20); c.stroke(); }
+  for (let d = 0; d <= view; d += P.scale().length) { c.beginPath(); c.moveTo(0, y(d) + 20); c.lineTo(w, y(d) + 20); c.stroke(); }
   geo = [];
   const abs = core.nowAbs(), head = abs == null || abs < 0 ? null : abs % len;
   // the thread that ties the letters together
@@ -148,8 +149,8 @@ P.canvas(cv, (c, w, h, dt, now) => {
 });
 function poke(i, d, l) { P.now(d, (l - 1) | (13 << 4)); lit[i] = performance.now() / 1000 + .25; }
 P.touch(cv, {
-  down: (p) => { const L = geo.find(g => p.x >= g.x - 3 && p.x <= g.x + g.w + 3); if (!L) return null; poke(L.i, L.d, L.len); return { i: L.i, y: p.y, d: L.d, m: moves[L.i] || 0, len: L.len }; },
-  move: (p) => { const s = p.data; if (!s) return; const d = clamp(s.d + Math.round((s.y - p.y) / (p.h - 118) * TOP), 0, TOP), m = s.m + d - s.d; if (m !== (moves[s.i] || 0)) { moves[s.i] = m; build(); poke(s.i, d, s.len); } },
+  down: (p) => { const L = geo.find(g => p.x >= g.x - 3 && p.x <= g.x + g.w + 3); if (!L) return null; poke(L.i, L.d, L.len); return { i: L.i, y: p.y, d: L.d, m: moves[L.i] || 0, len: L.len, view }; },
+  move: (p) => { const s = p.data; if (!s) return; const d = clamp(s.d + Math.round((s.y - p.y) / (p.h - 118) * s.view), 0, TOP), m = s.m + d - s.d; if (m !== (moves[s.i] || 0)) { moves[s.i] = m; build(); poke(s.i, d, s.len); } },
   up: (p) => { if (p.data) core.save(); }
 });
 
@@ -157,8 +158,9 @@ P.touch(cv, {
 RHYTHMS.forEach((r, i) => $('rhythm').add(new Option(r.name, i)));
 function sync() { $('name').value = name; $('rhythm').value = rhythm; $('band').checked = band; }
 $('name').oninput = () => { const v = $('name').value; if (v.length < name.length || !v.startsWith(name)) moves = []; name = v; build(); P.wake(); core.save(); };
-$('name').onkeydown = (e) => { if (e.key === 'Enter') { $('name').blur(); $('go').click(); } };
-$('go').onclick = () => { P.wake(); if (!core.isPlaying()) core.play(); };
+$('name').onkeydown = (e) => { if (e.key === 'Enter') { $('name').blur(); P.wake(); if (!core.isPlaying()) core.play(); } };
+$('go').onclick = () => { const on = core.isPlaying() && !P.parked(); P.wake(); if (on) core.stop(); else if (!core.isPlaying()) core.play(); };
+setInterval(() => { const t = core.isPlaying() && !P.parked() ? '■ Stop' : '▶ Hear it'; if ($('go').textContent !== t) $('go').textContent = t; }, 200);
 $('rhythm').onchange = () => { rhythm = +$('rhythm').value; build(); P.wake(); core.save(); };
 $('band').onchange = () => { band = $('band').checked; core.save(); };
 $('reset').onclick = () => { moves = []; build(); core.save(); };

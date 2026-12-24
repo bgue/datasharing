@@ -65,13 +65,14 @@
     ctl.appendChild(voiceRow);
     var keySel, scaleSel;
     if (o.scale !== null) {
-      var kl = el('label', 't', 'Key <select id="keySel"></select>'), sl = el('label', 't', 'Scale <select id="scaleSel"></select>');
+      var kl = el('label', 't', 'Key <select id="keySel"></select>'), sl = el('label', 't wide', 'Scale <select id="scaleSel"></select>');
       keySel = kl.querySelector('select'); scaleSel = sl.querySelector('select');
       NOTE.forEach(function (n, i) { keySel.add(new Option(n, i)); }); scaleMenu(scaleSel);
-      ctl.appendChild(kl); ctl.appendChild(sl);
+      (o.tuneAt || ctl).appendChild(kl); (o.tuneAt || ctl).appendChild(sl);   // tuneAt: a row on the page itself, for when the scale is the point
       keySel.onchange = function () { P.key = +keySel.value; changed(); };
       scaleSel.onchange = function () { P.scaleI = +scaleSel.value; changed(); };
     }
+    P.setScale = function (id) { var i = SCALES.findIndex(function (s) { return s.id === id; }); if (i >= 0) { P.scaleI = i; sync(); changed(); } };
     function changed() { if (o.onScale) o.onScale(); core.save(); }
     P.controls = ctl; if (!o.bare && (o.voices.length > 1 || o.scale !== null)) wrap.appendChild(ctl);
     var loopBox = el('section', 'panel'), setBox = el('section', 'panel row'), deck = el('section', 'panel st-deck', DECK);

@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="sonic-page.css" />
 <style>
   :root { --accent: #7dd3fc; }
-  .stage canvas { height: 410px; }
+  .stage canvas { height: 410px; } .stage .note { bottom: auto; top: 16px; }
 </style>
 </head>
 <body>
@@ -77,10 +77,11 @@ function step(abs, t) {
 }
 
 // ---------- Rain ----------
-function drop(x, y, r) { if (drops.length < 90) drops.push({ x, y, r, vy: .02, wait: Math.random() * .4, wob: Math.random() * 7, hit: null }); }
+function drop(x, y, r, mine) { if (drops.length < 90) drops.push({ x, y, r, mine, vy: .02, wait: Math.random() * .4, wob: Math.random() * 7, hit: null }); }
 function move(dt, w, h, now) {
   const live = P.live(), push = tilt == null ? wind / 10 : tilt;
   if (raining && live) { acc += dt * rate * .75; while (acc > 1) { acc--; drop(clamp(Math.random() * 1.3 - .15 - push * .2, .01, .99), -.02, 3 + Math.random() * 4); } }
+  else if (!raining && drops.length < 5 && Math.random() < dt * 1.5) drop(Math.random(), -.02, 3 + Math.random() * 3);   // a few quiet ones while it waits
   for (let i = drops.length - 1; i >= 0; i--) {
     const d = drops[i], y0 = d.y, x0 = d.x; if ((d.wait -= dt) > 0) continue;
     d.vy += (.16 + d.r * .045 - d.vy) * dt * 1.8; const slow = .55 + .45 * Math.sin(now * 1.7 + d.wob);   // it stops and starts, as they do
@@ -88,9 +89,9 @@ function move(dt, w, h, now) {
     if (Math.random() < dt * 9) trails.push({ x: d.x, y: d.y, r: d.r * (.25 + Math.random() * .3), t: now });
     for (const W of WIRES) {
       if (W === d.hit || Math.abs(d.x - W.x) > W.len / 2) continue; const wy = W.y + (d.x - W.x) * W.slope * 2;
-      if (y0 < wy && d.y >= wy) { d.hit = W; if (live) hit(W.d, clamp(.25 + d.r * .1, .25, 1)); for (let k = 0; k < 4; k++) splash.push({ x: d.x, y: wy, vx: (Math.random() - .5) * .25, vy: -Math.random() * .22, t: 0 }); if (d.r > 4) { d.r *= .74; drop(clamp(d.x + (Math.random() < .5 ? -.03 : .03), 0, 1), wy + .004, d.r * .8); const n = drops[drops.length - 1]; n.hit = W; n.wait = .1; } d.vy *= .3; break; }
+      if (y0 < wy && d.y >= wy) { d.hit = W; if (live && (raining || d.mine)) hit(W.d, clamp(.25 + d.r * .1, .25, 1)); for (let k = 0; k < 4; k++) splash.push({ x: d.x, y: wy, vx: (Math.random() - .5) * .25, vy: -Math.random() * .22, t: 0 }); if (d.r > 4) { d.r *= .74; drop(clamp(d.x + (Math.random() < .5 ? -.03 : .03), 0, 1), wy + .004, d.r * .8, d.mine); const n = drops[drops.length - 1]; n.hit = W; n.wait = .1; } d.vy *= .3; break; }
     }
-    if (d.y > .915) { if (live && y0 <= .915) hit(32 + clamp(Math.floor(d.x * 4), 0, 3), clamp(d.r * .1, .15, .7)); drops.splice(i, 1); }
+    if (d.y > .915) { if (live && (raining || d.mine) && y0 <= .915) hit(32 + clamp(Math.floor(d.x * 4), 0, 3), clamp(d.r * .1, .15, .7)); drops.splice(i, 1); }
   }
   if (trails.length > 260) trails.splice(0, trails.length - 260); while (trails.length && now - trails[0].t > 9) trails.shift();
 }
@@ -99,8 +100,8 @@ function move(dt, w, h, now) {
 const cv = $('cv');
 const wireAt = (p) => WIRES.find(W => { const x = p.x / p.w; return Math.abs(x - W.x) < W.len / 2 + .02 && Math.abs(p.y - (W.y + (x - W.x) * W.slope * 2) * p.h) < 13; });
 P.touch(cv, {
-  down: (p) => { tell(''); const W = wireAt(p); if (W) { P.now(W.d, 24); ring(W.d, .8); return { last: W }; } drop(p.x / p.w, p.y / p.h, 6.5); drops.length && (drops[drops.length - 1].wait = 0); return { y: p.y, x: p.x }; },
-  move: (p) => { const W = wireAt(p); if (W) { if (W !== p.data.last) { p.data.last = W; P.now(W.d, 20); ring(W.d, .7); } return; } p.data.last = null; if (Math.hypot(p.x - (p.data.x || 0), p.y - (p.data.y || 0)) > 34) { p.data.x = p.x; p.data.y = p.y; drop(p.x / p.w, p.y / p.h, 4.5); } }
+  down: (p) => { tell(''); const W = wireAt(p); if (W) { P.now(W.d, 24); ring(W.d, .8); return { last: W }; } drop(p.x / p.w, p.y / p.h, 6.5, true); drops.length && (drops[drops.length - 1].wait = 0); return { y: p.y, x: p.x }; },
+  move: (p) => { const W = wireAt(p); if (W) { if (W !== p.data.last) { p.data.last = W; P.now(W.d, 20); ring(W.d, .7); } return; } p.data.last = null; if (Math.hypot(p.x - (p.data.x || 0), p.y - (p.data.y || 0)) > 34) { p.data.x = p.x; p.data.y = p.y; drop(p.x / p.w, p.y / p.h, 4.5, true); } }
 });
 function tell(m) { $('note').textContent = m; $('note').style.opacity = m ? 1 : 0; }
 
