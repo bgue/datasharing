@@ -36,6 +36,7 @@
       e.preventDefault(); if (!t.value.trim()) { msg.textContent = 'Write a few words first.'; t.focus(); return; }
       if (!online()) { msg.textContent = 'This only works on the website.'; return; }
       var tape = null; try { tape = sessionStorage.getItem('sonic-tape'); } catch (x) {}
+      if (who.value) { try { localStorage.setItem('sonic-initials', JSON.stringify(who.value)); } catch (x) {} }
       b[1].disabled = true; msg.textContent = 'Sending…';
       fetch('/api/fixes', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, auth()), body: JSON.stringify({ synth: page, text: t.value, who: who.value, tape: tape || undefined }) })
         .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.message); return j; }); })

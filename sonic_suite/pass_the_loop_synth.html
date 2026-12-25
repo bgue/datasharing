@@ -272,7 +272,7 @@ function finish() {
 const url = () => C.how === 'server' ? location.origin + '/p/' + C.id : location.href.split('#')[0].split('?')[0] + '#c=' + pack(C);
 $('share').onclick = () => {
   const u = url(), text = showAll() ? 'Our loop is finished. Have a listen!' : 'Your turn. Write bar ' + nextUp() + ' of ' + C.len + ' and pass it on.';
-  SonicExport.share({ title: 'Pass the Loop', text, url: u });
+  SonicExport.share({ title: 'Pass the Loop', by: '', text, url: u });
 };
 async function open(id, quiet) {
   try {

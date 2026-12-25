@@ -377,11 +377,11 @@
   function script(src, ok) { return ok() ? Promise.resolve() : new Promise(function (r) { var s = document.createElement('script'); s.src = src; s.onload = s.onerror = function () { r(); }; document.head.appendChild(s); }); }
 
   // -> url, 'card' (the server wants a card code first) or null
-  function upload() {
+  function upload(by) {
     var ctl = window.AbortController ? new AbortController() : null, to = setTimeout(function () { if (ctl) ctl.abort(); }, 10000), card = window.SonicCard;
-    return fetch('/api/tapes', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, card ? card.auth() : {}), body: JSON.stringify({ kind: 'notes', synth: HERE + '.html', tape: tape() }), signal: ctl ? ctl.signal : undefined })
-      .then(function (r) { clearTimeout(to); if (r.status === 401 && card) { card.forget(); return 'card'; } return r.ok ? r.json() : null; })
-      .then(function (j) { if (j === 'card') return j; if (!j || !j.url) return null; if (card) card.remember(j, HERE + '.html'); return j.url; })
+    return fetch('/api/tapes', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, card ? card.auth() : {}), body: JSON.stringify({ kind: 'notes', synth: HERE + '.html', by: by || undefined, tape: tape() }), signal: ctl ? ctl.signal : undefined })
+      .then(function (r) { clearTimeout(to); if (r.status === 401 && card) { card.forget(); return 'card'; } if (r.status === 400 && by) return r.json().then(function (j) { return j.error === 'bad_name' ? 'name' : null; }); return r.ok ? r.json() : null; })
+      .then(function (j) { if (j === 'card' || j === 'name') return j; if (!j || !j.url) return null; if (card) card.remember(j, HERE + '.html'); return j.url; })
       .catch(function () { clearTimeout(to); return null; });
   }
   function share() {
@@ -389,23 +389,29 @@
       window.SonicExport.menu('Nothing on the tape yet', [['● Record now', record, 'Play for 4 bars. Then tap Send tape again to get a QR code and a link.']]); return;
     }
     if (!needNotes()) return;
-    if (link) { offer(link); return; }
+    if (link) { offer(link, linkBy); return; }
     if (!window.fetch || !/^https?:$/.test(location.protocol)) { noLink(); return; }
+    window.SonicExport.who(send);
+  }
+  function send(by) {
     var from = tape(), btn = $('tdShareBtn'); btn.disabled = true; say('Making a link…');
-    script('sonic-card.js', function () { return window.SonicCard; }).then(upload).then(function (u) {
+    script('sonic-card.js', function () { return window.SonicCard; }).then(function () { return by && window.SonicCard && !window.SonicCard.get() ? window.SonicCard.ask('To send a tape as a link, type the code printed on your Sonic card. You only do this once on this phone.') : true; })
+      .then(function (ok) { return ok ? upload(by) : 'no'; }).then(function (u) {
       if (u !== 'card' || !window.SonicCard) return u;
       say('Links need a Sonic card.');
-      return window.SonicCard.ask('To send a tape as a link, type the code printed on your Sonic card. You only do this once on this phone.').then(function (ok) { return ok ? upload() : 'no'; });
+      return window.SonicCard.ask('To send a tape as a link, type the code printed on your Sonic card. You only do this once on this phone.').then(function (ok) { return ok ? upload(by) : 'no'; });
     }).then(function (u) {
       btn.disabled = false;
-      if (u && u !== 'card' && u !== 'no') { if (same(from, tape())) link = u; say('Link ready' + (layers.some(function (L) { return L.audio; }) ? '. Older sound recordings were left out.' : '.')); offer(u); } else noLink(u === 'no');
+      if (u === 'name') { say(''); window.SonicExport.who(send, 'Pick different letters.'); return; }
+      if (u && u !== 'card' && u !== 'no') { if (same(from, tape())) { link = u; linkBy = by; } say('Link ready' + (layers.some(function (L) { return L.audio; }) ? '. Older sound recordings were left out.' : '.')); offer(u, by); } else noLink(u === 'no');
     });
   }
   function noLink(chose) {
     sheet(chose ? 'Send it as a file' : 'No link this time', chose ? 'No card needed. Your friend opens it from the ⋯ menu on any synth here.' : 'The server didn’t answer. You can send the tape as a small file instead, and your friend opens it from the ⋯ menu.', [['Send the file', saveMidi]]);
     say('');
   }
-  function offer(url) { window.SonicExport.share({ url: url, title: 'Sonic Suite tape', text: 'I made a tape. Add a layer!' }); }
+  var linkBy = '';
+  function offer(url, by) { window.SonicExport.share({ url: url, title: 'Sonic Suite tape', by: by || '', text: by ? by + ' made a tape. Add a layer!' : 'I made a tape. Add a layer!' }); }
 
   // ---------- big sound files ----------
   function moreMenu() {   // the … button
@@ -567,7 +573,7 @@
       if (!/^[\w-]{10,40}$/.test(id)) return;
       say('Opening the tape…');
       fetch('/api/tapes/' + id).then(function (r) { if (!r.ok) throw r; return r.json(); }).then(function (j) {
-        var t = clean(j.tape); if (!useTape(t, t ? 'A tape with ' + plural(t.layers.length) + '. Tap Play, then add yours.' : '')) return;
+        var t = clean(j.tape); if (!useTape(t, t ? 'A tape ' + (/^[A-Z]{1,3}$/.test(j.by) ? 'from ' + j.by + ' ' : '') + 'with ' + plural(t.layers.length) + '. Tap Play, then add yours.' : '')) return;
         $('trackDeckBar').scrollIntoView({ block: 'end' });
         script('sonic-card.js', function () { return window.SonicCard; }).then(function () { if (window.SonicCard) window.SonicCard.reportButton($('tdStatus').parentNode); });
       }).catch(function () { say('That tape has expired or was removed.'); });

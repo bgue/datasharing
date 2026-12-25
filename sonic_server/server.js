@@ -275,6 +275,8 @@ async function createTape(req, res) {
   } catch (e) { return err(res, 400, 'bad_json', 'The manifest is not valid JSON.'); }
   const bad = validateManifest(manifest);
   if (bad) return err(res, 400, 'bad_manifest', bad);
+  if (manifest.by != null && manifest.by !== '' && (!isInitials(manifest.by) || RUDE.has(manifest.by))) return err(res, 400, 'bad_name', 'Pick different letters.');
+  if (!manifest.by) delete manifest.by;
 
   const id = b64url(crypto.randomBytes(16));
   const deleteToken = b64url(crypto.randomBytes(24));
@@ -291,6 +293,7 @@ async function createTape(req, res) {
   const meta = { v: 1, created: now, lastOpened: now, deleteHash: sha256(deleteToken), bytes, layers: layerMeta, kind: manifest.kind || 'tape', synth: manifest.synth || null, owner: device ? device.id : null };
   await writeJsonAtomic(path.join(dir, 'meta.json'), meta);
   usedBytes += bytes;
+  if (device && manifest.by && manifest.kind === 'notes') await creditTape(device.id, manifest.by, sha256(JSON.stringify(manifest.tape))).catch(e => console.error('tape credit', e.message));
 
   const base = publicBase(req);
   send(res, 201, { id, url: base + '/t/' + id, deleteToken, expiresAt: new Date(now + TTL_MS).toISOString(), layers: layerMeta.length });
@@ -546,15 +549,30 @@ function loopBoard(device) {
     .map((e, i) => Object.assign({ rank: i + 1, name: e.name, bars: e.loops[0], loops: e.loops[1] }, e.device === device ? { you: true } : {}));
   return rows.filter((x, i) => i < SCORE.show || x.you);
 }
+// The row for these initials on this phone, made if need be. null: the phone has its four names, or the board is full.
+function rowFor(device, name) {
+  const db = loadScores(), mine = db.entries.filter(x => x.device === device); let e = mine.find(x => x.name === name);
+  if (!e) {
+    if (mine.length >= SCORE.namesPerDevice || db.entries.length >= SCORE.maxEntries) return null;
+    e = { id: b64url(crypto.randomBytes(6)), device, name, at: Date.now(), levels: {} }; db.entries.push(e);
+  }
+  return e;
+}
+// Tapes sent, by the initials put on them. Sending the same tape twice in a row counts once.
+function tapeBoard(device) {
+  const rows = loadScores().entries.filter(e => e.tapes > 0).sort((a, b) => b.tapes - a.tapes || a.at - b.at)
+    .map((e, i) => Object.assign({ rank: i + 1, name: e.name, tapes: e.tapes }, e.device === device ? { you: true } : {}));
+  return rows.filter((x, i) => i < SCORE.show || x.you);
+}
+async function creditTape(device, name, hash) {
+  const e = rowFor(device, name); if (!e || e.lastTape === hash) return;
+  e.tapes = (e.tapes || 0) + 1; e.lastTape = hash; await saveScores();
+}
 async function creditLoop(writers) {
-  const db = loadScores(), once = new Set(); let any = false;
+  const once = new Set(); let any = false;
   for (const w of writers) {
     if (!w.device) continue;
-    const mine = db.entries.filter(x => x.device === w.device); let e = mine.find(x => x.name === w.name);
-    if (!e) {
-      if (mine.length >= SCORE.namesPerDevice || db.entries.length >= SCORE.maxEntries) continue;
-      e = { id: b64url(crypto.randomBytes(6)), device: w.device, name: w.name, at: Date.now(), levels: {} }; db.entries.push(e);
-    }
+    const e = rowFor(w.device, w.name); if (!e) continue;
     e.loops = e.loops || [0, 0]; e.loops[0]++; any = true;
     if (!once.has(e.id)) { once.add(e.id); e.loops[1]++; }
   }
@@ -605,7 +623,7 @@ async function scoresApi(req, res, p) {
   if (!d && (REQUIRE_CARD || req.method !== 'GET')) return err(res, 401, 'card_needed', 'The leaderboard needs a Sonic card.');
   if (req.method === 'GET') {
     const w = limited('read', d ? d.id : clientIp(req)); if (w) return err(res, 429, 'rate_limited', 'Slow down a little.', { 'Retry-After': String(w) });
-    return send(res, 200, { levels: boardsFor(d && d.id), loops: loopBoard(d && d.id) }, { 'Cache-Control': 'no-store' });
+    return send(res, 200, { levels: boardsFor(d && d.id), loops: loopBoard(d && d.id), tapes: tapeBoard(d && d.id) }, { 'Cache-Control': 'no-store' });
   }
   const w = limited('score', d.id); if (w) return err(res, 429, 'rate_limited', 'Too many updates. Try again in a few minutes.', { 'Retry-After': String(w) });
   let b = null; try { b = JSON.parse((await readBody(req, 2048)).toString('utf8')); } catch (e) {}
@@ -719,7 +737,7 @@ async function admin(req, res, p) {
     await saveFixes();
     return send(res, 200, { fix: +m[1], is: req.method === 'DELETE' ? 'deleted' : body.done !== false ? 'fixed' : 'open' });
   }
-  if (p === '/api/admin/scores' && req.method === 'GET') return send(res, 200, { entries: loadScores().entries.map(e => ({ id: e.id, name: e.name, serial: keys.serialOfDevice(e.device), levels: e.levels, loops: e.loops })) });
+  if (p === '/api/admin/scores' && req.method === 'GET') return send(res, 200, { entries: loadScores().entries.map(e => ({ id: e.id, name: e.name, serial: keys.serialOfDevice(e.device), levels: e.levels, tapes: e.tapes, loops: e.loops })) });
   if ((m = /^\/api\/admin\/scores\/([A-Za-z0-9_-]{8})$/.exec(p)) && req.method === 'DELETE') {
     const db = loadScores(), i = db.entries.findIndex(e => e.id === m[1]);
     if (i < 0) return err(res, 404, 'not_found', 'No such entry.');

@@ -129,7 +129,7 @@
   // ---------- the "…" menu ----------
   // Saving and loading files is for the few people who want it, so those buttons are listed in one sheet.
   // The buttons themselves stay on the page, hidden, and the menu presses them.
-  var CSS = '.sx-more{min-width:44px;align-self:stretch;font-weight:800!important}.sx-qr{align-self:center;width:min(270px,72vw);aspect-ratio:1;background:#fff;border-radius:14px;padding:8px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;color:#475569;text-align:center;font-size:14px}.sx-qr svg{width:100%;height:100%;display:block}.sx-menu p{margin:0;text-align:center;color:#cbd5e1}.sx-menu .sx-url{font:12px ui-monospace,Menlo,monospace;color:#fde68a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sx-two{display:flex;gap:10px}.sx-menu .sx-two button{flex:1;text-align:center}.sx-menu .sx-go{background:#2563eb;border-color:transparent}.sx-menu button:disabled{opacity:.5}.sx-menu{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;z-index:88;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}' +
+  var CSS = '.sx-menu form{display:flex;flex-direction:column;gap:10px}.sx-ini{font:800 22px ui-monospace,Menlo,monospace;letter-spacing:.14em;text-align:center;text-transform:uppercase;width:104px;box-sizing:border-box;align-self:center;padding:8px;border-radius:12px;background:#07090e;color:#fde68a;border:1px solid rgba(203,213,225,.3)}.sx-from{display:flex;align-items:center;justify-content:center;gap:10px;color:#cbd5e1}.sx-more{min-width:44px;align-self:stretch;font-weight:800!important}.sx-qr{align-self:center;width:min(270px,72vw);aspect-ratio:1;background:#fff;border-radius:14px;padding:8px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;color:#475569;text-align:center;font-size:14px}.sx-qr svg{width:100%;height:100%;display:block}.sx-menu p{margin:0;text-align:center;color:#cbd5e1}.sx-menu .sx-url{font:12px ui-monospace,Menlo,monospace;color:#fde68a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sx-two{display:flex;gap:10px}.sx-menu .sx-two button{flex:1;text-align:center}.sx-menu .sx-go{background:#2563eb;border-color:transparent}.sx-menu button:disabled{opacity:.5}.sx-menu{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;z-index:88;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}' +
     '.sx-menu>div{background:#111827;color:#f1f5f9;border:1px solid rgba(203,213,225,.2);border-radius:18px;padding:16px;width:100%;max-width:440px;max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:10px;font:14px/1.5 system-ui,sans-serif}' +
     '.sx-menu i{font:800 12px system-ui,sans-serif;color:#facc15;margin:4px 0 -4px}.sx-tag{display:inline-block;margin-left:6px;padding:0 4px;border:1px solid currentColor;border-radius:5px;font:800 10px/1.5 system-ui,sans-serif;vertical-align:1px}.sx-menu b{font-size:16px}.sx-menu button{font:700 14px system-ui,sans-serif;padding:12px;border-radius:12px;border:1px solid rgba(203,213,225,.2);background:#1f2937;color:#f1f5f9;cursor:pointer;text-align:left}' +
     '.sx-menu small{display:block;margin-top:3px;font:400 13px/1.4 system-ui,sans-serif;color:#cbd5e1}.sx-menu .sx-close{background:none;text-align:center}@media (min-width:600px){.sx-menu{align-items:center}}';
@@ -242,11 +242,35 @@
       .then(function (j) { if (j === 'card') return j; if (!j || !j.url) return null; if (card) card.remember(j, file); return (made[url] = j.url); })
       .catch(function () { clearTimeout(to); return null; });
   }
+  // ---------- initials: typed once, kept on this phone, shown again to check each time ----------
+  function read(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
+  function initials(v) {   // () -> the ones kept here, or ''. (v) keeps them.
+    if (v) { try { localStorage.setItem('sonic-initials', JSON.stringify(v)); } catch (e) {} return v; }
+    var n = read('sonic-initials') || (read('sonic-ear-gym') || {}).name; return /^[A-Z]{1,3}$/.test(n) ? n : '';
+  }
+  function letters(i) { i.maxLength = 3; i.autocomplete = 'off'; i.spellcheck = false; i.setAttribute('autocapitalize', 'characters'); i.placeholder = 'ABC'; i.value = initials(); i.addEventListener('input', function () { i.value = i.value.toUpperCase().replace(/[^A-Z]/g, ''); }); }
+  // Asks who a tape is from, then done(initials or '')
+  function who(done, note) {
+    style();
+    var had = initials(), s = document.createElement('div'), from = document.activeElement; s.className = 'sx-menu'; s.setAttribute('role', 'dialog'); s.setAttribute('aria-modal', 'true'); s.setAttribute('aria-label', 'Who is this tape from?');
+    s.innerHTML = '<div><form><b></b><p></p><input class="sx-ini" aria-label="Your initials"><button type="submit" class="sx-go" style="text-align:center"></button><button type="button" class="sx-none" style="text-align:center">Send without initials</button><button type="button" class="sx-close">Close</button></form></div>';
+    var f = s.querySelector('form'), i = f.querySelector('input'), go = f.querySelector('.sx-go'); letters(i);
+    f.querySelector('b').textContent = had ? 'Is this tape from ' + had + '?' : 'Who is this tape from?';
+    f.querySelector('p').textContent = note || (had ? 'Change the letters if somebody else made it.' : 'Put in your initials, up to three letters. They go on the tape and on the leaderboard.');
+    function label() { go.textContent = had && i.value === had ? 'Yes, make the link' : 'Make the link'; go.disabled = !i.value; }
+    function shut() { s.remove(); document.removeEventListener('keydown', key, true); if (from && from.focus) from.focus(); }
+    function key(e) { e.stopPropagation(); if (e.key === 'Escape') shut(); }   // the letters play notes on some pages
+    i.addEventListener('input', label); label();
+    f.onsubmit = function (e) { e.preventDefault(); if (!i.value) return; var v = initials(i.value); shut(); done(v); };
+    f.querySelector('.sx-none').onclick = function () { shut(); done(''); };
+    f.querySelector('.sx-close').onclick = shut; s.onclick = function (e) { if (e.target === s) shut(); };
+    document.body.appendChild(s); document.addEventListener('keydown', key, true); (had && !note ? go : i).focus();
+  }
   function share(o) {
     style();
     var url = o.url, web = /^https?:/.test(url) && !!window.fetch, from = document.activeElement, s = document.createElement('div');
     s.className = 'sx-menu sx-send'; s.setAttribute('role', 'dialog'); s.setAttribute('aria-modal', 'true'); s.setAttribute('aria-label', 'Send it');
-    s.innerHTML = '<div><b>Send it</b><div class="sx-qr"></div><p class="sx-say" aria-live="polite"></p><p class="sx-url"></p><button type="button" class="sx-short" hidden>Make the link shorter</button>' +
+    s.innerHTML = '<div><b>Send it</b><div class="sx-qr"></div><p class="sx-say" aria-live="polite"></p><p class="sx-url"></p><label class="sx-from">From <input class="sx-ini" aria-label="Your initials"></label><button type="button" class="sx-short" hidden>Make the link shorter</button>' +
       '<div class="sx-two"><button type="button" class="sx-go">Send</button><button type="button" class="sx-copy">Copy link</button></div><button type="button" class="sx-close">Close</button></div>';
     function $(c) { return s.querySelector('.sx-' + c); }
     function shut() { s.remove(); document.removeEventListener('keydown', key, true); if (from && from.focus) from.focus(); }
@@ -268,7 +292,9 @@
         if (!got && ask && u !== 'no') $('say').textContent = 'That didn’t work this time. The long link is still fine.';
       });
     }
-    if (navigator.share) $('go').onclick = function () { navigator.share({ title: o.title || document.title, text: o.text, url: url }).then(shut, function () {}); };
+    var ini = $('ini'); if (o.by != null || !navigator.share) $('from').style.display = 'none'; else letters(ini);   // they go in the message, so only where there is one
+    function words() { var v = o.by != null ? '' : ini.value; if (v) initials(v); return v ? 'From ' + v + (o.text ? ': ' + o.text : '') : o.text; }
+    if (navigator.share) $('go').onclick = function () { navigator.share({ title: o.title || document.title, text: words(), url: url }).then(shut, function () {}); };
     else $('go').style.display = 'none';
     $('copy').onclick = function () {
       var ok = function () { $('copy').textContent = 'Copied'; };
@@ -284,5 +310,5 @@
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fold); else setTimeout(fold, 0);
 
-  window.SonicExport = { menu: menu, more: more, share: share, qr: qr, midi: midi, midiData: midiData, saveMidi: saveMidi, wav: wav, saveWavs: saveWavs, zip: zip, DRUM: DRUM, help: help };
+  window.SonicExport = { menu: menu, more: more, share: share, who: who, initials: initials, qr: qr, midi: midi, midiData: midiData, saveMidi: saveMidi, wav: wav, saveWavs: saveWavs, zip: zip, DRUM: DRUM, help: help };
 })();

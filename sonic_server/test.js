@@ -443,6 +443,18 @@ test('leaderboard: needs a card, counts per level, ranks by questions answered',
   assert.deepStrictEqual((await (await S('GET', null, a)).json()).levels[1], []);
 });
 
+test('leaderboard: a tape sent with initials counts once, and carries them', async () => {
+  const a = freshToken();
+  const send = (body, t) => fetch(base + '/api/tapes', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json', Origin: base }, { Authorization: 'Bearer ' + t }), body: JSON.stringify(body) });
+  const tape = noteTape(), two = noteTape(); two.tape.bpm = 90;
+  const first = await send(Object.assign({ by: 'TPX' }, tape), a); assert.strictEqual(first.status, 201);
+  assert.strictEqual((await (await fetch(base + '/api/tapes/' + (await first.json()).id)).json()).by, 'TPX');
+  await send(Object.assign({ by: 'TPX' }, tape), a); await send(Object.assign({ by: 'TPX' }, two), a); await send(two, a);
+  for (const by of ['KKK', 'abc', 'ABCD', 7]) assert.strictEqual((await send(Object.assign({ by }, tape), a)).status, 400, String(by));
+  const rows = (await (await fetch(base + '/api/scores', { headers: { Authorization: 'Bearer ' + a } })).json()).tapes.filter(x => x.name === 'TPX');
+  assert.deepStrictEqual(rows.map(x => [x.tapes, x.you]), [[2, true]]);
+});
+
 test('leaderboard: two phones can share initials, and each keeps its own row', async () => {
   const S = async (method, body, token, p = '/api/scores') => { const r = await fetch(base + p, { method, headers: { 'Content-Type': 'application/json', Origin: base, Authorization: 'Bearer ' + token }, body: body && JSON.stringify(body) }); return { status: r.status, j: await r.json() }; };
   const a = freshToken(), b = freshToken(), row = async (t) => (await S('GET', null, t)).j.levels[4].map(x => [x.name, x.fielded, !!x.you]);
