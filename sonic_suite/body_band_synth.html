@@ -67,7 +67,6 @@
   </section>
 
   <section class="panel" id="bandMount" aria-label="Style and chords"></section>
-  <section class="panel" id="looperMount" aria-label="Looper"></section>
   <section class="panel row" id="settingsMount" aria-label="Tempo"></section>
 
 <!-- TRACKDECK_V3_START -->
@@ -195,7 +194,7 @@ function onStep(abs, t) {
     put(48 + r + [0, 1, 0, 2][walk % 4], (s % 4 ? .45 : .6) + L[3] * .35);
   }
   while (queued.length) { const q = queued.shift(); put(q[0], q[1]); }
-  if (tickOn && !L.some((v, i) => v > PARTS[i].low) && s % 4 === 0 && !core.layers().length) SonicDrums.play(core, 1, 'rim', t, s ? .1 : .17, 0);
+  if (tickOn && !L.some((v, i) => v > PARTS[i].low) && s % 4 === 0 && !(window.SonicTape && SonicTape.isPlaying())) SonicDrums.play(core, 1, 'rim', t, s ? .1 : .17, 0);
 }
 
 // ---------- From a body to levels ----------
@@ -342,6 +341,7 @@ const cv = $('cv'), cx = cv.getContext('2d');
 function view() {   // where the picture (or the puppet's square) sits in the stage
   const w = cv.clientWidth, h = cv.clientHeight, r = source === 'cam' ? ratio : 1, s = Math.min(w, h / r); return { w, h, s, x: (w - s) / 2, y: (h - s * r) / 2 };
 }
+window.addEventListener('pointerdown', () => { if (source !== 'puppet' && !core.isPlaying()) core.play(); });   // a finished recording stops the clock
 const at = (e) => { const r = cv.getBoundingClientRect(), V = view(); return { x: (e.clientX - r.left - V.x) / V.s, y: (e.clientY - r.top - V.y) / V.s }; };
 cv.addEventListener('pointerdown', (e) => {
   if (source === 'cam' || source === 'phone') return;
@@ -414,7 +414,7 @@ function draw() {
 // ---------- Looper, chords and controls ----------
 core = SonicCore.create({
   id: 'body', accent: '#facc15', voices: VOICES, bpm: 112, bars: 2, reverb: .16, echo: .07, reverbSeconds: 1.8,
-  hello: 'Tap Record, dance for two bars, and it loops.',
+  hello: 'Tap Record, dance for four bars, and it goes round.',
   onStep: (abs, t) => { if (band) onStep(abs, t); },
   play: (v, ev, t, abs) => sound(v, ev.a, t + band.swing(ev.step), ev.b / 31, abs == null ? ev.step : abs),
   midi: (v, ev, abs) => {
@@ -428,11 +428,10 @@ core = SonicCore.create({
   },
   midiSteps: () => band.steps(),
   onPlayed: (v, ev) => show(ev.a, ev.b / 31 * .7),
-  evRow: (ev) => { const p = ev.a >> 4, k = ev.a & 15; return p === 0 ? (k === 0 ? 0 : k === 1 ? .08 : .16) : p === 1 ? .3 : p === 2 ? .42 + k * .015 : p === 3 ? .6 + k * .04 : 1; },
   params: { get: () => band ? { style: band.style().id, key: band.key() } : {}, set: (p) => { linkParams = p; if (band && p.has('style')) band.load(p); } },
   onLoad: () => buildVoices(),
-  shareText: (n) => n ? 'I danced this. Add a layer!' : 'Come and dance with me!',
-  mount: { looper: $('looperMount'), settings: $('settingsMount') }
+  shareText: () => 'Come and dance with me!',
+  mount: { settings: $('settingsMount') }
 });
 band = SonicBand.create({ core, mount: $('bandMount'), style: 'pop4', silent: true, onChange: (tempo) => { if (tempo) core.setTempo(band.style().bpm); else core.save(); } });
 if (core.fromLink && linkParams && linkParams.has('style')) band.load(linkParams);

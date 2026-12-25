@@ -69,7 +69,7 @@ let rows = new Array(BAR).fill(255);
 const P = SonicPage({
   id: 'blip', accent: '#e5e7eb', voices: [{ name: 'Blip', color: '#e5e7eb' }], bpm: 104, bars: 2, reverb: 0.12, echo: 0.04, scale: 'mpent', low: 36, selfPlaying: true,
   hello: 'Press Play, then Record to keep it. Then change tabs and record another on top.',
-  play: sound, onStep: step, evRow: (ev) => { const k = ev.a >> 6; return k === 0 ? .1 + (ev.a >> 2 & 15) / 18 : k === 2 ? .1 + (ev.a >> 2 & 15) / 14 : k === 1 ? .35 : .6; },
+  play: sound, onStep: step,
   midiPrograms: [12], midi: notes,
   params: { get: () => ({ tab, keep, five: dots.map(d => d.map(x => x.toString(36)).join('')).join('') || '-', cut: str(tree), rip: [rip.k, rip.n, rip.t, rip.off].join('.'), er: SonicPage.b64(rows) }), set: load },
   onLoad: () => show(tab), shareText: () => ['I made a beat with five dots.', 'I cut a beat into pieces.', 'I made a beat out of lines.', 'I rubbed out most of a beat. This is what was left.'][tab]
@@ -233,7 +233,6 @@ P.canvas(cv, (c, w, h) => {
     c.fillStyle = 'rgba(0,0,0,.22)'; for (let s = 1; s < BAR; s++) c.fillRect(Math.round(s / BAR * w), 0, 1, h); for (let r = 1; r < ROWS; r++) c.fillRect(0, Math.round(r / ROWS * h), w, 1);
     c.fillStyle = '#262626'; for (let s = 4; s < BAR; s += 4) c.fillRect(Math.round(s / BAR * w), 0, 1, h);
   }
-  if (P.parked()) tell('The loop has this one. Pick another tab to play on top.');
 });
 
 // ---------- Controls ----------
@@ -250,7 +249,7 @@ function tools() {
 }
 function show(k) {
   tab = k; document.documentElement.style.setProperty('--accent', TABS[k].c); $('tabs').innerHTML = '';
-  TABS.forEach((T, i) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(i === tab)); b.style.setProperty('--c', T.c); b.textContent = T.name; if (keep >> i & 1) b.appendChild(document.createElement('i')).title = 'Keeps going'; b.onclick = () => { if (P.parked()) keep = 0; P.wake(); show(i); core.save(); $('tabs').children[i].focus(); }; $('tabs').appendChild(b); });
+  TABS.forEach((T, i) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(i === tab)); b.style.setProperty('--c', T.c); b.textContent = T.name; if (keep >> i & 1) b.appendChild(document.createElement('i')).title = 'Keeps going'; b.onclick = () => { P.wake(); show(i); core.save(); $('tabs').children[i].focus(); }; $('tabs').appendChild(b); });
   $('keep').checked = !!(keep >> k & 1); $('hint').textContent = TABS[k].hint; cv.setAttribute('aria-label', TABS[k].name + '. ' + TABS[k].hint); tools(); tell(TABS[k].note);
 }
 $('keep').onchange = () => { keep = $('keep').checked ? keep | 1 << tab : keep & ~(1 << tab); show(tab); core.save(); };

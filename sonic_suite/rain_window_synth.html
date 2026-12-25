@@ -50,11 +50,11 @@ let raining = false, rate = 4, wind = 0, tilt = null, inTime = true, drops = [],
 const P = SonicPage({
   id: 'rain', accent: '#7dd3fc', voices: VOICES, bpm: 80, bars: 4, reverb: 0.4, reverbSeconds: 3.4, echo: 0.22, scale: 'insen', low: 57, selfPlaying: true,
   hello: 'Start the rain, then tap Record to keep some of it.',
-  play: sound, onStep: step, evRow: (ev) => ev.a >= 32 ? .05 : .2 + ev.a / 7 * .75,
+  play: sound, onStep: step,
   midiPrograms: [46, 11, 12, 114], midi: (v, ev) => ev.a >= 32 ? [{ n: P.midi(POTS[ev.a - 32 & 3]) - 12, len: 1, v: ev.b / 31 * .7, p: 47 }] : [{ n: P.midi(ev.a), len: 4, v: ev.b / 31 }],
   onPlayed: (v, ev) => ring(ev.a, ev.b / 31),
   params: { get: () => ({ rain: rate, wind, it: inTime ? 1 : 0 }), set: (p) => { if (p.has('rain')) rate = clamp(Math.round(+p.get('rain')) || 4, 1, 10); if (p.has('wind')) wind = clamp(Math.round(+p.get('wind')) || 0, -10, 10); if (p.has('it')) inTime = p.get('it') !== '0'; } },
-  onLoad: () => sync(), preview: () => hit(4, .7), shareText: (n) => n ? 'I recorded some rain. Add to it!' : 'Come and sit by this window.'
+  onLoad: () => sync(), preview: () => hit(4, .7), shareText: () => 'Come and sit by this window.'
 });
 const core = P.core;
 
@@ -128,12 +128,12 @@ P.canvas(cv, (c, w, h, dt, now) => {
   for (let i = splash.length - 1; i >= 0; i--) { const s = splash[i]; s.t += dt; s.vy += dt * .9; s.x += s.vx * dt; s.y += s.vy * dt; if (s.t > .5) { splash.splice(i, 1); continue; } c.fillStyle = `rgba(230,240,255,${1 - s.t * 2})`; c.beginPath(); c.arc(s.x * w, s.y * h, 1.7, 0, 7); c.fill(); }
   for (let i = 0; i < 4; i++) { pots[i] *= Math.exp(-dt * 6); const x = (i + .5) * w / 4, pw = w / 4 * .72, y = h * .915 + pots[i] * 2; const q = c.createLinearGradient(x - pw / 2, 0, x + pw / 2, 0); q.addColorStop(0, '#7c4a2d'); q.addColorStop(.4, '#c9875a'); q.addColorStop(1, '#6b3c22'); c.fillStyle = q; c.beginPath(); c.moveTo(x - pw / 2, y); c.lineTo(x + pw / 2, y); c.lineTo(x + pw * .38, h); c.lineTo(x - pw * .38, h); c.fill(); rr(c, x - pw / 2 - 4, y - 5, pw + 8, 10, 3); c.fill(); c.fillStyle = `rgba(150,200,240,${.4 + pots[i] * .5})`; c.beginPath(); c.ellipse(x, y - 3, pw * .46, 2.5 + pots[i] * 2, 0, 0, 7); c.fill(); }
   c.strokeStyle = '#e5e0d5'; c.lineWidth = 9; c.strokeRect(0, 0, w, h);
-  if (P.parked()) tell('The loop is raining for you. Touch the glass to start more.');
 });
 
 // ---------- Controls ----------
 function sync() { $('rate').value = rate; $('wind').value = wind; $('intime').checked = inTime; $('go').textContent = raining ? '■ Stop the rain' : '🌧 Start the rain'; $('tilt').textContent = tilt == null ? '📱 Tilt to steer it' : '■ Stop tilting'; }
-$('go').onclick = () => { raining = !raining || P.parked(); P.wake(); core.initAudio(); if (raining) { tell(''); core.play(); } else if (!core.layers().length) core.stop(); sync(); };
+$('go').onclick = () => { raining = !raining; P.wake(); core.initAudio(); if (raining) { tell(''); core.play(); } else core.stop(); sync(); };
+core.afterTake = () => { raining = false; sync(); };   // the tape has it now
 $('rate').oninput = () => { rate = +$('rate').value; core.save(); }; $('wind').oninput = () => { wind = +$('wind').value; core.save(); }; $('intime').onchange = () => { inTime = $('intime').checked; core.save(); };
 let got = false;
 function onTilt(e) {

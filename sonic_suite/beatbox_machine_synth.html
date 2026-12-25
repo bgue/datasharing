@@ -58,7 +58,7 @@
       <span id="last">Mic off.</span>
       <label class="t">Sensitivity <input id="sens" type="range" min="0.4" max="2.5" step="0.1" value="1" /></label>
     </div>
-    <p class="hint">Headphones work best: then the loop can't leak back into the mic. Tap a pad to hear it.</p>
+    <p class="hint">Headphones work best: then the tape can't leak back into the mic. Tap a pad to hear it.</p>
   </section>
 
   <section class="panel">
@@ -67,7 +67,6 @@
     <div class="row" style="margin-top: 6px;"><button class="b" id="forgetBtn" type="button">Forget my sounds</button></div>
   </section>
 
-  <section class="panel" id="looperMount" aria-label="Looper"></section>
   <section class="panel row" id="settingsMount" aria-label="Tempo"></section>
 
 <!-- TRACKDECK_V3_START -->
@@ -337,9 +336,8 @@ core = SonicCore.create({
   play: (voice, ev, t) => drum(voice, ev.a & 3, t, ev.b / 31),
   midi: (voice, ev) => [{ n: SOUNDS[ev.a & 3].piece, drum: true, v: ev.b / 31 }],
   onPlayed: (voice, ev, color) => { flashPad(ev.a & 3, color); popWord(ev.a & 3, ev.b / 31); },
-  evRow: (ev) => (ev.a & 3) / 3,
-  shareText: (n) => n ? 'I beatboxed this. Add a layer!' : 'Beatbox with me!',
-  mount: { looper: document.getElementById('looperMount'), settings: document.getElementById('settingsMount') }
+  shareText: () => 'Beatbox with me!',
+  mount: { settings: document.getElementById('settingsMount') }
 });
 
 function buildKits() {

@@ -51,7 +51,7 @@ const swing = () => lazy * .032;   // how late every other sixteenth is, in step
 const P = SonicPage({
   id: 'crate', accent: '#fbbf24', voices: VOICES, bpm: 78, bars: 4, reverb: .24, reverbSeconds: 2.6, echo: .16, scale: 'dorian', key: 2, low: 48, selfPlaying: true,
   hello: 'Drop the needle, then tap Record to keep some of it.',
-  play: sound, onStep: step, evRow: (ev) => ev.a >= 64 ? .95 : ev.a >= 48 ? .3 + (ev.a - 48) * .012 : ev.a >= 32 ? .02 + (ev.a - 32) * .05 : ev.a >= 16 ? .72 + (ev.a - 16) * .012 : .5 + ev.a * .012,
+  play: sound, onStep: step,
   midiPrograms: [4, 48, 52, 11],
   midi: (v, ev) => { const late = ev.step % 2 ? swing() : 0, vol = ev.b / 31; return ev.a >= 64 ? [] : ev.a >= 48 ? [{ n: P.midi(ev.a - 48) - 24, len: 3, v: vol, p: 33, late }] : ev.a >= 32 ? [{ drum: true, n: DRUMS[ev.a - 32] || 'hat', v: vol, late }] : ev.a >= 16 ? [{ n: P.midi(ev.a - 16) + 12, len: 5, v: vol, p: 59, late }] : [{ n: P.midi(ev.a), len: v === 0 || v === 3 ? 6 : 14, v: vol, late }]; },
   onPlayed: (v, ev) => seen(ev.a),
@@ -59,11 +59,11 @@ const P = SonicPage({
     get: () => ({ side, parts, lazy, dust }),
     set: (p) => { const n = (k, a, b, d) => { if (!p.has(k)) return d; const x = Math.round(+p.get(k)); return x === x ? clamp(x, a, b) : d; }; side = n('side', 1, 9999, side); parts = n('parts', 0, 31, parts); lazy = n('lazy', 0, 10, lazy); dust = n('dust', 0, 10, dust); pat = null; }
   },
-  onLoad: () => sync(), preview: () => { [0, 2, 4, 6].forEach(d => P.now(d, 20)); }, shareText: (n) => n ? 'I recorded over this record. Add to it!' : 'Put this record on.'
+  onLoad: () => sync(), preview: () => { [0, 2, 4, 6].forEach(d => P.now(d, 20)); }, shareText: () => 'Put this record on.'
 });
 const core = P.core;
 const D = SonicDrift(P, { go: $('go'), labels: ['▶ Drop the needle', '■ Lift the needle'], row: $('sleep'), tell, alive: () => core.isPlaying() || !!(window.SonicTape && SonicTape.recording()),   // the tape's count-in stops the clock for a moment
-   begin: () => { pat = null; now16 = -1; if (!core.isPlaying()) core.play(); }, end: (ringOut) => { if (!ringOut && core.isPlaying() && !core.layers().length) core.stop(); },
+   begin: () => { pat = null; now16 = -1; if (!core.isPlaying()) core.play(); }, end: (ringOut) => { if (!ringOut && core.isPlaying()) core.stop(); },
   bed: [{ crackle: true, type: 'lowpass', f: 6500, level: () => dust * .035 }, { type: 'bandpass', f: 3200, q: .3, level: () => dust * .0012 }, { f: 90, level: () => dust * .004 }] });
 
 function sound(v, ev, t) {
@@ -136,7 +136,6 @@ P.canvas(cv, (c, w, h, dt, now) => {
   const ax = w * .9, ay = h * .1, tr = on ? g.r * .8 : g.r * 1.17, ta = -.12, nx = g.x + Math.cos(ta + .5) * tr, ny = g.y + Math.sin(ta + .5) * tr; c.fillStyle = '#4b5563'; c.beginPath(); c.arc(ax, ay, 21, 0, 7); c.fill(); c.fillStyle = '#d1d5db'; c.beginPath(); c.arc(ax, ay, 12, 0, 7); c.fill(); c.strokeStyle = '#e5e7eb'; c.lineWidth = 5; c.lineCap = 'round'; c.beginPath(); c.moveTo(ax, ay); c.lineTo(ax + 3, h * .4); c.lineTo(nx, ny); c.stroke(); c.save(); c.translate(nx, ny); c.rotate(Math.atan2(ny - h * .4, nx - ax)); c.fillStyle = '#111827'; rr(c, -4, -7, 24, 14, 3); c.fill(); c.restore();
   lit = lit.map((v, i) => { const x = w - 15, y = h * .5 + i * 17; c.fillStyle = `rgba(251,191,36,${.16 + v * .84})`; c.beginPath(); c.arc(x, y, 4, 0, 7); c.fill(); c.fillStyle = `rgba(255,245,225,${.5 + v * .5})`; c.font = '600 10px system-ui'; c.textAlign = 'right'; c.fillText(PARTS[i], x - 9, y + 3.5); return v * Math.exp(-dt * 6); });
   for (let k = 0; k < 8; k++) { const bw = w / 8, x = k * bw + 3; horn[k] *= Math.exp(-dt * 4); c.fillStyle = '#d6a545'; rr(c, x, g.by - 20 + horn[k] * 3, bw - 6, 44, 9); c.fill(); c.fillStyle = `rgba(255,255,255,${.12 + horn[k] * .6})`; c.fill(); c.fillStyle = '#2c1c14'; c.font = '700 13px system-ui'; c.textAlign = 'center'; c.fillText(P.name(k), x + bw / 2 - 3, g.by + 7 + horn[k] * 3); }
-  if (P.parked()) tell('Your loop is playing now. Drop the needle to bring the rest back.');
 });
 
 // ---------- Controls ----------

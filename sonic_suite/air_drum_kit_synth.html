@@ -57,7 +57,6 @@
     </div>
   </section>
 
-  <section class="panel" id="looperMount" aria-label="Looper"></section>
 
   <section class="panel">
     <div class="row" style="justify-content: space-between;">
@@ -427,10 +426,9 @@ core = SonicCore.create({
   play: (voice, ev, t) => drum(voice, ev.a, t, ev.b / 31),
   midi: (voice, ev) => PIECES[ev.a] ? [{ n: PIECES[ev.a].id, drum: true, v: ev.b / 31 }] : [],
   onPlayed: (voice, ev, color) => flash(ev.a, ev.b / 31, color),
-  evRow: (ev) => ev.a / (PIECES.length - 1),
   params: { get: () => (lefty ? { lefty: 1 } : {}), set: (p) => { lefty = p.get('lefty') === '1'; document.getElementById('leftyToggle').checked = lefty; } },
-  shareText: (n) => n ? 'Here\'s my air drum beat. Add a layer!' : 'Air drum with me!',
-  mount: { looper: document.getElementById('looperMount'), settings: document.getElementById('settingsMount') }
+  shareText: () => 'Air drum with me!',
+  mount: { settings: document.getElementById('settingsMount') }
 });
 
 function buildKits() {

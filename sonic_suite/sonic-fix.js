@@ -20,7 +20,7 @@
   function get(k) { try { return JSON.parse(localStorage.getItem(k) || '""') || ''; } catch (e) { return ''; } }
   var reload = null;
 
-  // What goes with the words: the tape on this page, or failing that the page's own link (loop, key, sliders) -> what to upload, or null
+  // What goes with the words: the tape on this page, or failing that the page's own link (key, sliders) -> what to upload, or null
   function proof(page) {
     try { var T = window.SonicTape; if (T && T.layers().some(function (L) { return !L.audio; })) return { kind: 'notes', synth: page, tape: T.tape() }; } catch (e) {}
     var h = location.hash.slice(1); return /_synth\.html$/.test(page) && /^(v=\d|patch=[\w+\/=%-]+$)/.test(h) ? { kind: 'link', synth: page, hash: h } : null;

@@ -64,7 +64,6 @@
     <p class="hint">“Table hits only” uses the motion sensor to ignore talking and clapping: it only counts sounds the phone also feels. Works best on a wooden or hollow table.</p>
   </section>
 
-  <section class="panel" id="looperMount" aria-label="Looper"></section>
   <section class="panel row" id="settingsMount" aria-label="Tempo"></section>
 
 <!-- TRACKDECK_V3_START -->
@@ -426,9 +425,8 @@ core = SonicCore.create({
   play: (voice, ev, t) => strike(voice, ev.a & 3, t, ev.b / 31),
   midi: (voice, ev) => [{ n: ['kick', 'snare', 'conga', 'wood'][ev.a & 3], drum: true, v: ev.b / 31 }],
   onPlayed: (voice, ev, color) => { flashPad(ev.a & 3, color); impact(ev.a & 3, ev.b / 31, color); },
-  evRow: (ev) => (ev.a & 3) / 3,
-  shareText: (n) => n ? 'I knocked this out on a table. Add a layer!' : 'Turn a table into a drum kit!',
-  mount: { looper: document.getElementById('looperMount'), settings: document.getElementById('settingsMount') }
+  shareText: () => 'Turn a table into a drum kit!',
+  mount: { settings: document.getElementById('settingsMount') }
 });
 function buildKits() {
   const row = document.getElementById('kitRow'); row.innerHTML = '';

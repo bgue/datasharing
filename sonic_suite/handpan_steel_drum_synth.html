@@ -31,29 +31,15 @@
   button { font: inherit; cursor: pointer; border-radius: 12px; padding: 10px 14px; font-weight: 700; font-size: 14px; color: var(--text); background: var(--panel2); border: 1px solid var(--line); touch-action: manipulation; }
   button:active { transform: scale(.97); }
   button:disabled { opacity: .45; }
-  .looperBtns { display: flex; flex-wrap: wrap; gap: 8px; }
   #recBtn { background: var(--rec); border-color: transparent; }
   #recBtn.armed { animation: blink .5s steps(2) infinite; }
   #recBtn.rolling { background: #be123c; box-shadow: 0 0 0 3px rgba(244,63,94,.35); }
   #playBtn { background: #059669; border-color: transparent; }
-  #shareBtn { background: #2563eb; border-color: transparent; }
   #clipBtn { background: #db2777; border-color: transparent; }
   @keyframes blink { 50% { opacity: .55; } }
   .voices { display: flex; gap: 6px; flex-wrap: wrap; }
   .voices button { padding: 8px 12px; font-size: 13px; }
   .voices button.on { outline: 2px solid var(--accent); background: rgba(245,158,11,.16); }
-  #loopCanvas { width: 100%; height: 110px; display: block; border-radius: 12px; background: #07090e; border: 1px solid var(--line); }
-  #beatLights { display: flex; gap: 6px; align-items: center; }
-  #beatLights span { width: 12px; height: 12px; border-radius: 99px; background: #1f2937; transition: background .04s; }
-  #beatLights span.on { background: var(--accent); box-shadow: 0 0 10px var(--accent); }
-  #beatLights span.on.down { background: var(--warm); box-shadow: 0 0 12px var(--warm); }
-  #status { font: 12px ui-monospace, Menlo, monospace; color: var(--dim); }
-  #barReadout { font: 700 13px ui-monospace, Menlo, monospace; color: var(--warm); min-width: 54px; }
-  .layers { display: flex; flex-wrap: wrap; gap: 6px; }
-  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px 4px 10px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--line); font-size: 12px; font-weight: 600; }
-  .chip .dot { width: 9px; height: 9px; border-radius: 99px; }
-  .chip.muted { opacity: .45; text-decoration: line-through; }
-  .chip button { padding: 2px 8px; font-size: 11px; border-radius: 99px; }
   .stage { display: flex; justify-content: center; }
   #pan { width: min(92vw, 540px); height: min(92vw, 540px); touch-action: none; user-select: none; -webkit-user-select: none; display: block; }
   .hint { font-size: 12px; color: var(--dim); margin: 0; }
@@ -71,9 +57,6 @@
   .tdlabel { font-weight: 800; color: var(--warm); text-transform: uppercase; letter-spacing: .06em; font-size: 10px; }
   .filebtn { display: inline-block; padding: 6px 10px; border-radius: 9px; background: var(--panel2); border: 1px solid var(--line); font-weight: 700; cursor: pointer; }
   @media (max-width: 560px) {
-    #loopCanvas { height: 84px; }
-    .looperBtns { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; }
-    .looperBtns button { padding: 10px 6px; }
   }
 </style>
 <link rel="stylesheet" href="sonic-layout.css">
@@ -95,34 +78,12 @@
     <div class="stage"><canvas id="pan" aria-label="Handpan: tap the notes and the rim"></canvas></div>
   </section>
 
-  <section class="panel" aria-label="Looper">
-    <div class="row" style="justify-content: space-between; margin-bottom: 8px;">
-      <div class="looperBtns">
-        <button id="recBtn">● Record</button>
-        <button id="playBtn">▶ Play</button>
-        <button id="shareBtn">🔗 Send loop</button>
-        <button id="clipBtn">🎬 Clip</button>
-        <button id="undoBtn">↶ Undo</button>
-        <button id="clearBtn">✕ Clear</button>
-      </div>
-      <div class="row"><span id="barReadout">1.1</span><div id="beatLights" aria-hidden="true"><span></span><span></span><span></span><span></span></div></div>
-    </div>
-    <canvas id="loopCanvas" aria-label="Loop view: hits in each layer and the playhead"></canvas>
-    <div class="row" style="justify-content: space-between; margin-top: 8px;">
-      <div id="layers" class="layers"></div>
-      <span id="status">Tap the notes. Tap the outer rim for slaps.</span>
-    </div>
-    <div class="row" style="margin-top:8px">
-      <label class="ctl">Loop <select id="barsSelect"><option value="2" selected>2 bars</option><option value="4">4 bars</option></select></label>
-    <label class="ctl"><input id="clickToggle" type="checkbox" /> Click</label>
-    </div>
-  </section>
-
   <section class="panel row" aria-label="Key, scale and tempo" id="tuneRow">
     <label class="ctl">Key <select id="rootSelect"></select></label>
     <label class="ctl">Scale <select id="scaleSelect"></select> <span id="moodLabel" class="mood" hidden></span></label>
     <label class="ctl">Tuning <select id="tuneSelect"><option value="equal">Piano</option><option value="just">Pure</option></select></label>
     <label class="ctl">BPM <input id="bpmSlider" type="range" min="60" max="140" value="90" /> <b id="bpmVal">90</b></label>
+    <button id="shareBtn" class="sc-setup" type="button">🔗 Send this</button>
   </section>
 
 <script src="sonic-export.js"></script>
@@ -138,7 +99,7 @@
         <label class="filebtn">📂 Load <input id="tdLoadInput" type="file" accept=".mid,.midi,audio/midi,audio/x-midi,.json" class="hidden" /></label>
         <button id="tdExportBtn" type="button">⋯</button>
       </div>
-      <span id="tdStatus" style="font: 11px ui-monospace, Menlo, monospace; color: var(--dim);">Record 4 bars, then stack more on top</span>
+      <span id="tdStatus" style="font: 11px ui-monospace, Menlo, monospace; color: var(--dim);">Tap the notes, or the outer rim for slaps. Then tap Record.</span>
     </div>
     <div id="tdLayersRow"></div>
   </section>
@@ -146,15 +107,11 @@
 </div>
 <div id="toast"></div>
 
-<script src="sonic-clip.js"></script>
 <script>
 /* ============================================================
    Handpan & Steel Drum — Sonic Suite #29
    Modal synthesis: each note is a few tuned ringing partials
    with their own decay, like a struck metal shell.
-   The looper stores which field was hit (not pitches or audio),
-   so changing key or scale re-tunes every layer and a whole
-   loop fits in a share link.
    ============================================================ */
 
 const NOTE_NAMES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
@@ -186,12 +143,7 @@ const VOICES = [
   { id: 'tongue',  name: '🌙 Tongue Drum', color: '#c084fc' }
 ];
 
-const state = { root: 2, scale: 'kurd', tune: 'equal', bpm: 90, bars: 2, voice: 0, click: false };
-let layers = [];          // { voice, color, muted, events: [{ step, f, vel }] }   vel 1..31
-let recLayer = null, recStartAbs = 0, recEndAbs = 0;
-let isPlaying = false, recArmed = false;
-const STEPS_PER_BAR = 16;
-function totalSteps() { return state.bars * STEPS_PER_BAR; }
+const state = { root: 2, scale: 'kurd', tune: 'equal', bpm: 90, voice: 0 };
 function stepDur() { return 60 / state.bpm / 4; }
 
 function dingHz() { return C3 * Math.pow(2, state.root / 12) / (state.root > 6 ? 2 : 1); }
@@ -332,78 +284,10 @@ function playClick(time, down) {
   o.connect(g); g.connect(comp); o.start(time); o.stop(time + 0.06);
 }
 
-// ---------- Transport on the audio clock ----------
-let absStep = 0, nextStepTime = 0, schedTimer = null;
-const visualQueue = [];
-function stepOf(abs) { const t = totalSteps(); return ((abs % t) + t) % t; }
-
-function startTransport(countIn) {
-  initAudio();
-  absStep = countIn ? -STEPS_PER_BAR : 0;
-  nextStepTime = audioCtx.currentTime + 0.08;
-  isPlaying = true;
-  clearInterval(schedTimer); schedTimer = setInterval(scheduler, 25); scheduler();
-  syncButtons();
-}
-function stopTransport() {
-  isPlaying = false; clearInterval(schedTimer); schedTimer = null;
-  if (recLayer) finishRecording(false);
-  recArmed = false; visualQueue.length = 0; lastBeatAbs = null;
-  syncButtons(); showBeat(null);
-}
-function scheduler() {
-  if (!isPlaying) return;
-  while (nextStepTime < audioCtx.currentTime + 0.12) { scheduleStep(absStep, nextStepTime); nextStepTime += stepDur(); absStep++; }
-}
-function scheduleStep(abs, time) {
-  const countIn = abs < 0, s = stepOf(abs);
-  if ((state.click || countIn || recLayer) && s % 4 === 0) playClick(time, s % STEPS_PER_BAR === 0);
-  if (!countIn) {
-    const all = recLayer ? layers.concat([recLayer]) : layers;
-    all.forEach(L => {
-      if (L.muted) return;
-      L.events.forEach(ev => {
-        if (ev.step !== s || ev.skipAbs === abs) return;
-        playHit(L.voice, ev.f, time, ev.vel / 31);
-        visualQueue.push({ time, f: ev.f, color: L.color, vel: ev.vel / 31 });
-      });
-    });
-  }
-  if (recArmed && abs === 0 && !recLayer) beginRecording(0);
-  if (recLayer && abs === recEndAbs + 1) finishRecording(true);
-  visualQueue.push({ time, abs, beat: true });
-}
-function nowAbs() { if (!isPlaying || !audioCtx) return null; return absStep - (nextStepTime - audioCtx.currentTime) / stepDur(); }
-
-function beginRecording(startAbs) {
-  recArmed = false;
-  recLayer = { voice: state.voice, color: VOICES[state.voice].color, muted: false, events: [] };
-  recStartAbs = startAbs; recEndAbs = startAbs + totalSteps();
-  setStatus(`Recording ${state.bars} bars of ${VOICES[state.voice].name.replace(/^\S+ /, '')}…`);
-  syncButtons();
-}
-function finishRecording(keepIt) {
-  const L = recLayer; recLayer = null;
-  if (keepIt && L && L.events.length) {
-    L.events.forEach(e => { delete e.skipAbs; });
-    layers.push(L);
-    setStatus(`Layer ${layers.length} added. Try another sound and tap Overdub.`);
-  } else if (keepIt) setStatus('No hits that time. Tap Overdub and play along.');
-  syncButtons(); renderLayers(); updateHash();
-}
-
 function hit(f, vel) {
   initAudio();
   playHit(state.voice, f, audioCtx.currentTime, vel);
   addRipple(f, VOICES[state.voice].color, vel, true);
-  if (recLayer) {
-    const q = Math.round(nowAbs());
-    if (q >= recStartAbs && q <= recEndAbs) {
-      const ev = { step: stepOf(q), f, vel: Math.max(1, Math.round(vel * 31)), skipAbs: q };
-      const dup = recLayer.events.find(e => e.step === ev.step && e.f === ev.f);
-      if (dup) dup.vel = Math.max(dup.vel, ev.vel); else recLayer.events.push(ev);
-    }
-  }
 }
 
 // ---------- The pan: geometry, drawing, touch ----------
@@ -490,77 +374,15 @@ document.addEventListener('keydown', (e) => {
   else if (k === '0' || k === 'g') hit(FIELD_DING, 0.9);
   else if (k === 'z') hit(FIELD_DOUM, 0.85);
   else if (k === 'x') hit(FIELD_TAK, 0.85);
-  else if (k === ' ') { e.preventDefault(); document.getElementById('playBtn').click(); }
+  else if (k === ' ') { e.preventDefault(); document.getElementById('tdPlayBtn').click(); }
 });
 
-// ---------- Loop view, beat lights ----------
 const $ = (id) => document.getElementById(id);
-const cv = $('loopCanvas'), cx2 = cv.getContext('2d');
-let lastBeatAbs = null;
-function drawLoop() {
-  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
-  if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
-  cx2.setTransform(dpr, 0, 0, dpr, 0, 0); cx2.clearRect(0, 0, w, h);
-  const T = totalSteps(), sw = w / T;
-  for (let s = 0; s <= T; s++) { cx2.fillStyle = s % 16 === 0 ? 'rgba(253,230,138,.35)' : s % 4 === 0 ? 'rgba(148,163,184,.22)' : 'rgba(148,163,184,.07)'; cx2.fillRect(Math.round(s * sw), 0, 1, h); }
-  const all = recLayer ? layers.concat([recLayer]) : layers;
-  all.forEach(L => {
-    cx2.fillStyle = L.color;
-    L.events.forEach(ev => {
-      cx2.globalAlpha = (L.muted ? 0.2 : 0.4 + 0.6 * ev.vel / 31);
-      const y = h - 8 - (ev.f / (NFIELDS - 1)) * (h - 16);
-      cx2.beginPath(); cx2.arc(ev.step * sw + sw / 2, y, Math.max(2.5, Math.min(5, sw * 0.4)), 0, Math.PI * 2); cx2.fill();
-    });
-  });
-  cx2.globalAlpha = 1;
-  const a = nowAbs();
-  if (a != null) {
-    if (a < 0 && recArmed) { cx2.fillStyle = 'rgba(244,63,94,.18)'; cx2.fillRect(0, 0, w, h); cx2.fillStyle = '#fecdd3'; cx2.font = '700 22px system-ui'; cx2.textAlign = 'center'; cx2.fillText(String(Math.ceil(-a / 4)), w / 2, h / 2 + 8); }
-    else { const x = (((a % T) + T) % T) * sw; cx2.fillStyle = recLayer ? '#f43f5e' : '#fde68a'; cx2.fillRect(x - 1, 0, 2, h); if (recLayer) { cx2.fillStyle = 'rgba(244,63,94,.10)'; cx2.fillRect(0, 0, x, h); } }
-  }
-}
-function showBeat(abs) {
-  const lights = document.querySelectorAll('#beatLights span');
-  if (abs == null) { lights.forEach(l => l.classList.remove('on', 'down')); $('barReadout').textContent = '1.1'; return; }
-  const s = stepOf(abs), beat = Math.floor((s % 16) / 4);
-  lights.forEach((l, i) => { l.classList.toggle('on', i === beat); l.classList.toggle('down', i === beat && beat === 0); });
-  $('barReadout').textContent = abs < 0 ? `in ${4 - beat}` : `${Math.floor(s / 16) + 1}.${beat + 1}`;
-}
-function frame() {
-  if (audioCtx) {
-    const now = audioCtx.currentTime;
-    while (visualQueue.length && visualQueue[0].time <= now) {
-      const v = visualQueue.shift();
-      if (v.beat) { if (v.abs !== lastBeatAbs) { lastBeatAbs = v.abs; showBeat(v.abs); } }
-      else addRipple(v.f, v.color, v.vel, false);
-    }
-  }
-  drawPan(); drawLoop();
-  requestAnimationFrame(frame);
-}
+function frame() { drawPan(); requestAnimationFrame(frame); }
 
 // ---------- UI ----------
 let toastTimer = null;
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2200); }
-function setStatus(msg) { $('status').textContent = msg; }
-function syncButtons() {
-  const rec = $('recBtn');
-  rec.classList.toggle('armed', recArmed); rec.classList.toggle('rolling', !!recLayer);
-  rec.textContent = recLayer ? '■ Recording…' : recArmed ? 'Count-in…' : (layers.length ? '● Overdub' : '● Record');
-  $('playBtn').textContent = isPlaying ? '■ Stop' : '▶ Play';
-  $('undoBtn').disabled = !layers.length && !recLayer;
-}
-function renderLayers() {
-  const box = $('layers'); box.innerHTML = '';
-  layers.forEach((L, i) => {
-    const c = document.createElement('span');
-    c.className = 'chip' + (L.muted ? ' muted' : '');
-    c.innerHTML = `<span class="dot" style="background:${L.color}"></span>${i + 1}. ${VOICES[L.voice].name.replace(/^\S+ /, '')} <button type="button" data-a="mute">${L.muted ? 'Unmute' : 'Mute'}</button><button type="button" data-a="del">✕</button>`;
-    c.querySelector('[data-a=mute]').onclick = () => { L.muted = !L.muted; renderLayers(); updateHash(); };
-    c.querySelector('[data-a=del]').onclick = () => { layers.splice(i, 1); renderLayers(); syncButtons(); updateHash(); };
-    box.appendChild(c);
-  });
-}
 function buildVoices() {
   const row = $('voiceRow'); row.innerHTML = '';
   VOICES.forEach((v, i) => {
@@ -571,33 +393,11 @@ function buildVoices() {
 }
 
 // ---------- Share links ----------
-function b64urlFromBytes(u8) { let s = ''; u8.forEach(b => { s += String.fromCharCode(b); }); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
-function bytesFromB64url(str) { const s = atob(str.replace(/-/g, '+').replace(/_/g, '/')); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
-function encodeLayers() {
-  const out = [];
-  layers.slice(0, 8).forEach(L => {
-    const evs = L.events.slice(0, 255);
-    out.push((L.voice & 7) | (L.muted ? 8 : 0), evs.length);
-    evs.forEach(e => out.push(e.step & 127, e.f & 15, e.vel & 31));
-  });
-  return b64urlFromBytes(new Uint8Array(out));
-}
-function decodeLayers(str) {
-  const u = bytesFromB64url(str), res = []; let i = 0;
-  while (i + 1 < u.length) {
-    const voice = u[i] & 7, muted = !!(u[i] & 8), n = u[i + 1]; i += 2;
-    if (voice >= VOICES.length) break;
-    const events = [];
-    for (let k = 0; k < n && i + 2 < u.length; k++, i += 3) { if (u[i + 1] < NFIELDS) events.push({ step: u[i] % 64, f: u[i + 1], vel: Math.max(1, u[i + 2] & 31) }); }
-    res.push({ voice, muted, color: VOICES[voice].color, events });
-  }
-  return res;
-}
 function hashParams() {
   const p = new URLSearchParams();
   p.set('v', '1'); p.set('key', String(state.root)); p.set('scale', state.scale); p.set('tune', state.tune);
-  p.set('bpm', String(state.bpm)); p.set('bars', String(state.bars));
-  Object.entries(space.get()).forEach(([k, v]) => p.set(k, v)); if (layers.length) p.set('loop', encodeLayers());
+  p.set('bpm', String(state.bpm));
+  Object.entries(space.get()).forEach(([k, v]) => p.set(k, v));
   return p.toString();
 }
 let hashTimer = null;
@@ -609,17 +409,14 @@ function loadFromHash() {
   if (SCALES[p.get('scale')]) state.scale = p.get('scale');
   if (p.get('tune') === 'equal' || p.get('tune') === 'just') state.tune = p.get('tune');
   const bpm = Number(p.get('bpm')); if (bpm >= 60 && bpm <= 140) state.bpm = bpm;
-  if (p.get('bars') === '2' || p.get('bars') === '4') state.bars = Number(p.get('bars'));
   space.set(p);
-  try { layers = p.get('loop') ? decodeLayers(p.get('loop')) : []; } catch (e) { layers = []; }
-  layers.forEach(L => L.events = L.events.filter(e => e.step < totalSteps()));
   return true;
 }
-async function shareLoop() {
+function shareThis() {
   clearTimeout(hashTimer); history.replaceState(null, '', '#' + hashParams());
   const url = location.href, sc = SCALES[state.scale];
-  const text = layers.length ? `Here's my ${sc.mood} handpan loop in ${NOTE_NAMES[state.root]} ${sc.name}. Add a layer!` : `Jam with me on handpan in ${NOTE_NAMES[state.root]} ${sc.name}`;
-  SonicExport.share({ title: 'Handpan loop', text, url });
+  const text = `Jam with me on handpan in ${NOTE_NAMES[state.root]} ${sc.name}`;
+  SonicExport.share({ title: 'Handpan', text, url });
 }
 
 // ---------- Controls ----------
@@ -629,53 +426,21 @@ function fillSelects() {
 }
 function syncControls() {
   $('rootSelect').value = String(state.root); $('scaleSelect').value = state.scale; $('tuneSelect').value = state.tune;
-  $('bpmSlider').value = String(state.bpm); $('bpmVal').textContent = state.bpm; $('barsSelect').value = String(state.bars);
+  $('bpmSlider').value = String(state.bpm); $('bpmVal').textContent = state.bpm;
   $('moodLabel').textContent = SCALES[state.scale].mood;
 }
 $('rootSelect').onchange = (e) => { state.root = Number(e.target.value); syncControls(); updateHash(); };
 $('scaleSelect').onchange = (e) => { state.scale = e.target.value; syncControls(); updateHash(); };
 $('tuneSelect').onchange = (e) => { state.tune = e.target.value; updateHash(); };
 $('bpmSlider').oninput = (e) => { state.bpm = Number(e.target.value); $('bpmVal').textContent = state.bpm; if (delay) delay.delayTime.setTargetAtTime(stepDur() * 3, audioCtx.currentTime, 0.1); updateHash(); };
-$('barsSelect').onchange = (e) => {
-  const nb = Number(e.target.value);
-  if (nb < state.bars && layers.some(L => L.events.some(ev => ev.step >= nb * 16)) && !confirm('Shorten the loop? Hits in bars 3–4 will be removed.')) { e.target.value = String(state.bars); return; }
-  if (recLayer) finishRecording(true);
-  state.bars = nb; layers.forEach(L => L.events = L.events.filter(ev => ev.step < totalSteps())); renderLayers(); updateHash();
-};
-$('clickToggle').onchange = (e) => { state.click = e.target.checked; };
-$('recBtn').onclick = () => {
-  initAudio();
-  if (recLayer) { finishRecording(true); return; }
-  if (recArmed) { recArmed = false; if (!layers.length) stopTransport(); syncButtons(); return; }
-  if (!isPlaying) { recArmed = true; startTransport(true); setStatus('Count-in: 4 clicks, then play!'); }
-  else beginRecording(Math.round(nowAbs()));
-  syncButtons();
-};
-$('playBtn').onclick = () => { if (isPlaying) stopTransport(); else { startTransport(false); setStatus(layers.length ? 'Looping. Tap Overdub to add a layer.' : 'Playing. Tap Record to capture a loop.'); } };
-$('undoBtn').onclick = () => { if (recLayer) recLayer = null; else layers.pop(); renderLayers(); syncButtons(); updateHash(); setStatus('Removed the last layer.'); };
-$('clearBtn').onclick = () => { if (layers.length && !confirm('Clear every layer?')) return; recLayer = null; layers = []; renderLayers(); syncButtons(); updateHash(); setStatus('Cleared. Tap Record to start fresh.'); };
-$('shareBtn').onclick = shareLoop;
-window.addEventListener('hashchange', () => { if (loadFromHash()) { syncControls(); renderLayers(); syncButtons(); } });
+$('shareBtn').onclick = shareThis;
+window.addEventListener('hashchange', () => { if (loadFromHash()) { syncControls(); } });
 
 // ---------- Boot ----------
 fillSelects();
-const fromLink = loadFromHash();
-syncControls(); buildVoices(); renderLayers(); syncButtons();
-if (fromLink && layers.length) setStatus(`Loaded a ${layers.length}-layer loop. Tap Play, then Overdub to add yours.`);
+loadFromHash();
+syncControls(); buildVoices();
 requestAnimationFrame(frame);
-
-// ---------- Make a clip ----------
-if (window.SonicClip) SonicClip.register({
-  button: $('clipBtn'), name: 'Handpan', accent: '#f59e0b', fileBase: 'handpan',
-  subtitle: () => `${NOTE_NAMES[state.root]} ${SCALES[state.scale].name} · ${state.bpm} BPM`,
-  getAudio: () => { initAudio(); return { ctx: audioCtx, bus: masterGain }; },
-  loopSeconds: () => layers.length ? totalSteps() * stepDur() : 0,
-  startLoop: () => { if (isPlaying) stopTransport(); startTransport(false); },
-  stopLoop: () => stopTransport(),
-  drawVisual: (c, x, y, w, h) => c.drawImage(pan, x, y, w, h),
-  loopCanvas: cv,
-  shareText: () => { clearTimeout(hashTimer); history.replaceState(null, '', '#' + hashParams()); return `My ${SCALES[state.scale].mood} handpan loop. Add a layer: ${location.href}`; }
-});
 </script>
 
 <script src="sonic-tape-synths.js"></script>

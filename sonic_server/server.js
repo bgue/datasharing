@@ -782,7 +782,7 @@ async function landing(req, res, id) {
   } else {
     target += '?tape=' + id;
   }
-  const title = synthTitle(meta.synth), what = (meta.kind === 'notes' ? 'A tape from ' : 'A loop from ') + esc(title);
+  const title = synthTitle(meta.synth), what = (meta.kind === 'notes' ? 'A tape from ' : 'A sound from ') + esc(title);
   const nonce = b64url(crypto.randomBytes(12));
   const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">

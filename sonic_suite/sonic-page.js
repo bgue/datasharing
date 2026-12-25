@@ -1,12 +1,12 @@
 /* sonic-page.js: the parts every newer instrument (#40 on) shares. Load after sonic-export.js and sonic-core.js.
      const P = SonicPage({ id, accent, voices, bpm, bars, reverb, echo, hello, play(voice, ev, t), midi, ...the rest of a SonicCore spec,
                            scale: 'pent', key: 0, low: 48, selfPlaying: false, params: { get, set } })
-   It adds the voice buttons, key and scale menus, looper and tape deck to the page's .wrap, and returns:
+   It adds the voice buttons, key and scale menus, tempo and tape deck to the page's .wrap, and returns:
      P.core                      the SonicCore
      P.midi(d) P.hz(d) P.name(d) scale step (0 = the key, low octave) -> MIDI note, Hz, letter
      P.now(a, b)                 play a note this instant and record it; returns the recorded event or null
      P.put(a, b, t)              the same for a note scheduled at t (from onStep)
-     P.live()                    may the page play by itself? Not inside a tape, and not on top of a layer just recorded from it
+     P.live()                    may the page play by itself? Not inside a tape
      P.wake()                    call when the player touches the instrument itself
      P.bell / P.osc / P.hiss     small sound makers
      P.canvas(cv, draw) P.touch(cv, { down, move, up })
@@ -75,9 +75,9 @@
     P.setScale = function (id) { var i = SCALES.findIndex(function (s) { return s.id === id; }); if (i >= 0) { P.scaleI = i; sync(); changed(); } };
     function changed() { if (o.onScale) o.onScale(); core.save(); }
     P.controls = ctl; if (!o.bare && (o.voices.length > 1 || o.scale !== null)) wrap.appendChild(ctl);
-    var loopBox = el('section', 'panel'), setBox = el('section', 'panel row'), deck = el('section', 'panel st-deck', DECK);
-    loopBox.setAttribute('aria-label', 'Looper'); setBox.setAttribute('aria-label', 'Tempo'); deck.id = 'trackDeckBar'; deck.setAttribute('aria-label', 'Tape deck');
-    if (!o.bare) { wrap.appendChild(loopBox); wrap.appendChild(setBox); wrap.appendChild(deck); }   // bare: sounds and clock only
+    var setBox = el('section', 'panel row'), deck = el('section', 'panel st-deck', DECK);
+    setBox.setAttribute('aria-label', 'Tempo'); deck.id = 'trackDeckBar'; deck.setAttribute('aria-label', 'Tape deck');
+    if (!o.bare) { wrap.appendChild(setBox); wrap.appendChild(deck); }   // bare: sounds and clock only
     function voices() {
       voiceRow.innerHTML = ''; voiceRow.hidden = o.voices.length < 2;
       o.voices.forEach(function (v, i) {
@@ -91,14 +91,10 @@
 
     // ---- playing by itself ----
     // Inside a tape nobody touches the page, so it stays quiet and only the recorded notes sound.
-    var awake = false, parked = false, seen = 0;
+    var awake = false;
     ['pointerdown', 'keydown'].forEach(function (n) { document.addEventListener(n, function (e) { if (e.isTrusted) awake = true; }, true); });
-    P.live = function () {
-      var n = core.layers().length; if (n > seen && o.selfPlaying) parked = true; if (!n) parked = false; seen = n;
-      return awake && !parked;
-    };
-    P.wake = function () { awake = true; if (parked) { parked = false; } };
-    P.parked = function () { P.live(); return parked; };
+    P.live = function () { return awake; };
+    P.wake = function () { awake = true; };
 
     var spec = Object.assign({}, o, {
       params: {
@@ -110,11 +106,10 @@
         }
       },
       onLoad: function () { sync(); if (o.onLoad) o.onLoad(); },
-      mount: { looper: loopBox, settings: setBox }
+      mount: { settings: setBox }
     });
     core = P.core = SonicCore.create(spec);
     window.core = core;   // the tape deck looks for it by this name
-    seen = core.layers().length; if (o.selfPlaying && seen) parked = true;
     voices(); sync();
     var go = document.getElementById('go'); if (go && !o.bare) core.shareAt(go);
 

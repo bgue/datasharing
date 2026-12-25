@@ -8,10 +8,12 @@
    SonicExport.saveMidi(song, fileName)            share sheet on phones, download elsewhere
    SonicExport.midiData(bytes)                     -> that text, or null
    SonicExport.wav(channels, rate)                 Float32Arrays -> 16-bit WAV bytes
+   SonicExport.mp3([left, right], rate, onto)      -> a promise of MP3 bytes
+   SonicExport.saveFile({ name, bytes, type })     share sheet on phones, download elsewhere
    SonicExport.saveWavs(files, name)               one file per layer (a zip when it can't share)
    SonicExport.menu(title, items)                  the sheet behind the "…" button; items: [label, what it does, more words], or [heading]
    SonicExport.more(tape items, help kind)         the whole "…" menu for this synth
-   SonicExport.share({ url, text, title })         the sheet behind every "Send": a QR code, Send and Copy
+   SonicExport.share({ url, text, title })         the sheet behind every "Send": a QR code, Send as message and Copy. more: [words, [[label, fn], ...]] adds a row
    SonicExport.DRUM                                drum name -> General MIDI drum note
    ============================================================ */
 (function () {
@@ -74,6 +76,31 @@
     try { ok = !!navigator.share && navigator.maxTouchPoints > 0 && navigator.canShare && navigator.canShare({ files: list }); } catch (e) {}
     function save() { fallback(); return 'saved'; }
     return ok ? navigator.share({ files: list }).then(function () { return 'shared'; }, function (e) { return e && e.name === 'AbortError' ? 'cancelled' : save(); }) : Promise.resolve(save());
+  }
+
+  function saveFile(f) { return deliver([f], function () { download(new Blob([f.bytes], { type: f.type }), f.name); }); }
+  // [left, right] -> mp3 bytes, a little at a time so the page keeps moving. onto(0..1) hears how far it is.
+  function mp3(chs, rate, onto) {
+    if (rate !== 44100 && rate !== 48000 && rate !== 32000) {   // an mp3 can't hold the other speeds
+      var k = rate / 48000, len = Math.floor(chs[0].length / k); rate = 48000;
+      chs = chs.map(function (c) { var o = new Float32Array(len); for (var i = 0; i < len; i++) { var x = i * k, j = x | 0; o[i] = c[j] + ((c[j + 1] || 0) - c[j]) * (x - j); } return o; });
+    }
+    return script('vendor/lame.js', function () { return window.lamejs; }).then(function () {
+      return new Promise(function (ok, no) {
+        if (!window.lamejs) return no(new Error('no encoder'));
+        var enc = new window.lamejs.Mp3Encoder(2, rate, 160), n = chs[0].length, at = 0, STEP = 1152, parts = [];
+        var ints = function (c) { var a = new Int16Array(Math.min(STEP, n - at)); for (var i = 0; i < a.length; i++) a[i] = Math.max(-1, Math.min(1, c[at + i])) * 32767; return a; };
+        (function go() {
+          try {
+            var until = Date.now() + 40;
+            while (at < n && Date.now() < until) { parts.push(new Uint8Array(enc.encodeBuffer(ints(chs[0]), ints(chs[1])))); at += STEP; }
+            if (at < n) { if (onto) onto(at / n); setTimeout(go, 0); return; }
+            parts.push(new Uint8Array(enc.flush()));
+          } catch (e) { return no(e); }
+          var out = new Uint8Array(parts.reduce(function (s, p) { return s + p.length; }, 0)), o = 0; parts.forEach(function (p) { out.set(p, o); o += p.length; }); ok(out);
+        })();
+      });
+    });
   }
 
   function help(kind) {
@@ -153,8 +180,8 @@
   // Each synth has one … button (on the tape deck, or its own on Pass the Loop). This is the whole menu.
   var HELP = 'GarageBand, Ableton and most music apps can open it.';
   var FOLD = [   // [button or file input on the page, group, words, more words]
-    ['#clipBtn', 'loop', 'Video clip', 'Records the synth playing, as a video to send.'],
-    ['.sc-midi,#gbBtn,#midi', 'loop', 'Loop as a MIDI file (.mid)', 'Only the notes. ' + HELP],
+    ['#midi', 'loop', 'Loop as a MIDI file (.mid)', 'Only the notes. ' + HELP],
+    ['.sc-setup', 'sound', 'Send this set-up', 'A link that opens this synth with your sound, key and speed.'],
     ['#exportMidiBtn', 'sound', 'MIDI file (.mid)', 'Only the notes this synth is set to play. ' + HELP],
     ['#shareMidiBtn', 'sound', 'Send the MIDI file', 'Opens the share sheet, for Messages, Mail or AirDrop.'],
     ['#interopDownloadBtn,#exportPatchBtn,#exportBtn', 'sound', 'Save this sound', 'A small file with your settings on this page.'],
@@ -166,7 +193,7 @@
   function hide(e) { e.style.setProperty('display', 'none', 'important'); }
   function more(tape, kind) {
     var b = [], k = hasNotes ? 'midi' : kind;
-    var loops = parts.loop.filter(function (x) { return x.at.offsetParent || x.at.closest('.sl-fold'); });   // Pass the Loop: only once it is finished
+    var loops = parts.loop.filter(function (x) { return x.at.offsetParent; });   // Pass the Loop: only once it is finished
     if (loops.length) b = b.concat([['This loop']], loops);
     if (tape && tape.length) b = b.concat([['This tape']], tape);
     if (parts.sound.length) b = b.concat([['This sound']], parts.sound);
@@ -180,7 +207,7 @@
     FOLD.forEach(function (F) {
       var found = document.querySelectorAll(F[0]), e = null; if (!found.length) return;
       F[0].split(',').some(function (q) { return (e = document.querySelector(q)); });   // the first one named does the job
-      var item = [F[2], function () { var box = at.closest('.sl-fold'); if (box) box.dispatchEvent(new Event('sl-open')); e.click(); if (F[1] === 'loop' && at.scrollIntoView) at.scrollIntoView({ block: 'nearest' }); }, F[3]];
+      var item = [F[2], function () { e.click(); }, F[3]];
       parts[F[1]].push(item);
       if (/MIDI/.test(F[2])) hasNotes = true;
       var at = item.at = e.parentNode;
@@ -271,7 +298,7 @@
     var url = o.url, web = /^https?:/.test(url) && !!window.fetch, from = document.activeElement, s = document.createElement('div');
     s.className = 'sx-menu sx-send'; s.setAttribute('role', 'dialog'); s.setAttribute('aria-modal', 'true'); s.setAttribute('aria-label', 'Send it');
     s.innerHTML = '<div><b>Send it</b><div class="sx-qr"></div><p class="sx-say" aria-live="polite"></p><p class="sx-url"></p><label class="sx-from">From <input class="sx-ini" aria-label="Your initials"></label><button type="button" class="sx-short" hidden>Make the link shorter</button>' +
-      '<div class="sx-two"><button type="button" class="sx-go">Send</button><button type="button" class="sx-copy">Copy link</button></div><button type="button" class="sx-close">Close</button></div>';
+      '<div class="sx-two"><button type="button" class="sx-go">Send as message</button><button type="button" class="sx-copy">Copy link</button></div><p class="sx-or"></p><div class="sx-two sx-alt"></div><button type="button" class="sx-close">Close</button></div>';
     function $(c) { return s.querySelector('.sx-' + c); }
     function shut() { s.remove(); document.removeEventListener('keydown', key, true); if (from && from.focus) from.focus(); }
     function key(e) { if (document.querySelector('.scd-sheet')) return; e.stopPropagation(); if (e.key === 'Escape') shut(); }
@@ -300,6 +327,7 @@
       var ok = function () { $('copy').textContent = 'Copied'; };
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(ok, function () { prompt('Copy this link:', url); }); else prompt('Copy this link:', url);
     };
+    if (o.more) { $('or').textContent = o.more[0]; o.more[1].forEach(function (x) { var b = document.createElement('button'); b.type = 'button'; b.textContent = x[0]; b.onclick = function () { shut(); x[1](); }; $('alt').appendChild(b); }); } else $('or').style.display = $('alt').style.display = 'none';
     $('short').onclick = function () { trim(true); }; $('close').onclick = shut; s.onclick = function (e) { if (e.target === s) shut(); };
     document.body.appendChild(s); document.addEventListener('keydown', key, true); wait(true); $('close').focus();
     script('vendor/qrcode.js', function () { return window.qrcode || !web; }).then(function () {
@@ -310,5 +338,5 @@
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fold); else setTimeout(fold, 0);
 
-  window.SonicExport = { menu: menu, more: more, share: share, who: who, initials: initials, qr: qr, midi: midi, midiData: midiData, saveMidi: saveMidi, wav: wav, saveWavs: saveWavs, zip: zip, DRUM: DRUM, help: help };
+  window.SonicExport = { menu: menu, more: more, share: share, who: who, initials: initials, qr: qr, midi: midi, midiData: midiData, saveMidi: saveMidi, saveFile: saveFile, mp3: mp3, wav: wav, saveWavs: saveWavs, zip: zip, DRUM: DRUM, help: help };
 })();

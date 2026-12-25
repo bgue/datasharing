@@ -47,11 +47,11 @@ const amp = new Float32Array(N), born = new Float32Array(N), shown = new Float32
 const P = SonicPage({
   id: 'rubber-band', accent: '#fb7185', voices: VOICES, bpm: 98, bars: 2, reverb: 0.1, echo: 0.05, scale: 'mpent', low: 36,
   hello: 'Pluck a bass line, then tap Record and play it again.',
-  play: sound, evRow: (ev) => ev.a / TOP,
+  play: sound,
   midiPrograms: [32, 36, 38, 39], midi: (v, ev) => [{ n: P.midi(ev.a), len: 3, v: Math.max(.3, (ev.b & 31) / 31) }],
   onPlayed: (v, ev) => shake(Math.min(N - 1, ev.b >> 5), (ev.b & 31) / 31),
   params: { get: () => ({ pegs: degs.join('.') }), set: (p) => { if (p.has('pegs')) p.get('pegs').split('.').slice(0, N).forEach((x, i) => { degs[i] = clamp(Math.round(+x) || 0, 0, TOP); }); } },
-  preview: () => P.now(degs[0], 24), shareText: (n) => n ? 'I made a bass line out of rubber bands. Add something on top!' : 'Come and twang these.'
+  preview: () => P.now(degs[0], 24), shareText: () => 'Come and twang these.'
 });
 const core = P.core;
 

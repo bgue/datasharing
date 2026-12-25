@@ -97,7 +97,7 @@ const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } ca
 // C: the loop we are in. bars is there only when it is finished (or for link loops, where the page knows but doesn't tell).
 let C = { how: 'new', len: 8, bpm: 96, key: 0, scale: 'pent', count: 0, who: [], tail: null }, voice = 0, mine = [], sent = false, mode = null, t0 = 0, litPad = {};
 
-const P = SonicPage({ id: 'pass-the-loop', bare: true, accent: '#38bdf8', voices: VOICES, bpm: 96, bars: 1, reverb: 0.2, echo: 0.1, scale: 'pent', play: () => {}, evRow: () => 0, onStep: step });
+const P = SonicPage({ id: 'pass-the-loop', bare: true, accent: '#38bdf8', voices: VOICES, bpm: 96, bars: 1, reverb: 0.2, echo: 0.1, scale: 'pent', play: () => {}, onStep: step });
 const core = P.core;
 
 function sound(v, n, t, vel) {

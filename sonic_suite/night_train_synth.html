@@ -50,14 +50,14 @@ let trip = 1928, speed = 4, sleepy = 4, sky = 0, st = null, moved = 0, lastStati
 const P = SonicPage({
   id: 'train', accent: '#fbbf24', voices: VOICES, bpm: 70, bars: 4, reverb: .5, reverbSeconds: 4.5, echo: .16, scale: 'major', low: 48, selfPlaying: true,
   hello: 'Get on the train, then tap Record to keep some of it.',
-  play: sound, evRow: (ev) => ev.a >= 64 ? .02 + (ev.a - 64) * .03 : .2 + ev.a / 21 * .8, midiPrograms: [89, 91, 4, 98],
+  play: sound, midiPrograms: [89, 91, 4, 98],
   midi: (v, ev) => ev.a === 64 || ev.a === 65 ? [{ drum: true, n: 'floor', v: ev.b / 31 * .6 }] : ev.a === 66 ? [0, 2, 4].map(d => ({ n: P.midi(d) + 12, len: 10, v: ev.b / 31 * .5, p: 60 })) : ev.a === 67 ? [{ n: 88, len: 2, v: ev.b / 31 * .5, p: 14 }] : [{ n: P.midi(ev.a) - 12, len: v === 2 ? 14 : 32, v: ev.b / 31 }],
   onPlayed: (v, ev) => { if (ev.a === 64) jolt = 1; },
   params: {
     get: () => ({ trip, speed, sleepy, sky }),
     set: (p) => { const n = (k, a, b, d) => { if (!p.has(k)) return d; const x = Math.round(+p.get(k)); return x === x ? clamp(x, a, b) : d; }; trip = n('trip', 1, 9999, trip); speed = n('speed', 1, 10, speed); sleepy = n('sleepy', 0, 10, sleepy); sky = n('sky', 0, 3, sky); }
   },
-  onLoad: () => sync(), preview: () => { P.now(7, 22); P.now(9, 18); P.now(11, 18); }, shareText: (n) => n ? 'I recorded part of a train trip. Add to it!' : 'Get on the night train with me.'
+  onLoad: () => sync(), preview: () => { P.now(7, 22); P.now(9, 18); P.now(11, 18); }, shareText: () => 'Get on the night train with me.'
 });
 const core = P.core;
 const D = SonicDrift(P, { go: $('go'), labels: ['🚂 Get on the train', '■ Get off'], row: $('sleep'), tell, begin, streams: () => [st.stop, st.rail, st.bell, st.horn].concat(st.pads), end: () => { lastStation = -99; },
@@ -123,7 +123,6 @@ P.canvas(cv, (c, W, H, dt, now) => {
   const ty = H - 46 + jolt * .7; c.fillStyle = '#6d4128'; c.fillRect(0, ty, W, 60); c.fillStyle = '#93603c'; c.fillRect(0, ty, W, 4);
   const lx = W * .16; const lg = c.createRadialGradient(lx, ty - 40, 4, lx, ty - 40, 130); lg.addColorStop(0, lit + '66'); lg.addColorStop(1, lit + '00'); c.fillStyle = lg; c.fillRect(lx - 130, ty - 170, 260, 216); c.fillStyle = '#c9a15a'; c.fillRect(lx - 2, ty - 28, 4, 28); rr(c, lx - 13, ty - 4, 26, 5, 2); c.fill(); c.fillStyle = lit; c.beginPath(); c.moveTo(lx - 11, ty - 52); c.lineTo(lx + 11, ty - 52); c.lineTo(lx + 20, ty - 26); c.lineTo(lx - 20, ty - 26); c.fill();
   const ux = W * .8; c.strokeStyle = '#e8e2d6'; c.lineWidth = 4; c.beginPath(); c.arc(ux + 15, ty - 13, 7, -1.4, 1.4); c.stroke(); c.fillStyle = '#e8e2d6'; rr(c, ux - 14, ty - 25, 29, 27, 5); c.fill(); c.strokeStyle = 'rgba(255,255,255,.28)'; c.lineWidth = 2; [-5, 5].forEach((o, i) => { c.beginPath(); c.moveTo(ux + o, ty - 30); c.quadraticCurveTo(ux + o + Math.sin(now * 1.3 + i) * 7, ty - 41, ux + o + Math.sin(now + i) * 4, ty - 54); c.stroke(); });
-  if (P.parked()) tell('Your loop is playing now. Get on again to bring the rest back.');
 });
 
 // ---------- Controls ----------

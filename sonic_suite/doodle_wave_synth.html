@@ -62,7 +62,6 @@
     <label class="t">Scale <select id="scaleSel"></select></label>
   </section>
 
-  <section class="panel" id="looperMount" aria-label="Looper"></section>
   <section class="panel row" id="settingsMount" aria-label="Tempo"></section>
 
 <!-- TRACKDECK_V3_START -->
@@ -301,7 +300,6 @@ core = SonicCore.create({
   midiPrograms: [4, 89, 38, 84],
   midi: (voice, ev) => [{ n: degToMidi(ev.a) + VOICES[voice].oct * 12, len: (ev.b & 15) + 1 }],
   onPlayed: (voice, ev) => { const k = document.querySelector(`.key[data-d="${ev.a}"]`); if (k) { k.classList.add('lit'); setTimeout(litKeys, 120); } },
-  evRow: (ev) => Math.max(0, Math.min(1, (ev.a - scale().length * 2) / (scale().length * 2 + 1))),
   params: {
     get: () => ({ key, scale: SCALES[scaleI].id, wa: enc(shapes[0]), wb: enc(shapes[1]), m: morph }),
     set: (p) => {
@@ -314,8 +312,8 @@ core = SonicCore.create({
     }
   },
   onLoad: () => { syncSel(); buildKeys(); drawShape(0); drawShape(1); },
-  shareText: (n) => n ? 'I drew this sound. Add a layer!' : 'Draw a sound with me!',
-  mount: { looper: document.getElementById('looperMount'), settings: document.getElementById('settingsMount') }
+  shareText: () => 'Draw a sound with me!',
+  mount: { settings: document.getElementById('settingsMount') }
 });
 core.shareAt(document.getElementById('keys'));
 document.querySelector('.sc-share').style.marginTop = '10px';

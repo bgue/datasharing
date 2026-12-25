@@ -56,7 +56,7 @@ let tum = [[0, 3], [2, 4, 3, 2], [5, 4], []], hush = [false, false, false, false
 const P = SonicPage({
   id: 'monsters', accent: '#a3e635', voices: [{ name: 'Choir', color: '#a3e635' }], bpm: 100, bars: 2, reverb: 0.22, echo: 0.1, scale: 'pent', low: 55, selfPlaying: true,
   hello: 'Feed somebody, press Sing, then Record to keep it.',
-  play: sound, onStep: step, evRow: (ev) => .05 + (ev.a >> 5) * .24 + (ev.a & 31) / 9 * .2,
+  play: sound, onStep: step,
   midiPrograms: [52], midi: (v, ev) => { const m = M[ev.a >> 5 & 3]; return [{ n: P.midi(ev.a & 31) + m.o, len: (ev.b & 15) + 1, v: .8, p: m.p }]; },
   onPlayed: (v, ev) => open(ev.a >> 5 & 3, ev.b >> 4, ((ev.b & 15) + 1) * core.stepDur(), ev.a & 7),
   onScale: () => foods(),
@@ -156,7 +156,6 @@ P.canvas(cv, (c, w, h, dt, now) => {
   });
   for (let k = fly.length - 1; k >= 0; k--) { const f = fly[k], u = (now - f.t) / .28; if (u >= 1) { fly.splice(k, 1); continue; } const x0 = (f.d + .5) * w / 8, x1 = cx(f.i, w), y1 = by(f.i, w, h) - U * size[f.i] * .6; c.fillStyle = FCOL[f.d][0]; c.beginPath(); c.arc(x0 + (x1 - x0) * u, h + (y1 - h) * u - Math.sin(u * Math.PI) * 60, 9 * (1 - u * .4), 0, 7); c.fill(); }
   c.textAlign = 'center'; for (let k = notes.length - 1; k >= 0; k--) { const q = notes[k], u = (now - q.t) / 1.1; if (u >= 1) { notes.splice(k, 1); continue; } c.globalAlpha = 1 - u; c.fillStyle = FCOL[q.d & 7][0]; c.font = '800 ' + (18 + u * 8) + 'px system-ui'; c.fillText('♪', cx(q.i, w) + U * (.42 + u * .1) + Math.sin(u * 6 + q.x * 6) * 7, by(q.i, w, h) - U * size[q.i] * .6 - u * 60); } c.globalAlpha = 1;
-  if (P.parked()) tell('The loop is singing it for you. Feed somebody to sing on top.');
 });
 
 // ---------- Controls ----------

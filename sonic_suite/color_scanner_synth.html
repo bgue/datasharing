@@ -57,8 +57,9 @@
         <button class="b" id="demoBtn" type="button">🎲 Toy box</button>
       </div>
       <div class="row">
-        <label class="t"><input type="checkbox" id="liveToggle" /> Live: rescan every loop</label>
+        <label class="t"><input type="checkbox" id="liveToggle" /> Live: keep rescanning</label>
         <button class="b" id="scanBtn" type="button">🌈 Scan</button>
+        <button class="b" id="go" type="button">▶ Play</button>
       </div>
     </div>
     <div class="cells" id="cells" aria-label="Scanned pattern: tap a cell to change it"></div>
@@ -71,7 +72,6 @@
     <label class="t">Scale <select id="scaleSel"></select></label>
   </section>
 
-  <section class="panel" id="looperMount" aria-label="Looper"></section>
   <section class="panel row" id="settingsMount" aria-label="Tempo"></section>
 
 <!-- TRACKDECK_V3_START -->
@@ -182,18 +182,20 @@ function scan() {
   renderCells(); flashScan = performance.now();
   return true;
 }
-let scanIdx = -1;   // index of the layer our last scan made; replaced while it is still the newest
-function commit(replace) {
-  const T = core.totalSteps(), per = T / SLOTS, evs = [];
-  slots.forEach((sl, i) => { if (sl) evs.push(Object.assign({ step: Math.round(i * per) }, slotToEvent(sl))); });
-  if (!evs.length) { core.toast('All rests: try brighter, more colorful things'); return; }
-  const L = core.layers().length;
-  core.addLayer(core.voice, evs, replace && scanIdx === L - 1 && L > 0);
-  scanIdx = core.layers().length - 1;
-  if (!core.isPlaying()) document.querySelector('.sc-play').click();
-  core.status('Scanned into a layer. Scan again to replace it, or Overdub on top.');
+const per = () => core.totalSteps() / SLOTS;
+// The colours play by themselves while the clock runs, and Record puts them on the tape. Inside a tape nobody touches the page, so it stays quiet.
+let awake = false; document.addEventListener('pointerdown', (e) => { if (e.isTrusted) awake = true; }, true);
+function step(abs, t) {
+  if (abs < 0 || !awake || abs % per()) return;
+  const sl = slots[abs / per() % SLOTS]; if (!sl) return;
+  const ev = slotToEvent(sl); play(core.voice, ev.a, t, ev.b / 31); core.hit(ev, core.ctx().currentTime - t);
 }
-document.getElementById('scanBtn').onclick = () => { core.initAudio(); if (scan()) commit(true); };
+function commit() {   // the pattern changed: hear it
+  core.save();
+  if (!slots.some(Boolean)) { core.stop(); core.toast('All rests: try brighter, more colorful things'); return; }
+  if (!core.isPlaying() && !(window.SonicTape && SonicTape.recording())) core.play();
+}
+document.getElementById('scanBtn').onclick = () => { core.initAudio(); if (scan()) commit(); };
 
 async function startCam() {
   if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; source = photo.hidden ? null : 'photo'; vid.srcObject = null; document.getElementById('camBtn').textContent = '📷 Camera'; return; }
@@ -207,17 +209,17 @@ document.getElementById('camBtn').onclick = () => { core.initAudio(); startCam()
 document.getElementById('file').onchange = (e) => {
   const f = e.target.files && e.target.files[0]; if (!f) return;
   if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; vid.srcObject = null; document.getElementById('camBtn').textContent = '📷 Camera'; }
-  photo.onload = () => { photo.hidden = false; source = 'photo'; document.getElementById('msg').hidden = true; if (scan()) commit(true); };
+  photo.onload = () => { photo.hidden = false; source = 'photo'; document.getElementById('msg').hidden = true; if (scan()) commit(); };
   photo.src = URL.createObjectURL(f);
 };
 
-// Live mode: rescan at the start of every loop
+// Live mode: rescan each time the pattern comes round
 let lastLoopIdx = -1;
 function liveTick() {
   const n = core.nowAbs ? core.nowAbs() : null;
   if (document.getElementById('liveToggle').checked && n != null && n >= 0 && source) {
     const idx = Math.floor((n + 1) / core.totalSteps());   // a step early, so the new pattern is ready on the downbeat
-    if (idx !== lastLoopIdx) { lastLoopIdx = idx; if (scan()) commit(true); }
+    if (idx !== lastLoopIdx) { lastLoopIdx = idx; if (scan()) commit(); }
   }
 }
 
@@ -259,17 +261,14 @@ function renderCells() {
       else if (cur.sector < 6) slots[i] = { sector: cur.sector + 1, oct: cur.oct, vel: cur.vel };
       else slots[i] = null;
       if (slots[i]) { slots[i].rgb = eventToRgb(slotToEvent(slots[i]).a); play(core.voice, slotToEvent(slots[i]).a, core.initAudio().currentTime, 0.8); }
-      renderCells(); commit(true);
+      renderCells(); commit();
     };
     wrap.appendChild(c);
   });
 }
-function slotsFromLayer() {   // show the newest layer's pattern in the cells after a link opens
-  const L = core.layers(); if (!L.length) return;
-  const T = core.totalSteps(), per = T / SLOTS; slots = new Array(SLOTS).fill(null);
-  L[L.length - 1].events.forEach(e => { const i = Math.round(e.step / per); if (i < SLOTS && e.step % per === 0) slots[i] = { sector: e.a % 8, oct: e.a >> 3, vel: e.b / 31, rgb: eventToRgb(e.a) }; });
-  renderCells();
-}
+// The slots as link text: two letters each, colour then brightness
+const packSlots = () => slots.some(Boolean) ? slots.map(sl => { const e = sl && slotToEvent(sl); return e ? (e.a & 31).toString(32) + (e.b & 31).toString(32) : '--'; }).join('') : '';
+function unpackSlots(s) { slots = Array.from({ length: SLOTS }, (_, i) => { const x = s.substr(i * 2, 2); if (!/^[0-9a-v]{2}$/.test(x)) return null; const a = parseInt(x[0], 32) & 15, b = parseInt(x[1], 32); return { sector: a % 8, oct: a >> 3, vel: b / 31, rgb: eventToRgb(a) }; }); }
 
 // ---------- Overlay: scan strip, slots and playhead ----------
 
@@ -317,7 +316,7 @@ function makeToyBox() {
 }
 function loadToyBox(autoScan) {
   if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; vid.srcObject = null; document.getElementById('camBtn').textContent = '📷 Camera'; }
-  photo.onload = () => { photo.hidden = false; source = 'photo'; document.getElementById('msg').hidden = true; if (autoScan && scan()) commit(true); };
+  photo.onload = () => { photo.hidden = false; source = 'photo'; document.getElementById('msg').hidden = true; if (autoScan && scan()) commit(); };
   photo.src = makeToyBox();
 }
 document.getElementById('demoBtn').onclick = () => { core.initAudio(); loadToyBox(true); };
@@ -358,29 +357,31 @@ scaleSel.onchange = () => { scaleI = +scaleSel.value; renderCells(); core.save()
 
 core = SonicCore.create({
   id: 'scanner', accent: '#f43f5e', voices: VOICES, bpm: 100, bars: 2, reverb: 0.2, echo: 0.12,
-  hello: 'Scan something colorful, or tap the slots to make a pattern.',
+  hello: 'Scan something colorful, then tap Record to keep it.', onStep: step,
   play: (voice, ev, t) => play(voice, ev.a, t, ev.b / 31),
   midiPrograms: [12, 14, 81, 0],
   midi: (voice, ev) => voice === 3 ? [{ n: DRUMS[ev.a % 8] || 'rim', drum: true, v: ev.b / 31 }] : [{ n: noteOf(ev.a) + (voice === 1 ? 12 : 0), len: voice === 1 ? 4 : 2, v: ev.b / 31 }],
-  evRow: (ev) => Math.min(1, ((ev.a >> 3) * 7 + (ev.a % 8)) / 20),
   params: {
-    get: () => ({ key, scale: SCALES[scaleI].id }),
-    set: (p) => { if (p.has('key')) key = Math.max(0, Math.min(11, +p.get('key') || 0)); const si = SCALES.findIndex(s => s.id === p.get('scale')); if (si >= 0) scaleI = si; }
+    get: () => ({ key, scale: SCALES[scaleI].id, cells: packSlots() }),
+    set: (p) => { if (p.has('key')) key = Math.max(0, Math.min(11, +p.get('key') || 0)); const si = SCALES.findIndex(s => s.id === p.get('scale')); if (si >= 0) scaleI = si; if (p.has('cells')) unpackSlots(p.get('cells')); }
   },
-  onLoad: () => { syncSel(); slotsFromLayer(); },
-  shareText: (n) => n ? 'I scanned this loop with my camera. Add a layer!' : 'Scan colors into music!',
-  mount: { looper: document.getElementById('looperMount'), settings: document.getElementById('settingsMount') }
+  onLoad: () => { syncSel(); renderCells(); },
+  shareText: () => 'Scan colors into music!',
+  mount: { settings: document.getElementById('settingsMount') }
 });
 function buildVoices() {
   const row = document.getElementById('voiceRow'); row.innerHTML = '';
   VOICES.forEach((v, i) => {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'b' + (i === core.voice ? ' on' : ''); b.textContent = v.name;
-    b.onclick = () => { core.voice = i; buildVoices(); renderCells(); if (scanIdx >= 0 && slots.some(Boolean)) commit(true); else play(i, 8, core.initAudio().currentTime, 0.8); };
+    b.onclick = () => { core.voice = i; buildVoices(); renderCells(); if (!core.isPlaying()) play(i, 8, core.initAudio().currentTime, 0.8); };
     row.appendChild(b);
   });
 }
 syncSel(); buildVoices();
-if (core.layers().length) slotsFromLayer(); else renderCells();
+renderCells();
+core.shareAt(document.getElementById('go'));
+document.getElementById('go').onclick = () => { if (core.isPlaying()) core.stop(); else if (slots.some(Boolean)) { core.initAudio(); core.play(); } else core.toast('Scan something first, or tap the slots'); };
+setInterval(() => { const t = core.isPlaying() ? '■ Stop' : '▶ Play', g = document.getElementById('go'); if (g.textContent !== t) g.textContent = t; }, 200);
 requestAnimationFrame(draw);
 </script>
 <script src="sonic-tape-synths.js"></script>

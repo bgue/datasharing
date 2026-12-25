@@ -34,25 +34,11 @@
   #recBtn.armed { animation: blink .5s steps(2) infinite; }
   #recBtn.rolling { background: #be123c; box-shadow: 0 0 0 3px rgba(244,63,94,.35); }
   #playBtn { background: #059669; border-color: transparent; }
-  #shareBtn { background: #2563eb; border-color: transparent; }
   #clipBtn { background: #db2777; border-color: transparent; }
   @keyframes blink { 50% { opacity: .55; } }
   .voices { display: flex; gap: 6px; flex-wrap: wrap; }
   .voices button { padding: 8px 12px; font-size: 13px; }
   .voices button.on { outline: 2px solid var(--accent); background: rgba(167,139,250,.18); }
-  /* Loop view */
-  #loopCanvas { width: 100%; height: 132px; display: block; border-radius: 12px; background: #070b16; border: 1px solid var(--line); }
-  #beatLights { display: flex; gap: 6px; align-items: center; }
-  #beatLights span { width: 12px; height: 12px; border-radius: 99px; background: #1f2937; transition: background .04s; }
-  #beatLights span.on { background: var(--accent); box-shadow: 0 0 10px var(--accent); }
-  #beatLights span.on.down { background: var(--warm); box-shadow: 0 0 12px var(--warm); }
-  #status { font: 12px ui-monospace, Menlo, monospace; color: var(--dim); }
-  #barReadout { font: 700 13px ui-monospace, Menlo, monospace; color: var(--warm); min-width: 54px; }
-  .layers { display: flex; flex-wrap: wrap; gap: 6px; }
-  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px 4px 10px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--line); font-size: 12px; font-weight: 600; }
-  .chip .dot { width: 9px; height: 9px; border-radius: 99px; }
-  .chip.muted { opacity: .45; text-decoration: line-through; }
-  .chip button { padding: 2px 8px; font-size: 11px; border-radius: 99px; }
   /* Pads */
   #pads { display: grid; gap: 7px; user-select: none; -webkit-user-select: none; touch-action: none; }
   .pad { height: 62px; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 800; font-size: 15px; border: 1px solid rgba(255,255,255,.08); transition: transform .06s, filter .12s, box-shadow .12s; position: relative; }
@@ -75,12 +61,8 @@
   #tdLayersRow button { padding: 1px 6px; font-size: 10px; border-radius: 6px; }
   .tdlabel { font-weight: 800; color: var(--warm); text-transform: uppercase; letter-spacing: .06em; font-size: 10px; }
   .filebtn { display: inline-block; padding: 6px 10px; border-radius: 9px; background: var(--panel2); border: 1px solid var(--line); font-weight: 700; cursor: pointer; }
-  .looperBtns { display: flex; flex-wrap: wrap; gap: 8px; }
   @media (max-width: 560px) {
     .pad { height: 54px; font-size: 13px; }
-    #loopCanvas { height: 96px; }
-    .looperBtns { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; }
-    .looperBtns button { padding: 10px 6px; }
     .big { min-width: 0; }
   }
 </style>
@@ -100,33 +82,6 @@
   </header>
 
 
-  <section class="panel" aria-label="Looper">
-    <div class="row" style="justify-content: space-between; margin-bottom: 8px;">
-      <div class="looperBtns">
-        <button id="recBtn" class="big">● Record</button>
-        <button id="playBtn" class="big">▶ Play</button>
-        <button id="shareBtn">🔗 Send loop</button>
-        <button id="clipBtn">🎬 Clip</button>
-        <button id="gbBtn">🎼 GarageBand</button>
-        <button id="undoBtn">↶ Undo</button>
-        <button id="clearBtn">✕ Clear</button>
-      </div>
-      <div class="row">
-        <span id="barReadout">1.1</span>
-        <div id="beatLights" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
-      </div>
-    </div>
-    <canvas id="loopCanvas" aria-label="Loop view: notes in each layer and the playhead"></canvas>
-    <div class="row" style="justify-content: space-between; margin-top: 8px;">
-      <div id="layers" class="layers"></div>
-      <span id="status">Pick a sound, then tap the pads.</span>
-    </div>
-    <div class="row" style="margin-top:8px">
-      <label class="ctl">Loop <select id="barsSelect"><option value="2">2 bars</option><option value="4" selected>4 bars</option></select></label>
-    <label class="ctl"><input id="clickToggle" type="checkbox" /> Click</label>
-    </div>
-  </section>
-
   <section class="panel">
     <div class="row" style="justify-content: space-between; margin-bottom: 8px;">
       <div class="voices" id="voiceRow"></div>
@@ -141,6 +96,7 @@
     <label class="ctl">Tuning <select id="tuneSelect"><option value="just">Pure</option><option value="equal">Piano</option></select></label>
     <label class="ctl">BPM <input id="bpmSlider" type="range" min="60" max="140" value="84" /> <b id="bpmVal">84</b></label>
     <label class="ctl"><input id="droneToggle" type="checkbox" /> Low hum</label>
+    <button id="shareBtn" class="sc-setup" type="button">🔗 Send this</button>
   </section>
 
 <script src="sonic-export.js"></script>
@@ -156,7 +112,7 @@
         <label class="filebtn">📂 Load <input id="tdLoadInput" type="file" accept=".mid,.midi,audio/midi,audio/x-midi,.json" class="hidden" /></label>
         <button id="tdExportBtn" type="button">⋯</button>
       </div>
-      <span id="tdStatus" style="font: 11px ui-monospace, Menlo, monospace; color: var(--dim);">Record 4 bars, then stack more on top</span>
+      <span id="tdStatus" style="font: 11px ui-monospace, Menlo, monospace; color: var(--dim);">Pick a sound, tap the pads, then tap Record.</span>
     </div>
     <div id="tdLayersRow"></div>
   </section>
@@ -164,15 +120,11 @@
 </div>
 <div id="toast"></div>
 
-<script src="sonic-clip.js"></script>
 <script src="sonic-export.js"></script>
 <script>
 /* ============================================================
-   Mode Garden Looper — Sonic Suite #25
-   A mode-locked pad synth with a tempo-synced note looper.
-   Loops store scale degrees, not pitches or audio, so:
-     - changing key/mode/tuning re-harmonizes every layer,
-     - a whole multi-layer loop fits in a share link.
+   Note Garden — Sonic Suite #25
+   A mode-locked pad synth.
    ============================================================ */
 
 // ---------- Musical tables ----------
@@ -212,16 +164,9 @@ const VOICES = [
 
 // ---------- State ----------
 const state = {
-  root: 2, mode: 'dorian', tune: 'just', bpm: 84, bars: 4,
-  voice: 0, click: false, drone: false
+  root: 2, mode: 'dorian', tune: 'just', bpm: 84,
+  voice: 0, drone: false
 };
-let layers = [];          // { voice, color, muted, events: [{ step, deg, len }] }
-let recLayer = null;      // layer being recorded
-let recStartAbs = 0, recEndAbs = 0;
-let isPlaying = false, recArmed = false;
-
-const STEPS_PER_BAR = 16;
-function totalSteps() { return state.bars * STEPS_PER_BAR; }
 function stepDur() { return 60 / state.bpm / 4; }
 
 function degreesPerRow() { return MODES[state.mode].steps.length; }
@@ -234,19 +179,6 @@ function degToHz(deg, octaveShift) {
   const ratio = state.tune === 'just' ? JUST[semi] : Math.pow(2, semi / 12);
   return rootHz * ratio * Math.pow(2, oct);
 }
-// A recorded degree is stored as (row, index-in-row) so it survives mode
-// changes between 5- and 7-note scales: we keep it as a fraction of the row.
-function degFromStored(d) {
-  const n = degreesPerRow();
-  const row = Math.floor(d / 8), idx = Math.min(6, d % 8);   // stored as row*8 + idx on a 7-slot row
-  return row * n + Math.min(n - 1, Math.round(idx * (n - 1) / 6));
-}
-function storedFromDeg(deg) {
-  const n = degreesPerRow();
-  const row = Math.floor(deg / n), idx = deg % n;
-  return row * 8 + Math.round(idx * 6 / (n - 1));
-}
-
 // ---------- Audio engine ----------
 const space = SonicSpace({ mount: document.getElementById('tuneRow'), rev: .34, echo: .22, onChange: () => updateHash() });
 let audioCtx = null, masterGain = null, preFilter = null, reverb = null, revGain = null, delay = null, delayGain = null, comp = null;
@@ -392,137 +324,24 @@ function setDrone(on) {
   droneNodes = { g, oscs };
 }
 
-// ---------- Transport: lookahead scheduler on the audio clock ----------
-let absStep = 0, nextStepTime = 0, schedTimer = null;
-const visualQueue = [];   // { time, abs } — drawn when the audio actually plays
-
-function stepOf(abs) { const t = totalSteps(); return ((abs % t) + t) % t; }
-
-function startTransport(countIn) {
-  initAudio();
-  absStep = countIn ? -STEPS_PER_BAR : 0;
-  nextStepTime = audioCtx.currentTime + 0.08;
-  isPlaying = true;
-  clearInterval(schedTimer);
-  schedTimer = setInterval(scheduler, 25);
-  scheduler();
-  syncButtons();
-}
-function stopTransport() {
-  isPlaying = false; clearInterval(schedTimer); schedTimer = null;
-  if (recLayer) finishRecording(false);
-  recArmed = false;
-  visualQueue.length = 0;
-  lastDrawnAbs = null;
-  syncButtons(); showBeat(null);
-}
-
-function scheduler() {
-  if (!isPlaying) return;
-  while (nextStepTime < audioCtx.currentTime + 0.12) {
-    scheduleStep(absStep, nextStepTime);
-    nextStepTime += stepDur();
-    absStep++;
-  }
-}
-
-function scheduleStep(abs, time) {
-  const inCountIn = abs < 0;
-  const s = stepOf(abs);
-  if ((state.click || inCountIn || recLayer) && s % 4 === 0) playClick(time, s % STEPS_PER_BAR === 0);
-  if (!inCountIn) {
-    const all = recLayer ? layers.concat([recLayer]) : layers;
-    all.forEach((L) => {
-      if (L.muted) return;
-      L.events.forEach(ev => {
-        if (ev.step !== s || ev.skipAbs === abs) return;
-        playNote(L.voice, degFromStored(ev.deg), time, ev.len);
-        visualQueue.push({ time, abs, pad: degFromStored(ev.deg), color: L.color });
-      });
-    });
-  }
-  // Recording starts on bar 1 after the count-in and lasts exactly one loop.
-  if (recArmed && abs === 0 && !recLayer) beginRecording(0);
-  // Commit one step after the loop closes, so notes played right on the seam are kept.
-  if (recLayer && abs === recEndAbs + 1) finishRecording(true);
-  visualQueue.push({ time, abs, beat: true });
-}
-
-// ---------- Recording ----------
-function beginRecording(startAbs) {
-  recArmed = false;
-  recLayer = { voice: state.voice, color: VOICES[state.voice].color, muted: false, events: [] };
-  recStartAbs = startAbs; recEndAbs = startAbs + totalSteps();
-  setStatus(`Recording ${state.bars} bars of ${VOICES[state.voice].name.replace(/^\S+ /, '')}…`);
-  syncButtons();
-}
-function finishRecording(keep) {
-  const L = recLayer; recLayer = null;
-  if (keep && L && L.events.length) {
-    L.events.forEach(e => { delete e.skipAbs; });
-    layers.push(L);
-    setStatus(`Layer ${layers.length} added. Switch sound and tap Overdub to add another.`);
-  } else if (keep) {
-    setStatus('No notes that time. Tap Overdub and play along.');
-  }
-  syncButtons(); renderLayers(); updateHash();
-}
-
-// Current position in absolute steps (fractional), based on the audio clock.
-function nowAbs() {
-  if (!isPlaying || !audioCtx) return null;
-  return absStep - (nextStepTime - audioCtx.currentTime) / stepDur();
-}
-
 const held = new Map();   // pointerId/key -> { deg, ev, startAbs }
 function padDown(id, deg) {
   initAudio();
   playNote(state.voice, deg, audioCtx.currentTime, 2);
   flashPad(deg, VOICES[state.voice].color, true);
-  if (recLayer) {
-    const a = nowAbs();
-    const q = Math.round(a);
-    if (q >= recStartAbs && q <= recEndAbs) {
-      const ev = { step: stepOf(q), deg: storedFromDeg(deg), len: 1, skipAbs: q };
-      // The note already sounded live; don't let the scheduler repeat it this pass.
-      if (!recLayer.events.some(e => e.step === ev.step && e.deg === ev.deg)) recLayer.events.push(ev);
-      held.set(id, { ev, startAbs: a });
-    }
-  }
+  const len = window.SonicTape && SonicTape.note();   // on a recording, the note gets its length when the finger comes off
+  if (len) held.set(id, { len, t0: audioCtx.currentTime });
 }
 function padUp(id) {
   const h = held.get(id); held.delete(id);
   if (!h) return;
-  const a = nowAbs(); if (a == null) return;
-  h.ev.len = Math.max(1, Math.min(16, Math.round(a - h.startAbs)));
+  const n = Math.max(1, Math.min(16, Math.round((audioCtx.currentTime - h.t0) / stepDur()))); h.len(2, n, n * stepDur());
 }
 
 // ---------- UI ----------
 const $ = (id) => document.getElementById(id);
 let toastTimer = null;
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2200); }
-function setStatus(msg) { $('status').textContent = msg; }
-
-function syncButtons() {
-  const rec = $('recBtn');
-  rec.classList.toggle('armed', recArmed);
-  rec.classList.toggle('rolling', !!recLayer);
-  rec.textContent = recLayer ? '■ Recording…' : recArmed ? 'Count-in…' : (layers.length ? '● Overdub' : '● Record');
-  $('playBtn').textContent = isPlaying ? '■ Stop' : '▶ Play';
-  $('undoBtn').disabled = !layers.length;
-}
-
-function renderLayers() {
-  const box = $('layers'); box.innerHTML = '';
-  layers.forEach((L, i) => {
-    const c = document.createElement('span');
-    c.className = 'chip' + (L.muted ? ' muted' : '');
-    c.innerHTML = `<span class="dot" style="background:${L.color}"></span>${i + 1}. ${VOICES[L.voice].name.replace(/^\S+ /, '')} <button type="button" data-a="mute">${L.muted ? 'Unmute' : 'Mute'}</button><button type="button" data-a="del">✕</button>`;
-    c.querySelector('[data-a=mute]').onclick = () => { L.muted = !L.muted; renderLayers(); updateHash(); };
-    c.querySelector('[data-a=del]').onclick = () => { layers.splice(i, 1); renderLayers(); syncButtons(); updateHash(); };
-    box.appendChild(c);
-  });
-}
 
 function buildPads() {
   const n = degreesPerRow();
@@ -593,7 +412,7 @@ document.addEventListener('keydown', (e) => {
     const i = KEYROWS[r].indexOf(k);
     if (i >= 0 && i < degreesPerRow()) { padDown('k' + k, (2 - r) * degreesPerRow() + i); return; }
   }
-  if (k === ' ') { e.preventDefault(); $('playBtn').click(); }
+  if (k === ' ') { e.preventDefault(); document.getElementById('tdPlayBtn').click(); }
 });
 document.addEventListener('keyup', (e) => padUp('k' + e.key.toLowerCase()));
 
@@ -607,95 +426,7 @@ function buildVoices() {
   });
 }
 
-// ---------- Loop canvas + playhead (driven by the audio clock) ----------
-const cv = $('loopCanvas'), cx = cv.getContext('2d');
-let lastDrawnAbs = null;
-function drawLoop() {
-  const dpr = window.devicePixelRatio || 1;
-  const w = cv.clientWidth, h = cv.clientHeight;
-  if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
-  cx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  cx.clearRect(0, 0, w, h);
-  const T = totalSteps(), sw = w / T;
-  // grid
-  for (let s = 0; s <= T; s++) {
-    cx.fillStyle = s % 16 === 0 ? 'rgba(251,191,36,.35)' : s % 4 === 0 ? 'rgba(148,163,184,.22)' : 'rgba(148,163,184,.07)';
-    cx.fillRect(Math.round(s * sw), 0, 1, h);
-  }
-  const maxDeg = ROWS * 8;
-  const all = recLayer ? layers.concat([recLayer]) : layers;
-  all.forEach(L => {
-    cx.globalAlpha = L.muted ? 0.2 : 0.9;
-    cx.fillStyle = L.color;
-    L.events.forEach(ev => {
-      const y = h - 8 - (ev.deg / maxDeg) * (h - 16);
-      cx.fillRect(ev.step * sw + 1, y - 3, Math.max(3, ev.len * sw - 2), 6);
-    });
-  });
-  cx.globalAlpha = 1;
-  // playhead
-  const a = nowAbs();
-  if (a != null) {
-    if (a < 0 && recArmed) {
-      cx.fillStyle = 'rgba(244,63,94,.18)'; cx.fillRect(0, 0, w, h);
-      cx.fillStyle = '#fecdd3'; cx.font = '700 22px system-ui'; cx.textAlign = 'center';
-      cx.fillText(String(Math.ceil(-a / 4)), w / 2, h / 2 + 8);
-    } else {
-      const x = (((a % T) + T) % T) * sw;
-      cx.fillStyle = recLayer ? '#f43f5e' : '#fde68a';
-      cx.fillRect(x - 1, 0, 2, h);
-      if (recLayer) { cx.fillStyle = 'rgba(244,63,94,.10)'; cx.fillRect(0, 0, x, h); }
-    }
-  }
-}
-
-function showBeat(abs) {
-  const lights = document.querySelectorAll('#beatLights span');
-  if (abs == null) { lights.forEach(l => l.classList.remove('on', 'down')); $('barReadout').textContent = '1.1'; return; }
-  const s = stepOf(abs);
-  const beat = Math.floor((s % 16) / 4);
-  lights.forEach((l, i) => { l.classList.toggle('on', i === beat); l.classList.toggle('down', i === beat && beat === 0); });
-  $('barReadout').textContent = abs < 0 ? `in ${4 - beat}` : `${Math.floor(s / 16) + 1}.${beat + 1}`;
-}
-
-function frame() {
-  if (audioCtx) {
-    const now = audioCtx.currentTime;
-    while (visualQueue.length && visualQueue[0].time <= now) {
-      const v = visualQueue.shift();
-      if (v.beat) { if (v.abs !== lastDrawnAbs) { lastDrawnAbs = v.abs; showBeat(v.abs); } }
-      else flashPad(v.pad, v.color, false);
-    }
-  }
-  drawLoop();
-  requestAnimationFrame(frame);
-}
-
 // ---------- Share links: key, mode, tuning, tempo and every layer ----------
-function b64urlFromBytes(u8) { let s = ''; u8.forEach(b => { s += String.fromCharCode(b); }); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
-function bytesFromB64url(str) { const s = atob(str.replace(/-/g, '+').replace(/_/g, '/')); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
-
-function encodeLayers() {
-  const out = [];
-  layers.slice(0, 8).forEach(L => {
-    out.push((L.voice & 7) | (L.muted ? 8 : 0), Math.min(255, L.events.length));
-    L.events.slice(0, 255).forEach(e => out.push(e.step & 127, e.deg & 31, Math.min(16, e.len) & 31));
-  });
-  return b64urlFromBytes(new Uint8Array(out));
-}
-function decodeLayers(str) {
-  const u = bytesFromB64url(str), res = [];
-  let i = 0;
-  while (i + 1 < u.length) {
-    const voice = u[i] & 7, muted = !!(u[i] & 8), n = u[i + 1]; i += 2;
-    if (voice >= VOICES.length) break;
-    const events = [];
-    for (let k = 0; k < n && i + 2 < u.length + 0; k++, i += 3) events.push({ step: u[i] % 64, deg: u[i + 1] % 24, len: Math.max(1, u[i + 2]) });
-    res.push({ voice, muted, color: VOICES[voice].color, events });
-  }
-  return res;
-}
-
 let hashTimer = null;
 function addSpace(p) { Object.entries(space.get()).forEach(([k, v]) => p.set(k, v)); }
 function updateHash() {
@@ -703,8 +434,8 @@ function updateHash() {
   hashTimer = setTimeout(() => {
     const p = new URLSearchParams();
     p.set('v', '1'); p.set('key', String(state.root)); p.set('mode', state.mode); p.set('tune', state.tune);
-    p.set('bpm', String(state.bpm)); p.set('bars', String(state.bars));
-    addSpace(p); if (layers.length) p.set('loop', encodeLayers());
+    p.set('bpm', String(state.bpm));
+    addSpace(p);
     history.replaceState(null, '', '#' + p.toString());
   }, 150);
 }
@@ -716,20 +447,17 @@ function loadFromHash() {
   if (MODES[p.get('mode')]) state.mode = p.get('mode');
   if (p.get('tune') === 'equal' || p.get('tune') === 'just') state.tune = p.get('tune');
   const bpm = Number(p.get('bpm')); if (bpm >= 60 && bpm <= 140) state.bpm = bpm;
-  if (p.get('bars') === '2' || p.get('bars') === '4') state.bars = Number(p.get('bars'));
   space.set(p);
-  try { layers = p.get('loop') ? decodeLayers(p.get('loop')) : []; } catch (e) { layers = []; }
-  layers.forEach(L => L.events = L.events.filter(e => e.step < totalSteps()));
   return true;
 }
 
-async function shareLoop() {
+function shareThis() {
   updateHash(); clearTimeout(hashTimer);
-  const p = new URLSearchParams(); p.set('v', '1'); p.set('key', String(state.root)); p.set('mode', state.mode); p.set('tune', state.tune); p.set('bpm', String(state.bpm)); p.set('bars', String(state.bars)); addSpace(p); if (layers.length) p.set('loop', encodeLayers());
+  const p = new URLSearchParams(); p.set('v', '1'); p.set('key', String(state.root)); p.set('mode', state.mode); p.set('tune', state.tune); p.set('bpm', String(state.bpm)); addSpace(p);
   history.replaceState(null, '', '#' + p.toString());
   const url = location.href;
-  const text = layers.length ? `Here's my ${MODES[state.mode].mood} loop in ${NOTE_NAMES[state.root]} ${MODES[state.mode].name}. Add a layer!` : `Jam with me in ${NOTE_NAMES[state.root]} ${MODES[state.mode].name}`;
-  SonicExport.share({ title: 'Note Garden loop', text, url });
+  const text = `Jam with me in ${NOTE_NAMES[state.root]} ${MODES[state.mode].name}`;
+  SonicExport.share({ title: 'Note Garden', text, url });
 }
 
 // ---------- Controls ----------
@@ -739,7 +467,7 @@ function fillSelects() {
 }
 function syncControls() {
   $('rootSelect').value = String(state.root); $('modeSelect').value = state.mode; $('tuneSelect').value = state.tune;
-  $('bpmSlider').value = String(state.bpm); $('bpmVal').textContent = state.bpm; $('barsSelect').value = String(state.bars);
+  $('bpmSlider').value = String(state.bpm); $('bpmVal').textContent = state.bpm;
   $('moodLabel').textContent = MODES[state.mode].mood;
 }
 function retune() { buildPads(); syncControls(); if (state.drone) setDrone(true); updateHash(); }
@@ -748,82 +476,16 @@ $('rootSelect').onchange = (e) => { state.root = Number(e.target.value); retune(
 $('modeSelect').onchange = (e) => { state.mode = e.target.value; retune(); };
 $('tuneSelect').onchange = (e) => { state.tune = e.target.value; retune(); };
 $('bpmSlider').oninput = (e) => { state.bpm = Number(e.target.value); $('bpmVal').textContent = state.bpm; if (delay) delay.delayTime.setTargetAtTime(stepDur() * 3, audioCtx.currentTime, 0.1); updateHash(); };
-$('barsSelect').onchange = (e) => {
-  const nb = Number(e.target.value);
-  if (nb < state.bars && layers.some(L => L.events.some(ev => ev.step >= nb * 16)) && !confirm('Shorten the loop? Notes in bars 3–4 will be removed.')) { e.target.value = String(state.bars); return; }
-  if (recLayer) finishRecording(true);
-  state.bars = nb; layers.forEach(L => L.events = L.events.filter(ev => ev.step < totalSteps())); renderLayers(); updateHash();
-};
-$('clickToggle').onchange = (e) => { state.click = e.target.checked; };
 $('droneToggle').onchange = (e) => { initAudio(); setDrone(e.target.checked); };
 
-$('recBtn').onclick = () => {
-  initAudio();
-  if (recLayer) { finishRecording(true); return; }
-  if (recArmed) { recArmed = false; if (!layers.length) stopTransport(); syncButtons(); return; }
-  if (!isPlaying) {
-    recArmed = true; startTransport(true);
-    setStatus('Count-in: 4 clicks, then play!');
-  } else {
-    // Overdub: start now, record exactly one full loop.
-    const start = Math.round(nowAbs());
-    beginRecording(start);
-  }
-  syncButtons();
-};
-$('playBtn').onclick = () => { if (isPlaying) stopTransport(); else { startTransport(false); setStatus(layers.length ? 'Looping. Tap Overdub to add a layer.' : 'Playing. Tap Record to capture a loop.'); } };
-$('undoBtn').onclick = () => { if (recLayer) { recLayer = null; } else layers.pop(); renderLayers(); syncButtons(); updateHash(); setStatus('Removed the last layer.'); };
-$('gbBtn').onclick = () => {
-  const on = layers.filter(L => !L.muted); if (!on.length) { setStatus('Record a loop first, then send it to GarageBand.'); return; }
-  // same notes as degToHz, rounded to the piano's tuning
-  const midiOf = (ev, voice) => Math.round(69 + 12 * Math.log2(degToHz(degFromStored(ev.deg), [1, 0, 0, -1][voice]) / 440));
-  SonicExport.saveMidi({ bpm: state.bpm, tracks: on.map((L, i) => ({ name: (i + 1) + ' ' + VOICES[L.voice].name, program: [14, 4, 89, 32][L.voice], notes: L.events.map(ev => ({ at: ev.step, len: Math.max(1, ev.len), n: midiOf(ev, L.voice), v: 0.8 })) })) }, 'note-garden-' + state.bpm + 'bpm.mid')
-    .then(r => { if (r !== 'cancelled') setStatus('Notes saved for GarageBand at ' + state.bpm + ' BPM.'); });
-};
-$('clearBtn').onclick = () => { if (layers.length && !confirm('Clear every layer?')) return; recLayer = null; layers = []; renderLayers(); syncButtons(); updateHash(); setStatus('Cleared. Tap Record to start fresh.'); };
-$('shareBtn').onclick = shareLoop;
+$('shareBtn').onclick = shareThis;
 
-window.addEventListener('hashchange', () => { if (loadFromHash()) { retune(); renderLayers(); syncButtons(); } });
+window.addEventListener('hashchange', () => { if (loadFromHash()) { retune(); } });
 
 // ---------- Boot ----------
 fillSelects();
-const fromLink = loadFromHash();
-syncControls(); buildPads(); buildVoices(); renderLayers(); syncButtons();
-if (fromLink && layers.length) setStatus(`Loaded a ${layers.length}-layer loop. Tap Play, then Overdub to add yours.`);
-requestAnimationFrame(frame);
-
-// ---------- Make a clip ----------
-function drawPadsForClip(c, x, y, w, h) {
-  const n = degreesPerRow(), gap = 14, pw = (w - gap * (n - 1)) / n, ph = Math.min(150, (h - gap * (ROWS - 1)) / ROWS);
-  const top = y + (h - (ph * ROWS + gap * (ROWS - 1))) / 2;
-  document.querySelectorAll('.pad').forEach((el) => {
-    const deg = Number(el.dataset.deg), row = Math.floor(deg / n), i = deg % n, hue = Number(el.dataset.hue);
-    const lit = el.classList.contains('hit') || el.classList.contains('ghost');
-    const px = x + i * (pw + gap), py = top + (ROWS - 1 - row) * (ph + gap);
-    const r = 22;
-    c.beginPath(); c.moveTo(px + r, py); c.arcTo(px + pw, py, px + pw, py + ph, r); c.arcTo(px + pw, py + ph, px, py + ph, r); c.arcTo(px, py + ph, px, py, r); c.arcTo(px, py, px + pw, py, r); c.closePath();
-    c.fillStyle = `hsl(${hue} 70% ${lit ? 62 : 26 + row * 7}%)`;
-    if (lit) { c.shadowColor = `hsl(${hue} 90% 65%)`; c.shadowBlur = 40; }
-    c.fill(); c.shadowBlur = 0;
-    c.fillStyle = '#fff'; c.font = '700 34px system-ui'; c.textAlign = 'center';
-    c.fillText(el.querySelector('span').textContent, px + pw / 2, py + ph / 2 + 12);
-  });
-}
-if (window.SonicClip) SonicClip.register({
-  button: $('clipBtn'), name: 'Note Garden', accent: '#a78bfa', fileBase: 'mode-garden',
-  subtitle: () => `${NOTE_NAMES[state.root]} ${MODES[state.mode].name} · ${state.bpm} BPM`,
-  getAudio: () => { initAudio(); return { ctx: audioCtx, bus: masterGain }; },
-  loopSeconds: () => layers.length ? totalSteps() * stepDur() : 0,
-  startLoop: () => { if (isPlaying) stopTransport(); startTransport(false); },
-  stopLoop: () => stopTransport(),
-  drawVisual: drawPadsForClip,
-  loopCanvas: cv,
-  shareText: () => { updateHash(); clearTimeout(hashTimer); shareUrlNow(); return `My ${MODES[state.mode].mood} loop in ${NOTE_NAMES[state.root]} ${MODES[state.mode].name}. Add a layer: ${location.href}`; }
-});
-function shareUrlNow() {
-  const p = new URLSearchParams(); p.set('v', '1'); p.set('key', String(state.root)); p.set('mode', state.mode); p.set('tune', state.tune); p.set('bpm', String(state.bpm)); p.set('bars', String(state.bars)); addSpace(p); if (layers.length) p.set('loop', encodeLayers());
-  history.replaceState(null, '', '#' + p.toString());
-}
+loadFromHash();
+syncControls(); buildPads(); buildVoices();
 </script>
 
 <script src="sonic-tape-synths.js"></script>

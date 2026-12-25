@@ -56,7 +56,7 @@ const deg = (i) => clamp(Math.round((1 - (stars[i].y - .06) / .8) * (STEPS - 1))
 const P = SonicPage({
   id: 'constellation', accent: '#a5b4fc', voices: [{ name: 'Sky', color: '#a5b4fc' }], bpm: 84, bars: 2, reverb: 0.42, reverbSeconds: 4, echo: 0.2, scale: 'pent', low: 55, selfPlaying: true,
   hello: 'Join some stars, press Play the sky, then Record to keep it.',
-  play: sound, onStep: step, evRow: (ev) => .06 + (ev.a & 31) / STEPS * .9,
+  play: sound, onStep: step,
   midiPrograms: [98], midi: (v, ev) => { const L = LINES[ev.a >> 5 & 3]; return [{ n: P.midi(ev.a & 31) + L.o, len: 3, v: ev.b / 31, p: L.p }]; },
   params: {
     get: () => ({ sky: seed, ev: every, ch: chains.map(c => c.map(i => i.toString(36).padStart(2, '0')).join('')).join('.') }),
@@ -128,7 +128,6 @@ P.canvas(cv, (c, w, h, dt, now) => {
     if (e > .02 || s.m > .75) { c.strokeStyle = col; c.globalAlpha = .3 + e * .7; c.lineWidth = 1; const L = r * (3 + e * 4); c.beginPath(); c.moveTo(x - L, y); c.lineTo(x + L, y); c.moveTo(x, y - L); c.lineTo(x, y + L); c.stroke(); c.globalAlpha = 1; }
   });
   c.fillStyle = '#090a18'; c.beginPath(); c.moveTo(0, h); for (let x = 0; x <= w; x += 12) c.lineTo(x, h - 20 - Math.sin(x * .018 + 1) * 12 - Math.sin(x * .05) * 4); c.lineTo(w, h); c.fill();
-  if (P.parked()) tell('The loop is playing your sky. Tap a star to play on top.');
 });
 
 // ---------- Controls ----------

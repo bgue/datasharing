@@ -70,7 +70,6 @@
   </section>
 
   <section class="panel" id="bandMount" aria-label="Backing band"></section>
-  <section class="panel" id="looperMount" aria-label="Looper"></section>
   <section class="panel row" id="settingsMount" aria-label="Tempo"></section>
 
 <!-- TRACKDECK_V3_START -->
@@ -285,11 +284,10 @@ core = SonicCore.create({
   },
   midiExtra: (steps) => band.midi(steps), midiSteps: () => band.steps(),
   onPlayed: (voice, ev) => glow(ev.a, ev.b / 31 * 0.8),
-  evRow: (ev) => { const k = ev.a & 15; return k === 9 ? 0 : k === 8 ? 1 : 0.1 + k / 7 * 0.8; },
   params: { get: () => band ? Object.assign(band.params(), wholeScale ? { ns: 1 } : {}) : {}, set: (p) => { linkParams = p; if (band) loadParams(); } },
   onLoad: () => buildVoices(),
-  shareText: (n) => n ? 'I made this by flicking my phone around. Add a layer!' : 'Flick your phone with me!',
-  mount: { looper: $('looperMount'), settings: $('settingsMount') }
+  shareText: () => 'Flick your phone with me!',
+  mount: { settings: $('settingsMount') }
 });
 var linkParams;   // the link is read before the band exists
 band = SonicBand.create({ core, mount: $('bandMount'), style: 'pop4', onChange: (tempo) => { if (tempo) core.setTempo(band.style().bpm); else core.save(); } });

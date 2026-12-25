@@ -34,7 +34,7 @@
   </header>
   <section class="panel">
     <div class="scene" id="scene"></div>
-    <p class="hint">Tap the things to hear them. Record a loop of the quiet ones, like wind or waves, and let it run under the story.</p>
+    <p class="hint">Tap the things to hear them. Record the quiet ones, like wind or waves, and let the tape run under the story.</p>
   </section>
   <section class="panel">
     <div class="row" style="justify-content:space-between;margin:0 auto 6px;max-width:640px"><div><b id="title" style="font-size:16px"></b><div id="where" style="font-size:12px;color:var(--dim)"></div></div><div class="row"><button class="b" id="all" type="button">Whole story</button><button class="b" id="prev" type="button" aria-label="Line before">←</button><button class="b go" id="next" type="button">Next line</button></div></div>
@@ -51,7 +51,7 @@
    Story Foley Board — Sonic Suite #48
    Four scenes, eight things in each, every sound made here from
    oscillators and noise. A short story per scene, with the cues marked.
-   The scene is the looper's voice. Loop event: a = thing 0-7, b = loudness 0-31.
+   The scene is the voice. Event: a = thing 0-7, b = loudness 0-31.
    ============================================================ */
 const $ = (id) => document.getElementById(id);
 const VOICES = [{ name: '👻 Haunted house', color: '#c4b5fd' }, { name: '🌴 Jungle', color: '#86efac' }, { name: '⛵ Storm at sea', color: '#7dd3fc' }, { name: '🚀 Space station', color: '#fcd34d' }];
@@ -114,13 +114,13 @@ let line = 0, wants = [];
 
 const P = SonicPage({
   id: 'foley', accent: '#fcd34d', voices: VOICES, bpm: 90, bars: 4, reverb: 0.2, echo: 0.06, scale: null,
-  hello: 'Pick a scene. Record wind or waves as a loop, then read over it.',
+  hello: 'Pick a scene. Record some wind or waves, then read over it.',
   play: (v, ev, t) => { const x = THINGS[v] && THINGS[v][ev.a & 7]; if (x) x[2](Math.max(t, core.ctx().currentTime), Math.max(.15, ev.b / 31)); },
   midi: (v, ev) => { const m = THINGS[v][ev.a & 7][3]; return typeof m === 'string' ? [{ drum: true, n: m, v: ev.b / 31 }] : [{ n: m[1], p: m[0], len: 8, v: ev.b / 31 }]; },
-  onPlayed: (v, ev) => { if (v === core.voice) jig(ev.a & 7); }, evRow: (ev) => .08 + (ev.a & 7) / 8,
+  onPlayed: (v, ev) => { if (v === core.voice) jig(ev.a & 7); }, 
   onVoice: () => { line = 0; build(); core.save(); },
   params: { get: () => ({ scene: core ? core.voice : 0 }), set: (p) => { const s = Math.round(+p.get('scene')); if (s >= 0 && s < 4) want = s; } },
-  onLoad: () => P.setVoice(want), shareText: (n) => n ? 'Read us a story over this.' : 'I need someone to read while I do the noises.'
+  onLoad: () => P.setVoice(want), shareText: () => 'I need someone to read while I do the noises.'
 });
 var core, want;   // var, because the link is read while the page is still being set up
 core = P.core;

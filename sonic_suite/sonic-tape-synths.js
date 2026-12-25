@@ -6,12 +6,16 @@
    calls: { fn: ... }       page functions that make one sound. The deck records when they are called and calls them again.
        time     which argument is the audio time (it is taken out of the recording)
        auto     the machine calls it, not a finger, so there is no lag to take off
+       hand     a finger calls it, even though it takes a time
+       free     never snap it to the beat (true, or a function that says so)
        save / load   turn the arguments into plain numbers and back
        notes    args -> [{ n: midi, v: 0..1, len: seconds, drum }], for the MIDI file
    get / set                everything a slider doesn't cover. Sampled while recording; set() only gets what changed.
    tones                    midi notes sounding right now, for synths that hold a note
    run: { on, btn, auto, lead, reset }   the start button. auto (true, or a function that says so) = start it on the first beat of a recording.
    init                     starts the page's audio (a page function called initAudio when left out)
+   gate                     keys in get() that turn a held note on and off. Snap to the beat moves those.
+   show(name, args)         light up the page when one of its own layers makes a sound
    first                    calls to make at the start of every pass
    warn                     a reason the tape may not sound the same elsewhere
    These functions read the page's own variables, so each only runs on its own page.
@@ -24,7 +28,7 @@
   function pick(from, keys) { var o = {}; keys.forEach(function (k) { o[k] = from[k]; }); return o; }
   function idx(v, list) { return Math.max(0, Math.min(list.length - 1, Math.floor(v))); }
 
-  // Synths built on sonic-core.js. Their loops already describe every sound as (voice, a, b), so one entry fits them all.
+  // Synths built on sonic-core.js. They describe every sound as (voice, a, b), so one entry fits them all.
   //   len    where a held note's length sits in b: 'all' of it, or the 'low' 4 bits (0 = one step)
   //   extra  link settings that only show up sometimes, with what they are otherwise
   //   more   anything else for the entry: a synth with its own state adds get / set / tones there
@@ -33,9 +37,10 @@
       var o = core.spec, sd = core.stepDur();
       return o.midi(a[0], { step: a[3] || 0, a: a[1], b: a[2] }, a[4] || 0).map(function (x) { return { n: x.drum ? window.SonicExport.DRUM[x.n] : x.n, v: x.v == null ? 0.8 : x.v, len: (x.len || 1) * sd, late: (x.late || 0) * sd, drum: !!x.drum, p: x.p == null ? (o.midiPrograms || [])[a[0]] : x.p }; });
     };
-    var full = function () { return Object.assign({}, extra, core.spec.params ? core.spec.params.get() : {}); }, own = more || {};
-    return Object.assign({}, own, {
-      label: label, color: color, program: program, init: function () { return core.initAudio(); }, long: 40000,
+    var full = function () { return Object.assign({}, extra, core.spec.params ? core.spec.params.get() : {}); }, own = more || {}, me;
+    return me = Object.assign({}, own, {
+      label: label, color: color, program: program, init: function () { return core.initAudio(); }, long: 40000, snaps: !own.noHits || !!own.gate, clock: true,
+      show: function (name, a) { var o = core.spec; if (name === 'sonicPlay' && o.onPlayed && o.voices[a[0]]) o.onPlayed(a[0], { a: a[1], b: a[2], step: a[3] || 0 }, o.voices[a[0]].color); },
       calls: {
         sonicPlay: { time: 5, notes: notes },
         sonicStep: { time: 1, notes: function (a) {
@@ -52,7 +57,8 @@
       },
       run: {
         on: function () { return core.isPlaying(); }, start: function (at) { core.play(at); }, stop: function () { core.stop(); }, lead: function () { return 0.25; }   /* early, then it waits for the exact moment, however busy the phone is */,
-        auto: function () { return core.isPlaying() || core.layers().length > 0; }
+        // went: the last take was of the page playing by itself, so the next one starts it again
+        auto: function () { return core.isPlaying() || !!(me.went && core.spec.selfPlaying && !core.afterTake) || !!(own.auto && own.auto()); }
       }
     });
   }
@@ -62,13 +68,13 @@
     beatbox_machine_synth: core12('Beatbox', '#e879f9', 0),
     knock_kit_synth: core12('Knock Kit', '#d97706', 0),
     chip_arcade_synth: core12('Chip Arcade', '#4ade80', 80, {}, { len: 'all' }),
-    color_scanner_synth: core12('Colour Beats', '#f43f5e', 12),
+    color_scanner_synth: core12('Colour Beats', '#f43f5e', 12, {}, { auto: function () { return slots.some(Boolean); } }),
     doodle_wave_synth: core12('Doodle Wave', '#facc15', 4, {}, { len: 'low' }),
     hum_harmonizer_synth: core12('Hum Choir', '#38bdf8', 48, {}, { len: 'all' }),
     robot_vocoder_synth: core12('Robot Voice', '#2dd4bf', 54, {}, { len: 'all', warn: function () { return mic ? 'Your words stay here. Friends hear the robot sing the chords.' : ''; } }),
     saber_swing_synth: core12('Glow Stick', '#fbbf24', 12, { ns: 0 }),
     say_it_again_synth: core12('Say It Again', '#fb923c', 54, { snd: '', shz: 0 }, { warn: function () { return custom && !inLink ? 'Your own sound is not on the tape. Tick “Put my sound in the link” and record again to send it.' : ''; } }),
-    body_band_synth: core12('Body Band', '#facc15', 81),
+    body_band_synth: core12('Body Band', '#facc15', 81, {}, { auto: function () { return true; } }),
     name_song_synth: core12('Name Song', '#fb923c', 10, {}, { len: 'low' }),
     bottle_band_synth: core12('Bottle Band', '#34d399', 13, {}, { len: 'low' }),
     constellation_synth: core12('Constellation', '#a5b4fc', 98),
@@ -95,7 +101,7 @@
       tones: function () { return now.sounding ? [now.midi] : []; }, programs: [65, 73, 56, 81]
     }),
     mouth_wah_synth: core12('Wah Face', '#e879f9', 85, {}, {
-      noHits: true,
+      noHits: true, gate: ['on'],
       get: function () { var c = function (x) { return Math.round(x * 50) / 50; }; return { voice: core.voice, on: Array.from(held.values()).map(function (h) { return h.d; }).filter(function (d, i, a) { return a.indexOf(d) === i; }).sort(), open: c(ctl.open), wide: c(ctl.wide), tilt: c(ctl.tilt), brow: c(ctl.brow) }; },
       set: function (s) {
         if ('voice' in s) core.voice = idx(s.voice, VOICES);
@@ -107,7 +113,7 @@
     }),
     air_harp_synth: {
       label: 'Light Harp', color: '#38bdf8', program: 46,
-      calls: { pluckBeam: { notes: function (a) { var b = beams[a[0]]; return b ? [{ n: b.midi, v: 0.9 - 0.4 * (a[1] == null ? 0.5 : a[1]), len: Math.min(1.5, state.decay) }] : []; } } },
+      calls: { pluckBeam: { free: function () { return state.autoSweep; }, notes: function (a) { var b = beams[a[0]]; return b ? [{ n: b.midi, v: 0.9 - 0.4 * (a[1] == null ? 0.5 : a[1]), len: Math.min(1.5, state.decay) }] : []; } } },
       run: { on: function () { return state.autoSweep; }, btn: 'arpeggioBtn' }
     },
     bounce_box_synth: {
@@ -145,7 +151,7 @@
     },
     cut_scratch_lab_synth: {
       label: 'Scratch Deck', color: '#f43f5e', program: 120,
-      calls: { startPlayback: { notes: function () { return []; } }, stopSource: { notes: function () { return []; } } },
+      calls: { startPlayback: { free: true, notes: function () { return []; } }, stopSource: { free: true, notes: function () { return []; } } },
       get: function () { return { cut: faderGain ? faderGain.gain.value : state.fader }; },
       set: function (s) { glide(faderGain && faderGain.gain, s.cut, 0.002); },
       first: function () { return srcNode ? [['startPlayback', playPos, state.rate]] : [['stopSource']]; },
@@ -153,7 +159,7 @@
       warn: function () { return /^Loaded/.test(document.getElementById('deckLabel').textContent) ? 'Your own sound file stays on this phone. Friends will hear the built-in beat instead.' : ''; }
     },
     dub_siren_desk_synth: {
-      label: 'Dub Siren', color: '#34d399', program: 80,
+      label: 'Dub Siren', color: '#34d399', program: 80, gate: ['firing'],
       calls: { triggerSpringCrash: { notes: function (a) { return drum('crash', Math.min(1, 0.6 * (a[0] == null ? 1 : a[0]))); } }, playSwitchClick: { notes: function () { return []; } } },
       get: function () { return pick(state, ['pitch', 'lfoRate', 'lfoDepth', 'tapeTime', 'tapeFdbk', 'waveIdx', 'firing']); },
       set: function (s) { Object.assign(state, s); state.waveIdx = idx(state.waveIdx, WAVES); syncAudioParams(); },
@@ -170,7 +176,7 @@
       run: { on: function () { return isPlaying; }, btn: 'playBtn', auto: true, reset: function () { rings.forEach(function (r) { r.rotation = -Math.PI / 2; r.lastStep = -1; }); } }
     },
     glass_armonica_synth: {
-      label: 'Singing Glass', color: '#67e8f9', program: 92,
+      label: 'Singing Glass', color: '#67e8f9', program: 92, gate: ['on'],
       calls: { playWaterDip: { notes: function () { return []; } } },
       get: function () {
         var on = []; activePointers.forEach(function (p) { if (p.type === 'bowl' && p.bowlIdx >= 0 && on.indexOf(p.bowlIdx) < 0) on.push(p.bowlIdx); });
@@ -278,7 +284,7 @@
       run: { on: function () { return isPlaying; }, btn: 'organBtn' }
     },
     tape_choir_deck_synth: {
-      label: 'Tape Keys', color: '#a3e635', program: 52,
+      label: 'Tape Keys', color: '#a3e635', program: 52, gate: ['held'],
       get: function () { return { held: Array.from(voices.keys()).sort(), cartIdx: state.cartIdx, vintageAge: state.vintageAge, tapeSpeed: Math.round(state.tapeSpeed * 200) / 200 }; },
       set: function (s) {
         if ('cartIdx' in s) state.cartIdx = idx(s.cartIdx, CARTRIDGES); if ('vintageAge' in s) state.vintageAge = s.vintageAge; if ('tapeSpeed' in s) state.tapeSpeed = Math.max(0.3, Math.min(1.5, s.tapeSpeed));
@@ -302,7 +308,7 @@
       run: { on: function () { return isPlaying; }, btn: 'playBtn', auto: true, lead: function () { return 0.05; } }
     },
     vowel_choir_talkbox_synth: {
-      label: 'Ooh & Aah', color: '#e879f9', program: 53,
+      label: 'Ooh & Aah', color: '#e879f9', program: 53, gate: ['on'],
       get: function () { return { on: state.playing || state.drone, driverIdx: state.driverIdx, pitchMidi: state.pitchMidi, tongueX: state.tongueX, jawOpen: state.jawOpen }; },
       set: function (s) { if ('on' in s) { state.playing = s.on; state.drone = false; delete s.on; } Object.assign(state, s); state.driverIdx = idx(state.driverIdx, DRIVERS); syncTalkbox(); },
       tones: function () { return state.playing || state.drone ? [state.pitchMidi] : []; },
@@ -317,13 +323,13 @@
     },
     handpan_steel_drum_synth: {
       label: 'Handpan', color: '#f59e0b', program: 114,
-      calls: { playHit: { time: 2, notes: function (a) { return a[1] >= 9 ? [{ n: a[1] === 9 ? 64 : 76, v: a[2], len: 0.1, drum: true }] : [{ n: m(fieldHz(a[1])), v: a[2], len: 0.8 }]; } } },
-      run: { on: function () { return isPlaying; }, btn: 'playBtn', auto: function () { return isPlaying || layers.length > 0; }, lead: function () { return 0.08; } }
+      calls: { playHit: { time: 2, hand: true, notes: function (a) { return a[1] >= 9 ? [{ n: a[1] === 9 ? 64 : 76, v: a[2], len: 0.1, drum: true }] : [{ n: m(fieldHz(a[1])), v: a[2], len: 0.8 }]; } } },
+      show: function (name, a) { if (VOICES[a[0]]) addRipple(a[1], VOICES[a[0]].color, a[2], false); }
     },
     mode_garden_looper_synth: {
       label: 'Note Garden', color: '#a78bfa', program: 14,
-      calls: { playNote: { time: 2, notes: function (a) { return [{ n: m(degToHz(a[1], [1, 0, 0, -1][a[0]])), v: 0.75, len: Math.max(1, a[2] || 1) * stepDur() }]; } } },
-      run: { on: function () { return isPlaying; }, btn: 'playBtn', auto: function () { return isPlaying || layers.length > 0; }, lead: function () { return 0.08; } }
+      calls: { playNote: { time: 2, hand: true, notes: function (a) { return [{ n: m(degToHz(a[1], [1, 0, 0, -1][a[0]])), v: 0.75, len: Math.max(1, a[2] || 1) * stepDur() }]; } } },
+      show: function (name, a) { if (VOICES[a[0]]) flashPad(a[1], VOICES[a[0]].color, false); }
     }
   };
 })();

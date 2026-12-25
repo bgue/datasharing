@@ -61,7 +61,7 @@ const P = SonicPage({
   id: 'tide', accent: '#5eead4', voices: VOICES, bpm: 70, bars: 4, reverb: .55, reverbSeconds: 5, echo: .2, scale: 'pent', low: 48, selfPlaying: true,
   hello: 'Start the tide, then tap Record to keep some of it.',
   play: (v, ev, t) => D.tone(KIND[v] || 'pad', t, { f: P.hz(ev.a) * Math.pow(2, -deep), vel: Math.max(.15, ev.b / 31), len: 8, pan: ((ev.a * 5) % 7 - 3) / 5 }),
-  evRow: (ev) => ev.a / 15, midiPrograms: [89, 91, 4, 98], midi: (v, ev) => [{ n: P.midi(ev.a) - deep * 12, len: v === 2 ? 12 : 24, v: ev.b / 31 }],
+  midiPrograms: [89, 91, 4, 98], midi: (v, ev) => [{ n: P.midi(ev.a) - deep * 12, len: v === 2 ? 12 : 24, v: ev.b / 31 }],
   onPlayed: (v, ev) => { const s = shells.find(x => x.d === ev.a); if (s) burst(s); },
   params: {
     get: () => ({ sh: SonicPage.b64(shells.flatMap(s => [s.xb, s.yb])), deep, sea }),
@@ -70,7 +70,7 @@ const P = SonicPage({
       if (p.has('deep')) deep = clamp(Math.round(+p.get('deep')) || 0, -1, 1); if (p.has('sea')) sea = p.get('sea') === '0' ? 0 : clamp(Math.round(+p.get('sea')) || 4, 0, 10);
     }
   },
-  onLoad: () => sync(), preview: () => { P.now(5, 22); }, shareText: (n) => n ? 'I recorded a bit of my tide pool. Add to it!' : 'I made a tide pool. Leave it on for a while.'
+  onLoad: () => sync(), preview: () => { P.now(5, 22); }, shareText: () => 'I made a tide pool. Leave it on for a while.'
 });
 const core = P.core;
 const D = SonicDrift(P, {
@@ -118,7 +118,6 @@ P.canvas(cv, (c, w, h, dt, now) => {
   for (let i = rings.length - 1; i >= 0; i--) { const r = rings[i]; r.t += dt / 3.4; if (r.t >= 1) { rings.splice(i, 1); continue; } c.strokeStyle = col; c.globalAlpha = (1 - r.t) * .6; c.lineWidth = 2.4 * (1 - r.t) + .4; [0, .14].forEach(o => { if (r.t > o) { c.beginPath(); c.arc(r.x * w, r.y * h, 14 + (r.t - o) * 130, 0, 7); c.stroke(); } }); c.globalAlpha = 1; }
   shells.forEach(s => { s.glow *= Math.exp(-dt * 1.1); c.globalAlpha = s.off ? .3 : 1; drawShell(c, s.x * w, s.y * h + Math.sin(now * .8 + s.spin * 9) * 1.5, 15 + (1 - s.d / STEPS) * 7 + s.glow * 3, col, s.glow, s.spin); c.globalAlpha = 1; });
   c.fillStyle = 'rgba(225,255,250,.62)'; c.font = '600 11px system-ui'; c.textAlign = 'left'; c.fillText('← sings often', 10, h - 10); c.textAlign = 'right'; c.fillText('waits longer →', w - 10, h - 10);
-  if (P.parked()) tell('Your loop is playing now. Tap Start the tide to bring the rest back.');
 });
 
 // ---------- Controls ----------

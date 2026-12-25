@@ -73,8 +73,7 @@ function build() {   // the name -> letters[] (what you see) and notes[] (what p
     L.notes.forEach(([s, l]) => notes.push({ s, l, d, i }));
   });
   const bars = at <= 16 ? 1 : at <= 32 ? 2 : 4; len = bars * 16;
-  const sel = document.querySelector('.sc-bars');   // the looper takes the name's length, so Record gets all of it
-  if (sel && !core.layers().length && +sel.value !== bars) { sel.value = String(bars); sel.dispatchEvent(new Event('change')); }
+  window.sonicBars = bars; if (window.SonicTape) SonicTape.setBars(bars);   // so Record gets all of it
 }
 
 const P = SonicPage({
@@ -83,7 +82,6 @@ const P = SonicPage({
   play: sound, onStep: step,
   midiPrograms: [10, 56, 80, 79],
   midi: (v, ev) => ev.a >= 64 ? [{ drum: true, n: DRUMS[(ev.a - 64) % 5], v: (ev.b >> 4) / 15 }] : ev.a >= 32 ? [{ n: P.midi(ev.a - 32) - 24, len: 2, p: 32, v: .7 }] : [{ n: P.midi(ev.a), len: (ev.b & 15) + 1, v: (ev.b >> 4) / 15 }],
-  evRow: (ev) => ev.a >= 64 ? .04 : ev.a >= 32 ? .14 : .28 + ev.a / 20,
   onScale: () => build(), onVoice: () => {},
   params: {
     get: () => ({ name, r: RHYTHMS[rhythm].id, band: band ? 1 : 0, mv: moves.some(Boolean) ? Array.from(name).map((_, i) => moves[i] || 0).join('.') : '' }),
@@ -149,7 +147,6 @@ P.canvas(cv, (c, w, h, dt, now) => {
   });
   if (head != null) { c.fillStyle = '#fff'; c.globalAlpha = .7; c.fillRect(pad + head * u, 10, 2, h - 20); c.globalAlpha = 1; }
   if (!letters.length) { c.fillStyle = '#cbd5e1'; c.font = '600 16px system-ui'; c.textAlign = 'center'; c.fillText('Type a name up there', w / 2, h / 2); }
-  else if (P.parked()) { c.fillStyle = 'rgba(255,255,255,.85)'; c.font = '600 13px system-ui'; c.textAlign = 'center'; c.fillText('The loop has it now. Touch a letter or type another name to play on top.', w / 2, 18, w - 20); }
 });
 function poke(i, d, l) { P.now(d, (l - 1) | (13 << 4)); lit[i] = performance.now() / 1000 + .25; }
 P.touch(cv, {
@@ -163,8 +160,8 @@ RHYTHMS.forEach((r, i) => $('rhythm').add(new Option(r.name, i)));
 function sync() { $('name').value = name; $('rhythm').value = rhythm; $('band').checked = band; }
 $('name').oninput = () => { const v = $('name').value; if (v.length < name.length || !v.startsWith(name)) moves = []; name = v; build(); P.wake(); core.save(); };
 $('name').onkeydown = (e) => { if (e.key === 'Enter') { $('name').blur(); P.wake(); if (!core.isPlaying()) core.play(); } };
-$('go').onclick = () => { const on = core.isPlaying() && !P.parked(); P.wake(); if (on) core.stop(); else if (!core.isPlaying()) core.play(); };
-setInterval(() => { const t = core.isPlaying() && !P.parked() ? '■ Stop' : '▶ Hear it'; if ($('go').textContent !== t) $('go').textContent = t; }, 200);
+$('go').onclick = () => { P.wake(); if (core.isPlaying()) core.stop(); else core.play(); };
+setInterval(() => { const t = core.isPlaying() ? '■ Stop' : '▶ Hear it'; if ($('go').textContent !== t) $('go').textContent = t; }, 200);
 $('rhythm').onchange = () => { rhythm = +$('rhythm').value; build(); P.wake(); core.save(); };
 $('band').onchange = () => { band = $('band').checked; core.save(); };
 $('reset').onclick = () => { moves = []; build(); core.save(); };

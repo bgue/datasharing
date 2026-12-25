@@ -58,7 +58,6 @@
     <label class="t">Mood <select id="moodSel"><option value="0">Happy (major)</option><option value="1">Sad (minor)</option><option value="2">Simple (power chords)</option></select></label>
   </section>
 
-  <section class="panel" id="looperMount" aria-label="Looper"></section>
   <section class="panel row" id="settingsMount" aria-label="Tempo"></section>
 
 <!-- TRACKDECK_V3_START -->
@@ -354,14 +353,13 @@ core = SonicCore.create({
     if (!held) { const c = ev.a % 6; setTimeout(() => { if (!held) setCarrier(c); }, Math.max(0, (t - core.ctx().currentTime) * 1000)); }
   },
   onPlayed: () => ghostChord(),
-  evRow: (ev) => (ev.a % 6) / 5,
   params: {
     get: () => ({ key, mood }),
     set: (p) => { if (p.has('key')) key = Math.max(0, Math.min(11, +p.get('key') || 0)); if (p.has('mood')) mood = Math.max(0, Math.min(2, +p.get('mood') || 0)); }
   },
   onLoad: () => { syncSel(); buildChords(); setCarrier(0); },
-  shareText: (n) => n ? 'Robot chords! Add a layer.' : 'Turn your voice into a robot!',
-  mount: { looper: document.getElementById('looperMount'), settings: document.getElementById('settingsMount') }
+  shareText: () => 'Turn your voice into a robot!',
+  mount: { settings: document.getElementById('settingsMount') }
 });
 function buildVoices() {
   const row = document.getElementById('voiceRow'); row.innerHTML = '';

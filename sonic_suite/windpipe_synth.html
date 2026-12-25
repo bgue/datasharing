@@ -66,7 +66,6 @@
   </section>
 
   <section class="panel" id="bandMount" aria-label="Backing band"></section>
-  <section class="panel" id="looperMount" aria-label="Looper"></section>
   <section class="panel row" id="settingsMount" aria-label="Tempo"></section>
 
 <!-- TRACKDECK_V3_START -->
@@ -327,11 +326,10 @@ core = SonicCore.create({
   midiPrograms: [65, 73, 56, 81],
   midi: (voice, ev) => [{ n: ev.a, len: (ev.b & 15) + 1, v: 0.3 + (ev.b >> 4) / 15 * 0.7, late: band.swing(ev.step) / core.stepDur() }],
   midiExtra: (steps) => band.midi(steps), midiSteps: () => band.steps(),
-  evRow: (ev) => (ev.a - 46) / 42,
   params: { get: () => band ? Object.assign(band.params(), { oct, fing: mode }) : {}, set: (p) => { linkParams = p; if (band) loadParams(); } },
   onLoad: () => { buildVoices(); buildPlay(); },
-  shareText: (n) => n ? 'I blew this solo on my phone. Add a layer!' : 'Blow on your phone with me!',
-  mount: { looper: $('looperMount'), settings: $('settingsMount') }
+  shareText: () => 'Blow on your phone with me!',
+  mount: { settings: $('settingsMount') }
 });
 band = SonicBand.create({ core, mount: $('bandMount'), style: 'jazz251', onChord: () => lit(), onChange: (tempo) => { if (tempo) core.setTempo(band.style().bpm); else core.save(); refinger(); } });
 function loadParams() { band.load(linkParams); oct = Math.max(-1, Math.min(1, Math.round(+linkParams.get('oct') || 0))); mode = linkParams.get('fing') === 'holes' ? 'holes' : 'keys'; $('modeSel').value = mode; }

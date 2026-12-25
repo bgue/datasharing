@@ -74,7 +74,6 @@
     <label class="t">Key <select id="keySel"></select></label>
   </section>
 
-  <section class="panel" id="looperMount" aria-label="Looper"></section>
   <section class="panel row" id="settingsMount" aria-label="Tempo"></section>
 
 <!-- TRACKDECK_V3_START -->
@@ -377,11 +376,10 @@ core = SonicCore.create({
   midiPrograms: [85, 28, 38, 80],
   midi: (voice, ev) => [{ n: degToMidi(ev.a) - (voice === 2 ? 24 : 0) + (voice === 3 ? 12 : 0), len: (ev.b & 15) + 1, v: 0.5 + (ev.b >> 4) / 30 }],
   onPlayed: (voice, ev) => { const k = document.querySelector(`.key[data-d="${ev.a}"]`); if (k) { k.classList.add('lit'); setTimeout(litKeys, 120); } },
-  evRow: (ev) => Math.min(1, ev.a / 7),
   params: { get: () => ({ key }), set: (p) => { if (p.has('key')) key = Math.max(0, Math.min(11, +p.get('key') || 0)); } },
   onLoad: () => { keySel.value = key; buildKeys(); },
-  shareText: (n) => n ? 'I played this solo with my face. Add a layer!' : 'Play a solo with your face!',
-  mount: { looper: document.getElementById('looperMount'), settings: document.getElementById('settingsMount') }
+  shareText: () => 'Play a solo with your face!',
+  mount: { settings: document.getElementById('settingsMount') }
 });
 function buildVoices() {
   const row = document.getElementById('voiceRow'); row.innerHTML = '';

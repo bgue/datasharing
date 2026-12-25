@@ -56,8 +56,8 @@ const P = SonicPage({
   play: (v, ev, t) => { const vel = Math.max(.2, (ev.b >> 4) / 15); if (v === 0) clink(ev.a, t, vel); else hoot(v, ev.a, t, vel).stop(t + ((ev.b & 15) + 1) * core.stepDur()); },
   midiPrograms: [13, 76, 58], midi: (v, ev) => [{ n: note(v, ev.a), len: v ? (ev.b & 15) + 1 : 2, v: (ev.b >> 4) / 15 }],
   onPlayed: (v, ev) => { hitLook(ev.a, .8, v); heard.push([ev.a, performance.now()]); },
-  evRow: (ev) => ev.a / 7, onVoice: () => { talk(); stopAll(); }, onLoad: () => { talk(); chips(); },
-  shareText: (n) => n ? 'I played this on bottles. Add a layer!' : 'Come and play some bottles.'
+  onVoice: () => { talk(); stopAll(); }, onLoad: () => { talk(); chips(); },
+  shareText: () => 'Come and play some bottles.'
 });
 const core = P.core, heard = [];
 const note = (v, i) => P.midi(i) + (v === 0 ? 12 : v === 2 ? -24 : 0);
@@ -146,7 +146,7 @@ function say(m) { $('note').textContent = m; $('note').style.opacity = m ? 1 : 0
 function talk() {
   $('micBtn').textContent = mic && !real ? '■ Stop the mic' : '🎤 Blow on the phone'; $('realBtn').textContent = mic && real ? '■ Stop listening' : '🍾 Use real bottles';
   say(mic ? real ? 'Play a real bottle and its twin lights up' : 'Tap a bottle to pick it, then blow at the bottom of the phone' : '');
-  $('hint').textContent = mic && real ? 'Fill some bottles and match them to the letters by adding water. What you play is recorded into the loop with this page\'s sounds. Turn the speaker down while you record over a loop.' : HINT[core.voice];
+  $('hint').textContent = mic && real ? 'Fill some bottles and match them to the letters by adding water. What you play goes on the tape with this page\'s sounds. Turn the speaker down while you record over other layers.' : HINT[core.voice];
 }
 
 // ---------- Picture ----------

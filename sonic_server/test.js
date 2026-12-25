@@ -96,7 +96,7 @@ test('link tape: create, read, landing redirect, delete', async () => {
 
   const land = await (await fetch(base + '/t/' + j.id)).text();
   assert.ok(land.includes('/mode_garden_looper_synth.html#v=1&amp;key=2'), 'landing points at the synth with the hash');
-  assert.match(land, /og:title" content="A loop from Note Garden/);
+  assert.match(land, /og:title" content="A sound from Note Garden/);
 
   const wrong = await fetch(base + '/api/tapes/' + j.id, { method: 'DELETE', headers: { Origin: base, Authorization: 'Bearer nope' } });
   assert.strictEqual(wrong.status, 403);

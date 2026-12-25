@@ -9,7 +9,7 @@
      D.frame()              call once per drawn frame
      D.level()              call after a slider changes a bed's level
      D.show(at, f)          run f when the audio clock reaches at
-   A page that plays from the looper's clock instead (onStep) gives no streams, and alive() to say it is still going. */
+   A page that plays from the core's clock instead (onStep) gives no streams, and alive() to say it is still going. */
 (function () {
   'use strict';
   function SonicDrift(P, o) {
@@ -29,7 +29,6 @@
     function tick() {
       if (!on) return;
       if (o.alive && !o.alive()) { stop(); return; }
-      if (!P.live()) { stop(true); o.tell('Your loop is playing now. Tap Start to bring the rest back.'); return; }
       var now = core.ctx().currentTime; if (endAt && now >= endAt) { stop(false, true); o.tell('The sleep timer finished.'); return; }
       // A page in the background gets fewer turns, so work further ahead there.
       var until = now - t0 + (document.hidden ? 2.5 : 0.15), guard = 0;
@@ -41,7 +40,7 @@
       ringing = ringing.filter(function (r) { return r.end > now; }); clock();
     }
     function start() {
-      var ctx = core.initAudio(); P.live(); P.wake(); clearTimeout(killT); hush();
+      var ctx = core.initAudio(); P.wake(); clearTimeout(killT); hush();
       var m = window.masterGain.gain; m.cancelScheduledValues(0); m.setValueAtTime(FULL, ctx.currentTime);
       on = true; t0 = ctx.currentTime + 0.12; shows = []; touched = Date.now(); o.begin(); makeBeds(); D.level();
       clearInterval(timer); timer = setInterval(tick, 40); tick(); setSleep(+sel.value * 60); keepAwake(); sync(); o.tell('');
@@ -60,7 +59,7 @@
       if (lock) { try { lock.release(); } catch (e) {} lock = null; }
       sync(); clock();
     }
-    D.start = start; D.stop = stop;
+    D.start = start; D.stop = stop; core.afterTake = function () { stop(true); };   // the tape has it now
     D.frame = function () { if (!shows.length) return; var now = core.ctx().currentTime; shows = shows.filter(function (s) { if (s.t > now) return true; s.f(); return false; }); };
 
     // ---------- background sound: sea, rails, rain ----------

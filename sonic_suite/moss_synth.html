@@ -54,7 +54,7 @@ const P = SonicPage({
   id: 'moss', accent: '#a3e635', voices: VOICES, bpm: 70, bars: 4, reverb: .5, reverbSeconds: 5, echo: .26, scale: 'pent', low: 53, selfPlaying: true,
   hello: 'Let it grow, then tap Record to keep some of it.',
   play: (v, ev, t) => ev.a >= 32 ? D.tone('low', t, { f: P.hz(ev.a - 32) / 4, vel: ev.b / 31, len: 9 }) : D.tone(KIND[v] || 'keys', t, { f: P.hz(ev.a), vel: Math.max(.12, ev.b / 31), len: v > 1 ? 5 : 4.5, pan: ((ev.a * 5) % 7 - 3) / 5 }),
-  evRow: (ev) => ev.a >= 32 ? .04 : .15 + ev.a / 15 * .85, midiPrograms: [4, 98, 89, 91], midi: (v, ev) => ev.a >= 32 ? [{ n: P.midi(ev.a - 32) - 24, len: 24, v: ev.b / 31, p: 32 }] : [{ n: P.midi(ev.a), len: v > 1 ? 14 : 8, v: ev.b / 31 }],
+  midiPrograms: [4, 98, 89, 91], midi: (v, ev) => ev.a >= 32 ? [{ n: P.midi(ev.a - 32) - 24, len: 24, v: ev.b / 31, p: 32 }] : [{ n: P.midi(ev.a), len: v > 1 ? 14 : 8, v: ev.b / 31 }],
   onPlayed: (v, ev) => { const c = all().find(x => x.a === ev.a); if (c) lightUp(c); },
   params: {
     get: () => ({ pl: SonicPage.b64(planted.flatMap(p => [p.xb, p.yb])), pace, grow, brook }),
@@ -63,7 +63,7 @@ const P = SonicPage({
       const n = (k, a, b, d) => { if (!p.has(k)) return d; const x = Math.round(+p.get(k)); return x === x ? clamp(x, a, b) : d; }; pace = n('pace', 1, 10, pace); grow = n('grow', 0, 10, grow); brook = n('brook', 0, 10, brook);
     }
   },
-  onLoad: () => sync(), preview: () => { P.now(7, 22); }, shareText: (n) => n ? 'I recorded some of my moss. Add to it!' : 'I planted this. Listen to it grow.'
+  onLoad: () => sync(), preview: () => { P.now(7, 22); }, shareText: () => 'I planted this. Listen to it grow.'
 });
 const core = P.core, all = () => planted.concat(grown);
 const D = SonicDrift(P, { go: $('go'), labels: ['🌱 Let it grow', '■ Stop'], row: $('sleep'), tell, begin, streams: () => [st], bed: [{ type: 'bandpass', f: 900, q: .5, lfo: [.13, .4], level: () => brook * .005 }, { type: 'bandpass', f: 2700, q: .9, lfo: [.37, .6], level: () => brook * .0022 }] });
@@ -127,7 +127,6 @@ P.canvas(cv, (c, w, h, dt, now) => {
   });
   grown = grown.filter(m => !(m.dying && m.size < .04));
   if (cut) { c.strokeStyle = 'rgba(251,113,133,.7)'; c.lineWidth = 3; c.strokeRect(1.5, 1.5, w - 3, h - 3); }
-  if (P.parked()) tell('Your loop is playing now. Tap Let it grow to bring the rest back.');
 });
 
 // ---------- Controls ----------

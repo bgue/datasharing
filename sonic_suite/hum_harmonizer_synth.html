@@ -61,7 +61,6 @@
     <label class="t"><input type="checkbox" id="liveToggle" checked /> Live sound</label>
   </section>
 
-  <section class="panel" id="looperMount" aria-label="Looper"></section>
   <section class="panel row" id="settingsMount" aria-label="Tempo"></section>
 
 <!-- TRACKDECK_V3_START -->
@@ -440,7 +439,6 @@ core = SonicCore.create({
   midiPrograms: [48, 81, 52, 38],
   midi: (voice, ev) => partMidis(ev.a).map((n, i) => ({ n, len: Math.max(1, ev.b), v: i ? 0.55 : 0.85 })),
   onPlayed: (voice, ev, color) => loopFlash.push({ d: ev.a, t: performance.now(), color }),
-  evRow: (ev) => Math.max(0, Math.min(1, (ev.a - 7) / 21)),
   params: {
     get: () => ({ key, scale: SCALES[scaleI].id, harm: HARMS[harmI].id, oct }),
     set: (p) => {
@@ -451,8 +449,8 @@ core = SonicCore.create({
     }
   },
   onLoad: () => { syncSel(); buildKeys(); },
-  shareText: (n) => n ? 'I hummed this into a band. Add a layer!' : 'Hum with me!',
-  mount: { looper: document.getElementById('looperMount'), settings: document.getElementById('settingsMount') }
+  shareText: () => 'Hum with me!',
+  mount: { settings: document.getElementById('settingsMount') }
 });
 
 function buildVoices() {

@@ -60,7 +60,6 @@
     <label class="t"><input type="checkbox" id="inLink" checked /> Put my sound in the link</label>
   </section>
 
-  <section class="panel" id="looperMount" aria-label="Looper"></section>
   <section class="panel row" id="settingsMount" aria-label="Tempo"></section>
 
 <!-- TRACKDECK_V3_START -->
@@ -330,7 +329,7 @@ keySel.onchange = () => { key = +keySel.value; buildPads(); core.save(); };
 scaleSel.onchange = () => { scaleI = +scaleSel.value; buildPads(); core.save(); };
 document.getElementById('inLink').onchange = (e) => { inLink = e.target.checked; core.save(); };
 
-// ---------- Looper ----------
+// ---------- Pads and core ----------
 let pendingCode = '', pendingHz = 0;
 core = SonicCore.create({
   id: 'sayit', accent: '#fb923c', voices: MODES, bpm: 96, bars: 2, reverb: 0.18, echo: 0.1,
@@ -339,7 +338,6 @@ core = SonicCore.create({
   midiPrograms: [54, 54, 54, 54],
   midi: (voice, ev) => [{ n: degToMidi(ev.a) + 12, len: 2, v: ev.b / 31 }],
   onPlayed: (voice, ev) => flash(ev.a),
-  evRow: (ev) => Math.min(1, ev.a / (scale().length * 2)),
   params: {
     get: () => { const p = { key, scale: SCALES[scaleI].id }; if (custom && inLink && linkCode) { p.snd = linkCode; p.shz = Math.round(sampleHz); } return p; },
     set: (p) => {
@@ -349,8 +347,8 @@ core = SonicCore.create({
     }
   },
   onLoad: () => { syncSel(); buildPads(); loadPending(); },
-  shareText: (n) => n ? 'I made a song out of this sound. Add a layer!' : 'Make music from any sound!',
-  mount: { looper: document.getElementById('looperMount'), settings: document.getElementById('settingsMount') }
+  shareText: () => 'Make music from any sound!',
+  mount: { settings: document.getElementById('settingsMount') }
 });
 core.shareAt(document.getElementById('inLink').parentNode);
 function loadPending() {

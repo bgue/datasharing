@@ -64,7 +64,6 @@
     <button class="b" id="resetBtn" type="button">Reset unlocks</button>
   </section>
 
-  <section class="panel" id="looperMount" aria-label="Looper" data-open></section>
   <section class="panel row" id="settingsMount" aria-label="Tempo"></section>
 
 <!-- TRACKDECK_V3_START -->
@@ -201,7 +200,7 @@ function press(src, i) {
   const ctx = core.initAudio();
   release(src);
   const ch = core.voice;
-  if (ch >= unlocked) { core.toast('🔒 Finish a loop on ' + CHANS[unlocked - 1].name.slice(2).trim() + ' first'); return; }
+  if (ch >= unlocked) { core.toast('🔒 Record 4 notes on ' + CHANS[unlocked - 1].name.slice(2).trim() + ' first'); return; }
   const rec = core.hit({ a: i, b: 1 });
   if (ch === 0) chip(0, i, ctx.currentTime, 0.1);
   held.set(src, { btn: i, t0: ctx.currentTime, rec, live: ch ? liveNote(ch, i) : null });
@@ -252,10 +251,18 @@ function renderLevel() {
   const lvl = document.getElementById('lvl');
   lvl.innerHTML = unlocked >= 4 ? '<b>ALL CHANNELS</b> ★★★★' : `LEVEL <b>${unlocked}</b> · record 4+ notes on ${CHANS[unlocked - 1].name} to unlock ${CHANS[unlocked].name}`;
 }
+function tapeParts() {   // this page's layers on the tape: { voice, muted, notes: [[step, button, steps long]] }
+  const T = window.SonicTape; if (!T) return [];
+  return T.layers().filter(L => L.y === 'chip_arcade_synth').map(L => {
+    if (!L.chip) { const f = L.f.indexOf('sonicPlay'), ev = L.e.filter(e => e[1] === f), sd = 15000 / T.tape().bpm; L.chip = { voice: ev.length ? clampV(ev[0][2]) : 0, bars: L.b / 4, notes: ev.map(e => [e[0] / sd, e[3] & 7, e[4]]) }; }
+    return Object.assign({ muted: L.m }, L.chip);
+  });
+}
+const clampV = (v) => Math.max(0, Math.min(CHANS.length - 1, v | 0));
 function checkUnlock() {
-  const L = core.layers();
+  const L = tapeParts();
   let best = unlocked;
-  L.forEach(l => { if (l.events.length >= 4 && l.voice + 2 > best) best = Math.min(4, l.voice + 2); });
+  L.forEach(l => { if (l.notes.length >= 4 && l.voice + 2 > best) best = Math.min(4, l.voice + 2); });
   if (best > unlocked) {
     unlocked = best; localStorage.setItem(UNLOCK_KEY, unlocked);
     const ctx = core.initAudio(); [0, 2, 4, 7].forEach((d, i) => chip(2, d, ctx.currentTime + i * 0.09, 0.08));   // fanfare
@@ -264,13 +271,14 @@ function checkUnlock() {
     buildChans(); renderLevel();
   }
 }
+function tapeStep() { const g = window.SonicTape && SonicTape.beat(), c = core.ctx(); return g && c ? Math.max(0, (c.currentTime - g.t0) * g.bpm / 15) : null; }
 let layerCount = 0;
-function watchLayers() { const n = core.layers().length; if (n !== layerCount) { layerCount = n; checkUnlock(); } }
+function watchLayers() { const n = window.SonicTape ? SonicTape.layers().length : 0; if (n !== layerCount) { layerCount = n; checkUnlock(); } }
 
 // ---------- Screen ----------
 const scr = document.getElementById('screen'), sx = scr.getContext('2d');
 const hero = { jump: 0 }, coins = [], blocks = [];
-let stars = 0, scroll = 0;
+let stars = -9999, scroll = 0;
 function drawScreen() {
   const W = 256, H = 112, now = performance.now();
   pollPads(); watchLayers();
@@ -278,7 +286,7 @@ function drawScreen() {
   const PAL = [['#0f172a', '#1e1b4b', '#22d3ee', '#a855f7'], ['#020617', '#0f2a1f', '#34d399', '#0ea5e9'], ['#1c0505', '#3b0a0a', '#f97316', '#e11d48'], ['#1e1b4b', '#4c1d95', '#f0abfc', '#7dd3fc'], ['#0a0a14', '#241236', '#c084fc', '#84cc16'], ['#2a1505', '#5c3310', '#fbbf24', '#fb923c']][world];
   const grad = sx.createLinearGradient(0, 0, 0, 92); grad.addColorStop(0, PAL[0]); grad.addColorStop(1, PAL[1]); sx.fillStyle = grad; sx.fillRect(0, 0, W, H);
   sx.fillStyle = 'rgba(255,255,255,.5)'; for (let i = 0; i < 18; i++) sx.fillRect((i * 53 - scroll * 0.1) % W + (i * 53 - scroll * 0.1 < 0 ? W : 0), (i * 37) % 60 + 4, 1, 1);   // stars
-  scroll += core.isPlaying() ? 0.8 : 0.15;
+  scroll += tapeStep() != null ? 0.8 : 0.15;
   sx.fillStyle = PAL[3]; sx.globalAlpha = 0.35;   // far triangles (crystal peaks)
   for (let i = -1; i < 7; i++) { const x = ((i * 48 - scroll * 0.3) % 336 + 336) % 336 - 40; sx.beginPath(); sx.moveTo(x, 92); sx.lineTo(x + 20, 58 + (i % 3) * 8); sx.lineTo(x + 40, 92); sx.fill(); }
   sx.globalAlpha = 1; sx.fillStyle = '#000'; sx.fillRect(0, 92, W, 20);
@@ -286,12 +294,12 @@ function drawScreen() {
   for (let k = 1; k < 5; k++) { const y = 92.5 + k * k * 1.2; sx.moveTo(0, y); sx.lineTo(W, y); }
   for (let x = -((scroll * 2) % 24) - 120; x < W + 120; x += 24) { sx.moveTo(128 + (x - 128) * 0.35, 92.5); sx.lineTo(x, 112); }
   sx.stroke();
-  // loop notes as blocks floating above lanes
-  const n = core.nowAbs(), T = core.totalSteps();
-  core.layers().forEach(L => { if (L.muted) return; L.events.forEach(e => {
-    const rel = n == null ? e.step : ((e.step - (n % T)) + T) % T;
-    const x = 40 + rel * (200 / T), y = 80 - e.a * 8;
-    sx.fillStyle = CHANS[L.voice].color; sx.fillRect(Math.round(x), y, Math.max(3, (L.voice ? e.b : 1) * 200 / T - 1), 6);
+  // the tape's notes as blocks floating above lanes
+  const n = tapeStep();
+  tapeParts().forEach(L => { if (L.muted) return; const T = L.bars * 16; L.notes.forEach(([step, a, long]) => {
+    const rel = n == null ? step : ((step - (n % T)) + T) % T; if (rel > 32) return;
+    const x = 40 + rel * (200 / 32), y = 80 - a * 8;
+    sx.fillStyle = CHANS[L.voice].color; sx.fillRect(Math.round(x), y, Math.max(3, (L.voice ? long : 1) * 200 / 32 - 1), 6);
   }); });
   // hero
   const j = Math.max(0, 1 - (now - hero.jump) / 260), hy = 76 - Math.sin(j * Math.PI) * 18;
@@ -312,7 +320,7 @@ function drawScreen() {
 }
 
 // ---------- Channels + controls ----------
-function switchChan(i) { if (i >= unlocked) { core.toast('🔒 Locked: finish a loop on ' + CHANS[unlocked - 1].name); return; } core.voice = i; buildChans(); buildButtons(); }
+function switchChan(i) { if (i >= unlocked) { core.toast('🔒 Locked: record 4 notes on ' + CHANS[unlocked - 1].name); return; } core.voice = i; buildChans(); buildButtons(); }
 function buildChans() {
   const row = document.getElementById('chanRow'); row.innerHTML = '';
   CHANS.forEach((c, i) => {
@@ -330,7 +338,7 @@ document.getElementById('resetBtn').onclick = () => { unlocked = 1; localStorage
 
 core = SonicCore.create({
   id: 'chip', accent: '#4ade80', voices: CHANS, bpm: 128, bars: 2, reverb: 0.05, echo: 0.06, reverbSeconds: 1,
-  hello: 'Level 1: record a noise-drum loop with 4+ hits.',
+  hello: 'Level 1: record 4 or more noise drums.',
   play: (voice, ev, t) => chip(voice, ev.a & 7, t, voice === 0 ? 0.1 : Math.max(1, ev.b) * core.stepDur()),
   midiPrograms: [80, 38, 80, 80],
   midi: (voice, ev) => {
@@ -340,17 +348,15 @@ core = SonicCore.create({
     return Array.from({ length: len * 2 }, (_, k) => ({ n: degMidi(CHORDS[b] + [0, 2, 4, 7][k % 4], 60), len: 0.5, late: k / 2 }));
   },
   onPlayed: (voice, ev) => { flashBtn(ev.a & 7); if (voice === core.voice) hero.jump = performance.now(); },
-  evRow: (ev) => (ev.a & 7) / 7,
   params: {
     get: () => ({ key, world }),
     set: (p) => { if (p.has('key')) key = Math.max(0, Math.min(11, +p.get('key') || 0)); if (p.has('world')) world = Math.max(0, Math.min(WORLDS.length - 1, +p.get('world') || 0)); }
   },
   onLoad: () => { syncSel(); buildButtons(); },
-  shareText: (n) => n ? 'Chip tune! Add a channel.' : 'Make an 8-bit loop with me!',
-  mount: { looper: document.getElementById('looperMount'), settings: document.getElementById('settingsMount') }
+  shareText: () => 'Make an 8-bit loop with me!',
+  mount: { settings: document.getElementById('settingsMount') }
 });
 if (core.voice >= unlocked) core.voice = 0;
-layerCount = core.layers().length;
 syncSel(); buildChans(); buildButtons(); renderLevel();
 requestAnimationFrame(drawScreen);
 </script>
