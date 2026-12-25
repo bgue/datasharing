@@ -21,7 +21,7 @@
   }
   function card(from) {
     var c = document.createElement('div'); c.className = 'hf-card'; c.setAttribute('role', 'dialog'); c.setAttribute('aria-modal', 'true'); c.setAttribute('aria-label', 'HDVG Cousins');
-    c.innerHTML = '<div><b>HDVG</b><p>For the cousins of the <strong>Hamelin Drouin Vladicka Gue</strong> clan</p><p>made with <span role="img" aria-label="love">❤️</span> in Alberta</p><button type="button">Close</button></div>';
+    c.innerHTML = '<div><b>HDVG</b><p>For the cousins of the <strong>Hamelin Drouin Vladicka Gue</strong> clan</p><p>I hope you make great tunes together!</p><button type="button">Close</button></div>';
     var b = c.querySelector('button');
     function shut() { c.remove(); document.removeEventListener('keydown', key, true); from.focus(); }
     function key(e) { e.stopPropagation(); if (e.key === 'Escape') shut(); else if (e.key === 'Tab') { e.preventDefault(); b.focus(); } }   // the letters play notes on some pages

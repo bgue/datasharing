@@ -421,7 +421,9 @@ async function fixesApi(req, res) {
     if (REQUIRE_CARD && !keys.check(bearer(req))) return err(res, 401, 'card_needed', 'The fix list needs a Sonic card.');
     const w = limited('read', clientIp(req)); if (w) return err(res, 429, 'rate_limited', 'Slow down a little.', { 'Retry-After': String(w) });
     const list = loadFixes().list.slice().sort((a, b) => (!!a.done - !!b.done) || b.n - a.n).slice(0, 100);
-    return send(res, 200, { fixes: list.map(x => ({ n: x.n, at: x.at, name: x.synth === 'index.html' ? 'Main page' : synthTitle(x.synth), text: x.text, who: x.who, done: !!x.done })) }, { 'Cache-Control': 'no-store' });
+    // tape: 'notes' or 'link' when one came with it and is still here. open: where to see it.
+    const kinds = await Promise.all(list.map(x => x.tape ? readMeta(x.tape).then(m => m && !m.hidden && !expired(m) ? m.kind : null, () => null) : null));
+    return send(res, 200, { fixes: list.map((x, i) => ({ n: x.n, at: x.at, name: x.synth === 'index.html' ? 'Main page' : synthTitle(x.synth), text: x.text, who: x.who, done: !!x.done, tape: kinds[i], open: kinds[i] ? '/t/' + x.tape : x.synth === 'index.html' ? null : '/' + x.synth })) }, { 'Cache-Control': 'no-store' });
   }
   if (req.method !== 'POST') return err(res, 405, 'method', 'Use GET or POST.', { Allow: 'GET, POST' });
   if (!originOk(req)) return err(res, 403, 'origin', 'Fixes can only be asked for from the suite itself.');

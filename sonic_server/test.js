@@ -57,7 +57,10 @@ test('the fix list: ask, read, tick off, delete', async () => {
   const list = async () => (await (await fetch(base + '/api/fixes', { headers: { Authorization: 'Bearer ' + TOKEN } })).json()).fixes;
   const good = { synth: 'bounce_box_synth.html', text: '  no\n sound <b>\u202e ', who: 'AMY', tape: 'a'.repeat(22) };
   const { n } = await (await ask(good)).json(), x = (await list()).find(y => y.n === n);
-  assert.strictEqual(x.text, 'no  sound <b>'); assert.strictEqual(x.name, 'Bounce Box'); assert.strictEqual(x.who, 'AMY'); assert.ok(!('tape' in x) && !('phone' in x));
+  assert.strictEqual(x.text, 'no  sound <b>'); assert.strictEqual(x.name, 'Bounce Box'); assert.strictEqual(x.who, 'AMY'); assert.ok(!('phone' in x));
+  assert.strictEqual(x.tape, null, 'that tape does not exist'); assert.strictEqual(x.open, '/bounce_box_synth.html');
+  const id = (await (await post(noteTape())).json()).id, m = (await (await ask(Object.assign({}, good, { tape: id }))).json()).n, y2 = (await list()).find(y => y.n === m);
+  assert.strictEqual(y2.tape, 'notes'); assert.strictEqual(y2.open, '/t/' + id);
   for (const bad of [{ text: ' ' }, { text: 5 }, { synth: '../x.html' }, { synth: 'nope.html' }]) assert.strictEqual((await ask(Object.assign({}, good, bad))).status, 400);
   assert.strictEqual((await fetch(base + '/api/fixes', { method: 'POST', body: '{}', headers: { Origin: 'https://evil.example' } })).status, 403);
   assert.strictEqual((await fetch(base + '/api/fixes')).status, 401, 'codes are on here');

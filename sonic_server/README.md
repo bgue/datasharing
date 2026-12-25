@@ -95,7 +95,7 @@ Codes for a card point at your current address. Before printing a big run, get y
 
 ## The fix list
 
-**Get a fix from Brian** is in the ⋯ menu of every synth, on the main page, and beside any tape opened from a link. What people write goes on the fix list on the main page, where anybody can read it, with the synth's name and their initials if they gave them. You also get the tape they had open and the kind of phone:
+**Get a fix from Brian** is at the top of every page and in the ⋯ menu of every synth. What people write goes on the fix list on the main page, where anybody can read it, with the synth's name and their initials if they gave them. The tape on the page goes with it, or the page's loop and settings if there is no tape, unless they untick the box. The list has a button that plays it for as long as the tape is kept. `admin.js` also shows you the kind of phone:
 
 ```bash
 node admin.js fixes                   # newest first
