@@ -180,9 +180,9 @@
   // short /t/ one when this phone has a Sonic card. Past MOST the squares are too small to bother with.
   var EASY = 300, MOST = 1000, made = {};
   function script(src, ok) { return ok() ? Promise.resolve() : new Promise(function (r) { var s = document.createElement('script'); s.src = src; s.onload = s.onerror = function () { r(); }; document.head.appendChild(s); }); }
-  // Every dark square gets a grey tile, dark enough for a camera to count it, with a black note on top for people. Dark squares stacked in a column
-  // become a note with a stem, pairs side by side are beamed, and loners are note heads or rests.
-  // Long links have tiny squares, so those stay plain.
+  // One big pair of beamed notes in warm colours, on a cool background. Cameras only see light and dark: the
+  // white and yellow count as light, the violet and red as dark. Each dark square has a black note or rest on it.
+  // Long links have tiny squares, so they skip the small notes and use darker colours.
   function qr(url) {   // -> svg text, or '' if it won't fit
     try {
       var fancy = url.length <= EASY, q = window.qrcode(0, fancy ? 'M' : 'L'), n, r, c, k, d = '', used = {}; q.addData(url); q.make(); n = q.getModuleCount();
@@ -192,27 +192,25 @@
       var head = function (r, c) { return '<ellipse cx="' + (c + .5) + '" cy="' + (r + .5) + '" rx=".52" ry=".41" transform="rotate(-20 ' + (c + .5) + ' ' + (r + .5) + ')"/>'; };
       var bar = function (x, y, w, h) { return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '"/>'; };
       var out = '';
-      if (!fancy) {
-        for (r = 0; r < n; r++) for (c = 0; c < n; c++) if (q.isDark(r, c)) d += 'M' + c + ' ' + r + 'h1v1h-1z';
-        out = '<path shape-rendering="crispEdges" d="' + d + '"/>';
-      } else {
-        [[0, 0], [n - 7, 0], [0, n - 7]].forEach(function (p) {
-          out += '<rect x="' + (p[0] + .5) + '" y="' + (p[1] + .5) + '" width="6" height="6" fill="none" stroke="#000"/><rect x="' + (p[0] + 2) + '" y="' + (p[1] + 2) + '" width="3" height="3"/>';
-        });
-        for (r = 0; r < n; r++) for (c = 0; c < n; c++) if (dark(r, c)) d += 'M' + c + ' ' + r + 'h1v1h-1z';
-        out += '<path shape-rendering="crispEdges" fill="#999" d="' + d + '"/>';
-        for (r = 0; r < n; r++) for (c = 0; c < n; c++) {
-          if (!dark(r, c)) continue;
-          if (dark(r, c + 1) && dark(r + 1, c) && dark(r + 1, c + 1)) {   // two beamed notes
-            [[r, c], [r, c + 1], [r + 1, c], [r + 1, c + 1]].forEach(function (p) { take(p[0], p[1]); });
-            out += bar(c + .2, r + .15, 1.6, .55) + bar(c + .3, r + .3, .4, 1.1) + bar(c + 1.3, r + .3, .4, 1.1) + head(r + 1, c) + head(r + 1, c + 1);
-          } else if (dark(r + 1, c)) {   // a note with a stem, up to three tall
-            for (k = 1; k < 3 && dark(r + k, c); k++) take(r + k, c); take(r, c);
-            out += bar(c + .27, r + .08, .46, k - .5) + '<path d="M' + (c + .5) + ' ' + (r + .08) + 'q.15 .3 .48 .42v.4q-.25-.22-.48-.2z"/>' + head(r + k - 1, c);
-          } else if ((r * 7 + c * 3) % 4 === 0) {   // a quarter rest
-            take(r, c); out += '<path d="M' + (c + .28) + ' ' + (r + .02) + 'l.5 .4-.18 .2 .24 .3q-.42-.06-.3 .1l-.36-.3 .08-.24-.2-.16 .3-.12z" stroke="#000" stroke-width=".16" stroke-linejoin="round"/>';
-          } else { take(r, c); out += head(r, c); }
-        }
+      [[0, 0], [n - 7, 0], [0, n - 7]].forEach(function (p) {
+        out += '<rect x="' + (p[0] + .5) + '" y="' + (p[1] + .5) + '" width="6" height="6" fill="none" stroke="#000"/><rect x="' + (p[0] + 2) + '" y="' + (p[1] + 2) + '" width="3" height="3"/>';
+      });
+      for (r = 0; r < n; r++) for (c = 0; c < n; c++) if (dark(r, c)) d += 'M' + c + ' ' + r + 'h1v1h-1z';
+      // drawn on a 24 x 24 grid, then stretched over the code
+      var big = '<g transform="scale(' + n / 24 + ')"><path d="M7.6 3.6 21.4 7.2V19.2H18.7V11.4L10.3 9.2V15H7.6z"/><ellipse cx="6.5" cy="15" rx="3.9" ry="2.9" transform="rotate(-18 6.5 15)"/><ellipse cx="17.6" cy="19.4" rx="3.9" ry="2.9" transform="rotate(-18 17.6 19.4)"/></g>';
+      var tiles = function (fill, more) { return '<path shape-rendering="crispEdges" fill="' + fill + '"' + more + ' d="' + d + '"/>'; };
+      out = '<clipPath id="sx-big" transform="scale(' + n / 24 + ')">' + big.replace(/<\/?g[^>]*>/g, '') + '</clipPath><g fill="' + (fancy ? '#ffd84d' : '#ffe07a') + '">' + big + '</g><path fill="#fff" d="M0 0h8v8h-8zM' + (n - 8) + ' 0h8v8h-8zM0 ' + (n - 8) + 'h8v8h-8z"/>' + out + tiles(fancy ? '#7fb0e0' : '#0f2a52', '') + tiles(fancy ? '#c2255c' : '#6b0d2f', ' clip-path="url(#sx-big)"');
+      if (fancy) for (r = 0; r < n; r++) for (c = 0; c < n; c++) {
+        if (!dark(r, c)) continue;
+        if (dark(r, c + 1) && dark(r + 1, c) && dark(r + 1, c + 1)) {   // two beamed notes
+          [[r, c], [r, c + 1], [r + 1, c], [r + 1, c + 1]].forEach(function (p) { take(p[0], p[1]); });
+          out += bar(c + .2, r + .15, 1.6, .55) + bar(c + .3, r + .3, .4, 1.1) + bar(c + 1.3, r + .3, .4, 1.1) + head(r + 1, c) + head(r + 1, c + 1);
+        } else if (dark(r + 1, c)) {   // a note with a stem, up to three tall
+          for (k = 1; k < 3 && dark(r + k, c); k++) take(r + k, c); take(r, c);
+          out += bar(c + .27, r + .08, .46, k - .5) + '<path d="M' + (c + .5) + ' ' + (r + .08) + 'q.15 .3 .48 .42v.4q-.25-.22-.48-.2z"/>' + head(r + k - 1, c);
+        } else if ((r * 7 + c * 3) % 4 === 0) {   // a quarter rest
+          take(r, c); out += '<path d="M' + (c + .28) + ' ' + (r + .02) + 'l.5 .4-.18 .2 .24 .3q-.42-.06-.3 .1l-.36-.3 .08-.24-.2-.16 .3-.12z" stroke="#000" stroke-width=".16" stroke-linejoin="round"/>';
+        } else { take(r, c); out += head(r, c); }
       }
       return '<svg viewBox="-3 -3 ' + (n + 6) + ' ' + (n + 6) + '" role="img" aria-label="QR code for this link">' + out + '</svg>';
     } catch (e) { return ''; }
