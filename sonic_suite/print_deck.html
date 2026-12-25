@@ -80,7 +80,7 @@
 
 <div class="panel">
   <h1>Print the deck</h1>
-  <p>52 instrument cards, the Ear Gym and a how-it-works card: 6 sheets of 9, each followed by its backs. Tick the box for one more sheet of blanks, to invent your own. Everything is black and white, ready to colour in. Print on letter card stock, <b>two-sided, flip on long edge</b>, at <b>Actual size (100%)</b>, not "Fit to page". Then cut on the grey marks.</p>
+  <p>53 instrument cards, the Ear Gym and a how-it-works card, 9 to a sheet, each sheet followed by its backs. The seventh sheet is Blip and eight blanks, so if you already printed the first six you only need that one. Tick the box for one more sheet of blanks, to invent your own. Everything is black and white, ready to colour in. Print on letter card stock, <b>two-sided, flip on long edge</b>, at <b>Actual size (100%)</b>, not "Fit to page". Then cut on the grey marks.</p>
   <div class="row">
     <label class="file">Load codes.csv (pick more than one if you have them) <input id="csv" type="file" multiple accept=".csv,text/csv" hidden></label>
     <label>Deck # <input id="deckNo" type="number" min="1" value="1"></label>
@@ -243,7 +243,9 @@ const DECK = [
   ['glow', 'Moss', 'moss51', "Plant three notes and wait.", 'moss',
     "Tap the rock and a note takes hold there. The tune wanders around near it and new bits grow while the old ones die off. If you don't like where it's going, prune it."],
   ['hit', 'Dusty Crate', 'crate52', "Nod slower than you want to.", 'crate',
-    "Old drums, a big round bass and a piano that sounds like it's in the next room. It plays by itself. Take the drums out for a while and bring them back, and put your hand on the record when you feel like it."]
+    "Old drums, a big round bass and a piano that sounds like it's in the next room. It plays by itself. Take the drums out for a while and bring them back, and put your hand on the record when you feel like it."],
+  ['hit', 'Blip', 'blip53', "Leave most of it empty.", 'blip',
+    "Four ways to make a beat out of very little. You get five dots and that's all. Or cut one bar into pieces until the clicks turn into a note. Or slide some lines past each other. Or start with everything on and rub most of it out."]
 ];
 
 // ---------------------------------------------------------------------------
@@ -679,6 +681,14 @@ const ART = {
     s += circ(166, 44, 12, '#fff', ` stroke="${K}" stroke-width="2.5"`) + stroke('M166 44 L168 104 L134 122', K, 4) + `<g transform="rotate(-28 130 124)">` + rect(119, 118, 18, 11, '#fff', 2, ` stroke="${K}" stroke-width="2"`) + '</g>';
     return s + rect(158, 122, 18, 30, '#fff', 3, ` stroke="${K}" stroke-width="2"`) + line(167, 126, 167, 148, K, 1.5) + rect(162, 134, 10, 6, '#fff', 1, ` stroke="${K}" stroke-width="1.8"`) + circ(26, 148, 5, '#fff', ` stroke="${K}" stroke-width="2"`);
   },
+  blip() {
+    let s = rect(14, 14, 172, 156, '#fff', 0, ` stroke="${K}" stroke-width="3"`) + line(100, 14, 100, 170, K, 2) + line(14, 92, 186, 92, K, 2);
+    [[32, 72, 7], [48, 44, 11], [70, 76, 5], [84, 32, 6], [84, 62, 9]].forEach(([x, y, r]) => { s += circ(x, y, r, '#fff', ` stroke="${K}" stroke-width="2"`); });
+    [[108, 28], [139, 13], [155, 5], [162.5, 5], [170, 2], [174, 2], [178, 2]].forEach(([x, w]) => { s += rect(x, 26, w, 54, '#fff', 0, ` stroke="${K}" stroke-width="1.6"`); });
+    for (let i = 0; i < 11; i++) s += line(22 + i * 7, 100, 22 + i * 7, 162, K, 1); for (let i = 0; i < 9; i++) s += line(20 + i * 9, 108, 20 + i * 9, 154, K, 2);
+    [[0, 4], [1, 4], [2, 4], [4, 4], [5, 4], [0, 3], [1, 3], [4, 3], [6, 3], [3, 2], [6, 2], [2, 1], [5, 0]].forEach(([c, r]) => { s += rect(106 + c * 11, 101 + r * 12.2, 11, 12.2, '#fff', 0, ` stroke="${K}" stroke-width="1.6"`); });
+    return s;
+  },
   blank() {
     return rect(10, 10, 180, 164, 'none', 10, ` stroke="${K}" stroke-width="1.5" stroke-dasharray="4 5" opacity=".45"`) +
       `<text x="182" y="166" text-anchor="end" font-family="Inter" font-weight="700" font-size="8" fill="#aaa">draw it here</text>`;
@@ -696,7 +706,7 @@ function glyph(suit) {
 // The art is drawn in colour above; this turns it into clean black outlines to colour in.
 const LINE = 1.7;
 // keeps these drawings clear of the number tab and inside the frame
-const NUDGE = { train: 'translate(26 12) scale(.87)', tide: 'translate(18 8) scale(.92)', beatbox: 'translate(24 12) scale(.88)', wheel: 'translate(28 14) scale(.86)', cells: 'translate(33 14) scale(.83)', grid: 'translate(10 8)', reels: 'translate(26 12) scale(.88)', mbira: 'translate(17 6) scale(.87)', harp: 'translate(24 10) scale(.88)', sayit: 'translate(24 12) scale(.88)', pipes: 'translate(24 14) scale(.88)', radio: 'translate(26 20) scale(.87)', bounce: 'translate(22 16) scale(.9)', vowels: 'translate(14 8) scale(.92)' };
+const NUDGE = { blip: 'translate(26 12) scale(.87)', train: 'translate(26 12) scale(.87)', tide: 'translate(18 8) scale(.92)', beatbox: 'translate(24 12) scale(.88)', wheel: 'translate(28 14) scale(.86)', cells: 'translate(33 14) scale(.83)', grid: 'translate(10 8)', reels: 'translate(26 12) scale(.88)', mbira: 'translate(17 6) scale(.87)', harp: 'translate(24 10) scale(.88)', sayit: 'translate(24 12) scale(.88)', pipes: 'translate(24 14) scale(.88)', radio: 'translate(26 20) scale(.87)', bounce: 'translate(22 16) scale(.9)', vowels: 'translate(14 8) scale(.92)' };
 const artHost = document.createElement('div');
 artHost.style.cssText = 'position:absolute;left:-9999px;top:0;width:400px;visibility:hidden';
 document.body.appendChild(artHost);
@@ -736,7 +746,7 @@ function frontHtml(c) {
     return `<div class="card front">
       <div class="art">${artSvg('intro', 'none')}</div>
       <div class="ititle">Sonic<br>Suite</div>
-      <div class="txt"><div class="tag">52 instruments for the cousins of the Hamelin Drouin Vladicka Gue clan.</div></div>
+      <div class="txt"><div class="tag">53 instruments for the cousins of the Hamelin Drouin Vladicka Gue clan.</div></div>
       <div class="suits">${['hit', 'strum', 'sing', 'glow', 'twist'].map(k => `<span>${glyph(k)}${SUITS[k].word}</span>`).join('')}</div>
     </div>`;
   }

@@ -496,5 +496,15 @@ const LINER = [
     "Lazy moves every other sixteenth note a little late. That's swing. At zero it sounds like a machine, and a small amount is enough to change it.",
     "The piano chords have four notes, not three. The extra one is the seventh, and it's what makes them sound smoky."],
   tryit: "Turn Drums off for eight bars and turn them back on. Then try Lazy at 0 and at 10.",
-  listen: [["Massive Attack","Teardrop","1998"],["Portishead","Roads","1994"],["DJ Shadow","Midnight in a Perfect World","1996, made from old records"]] }
+  listen: [["Massive Attack","Teardrop","1998"],["Portishead","Roads","1994"],["DJ Shadow","Midnight in a Perfect World","1996, made from old records"]] },
+
+{ n: 53, name: "Blip", who: "Stockhausen's Kontakte, Cologne, 1960",
+  from: ["Karlheinz Stockhausen made Kontakte in a radio studio in Cologne between 1958 and 1960. About 17 minutes in, there's a high wavering note. It slides down and gets rougher until you can't hear it as a note any more, and then you notice it's a row of separate knocks. It was knocks the whole time, going too fast to count.",
+    "In the 1990s people started making whole records out of clicks, hiss and plain test tones. A German label, Mille Plateaux, put a lot of them on one compilation in 2000 and called it Clicks & Cuts. The Mutek festival in Montreal started the same year."],
+  did: ["Ryoji Ikeda puts very high tones and tiny clicks in a dark room, with black and white bars moving on the walls. Dub techno goes the other way, with one chord and a long echo, and not much else for ten minutes."],
+  fig: {"t":"grid","rows":[["In 2","x.....x....."],["In 3","x...x...x..."],["In 4","x..x..x..x.."]],"cap":"The same bar cut three ways. Play two of them at once and you get a polyrhythm."},
+  theory: ["Tap your finger slowly and you hear taps. At around 20 taps a second they start to run together into a low buzz. At 440 a second it's the A that orchestras tune to. You can hear it change over in Split.",
+    "In Ripple the two sets of lines have different gaps. When the gaps are nearly the same, the ticks come close together, one after the other. When one gap is one and a half times the other, the ticks fall into two groups that take turns."],
+  tryit: "Open Split and tap Start over. Cut the bar in 2, then keep cutting the last piece until it hums. Then rub Erase down to six squares.",
+  listen: [["Karlheinz Stockhausen","Kontakte","1960, start at 17 minutes"],["Ryoji Ikeda","+/-","1996, a whole album"],["Basic Channel","Quadrant Dub","1994"]] }
 ];
