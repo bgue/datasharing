@@ -563,7 +563,7 @@
   window.SonicTape = {
     _guest: prepareGuest,
     _ready: function (n, api) { var w = waiting[n]; delete waiting[n]; if (w) w(api); },
-    live: live, tape: tape, clean: clean, layers: function () { return layers; }, isPlaying: function () { return playing; }
+    live: live, tape: tape, clean: clean, layers: function () { return layers; }, isPlaying: function () { return playing; }, recording: function () { return !!rec; }
   };
   if (spec && $('trackDeckBar')) boot();
 })();

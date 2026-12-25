@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>Tide Pool — Sonic Suite</title>
+  <script src="sonic-unlock.js"></script>
+<link rel="stylesheet" href="sonic-page.css" />
+<style>
+  :root { --accent: #5eead4; }
+  .stage canvas { height: 400px; } .stage .note { bottom: auto; top: 14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Tide Pool <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Every shell has its own wave, and sings when it arrives.</small></h1>
+    <div class="row"><span class="badge">#49</span><a class="home" href="index.html">← All synths</a></div>
+  </header>
+  <section class="panel">
+    <div class="stage"><canvas id="cv" aria-label="A rock pool with shells in it. Tap the water to add a shell."></canvas><div class="note" id="note">Start the tide, or tap the water to add a shell</div></div>
+    <div class="row" style="margin-top:10px"><button class="b go" id="go" type="button">🌊 Start the tide</button><button class="b" id="fresh" type="button">🎲 New pool</button>
+      <label class="t">Shells <input id="count" type="range" min="1" max="12" /> <b id="countv"></b></label><label class="t">Notes <select id="deep"><option value="-1">High</option><option value="0">Middle</option><option value="1">Low</option></select></label><label class="t">Sea <input id="sea" type="range" min="0" max="10" /></label></div>
+    <div class="row" id="sleep" style="margin-top:8px"></div>
+    <p class="hint">Drag a shell up for a higher note, down for a lower one, and right to make it wait longer. Drag it off the top to take it out.</p>
+  </section>
+</div>
+
+<script src="sonic-export.js"></script>
+<script src="sonic-core.js"></script>
+<script src="sonic-page.js"></script>
+<script src="sonic-drift.js"></script>
+<script>
+/* ============================================================
+   Tide Pool — Sonic Suite #49
+   Every shell has a wave of its own. A shell further right waits longer
+   between waves, and the waits never line up, so the pattern keeps changing.
+   Loop event: a = scale step 0-15; b = loudness 0-31.
+   ============================================================ */
+const $ = (id) => document.getElementById(id), clamp = SonicPage.clamp;
+const VOICES = [{ name: '🐚 Shells', color: '#5eead4' }, { name: '🗣 Voices', color: '#f9a8d4' }, { name: '🎹 Soft keys', color: '#fcd34d' }, { name: '🥂 Glass', color: '#a5b4fc' }];
+const KIND = ['pad', 'choir', 'keys', 'glass'], MAX = 12, STEPS = 14;
+let shells = [], deep = 0, sea = 4, rings = [];
+const START = [[20, 150], [66, 92], [112, 190], [140, 48], [178, 120], [206, 214], [238, 76]];
+// xb and yb are 0-255, the same numbers the link carries
+function shell(xb, yb) {
+  const s = { xb, yb, glow: 0, spin: ((xb * 7 + yb * 13) % 100) / 100, n: 0 }; place(s, xb, yb); s.f = (t) => { hit(s, t); return t + s.wait; }; return s;
+}
+function place(s, xb, yb) {
+  s.xb = clamp(Math.round(xb), 0, 255); s.yb = clamp(Math.round(yb), 0, 255); s.x = .06 + s.xb / 255 * .88; s.y = .1 + s.yb / 255 * .8;
+  s.d = Math.round((1 - s.yb / 255) * (STEPS - 1)); s.wait = 7.3 + s.xb / 255 * 25 + ((s.yb * .618) % 1) * 1.7; s.first = .2 + ((s.xb * .618 + s.yb * .377) % 1) * Math.min(9, s.wait);
+}
+// The wave a shell is due next, counted from Start, so moving one never upsets the others
+function due(s, now) { return s.first + Math.max(0, Math.ceil((now - s.first) / s.wait)) * s.wait; }
+
+const P = SonicPage({
+  id: 'tide', accent: '#5eead4', voices: VOICES, bpm: 70, bars: 4, reverb: .55, reverbSeconds: 5, echo: .2, scale: 'pent', low: 48, selfPlaying: true,
+  hello: 'Start the tide, then tap Record to keep some of it.',
+  play: (v, ev, t) => D.tone(KIND[v] || 'pad', t, { f: P.hz(ev.a) * Math.pow(2, -deep), vel: Math.max(.15, ev.b / 31), len: 8, pan: ((ev.a * 5) % 7 - 3) / 5 }),
+  evRow: (ev) => ev.a / 15, midiPrograms: [89, 91, 4, 98], midi: (v, ev) => [{ n: P.midi(ev.a) - deep * 12, len: v === 2 ? 12 : 24, v: ev.b / 31 }],
+  onPlayed: (v, ev) => { const s = shells.find(x => x.d === ev.a); if (s) burst(s); },
+  params: {
+    get: () => ({ sh: SonicPage.b64(shells.flatMap(s => [s.xb, s.yb])), deep, sea }),
+    set: (p) => {
+      if (p.has('sh')) { const u = SonicPage.unb64(p.get('sh')); shells = []; for (let i = 0; i + 1 < u.length && shells.length < MAX; i += 2) shells.push(shell(u[i], u[i + 1])); }
+      if (p.has('deep')) deep = clamp(Math.round(+p.get('deep')) || 0, -1, 1); if (p.has('sea')) sea = p.get('sea') === '0' ? 0 : clamp(Math.round(+p.get('sea')) || 4, 0, 10);
+    }
+  },
+  onLoad: () => sync(), preview: () => { P.now(5, 22); }, shareText: (n) => n ? 'I recorded a bit of my tide pool. Add to it!' : 'I made a tide pool. Leave it on for a while.'
+});
+const core = P.core;
+const D = SonicDrift(P, {
+  go: $('go'), labels: ['🌊 Start the tide', '■ Stop the tide'], row: $('sleep'), tell,
+  begin: () => { if (!shells.length) shells = START.map(s => shell(...s)); shells.forEach(s => { s.n = s.first; }); shells.slice().sort((a, b) => a.first - b.first)[0].n = .1; sync(); },
+  streams: () => shells, bed: [{ f: 420, lfo: [.083, .85], level: () => sea * .011 }, { type: 'bandpass', f: 1500, q: .4, lfo: [.061, .95], level: () => sea * .0035 }]
+});
+function hit(s, t) { D.put(s.d, 17 + ((s.xb + s.yb) % 8), t, () => burst(s)); }
+function burst(s) { s.glow = 1; rings.push({ x: s.x, y: s.y, t: 0 }); if (rings.length > 40) rings.shift(); }
+if (!shells.length) shells = START.map(s => shell(...s));
+
+// ---------- Touch ----------
+const cv = $('cv'), near = (p) => shells.slice().reverse().find(s => Math.hypot(s.x * p.w - p.x, s.y * p.h - p.y) < 27);
+const toB = (p) => [(p.x / p.w - .06) / .88 * 255, (p.y / p.h - .1) / .8 * 255];
+function sing(s) { P.now(s.d, 22); burst(s); }
+P.touch(cv, {
+  down: (p) => {
+    let s = near(p); tell('');
+    if (!s) { if (shells.length >= MAX) { tell('That is all the shells that fit. Drag one off the top to take it out.'); return null; } s = shell(...toB(p)); if (D.running()) s.n = due(s, D.time() + .5); shells.push(s); sync(); core.save(); }
+    sing(s); return { s, d: s.d };
+  },
+  move: (p) => { if (!p.data) return; const s = p.data.s; place(s, ...toB(p)); s.off = p.y < 6; if (s.d !== p.data.d) { p.data.d = s.d; sing(s); } },
+  up: (p) => { if (!p.data) return; const s = p.data.s; if (s.off) { shells = shells.filter(x => x !== s); tell('Took that shell out.'); } else if (D.running()) s.n = due(s, D.time() + .5); sync(); core.save(); }
+});
+function tell(m) { $('note').textContent = m; $('note').style.opacity = m ? 1 : 0; }
+
+// ---------- Picture ----------
+const SPECKS = Array.from({ length: 90 }, (_, i) => [(i * .618) % 1, (i * .377 + i * i * .013) % 1, .6 + i % 4 * .5]);
+function drawShell(c, x, y, r, col, glow, spin) {
+  c.save(); c.translate(x, y); c.rotate(spin * .9 - .45); c.shadowColor = col; c.shadowBlur = 8 + glow * 26; c.fillStyle = col; c.beginPath(); c.moveTo(0, r * .8);
+  for (let i = 0; i <= 6; i++) { const a = Math.PI * (1.12 + i / 6 * .76), a2 = Math.PI * (1.12 + (i - .5) / 6 * .76); if (i) c.quadraticCurveTo(Math.cos(a2) * r * 1.22, Math.sin(a2) * r * 1.22, Math.cos(a) * r, Math.sin(a) * r); else c.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+  c.closePath(); c.fill(); c.shadowBlur = 0; c.fillStyle = `rgba(255,255,255,${.18 + glow * .5})`; c.fill(); c.strokeStyle = 'rgba(20,40,50,.4)'; c.lineWidth = 1.2; c.stroke(); c.beginPath();
+  for (let i = 1; i < 6; i++) { const a = Math.PI * (1.12 + i / 6 * .76); c.moveTo(0, r * .7); c.lineTo(Math.cos(a) * r * .9, Math.sin(a) * r * .9); } c.stroke(); c.restore();
+}
+P.canvas(cv, (c, w, h, dt, now) => {
+  D.frame(); const T = D.time();
+  const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#2b9a9a'); g.addColorStop(.45, '#13626f'); g.addColorStop(1, '#07273a'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+  SPECKS.forEach(([x, y, r], i) => { c.fillStyle = i % 3 ? 'rgba(255,240,205,.10)' : 'rgba(0,20,30,.18)'; c.beginPath(); c.arc(x * w, y * h, r, 0, 7); c.fill(); });
+  c.lineWidth = 1.5;   // light on the water
+  for (let i = 0; i < 7; i++) { c.strokeStyle = `rgba(190,250,240,${.05 + .03 * Math.sin(now * .4 + i)})`; c.beginPath(); for (let x = 0; x <= w; x += 14) { const y = h * (i + .5) / 7 + Math.sin(x * .021 + now * .5 + i * 1.9) * 9 + Math.sin(x * .047 - now * .37 + i) * 6; x ? c.lineTo(x, y) : c.moveTo(x, y); } c.stroke(); }
+  const col = VOICES[core.voice].color;
+  if (T != null) shells.forEach(s => {   // each shell's own wave closes in and reaches it as it sings
+    const left = s.n - T; if (left > 6 || left < 0) return; const q = 1 - left / 6; c.strokeStyle = `rgba(220,255,250,${q * q * .42})`; c.lineWidth = 1 + q * 1.5; c.beginPath(); c.arc(s.x * w, s.y * h, 15 + (1 - q) * 78, 0, 7); c.stroke();
+  });
+  for (let i = rings.length - 1; i >= 0; i--) { const r = rings[i]; r.t += dt / 3.4; if (r.t >= 1) { rings.splice(i, 1); continue; } c.strokeStyle = col; c.globalAlpha = (1 - r.t) * .6; c.lineWidth = 2.4 * (1 - r.t) + .4; [0, .14].forEach(o => { if (r.t > o) { c.beginPath(); c.arc(r.x * w, r.y * h, 14 + (r.t - o) * 130, 0, 7); c.stroke(); } }); c.globalAlpha = 1; }
+  shells.forEach(s => { s.glow *= Math.exp(-dt * 1.1); c.globalAlpha = s.off ? .3 : 1; drawShell(c, s.x * w, s.y * h + Math.sin(now * .8 + s.spin * 9) * 1.5, 15 + (1 - s.d / STEPS) * 7 + s.glow * 3, col, s.glow, s.spin); c.globalAlpha = 1; });
+  c.fillStyle = 'rgba(225,255,250,.62)'; c.font = '600 11px system-ui'; c.textAlign = 'left'; c.fillText('← sings often', 10, h - 10); c.textAlign = 'right'; c.fillText('waits longer →', w - 10, h - 10);
+  if (P.parked()) tell('Your loop is playing now. Tap Start the tide to bring the rest back.');
+});
+
+// ---------- Controls ----------
+function sync() { $('count').value = shells.length; $('countv').textContent = shells.length; $('deep').value = deep; $('sea').value = sea; }
+$('count').oninput = () => {
+  const n = +$('count').value; while (shells.length > n) shells.pop();
+  while (shells.length < n) { const i = shells.length * 37 + 11, s = shell((i * 97) % 256, (i * 151) % 256); if (D.running()) s.n = due(s, D.time() + .5); shells.push(s); }
+  sync(); core.save();
+};
+$('deep').onchange = () => { deep = +$('deep').value; core.save(); }; $('sea').oninput = () => { sea = +$('sea').value; D.level(); core.save(); };
+$('fresh').onclick = () => { const r = () => Math.floor(Math.random() * 256), n = clamp(shells.length || 7, 5, MAX); shells = Array.from({ length: n }, r).map(x => { const s = shell(x, r()); if (D.running()) s.n = due(s, D.time() + .3); return s; }); tell('A new pool.'); setTimeout(() => tell(''), 1500); sync(); core.save(); };
+sync();
+</script>
+<script src="sonic-tape-synths.js"></script>
+<script src="sonic-tape.js"></script>
+</body>
+</html>

@@ -80,7 +80,7 @@
 
 <div class="panel">
   <h1>Print the deck</h1>
-  <p>48 instrument cards, a how-it-works card and 5 blanks to invent your own: 6 sheets of 9, each followed by its backs. Everything is black and white, ready to colour in. Print on letter card stock, <b>two-sided, flip on long edge</b>, at <b>Actual size (100%)</b>, not "Fit to page". Then cut on the grey marks.</p>
+  <p>52 instrument cards, the Ear Gym and a how-it-works card: 6 sheets of 9, each followed by its backs. Tick the box for one more sheet of blanks, to invent your own. Everything is black and white, ready to colour in. Print on letter card stock, <b>two-sided, flip on long edge</b>, at <b>Actual size (100%)</b>, not "Fit to page". Then cut on the grey marks.</p>
   <div class="row">
     <label class="file">Load codes.csv (pick more than one if you have them) <input id="csv" type="file" multiple accept=".csv,text/csv" hidden></label>
     <label>Deck # <input id="deckNo" type="number" min="1" value="1"></label>
@@ -94,6 +94,7 @@
   <div class="row">
     <label>Nudge backs → <input id="nx" type="number" step="0.5" value="0"> mm</label>
     <label>↓ <input id="ny" type="number" step="0.5" value="0"> mm</label>
+    <label><input id="blanks" type="checkbox"> Add a sheet of blanks</label>
     <button class="btn" id="printBtn" type="button">Print</button>
   </div>
   <p class="note">Check alignment first: print one front sheet and its back on plain paper, hold it up to a window, and nudge the backs if they're off. Codes stay on this computer: the CSV is read here and never uploaded. Each deck # uses the next code for every card, so print deck 1, 2, 3… for different kids.</p>
@@ -234,7 +235,15 @@ const DECK = [
   ['hit', 'Zoetrope', 'zoetrop47', "Draw a face and see how it goes.", 'zoetrope',
     "Draw on the disc while it turns, and the needle plays whatever goes under it. Near the edge is high and near the middle is low. If you want a long note, hold your finger still and let the disc do the work."],
   ['twist', 'Story Foley Board', 'foley48', "Do the voices too.", 'foley',
-    "One person reads the story out loud and the rest of you do the noises. There's a haunted house, a jungle, a storm at sea and a space station. Leave the wind running underneath and come in late with the ghost."]
+    "One person reads the story out loud and the rest of you do the noises. There's a haunted house, a jungle, a storm at sea and a space station. Leave the wind running underneath and come in late with the ghost."],
+  ['glow', 'Tide Pool', 'tidepool49', "Put it on and go read something.", 'tide',
+    "Put some shells in the water. Each one sings when its wave gets there, and all the waves take different amounts of time. Set it going and leave it on. You won't hear the same bit twice for hours."],
+  ['twist', 'Night Train', 'train50', "Sit by the window.", 'train',
+    "You're on a train and it's late. There's the rails, one long chord and somebody's kitchen light going past. The chord changes when you go through a station. Set the timer and it'll fade out after you're asleep."],
+  ['glow', 'Moss', 'moss51', "Plant three notes and wait.", 'moss',
+    "Tap the rock and a note takes hold there. The tune wanders around near it and new bits grow while the old ones die off. If you don't like where it's going, prune it."],
+  ['hit', 'Dusty Crate', 'crate52', "Nod slower than you want to.", 'crate',
+    "Old drums, a big round bass and a piano that sounds like it's in the next room. It plays by itself. Take the drums out for a while and bring them back, and put your hand on the record when you feel like it."]
 ];
 
 // ---------------------------------------------------------------------------
@@ -642,6 +651,34 @@ const ART = {
     for (let i = 0; i < 5; i++) s += stroke(`M0 ${128 + i * 12} Q50 ${108 + i * 12} 100 ${128 + i * 12} T200 ${128 + i * 12}`, Object.values(SUITS)[i].A, 6, MB);
     return s;
   },
+  tide(A, B) {
+    const sh = (x, y, r, a) => { let s = `<g transform="translate(${x} ${y}) rotate(${a})">`, d = 'M0 ' + f(r * .8); for (let i = 0; i <= 6; i++) { const q = Math.PI * (1.12 + i / 6 * .76), m = Math.PI * (1.12 + (i - .5) / 6 * .76); d += i ? `Q${f(Math.cos(m) * r * 1.22)} ${f(Math.sin(m) * r * 1.22)} ${f(Math.cos(q) * r)} ${f(Math.sin(q) * r)}` : `L${f(Math.cos(q) * r)} ${f(Math.sin(q) * r)}`; } s += path(d + 'Z', '#fff', ` stroke="${K}" stroke-width="2"`); for (let i = 1; i < 6; i++) { const q = Math.PI * (1.12 + i / 6 * .76); s += line(0, r * .7, Math.cos(q) * r * .88, Math.sin(q) * r * .88, K, 1.4); } return s + '</g>'; };
+    const ring = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="${K}" stroke-width="1.5"/>`;
+    return [38, 54, 72].map(r => ring(84, 104, r)).join('') + [24, 34].map(r => ring(154, 46, r)).join('') + [24].map(r => ring(162, 142, r)).join('') + sh(84, 104, 25, -14) + sh(154, 46, 15, 18) + sh(162, 142, 14, -8) + sh(50, 44, 11, 24);
+  },
+  train(A, B) {
+    let s = rect(18, 14, 164, 126, '#fff', 22, ` stroke="${K}" stroke-width="3"`) + rect(27, 23, 146, 108, '#fff', 15, ` stroke="${K}" stroke-width="2"`);
+    s += circ(140, 48, 13, '#fff', ` stroke="${K}" stroke-width="2"`) + stroke('M27 96 Q52 72 84 90 Q112 104 138 86 Q156 76 173 88', K, 2) + stroke('M27 114 Q70 100 110 112 Q146 120 173 108', K, 2);
+    s += poly([[88, 108], [88, 92], [100, 82], [112, 92], [112, 111]], '#fff', ` stroke="${K}" stroke-width="2"`) + rect(96, 95, 8, 8, '#fff', 0, ` stroke="${K}" stroke-width="1.5"`) + line(62, 40, 62, 104, K, 2.5) + line(52, 47, 72, 47, K, 2.5) + stroke('M27 58 Q42 58 54 47 M70 47 Q120 66 173 52', K, 1.3);
+    [[40, 38], [84, 34], [102, 48], [162, 70]].forEach(([x, y]) => { s += circ(x, y, 1.5, K); });
+    return s + rect(8, 154, 184, 9, '#fff', 2, ` stroke="${K}" stroke-width="2.5"`) + rect(134, 132, 22, 22, '#fff', 4, ` stroke="${K}" stroke-width="2.5"`) + stroke('M156 137 Q166 143 156 149', K, 2.5) + stroke('M141 127 Q137 121 141 116 M149 127 Q145 121 149 116', K, 1.6) + line(48, 154, 48, 136, K, 2.5) + poly([[38, 116], [58, 116], [66, 137], [30, 137]], '#fff', ` stroke="${K}" stroke-width="2.5"`);
+  },
+  moss(A, B) {
+    const r = rng(51); let s = path('M18 150 Q10 112 34 88 Q58 60 104 66 Q152 58 174 92 Q196 122 182 152 Q100 168 18 150Z', '#fff', ` stroke="${K}" stroke-width="3"`) + stroke('M64 142 L78 130 L74 118 M134 146 L128 134 L140 124', K, 1.5);
+    [[62, 84, 24, 3], [122, 72, 30, 5], [158, 112, 17, 2], [98, 122, 14, 2]].forEach(([x, y, R, n]) => {
+      for (let i = 0; i < n; i++) { const a = (i - (n - 1) / 2) * .34, L = R * 1.7 + (i % 2) * 9, ex = x + Math.sin(a) * L, ey = y - Math.cos(a) * L; s += line(x + a * 14, y - R * .4, ex, ey, K, 1.6) + `<ellipse cx="${f(ex)}" cy="${f(ey)}" rx="3.4" ry="6" transform="rotate(${f(a * 57)} ${f(ex)} ${f(ey)})" fill="#fff" stroke="${K}" stroke-width="1.6"/>`; }
+      let d = ''; for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283, q = i % 2 ? R : R * .82; d += (i ? 'L' : 'M') + f(x + Math.cos(a) * q) + ' ' + f(y + Math.sin(a) * q * .82); } s += path(d + 'Z', '#fff', ` stroke="${K}" stroke-width="2"`);
+      for (let i = 0; i < R * .8; i++) { const a = r() * 6.283, q = Math.sqrt(r()) * R * .66, X = x + Math.cos(a) * q, Y = y + Math.sin(a) * q * .8; s += line(X, Y, X + Math.cos(a) * 3, Y - 4, K, 1.2); }
+    });
+    return s;
+  },
+  crate(A, B) {
+    let s = rect(12, 22, 176, 140, '#fff', 8, ` stroke="${K}" stroke-width="3"`) + circ(84, 92, 60, '#fff', ` stroke="${K}" stroke-width="3"`);
+    [52, 45, 38, 31].forEach(r => { s += `<circle cx="84" cy="92" r="${r}" fill="none" stroke="${K}" stroke-width="1.1"/>`; });
+    s += circ(84, 92, 22, '#fff', ` stroke="${K}" stroke-width="2"`) + circ(84, 92, 2.6, K) + stroke('M72 84 H96 M75 101 H93', K, 1.6);
+    s += circ(166, 44, 12, '#fff', ` stroke="${K}" stroke-width="2.5"`) + stroke('M166 44 L168 104 L134 122', K, 4) + `<g transform="rotate(-28 130 124)">` + rect(119, 118, 18, 11, '#fff', 2, ` stroke="${K}" stroke-width="2"`) + '</g>';
+    return s + rect(158, 122, 18, 30, '#fff', 3, ` stroke="${K}" stroke-width="2"`) + line(167, 126, 167, 148, K, 1.5) + rect(162, 134, 10, 6, '#fff', 1, ` stroke="${K}" stroke-width="1.8"`) + circ(26, 148, 5, '#fff', ` stroke="${K}" stroke-width="2"`);
+  },
   blank() {
     return rect(10, 10, 180, 164, 'none', 10, ` stroke="${K}" stroke-width="1.5" stroke-dasharray="4 5" opacity=".45"`) +
       `<text x="182" y="166" text-anchor="end" font-family="Inter" font-weight="700" font-size="8" fill="#aaa">draw it here</text>`;
@@ -659,7 +696,7 @@ function glyph(suit) {
 // The art is drawn in colour above; this turns it into clean black outlines to colour in.
 const LINE = 1.7;
 // keeps these drawings clear of the number tab and inside the frame
-const NUDGE = { beatbox: 'translate(24 12) scale(.88)', wheel: 'translate(28 14) scale(.86)', cells: 'translate(33 14) scale(.83)', grid: 'translate(10 8)', reels: 'translate(26 12) scale(.88)', mbira: 'translate(17 6) scale(.87)', harp: 'translate(24 10) scale(.88)', sayit: 'translate(24 12) scale(.88)', pipes: 'translate(24 14) scale(.88)', radio: 'translate(26 20) scale(.87)', bounce: 'translate(22 16) scale(.9)', vowels: 'translate(14 8) scale(.92)' };
+const NUDGE = { train: 'translate(26 12) scale(.87)', tide: 'translate(18 8) scale(.92)', beatbox: 'translate(24 12) scale(.88)', wheel: 'translate(28 14) scale(.86)', cells: 'translate(33 14) scale(.83)', grid: 'translate(10 8)', reels: 'translate(26 12) scale(.88)', mbira: 'translate(17 6) scale(.87)', harp: 'translate(24 10) scale(.88)', sayit: 'translate(24 12) scale(.88)', pipes: 'translate(24 14) scale(.88)', radio: 'translate(26 20) scale(.87)', bounce: 'translate(22 16) scale(.9)', vowels: 'translate(14 8) scale(.92)' };
 const artHost = document.createElement('div');
 artHost.style.cssText = 'position:absolute;left:-9999px;top:0;width:400px;visibility:hidden';
 document.body.appendChild(artHost);
@@ -699,7 +736,7 @@ function frontHtml(c) {
     return `<div class="card front">
       <div class="art">${artSvg('intro', 'none')}</div>
       <div class="ititle">Sonic<br>Suite</div>
-      <div class="txt"><div class="tag">48 instruments for the cousins of the Hamelin Drouin Vladicka Gue clan.</div></div>
+      <div class="txt"><div class="tag">52 instruments for the cousins of the Hamelin Drouin Vladicka Gue clan.</div></div>
       <div class="suits">${['hit', 'strum', 'sing', 'glow', 'twist'].map(k => `<span>${glyph(k)}${SUITS[k].word}</span>`).join('')}</div>
     </div>`;
   }
@@ -783,7 +820,8 @@ function buildCards() {
     const row = (bySlug[slug] || [])[deckNo - 1];
     cards.push({ kind: 'card', suit, name, slug, tag, art, inside, rank, url: row ? row.url : site + '/c/' + slug, code: row && row.code, serial: row && row.serial });
   });
-  while (cards.length % 9) cards.push({ kind: 'blank', suit: 'none', url: site + '/' });
+  const full = Math.ceil(cards.length / 9) * 9 + (document.getElementById('blanks').checked ? 9 : 0);
+  while (cards.length < full) cards.push({ kind: 'blank', suit: 'none', url: site + '/' });
   return cards;
 }
 function render() {
@@ -837,7 +875,7 @@ document.getElementById('csv').addEventListener('change', (e) => {
   });
   e.target.value = '';
 });
-['deckNo', 'site', 'which', 'flip', 'nx', 'ny'].forEach(id => document.getElementById(id).addEventListener('input', render));
+['deckNo', 'site', 'which', 'flip', 'nx', 'ny', 'blanks'].forEach(id => document.getElementById(id).addEventListener('input', render));
 document.getElementById('printBtn').addEventListener('click', () => window.print());
 document.fonts.ready.then(render);
 render();

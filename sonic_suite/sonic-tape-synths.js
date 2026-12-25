@@ -77,6 +77,10 @@
     pet_monster_choir_synth: core12('Pet Monster Choir', '#a3e635', 52),
     zoetrope_synth: core12('Zoetrope', '#f0abfc', 24),
     story_foley_synth: core12('Story Foley Board', '#fcd34d', 120),
+    tide_pool_synth: core12('Tide Pool', '#5eead4', 89),
+    night_train_synth: core12('Night Train', '#fbbf24', 89),
+    moss_synth: core12('Moss', '#a3e635', 4),
+    dusty_crate_synth: core12('Dusty Crate', '#fbbf24', 4),
     // These two change shape while a note is held, so the breath and the face are recorded instead of the finished note.
     windpipe_synth: core12('Windpipe', '#5eead4', 65, {}, {
       noHits: true,

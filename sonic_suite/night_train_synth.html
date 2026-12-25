@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>Night Train — Sonic Suite</title>
+  <script src="sonic-unlock.js"></script>
+<link rel="stylesheet" href="sonic-page.css" />
+<style>
+  :root { --accent: #fbbf24; }
+  .stage canvas { height: 400px; } .stage .note { bottom: auto; top: 30px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Night Train <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Rails, a slow chord, and a new one at every station.</small></h1>
+    <div class="row"><span class="badge">#50</span><a class="home" href="index.html">← All synths</a></div>
+  </header>
+  <section class="panel">
+    <div class="stage"><canvas id="cv" aria-label="The view from a train window at night. Touch the glass to add a note."></canvas><div class="note" id="note">Get on the train, and touch the window to add a note</div></div>
+    <div class="row" style="margin-top:10px"><button class="b go" id="go" type="button">🚂 Get on the train</button><button class="b" id="newtrip" type="button">🎲 New trip</button><span class="badge" id="tripv"></span>
+      <label class="t">Speed <input id="speed" type="range" min="1" max="10" /></label><label class="t">Sleepy <input id="sleepy" type="range" min="0" max="10" /></label><label class="t">Weather <select id="sky"><option value="0">Clear</option><option value="1">Rain</option><option value="2">Snow</option><option value="3">Fog</option></select></label></div>
+    <div class="row" id="sleep" style="margin-top:8px"></div>
+    <p class="hint">Sleepy makes the sound darker and the stations further apart, with fewer bells and horns. Every trip has a number, and the same number is always the same trip.</p>
+  </section>
+</div>
+
+<script src="sonic-export.js"></script>
+<script src="sonic-core.js"></script>
+<script src="sonic-page.js"></script>
+<script src="sonic-drift.js"></script>
+<script>
+/* ============================================================
+   Night Train — Sonic Suite #50
+   Every station changes the chord. The rails keep time underneath, and a
+   crossing bell or a horn turns up now and then. The trip number decides
+   the stations, so the same number is always the same trip.
+   Loop event: a = scale step 0-20, or 64-65 rails, 66 horn, 67 bell; b = loudness 0-31.
+   ============================================================ */
+const $ = (id) => document.getElementById(id), clamp = SonicPage.clamp, rr = SonicPage.rr;
+const VOICES = [{ name: '🛏 Warm pad', color: '#fbbf24' }, { name: '🗣 Voices', color: '#f9a8d4' }, { name: '🎹 Soft keys', color: '#93c5fd' }, { name: '🥂 Glass', color: '#a5b4fc' }];
+const KIND = ['pad', 'choir', 'keys', 'glass'], SKY = ['clear', 'rain', 'snow', 'fog'];
+let trip = 1928, speed = 4, sleepy = 4, sky = 0, st = null, moved = 0, lastStation = -99, jolt = 0;
+
+const P = SonicPage({
+  id: 'train', accent: '#fbbf24', voices: VOICES, bpm: 70, bars: 4, reverb: .5, reverbSeconds: 4.5, echo: .16, scale: 'major', low: 48, selfPlaying: true,
+  hello: 'Get on the train, then tap Record to keep some of it.',
+  play: sound, evRow: (ev) => ev.a >= 64 ? .02 + (ev.a - 64) * .03 : .2 + ev.a / 21 * .8, midiPrograms: [89, 91, 4, 98],
+  midi: (v, ev) => ev.a === 64 || ev.a === 65 ? [{ drum: true, n: 'floor', v: ev.b / 31 * .6 }] : ev.a === 66 ? [0, 2, 4].map(d => ({ n: P.midi(d) + 12, len: 10, v: ev.b / 31 * .5, p: 60 })) : ev.a === 67 ? [{ n: 88, len: 2, v: ev.b / 31 * .5, p: 14 }] : [{ n: P.midi(ev.a) - 12, len: v === 2 ? 14 : 32, v: ev.b / 31 }],
+  onPlayed: (v, ev) => { if (ev.a === 64) jolt = 1; },
+  params: {
+    get: () => ({ trip, speed, sleepy, sky }),
+    set: (p) => { const n = (k, a, b, d) => { if (!p.has(k)) return d; const x = Math.round(+p.get(k)); return x === x ? clamp(x, a, b) : d; }; trip = n('trip', 1, 9999, trip); speed = n('speed', 1, 10, speed); sleepy = n('sleepy', 0, 10, sleepy); sky = n('sky', 0, 3, sky); }
+  },
+  onLoad: () => sync(), preview: () => { P.now(7, 22); P.now(9, 18); P.now(11, 18); }, shareText: (n) => n ? 'I recorded part of a train trip. Add to it!' : 'Get on the night train with me.'
+});
+const core = P.core;
+const D = SonicDrift(P, { go: $('go'), labels: ['🚂 Get on the train', '■ Get off'], row: $('sleep'), tell, begin, streams: () => [st.stop, st.rail, st.bell, st.horn].concat(st.pads), end: () => { lastStation = -99; },
+  bed: [{ f: 130, q: .8, lfo: [.21, .3], level: () => .10 + speed * .008 - sleepy * .005 }, { type: 'highpass', f: 2600, lfo: [.09, .35], level: () => sky === 1 ? .012 : 0 }] });
+
+function sound(v, ev, t) {
+  const vel = Math.max(.1, ev.b / 31), soft = sky === 2 ? .55 : 1;
+  if (ev.a === 64 || ev.a === 65) { const f = ev.a === 64 ? 92 : 118; P.osc(t, { f: f * 1.5, to: f, glide: .03, peak: .2 * vel, a: .003, r: .13 }); P.hiss(t, { f: (ev.a === 64 ? 420 : 620) * soft, q: 1.2, peak: .13 * vel * soft, a: .003, r: .06 }); return; }
+  if (ev.a === 66) { [0, 2, 4].forEach((d, i) => P.osc(t, { type: 'sawtooth', f: P.hz(d) * 2, peak: .016 * vel, a: .35, hold: 1.1, r: 1.5, lp: 900, q: .8, vib: [5, 5], pan: -.5 + i * .12 })); return; }
+  if (ev.a === 67) { P.bell(t, 1318, [[1, .035, .9], [2.4, .015, .5], [4.1, .006, .2]], vel, .55); return; }
+  D.tone(KIND[v] || 'pad', t, { f: P.hz(ev.a) / 2, vel: vel * .8, len: 13, pan: ((ev.a * 3) % 7 - 3) / 6, dark: sleepy / 10 });
+}
+
+// ---------- The trip ----------
+function begin() {
+  const r = D.rng(trip), R = [1, 2, 3, 4, 5].map(k => D.rng(trip * 7 + k * 1013)); let root = 0; const ORDER = [0, 3, 4, 5, 1, 2];
+  st = { chord: [0, 7, 9, 11, 13], at: 0, next: 0, count: 0 };
+  // A chord is every other step of the scale from its root, folded into one stretch of the keyboard so the notes move only a little.
+  const build = () => { const n = P.scale().length, fold = (d) => { while (d > n * 2) d -= n; while (d < n) d += n; return d; }; const c = [0, 2, 4, 6].map(k => fold(root + k)); st.root = root; st.chord = c.sort((a, b) => a - b); };
+  build();
+  st.stop = { n: 0, f: (t) => {
+    if (st.count) { root = ORDER[Math.floor(r() * 6)] === root ? ORDER[(ORDER.indexOf(root) + 1 + Math.floor(r() * 4)) % 6] : ORDER[Math.floor(r() * 6)]; if (st.count % 4 === 0) root = 0; root %= P.scale().length; build(); lastStation = t; }
+    st.count++; st.at = t; D.put(st.root, 22, t); st.next = t + (22 + r() * 16) * (1 + sleepy * .05); const x = r(), y = r();
+    if (x > sleepy * .07 && st.count > 1) { st.bell.n = t + .3; st.bell.left = 9; } if (y > .35 + sleepy * .05) st.horn.n = st.next - 7 - y * 3;
+    return st.next; } };
+  st.bell = { n: Infinity, left: 0, f: (t) => { const k = 9 - st.bell.left; D.put(67, 25 * Math.sin((k + 1) / 10.5 * Math.PI) + 3, t); return --st.bell.left > 0 ? t + .47 : Infinity; } };
+  st.horn = { n: Infinity, f: (t) => { D.put(66, 20 - sleepy, t); return Infinity; } };
+  // Four long notes that keep overlapping, plus one low one
+  st.pads = [0, 1, 2, 3].map(i => ({ n: .15 + i * .9, f: (t) => { D.put(st.chord[i], 13 + R[i]() * 9, t); return t + 7 + R[i]() * 4.5; } }));
+  let k = 0; st.rail = { n: 1, f: (t) => { const I = 3.5 - speed * .25, l = 21 - sleepy * 1.5, part = k++ % 4; D.put(part % 2 ? 65 : 64, l * (part > 1 ? .75 : 1), t, () => { jolt = 1; }); return t + [.075, .2, .075, .65][part] * I; } };
+}
+
+// ---------- Picture ----------
+const cv = $('cv'), rand = (i, k) => (Math.sin(i * 127.1 + k * 311.7) * 43758.5 % 1 + 1) % 1;
+P.touch(cv, { down: (p) => { tell(''); const n = P.scale().length, d = n + Math.round((1 - p.y / p.h) * n); P.now(d, 18); return { d }; }, move: (p) => { const n = P.scale().length, d = n + Math.round((1 - p.y / p.h) * n); if (p.data && d !== p.data.d) { p.data.d = d; P.now(d, 16); } } });
+function tell(m) { $('note').textContent = m; $('note').style.opacity = m ? 1 : 0; }
+function hills(c, w, h, off, base, amp, col, k) { c.fillStyle = col; c.beginPath(); c.moveTo(0, h); for (let x = 0; x <= w + 8; x += 8) { const q = (x + off) * k; c.lineTo(x, base - (Math.sin(q) + Math.sin(q * 2.3 + 1) * .5 + Math.sin(q * .37 + 4) * .8) * amp); } c.lineTo(w, h); c.fill(); }
+P.canvas(cv, (c, W, H, dt, now) => {
+  D.frame(); const T = D.time(), run = T != null, v = run ? 50 + speed * 26 : 0; moved += v * dt; jolt *= Math.exp(-dt * 9);
+  const x0 = 16, y0 = 16, w = W - 32, h = H - 92, lit = VOICES[core.voice].color;
+  c.fillStyle = '#2a1a14'; c.fillRect(0, 0, W, H);
+  c.save(); rr(c, x0, y0, w, h, 26); c.clip(); c.translate(x0, y0 + jolt * 1.1);
+  const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, sky === 3 ? '#2a3344' : '#0a1030'); g.addColorStop(.7, sky === 3 ? '#4a5566' : '#27306a'); g.addColorStop(1, '#3c3a63'); c.fillStyle = g; c.fillRect(0, -4, w, h + 8);
+  if (sky === 0 || sky === 2) for (let i = 0; i < 46; i++) { c.fillStyle = `rgba(255,255,255,${.35 + .3 * Math.sin(now * .9 + i * 2)})`; c.fillRect((rand(i, 1) * (w + 40) - moved * .006) % w + (rand(i, 1) * (w + 40) - moved * .006 < 0 ? w : 0), rand(i, 2) * h * .55, 1.6, 1.6); }
+  const mx = w * .76, my = h * .2; const mg = c.createRadialGradient(mx, my, 8, mx, my, 74); mg.addColorStop(0, 'rgba(255,246,214,.5)'); mg.addColorStop(1, 'rgba(255,246,214,0)'); c.fillStyle = mg; c.fillRect(0, 0, w, h); c.fillStyle = sky === 1 || sky === 3 ? 'rgba(255,246,214,.45)' : '#fff3cf'; c.beginPath(); c.arc(mx, my, 19, 0, 7); c.fill();
+  hills(c, w, h, moved * .05, h * .6, 17, '#1b2350', .012); hills(c, w, h, moved * .16, h * .72, 13, '#141a3c', .017);
+  const HS = 210, ho = moved * .45; for (let i = Math.floor(ho / HS) - 1; i * HS - ho < w + 60; i++) { if (rand(i, 5) < .3) continue; const x = i * HS - ho + rand(i, 6) * 90, y = h * (.79 + rand(i, 7) * .03), s = 20 + rand(i, 8) * 14; c.fillStyle = '#0a0e22'; c.fillRect(x, y - s * .7, s * 1.3, s); c.beginPath(); c.moveTo(x - 4, y - s * .7); c.lineTo(x + s * .65, y - s * 1.3); c.lineTo(x + s * 1.3 + 4, y - s * .7); c.fill(); c.fillStyle = rand(i, 9) < .25 ? '#93c5fd' : '#fcd34d'; if (rand(i, 4) > .3) c.fillRect(x + s * .2, y - s * .42, s * .25, s * .28); c.fillRect(x + s * .75, y - s * .42, s * .25, s * .28); }
+  hills(c, w, h, moved * .5, h * .86, 5, '#0b0f24', .02);
+  const PS = 260, po = moved * 1.25; c.strokeStyle = '#05070f'; c.lineWidth = 4; for (let i = Math.floor(po / PS); i * PS - po < w + PS; i++) { const x = i * PS - po; c.beginPath(); c.moveTo(x, h); c.lineTo(x, h * .2); c.moveTo(x - 15, h * .26); c.lineTo(x + 15, h * .26); c.stroke(); c.save(); c.lineWidth = 1; c.beginPath(); [-13, 13].forEach(o => { c.moveTo(x + o, h * .26); c.quadraticCurveTo(x + o + PS / 2, h * .37, x + o + PS, h * .26); }); c.stroke(); c.restore(); }
+  if (run && st) [lastStation, st.next].forEach(q => {   // the platform goes by as the chord changes
+    const x = w / 2 + (q - T) * (v * 1.6 + 90); if (q < 1 || x < -420 || x > w + 420) return; const y = h * .84;
+    c.fillStyle = '#4a4152'; c.fillRect(x - 330, y, 660, h - y + 8); c.fillStyle = '#d6b25e'; c.fillRect(x - 330, y, 660, 3); c.fillStyle = '#231d33'; c.fillRect(x - 250, y - 118, 500, 11);
+    for (let i = -2; i <= 2; i++) { const lx = x + i * 112; c.fillStyle = '#231d33'; c.fillRect(lx - 2, y - 110, 4, 110); const lg = c.createRadialGradient(lx, y - 98, 2, lx, y - 98, 62); lg.addColorStop(0, 'rgba(255,220,140,.85)'); lg.addColorStop(1, 'rgba(255,220,140,0)'); c.fillStyle = lg; c.fillRect(lx - 62, y - 160, 124, 124); }
+    c.fillStyle = '#f8fafc'; rr(c, x - 44, y - 72, 88, 24, 4); c.fill(); c.fillStyle = '#1e293b'; c.font = '700 13px system-ui'; c.textAlign = 'center'; c.fillText('Stop ' + (q === st.next ? st.count : st.count - 1), x, y - 55.5);
+  });
+  if (sky === 3) for (let i = 0; i < 5; i++) { const x = ((i * 190 - moved * (.2 + i * .05)) % (w + 380) + w + 380) % (w + 380) - 190, y = h * (.42 + i * .12), f = c.createRadialGradient(x, y, 10, x, y, 170); f.addColorStop(0, 'rgba(205,214,226,.30)'); f.addColorStop(1, 'rgba(205,214,226,0)'); c.fillStyle = f; c.fillRect(x - 170, y - 170, 340, 340); }
+  if (sky === 1) { c.strokeStyle = 'rgba(200,220,255,.34)'; c.lineWidth = 1.2; const sl = 6 + speed * 2.4 * (run ? 1 : 0); for (let i = 0; i < 70; i++) { const q = (now * (.8 + rand(i, 1) * .5) + rand(i, 2)) % 1, x = ((rand(i, 3) * w - q * sl * 9) % w + w) % w; c.beginPath(); c.moveTo(x, q * h); c.lineTo(x - sl, q * h + 15); c.stroke(); } }
+  if (sky === 2) { c.fillStyle = 'rgba(255,255,255,.8)'; for (let i = 0; i < 80; i++) { const q = (now * (.09 + rand(i, 1) * .1) + rand(i, 2)) % 1, x = ((rand(i, 3) * w * 2 - moved * (.5 + rand(i, 4) * .6) + Math.sin(now + i) * 9) % w + w) % w; c.beginPath(); c.arc(x, q * h, 1 + rand(i, 5) * 1.6, 0, 7); c.fill(); } }
+  const sh = c.createLinearGradient(0, 0, w, h); sh.addColorStop(.3, 'rgba(255,255,255,0)'); sh.addColorStop(.42, 'rgba(255,255,255,.06)'); sh.addColorStop(.54, 'rgba(255,255,255,0)'); c.fillStyle = sh; c.fillRect(0, 0, w, h);
+  c.restore();
+  c.strokeStyle = '#7a4a2e'; c.lineWidth = 9; rr(c, x0, y0, w, h, 26); c.stroke(); c.strokeStyle = '#a86f45'; c.lineWidth = 2; rr(c, x0 - 4, y0 - 4, w + 8, h + 8, 29); c.stroke();
+  // the table, a mug, and a lamp the colour of the sound
+  const ty = H - 46 + jolt * .7; c.fillStyle = '#6d4128'; c.fillRect(0, ty, W, 60); c.fillStyle = '#93603c'; c.fillRect(0, ty, W, 4);
+  const lx = W * .16; const lg = c.createRadialGradient(lx, ty - 40, 4, lx, ty - 40, 130); lg.addColorStop(0, lit + '66'); lg.addColorStop(1, lit + '00'); c.fillStyle = lg; c.fillRect(lx - 130, ty - 170, 260, 216); c.fillStyle = '#c9a15a'; c.fillRect(lx - 2, ty - 28, 4, 28); rr(c, lx - 13, ty - 4, 26, 5, 2); c.fill(); c.fillStyle = lit; c.beginPath(); c.moveTo(lx - 11, ty - 52); c.lineTo(lx + 11, ty - 52); c.lineTo(lx + 20, ty - 26); c.lineTo(lx - 20, ty - 26); c.fill();
+  const ux = W * .8; c.strokeStyle = '#e8e2d6'; c.lineWidth = 4; c.beginPath(); c.arc(ux + 15, ty - 13, 7, -1.4, 1.4); c.stroke(); c.fillStyle = '#e8e2d6'; rr(c, ux - 14, ty - 25, 29, 27, 5); c.fill(); c.strokeStyle = 'rgba(255,255,255,.28)'; c.lineWidth = 2; [-5, 5].forEach((o, i) => { c.beginPath(); c.moveTo(ux + o, ty - 30); c.quadraticCurveTo(ux + o + Math.sin(now * 1.3 + i) * 7, ty - 41, ux + o + Math.sin(now + i) * 4, ty - 54); c.stroke(); });
+  if (P.parked()) tell('Your loop is playing now. Get on again to bring the rest back.');
+});
+
+// ---------- Controls ----------
+function sync() { $('speed').value = speed; $('sleepy').value = sleepy; $('sky').value = sky; $('tripv').textContent = 'Trip ' + trip; }
+$('speed').oninput = () => { speed = +$('speed').value; D.level(); core.save(); }; $('sleepy').oninput = () => { sleepy = +$('sleepy').value; D.level(); core.save(); }; $('sky').onchange = () => { sky = +$('sky').value; D.level(); core.save(); };
+$('newtrip').onclick = () => { trip = 1 + Math.floor(Math.random() * 9999); sync(); core.save(); if (D.running()) D.start(); else tell('Trip ' + trip + '. Get on when you like.'); };
+sync();
+</script>
+<script src="sonic-tape-synths.js"></script>
+<script src="sonic-tape.js"></script>
+</body>
+</html>
