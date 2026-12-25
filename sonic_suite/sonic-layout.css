@@ -1,0 +1,41 @@
+/* sonic-layout.css: how every page fits an iPhone and an iPad, upright and on its side. Loaded last in <head>. */
+
+/* the tape deck and header controls, big enough for a finger */
+#trackDeckBar button, #trackDeckBar label, #synthInteropDock button { min-height: 40px !important; padding-left: 13px !important; padding-right: 13px !important; }
+header.border-b button, header.border-b select { min-height: 38px; }
+.wrap select { min-height: 32px; }
+@media (max-width: 480px) { header.border-b { gap: 6px 8px; padding-top: 6px; padding-bottom: 6px; } }
+
+/* phone on its side: the instrument fits the screen, with a strip left over to scroll by */
+@media (orientation: landscape) and (max-height: 500px) {
+  .wrap .stage canvas { height: calc(100vh - 56px) !important; }
+  .wrap .stage[style*="height"], main [class*="min-h-["], main [style*="min-height: 430px"] { min-height: calc(100vh - 56px) !important; }
+  main [style*="min-height: 430px"] { max-height: calc(100vh - 56px) !important; }
+  .page-drum .stage { max-width: calc((100vh - 56px) * .75); }
+  .page-body .stage { max-width: calc(100vh - 56px); }
+  .page-saber .stage { height: calc(100vh - 56px); }
+  .page-drum .stage canvas, .page-body .stage canvas, .page-saber .stage canvas { height: 100% !important; }
+  .page-wah .cam, .page-wah .xy { aspect-ratio: auto; height: calc(100vh - 56px); }
+  #pan { width: calc(100vh - 56px) !important; }
+  main #stageWrap[style] { min-height: 430px !important; max-height: 430px !important; }
+  main #orchardBox[class] { min-height: 410px !important; }
+}
+@media (min-width: 700px) and (min-height: 501px) { .page-wah .cam, .page-wah .xy { aspect-ratio: auto; height: min(534px, 52vh); } }
+
+/* iPad on its side: the instrument on the left, everything you set on the right */
+@media (min-width: 1000px) and (min-height: 501px) and (orientation: landscape) {
+  .wrap.two { max-width: 1240px; display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); grid-template-rows: repeat(10, auto) 1fr; align-items: start; column-gap: 12px; row-gap: 0; }
+  .wrap.two > * { grid-column: 2; margin-bottom: 10px; }
+  .wrap.two > header { grid-column: 1 / -1; }
+  .wrap.two > header + section { grid-column: 1; grid-row: 2 / -1; }
+  .wrap.two.tall .stage canvas { height: min(600px, 62vh) !important; }
+}
+
+/* iPad upright: a taller instrument on the pages that used to stop halfway down */
+@media (min-width: 700px) and (min-height: 900px) and (orientation: portrait) {
+  .wrap.tall .stage canvas { height: 50vh !important; }
+}
+
+/* single pages */
+@media (min-width: 640px) and (max-width: 1100px) { #scopeRow { display: flex; } #scopeRow > :first-child { flex: 1; } #scopeRow > :last-child { flex: none; } }
+@media (max-width: 639px) { main #orchardBox[class] { min-height: 450px; } #orchardBox > div:nth-of-type(1) { top: auto; bottom: 10px; } }

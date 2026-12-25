@@ -25,8 +25,10 @@
     .mono { font-family: var(--font-mono); }
   </style>
   <link rel="stylesheet" href="vendor/suite.css">
+<link rel="stylesheet" href="sonic-layout.css">
 </head>
 <body class="min-h-screen flex flex-col antialiased">
+<script src="sonic-family.js"></script>
   <header class="border-b border-slate-800/90 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3" style="background: var(--synth-panel-alt);">
     <div class="flex items-center gap-2.5">
       <span class="mono text-xs font-bold px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-400/30">#24</span>
@@ -51,7 +53,7 @@
         <span id="deckLabel" class="mono text-slate-300">Loaded: Starter beat</span>
         <span id="speedReadout" class="mono text-rose-300 font-bold">1.00x</span>
       </div>
-      <canvas id="platterCanvas" width="320" height="320" class="w-full max-w-[320px] aspect-square rounded-full touch-none cursor-grab active:cursor-grabbing"></canvas>
+      <canvas id="platterCanvas" width="320" height="320" style="max-width:min(480px,max(300px,52vh))" class="w-full aspect-square rounded-full touch-none cursor-grab active:cursor-grabbing"></canvas>
       <p class="text-[11px] text-slate-400">Drag the record back and forth to scratch</p>
     </section>
 

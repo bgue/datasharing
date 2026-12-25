@@ -56,7 +56,7 @@
       box.innerHTML = ''; var p = mk('section', 'sfx'), top = mk('div', 'sfx-top'), b = mk('button', '', 'Get a fix from Brian'); p.setAttribute('aria-label', 'Fix list');
       b.type = 'button'; b.onclick = ask; top.appendChild(mk('h2', '', '🔧 Fix list')); top.appendChild(b); p.appendChild(top);
       if (!list) p.appendChild(mk('p', '', 'The list is not answering right now.'));
-      else if (!list.length) p.appendChild(mk('p', '', 'Nothing on it. If something goes wrong in a synth, tap ⋯ and ask.'));
+      else if (!list.length) p.appendChild(mk('p', '', 'Nothing on it. If something goes wrong in a synth, tap Get a fix from Brian at the top of it.'));
       else {
         var ul = mk('ul'); (all ? list : list.slice(0, 5)).forEach(function (x) {
           var li = mk('li', x.done ? 'done' : ''); li.appendChild(mk('b', '', (x.done ? 'Fixed · ' : '') + x.name)); li.appendChild(document.createTextNode(' ' + x.text));
