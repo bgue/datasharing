@@ -57,7 +57,17 @@
       .catch(function () { return { ok: false, message: 'No connection. Try again in a moment.' }; });
   }
 
-  function ask(why) {
+  // Codes can be switched off on the server (REQUIRE_CARD=0). Then a phone gets its token by asking, and nobody
+  // sees the box below. -> 'ok', 'code' (a code is needed) or 'no' (no answer)
+  function pass() {
+    if (!online()) return Promise.resolve('no');
+    return fetch('/api/pass', { method: 'POST' }).then(function (r) {
+      if (!r.ok) return r.status === 403 || r.status === 404 ? 'code' : 'no';
+      return r.json().then(function (j) { store(KEY, { token: j.token, card: j.card, serial: j.serial, at: Date.now() }); return 'ok'; });
+    }).catch(function () { return 'no'; });
+  }
+  function ask(why) { return pass().then(function (p) { return p === 'code' ? askCode(why) : p === 'ok'; }); }
+  function askCode(why) {
     style();
     return new Promise(function (resolve) {
       var s = el('<div class="scd-sheet" role="dialog" aria-modal="true"><div class="scd-card">' +
@@ -119,15 +129,18 @@
   function panel(container) {
     if (!container || !online()) return;
     style();
+    var open = false;
     function render() {
       var c = get(), n = myTapes().length;
       container.innerHTML = '';
+      if (open && !n) return;
       var p = el('<div class="scd-panel"></div>');
       var label = el('<span></span>');
-      if (c) { label.innerHTML = 'Sonic card: <b></b>'; label.querySelector('b').textContent = c.serial || c.card || 'active'; }
+      if (open) label.textContent = 'Links sent from this phone';
+      else if (c) { label.innerHTML = 'Sonic card: <b></b>'; label.querySelector('b').textContent = c.serial || c.card || 'active'; }
       else label.textContent = 'No Sonic card on this phone. You can still play and send long links.';
       p.appendChild(label);
-      if (!c) {
+      if (!c && !open) {
         var add = el('<button type="button" class="scd-btn scd-go">Enter card code</button>');
         add.onclick = function () { ask('Type the code printed on your Sonic card. It lets this phone send short links.').then(render); };
         p.appendChild(add);
@@ -143,8 +156,10 @@
       }
       container.appendChild(p);
     }
-    render();
-    if (get()) fetch('/api/me', { headers: auth() }).then(function (r) { if (r.status === 401) { forget(); render(); } }).catch(function () {});
+    fetch('/api/me', { headers: auth() }).then(function (r) {
+      if (r.status === 401) { forget(); render(); return; }
+      return r.json().then(function (j) { open = !!j.open; render(); });
+    }).catch(render);
   }
 
   window.SonicCard = { get: get, auth: auth, redeem: redeem, ask: ask, forget: forget, remember: remember, myTapes: myTapes, deleteMine: deleteMine, reportButton: reportButton, panel: panel };

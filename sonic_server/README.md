@@ -67,13 +67,14 @@ It holds the card codes (scrambled), the scores and any loops being passed aroun
 
 ## Sonic cards: who can upload
 
+**Codes are switched off at the moment.** `fly.toml` sets `REQUIRE_CARD = "0"`, because the first cards were printed without codes. Anyone who opens the site can make links, pass loops and get on the leaderboard, and each phone quietly gets its own token (`POST /api/pass`, 30 per 10 minutes per IP) so limits, turns and initials still belong to a phone. To ask for codes again, set it to `"1"` and deploy: codes already made still work, and phones that never used one are asked for it. The rest of this section is how it works with codes on.
+
 Anyone can open the suite and play a link someone sent them. Storing something on the server (short links for long loops and tapes) needs a **Sonic card**: every printed trading card carries its own code, like `K7QM-3XPA`.
 
 - The card's QR code is `https://<app>/c/<card>?k=<code>`. Scanning it activates the card on that phone and opens the card's synth. Kids can also type the code on the home page, or when a synth asks for it.
 - Activating gives the phone a device token. Upload limits follow that token (10 per 10 minutes, 60 a day), so a whole class on one school Wi-Fi is fine.
 - One code works on up to 3 phones (`MAX_DEVICES_PER_CARD`). A 4th phone takes the slot of one that has been idle for 14 days (`EVICT_IDLE_DAYS`), and is refused otherwise.
 - Without a card, long loops are sent as long links, which still work.
-- `REQUIRE_CARD=0` turns the card check off.
 
 The server stores codes only as HMAC-SHA256 with `CODE_PEPPER`, so the printed codes exist only in the CSV you get when you make them.
 
@@ -124,6 +125,7 @@ On the home page, kids see which card the phone holds and a **Delete my short li
 | `DELETE /api/tapes/<id>` | Deletes it. Needs `Authorization: Bearer <deleteToken>`. |
 | `GET /t/<id>` | The link people receive. Opens the tape's synth. |
 | `GET /c/<slug>` | Trading-card QR codes. Opens the card's synth. With `?k=<code>`, it activates the card first. |
+| `POST /api/pass` | A token without a code. 403 while codes are required. |
 | `POST /api/redeem` | `{ code }` → `{ token, card, serial }`. 10 tries per 10 minutes per IP, plus a cap on wrong codes from everyone. |
 | `GET /api/me` | Checks a device token (`Authorization: Bearer`). |
 | `GET /api/scores` | The Ear Gym leaderboard, one list per level, most questions answered first. Needs a device token. |
@@ -143,7 +145,7 @@ A short link's manifest is `{ "kind": "link", "synth": "say_it_again_synth.html"
 | --- | --- |
 | Largest upload | 256 KB, or 3 MB with `AUDIO_UPLOADS=1` (`MAX_UPLOAD_BYTES` to change) |
 | Sound files | Refused, so they can't fill the disk. `AUDIO_UPLOADS=1` allows them |
-| Who may upload | Phones with a Sonic card's device token (`REQUIRE_CARD`) |
+| Who may upload | Anyone on the site, while `REQUIRE_CARD=0`. Otherwise phones with a Sonic card's device token |
 | Uploads per card phone | 10 per 10 minutes, 60 per day |
 | Uploads per IP | 60 per 10 minutes, 300 per day (a school's shared Wi-Fi) |
 | Pages that may upload, delete or report | This app's own address (`ALLOWED_ORIGINS` to change) |

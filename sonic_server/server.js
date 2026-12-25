@@ -11,6 +11,7 @@
      DELETE /api/tapes/<id>                 needs "Authorization: Bearer <deleteToken>"
      POST   /api/tapes/<id>/report          anyone who has the link can report a tape
      POST   /api/redeem                     a trading card's code -> a device token
+     POST   /api/pass                       a device token without a code, only when REQUIRE_CARD=0
      GET    /api/me                         is this device token still good?
      GET    /c/<slug>[?k=<code>]            card QR codes: activate the card, then open its synth
      GET    /p/<id>                         a Pass the Loop link: opens the page on that loop
@@ -68,6 +69,7 @@ const LIMITS = {   // [max requests, per window ms]
   del: [[30, 10 * 60e3]],
   read: [[300, 10 * 60e3]],
   redeem: [[10, 10 * 60e3], [40, 86400e3]],         // per IP
+  pass: [[30, 10 * 60e3], [150, 86400e3]],          // tokens without a code (REQUIRE_CARD=0), per IP
   redeemFail: [[300, 3600e3]],                      // wrong codes from everyone together
   report: [[10, 3600e3]],
   bar: [[12, 10 * 60e3], [100, 86400e3]],           // Pass the Loop bars, per device token
@@ -239,12 +241,11 @@ function validateManifest(man) {
 async function createTape(req, res) {
   const ip = clientIp(req);
   if (!originOk(req)) return err(res, 403, 'origin', 'Uploads are only accepted from the suite itself.');
-  let device = null;
+  const device = keys.check(bearer(req));
   if (REQUIRE_CARD) {
-    device = keys.check(bearer(req));
     if (!device) return err(res, 401, 'card_needed', 'Enter the code from your Sonic card to make short links.', { 'WWW-Authenticate': 'Bearer' });
   }
-  const wait = limited('uploadIp', ip) || limited('upload', device ? device.id : ip);
+  const wait = limited('uploadIp', ip) || (device && limited('upload', device.id));   // no token: a family on one Wi-Fi shares the bigger limit
   if (wait) return err(res, 429, 'rate_limited', 'Too many tapes from this device. Try again later.', { 'Retry-After': String(wait) });
   if (!(await roomFor(MAX_UPLOAD_BYTES))) return err(res, 507, 'full', 'Tape storage is full right now. Try again later.');
 
@@ -413,8 +414,17 @@ async function redeem(req, res) {
   console.log(`[card] ${r.serial} activated a device`);
   send(res, 200, r);
 }
+// Codes switched off: any phone gets a token by asking, so names, turns and limits still belong to a phone.
+function openPass(req, res) {
+  if (REQUIRE_CARD) return err(res, 403, 'card_needed', 'This needs the code from a Sonic card.');
+  if (!originOk(req)) return err(res, 403, 'origin', 'Only the suite itself can ask for this.');
+  const wait = limited('pass', clientIp(req));
+  if (wait) return err(res, 429, 'rate_limited', 'Too many tries. Wait a bit.', { 'Retry-After': String(wait) });
+  send(res, 200, keys.openPass());
+}
 function me(req, res) {
   const d = keys.check(bearer(req));
+  if (!REQUIRE_CARD) return send(res, 200, { open: true });
   if (!d) return err(res, 401, 'card_needed', 'No card on this device.');
   send(res, 200, { card: d.card, serial: d.serial });
 }
@@ -526,7 +536,7 @@ async function chainsApi(req, res, id, bars) {
   if (req.method !== 'POST' || (id && !bars)) return err(res, 405, 'method', id && !bars ? 'Use GET.' : 'Use POST.', { Allow: id && !bars ? 'GET' : 'POST' });
   if (!originOk(req)) return err(res, 403, 'origin', 'Bars can only be sent from the suite itself.');
   if (REQUIRE_CARD && !d) return err(res, 401, 'card_needed', 'Adding a bar needs a Sonic card.', { 'WWW-Authenticate': 'Bearer' });
-  const w = limited('uploadIp', clientIp(req)) || limited('bar', d ? d.id : clientIp(req));
+  const w = limited('uploadIp', clientIp(req)) || (d && limited('bar', d.id));
   if (w) return err(res, 429, 'rate_limited', 'That is a lot of bars. Try again in a few minutes.', { 'Retry-After': String(w) });
   let b = null; try { b = JSON.parse((await readBody(req, 4096)).toString('utf8')); } catch (e) {}
   if (!b || typeof b !== 'object') return err(res, 400, 'bad_json', 'Send JSON.');
@@ -550,10 +560,10 @@ async function restoreBackup(b) {
 async function scoresApi(req, res, p) {
   if (req.method !== 'GET' && !originOk(req)) return err(res, 403, 'origin', 'Scores can only be sent from the suite itself.');
   const d = keys.check(bearer(req));
-  if (!d) return err(res, 401, 'card_needed', 'The leaderboard needs a Sonic card.');
+  if (!d && (REQUIRE_CARD || req.method !== 'GET')) return err(res, 401, 'card_needed', 'The leaderboard needs a Sonic card.');
   if (req.method === 'GET') {
-    const w = limited('read', d.id); if (w) return err(res, 429, 'rate_limited', 'Slow down a little.', { 'Retry-After': String(w) });
-    return send(res, 200, { levels: boardsFor(d.id), loops: loopBoard(d.id) }, { 'Cache-Control': 'no-store' });
+    const w = limited('read', d ? d.id : clientIp(req)); if (w) return err(res, 429, 'rate_limited', 'Slow down a little.', { 'Retry-After': String(w) });
+    return send(res, 200, { levels: boardsFor(d && d.id), loops: loopBoard(d && d.id) }, { 'Cache-Control': 'no-store' });
   }
   const w = limited('score', d.id); if (w) return err(res, 429, 'rate_limited', 'Too many updates. Try again in a few minutes.', { 'Retry-After': String(w) });
   let b = null; try { b = JSON.parse((await readBody(req, 2048)).toString('utf8')); } catch (e) {}
@@ -798,6 +808,7 @@ async function handle(req, res) {
   if ((m = /^\/api\/tapes\/([A-Za-z0-9_-]+)\/report$/.exec(p)) && req.method === 'POST') return reportTape(req, res, m[1]);
   if (p === '/api/redeem' && req.method === 'POST') return redeem(req, res);
   if (p === '/api/scores' || p === '/api/scores/rename') return scoresApi(req, res, p);
+  if (p === '/api/pass' && req.method === 'POST') return openPass(req, res);
   if (p === '/api/me' && req.method === 'GET') return me(req, res);
   if (p.startsWith('/api/admin/')) return admin(req, res, p);
   if ((m = /^\/api\/tapes\/([A-Za-z0-9_-]+)\/layers\/(\d{1,2})(?:\.\w+)?$/.exec(p)) && req.method === 'GET') return getLayer(req, res, m[1], +m[2]);
@@ -871,7 +882,7 @@ function start() {
   fs.mkdirSync(TAPES_DIR, { recursive: true });
   dropPrivileges();
   scanPages();
-  keys = createKeys({ dataDir: DATA_DIR, pepper: ENV.CODE_PEPPER, maxDevices: +(ENV.MAX_DEVICES_PER_CARD || 3), evictIdleDays: +(ENV.EVICT_IDLE_DAYS || 14) });
+  keys = createKeys({ dataDir: DATA_DIR, pepper: ENV.CODE_PEPPER, maxDevices: +(ENV.MAX_DEVICES_PER_CARD || 3), evictIdleDays: +(ENV.EVICT_IDLE_DAYS || 14), openPasses: !REQUIRE_CARD });
   chains = createChains({ dataDir: DATA_DIR, ttlMs: TTL_MS, writeJsonAtomic, okName: (n) => typeof n === 'string' && isInitials(n) && !RUDE.has(n) });
   if (!ADMIN_TOKEN) console.log('ADMIN_TOKEN is not set (or shorter than 24 characters): the admin API is off.');
   if (!REQUIRE_CARD) console.log('REQUIRE_CARD=0: anyone can upload.');

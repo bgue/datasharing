@@ -9,6 +9,7 @@ primary_region = "sjc"
 [env]
   TTL_DAYS = "90"          # tapes expire this long after they were last opened
   MIN_FREE_MB = "400"      # below this much free disk, the least recently opened tapes are removed
+  REQUIRE_CARD = "0"       # card codes are off: anyone on the site can make links. Set to "1" to ask for codes again
   # ALLOWED_ORIGINS = "https://sonic-suite.fly.dev,https://yourdomain.com"   # default: the host the page came from
 
 # Tapes live on this volume. One machine only: a volume belongs to one machine.

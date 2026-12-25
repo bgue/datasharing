@@ -11,6 +11,9 @@
      that has gone longest unused, but only once that one has been idle for EVICT_IDLE_DAYS.
    - Revoking a code switches off every phone that used it.
 
+   - With codes switched off (openPasses), a phone gets a token just by asking. Those all sit under one
+     pretend card called "open", and stop working if codes are switched back on.
+
    Everything lives in one small JSON file (DATA_DIR/keys/keys.json), written atomically.
    That is plenty for tens of thousands of cards. */
 const fs = require('fs');
@@ -37,7 +40,7 @@ function newCode() {
 const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const b64url = (buf) => buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
-function createKeys({ dataDir, pepper, maxDevices = 3, evictIdleDays = 14 }) {
+function createKeys({ dataDir, pepper, maxDevices = 3, evictIdleDays = 14, openPasses = false }) {
   const dir = path.join(dataDir, 'keys');
   const file = path.join(dir, 'keys.json');
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
@@ -69,7 +72,7 @@ function createKeys({ dataDir, pepper, maxDevices = 3, evictIdleDays = 14 }) {
     if (typeof codeOrSerial !== 'string') return null;
     const c = normalizeCode(codeOrSerial);
     if (c && db.codes[codeHash(c)]) return codeHash(c);
-    for (const [h, rec] of Object.entries(db.codes)) if (rec.serial === codeOrSerial) return h;
+    for (const [h, rec] of Object.entries(db.codes)) if (rec.serial === codeOrSerial && h !== 'open') return h;   // "open" is everybody
     return null;
   }
   function dropDevice(th) {
@@ -80,8 +83,21 @@ function createKeys({ dataDir, pepper, maxDevices = 3, evictIdleDays = 14 }) {
     delete db.devices[th];
   }
 
+  const OPEN = 'open', MAX_OPEN = 5000;
   return {
     normalizeCode, pretty,
+
+    // A token without a code, or null when codes are needed.
+    openPass() {
+      if (!openPasses) return null;
+      const rec = db.codes[OPEN] = db.codes[OPEN] || { serial: OPEN, card: OPEN, note: '', created: Date.now(), revoked: false, devices: [], redeemed: 0 };
+      if (rec.devices.length >= MAX_OPEN) dropDevice(rec.devices.reduce((a, b) => ((db.devices[a] || {}).lastUsed || 0) <= ((db.devices[b] || {}).lastUsed || 0) ? a : b));
+      const token = b64url(crypto.randomBytes(24)), th = sha256(token);
+      db.devices[th] = { code: OPEN, created: Date.now(), lastUsed: Date.now() };
+      rec.devices.push(th); rec.redeemed++;
+      save();
+      return { token, card: OPEN, serial: OPEN };
+    },
 
     // Make `count` new codes for a card. Returns the plain codes: the only time they exist.
     mint(card, count, note) {
@@ -124,7 +140,7 @@ function createKeys({ dataDir, pepper, maxDevices = 3, evictIdleDays = 14 }) {
       const th = sha256(token), d = db.devices[th];
       if (!d) return null;
       const rec = db.codes[d.code];
-      if (!rec || rec.revoked) return null;
+      if (!rec || rec.revoked || (d.code === OPEN && !openPasses)) return null;
       if (Date.now() - d.lastUsed > 3600e3) { d.lastUsed = Date.now(); saveSoon(); }
       return { id: th.slice(0, 16), card: rec.card, serial: rec.serial };
     },
@@ -163,7 +179,7 @@ function createKeys({ dataDir, pepper, maxDevices = 3, evictIdleDays = 14 }) {
       return d && db.codes[d.code] ? db.codes[d.code].serial : null;
     },
     stats() {
-      const codes = Object.values(db.codes);
+      const codes = Object.values(db.codes).filter(c => c.serial !== OPEN);
       return { codes: codes.length, redeemed: codes.filter(c => c.redeemed).length, revoked: codes.filter(c => c.revoked).length, devices: Object.keys(db.devices).length };
     },
     // For backups. The tag tells two peppers apart without giving either away.

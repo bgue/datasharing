@@ -177,7 +177,7 @@
   }
   // ---------- the "Send" sheet ----------
   // Anything up to EASY characters makes a code a phone reads at arm's length. Longer links are swapped for a
-  // short /t/ one when this phone has a Sonic card. Past MOST the squares are too small to bother with.
+  // short /t/ one, unless the server wants a card code and this phone has none. Past MOST the squares are too small to bother with.
   var EASY = 300, MOST = 1000, made = {};
   function script(src, ok) { return ok() ? Promise.resolve() : new Promise(function (r) { var s = document.createElement('script'); s.src = src; s.onload = s.onerror = function () { r(); }; document.head.appendChild(s); }); }
   // One big pair of beamed notes in warm colours, on a cool background. Cameras only see light and dark: the
@@ -259,8 +259,7 @@
     $('short').onclick = function () { trim(true); }; $('close').onclick = shut; s.onclick = function (e) { if (e.target === s) shut(); };
     document.body.appendChild(s); document.addEventListener('keydown', key, true); wait(true); $('close').focus();
     script('vendor/qrcode.js', function () { return window.qrcode || !web; }).then(function () {
-      var card = null; try { card = localStorage.getItem('sonic-card'); } catch (e) {}
-      if (web && card && url.length > EASY && url.indexOf('#') > 0) return trim(false);
+      if (web && url.length > EASY && url.indexOf('#') > 0) return trim(false);
       show();
     });
   }

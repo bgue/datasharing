@@ -16,16 +16,16 @@
   function panel(box, first) {
     if (!box || !window.fetch || !/^https?:$/.test(location.protocol) || !window.SonicCard) return;
     if (!document.getElementById('sbd-css')) { var st = mk('style'); st.id = 'sbd-css'; st.textContent = CSS; document.head.appendChild(st); }
-    var tab = first || null, data = null, note = '';
+    var tab = first || null, data = null, note = '', locked = false;
     function rowsOf(k) { return !data ? [] : k === 'loops' ? data.loops || [] : (data.levels || {})[k] || []; }
     function draw() {
       box.innerHTML = '';
       var p = mk('section', 'sbd'), top = mk('div', 'sbd-top'); p.setAttribute('aria-label', 'Leaderboard');
       top.appendChild(mk('h2', '', '🏆 Leaderboard')); p.appendChild(top);
       if (!data) {
-        if (!window.SonicCard.get()) {
+        if (locked) {
           var b = mk('button', '', 'Enter card code'); b.type = 'button';
-          b.onclick = function () { window.SonicCard.ask('The leaderboard needs the code printed on your Sonic card. You only type it once on this phone.').then(function (ok) { if (ok) load(); }); };
+          b.onclick = function () { window.SonicCard.ask('The leaderboard needs the code printed on your Sonic card. You only type it once on this phone.').then(function (ok) { if (ok) { locked = false; load(); } }); };
           top.appendChild(b); p.appendChild(mk('p', '', 'Type the code from a Sonic card to see who is on top.'));
         } else p.appendChild(mk('p', '', note || 'Fetching the scores…'));
         box.appendChild(p); return;
@@ -47,9 +47,9 @@
       box.appendChild(p);
     }
     function load() {
-      note = ''; if (!data) draw(); if (!window.SonicCard.get()) return;
+      note = ''; if (!data) draw();
       fetch('/api/scores', { headers: window.SonicCard.auth() }).then(function (r) {
-        if (r.status === 401) { window.SonicCard.forget(); data = null; draw(); return; }
+        if (r.status === 401) { window.SonicCard.forget(); locked = true; data = null; draw(); return; }
         if (!r.ok) throw new Error('scores');
         return r.json().then(function (j) {
           data = j;

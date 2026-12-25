@@ -52,6 +52,11 @@ test('static files cannot escape the folder or show private files', async () => 
   }
 });
 
+test('no tokens without a code while codes are needed', async () => {
+  assert.strictEqual((await fetch(base + '/api/pass', { method: 'POST', headers: { Origin: base } })).status, 403);
+  assert.strictEqual((await fetch(base + '/api/scores')).status, 401);
+});
+
 test('a saved sound can be a short link too', async () => {
   const j = await (await post({ kind: 'link', synth: 'bounce_box_synth.html', hash: 'patch=eyJhIjoxfQ==' })).json();
   assert.ok((await (await fetch(base + '/t/' + j.id)).text()).includes('/bounce_box_synth.html#patch=eyJhIjoxfQ=='));
@@ -123,6 +128,15 @@ test('by default sound files are refused and uploads stop at 256 KB', async () =
     const send = body => fetch(b + '/api/tapes', { method: 'POST', headers: H, body: JSON.stringify(body) });
     assert.strictEqual((await send(noteTape())).status, 201);
     assert.strictEqual((await send(linkTape)).status, 201);
+    // codes are off: a phone gets its own token by asking, and the board is open to look at
+    const get = async () => (await (await fetch(b + '/api/pass', { method: 'POST', headers: { Origin: b } })).json()).token, t1 = await get(), t2 = await get();
+    assert.ok(t1 && t2 && t1 !== t2);
+    assert.deepStrictEqual(await (await fetch(b + '/api/me')).json(), { open: true });
+    assert.strictEqual((await fetch(b + '/api/scores')).status, 200);
+    const bar = (t, id, n) => fetch(b + '/api/chains' + (id ? '/' + id + '/bars' : ''), { method: 'POST', headers: Object.assign({ Authorization: 'Bearer ' + t }, H), body: JSON.stringify(Object.assign({ bar: { name: 'AB', voice: 0, ev: [0, 1] } }, id ? { n } : { len: 4, bpm: 96, key: 0, scale: 'pent' })) });
+    const c = await (await bar(t1)).json();
+    assert.strictEqual((await bar(t1, c.id, 1)).status, 409, 'the same phone cannot write twice in a row');
+    assert.strictEqual((await bar(t2, c.id, 1)).status, 200);
     assert.strictEqual((await send({ kind: 'tape', synth: 'air_harp_synth.html', tracks: [] })).status, 400);
     const fd = new FormData(); fd.append('manifest', JSON.stringify({ kind: 'tape', synth: 'air_harp_synth.html' })); fd.append('layer0', new Blob([new Uint8Array(100)], { type: 'audio/wav' }), '0.wav');
     assert.strictEqual((await fetch(b + '/api/tapes', { method: 'POST', headers: { Origin: b }, body: fd })).status, 415);
