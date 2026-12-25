@@ -188,6 +188,12 @@
       ui.style.className = 'sb-style'; ui.style.setAttribute('aria-label', 'Style'); ui.key.setAttribute('aria-label', 'Key'); ui.key.className = 'sb-key';
       var groups = {};
       STYLES.forEach(function (x) { if (o.silent && x.off) return; if (!groups[x.group]) { groups[x.group] = document.createElement('optgroup'); groups[x.group].label = x.group; ui.style.appendChild(groups[x.group]); } groups[x.group].appendChild(new Option(x.name, x.id)); });
+      // The looper's own Play is folded away, so the band gets one
+      if (o.core && o.core.play && o.core.stop && o.core.isPlaying) {
+        var go = document.createElement('button'), was = null; go.type = 'button'; go.className = 'sb-btn'; ui.row.appendChild(go);
+        go.onclick = function () { if (o.core.isPlaying()) o.core.stop(); else o.core.play(); tell(); };
+        var tell = function () { var on = o.core.isPlaying(); if (on === was) return; was = on; go.textContent = on ? '■ Stop' : '▶ Start'; }; tell(); setInterval(tell, 250);
+      }
       ui.on.type = 'button'; ui.on.className = 'sb-btn'; ui.row.className = 'sb-row'; ui.chords.className = 'sb-chords'; ui.about.className = 'sb-about';
       ui.row.appendChild(ui.style); ui.row.appendChild(ui.key); ui.row.appendChild(ui.on);
       [ui.row, ui.chords, ui.about].forEach(function (e) { o.mount.appendChild(e); });

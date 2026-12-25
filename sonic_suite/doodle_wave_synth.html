@@ -81,6 +81,7 @@
 </div>
 
 <script src="sonic-export.js"></script>
+<script src="sonic-space.js"></script>
 <script src="sonic-core.js"></script>
 <script>
 /* ============================================================
@@ -314,6 +315,8 @@ core = SonicCore.create({
   shareText: (n) => n ? 'I drew this sound. Add a layer!' : 'Draw a sound with me!',
   mount: { looper: document.getElementById('looperMount'), settings: document.getElementById('settingsMount') }
 });
+core.shareAt(document.getElementById('keys'));
+document.querySelector('.sc-share').style.marginTop = '10px';
 function buildVoices() {
   const row = document.getElementById('voiceRow'); row.innerHTML = '';
   VOICES.forEach((v, i) => {

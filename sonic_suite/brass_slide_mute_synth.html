@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Slide Horn — Sonic Suite</title>
   <script src="sonic-unlock.js"></script>
+  <script src="sonic-space.js"></script>
   <style id="sonic-suite-theme-tokens">
     :root {
       --synth-bg: #120e0a;
@@ -61,6 +62,7 @@
   </main>
 
   <script>
+    const space = SonicSpace({ mount: SonicSpace.row(), rev: 0, echo: 0 });
     let audioCtx = null;
     let masterGain = null;
     let bpm = 104;
@@ -101,6 +103,7 @@
       masterGain = audioCtx.createGain();
       masterGain.gain.value = 0.72;
       masterGain.connect(audioCtx.destination);
+      space.add(audioCtx, masterGain, audioCtx.destination);
 
       // Warm brass lip-buzz core
       osc1 = audioCtx.createOscillator(); osc1.type = 'sawtooth';
@@ -374,7 +377,7 @@
       ctx.font = '700 10px Inter, sans-serif';
       ctx.fillStyle = 'rgba(254,243,199,0.55)';
       ctx.textAlign = 'center';
-      ctx.fillText('PULL THE SLIDE: SIDEWAYS CHANGES THE NOTE, UP AND DOWN CHANGES YOUR BREATH', W / 2, H - 14);
+      ctx.fillText('SIDEWAYS: NOTE   ·   UP AND DOWN: BREATH', W / 2, H - 14);
 
       requestAnimationFrame(render);
     }

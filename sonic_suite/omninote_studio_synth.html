@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Chord Board — Sonic Suite</title>
   <script src="sonic-unlock.js"></script>
+  <script src="sonic-space.js"></script>
   <style id="sonic-suite-theme-tokens">
     :root {
       --synth-bg: #0a0c12;
@@ -140,6 +141,7 @@
     };
 
     const recordedChords = [];
+    const space = SonicSpace({ mount: SonicSpace.row(), rev: 0, echo: 0 });
     let audioCtx = null, masterGain = null, padOscs = [], padGain = null;
     let grooveTimer = null, grooveStep = 0, strumDown = false, lastZone = -1;
 
@@ -152,6 +154,7 @@
       masterGain = audioCtx.createGain();
       masterGain.gain.value = 0.72;
       masterGain.connect(audioCtx.destination);
+      space.add(audioCtx, masterGain, audioCtx.destination);
     }
 
     function getActiveChordNotes() {

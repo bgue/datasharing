@@ -29,6 +29,7 @@
 </div>
 
 <script src="sonic-export.js"></script>
+<script src="sonic-space.js"></script>
 <script src="sonic-core.js"></script>
 <script src="sonic-drums.js"></script>
 <script src="sonic-page.js"></script>
@@ -95,6 +96,7 @@ const P = SonicPage({
   shareText: () => name.trim() ? 'This is what ' + name.trim() + ' sounds like. What does yours sound like?' : 'What does your name sound like?'
 });
 const core = P.core;
+core.shareAt(document.getElementById('reset'));   // beside the name it would squash it
 
 function sound(voice, ev, t) {
   if (!core.ctx()) return;

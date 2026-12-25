@@ -88,6 +88,7 @@
 <script src="sonic-drums.js"></script>
 <script src="sonic-band.js"></script>
 <script src="sonic-export.js"></script>
+<script src="sonic-space.js"></script>
 <script src="sonic-core.js"></script>
 <script>
 /* ============================================================
@@ -318,7 +319,7 @@ function draw() {
 // ---------- Looper and band ----------
 core = SonicCore.create({
   id: 'windpipe', accent: '#5eead4', voices: VOICES, bpm: 126, bars: 4, reverb: 0.28, echo: 0.12, reverbSeconds: 2.4,
-  hello: 'Tap Play for the band, then blow over the top.',
+  hello: 'Tap Start for the band, then blow over the top.',
   onStep: (abs, t) => { if (band) band.step(abs, t); },
   play: (voice, ev, t) => loopNote(voice, ev, t + (band ? band.swing(ev.step) : 0)),
   midiPrograms: [65, 73, 56, 81],

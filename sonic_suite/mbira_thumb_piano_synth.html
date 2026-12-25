@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Thumb Piano — Sonic Suite</title>
   <script src="sonic-unlock.js"></script>
+  <script src="sonic-space.js"></script>
   <style id="sonic-suite-theme-tokens">
     :root {
       --synth-bg: #140d08;
@@ -61,6 +62,7 @@
   </main>
 
   <script>
+    const space = SonicSpace({ mount: SonicSpace.row(), rev: 0, echo: 0 });
     let audioCtx = null;
     let masterGain = null;
     let gourdFilter = null;
@@ -142,6 +144,7 @@
 
       gourdFilter.connect(masterGain);
       masterGain.connect(audioCtx.destination);
+      space.add(audioCtx, masterGain, audioCtx.destination);
     }
 
     function updateGourd() {

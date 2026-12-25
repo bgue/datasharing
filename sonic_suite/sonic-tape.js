@@ -522,7 +522,7 @@
   }
   function redo(L) { if (rec || busy) return; var i = layers.indexOf(L); if (i < 0) return; if (playing) stop(); closeGuest(L); layers.splice(i, 1); replaceAt = i; render(); record(); }
 
-  var CSS = '.st-deck{font:13px system-ui,sans-serif}.st-deck .hidden{display:none!important}.st-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.st-title{font-weight:800;color:#fde68a;font-size:13px;margin-right:4px}' +
+  var CSS = '.sl-head{all:unset;box-sizing:border-box;display:flex;width:100%;align-items:center;justify-content:space-between;gap:10px;padding:6px 4px;cursor:pointer;color:inherit;font-family:inherit;touch-action:manipulation}.sl-head:focus-visible{outline:2px solid #38bdf8;border-radius:8px}.sl-head b{display:block;font-size:14px}.sl-head small{display:block;font-size:12px;color:#94a3b8;margin-top:2px}.sl-head i{font-style:normal;font-size:18px;color:#94a3b8;transition:transform .15s}.sl-head[aria-expanded=true] i{transform:rotate(180deg)}.sl-body{margin-top:10px}' + '.st-deck{font:13px system-ui,sans-serif}.st-deck .hidden{display:none!important}.st-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.st-title{font-weight:800;color:#fde68a;font-size:13px;margin-right:4px}' +
     '.st-deck .st-row button,.st-deck .st-row label{font:700 14px system-ui,sans-serif;padding:10px 14px;border-radius:12px;border:1px solid rgba(203,213,225,.16);background:#1f2430;color:#f1f5f9;cursor:pointer}.st-deck #tdRecBtn{background:#be123c}.st-deck #tdRedoBtn{background:#b45309}.st-deck #tdPlayBtn{background:#047857}.st-deck #tdShareBtn{background:#1d4ed8}.st-deck #tdStatus{margin-top:8px;font:12px ui-monospace,Menlo,monospace;color:#94a3b8}' +
     '.st-frame{position:fixed;left:-2000px;top:0;width:390px;height:760px;border:0;opacity:0;pointer-events:none}' +
     '#tdLayersRow{display:flex;flex-wrap:wrap;gap:6px}#tdLayersRow:not(:empty){margin-top:8px}' +
@@ -536,6 +536,19 @@
     '.st-card button{font:700 14px system-ui,sans-serif;padding:12px;border-radius:12px;border:1px solid rgba(203,213,225,.2);background:#1f2937;color:#f1f5f9;cursor:pointer;text-align:left}' +
     '.st-card button small{display:block;margin-top:4px;font:400 13px/1.4 system-ui,sans-serif;color:#cbd5e1}.st-card .st-go{background:#1d4ed8;border-color:transparent}.st-card .st-go small{color:#dbeafe}.st-card .st-plain{background:none;text-align:center}';
 
+  // One Record and Play on show. A synth's own looper sits in a closed box under the deck, until it holds something.
+  function foldLoop() {
+    var box = document.querySelector('section[aria-label="Looper"]'), deck = $('trackDeckBar'); if (!box || !deck) return;
+    var head = el('button', 'sl-head'), body = el('div', 'sl-body'), rows = box.querySelector('.sc-layers,#layers'), had = 0;
+    while (box.firstChild) body.appendChild(box.firstChild);
+    head.type = 'button'; head.innerHTML = '<span><b>🔁 Loop this synth</b><small>Record a part here and stack more on top of it</small></span><i aria-hidden="true">▾</i>';
+    box.appendChild(head); box.appendChild(body); box.classList.add('sl-fold'); deck.parentNode.insertBefore(box, deck.nextSibling);
+    function open(on) { body.hidden = !on; body.style.display = on ? '' : 'none'; head.setAttribute('aria-expanded', String(on)); if (on) window.dispatchEvent(new Event('resize')); }
+    head.onclick = function () { open(body.hidden); };
+    box.addEventListener('sl-open', function () { open(true); });
+    had = rows ? rows.children.length : 0; open(had > 0 || box.hasAttribute('data-open'));
+    if (rows && window.MutationObserver) new MutationObserver(function () { var n = rows.children.length; if (n && !had) open(true); had = n; }).observe(rows, { childList: true });
+  }
   function boot() {
     var st = el('style'); st.textContent = CSS; document.head.appendChild(st);
     Object.keys(spec.calls || {}).forEach(function (k) { wrap(k, spec.calls[k]); });
@@ -546,7 +559,7 @@
     $('tdLoadInput').onchange = function (e) { var f = e.target.files[0]; e.target.value = ''; if (f && !rec && !busy) loadFile(f); };
     // The synth goes quiet when its take starts looping, so you hear the tape. Touch it and it's back.
     ['pointerdown', 'keydown', 'click'].forEach(function (ev) { window.addEventListener(ev, function (e) { if (e.target && e.target.closest && e.target.closest('#trackDeckBar,.st-sheet,.sx-menu,.sx-sheet')) return; if (e.isTrusted) hush(false); }, true); });
-    render();
+    foldLoop(); render();
     var id = new URLSearchParams(location.search).get('tape'); if (!id) return;
     try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) {}
     window.addEventListener('load', function () {

@@ -6,6 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <title>Note Garden — Sonic Suite</title>
   <script src="sonic-unlock.js"></script>
+  <script src="sonic-space.js"></script>
 <style>
   :root {
     --bg: #0b1020; --panel: #131a2e; --panel2: #1a2340; --line: rgba(148,163,184,.18);
@@ -118,6 +119,10 @@
       <div id="layers" class="layers"></div>
       <span id="status">Pick a sound, then tap the pads.</span>
     </div>
+    <div class="row" style="margin-top:8px">
+      <label class="ctl">Loop <select id="barsSelect"><option value="2">2 bars</option><option value="4" selected>4 bars</option></select></label>
+    <label class="ctl"><input id="clickToggle" type="checkbox" /> Click</label>
+    </div>
   </section>
 
   <section class="panel">
@@ -128,13 +133,11 @@
     <div id="pads"></div>
   </section>
 
-  <section class="panel row" aria-label="Key, mode and tempo">
+  <section class="panel row" aria-label="Key, mode and tempo" id="tuneRow">
     <label class="ctl">Key <select id="rootSelect"></select></label>
     <label class="ctl">Mode <select id="modeSelect"></select> <span id="moodLabel" class="mood" hidden></span></label>
     <label class="ctl">Tuning <select id="tuneSelect"><option value="just">Pure</option><option value="equal">Piano</option></select></label>
     <label class="ctl">BPM <input id="bpmSlider" type="range" min="60" max="140" value="84" /> <b id="bpmVal">84</b></label>
-    <label class="ctl">Loop <select id="barsSelect"><option value="2">2 bars</option><option value="4" selected>4 bars</option></select></label>
-    <label class="ctl"><input id="clickToggle" type="checkbox" /> Click</label>
     <label class="ctl"><input id="droneToggle" type="checkbox" /> Low hum</label>
   </section>
 
@@ -243,6 +246,7 @@ function storedFromDeg(deg) {
 }
 
 // ---------- Audio engine ----------
+const space = SonicSpace({ mount: document.getElementById('tuneRow'), rev: .34, echo: .22, onChange: () => updateHash() });
 let audioCtx = null, masterGain = null, preFilter = null, reverb = null, revGain = null, delay = null, delayGain = null, comp = null;
 let droneNodes = null;
 
@@ -287,6 +291,7 @@ function initAudio() {
   if (panL) { panL.pan.value = -0.45; dlp.connect(panL); panL.connect(delayGain); } else { dlp.connect(delayGain); }
   delayGain.connect(comp);
   comp.connect(masterGain); masterGain.connect(audioCtx.destination);
+  space.bind(audioCtx, revGain, delayGain);
   setDrone(state.drone);
 }
 
@@ -698,13 +703,14 @@ function decodeLayers(str) {
 }
 
 let hashTimer = null;
+function addSpace(p) { Object.entries(space.get()).forEach(([k, v]) => p.set(k, v)); }
 function updateHash() {
   clearTimeout(hashTimer);
   hashTimer = setTimeout(() => {
     const p = new URLSearchParams();
     p.set('v', '1'); p.set('key', String(state.root)); p.set('mode', state.mode); p.set('tune', state.tune);
     p.set('bpm', String(state.bpm)); p.set('bars', String(state.bars));
-    if (layers.length) p.set('loop', encodeLayers());
+    addSpace(p); if (layers.length) p.set('loop', encodeLayers());
     history.replaceState(null, '', '#' + p.toString());
   }, 150);
 }
@@ -717,6 +723,7 @@ function loadFromHash() {
   if (p.get('tune') === 'equal' || p.get('tune') === 'just') state.tune = p.get('tune');
   const bpm = Number(p.get('bpm')); if (bpm >= 60 && bpm <= 140) state.bpm = bpm;
   if (p.get('bars') === '2' || p.get('bars') === '4') state.bars = Number(p.get('bars'));
+  space.set(p);
   try { layers = p.get('loop') ? decodeLayers(p.get('loop')) : []; } catch (e) { layers = []; }
   layers.forEach(L => L.events = L.events.filter(e => e.step < totalSteps()));
   return true;
@@ -724,7 +731,7 @@ function loadFromHash() {
 
 async function shareLoop() {
   updateHash(); clearTimeout(hashTimer);
-  const p = new URLSearchParams(); p.set('v', '1'); p.set('key', String(state.root)); p.set('mode', state.mode); p.set('tune', state.tune); p.set('bpm', String(state.bpm)); p.set('bars', String(state.bars)); if (layers.length) p.set('loop', encodeLayers());
+  const p = new URLSearchParams(); p.set('v', '1'); p.set('key', String(state.root)); p.set('mode', state.mode); p.set('tune', state.tune); p.set('bpm', String(state.bpm)); p.set('bars', String(state.bars)); addSpace(p); if (layers.length) p.set('loop', encodeLayers());
   history.replaceState(null, '', '#' + p.toString());
   const url = location.href;
   const text = layers.length ? `Here's my ${MODES[state.mode].mood} loop in ${NOTE_NAMES[state.root]} ${MODES[state.mode].name}. Add a layer!` : `Jam with me in ${NOTE_NAMES[state.root]} ${MODES[state.mode].name}`;
@@ -820,7 +827,7 @@ if (window.SonicClip) SonicClip.register({
   shareText: () => { updateHash(); clearTimeout(hashTimer); shareUrlNow(); return `My ${MODES[state.mode].mood} loop in ${NOTE_NAMES[state.root]} ${MODES[state.mode].name}. Add a layer: ${location.href}`; }
 });
 function shareUrlNow() {
-  const p = new URLSearchParams(); p.set('v', '1'); p.set('key', String(state.root)); p.set('mode', state.mode); p.set('tune', state.tune); p.set('bpm', String(state.bpm)); p.set('bars', String(state.bars)); if (layers.length) p.set('loop', encodeLayers());
+  const p = new URLSearchParams(); p.set('v', '1'); p.set('key', String(state.root)); p.set('mode', state.mode); p.set('tune', state.tune); p.set('bpm', String(state.bpm)); p.set('bars', String(state.bars)); addSpace(p); if (layers.length) p.set('loop', encodeLayers());
   history.replaceState(null, '', '#' + p.toString());
 }
 </script>

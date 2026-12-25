@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Scratch Deck — Sonic Suite</title>
   <script src="sonic-unlock.js"></script>
+  <script src="sonic-space.js"></script>
   <style id="sonic-suite-theme-tokens">
     :root {
       --synth-bg: #080a0f;
@@ -89,6 +90,7 @@
 
   <script>
     const state = { playing: false, pitchPct: 0, fader: 1.0, angle: 0, scratching: false, rate: 1.0 };
+    const space = SonicSpace({ mount: SonicSpace.row(), rev: 0, echo: 0 });
     let audioCtx = null, loopBuf = null, revBuf = null, srcNode = null, faderGain = null;
     let playPos = 0, lastFrameT = performance.now(), lastDragAngle = 0;
 
@@ -128,6 +130,7 @@
       audioCtx = new AC();
       faderGain = audioCtx.createGain(); faderGain.gain.value = state.fader;
       faderGain.connect(audioCtx.destination);
+      space.add(audioCtx, faderGain, audioCtx.destination);
       loopBuf = buildDefaultBreak(audioCtx);
       revBuf = makeReverseBuffer(audioCtx, loopBuf);
     }

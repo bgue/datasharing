@@ -119,7 +119,6 @@
     document.addEventListener('visibilitychange', function () { tick(); keepAwake(); });
     var hint = document.createElement('p'); hint.className = 'hint'; hint.textContent = navigator.wakeLock ? 'If your phone locks, the sound will probably stop. This page keeps the screen on while it plays, so dim it here and leave the phone alone.' : "If your phone locks, the sound will probably stop. Set Auto-Lock to Never while you listen, and dim the screen here."; o.row.parentNode.appendChild(hint);
     function sync() { o.go.textContent = o.labels[on ? 1 : 0]; }
-    var send = document.querySelector('.sc-share'); if (send) send.firstChild.nodeValue = '🔗 Send this';   // there is something to send before any loop is recorded
     o.go.onclick = function () { if (on) stop(); else start(); }; sync();
     return D;
   }

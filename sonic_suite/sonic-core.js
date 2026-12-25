@@ -81,7 +81,7 @@
     var layers = [], recLayer = null, recStart = 0, recEnd = 0, playing = false, armed = false;
     var absStep = 0, nextT = 0, timer = null, vq = [], lastBeat = null, hashTimer = null;
     var ctx = null, master = null, out = null, comp = null, delay = null, noise = null;
-    var core = { voice: 0, spec: o };
+    var core = { voice: 0, spec: o }, space = null;
     // Looped sounds go through these two page-wide names, so the tape deck (sonic-tape.js) can record and replay them.
     window.sonicPlay = function (voice, a, b, step, abs, t) { o.play(voice, { step: step, a: a, b: b }, t, abs); };
     window.sonicStep = function (abs, t) { o.onStep(abs, t); };
@@ -105,11 +105,11 @@
       master = ctx.createGain(); master.gain.value = 0.9;
       out = ctx.createGain();
       var rev = ctx.createConvolver(); rev.buffer = makeImpulse(ctx, o.reverbSeconds || 2.6, 2.6);
-      var revGain = ctx.createGain(); revGain.gain.value = o.reverb != null ? o.reverb : 0.25;
+      var revGain = ctx.createGain(); revGain.gain.value = 0.25;
       delay = ctx.createDelay(2); delay.delayTime.value = stepDur() * 3;
       var fb = ctx.createGain(); fb.gain.value = 0.25;
       var dlp = ctx.createBiquadFilter(); dlp.type = 'lowpass'; dlp.frequency.value = 2200;
-      var dGain = ctx.createGain(); dGain.gain.value = o.echo != null ? o.echo : 0.12;
+      var dGain = ctx.createGain(); space.bind(ctx, revGain, dGain);
       out.connect(comp);
       out.connect(rev); rev.connect(revGain); revGain.connect(comp);
       out.connect(delay); delay.connect(dlp); dlp.connect(fb); fb.connect(delay); dlp.connect(dGain); dGain.connect(comp);
@@ -215,13 +215,14 @@
       '<button class="sc-btn sc-clear" type="button">✕ Clear</button>' +
       '</div><div class="sc-beat"><span class="sc-bar">1.1</span><span></span><span></span><span></span><span></span></div></div>' +
       '<canvas class="sc-canvas"></canvas>' +
-      '<div class="sc-foot"><div class="sc-layers"></div><span class="sc-status"></span></div></div>');
+      '<div class="sc-foot"><div class="sc-layers"></div><span class="sc-status"></span></div>' +
+      '<div class="sc-foot" style="justify-content:flex-start"><label class="sc-ctl">Loop <select class="sc-bars"><option value="1">1 bar</option><option value="2">2 bars</option><option value="4">4 bars</option></select></label>' +
+      '<label class="sc-ctl"><input class="sc-click" type="checkbox" /> Click</label></div></div>');
     var settings = h('<div style="display:contents">' +
-      '<label class="sc-ctl">BPM <input class="sc-bpm" id="bpmSlider" type="range" min="60" max="160" /> <b class="sc-bpmv"></b></label>' +
-      '<label class="sc-ctl">Loop <select class="sc-bars"><option value="1">1 bar</option><option value="2">2 bars</option><option value="4">4 bars</option></select></label>' +
-      '<label class="sc-ctl"><input class="sc-click" type="checkbox" /> Click</label></div>');
+      '<label class="sc-ctl">BPM <input class="sc-bpm" id="bpmSlider" type="range" min="60" max="160" /> <b class="sc-bpmv"></b></label></div>');
     o.mount.looper.appendChild(looper);
     (o.mount.settings || o.mount.looper).appendChild(settings);
+    space = window.SonicSpace({ mount: settings, rev: o.reverb != null ? o.reverb : 0.25, echo: o.echo != null ? o.echo : 0.12, onChange: saveHash });
     ['rec', 'play', 'share', 'midi', 'undo', 'clear', 'layers', 'status', 'canvas', 'bpm', 'bpmv', 'bars', 'click'].forEach(function (k) {
       E[k] = looper.querySelector('.sc-' + k) || settings.querySelector('.sc-' + k);
     });
@@ -317,6 +318,7 @@
       var p = new URLSearchParams(); p.set('v', '1');
       var extra = o.params ? o.params.get() : {};
       Object.keys(extra).forEach(function (k) { p.set(k, String(extra[k])); });
+      var sp = space.get(); Object.keys(sp).forEach(function (k) { p.set(k, String(sp[k])); });
       p.set('bpm', String(S.bpm)); p.set('bars', String(S.bars));
       if (layers.length) p.set('loop', encode());
       return p.toString();
@@ -328,6 +330,7 @@
       var bpm = Number(p.get('bpm')); if (bpm >= 60 && bpm <= 160) S.bpm = bpm;
       var bars = Number(p.get('bars')); if (bars === 1 || bars === 2 || bars === 4) S.bars = bars;
       if (o.params) o.params.set(p);
+      space.set(p);
       try { layers = p.get('loop') ? decode(p.get('loop')) : []; } catch (e) { layers = []; }
       layers.forEach(function (L) { L.events = L.events.filter(function (e) { return e.step < total(); }); });
       return true;
@@ -418,6 +421,8 @@
     core.toast = toast;
     core.save = saveHash;
     core.fromLink = fromLink;
+    // For a page whose own picture or settings are worth sending, loop or no loop: put the button up there, after el
+    core.shareAt = function (el) { E.share.firstChild.nodeValue = '🔗 Send this'; el.parentNode.insertBefore(E.share, el.nextSibling); };
     return core;
   }
 

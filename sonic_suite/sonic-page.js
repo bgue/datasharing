@@ -116,6 +116,7 @@
     window.core = core;   // the tape deck looks for it by this name
     seen = core.layers().length; if (o.selfPlaying && seen) parked = true;
     voices(); sync();
+    var go = document.getElementById('go'); if (go && !o.bare) core.shareAt(go);
 
     P.put = function (a, b, t) { var ctx = core.ctx(); o.play(core.voice, { a: a, b: b }, t); return core.hit({ a: a, b: b }, ctx.currentTime - t); };
     P.now = function (a, b) { var ctx = core.initAudio(); o.play(core.voice, { a: a, b: b }, ctx.currentTime); return core.hit({ a: a, b: b }, 0); };

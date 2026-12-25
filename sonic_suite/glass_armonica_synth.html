@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Singing Glass — Sonic Suite</title>
   <script src="sonic-unlock.js"></script>
+  <script src="sonic-space.js"></script>
   <style id="sonic-suite-theme-tokens">
     :root {
       --synth-bg: #0c1218;
@@ -61,6 +62,7 @@
   </main>
 
   <script>
+    const space = SonicSpace({ mount: SonicSpace.row(), rev: 0, echo: 0.45 });
     let audioCtx = null;
     let masterGain = null;
     let bpm = 96;
@@ -116,6 +118,7 @@
       lp.connect(wet);
       wet.connect(masterGain);
       masterGain.connect(audioCtx.destination);
+      space.add(audioCtx, masterGain, audioCtx.destination, { echoGain: wet });
 
       const sc = SCALES[state.scaleIdx];
       for (let i = 0; i < 12; i++) {

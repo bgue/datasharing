@@ -6,6 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <title>Handpan — Sonic Suite</title>
   <script src="sonic-unlock.js"></script>
+  <script src="sonic-space.js"></script>
 <style>
   :root {
     --bg: #0d0f14; --panel: #161a23; --panel2: #1f2430; --line: rgba(203,213,225,.16);
@@ -109,15 +110,17 @@
       <div id="layers" class="layers"></div>
       <span id="status">Tap the notes. Tap the outer rim for slaps.</span>
     </div>
+    <div class="row" style="margin-top:8px">
+      <label class="ctl">Loop <select id="barsSelect"><option value="2" selected>2 bars</option><option value="4">4 bars</option></select></label>
+    <label class="ctl"><input id="clickToggle" type="checkbox" /> Click</label>
+    </div>
   </section>
 
-  <section class="panel row" aria-label="Key, scale and tempo">
+  <section class="panel row" aria-label="Key, scale and tempo" id="tuneRow">
     <label class="ctl">Key <select id="rootSelect"></select></label>
     <label class="ctl">Scale <select id="scaleSelect"></select> <span id="moodLabel" class="mood" hidden></span></label>
     <label class="ctl">Tuning <select id="tuneSelect"><option value="equal">Piano</option><option value="just">Pure</option></select></label>
     <label class="ctl">BPM <input id="bpmSlider" type="range" min="60" max="140" value="90" /> <b id="bpmVal">90</b></label>
-    <label class="ctl">Loop <select id="barsSelect"><option value="2" selected>2 bars</option><option value="4">4 bars</option></select></label>
-    <label class="ctl"><input id="clickToggle" type="checkbox" /> Click</label>
   </section>
 
 <script src="sonic-export.js"></script>
@@ -202,6 +205,7 @@ function fieldName(f) {
 }
 
 // ---------- Audio engine ----------
+const space = SonicSpace({ mount: document.getElementById('tuneRow'), rev: .38, echo: .14, onChange: () => updateHash() });
 let audioCtx = null, masterGain = null, preFilter = null, comp = null, delay = null;
 
 function makeImpulse(ctx, seconds, decay) {
@@ -239,6 +243,7 @@ function initAudio() {
   preFilter.connect(rev); rev.connect(revGain); revGain.connect(comp);
   preFilter.connect(delay); delay.connect(dlp); dlp.connect(fb); fb.connect(delay); dlp.connect(dGain); dGain.connect(comp);
   comp.connect(masterGain); masterGain.connect(audioCtx.destination);
+  space.bind(audioCtx, revGain, dGain);
 }
 
 let liveSources = [];
@@ -595,7 +600,7 @@ function hashParams() {
   const p = new URLSearchParams();
   p.set('v', '1'); p.set('key', String(state.root)); p.set('scale', state.scale); p.set('tune', state.tune);
   p.set('bpm', String(state.bpm)); p.set('bars', String(state.bars));
-  if (layers.length) p.set('loop', encodeLayers());
+  Object.entries(space.get()).forEach(([k, v]) => p.set(k, v)); if (layers.length) p.set('loop', encodeLayers());
   return p.toString();
 }
 let hashTimer = null;
@@ -608,6 +613,7 @@ function loadFromHash() {
   if (p.get('tune') === 'equal' || p.get('tune') === 'just') state.tune = p.get('tune');
   const bpm = Number(p.get('bpm')); if (bpm >= 60 && bpm <= 140) state.bpm = bpm;
   if (p.get('bars') === '2' || p.get('bars') === '4') state.bars = Number(p.get('bars'));
+  space.set(p);
   try { layers = p.get('loop') ? decodeLayers(p.get('loop')) : []; } catch (e) { layers = []; }
   layers.forEach(L => L.events = L.events.filter(e => e.step < totalSteps()));
   return true;

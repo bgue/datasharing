@@ -166,7 +166,7 @@
   function hide(e) { e.style.setProperty('display', 'none', 'important'); }
   function more(tape, kind) {
     var b = [], k = hasNotes ? 'midi' : kind;
-    var loops = parts.loop.filter(function (x) { return x.at.offsetParent; });   // Pass the Loop: only once it is finished
+    var loops = parts.loop.filter(function (x) { return x.at.offsetParent || x.at.closest('.sl-fold'); });   // Pass the Loop: only once it is finished
     if (loops.length) b = b.concat([['This loop']], loops);
     if (tape && tape.length) b = b.concat([['This tape']], tape);
     if (parts.sound.length) b = b.concat([['This sound']], parts.sound);
@@ -180,7 +180,7 @@
     FOLD.forEach(function (F) {
       var found = document.querySelectorAll(F[0]), e = null; if (!found.length) return;
       F[0].split(',').some(function (q) { return (e = document.querySelector(q)); });   // the first one named does the job
-      var item = [F[2], function () { e.click(); if (F[1] === 'loop' && at.scrollIntoView) at.scrollIntoView({ block: 'nearest' }); }, F[3]];
+      var item = [F[2], function () { var box = at.closest('.sl-fold'); if (box) box.dispatchEvent(new Event('sl-open')); e.click(); if (F[1] === 'loop' && at.scrollIntoView) at.scrollIntoView({ block: 'nearest' }); }, F[3]];
       parts[F[1]].push(item);
       if (/MIDI/.test(F[2])) hasNotes = true;
       var at = item.at = e.parentNode;
