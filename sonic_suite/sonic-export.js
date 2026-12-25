@@ -9,7 +9,8 @@
    SonicExport.midiData(bytes)                     -> that text, or null
    SonicExport.wav(channels, rate)                 Float32Arrays -> 16-bit WAV bytes
    SonicExport.saveWavs(files, name)               one file per layer (a zip when it can't share)
-   SonicExport.menu(title, items)                  the sheet behind every "…" button; items: [label, what it does, more words]
+   SonicExport.menu(title, items)                  the sheet behind the "…" button; items: [label, what it does, more words], or [heading]
+   SonicExport.more(tape items, help kind)         the whole "…" menu for this synth
    SonicExport.share({ url, text, title })         the sheet behind every "Send": a QR code, Send and Copy
    SonicExport.DRUM                                drum name -> General MIDI drum note
    ============================================================ */
@@ -130,7 +131,7 @@
   // The buttons themselves stay on the page, hidden, and the menu presses them.
   var CSS = '.sx-more{min-width:44px;align-self:stretch;font-weight:800!important}.sx-qr{align-self:center;width:min(270px,72vw);aspect-ratio:1;background:#fff;border-radius:14px;padding:8px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;color:#475569;text-align:center;font-size:14px}.sx-qr svg{width:100%;height:100%;display:block}.sx-menu p{margin:0;text-align:center;color:#cbd5e1}.sx-menu .sx-url{font:12px ui-monospace,Menlo,monospace;color:#fde68a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sx-two{display:flex;gap:10px}.sx-menu .sx-two button{flex:1;text-align:center}.sx-menu .sx-go{background:#2563eb;border-color:transparent}.sx-menu button:disabled{opacity:.5}.sx-menu{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;z-index:88;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}' +
     '.sx-menu>div{background:#111827;color:#f1f5f9;border:1px solid rgba(203,213,225,.2);border-radius:18px;padding:16px;width:100%;max-width:440px;max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:10px;font:14px/1.5 system-ui,sans-serif}' +
-    '.sx-menu b{font-size:16px}.sx-menu button{font:700 14px system-ui,sans-serif;padding:12px;border-radius:12px;border:1px solid rgba(203,213,225,.2);background:#1f2937;color:#f1f5f9;cursor:pointer;text-align:left}' +
+    '.sx-menu i{font:800 12px system-ui,sans-serif;color:#facc15;margin:4px 0 -4px}.sx-tag{display:inline-block;margin-left:6px;padding:0 4px;border:1px solid currentColor;border-radius:5px;font:800 10px/1.5 system-ui,sans-serif;vertical-align:1px}.sx-menu b{font-size:16px}.sx-menu button{font:700 14px system-ui,sans-serif;padding:12px;border-radius:12px;border:1px solid rgba(203,213,225,.2);background:#1f2937;color:#f1f5f9;cursor:pointer;text-align:left}' +
     '.sx-menu small{display:block;margin-top:3px;font:400 13px/1.4 system-ui,sans-serif;color:#cbd5e1}.sx-menu .sx-close{background:none;text-align:center}@media (min-width:600px){.sx-menu{align-items:center}}';
   function style() { if (document.getElementById('sx-css')) return; var st = document.createElement('style'); st.id = 'sx-css'; st.textContent = CSS; document.head.appendChild(st); }
   function menu(title, items) {
@@ -140,40 +141,57 @@
     function key(e) { e.stopPropagation(); if (e.key === 'Escape') shut(); }   // the letters play notes on some pages
     s.className = 'sx-menu'; s.setAttribute('role', 'dialog'); s.setAttribute('aria-modal', 'true'); s.setAttribute('aria-label', title);
     t.textContent = title; c.appendChild(t);
-    items.concat([['Close', null]]).forEach(function (x) {
-      var b = document.createElement('button'); b.type = 'button'; b.textContent = x[0]; if (!x[1]) b.className = 'sx-close';
+    items.concat([['Close', shut]]).forEach(function (x) {
+      if (!x[1]) { var h = document.createElement('i'); h.textContent = x[0]; c.appendChild(h); return; }   // a heading
+      var b = document.createElement('button'); b.type = 'button'; b.textContent = x[0]; if (x[1] === shut) b.className = 'sx-close';
       if (x[2]) { var d = document.createElement('small'); d.textContent = x[2]; b.appendChild(d); }
-      b.onclick = function () { shut(); if (x[1]) x[1](); }; c.appendChild(b);
+      b.onclick = function () { shut(); if (x[1] !== shut) x[1](); }; c.appendChild(b);
     });
     s.onclick = function (e) { if (e.target === s) shut(); };
     s.appendChild(c); document.body.appendChild(s); document.addEventListener('keydown', key, true); c.querySelector('button').focus();
   }
-  function moreBtn(like, words) {
-    var b = document.createElement('button'); b.type = 'button'; b.className = (like.className || '').replace(/\bsc-midi\b/, '') + ' sx-more';
-    b.textContent = words || '⋯'; b.setAttribute('aria-label', 'More: save and load files'); b.setAttribute('aria-haspopup', 'dialog'); return b;
+  // Each synth has one … button (on the tape deck, or its own on Pass the Loop). This is the whole menu.
+  var HELP = 'GarageBand, Ableton and most music apps can open it.';
+  var FOLD = [   // [button or file input on the page, group, words, more words]
+    ['#clipBtn', 'loop', 'Video clip', 'Records the synth playing, as a video to send.'],
+    ['.sc-midi,#gbBtn,#midi', 'loop', 'Loop as a MIDI file (.mid)', 'Only the notes. ' + HELP],
+    ['#exportMidiBtn', 'sound', 'MIDI file (.mid)', 'Only the notes this synth is set to play. ' + HELP],
+    ['#shareMidiBtn', 'sound', 'Send the MIDI file', 'Opens the share sheet, for Messages, Mail or AirDrop.'],
+    ['#interopDownloadBtn,#exportPatchBtn,#exportBtn', 'sound', 'Save this sound', 'A small file with your settings on this page.'],
+    ['#interopUploadInput,#importPatchInput,#importInput', 'sound', 'Load a sound', 'Open one you saved, or one somebody sent you.'],
+    ['#exportJsonBtn', 'sound', 'Save this clay shape', 'A small file with the shape and the steps.'],
+    ['#importJsonInput', 'sound', 'Load a clay shape', 'Open a .clay.json file.']
+  ];
+  var parts = { loop: [], sound: [] }, hasNotes = false;
+  function hide(e) { e.style.setProperty('display', 'none', 'important'); }
+  function more(tape, kind) {
+    var b = [], k = hasNotes ? 'midi' : kind;
+    var loops = parts.loop.filter(function (x) { return x.at.offsetParent; });   // Pass the Loop: only once it is finished
+    if (loops.length) b = b.concat([['This loop']], loops);
+    if (tape && tape.length) b = b.concat([['This tape']], tape);
+    if (parts.sound.length) b = b.concat([['This sound']], parts.sound);
+    b.push(['Help']); if (k) b.push(['How to open files in GarageBand', function () { help(k); }]);
+    b.push(['Get a fix from Brian', function () { script('sonic-fix.js', function () { return window.SonicFix; }).then(function () { if (window.SonicFix) window.SonicFix.ask(); }); }, 'Say what went wrong. It goes on the fix list on the main page.']);
+    menu('More', b);
   }
-  var NOTES = ['MIDI file (.mid)', 'Only the notes. GarageBand, Ableton and most music apps can open it.'], GB = ['How to open it in GarageBand', function () { help('midi'); }];
-  var SAVE = ['Save this sound', 'A small file with all your settings on this page.'], LOAD = ['Load a sound', 'Open one you saved, or one somebody sent you.'];
-  var FOLD = { '.sc-midi': NOTES, '#gbBtn': NOTES, '#midi': NOTES, '#exportMidiBtn': NOTES, '#shareMidiBtn': ['Send the MIDI file', 'Opens the share sheet, for Messages, Mail or AirDrop.'],
-    '#exportPatchBtn': SAVE, '#exportBtn': SAVE, '#interopDownloadBtn': SAVE, '#exportJsonBtn': SAVE, '#importPatchInput': LOAD, '#importInput': LOAD, '#interopUploadInput': LOAD, '#importJsonInput': LOAD };
   function fold() {
+    var own = document.getElementById('moreBtn'); if (own) own.onclick = function () { more(); };   // a page with no tape deck
     style();
-    var rows = [];
-    Object.keys(FOLD).forEach(function (q) {
-      var e = document.querySelector(q); if (!e || e.sxDone) return; e.sxDone = true;
-      var box = e.tagName === 'INPUT' ? e.closest('label') || e : e, row = rows.filter(function (r) { return r.at === box.parentNode; })[0];
-      if (!row) rows.push(row = { at: box.parentNode, first: box, items: [], midi: false });
-      if (box.compareDocumentPosition(row.first) & 4) row.first = box;
-      row.items.push([FOLD[q][0], function () { e.click(); }, FOLD[q][1]]); if (FOLD[q] === NOTES) row.midi = true;
-      box.style.setProperty('display', 'none', 'important');
+    FOLD.forEach(function (F) {
+      var found = document.querySelectorAll(F[0]), e = null; if (!found.length) return;
+      F[0].split(',').some(function (q) { return (e = document.querySelector(q)); });   // the first one named does the job
+      var item = [F[2], function () { e.click(); if (F[1] === 'loop' && at.scrollIntoView) at.scrollIntoView({ block: 'nearest' }); }, F[3]];
+      parts[F[1]].push(item);
+      if (/MIDI/.test(F[2])) hasNotes = true;
+      var at = item.at = e.parentNode;
+      Array.prototype.forEach.call(found, function (x) {
+        var box = x.tagName === 'INPUT' ? x.closest('label') || x : x, p = box.parentNode;
+        hide(box);
+        // a "Save it" box with nothing left in it goes too
+        while (p && p !== document.body && !/^(MAIN|FOOTER|SECTION)$/.test(p.tagName) && Array.prototype.every.call(p.children, function (k) { return k.style.display === 'none' || /^H[1-6]$/.test(k.tagName); })) { hide(p); p = p.parentNode; }
+      });
     });
-    rows.forEach(function (r) {
-      var alone = !Array.prototype.some.call(r.at.children, function (k) { return k.style.display !== 'none' && /^(BUTTON|LABEL)$/.test(k.tagName); });
-      var b = moreBtn(r.first.tagName === 'LABEL' ? r.at.querySelector('button') || r.first : r.first, alone && !r.midi ? '⋯ Save or load' : ''), looper = r.first.matches('.sc-midi,#gbBtn,#midi');
-      if (r.midi) r.items.push(GB);
-      b.onclick = function () { menu(looper ? 'Save this loop' : 'Save and load', r.items); };
-      if (looper) r.at.appendChild(b); else r.at.insertBefore(b, r.first);
-    });
+    Array.prototype.forEach.call(document.querySelectorAll('#tdShareBtn,.sc-share,#shareBtn,#share,#interopShareUrlBtn'), function (b) { var t = document.createElement('span'); t.className = 'sx-tag'; t.textContent = 'QR'; b.appendChild(t); });
   }
   // ---------- the "Send" sheet ----------
   // Anything up to EASY characters makes a code a phone reads at arm's length. Longer links are swapped for a
@@ -266,5 +284,5 @@
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fold); else setTimeout(fold, 0);
 
-  window.SonicExport = { menu: menu, share: share, qr: qr, midi: midi, midiData: midiData, saveMidi: saveMidi, wav: wav, saveWavs: saveWavs, zip: zip, DRUM: DRUM, help: help };
+  window.SonicExport = { menu: menu, more: more, share: share, qr: qr, midi: midi, midiData: midiData, saveMidi: saveMidi, wav: wav, saveWavs: saveWavs, zip: zip, DRUM: DRUM, help: help };
 })();

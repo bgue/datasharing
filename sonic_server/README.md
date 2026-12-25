@@ -93,9 +93,21 @@ Each row is `serial,card,code,url`. Print the `url` as the card's QR code, and t
 
 Codes for a card point at your current address. Before printing a big run, get your domain and set `PUBLIC_URL`, so the QR codes don't depend on the `fly.dev` name.
 
+## The fix list
+
+**Get a fix from Brian** is in the ⋯ menu of every synth, on the main page, and beside any tape opened from a link. What people write goes on the fix list on the main page, where anybody can read it, with the synth's name and their initials if they gave them. You also get the tape they had open and the kind of phone:
+
+```bash
+node admin.js fixes                   # newest first
+node admin.js fixed 12                # number 12 is done: it shows as Fixed
+node admin.js delete-fix 12           # take it off the list
+```
+
+It holds 500, up to 8 an hour from one network, and is part of `node admin.js backup`.
+
 ## Takedowns and reports
 
-Every synth opened from a `/t/` link shows **Report this loop**. If reports come from 3 different networks (`AUTO_HIDE_REPORTS`), the tape is hidden until you look at it. Reports are logged to `/data/reports.jsonl`.
+The pages no longer have a report button (see the fix list above), but the server still takes reports at `POST /api/tapes/<id>/report`. If reports come from 3 different networks (`AUTO_HIDE_REPORTS`), the tape is hidden until you look at it. Reports are logged to `/data/reports.jsonl`.
 
 ```sh
 node admin.js reports                 # newest first: tape id, reason, how many reports
@@ -125,6 +137,7 @@ On the home page, kids see which card the phone holds and a **Delete my short li
 | `DELETE /api/tapes/<id>` | Deletes it. Needs `Authorization: Bearer <deleteToken>`. |
 | `GET /t/<id>` | The link people receive. Opens the tape's synth. |
 | `GET /c/<slug>` | Trading-card QR codes. Opens the card's synth. With `?k=<code>`, it activates the card first. |
+| `GET, POST /api/fixes` | The fix list. POST `{ synth, text, who, tape }`. |
 | `POST /api/pass` | A token without a code. 403 while codes are required. |
 | `POST /api/redeem` | `{ code }` → `{ token, card, serial }`. 10 tries per 10 minutes per IP, plus a cap on wrong codes from everyone. |
 | `GET /api/me` | Checks a device token (`Authorization: Bearer`). |

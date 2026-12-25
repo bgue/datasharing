@@ -313,7 +313,7 @@
     replaceAt = -1; mine = L;
     var t0 = r.t0 + r.ms / 1000;
     if (playing) { cue(L, t0); feed(); } else run(t0);
-    keep(); render(); say(warn || 'Got it. Layer ' + (layers.indexOf(L) + 1) + ' is on the tape.');
+    keep(); render(); say(warn || 'Got it. Layer ' + (layers.indexOf(L) + 1) + ' is on the tape. Tap Send tape for a QR code and a link.');
   }
 
   // ---------- tapes in and out ----------
@@ -385,6 +385,9 @@
       .catch(function () { clearTimeout(to); return null; });
   }
   function share() {
+    if (!layers.length && !rec && !busy) {
+      window.SonicExport.menu('Nothing on the tape yet', [['● Record now', record, 'Play for 4 bars. Then tap Send tape again to get a QR code and a link.']]); return;
+    }
     if (!needNotes()) return;
     if (link) { offer(link); return; }
     if (!window.fetch || !/^https?:$/.test(location.protocol)) { noLink(); return; }
@@ -409,11 +412,10 @@
     if (rec || busy) return;
     var n = layers.filter(function (L) { return !L.m; }).length, notes = layers.some(function (L) { return !L.audio; });
     var mb = Math.max(1, Math.round(loopLen() * ctxRate() * 4 * n / 1e6)), secs = Math.round(loopLen() * 2) + 1, b = [];
-    if (notes) b.push(['MIDI file (.mid)', saveMidi, 'Small. Load it here and it sounds the same. GarageBand and Ableton read the notes and play them on their own instruments.']);
-    if (n) b.push(['Sound files (.wav, about ' + mb + ' MB)', bounce, 'One file for each layer, exactly 4 bars long, for GarageBand or Ableton. Takes ' + secs + ' seconds.']);
+    if (notes) b.push(['Tape as a MIDI file (.mid)', saveMidi, 'Small. Load it here and it sounds the same. GarageBand and Ableton read the notes and play them on their own instruments.']);
+    if (n) b.push(['Tape as sound files (.wav, about ' + mb + ' MB)', bounce, 'One file for each layer, exactly 4 bars long, for GarageBand or Ableton. Takes ' + secs + ' seconds.']);
     b.push(['Load a tape', function () { $('tdLoadInput').click(); }, 'Open a tape file somebody sent you.']);
-    if (n) b.push(['How to open it in GarageBand', function () { window.SonicExport.help(notes ? 'midi' : 'wav'); }]);
-    window.SonicExport.menu(layers.length ? 'Save or load a tape' : 'Tape files', b);
+    window.SonicExport.more(b, n ? (notes ? 'midi' : 'wav') : '');
   }
   function ctxRate() { return ctx ? ctx.sampleRate : 48000; }
   function bounce() {
@@ -539,7 +541,7 @@
     Object.keys(spec.calls || {}).forEach(function (k) { wrap(k, spec.calls[k]); });
     $('tdRecBtn').onclick = record; $('tdRedoBtn').onclick = function () { redo(mine); };
     $('tdPlayBtn').onclick = function () { if (rec) cancelRec('Stopped. That take was not kept.'); else if (playing) { stop(); say('Stopped'); } else play(); };
-    $('tdShareBtn').onclick = share; var more = $('tdExportBtn'), load = $('tdLoadInput'); more.onclick = moreMenu; more.textContent = '⋯'; more.classList.add('sx-more'); more.setAttribute('aria-label', 'More: save and load tape files'); more.setAttribute('aria-haspopup', 'dialog');
+    $('tdShareBtn').onclick = share; var more = $('tdExportBtn'), load = $('tdLoadInput'); more.onclick = moreMenu; more.textContent = '⋯'; more.classList.add('sx-more'); more.setAttribute('aria-label', 'More: save files, load files and get help'); more.setAttribute('aria-haspopup', 'dialog');
     (load.closest('label') || load).style.setProperty('display', 'none', 'important');
     $('tdLoadInput').onchange = function (e) { var f = e.target.files[0]; e.target.value = ''; if (f && !rec && !busy) loadFile(f); };
     // The synth goes quiet when its take starts looping, so you hear the tape. Touch it and it's back.

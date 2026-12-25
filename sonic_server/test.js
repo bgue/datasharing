@@ -52,6 +52,23 @@ test('static files cannot escape the folder or show private files', async () => 
   }
 });
 
+test('the fix list: ask, read, tick off, delete', async () => {
+  const ask = (b, ip) => fetch(base + '/api/fixes', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: base, 'Fly-Client-IP': ip || freshIp(), 'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_2 like Mac OS X)' }, body: JSON.stringify(b) });
+  const list = async () => (await (await fetch(base + '/api/fixes', { headers: { Authorization: 'Bearer ' + TOKEN } })).json()).fixes;
+  const good = { synth: 'bounce_box_synth.html', text: '  no\n sound <b>\u202e ', who: 'AMY', tape: 'a'.repeat(22) };
+  const { n } = await (await ask(good)).json(), x = (await list()).find(y => y.n === n);
+  assert.strictEqual(x.text, 'no  sound <b>'); assert.strictEqual(x.name, 'Bounce Box'); assert.strictEqual(x.who, 'AMY'); assert.ok(!('tape' in x) && !('phone' in x));
+  for (const bad of [{ text: ' ' }, { text: 5 }, { synth: '../x.html' }, { synth: 'nope.html' }]) assert.strictEqual((await ask(Object.assign({}, good, bad))).status, 400);
+  assert.strictEqual((await fetch(base + '/api/fixes', { method: 'POST', body: '{}', headers: { Origin: 'https://evil.example' } })).status, 403);
+  assert.strictEqual((await fetch(base + '/api/fixes')).status, 401, 'codes are on here');
+  const ip = freshIp(); let last; for (let i = 0; i < 9; i++) last = await ask(good, ip); assert.strictEqual(last.status, 429);
+  const admin = (m, body) => fetch(base + '/api/admin/fixes/' + n, { method: m, headers: Object.assign({ 'Content-Type': 'application/json' }, ADMIN), body: JSON.stringify(body || {}) });
+  const seen = (await (await fetch(base + '/api/admin/fixes', { headers: ADMIN })).json()).fixes.find(y => y.n === n); assert.strictEqual(seen.phone, 'iPhone 17.2'); assert.strictEqual(seen.tape, good.tape);
+  assert.strictEqual((await fetch(base + '/api/admin/fixes/' + n, { method: 'DELETE' })).status, 401);
+  await admin('POST'); assert.strictEqual((await list()).find(y => y.n === n).done, true);
+  await admin('DELETE'); assert.ok(!(await list()).some(y => y.n === n));
+});
+
 test('no tokens without a code while codes are needed', async () => {
   assert.strictEqual((await fetch(base + '/api/pass', { method: 'POST', headers: { Origin: base } })).status, 403);
   assert.strictEqual((await fetch(base + '/api/scores')).status, 401);

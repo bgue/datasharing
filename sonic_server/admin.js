@@ -6,6 +6,9 @@
    export ADMIN_TOKEN=...            # the same value you gave: fly secrets set ADMIN_TOKEN=...
 
    node admin.js mint <card-slug|40-48|all> <count> [note]   > codes.csv   new card codes (CSV for printing)
+   node admin.js fixes                                              everything on the fix list, with the tape and kind of phone
+   node admin.js fixed <number>                                     tick one off (unfixed <number> puts it back)
+   node admin.js delete-fix <number>                                take one off the list
    node admin.js reports                                            newest reports first
    node admin.js tape <id>                                          a tape: synth, owner card, reports, contents
    node admin.js delete <id>                                        delete a tape
@@ -54,6 +57,9 @@ const out = (t) => { try { console.log(JSON.stringify(JSON.parse(t), null, 2)); 
       break;
     }
     case 'reports': return out(await call('GET', '/api/admin/reports'));
+    case 'fixes': return out(await call('GET', '/api/admin/fixes'));
+    case 'fixed': case 'unfixed': return out(await call('POST', '/api/admin/fixes/' + a, { done: cmd === 'fixed' }));
+    case 'delete-fix': return out(await call('DELETE', '/api/admin/fixes/' + a));
     case 'tape': return out(await call('GET', '/api/admin/tapes/' + a));
     case 'delete': await call('DELETE', '/api/admin/tapes/' + a); return console.log('Deleted.');
     case 'restore': return out(await call('POST', '/api/admin/tapes/' + a + '/restore', {}));

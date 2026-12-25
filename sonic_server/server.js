@@ -12,6 +12,7 @@
      POST   /api/tapes/<id>/report          anyone who has the link can report a tape
      POST   /api/redeem                     a trading card's code -> a device token
      POST   /api/pass                       a device token without a code, only when REQUIRE_CARD=0
+     GET    /api/fixes                      the fix list on the main page; POST adds to it
      GET    /api/me                         is this device token still good?
      GET    /c/<slug>[?k=<code>]            card QR codes: activate the card, then open its synth
      GET    /p/<id>                         a Pass the Loop link: opens the page on that loop
@@ -72,6 +73,7 @@ const LIMITS = {   // [max requests, per window ms]
   pass: [[30, 10 * 60e3], [150, 86400e3]],          // tokens without a code (REQUIRE_CARD=0), per IP
   redeemFail: [[300, 3600e3]],                      // wrong codes from everyone together
   report: [[10, 3600e3]],
+  fix: [[8, 3600e3], [30, 86400e3]],                // "Get a fix from Brian", per IP
   bar: [[12, 10 * 60e3], [100, 86400e3]],           // Pass the Loop bars, per device token
   score: [[40, 10 * 60e3], [600, 86400e3]],         // leaderboard posts, per device token
   adminFail: [[10, 10 * 60e3]]
@@ -394,6 +396,46 @@ async function reportTape(req, res, id) {
 }
 
 // ---------------------------------------------------------------------------
+// "Get a fix from Brian": what people asked for, shown on the main page
+// fixes.json: { next, list: [{ n, at, synth, text, who, tape, phone, done }] }   tape and phone are only shown to the admin
+// ---------------------------------------------------------------------------
+const FIXES_FILE = () => path.join(DATA_DIR, 'fixes.json'), MAX_FIXES = 500;
+let fixes = null, fixSave = Promise.resolve();
+function loadFixes() {
+  if (fixes) return fixes;
+  let raw = null;
+  try { raw = fs.readFileSync(FIXES_FILE(), 'utf8'); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+  return (fixes = raw == null ? { next: 1, list: [] } : JSON.parse(raw));
+}
+function saveFixes() { fixSave = fixSave.catch(() => {}).then(() => writeJsonAtomic(FIXES_FILE(), fixes)); return fixSave; }
+// "iPhone, iOS 17.2": enough to look for the bug
+function phoneOf(ua) {
+  const s = String(ua || ''), m = /(iPhone|iPad)[^)]*? OS (\d+[_\d]*)/.exec(s) || /(Android) ([\d.]+)/.exec(s);
+  return m ? m[1] + ' ' + m[2].replace(/_/g, '.').slice(0, 10) : (/(Windows|Macintosh|CrOS|Linux)/.exec(s) || ['', ''])[1];
+}
+async function fixesApi(req, res) {
+  if (req.method === 'GET') {
+    if (REQUIRE_CARD && !keys.check(bearer(req))) return err(res, 401, 'card_needed', 'The fix list needs a Sonic card.');
+    const w = limited('read', clientIp(req)); if (w) return err(res, 429, 'rate_limited', 'Slow down a little.', { 'Retry-After': String(w) });
+    const list = loadFixes().list.slice().sort((a, b) => (!!a.done - !!b.done) || b.n - a.n).slice(0, 100);
+    return send(res, 200, { fixes: list.map(x => ({ n: x.n, at: x.at, name: x.synth === 'index.html' ? 'Main page' : synthTitle(x.synth), text: x.text, who: x.who, done: !!x.done })) }, { 'Cache-Control': 'no-store' });
+  }
+  if (req.method !== 'POST') return err(res, 405, 'method', 'Use GET or POST.', { Allow: 'GET, POST' });
+  if (!originOk(req)) return err(res, 403, 'origin', 'Fixes can only be asked for from the suite itself.');
+  const w = limited('fix', clientIp(req)); if (w) return err(res, 429, 'rate_limited', 'That is a lot of fixes. Try again in an hour.', { 'Retry-After': String(w) });
+  let b = null; try { b = JSON.parse((await readBody(req, 4096)).toString('utf8')); } catch (e) {}
+  if (!b || typeof b !== 'object') return err(res, 400, 'bad_json', 'Send JSON.');
+  const text = typeof b.text === 'string' ? b.text.replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]+/g, ' ').trim().slice(0, 400) : '';
+  if (!text) return err(res, 400, 'empty', 'Write a few words first.');
+  if (typeof b.synth !== 'string' || !SYNTH_RE.test(b.synth) || !fs.existsSync(path.join(PUBLIC_DIR, b.synth))) return err(res, 400, 'bad_synth', 'Unknown page.');
+  const db = loadFixes(), x = { n: db.next++, at: Date.now(), synth: b.synth, text, who: isInitials(b.who) && !RUDE.has(b.who) ? b.who : '', tape: ID_RE.test(b.tape) ? b.tape : null, phone: phoneOf(req.headers['user-agent']), done: false };
+  db.list.push(x);
+  while (db.list.length > MAX_FIXES) { const i = db.list.findIndex(y => y.done); db.list.splice(i < 0 ? 0 : i, 1); }   // finished ones go first
+  await saveFixes(); console.log(`[fix] #${x.n} ${x.synth}`);
+  send(res, 201, { n: x.n });
+}
+
+// ---------------------------------------------------------------------------
 // Card codes
 // ---------------------------------------------------------------------------
 async function redeem(req, res) {
@@ -548,12 +590,12 @@ async function chainsApi(req, res, id, bars) {
 }
 // Everything that can't be made again: card codes, scores and loops being passed around. Not the tapes.
 const pepperTag = () => keys.pepperTag();
-async function backup() { return { sonicBackup: 1, at: new Date().toISOString(), pepper: pepperTag(), keys: keys.dump(), scores: loadScores(), chains: await chains.dump() }; }
+async function backup() { return { sonicBackup: 1, at: new Date().toISOString(), pepper: pepperTag(), keys: keys.dump(), scores: loadScores(), fixes: loadFixes(), chains: await chains.dump() }; }
 async function restoreBackup(b) {
   if (!b || b.sonicBackup !== 1 || !b.keys || !b.keys.codes || !b.scores || !Array.isArray(b.scores.entries)) return [400, 'bad_backup', 'That is not a backup file.'];
   if (b.pepper !== pepperTag()) return [409, 'pepper', 'This server has a different CODE_PEPPER, so the printed codes would not work. Set the old one first.'];
   if (keys.stats().codes || loadScores().entries.length) return [409, 'not_empty', 'This server already has codes or scores. A backup only goes onto an empty one.'];
-  keys.load(b.keys); scores = b.scores; await saveScores(); await chains.load(b.chains);
+  keys.load(b.keys); scores = b.scores; await saveScores(); if (b.fixes && Array.isArray(b.fixes.list)) { fixes = b.fixes; await saveFixes(); } await chains.load(b.chains);
   return null;
 }
 
@@ -669,6 +711,14 @@ async function admin(req, res, p) {
     try { lines = (await fsp.readFile(REPORTS_FILE(), 'utf8')).trim().split('\n').filter(Boolean).slice(-200).map(l => JSON.parse(l)); } catch (e) {}
     return send(res, 200, { reports: lines.reverse() });
   }
+  if (p === '/api/admin/fixes' && req.method === 'GET') return send(res, 200, { fixes: loadFixes().list.slice().reverse() });
+  if ((m = /^\/api\/admin\/fixes\/(\d{1,7})$/.exec(p)) && (req.method === 'POST' || req.method === 'DELETE')) {
+    const db = loadFixes(), i = db.list.findIndex(x => x.n === +m[1]);
+    if (i < 0) return err(res, 404, 'not_found', 'No fix with that number.');
+    if (req.method === 'DELETE') db.list.splice(i, 1); else db.list[i].done = body.done !== false;
+    await saveFixes();
+    return send(res, 200, { fix: +m[1], is: req.method === 'DELETE' ? 'deleted' : body.done !== false ? 'fixed' : 'open' });
+  }
   if (p === '/api/admin/scores' && req.method === 'GET') return send(res, 200, { entries: loadScores().entries.map(e => ({ id: e.id, name: e.name, serial: keys.serialOfDevice(e.device), levels: e.levels, loops: e.loops })) });
   if ((m = /^\/api\/admin\/scores\/([A-Za-z0-9_-]{8})$/.exec(p)) && req.method === 'DELETE') {
     const db = loadScores(), i = db.entries.findIndex(e => e.id === m[1]);
@@ -766,7 +816,7 @@ async function serveStatic(req, res, urlPath) {
   const etag = '"' + st.size.toString(36) + '-' + Math.floor(st.mtimeMs).toString(36) + '"';
   const head = Object.assign({}, securityHeaders(req), {
     'Content-Type': MIME[ext] || 'application/octet-stream',
-    'Cache-Control': ext === '.html' ? 'no-cache' : rel.startsWith('/vendor/') ? 'public, max-age=604800' : 'public, max-age=3600',
+    'Cache-Control': ext === '.html' ? 'no-cache' : rel.startsWith('/vendor/') ? 'public, max-age=604800' : 'no-cache',   // pages and their scripts must never be from two different deploys
     'ETag': etag,
     'Cross-Origin-Resource-Policy': 'cross-origin'
   });
@@ -808,6 +858,7 @@ async function handle(req, res) {
   if ((m = /^\/api\/tapes\/([A-Za-z0-9_-]+)\/report$/.exec(p)) && req.method === 'POST') return reportTape(req, res, m[1]);
   if (p === '/api/redeem' && req.method === 'POST') return redeem(req, res);
   if (p === '/api/scores' || p === '/api/scores/rename') return scoresApi(req, res, p);
+  if (p === '/api/fixes') return fixesApi(req, res);
   if (p === '/api/pass' && req.method === 'POST') return openPass(req, res);
   if (p === '/api/me' && req.method === 'GET') return me(req, res);
   if (p.startsWith('/api/admin/')) return admin(req, res, p);

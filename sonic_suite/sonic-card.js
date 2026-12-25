@@ -14,7 +14,7 @@
    SonicCard.remember(j, synth)   keep a tape's delete token on this phone
    SonicCard.myTapes()        -> [{ id, deleteToken, synth, at }]
    SonicCard.deleteMine()     -> Promise<number deleted>
-   SonicCard.reportButton(el) -> adds "Report this loop" when the page was opened from a /t/ link
+   SonicCard.reportButton(el) -> adds "Get a fix from Brian" when the page was opened from a /t/ link
    SonicCard.panel(el)        -> card status, code entry and "delete my links" (for the home page)
    ============================================================ */
 (function () {
@@ -113,15 +113,10 @@
     try { id = sessionStorage.getItem('sonic-tape'); } catch (e) {}
     if (!id || !online() || !container) return;
     style();
-    var b = el('<button type="button" class="scd-link">Report this loop</button>');
+    var b = el('<button type="button" class="scd-link">Get a fix from Brian</button>');
     b.onclick = function () {
-      var reason = prompt('Report this loop to the Sonic Suite team. What is wrong with it? (optional)');
-      if (reason === null) return;
-      b.disabled = true;
-      fetch('/api/tapes/' + encodeURIComponent(id) + '/report', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason: reason }) })
-        .then(function (r) { b.textContent = r.ok ? 'Reported. Thank you.' : 'Could not send the report.'; })
-        .catch(function () { b.textContent = 'Could not send the report.'; });
-      try { sessionStorage.removeItem('sonic-tape'); } catch (e) {}
+      if (window.SonicFix) { window.SonicFix.ask(); return; }
+      var s = document.createElement('script'); s.src = 'sonic-fix.js'; s.onload = function () { window.SonicFix.ask(); }; document.head.appendChild(s);
     };
     container.appendChild(b);
   }
