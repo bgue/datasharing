@@ -18,6 +18,10 @@
    node admin.js reset <code|serial>                                free a card's phone slots (new phone); old phones stop
    node admin.js scores                                             the Ear Gym leaderboard, with entry ids
    node admin.js unscore <entry-id>                                 take a name off the leaderboard
+   node admin.js events [count] [ABC]                               the register: who opened, recorded and sent what
+   node admin.js notes                                              which liner notes are locked, and who can read them
+   node admin.js lock <number|all> [ABC DEF ...]                    lock a card's liner notes, except for these initials
+   node admin.js unlock <number|all>                                open them to everyone
    node admin.js backup backup.json                                 save card codes (scrambled), scores and passed loops
    node admin.js restore-backup backup.json                         put one back, onto an empty server only
    node admin.js stats
@@ -68,6 +72,9 @@ const out = (t) => { try { console.log(JSON.stringify(JSON.parse(t), null, 2)); 
     case 'reset': return out(await call('POST', '/api/admin/reset', { code: a }));
     case 'scores': return out(await call('GET', '/api/admin/scores'));
     case 'unscore': return out(await call('DELETE', '/api/admin/scores/' + a));
+    case 'events': return out(await call('GET', '/api/admin/events?limit=' + (+a || 50) + '&who=' + encodeURIComponent(b || '')));
+    case 'notes': return out(await call('GET', '/api/admin/notes'));
+    case 'lock': case 'unlock': return out(await call('POST', '/api/admin/notes', { cards: a === 'all' ? 'all' : [+a], locked: cmd === 'lock', who: [b, ...rest].filter(Boolean) }));
     case 'backup': {
       const f = a || 'sonic-backup.json'; if (require('fs').existsSync(f)) { console.error(f + ' is already there. Pick another name.'); process.exit(1); }
       require('fs').writeFileSync(f, await call('GET', '/api/admin/backup'), { mode: 0o600 });

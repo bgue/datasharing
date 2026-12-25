@@ -78,7 +78,7 @@
     return ok ? navigator.share({ files: list }).then(function () { return 'shared'; }, function (e) { return e && e.name === 'AbortError' ? 'cancelled' : save(); }) : Promise.resolve(save());
   }
 
-  function saveFile(f) { return deliver([f], function () { download(new Blob([f.bytes], { type: f.type }), f.name); }); }
+  function saveFile(f) { return deliver([f], function () { download(new Blob([f.bytes], { type: f.type }), f.name); }).then(function (r) { if (r === 'shared') out('sound', f.name + f.bytes.length, f.name); else if (r === 'saved' && window.SonicLog) window.SonicLog.note('sound', f.name); return r; }); }
   // [left, right] -> mp3 bytes, a little at a time so the page keeps moving. onto(0..1) hears how far it is.
   function mp3(chs, rate, onto) {
     if (rate !== 44100 && rate !== 48000 && rate !== 32000) {   // an mp3 can't hold the other speeds
@@ -120,7 +120,7 @@
 
   function saveMidi(song, name) {
     var bytes = midi(song), blob = new Blob([bytes], { type: 'audio/midi' });
-    return deliver([{ bytes: bytes, name: name, type: 'audio/midi' }], function () { download(blob, name); }).then(function (r) { if (r !== 'cancelled') helpOnce('midi'); return r; });
+    return deliver([{ bytes: bytes, name: name, type: 'audio/midi' }], function () { download(blob, name); }).then(function (r) { if (r === 'shared') out('midi', name + bytes.length, name); else if (r === 'saved' && window.SonicLog) window.SonicLog.note('midi', name); if (r !== 'cancelled') helpOnce('midi'); return r; });
   }
 
   // ---------- sound files ----------
@@ -156,7 +156,7 @@
   // ---------- the "…" menu ----------
   // Saving and loading files is for the few people who want it, so those buttons are listed in one sheet.
   // The buttons themselves stay on the page, hidden, and the menu presses them.
-  var CSS = '.sx-menu form{display:flex;flex-direction:column;gap:10px}.sx-ini{font:800 22px ui-monospace,Menlo,monospace;letter-spacing:.14em;text-align:center;text-transform:uppercase;width:104px;box-sizing:border-box;align-self:center;padding:8px;border-radius:12px;background:#07090e;color:#fde68a;border:1px solid rgba(203,213,225,.3)}.sx-from{display:flex;align-items:center;justify-content:center;gap:10px;color:#cbd5e1}.sx-more{min-width:44px;align-self:stretch;font-weight:800!important}.sx-qr{align-self:center;width:min(270px,72vw);aspect-ratio:1;background:#fff;border-radius:14px;padding:8px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;color:#475569;text-align:center;font-size:14px}.sx-qr svg{width:100%;height:100%;display:block}.sx-menu p{margin:0;text-align:center;color:#cbd5e1}.sx-menu .sx-url{font:12px ui-monospace,Menlo,monospace;color:#fde68a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sx-two{display:flex;gap:10px}.sx-menu .sx-two button{flex:1;text-align:center}.sx-menu .sx-go{background:#2563eb;border-color:transparent}.sx-menu button:disabled{opacity:.5}.sx-menu{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;z-index:88;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}' +
+  var CSS = '.sx-name{display:flex;flex-direction:column;gap:6px;color:#cbd5e1;text-align:left}.sx-name input{font:16px system-ui,sans-serif;padding:10px;border-radius:12px;background:#07090e;color:#f1f5f9;border:1px solid rgba(203,213,225,.3);width:100%;box-sizing:border-box}.sx-menu form{display:flex;flex-direction:column;gap:10px}.sx-ini{font:800 22px ui-monospace,Menlo,monospace;letter-spacing:.14em;text-align:center;text-transform:uppercase;width:104px;box-sizing:border-box;align-self:center;padding:8px;border-radius:12px;background:#07090e;color:#fde68a;border:1px solid rgba(203,213,225,.3)}.sx-from{display:flex;align-items:center;justify-content:center;gap:10px;color:#cbd5e1}.sx-more{min-width:44px;align-self:stretch;font-weight:800!important}.sx-qr{align-self:center;width:min(270px,72vw);aspect-ratio:1;background:#fff;border-radius:14px;padding:8px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;color:#475569;text-align:center;font-size:14px}.sx-qr svg{width:100%;height:100%;display:block}.sx-menu p{margin:0;text-align:center;color:#cbd5e1}.sx-menu .sx-url{font:12px ui-monospace,Menlo,monospace;color:#fde68a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sx-two{display:flex;gap:10px}.sx-menu .sx-two button{flex:1;text-align:center}.sx-menu .sx-go{background:#2563eb;border-color:transparent}.sx-menu button:disabled{opacity:.5}.sx-menu{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;z-index:88;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}' +
     '.sx-menu>div{background:#111827;color:#f1f5f9;border:1px solid rgba(203,213,225,.2);border-radius:18px;padding:16px;width:100%;max-width:440px;max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:10px;font:14px/1.5 system-ui,sans-serif}' +
     '.sx-menu i{font:800 12px system-ui,sans-serif;color:#facc15;margin:4px 0 -4px}.sx-tag{display:inline-block;margin-left:6px;padding:0 4px;border:1px solid currentColor;border-radius:5px;font:800 10px/1.5 system-ui,sans-serif;vertical-align:1px}.sx-menu b{font-size:16px}.sx-menu button{font:700 14px system-ui,sans-serif;padding:12px;border-radius:12px;border:1px solid rgba(203,213,225,.2);background:#1f2937;color:#f1f5f9;cursor:pointer;text-align:left}' +
     '.sx-menu small{display:block;margin-top:3px;font:400 13px/1.4 system-ui,sans-serif;color:#cbd5e1}.sx-menu .sx-close{background:none;text-align:center}@media (min-width:600px){.sx-menu{align-items:center}}';
@@ -277,22 +277,40 @@
   }
   function letters(i) { i.maxLength = 3; i.autocomplete = 'off'; i.spellcheck = false; i.setAttribute('autocapitalize', 'characters'); i.placeholder = 'ABC'; i.value = initials(); i.addEventListener('input', function () { i.value = i.value.toUpperCase().replace(/[^A-Z]/g, ''); }); }
   // Asks who a tape is from, then done(initials or '')
-  function who(done, note) {
+  // title: { get(), set(v) } adds a box to name the tape. say: [heading, button] for other uses.
+  function who(done, note, title, say) {
     style();
     var had = initials(), s = document.createElement('div'), from = document.activeElement; s.className = 'sx-menu'; s.setAttribute('role', 'dialog'); s.setAttribute('aria-modal', 'true'); s.setAttribute('aria-label', 'Who is this tape from?');
-    s.innerHTML = '<div><form><b></b><p></p><input class="sx-ini" aria-label="Your initials"><button type="submit" class="sx-go" style="text-align:center"></button><button type="button" class="sx-none" style="text-align:center">Send without initials</button><button type="button" class="sx-close">Close</button></form></div>';
+    s.innerHTML = '<div><form><b></b><p></p><input class="sx-ini" aria-label="Your initials">' + (title ? '<label class="sx-name">Name the tape, if you like<input maxlength="30" autocomplete="off" placeholder="Rainy bus"></label>' : '') + '<button type="submit" class="sx-go" style="text-align:center"></button><button type="button" class="sx-none" style="text-align:center">Send without initials</button><button type="button" class="sx-close">Close</button></form></div>';
     var f = s.querySelector('form'), i = f.querySelector('input'), go = f.querySelector('.sx-go'); letters(i);
-    f.querySelector('b').textContent = had ? 'Is this tape from ' + had + '?' : 'Who is this tape from?';
+    var nm = f.querySelector('.sx-name input'); if (nm) nm.value = title.get();
+    f.querySelector('b').textContent = say ? say[0] : had ? 'Is this tape from ' + had + '?' : 'Who is this tape from?';
     f.querySelector('p').textContent = note || (had ? 'Change the letters if somebody else made it.' : 'Put in your initials, up to three letters. They go on the tape and on the leaderboard.');
-    function label() { go.textContent = had && i.value === had ? 'Yes, make the link' : 'Make the link'; go.disabled = !i.value; }
+    function label() { go.textContent = say ? say[1] : had && i.value === had ? 'Yes, make the link' : 'Make the link'; go.disabled = !i.value; }
     function shut() { s.remove(); document.removeEventListener('keydown', key, true); if (from && from.focus) from.focus(); }
     function key(e) { e.stopPropagation(); if (e.key === 'Escape') shut(); }   // the letters play notes on some pages
     i.addEventListener('input', label); label();
-    f.onsubmit = function (e) { e.preventDefault(); if (!i.value) return; var v = initials(i.value); shut(); done(v); };
-    f.querySelector('.sx-none').onclick = function () { shut(); done(''); };
+    f.onsubmit = function (e) { e.preventDefault(); if (!i.value) return; var v = initials(i.value); if (nm) title.set(nm.value); shut(); done(v); };
+    if (say) f.querySelector('.sx-none').style.display = 'none';
+    f.querySelector('.sx-none').onclick = function () { if (nm) title.set(nm.value); shut(); done(''); };
     f.querySelector('.sx-close').onclick = shut; s.onclick = function (e) { if (e.target === s) shut(); };
     document.body.appendChild(s); document.addEventListener('keydown', key, true); (had && !note ? go : i).focus();
   }
+  // One line of writing, then done(it)
+  function ask(words, o, done) {
+    style(); var s = document.createElement('div'), from = document.activeElement; s.className = 'sx-menu'; s.setAttribute('role', 'dialog'); s.setAttribute('aria-modal', 'true'); s.setAttribute('aria-label', words);
+    s.innerHTML = '<div><form><label class="sx-name"><b></b><input autocomplete="off"></label><button type="submit" class="sx-go" style="text-align:center"></button><button type="button" class="sx-close">Close</button></form></div>';
+    var f = s.querySelector('form'), i = f.querySelector('input'); f.querySelector('b').textContent = words; i.value = o.value || ''; i.maxLength = o.max; i.placeholder = o.hint; f.querySelector('.sx-go').textContent = o.go;
+    function shut() { s.remove(); document.removeEventListener('keydown', key, true); if (from && from.focus) from.focus(); }
+    function key(e) { e.stopPropagation(); if (e.key === 'Escape') shut(); }
+    f.onsubmit = function (e) { e.preventDefault(); var v = i.value; shut(); done(v); };
+    f.querySelector('.sx-close').onclick = shut; s.onclick = function (e) { if (e.target === s) shut(); };
+    document.body.appendChild(s); document.addEventListener('keydown', key, true); i.focus();
+  }
+  // Just the initials, for points
+  function name(done) { who(done, 'One to three letters. They go on the leaderboard.', null, ['What are your initials?', 'That’s me']); }
+  // what went out, for the count and the register (sonic-log.js)
+  function out(what, key, name) { if (window.SonicLog) { if (window.SonicLog.sent(key) && what) window.SonicLog.note(what, name); } }
   function share(o) {
     style();
     var url = o.url, web = /^https?:/.test(url) && !!window.fetch, from = document.activeElement, s = document.createElement('div');
@@ -321,10 +339,11 @@
     }
     var ini = $('ini'); if (o.by != null || !navigator.share) $('from').style.display = 'none'; else letters(ini);   // they go in the message, so only where there is one
     function words() { var v = o.by != null ? '' : ini.value; if (v) initials(v); return v ? 'From ' + v + (o.text ? ': ' + o.text : '') : o.text; }
-    if (navigator.share) $('go').onclick = function () { navigator.share({ title: o.title || document.title, text: words(), url: url }).then(shut, function () {}); };
+    function gone() { out(o.by != null ? '' : 'setup', url); }   // a tape was counted when its link was made
+    if (navigator.share) $('go').onclick = function () { navigator.share({ title: o.title || document.title, text: words(), url: url }).then(function () { gone(); shut(); }, function () {}); };
     else $('go').style.display = 'none';
     $('copy').onclick = function () {
-      var ok = function () { $('copy').textContent = 'Copied'; };
+      var ok = function () { $('copy').textContent = 'Copied'; }; gone();
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(ok, function () { prompt('Copy this link:', url); }); else prompt('Copy this link:', url);
     };
     if (o.more) { $('or').textContent = o.more[0]; o.more[1].forEach(function (x) { var b = document.createElement('button'); b.type = 'button'; b.textContent = x[0]; b.onclick = function () { shut(); x[1](); }; $('alt').appendChild(b); }); } else $('or').style.display = $('alt').style.display = 'none';
@@ -338,5 +357,5 @@
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fold); else setTimeout(fold, 0);
 
-  window.SonicExport = { menu: menu, more: more, share: share, who: who, initials: initials, qr: qr, midi: midi, midiData: midiData, saveMidi: saveMidi, saveFile: saveFile, mp3: mp3, wav: wav, saveWavs: saveWavs, zip: zip, DRUM: DRUM, help: help };
+  window.SonicExport = { ask: ask, out: out, name: name, menu: menu, more: more, share: share, who: who, initials: initials, qr: qr, midi: midi, midiData: midiData, saveMidi: saveMidi, saveFile: saveFile, mp3: mp3, wav: wav, saveWavs: saveWavs, zip: zip, DRUM: DRUM, help: help };
 })();

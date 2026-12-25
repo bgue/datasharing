@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="robots" content="noindex">
+<title>Magpie Run — Sonic Suite</title>
+  <script src="sonic-unlock.js"></script>
+<link rel="stylesheet" href="sonic-page.css" />
+<style>
+  :root { --accent: #fbbf24; }
+  .wrap { max-width: 1000px; }
+  .stage canvas { height: min(68vh, 560px); cursor: pointer; }
+  #shut p { margin: 0 0 12px; font-size: 16px; line-height: 1.45; } #shut a { display: inline-flex; align-items: center; text-decoration: none; }
+  #pips { display: flex; gap: 8px; margin: 0 0 14px; } #pips i { width: 34px; height: 10px; border-radius: 5px; background: var(--panel2); border: 1px solid var(--line); } #pips i.on { background: var(--accent); }
+</style>
+</head>
+<body>
+<script src="sonic-family.js"></script>
+<div class="wrap">
+  <header>
+    <h1>Magpie Run <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Fly over the prairie and don't hit anything.</small></h1>
+    <div class="row"><a class="home" href="index.html">← All synths</a></div>
+  </header>
+  <section class="panel" id="shut" hidden>
+    <div id="pips"></div><p id="why"></p>
+    <a class="b go" style="padding:11px 16px;border-radius:12px;background:var(--accent);color:#14101c;font-weight:700" href="index.html">Pick a synth</a>
+  </section>
+  <section class="panel">
+    <div class="stage"><canvas id="cv" role="img" aria-label="A magpie flying over the prairie. Tap or press space to flap."></canvas></div>
+    <div class="row" style="margin-top:10px" id="keys"><label class="t"><input id="beat" type="checkbox" checked> Drums</label><p class="hint" style="margin:0">Tap to flap, or press space. You can land and walk.</p></div>
+  </section>
+</div>
+<script>
+/* Magpie Run: opens once this phone has sent three things (sonic-log.js counts them).
+   Everything is in "units": the ground is at y = 0 and up is positive. The view is at least 300 units wide.
+   The drums add a part every 100 points. */
+'use strict';
+const $ = (id) => document.getElementById(id), cv = $('cv'), g = cv.getContext('2d'), clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }, store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+const NEED = 3, was = load('sonic-mine', {}).sent, sent = was == null ? Math.min(NEED, load('sonic-my-tapes', []).length) : was, open = sent >= NEED;
+const BX = 64, GROUND = 54, TOP = 262, G = 860, FLAP = 272;   // the bird's x, soil depth, highest it goes, gravity, push
+let W = 300, H = 400, scale = 1, dpr = 1, mode = 'wait', bird, things, run, speed, nextAt, best = load('sonic-bird', 0), overAt = 0, last = 0, wing = 0, feathers = [], beatOn = load('sonic-bird-beat', true);
+
+function size() {
+  dpr = Math.min(3, window.devicePixelRatio || 1); const w = cv.clientWidth, h = cv.clientHeight; if (!w) return;
+  cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); scale = Math.min(h / 330, w / 300); W = w / scale; H = h / scale;
+}
+function fresh() { bird = { y: 120, v: 0, down: false }; things = []; run = 0; speed = 125; nextAt = W + 160; feathers = []; }
+const score = () => Math.floor(run / 20);
+
+// ---------- things in the way: each is a set of boxes [x, bottom, width, height] ----------
+const KINDS = {
+  bale: () => ({ w: 28, box: [[2, 0, 24, 19]] }),
+  spruce: () => { const h = 62 + Math.random() * 42; return { w: 34, h, box: [[13, 0, 8, h - 6], [5, 8, 24, h * .42]] }; },
+  hoodoo: () => { const h = 54 + Math.random() * 40; return { w: 34, h, box: [[9, 0, 16, h - 12], [3, h - 14, 28, 12]] }; },
+  elevator: () => { const h = 100 + Math.random() * 26; return { w: 62, h, box: [[2, 0, 32, h - 20], [9, h - 22, 18, 20], [34, 0, 26, 40]] }; },
+  balloon: () => { const y = 118 + Math.random() * 74; return { w: 46, y, hue: Math.floor(Math.random() * 3), box: [[5, y + 22, 36, 38], [18, y, 10, 14]] }; }
+};
+function spawn() {
+  const s = score(), r = Math.random(), k = s < 20 ? (r < .5 ? 'bale' : 'spruce') : r < .12 ? 'bale' : r < .36 ? 'spruce' : r < .58 ? 'hoodoo' : r < .78 ? 'elevator' : 'balloon';
+  const t = Object.assign(KINDS[k](), { k, x: run + W + 20 }); things.push(t);
+  if (s > 150 && k === 'bale' && Math.random() < .6) things.push(Object.assign(KINDS.balloon(), { k: 'balloon', x: t.x - 8 }));   // over or under
+  nextAt = run + W + speed * (1.02 + Math.random() * .75) + t.w;
+}
+function hit() {
+  const x = run + BX, y = bird.y;
+  return things.some((t) => t.box.some((b) => x + 9 > t.x + b[0] && x - 9 < t.x + b[0] + b[2] && y + 6 > b[1] && y - 6 < b[1] + b[3]));
+}
+function step(dt) {
+  if (mode !== 'fly') return;
+  speed = Math.min(235, 125 + score() * .28); run += speed * dt; bird.v -= G * dt; bird.y += bird.v * dt;
+  if (bird.y <= 11) { bird.y = 11; bird.v = 0; bird.down = true; } else bird.down = false;
+  if (bird.y > TOP) { bird.y = TOP; bird.v = Math.min(0, bird.v); }
+  if (run + W > nextAt) spawn();
+  things = things.filter((t) => t.x + t.w > run - 60);
+  if (hit()) {
+    mode = 'over'; overAt = performance.now(); thud(); for (let i = 0; i < 9; i++) feathers.push({ x: BX, y: bird.y, vx: Math.random() * 90 - 30, vy: Math.random() * 90, a: Math.random() * 6, w: i % 3 });
+    if (score() > best) { best = score(); store('sonic-bird', best); if (window.SonicLog) SonicLog.note('game', 'best run ' + best); }
+  }
+}
+function flap() {
+  if (!open) return; audio();
+  if (mode === 'over') { if (performance.now() - overAt < 500) return; fresh(); }
+  if (mode !== 'fly') { mode = 'fly'; startBeat(); }
+  bird.v = FLAP; wing = 1; chirp();
+}
+
+// ---------- picture ----------
+const SKIES = [   // top, bottom, mountains, hills, near hill, sun or moon
+  ['#8ecae6', '#fff1d0', '#8aa6bd', '#c9b458', '#a08a35', '#fff7d6'], ['#577590', '#f9c784', '#7b7f9e', '#c98a3c', '#8f5f2c', '#ffe08a'],
+  ['#3d2c5e', '#f2845c', '#5b4a7a', '#8a4b45', '#5f3238', '#ffd166'], ['#0b1330', '#2b3f73', '#1b2749', '#1f2c46', '#141d33', '#f4f1de'], ['#355070', '#e8b4bc', '#6d7a99', '#8f8a5e', '#66633f', '#fff1d0']
+].map((p) => p.map((h) => [1, 3, 5].map((i) => parseInt(h.substr(i, 2), 16))));
+function sky(i) { const at = score() / 100, a = SKIES[Math.floor(at) % SKIES.length], b = SKIES[(Math.floor(at) + 1) % SKIES.length], f = clamp((at % 1 - .75) * 4, 0, 1); return 'rgb(' + a[i].map((x, k) => Math.round(x + (b[i][k] - x) * f)).join() + ')'; }
+const Y = (y) => H - GROUND - y;
+function ridge(shift, wave, base, colour) {
+  g.fillStyle = colour; g.beginPath(); g.moveTo(0, H); for (let x = 0; x <= W + 6; x += 6) g.lineTo(x, Y(base + wave(x + shift))); g.lineTo(W + 6, H); g.fill();
+}
+const tri = (x, p) => Math.abs(((x / p) % 1 + 1) % 1 - .5) * 2;
+function box(x, y, w, h, c) { g.fillStyle = c; g.fillRect(x, Y(y + h), w, h); }
+function poly(c, pts) { g.fillStyle = c; g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], Y(p[1])) : g.moveTo(p[0], Y(p[1]))); g.fill(); }
+const DRAW = {
+  bale(x) { g.fillStyle = '#e0b04a'; g.beginPath(); g.arc(x + 14, Y(11), 12, 0, 7); g.fill(); g.strokeStyle = '#9c7426'; g.lineWidth = 1.4; for (const r of [8.5, 5, 1.8]) { g.beginPath(); g.arc(x + 14, Y(11), r, 0, 7); g.stroke(); } },
+  spruce(x, t) { box(x + 15, 0, 4, 10, '#3b2a1e'); for (let i = 0; i < 4; i++) { const b = 7 + i * (t.h - 10) / 4.6, w = 16 - i * 3.3; poly(i % 2 ? '#1f5243' : '#1a463a', [[x + 17 - w, b], [x + 17 + w, b], [x + 17, Math.min(t.h, b + (t.h - 10) / 2.3)]]); } },
+  hoodoo(x, t) { const h = t.h; poly('#c98f5e', [[x + 6, 0], [x + 11, h * .5], [x + 10, h - 12], [x + 24, h - 12], [x + 23, h * .45], [x + 29, 0]]); poly('#a66f45', [[x + 18, 0], [x + 19, h - 12], [x + 24, h - 12], [x + 23, h * .45], [x + 29, 0]]); box(x + 10.6, h * .55, 12.6, 3, '#e2b98d'); box(x + 9.6, h * .28, 15, 3, '#e2b98d'); poly('#7a4b32', [[x + 2, h - 12], [x + 5, h - 3], [x + 14, h], [x + 27, h - 3], [x + 32, h - 12]]); },
+  elevator(x, t) { const h = t.h; box(x + 34, 0, 26, 32, '#8c2f2b'); poly('#54201e', [[x + 32, 32], [x + 34, 40], [x + 60, 40], [x + 62, 32]]); box(x + 2, 0, 32, h - 28, '#b23a34'); box(x + 24, 0, 10, h - 28, '#96302b'); poly('#54201e', [[x, h - 28], [x + 9, h - 18], [x + 27, h - 18], [x + 36, h - 28]]); box(x + 9, h - 19, 18, 13, '#b23a34'); poly('#54201e', [[x + 7, h - 7], [x + 18, h], [x + 29, h - 7]]); box(x + 7, h * .52, 13, 9, '#f3e3c3'); box(x + 40, 0, 12, 18, '#54201e'); },
+  balloon(x, t, now) { const y = t.y + Math.sin(now / 700 + t.y) * 1.5, c = [['#e76f51', '#f4a261'], ['#2a9d8f', '#e9c46a'], ['#8e5ea2', '#f2cc8f']][t.hue], cx = x + 23, cy = Y(y + 42);
+    g.strokeStyle = '#3b2a1e'; g.lineWidth = 1; g.beginPath(); g.moveTo(cx - 5, Y(y + 11)); g.lineTo(cx - 12, Y(y + 26)); g.moveTo(cx + 5, Y(y + 11)); g.lineTo(cx + 12, Y(y + 26)); g.stroke();
+    g.fillStyle = c[0]; g.beginPath(); g.arc(cx, cy, 21, Math.PI * .84, Math.PI * .16); g.lineTo(cx + 6, Y(y + 18)); g.lineTo(cx - 6, Y(y + 18)); g.fill();
+    g.fillStyle = c[1]; g.beginPath(); g.ellipse(cx, cy, 9, 21, 0, Math.PI, 0); g.lineTo(cx + 3, Y(y + 18)); g.lineTo(cx - 3, Y(y + 18)); g.fill(); box(cx - 6, y, 12, 11, '#6b4226'); }
+};
+function magpie(x, y, tilt, wingAt, now, down) {
+  g.save(); g.translate(x, Y(y)); g.rotate(-tilt); g.scale(1.2, 1.2); g.lineJoin = 'round';
+  if (down) { g.strokeStyle = '#2b2b33'; g.lineWidth = 1.5; const s = mode === 'fly' ? Math.sin(now / 55) * 4 : 2; g.beginPath(); g.moveTo(-1, 5); g.lineTo(-1 + s, 10); g.moveTo(3, 5); g.lineTo(3 - s, 10); g.stroke(); }
+  g.fillStyle = '#17495c'; g.beginPath(); g.moveTo(-8, -1); g.lineTo(-33, 2.5); g.lineTo(-31, 5.5); g.lineTo(-7, 4); g.fill();   // the long tail
+  g.fillStyle = '#0b0f16'; g.beginPath(); g.ellipse(0, 0, 12, 7, -.12, 0, 7); g.fill();
+  g.fillStyle = '#fff'; g.beginPath(); g.ellipse(0, 3, 9.5, 4.4, -.1, 0, 7); g.fill();
+  g.fillStyle = '#0b0f16'; g.beginPath(); g.arc(10.5, -4, 5.6, 0, 7); g.fill(); g.beginPath(); g.moveTo(14.5, -6); g.lineTo(22, -3); g.lineTo(14.5, -1.6); g.fill();
+  g.fillStyle = '#fff'; g.beginPath(); g.arc(12, -5, 1.25, 0, 7); g.fill();
+  const u = down ? .12 : wingAt;   // 1 = up, -1 = down
+  g.fillStyle = '#1f6f8b'; g.beginPath(); g.moveTo(6, -2); g.lineTo(-7, -1); g.quadraticCurveTo(-15, -8 * u - 3, -13, -19 * u - 1); g.quadraticCurveTo(2, -14 * u - 2, 6, -2); g.fill();
+  g.fillStyle = '#fff'; g.beginPath(); g.moveTo(-5, -5 * u - 1.5); g.lineTo(-11.5, -16 * u - 1); g.lineTo(-5, -14 * u - 1.5); g.fill(); g.restore();
+}
+function words(t, x, y, px, align, bold) { g.font = (bold || 800) + ' ' + px + 'px system-ui, -apple-system, sans-serif'; g.textAlign = align; g.lineWidth = px / 5; g.lineJoin = 'round'; g.strokeStyle = 'rgba(10,14,24,.6)'; g.strokeText(t, x, y); g.fillStyle = '#fff'; g.fillText(t, x, y); }
+function draw(now) {
+  g.setTransform(dpr * scale, 0, 0, dpr * scale, 0, 0);
+  const s = g.createLinearGradient(0, 0, 0, Y(0)); s.addColorStop(0, sky(0)); s.addColorStop(1, sky(1)); g.fillStyle = s; g.fillRect(0, 0, W, H);
+  g.fillStyle = sky(5); g.beginPath(); g.arc(W * .78, Y(196), 17, 0, 7); g.fill();
+  ridge(run * .08, (x) => 34 * tri(x, 150) + 22 * tri(x + 40, 67) + 7 * tri(x, 23), 30, sky(2));   // the Rockies, a long way off
+  ridge(run * .28, (x) => 9 * Math.sin(x / 62) + 5 * Math.sin(x / 23), 22, sky(3));
+  g.strokeStyle = 'rgba(20,20,30,.4)'; g.lineWidth = 1;   // the power line along the road
+  for (let x = -((run * .55) % 130); x < W + 130; x += 130) { box(x, 0, 2, 58, 'rgba(20,20,30,.45)'); box(x - 6, 50, 14, 2, 'rgba(20,20,30,.45)'); g.beginPath(); g.moveTo(x, Y(52)); g.quadraticCurveTo(x + 65, Y(40), x + 130, Y(52)); g.stroke(); }
+  ridge(run, (x) => 0, 0, sky(4)); g.fillStyle = 'rgba(0,0,0,.16)'; g.fillRect(0, Y(0), W, 2);
+  g.strokeStyle = 'rgba(255,240,190,.4)'; g.lineWidth = 1.2; g.beginPath(); for (let i = Math.floor(run / 11), x; (x = i * 11 - run) < W; i++) { const h = 3 + (i * 7919 % 5), d = (i * 104729 % 30); g.moveTo(x, Y(-6 - d)); g.lineTo(x + 2, Y(-6 - d + h)); } g.stroke();
+  things.forEach((t) => DRAW[t.k](t.x - run, t, now));
+  const idle = mode === 'wait', y = idle ? 120 + Math.sin(now / 420) * 6 : bird.y, w = idle ? Math.sin(now / 130) : wing > 0 ? Math.cos((1 - wing) * Math.PI * 2) : .35;
+  if (mode !== 'over') magpie(BX, y, bird.down ? 0 : clamp(bird.v / 700, -.45, .4), w, now, bird.down);
+  feathers.forEach((f) => { g.save(); g.translate(f.x, Y(f.y)); g.rotate(f.a); g.fillStyle = ['#0b0f16', '#fff', '#1f6f8b'][f.w]; g.beginPath(); g.ellipse(0, 0, 6, 2, 0, 0, 7); g.fill(); g.restore(); });
+  if (!open) { g.fillStyle = 'rgba(8,10,20,.55)'; g.fillRect(0, 0, W, H); words('🔒', W / 2, H / 2, 42, 'center'); return; }
+  if (mode !== 'wait') words(String(score()), W - 12, 28, 22, 'right');
+  if (best) words('Best ' + best, 12, 26, 13, 'left', 700);
+  if (idle) words('Tap to fly', W / 2, Y(188), 24, 'center');
+  if (mode === 'over') { words(score() >= best && score() ? 'New best: ' + score() : 'You got ' + score(), W / 2, Y(176), 26, 'center'); words('Tap to go again', W / 2, Y(150), 15, 'center', 700); }
+}
+let left = 0;
+function frame(now) {
+  requestAnimationFrame(frame); const dt = Math.min(.1, (now - last) / 1000 || 0); last = now; left += dt; wing = Math.max(0, wing - dt * 3.6);
+  while (left >= 1 / 120) { step(1 / 120); left -= 1 / 120; }   // same game on fast and slow screens
+  feathers.forEach((f) => { f.vy -= 130 * dt; f.x += f.vx * dt; f.y = Math.max(-8, f.y + f.vy * dt); f.a += dt * 2; });
+  draw(now);
+}
+
+// ---------- sound: a few dry clicks, one more part every 100 points ----------
+let ctx = null, bus, noise, timer = 0, n = 0, at = 0;
+function audio() {
+  if (!ctx) {
+    const A = window.AudioContext || window.webkitAudioContext; if (!A) return; ctx = new A(); const c = ctx.createDynamicsCompressor(); bus = ctx.createGain(); bus.gain.value = .8; bus.connect(c); c.connect(ctx.destination);
+    noise = ctx.createBuffer(1, ctx.sampleRate / 4, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  if (ctx.state !== 'running') ctx.resume();
+}
+function env(t, v, len) { const e = ctx.createGain(); e.gain.setValueAtTime(v, t); e.gain.exponentialRampToValueAtTime(.0005, t + len); e.connect(bus); return e; }
+function tone(t, f, to, v, len, type) { const o = ctx.createOscillator(); o.type = type || 'sine'; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(to, t + len * .6); o.connect(env(t, v, len)); o.start(t); o.stop(t + len); }
+function hiss(t, f, v, len) { const s = ctx.createBufferSource(), b = ctx.createBiquadFilter(); s.buffer = noise; b.type = 'bandpass'; b.frequency.value = f; b.Q.value = 1.2; s.connect(b); b.connect(env(t, v, len)); s.start(t, 0, len); }
+const NOTES = [220, 261.6, 293.7, 329.6, 392, 440, 523.3, 587.3, 659.3];
+function chirp() { if (ctx) tone(ctx.currentTime, NOTES[clamp(Math.floor(bird.y / 30), 0, 8)], NOTES[clamp(Math.floor(bird.y / 30), 0, 8)] * 1.01, .12, .16, 'triangle'); }
+function thud() { if (!ctx) return; tone(ctx.currentTime, 150, 40, .6, .35); hiss(ctx.currentTime, 900, .3, .12); }
+function part(i, t) {
+  const s = i % 16, bar = Math.floor(i / 16), L = Math.floor(score() / 100);
+  if (s === 0 || s === 10) tone(t, 92, 44, .55, .24);
+  if (s % 4 === 2) hiss(t, 7600, .16, .035);
+  if (L > 0 && [3, 6, 9, 12, 15].includes(s)) tone(t, 820, 780, .07, .05, 'triangle');
+  if (L > 1 && s === 4 + bar % 2 * 8) { hiss(t, 2100, .3, .06); tone(t, 330, 300, .12, .05, 'square'); }
+  if (L > 2 && bar % 4 === 3 && s > 11) for (let k = 0; k < 3; k++) hiss(t + k * .052, 3200 + k * 900, .1, .02);
+  if (L > 3 && s % 8 === 5) tone(t, 55 * (bar % 2 ? 1.189 : 1), 55 * (bar % 2 ? 1.189 : 1), .28, .5);
+}
+function startBeat() { if (!ctx) return; clearInterval(timer); n = 0; at = ctx.currentTime + .06; timer = setInterval(tick, 30); }
+function tick() {
+  if (mode !== 'fly' || document.hidden) { if (mode !== 'fly') clearInterval(timer); at = ctx.currentTime + .06; return; }
+  if (at < ctx.currentTime) at = ctx.currentTime + .02;
+  while (at < ctx.currentTime + .12) { if (beatOn) part(n, at); n++; at += 60 / 104 / 4; }
+}
+
+$('beat').checked = beatOn; $('beat').onchange = () => { beatOn = $('beat').checked; store('sonic-bird-beat', beatOn); $('beat').blur(); };
+cv.addEventListener('pointerdown', (e) => { e.preventDefault(); flap(); });
+document.addEventListener('keydown', (e) => { if ((e.key !== ' ' && e.key !== 'ArrowUp') || document.querySelector('[role=dialog]') || /^(BUTTON|A|INPUT)$/.test(e.target.tagName) || e.target.getAttribute && e.target.getAttribute('role') === 'button') return; e.preventDefault(); if (!e.repeat) flap(); });
+if (!open) { $('shut').hidden = false; $('keys').hidden = true; for (let i = 0; i < NEED; i++) { const p = document.createElement('i'); if (i < sent) p.className = 'on'; $('pips').appendChild(p); } $('why').textContent = 'This one is locked. Make something on any synth and send it to a cousin. After 3 it opens. You’ve sent ' + sent + '.'; }
+window.addEventListener('resize', size); size(); fresh(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>

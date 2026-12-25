@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Brian's desk</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #080c14; color: #f1f5f9; font: 15px/1.45 system-ui, -apple-system, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 16px 14px 60px; display: flex; flex-direction: column; gap: 14px; }
+  h1 { margin: 0; font-size: 22px; } h2 { margin: 0 0 8px; font-size: 17px; } a { color: #fbbf24; }
+  section { background: #111623; border: 1px solid rgba(148,163,184,.18); border-radius: 16px; padding: 14px; }
+  p { margin: 0 0 10px; color: #cbd5e1; font-size: 14px; } .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  input, select, button { font: 16px system-ui, sans-serif; min-height: 42px; padding: 8px 12px; border-radius: 11px; border: 1px solid rgba(203,213,225,.25); background: #07090e; color: #f1f5f9; max-width: 100%; }
+  button { background: #1f2937; font-weight: 700; font-size: 14px; cursor: pointer; } button.go { background: #2563eb; border-color: transparent; } button.on { background: #fbbf24; color: #1c1402; }
+  ul { list-style: none; margin: 10px 0 0; padding: 0; } li { padding: 8px 2px; border-top: 1px solid rgba(203,213,225,.1); overflow-wrap: anywhere; }
+  li small { display: block; color: #a9b4c4; font-size: 12.5px; } li b { font: 800 15px ui-monospace, Menlo, monospace; color: #fde68a; margin-right: 6px; }
+  #cards li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } #cards li > span { flex: 1 1 150px; } #cards input { width: 9.5em; text-transform: uppercase; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<script src="sonic-family.js"></script>
+<main>
+  <div class="row" style="justify-content:space-between"><h1>Brian’s desk <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:4px;opacity:.75;white-space:nowrap">HDVG Cousins</span></h1><span class="row"><a href="index.html">All synths</a><button type="button" id="out" hidden>Sign out</button></span></div>
+  <section id="door"><p>This page needs the admin token, the one you set on the server as ADMIN_TOKEN. It's forgotten when you close the tab.</p>
+    <form class="row" id="in"><input type="text" name="username" autocomplete="username" value="desk" hidden><input type="password" id="tok" autocomplete="current-password" aria-label="Admin token" style="flex:1"><button class="go">Open</button></form></section>
+  <p id="msg" role="status" hidden></p>
+  <div id="desk" hidden style="display:flex;flex-direction:column;gap:14px">
+    <section><h2>What's been happening</h2>
+      <div class="row"><select id="what" aria-label="Kind"></select><input id="who" maxlength="3" placeholder="ABC" aria-label="Initials" style="width:5.5em;text-transform:uppercase"><select id="days" aria-label="How far back"><option value="1">Last day</option><option value="7" selected>Last week</option><option value="30">Last 30 days</option><option value="3650">Everything</option></select><button type="button" id="again">Refresh</button></div>
+      <ul id="log"></ul></section>
+    <section><h2>Liner notes</h2>
+      <p>Every card starts open to everyone. Lock one and only the initials you type can read it. Put spaces between them: ABC DEF. Somebody could type another cousin's initials, so don't count on it for real secrets.</p>
+      <div class="row"><button type="button" id="lockall">Lock them all</button><button type="button" id="openall">Open them all</button></div>
+      <ul id="cards"></ul></section>
+  </div>
+</main>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id), KEY = 'sonic-desk';
+const mk = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+const WORDS = { open: 'opened', record: 'recorded on', play: 'opened a tape on', tape: 'sent a tape from', setup: 'sent a set-up from', sound: 'saved the sound from', midi: 'saved a MIDI file from', loopstart: 'started a loop in', loop: 'finished a loop in', game: 'played', fix: 'asked for a fix on', prize: 'won' };
+const KINDS = { open: 'Pages opened', record: 'Layers recorded', tape: 'Tapes sent', play: 'Tapes opened', setup: 'Set-ups sent', sound: 'Sound files', midi: 'MIDI files', loopstart: 'Loops started', loop: 'Loops finished', game: 'Bird games', prize: 'Prizes', fix: 'Fixes asked for' };
+let token = ''; try { token = sessionStorage.getItem(KEY) || ''; } catch (e) {}
+let names = {}, locks = {}, cards = [];
+function say(t) { $('msg').hidden = !t; $('msg').textContent = t || ''; }
+async function api(path, body) {
+  const r = await fetch('/api/admin/' + path, { method: body ? 'POST' : 'GET', headers: Object.assign({ Authorization: 'Bearer ' + token }, body ? { 'Content-Type': 'application/json' } : {}), body: body && JSON.stringify(body) });
+  if (r.status === 401 || r.status === 429) { leave(); throw new Error(r.status === 429 ? 'Too many tries. Wait ten minutes.' : 'That is not the token.'); }
+  if (r.status === 404) throw new Error('The server has no ADMIN_TOKEN set, so this page is switched off.');
+  const j = await r.json(); if (!r.ok) throw new Error(j.message); return j;
+}
+function leave() { token = ''; try { sessionStorage.removeItem(KEY); } catch (e) {} $('desk').style.display = 'none'; $('door').hidden = false; $('out').hidden = true; }
+const pageName = (f) => names[f] || String(f || '').replace(/_synth\.html$|\.html$/, '').replace(/_/g, ' ');
+async function log() {
+  const j = await api('events?limit=300&days=' + $('days').value + '&what=' + $('what').value + '&who=' + encodeURIComponent($('who').value.toUpperCase())), was = $('what').value;
+  $('what').innerHTML = ''; $('what').append(new Option('Everything', ''));
+  Object.keys(KINDS).forEach((k) => $('what').append(new Option(KINDS[k] + ' (' + (j.counts[k] || 0) + ')', k))); $('what').value = was;
+  $('log').innerHTML = '';
+  j.events.forEach((x) => {
+    const li = mk('li'); li.append(mk('b', x.who || '?'), (WORDS[x.what] || x.what) + ' ' + (x.what === 'prize' ? x.name : pageName(x.synth)) + (x.name && x.what !== 'prize' ? ': ' + x.name : ''));
+    li.append(mk('small', new Date(x.at).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + (x.phone ? ' · ' + x.phone : '') + (x.d ? ' · phone ' + x.d : ''))); $('log').append(li);
+  });
+  if (!j.events.length) $('log').append(mk('li', 'Nothing here yet.')); else if (j.total > j.events.length) $('log').append(mk('li', 'And ' + (j.total - j.events.length) + ' older ones.'));
+}
+function drawCards() {
+  $('cards').innerHTML = '';
+  cards.forEach((c) => {
+    const li = mk('li'), shut = !!locks[c.n], i = mk('input'), b = mk('button', shut ? 'Save' : 'Lock', shut ? 'go' : ''); i.value = (locks[c.n] || []).join(' '); i.placeholder = 'ABC DEF'; i.setAttribute('aria-label', 'Who can read ' + c.name); b.type = 'button';
+    li.append(mk('span', (shut ? '🔒 ' : '') + c.n + '. ' + c.name), i, b); b.onclick = () => lock([c.n], true, i.value.split(/[\s,]+/).filter(Boolean));
+    i.onkeydown = (e) => { if (e.key === 'Enter') b.click(); };
+    if (shut) { const o = mk('button', 'Open to all'); o.type = 'button'; o.onclick = () => lock([c.n], false); li.append(o); } $('cards').append(li);
+  });
+}
+async function lock(which, locked, who) {
+  try { locks = (await api('notes', { cards: which, locked, who })).locks; drawCards(); say(which === 'all' ? (locked ? 'Every card is locked.' : 'Every card is open.') : cards.find((c) => c.n === which[0]).name + (!locked ? ' is open to everyone.' : who.length ? ' is open to ' + who.join(', ').toUpperCase() + ' only.' : ' is locked for everybody.')); } catch (e) { say(e.message); }
+}
+async function start() {
+  try {
+    const n = await api('notes'); cards = n.cards; locks = n.locks; drawCards();
+    $('door').hidden = true; $('desk').hidden = false; $('desk').style.display = 'flex'; $('out').hidden = false; say(''); await log();
+    try { sessionStorage.setItem(KEY, token); } catch (e) {}
+  } catch (e) { say(e.message); }
+}
+$('desk').style.display = 'none';
+$('in').onsubmit = (e) => { e.preventDefault(); token = $('tok').value.trim(); $('tok').value = ''; if (token) start(); };
+$('out').onclick = () => { leave(); say('Signed out.'); };
+['what', 'days'].forEach((i) => { $(i).onchange = () => log().catch((e) => say(e.message)); }); $('who').onchange = $('again').onclick = () => log().catch((e) => say(e.message));
+$('lockall').onclick = () => { if (confirm('Lock all ' + cards.length + ' cards? Any that are already locked stay as they are.')) lock('all', true, []); };
+$('openall').onclick = () => { if (confirm('Open every card to everyone? The initials you typed are cleared.')) lock('all', false); };
+names = PAGES();
+if (token) start();
+function PAGES() { return { 'index.html': 'the main page', 'bird_game.html': 'the bird game', 'liner_notes.html': 'the liner notes', 'rcm_ear_and_theory_studio.html': 'the Ear Gym' }; }
+fetch('index.html').then((r) => r.text()).then((t) => { const m = /const ITEMS = (\[.*?\]);/s.exec(t); if (m) JSON.parse(m[1]).forEach((x) => { if (!names[x.file]) names[x.file] = x.name; }); if (token && !$('desk').hidden) log(); }).catch(() => {});
+</script>
+</body>
+</html>

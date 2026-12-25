@@ -20,6 +20,8 @@
      GET    /api/chains/<id>                how far it got (every bar once it is finished)
      POST   /api/chains/<id>/bars           add the next bar; needs a card
      *      /api/scores                     the leaderboard
+     POST   /api/events                     the pages say what happened (register.js); prizes come back
+     GET    /api/notes?who=ABC              locked liner notes these initials may read
      *      /api/admin/...                  takedowns and card codes; needs ADMIN_TOKEN (see README)
      GET    /*                              the suite's static files
 
@@ -37,6 +39,8 @@ const path = require('path');
 const crypto = require('crypto');
 const { createKeys } = require('./keys.js');
 const { createChains } = require('./chains.js');
+const { createRegister, PRIZES } = require('./register.js');
+const vm = require('vm');
 
 const ENV = process.env;
 const PORT = +(ENV.PORT || 8080);
@@ -75,6 +79,7 @@ const LIMITS = {   // [max requests, per window ms]
   report: [[10, 3600e3]],
   fix: [[8, 3600e3], [30, 86400e3]],                // "Get a fix from Brian", per IP
   bar: [[12, 10 * 60e3], [100, 86400e3]],           // Pass the Loop bars, per device token
+  event: [[200, 10 * 60e3], [3000, 86400e3]],       // the register, per IP: a houseful of cousins
   score: [[40, 10 * 60e3], [600, 86400e3]],         // leaderboard posts, per device token
   adminFail: [[10, 10 * 60e3]]
 };
@@ -93,6 +98,7 @@ const b64url = (buf) => buf.toString('base64').replace(/\+/g, '-').replace(/\//g
 const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const tapeDir = (id) => path.join(TAPES_DIR, id.slice(0, 2), id);
 let usedBytes = 0;
+let register = null;   // what happens in the suite, and locked liner notes, opened in start()
 let chains = null;   // Pass the Loop, opened in start()
 let keys = null;   // card codes + device tokens, opened in start()
 const bearer = (req) => { const m = /^Bearer\s+(\S+)$/i.exec(req.headers.authorization || ''); return m ? m[1] : null; };
@@ -225,6 +231,8 @@ async function writeJsonAtomic(file, obj) {
 }
 function expired(meta) { return Date.now() - meta.lastOpened > TTL_MS; }
 
+// What somebody called their tape: one short line of plain text
+const tapeName = (n) => typeof n === 'string' ? n.normalize('NFC').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e\u2066-\u2069<>]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 30).trim() : '';
 function validateManifest(man) {
   if (!man || typeof man !== 'object' || Array.isArray(man)) return 'The tape must be a JSON object.';
   if (man.synth != null && !(typeof man.synth === 'string' && SYNTH_RE.test(man.synth) && fs.existsSync(path.join(PUBLIC_DIR, man.synth)))) return 'Unknown synth.';
@@ -277,6 +285,8 @@ async function createTape(req, res) {
   if (bad) return err(res, 400, 'bad_manifest', bad);
   if (manifest.by != null && manifest.by !== '' && (!isInitials(manifest.by) || RUDE.has(manifest.by))) return err(res, 400, 'bad_name', 'Pick different letters.');
   if (!manifest.by) delete manifest.by;
+  if (manifest.kind === 'notes') { const t = tapeName(manifest.tape.name); if (t) manifest.tape.name = t; else delete manifest.tape.name; }
+  const from = manifest.from; delete manifest.from;   // the tape this one was built on
 
   const id = b64url(crypto.randomBytes(16));
   const deleteToken = b64url(crypto.randomBytes(24));
@@ -290,13 +300,21 @@ async function createTape(req, res) {
   const manBuf = Buffer.from(JSON.stringify(manifest));
   await fsp.writeFile(path.join(dir, 'manifest.json'), manBuf);
   const bytes = manBuf.length + layerMeta.reduce((a, l) => a + l.bytes, 0);
-  const meta = { v: 1, created: now, lastOpened: now, deleteHash: sha256(deleteToken), bytes, layers: layerMeta, kind: manifest.kind || 'tape', synth: manifest.synth || null, owner: device ? device.id : null };
+  const meta = { v: 1, created: now, lastOpened: now, deleteHash: sha256(deleteToken), bytes, layers: layerMeta, kind: manifest.kind || 'tape', synth: manifest.synth || null, by: manifest.by || null, name: manifest.kind === 'notes' && manifest.tape.name || null, owner: device ? device.id : null };
   await writeJsonAtomic(path.join(dir, 'meta.json'), meta);
   usedBytes += bytes;
-  if (device && manifest.by && manifest.kind === 'notes') await creditTape(device.id, manifest.by, sha256(JSON.stringify(manifest.tape))).catch(e => console.error('tape credit', e.message));
+  let prizes = null;
+  if (manifest.kind === 'notes') {
+    register.write('tape', { synth: manifest.synth, who: manifest.by, device: device && device.id, phone: phoneOf(req.headers['user-agent']), name: manifest.tape.name });
+    if (device && manifest.by) {
+      const remix = await isRemix(from, manifest).catch(() => false);
+      // the name doesn't count: a tape with a new name is the same tape
+      prizes = await creditTape(device.id, manifest.by, sha256(JSON.stringify([manifest.tape.bpm, manifest.tape.layers])), remix ? ['share', 'remix'] : ['share']).catch(e => { console.error('tape credit', e.message); return null; });
+    }
+  }
 
   const base = publicBase(req);
-  send(res, 201, { id, url: base + '/t/' + id, deleteToken, expiresAt: new Date(now + TTL_MS).toISOString(), layers: layerMeta.length });
+  send(res, 201, { id, url: base + '/t/' + id, deleteToken, expiresAt: new Date(now + TTL_MS).toISOString(), layers: layerMeta.length, prizes: prizes || undefined });
 }
 
 function publicBase(req) {
@@ -436,7 +454,7 @@ async function fixesApi(req, res) {
   const db = loadFixes(), x = { n: db.next++, at: Date.now(), synth: b.synth, text, who: isInitials(b.who) && !RUDE.has(b.who) ? b.who : '', tape: ID_RE.test(b.tape) ? b.tape : null, phone: phoneOf(req.headers['user-agent']), done: false };
   db.list.push(x);
   while (db.list.length > MAX_FIXES) { const i = db.list.findIndex(y => y.done); db.list.splice(i < 0 ? 0 : i, 1); }   // finished ones go first
-  await saveFixes(); console.log(`[fix] #${x.n} ${x.synth}`);
+  await saveFixes(); console.log(`[fix] #${x.n} ${x.synth}`); register.write('fix', { synth: x.synth, who: x.who, phone: x.phone, name: text.slice(0, 80) });
   send(res, 201, { n: x.n });
 }
 
@@ -566,9 +584,66 @@ function tapeBoard(device) {
     .map((e, i) => Object.assign({ rank: i + 1, name: e.name, tapes: e.tapes }, e.device === device ? { you: true } : {}));
   return rows.filter((x, i) => i < SCORE.show || x.you);
 }
-async function creditTape(device, name, hash) {
-  const e = rowFor(device, name); if (!e || e.lastTape === hash) return;
-  e.tapes = (e.tapes || 0) + 1; e.lastTape = hash; await saveScores();
+async function creditTape(device, name, hash, prizes) {
+  const e = rowFor(device, name); if (!e) return null;
+  if (e.lastTape !== hash) { e.tapes = (e.tapes || 0) + 1; e.lastTape = hash; }
+  const got = award(e, prizes); await saveScores(); return got;
+}
+// Prizes: once each for every set of initials on a phone. -> { points, got: [the new ones] }
+const pointsOf = (e) => Object.keys(e.prizes || {}).reduce((n, k) => n + (PRIZES[k] ? PRIZES[k].points : 0), 0);
+function award(e, ids) {
+  const got = ids.filter(k => PRIZES[k] && !(e.prizes && e.prizes[k]));
+  got.forEach(k => { e.prizes = e.prizes || {}; e.prizes[k] = Date.now(); register.write('prize', { who: e.name, device: e.device, name: PRIZES[k].words }); });
+  return { points: pointsOf(e), got: got.map(k => PRIZES[k]) };
+}
+function pointsBoard(device) {
+  const rows = loadScores().entries.filter(e => pointsOf(e) > 0).sort((a, b) => pointsOf(b) - pointsOf(a) || Math.max(...Object.values(a.prizes)) - Math.max(...Object.values(b.prizes)))
+    .map((e, i) => Object.assign({ rank: i + 1, name: e.name, points: pointsOf(e), prizes: Object.keys(e.prizes).filter(k => PRIZES[k]).map(k => PRIZES[k].words) }, e.device === device ? { you: true } : {}));
+  return rows.filter((x, i) => i < SCORE.show || x.you);
+}
+const layerKey = (L) => JSON.stringify([L.y, L.e, L.n]);
+// Somebody else's tape with at least one of their layers still on it and at least one new one
+async function isRemix(from, man) {
+  if (typeof from !== 'string' || !ID_RE.test(from)) return false;
+  const meta = await readMeta(from); if (!meta || meta.kind !== 'notes' || meta.hidden || meta.by === man.by) return false;
+  const old = JSON.parse(await fsp.readFile(path.join(tapeDir(from), 'manifest.json'), 'utf8')).tape.layers.map(layerKey), now = man.tape.layers.map(layerKey);
+  return now.some(k => old.includes(k)) && (now.length > old.length || now.some(k => !old.includes(k)));
+}
+// What the pages say happened. Someone's own word is good enough for how many synths they opened: it is worth 100 points once.
+async function eventsApi(req, res) {
+  if (req.method !== 'POST') return err(res, 405, 'method', 'Use POST.', { Allow: 'POST' });
+  if (!originOk(req)) return err(res, 403, 'origin', 'Only the suite itself can add to this.');
+  const w = limited('event', clientIp(req)); if (w) return err(res, 429, 'rate_limited', 'Slow down a little.', { 'Retry-After': String(w) });
+  let b = null; try { b = JSON.parse((await readBody(req, 8192)).toString('utf8')); } catch (e) {}
+  if (!b || typeof b !== 'object') return err(res, 400, 'bad_json', 'Send JSON.');
+  const page = (f) => typeof f === 'string' && SYNTH_RE.test(f) && fs.existsSync(path.join(PUBLIC_DIR, f));
+  if (!register.FROM_PAGES.has(b.what) || !page(b.synth)) return err(res, 400, 'bad_event', 'Unknown event.');
+  const d = keys.check(bearer(req)), who = typeof b.who === 'string' && isInitials(b.who) && !RUDE.has(b.who) ? b.who : '';
+  register.write(b.what, { synth: b.synth, who, device: d && d.id, phone: phoneOf(req.headers['user-agent']), name: tapeName(b.name) });
+  if (!d || !who) return send(res, 200, {});
+  const due = [], mine = Array.isArray(b.opened) ? new Set(b.opened.slice(0, 100).filter(f => /_synth\.html$/.test(f) && page(f))) : new Set();
+  if (b.sent > 0) due.push('share'); if (mine.size >= 10) due.push('ten');
+  const old = loadScores().entries.find(x => x.device === d.id && x.name === who);
+  if (!due.some(k => !(old && old.prizes && old.prizes[k]))) return send(res, 200, { points: old ? pointsOf(old) : 0, got: [] });
+  const e = rowFor(d.id, who); if (!e) return send(res, 200, {});
+  const out = award(e, due); await saveScores(); send(res, 200, out);
+}
+// ---------- liner notes, some of them locked (register.js) ----------
+let LINER = null;
+function liner() {
+  if (!LINER) { try { LINER = JSON.parse(vm.runInNewContext(fs.readFileSync(path.join(PUBLIC_DIR, 'liner-notes.js'), 'utf8') + '\n;JSON.stringify(LINER)', {}, { timeout: 2000 })); } catch (e) { console.error('[notes]', e.message); LINER = []; } }
+  return LINER;
+}
+// The page's own file, with the words taken out of the locked ones
+function linerFile(req, res) {
+  const js = 'const LINER = ' + JSON.stringify(liner().map(d => register.canRead(d.n) ? d : { n: d.n, name: d.name, locked: true })) + ';\n';
+  return send(res, 200, req.method === 'HEAD' ? '' : js, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache' });
+}
+function notesApi(req, res, url) {
+  if (req.method !== 'GET') return err(res, 405, 'method', 'Use GET.', { Allow: 'GET' });
+  const w = limited('read', clientIp(req)); if (w) return err(res, 429, 'rate_limited', 'Slow down a little.', { 'Retry-After': String(w) });
+  const who = String(url.searchParams.get('who') || '');
+  return send(res, 200, { notes: isInitials(who) ? liner().filter(d => !register.canRead(d.n) && register.canRead(d.n, who)) : [] });
 }
 async function creditLoop(writers) {
   const once = new Set(); let any = false;
@@ -606,16 +681,17 @@ async function chainsApi(req, res, id, bars) {
   const r = id ? await chains.add(id, b, d ? d.id : null) : await chains.create(b, d ? d.id : null);
   if (r.error) return send(res, CHAIN_ERRORS[r.error][0], Object.assign({ error: r.error, message: CHAIN_ERRORS[r.error][1] }, r.chain ? { chain: r.chain } : {}));
   if (r.writers) await creditLoop(r.writers);
+  if (!id || r.writers) register.write(id ? 'loop' : 'loopstart', { synth: 'pass_the_loop_synth.html', who: b.bar && isInitials(b.bar.name) ? b.bar.name : '', device: d && d.id, phone: phoneOf(req.headers['user-agent']) });
   return send(res, id ? 200 : 201, Object.assign({ url: publicBase(req) + '/p/' + r.chain.id }, r.chain));
 }
 // Everything that can't be made again: card codes, scores and loops being passed around. Not the tapes.
 const pepperTag = () => keys.pepperTag();
-async function backup() { return { sonicBackup: 1, at: new Date().toISOString(), pepper: pepperTag(), keys: keys.dump(), scores: loadScores(), fixes: loadFixes(), chains: await chains.dump() }; }
+async function backup() { return { sonicBackup: 1, at: new Date().toISOString(), pepper: pepperTag(), keys: keys.dump(), scores: loadScores(), fixes: loadFixes(), chains: await chains.dump(), notes: register.locks() }; }
 async function restoreBackup(b) {
   if (!b || b.sonicBackup !== 1 || !b.keys || !b.keys.codes || !b.scores || !Array.isArray(b.scores.entries)) return [400, 'bad_backup', 'That is not a backup file.'];
   if (b.pepper !== pepperTag()) return [409, 'pepper', 'This server has a different CODE_PEPPER, so the printed codes would not work. Set the old one first.'];
   if (keys.stats().codes || loadScores().entries.length) return [409, 'not_empty', 'This server already has codes or scores. A backup only goes onto an empty one.'];
-  keys.load(b.keys); scores = b.scores; await saveScores(); if (b.fixes && Array.isArray(b.fixes.list)) { fixes = b.fixes; await saveFixes(); } await chains.load(b.chains);
+  keys.load(b.keys); scores = b.scores; await saveScores(); if (b.fixes && Array.isArray(b.fixes.list)) { fixes = b.fixes; await saveFixes(); } await chains.load(b.chains); if (b.notes && typeof b.notes === 'object') await register.setLocks(b.notes);
   return null;
 }
 
@@ -625,7 +701,7 @@ async function scoresApi(req, res, p) {
   if (!d && (REQUIRE_CARD || req.method !== 'GET')) return err(res, 401, 'card_needed', 'The leaderboard needs a Sonic card.');
   if (req.method === 'GET') {
     const w = limited('read', d ? d.id : clientIp(req)); if (w) return err(res, 429, 'rate_limited', 'Slow down a little.', { 'Retry-After': String(w) });
-    return send(res, 200, { levels: boardsFor(d && d.id), loops: loopBoard(d && d.id), tapes: tapeBoard(d && d.id) }, { 'Cache-Control': 'no-store' });
+    return send(res, 200, { levels: boardsFor(d && d.id), loops: loopBoard(d && d.id), tapes: tapeBoard(d && d.id), points: pointsBoard(d && d.id) }, { 'Cache-Control': 'no-store' });
   }
   const w = limited('score', d.id); if (w) return err(res, 429, 'rate_limited', 'Too many updates. Try again in a few minutes.', { 'Retry-After': String(w) });
   let b = null; try { b = JSON.parse((await readBody(req, 2048)).toString('utf8')); } catch (e) {}
@@ -731,6 +807,20 @@ async function admin(req, res, p) {
     try { lines = (await fsp.readFile(REPORTS_FILE(), 'utf8')).trim().split('\n').filter(Boolean).slice(-200).map(l => JSON.parse(l)); } catch (e) {}
     return send(res, 200, { reports: lines.reverse() });
   }
+  if (p === '/api/admin/events' && req.method === 'GET') {
+    const q = new URL(req.url, 'http://x').searchParams;
+    return send(res, 200, await register.read({ limit: Math.min(2000, Math.max(1, +q.get('limit') || 200)), days: Math.min(3650, Math.max(1, +q.get('days') || 30)), what: q.get('what') || '', who: q.get('who') || '' }));
+  }
+  if (p === '/api/admin/notes' && req.method === 'GET') return send(res, 200, { cards: liner().map(d => ({ n: d.n, name: d.name })), locks: register.locks() });
+  if (p === '/api/admin/notes' && req.method === 'POST') {   // { cards: [1, 2] or 'all', locked: true, who: ['ABC'] }
+    const all = liner().map(d => d.n), cards = body.cards === 'all' ? all : Array.isArray(body.cards) ? body.cards.map(Number).filter(n => all.includes(n)) : [];
+    if (!cards.length) return err(res, 400, 'bad_card', 'Pick a card by its number, 1 to ' + all.length + ', or "all".');
+    const who = Array.isArray(body.who) ? [...new Set(body.who.map(x => String(x).trim().toUpperCase()).filter(Boolean))] : [];
+    if (!who.every(isInitials)) return err(res, 400, 'bad_name', 'Initials are one to three letters.');
+    const next = Object.assign({}, register.locks());
+    for (const n of cards) if (body.locked === false) delete next[n]; else if (body.cards !== 'all' || who.length || !next[n]) next[n] = who.slice(0, 100);   // locking them all keeps the initials already typed
+    await register.setLocks(next); return send(res, 200, { locks: next });
+  }
   if (p === '/api/admin/fixes' && req.method === 'GET') return send(res, 200, { fixes: loadFixes().list.slice().reverse() });
   if ((m = /^\/api\/admin\/fixes\/(\d{1,7})$/.exec(p)) && (req.method === 'POST' || req.method === 'DELETE')) {
     const db = loadFixes(), i = db.list.findIndex(x => x.n === +m[1]);
@@ -739,7 +829,7 @@ async function admin(req, res, p) {
     await saveFixes();
     return send(res, 200, { fix: +m[1], is: req.method === 'DELETE' ? 'deleted' : body.done !== false ? 'fixed' : 'open' });
   }
-  if (p === '/api/admin/scores' && req.method === 'GET') return send(res, 200, { entries: loadScores().entries.map(e => ({ id: e.id, name: e.name, serial: keys.serialOfDevice(e.device), levels: e.levels, tapes: e.tapes, loops: e.loops })) });
+  if (p === '/api/admin/scores' && req.method === 'GET') return send(res, 200, { entries: loadScores().entries.map(e => ({ id: e.id, name: e.name, serial: keys.serialOfDevice(e.device), levels: e.levels, tapes: e.tapes, loops: e.loops, points: pointsOf(e), prizes: e.prizes })) });
   if ((m = /^\/api\/admin\/scores\/([A-Za-z0-9_-]{8})$/.exec(p)) && req.method === 'DELETE') {
     const db = loadScores(), i = db.entries.findIndex(e => e.id === m[1]);
     if (i < 0) return err(res, 404, 'not_found', 'No such entry.');
@@ -782,7 +872,7 @@ async function landing(req, res, id) {
   } else {
     target += '?tape=' + id;
   }
-  const title = synthTitle(meta.synth), what = (meta.kind === 'notes' ? 'A tape from ' : 'A sound from ') + esc(title);
+  const title = synthTitle(meta.synth), what = meta.name ? esc(meta.name) + (meta.by ? ', a tape by ' + esc(meta.by) : ', a tape from ' + esc(title)) : (meta.kind === 'notes' ? 'A tape from ' : 'A sound from ') + esc(title);
   const nonce = b64url(crypto.randomBytes(12));
   const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -879,6 +969,9 @@ async function handle(req, res) {
   if (p === '/api/redeem' && req.method === 'POST') return redeem(req, res);
   if (p === '/api/scores' || p === '/api/scores/rename') return scoresApi(req, res, p);
   if (p === '/api/fixes') return fixesApi(req, res);
+  if (p === '/api/events') return eventsApi(req, res);
+  if (p === '/api/notes') return notesApi(req, res, url);
+  if (p === '/liner-notes.js' && (req.method === 'GET' || req.method === 'HEAD')) return linerFile(req, res);
   if (p === '/api/pass' && req.method === 'POST') return openPass(req, res);
   if (p === '/api/me' && req.method === 'GET') return me(req, res);
   if (p.startsWith('/api/admin/')) return admin(req, res, p);
@@ -954,6 +1047,7 @@ function start() {
   dropPrivileges();
   scanPages();
   keys = createKeys({ dataDir: DATA_DIR, pepper: ENV.CODE_PEPPER, maxDevices: +(ENV.MAX_DEVICES_PER_CARD || 3), evictIdleDays: +(ENV.EVICT_IDLE_DAYS || 14), openPasses: !REQUIRE_CARD });
+  register = createRegister({ dataDir: DATA_DIR, writeJsonAtomic });
   chains = createChains({ dataDir: DATA_DIR, ttlMs: TTL_MS, writeJsonAtomic, okName: (n) => typeof n === 'string' && isInitials(n) && !RUDE.has(n) });
   if (!ADMIN_TOKEN) console.log('ADMIN_TOKEN is not set (or shorter than 24 characters): the admin API is off.');
   if (!REQUIRE_CARD) console.log('REQUIRE_CARD=0: anyone can upload.');

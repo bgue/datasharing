@@ -545,3 +545,43 @@ test('backup: holds no plain codes, and restores only onto an empty server with 
     assert.strictEqual(red.status, 200);
   } finally { child.kill(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('the register, prizes, tape names and locked liner notes', async () => {
+  const token = freshToken(), H = (t) => ({ 'Content-Type': 'application/json', Origin: base, 'Fly-Client-IP': freshIp(), ...(t ? { Authorization: 'Bearer ' + t } : {}) });
+  const ev = async (b, t) => { const r = await fetch(base + '/api/events', { method: 'POST', headers: H(t), body: JSON.stringify(b) }); return [r.status, await r.json()]; };
+  assert.deepStrictEqual(await ev({ what: 'open', synth: 'moss_synth.html' }), [200, {}]);
+  assert.strictEqual((await ev({ what: 'prize', synth: 'moss_synth.html' }))[0], 400);
+  assert.strictEqual((await ev({ what: 'open', synth: '../x.html' }))[0], 400);
+  assert.strictEqual((await fetch(base + '/api/events', { method: 'POST', headers: { Origin: 'https://evil.example' }, body: '{}' })).status, 403);
+  const files = fs.readdirSync(path.join(__dirname, '../sonic_suite')).filter(f => /_synth\.html$/.test(f));
+  assert.deepStrictEqual((await ev({ what: 'open', synth: files[0], who: 'PRZ', opened: files.slice(0, 9).concat(files[0], 'nope_synth.html') }, token))[1], { points: 0, got: [] });
+  const ten = { what: 'open', synth: files[0], who: 'PRZ', opened: files.slice(0, 10) };
+  assert.deepStrictEqual((await ev(ten, token))[1], { points: 100, got: [{ points: 100, words: '10 synths opened' }] });
+  assert.deepStrictEqual((await ev(ten, token))[1], { points: 100, got: [] });
+  // a tape with a name, then a friend's remix of it
+  const L = (n) => ({ y: 'air_harp_synth', e: [[n, 0, 1]], n: [] }), tape = (layers, name) => ({ v: 2, bpm: 90, beats: 16, name, layers });
+  const up = async (b, t) => (await post(Object.assign({ kind: 'notes', synth: 'air_harp_synth.html' }, b), { token: t })).json();
+  const a = await up({ by: 'PRZ', tape: tape([L(1)], ' Rainy\n <b>bus ' + 'x'.repeat(60)) }, token);
+  assert.deepStrictEqual(a.prizes, { points: 200, got: [{ points: 100, words: 'First share' }] });
+  const got = await (await fetch(base + '/api/tapes/' + a.id)).json(); assert.strictEqual(got.tape.name, 'Rainy b bus ' + 'x'.repeat(18));
+  assert.match(await (await fetch(base + '/t/' + a.id)).text(), /og:title" content="Rainy b bus x+, a tape by PRZ"/);
+  const t2 = freshToken();
+  assert.deepStrictEqual((await up({ by: 'REM', from: a.id, tape: tape([L(1)]) }, t2)).prizes.got.map(x => x.words), ['First share']);   // nothing added
+  assert.deepStrictEqual((await up({ by: 'REM', from: a.id, tape: tape([L(9)]) }, t2)).prizes.got, []);   // nothing of theirs left
+  assert.deepStrictEqual((await up({ by: 'REM', from: a.id, tape: tape([L(1), L(2)]) }, t2)).prizes, { points: 200, got: [{ points: 100, words: 'First remix' }] });
+  assert.deepStrictEqual((await up({ by: 'PRZ', from: a.id, tape: tape([L(1), L(3)]) }, token)).prizes.got, []);   // your own tape
+  const board = (await (await fetch(base + '/api/scores', { headers: H(token) })).json()).points;
+  assert.deepStrictEqual(board.filter(x => /PRZ|REM/.test(x.name)).map(x => [x.name, x.points, !!x.you]).sort(), [['PRZ', 200, true], ['REM', 200, false]]);
+  // the register
+  assert.strictEqual((await fetch(base + '/api/admin/events')).status, 401);
+  const reg = await (await fetch(base + '/api/admin/events?who=PRZ', { headers: ADMIN })).json();
+  assert.ok(reg.counts.open >= 4 && reg.events.some(e => e.what === 'tape' && /^Rainy/.test(e.name)) && reg.events.some(e => e.what === 'prize') && reg.events.every(e => e.who === 'PRZ'));
+  // liner notes
+  const js = async () => (await fetch(base + '/liner-notes.js')).text(), lock = (b) => fetch(base + '/api/admin/notes', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, ADMIN), body: JSON.stringify(b) });
+  const whole = await js(); assert.match(whole, /TR-808 in Japan/); assert.doesNotMatch(whole, /"locked"/);
+  assert.strictEqual((await lock({ cards: [1, 2], who: ['prz'] })).status, 200); assert.strictEqual((await lock({ cards: [999] })).status, 400); assert.strictEqual((await lock({ cards: [1], who: ['TOOLONG'] })).status, 400);
+  const cut = await js(); assert.doesNotMatch(cut, /TR-808 in Japan/); assert.strictEqual(cut.match(/"locked":true/g).length, 2);
+  const notes = async (w) => (await (await fetch(base + '/api/notes?who=' + w)).json()).notes.map(x => x.n);
+  assert.deepStrictEqual([await notes('PRZ'), await notes('REM'), await notes('')], [[1, 2], [], []]);
+  await lock({ cards: 'all' }); assert.strictEqual((await js()).match(/"locked":true/g).length, 53); await lock({ cards: 'all', locked: false }); assert.strictEqual(await js(), whole);
+});

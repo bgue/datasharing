@@ -39,4 +39,5 @@
     });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', tags); else tags();
+  if (!/desk\.html$/.test(location.pathname)) { var log = document.createElement('script'); log.src = 'sonic-log.js'; document.head.appendChild(log); }   // what happened, and prizes
 })();

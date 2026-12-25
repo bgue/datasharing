@@ -15,7 +15,7 @@ RUN node sonic_server/build-vendor.js
 # 2. The server
 FROM ${BASE}
 WORKDIR /app
-COPY sonic_server/server.js sonic_server/keys.js sonic_server/chains.js sonic_server/package.json sonic_server/cards.json ./
+COPY sonic_server/server.js sonic_server/keys.js sonic_server/chains.js sonic_server/register.js sonic_server/package.json sonic_server/cards.json ./
 COPY --from=vendor /b/sonic_suite ./public
 # Starts as root to take ownership of the volume, then drops to the "node" user.
 ENV NODE_ENV=production PORT=8080 PUBLIC_DIR=/app/public DATA_DIR=/data RUN_AS=node

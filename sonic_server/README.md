@@ -105,6 +105,27 @@ node admin.js delete-fix 12           # take it off the list
 
 It holds 500, up to 8 an hour from one network, and is part of `node admin.js backup`.
 
+## Brian's desk, prizes and locked liner notes
+
+`/desk.html` (linked at the bottom of the main page) asks for `ADMIN_TOKEN`, then shows:
+
+- **The register**: pages opened, layers recorded, tapes and set-ups sent, tapes opened, sound files, loops, prizes, fixes and best bird game runs. Each line has the time, the initials on that phone if it has any, the kind of phone, and a four-letter tag for the phone. No IP addresses. It is `/data/register.jsonl`; past 5 MB the older half goes. It is not in the backup.
+- **Liner notes**: lock a card's page and list the initials that can still read it. The server takes the words out of `liner-notes.js` for everyone else. Initials are not a password, and the full text is in this repository.
+
+The same from a terminal:
+
+```sh
+node admin.js events 100 ABC     # the last 100 lines for ABC (leave ABC off for everybody)
+node admin.js notes              # what is locked
+node admin.js lock 12 ABC DEF    # card 12 is for ABC and DEF
+node admin.js lock all           # lock the rest too; the ones already locked keep their initials
+node admin.js unlock 12
+```
+
+Prizes are 100 points each, once for each set of initials on a phone: first share, first remix (someone else's tape with a new layer, sent on) and 10 synths opened. They are in the `PRIZES` list in `register.js`. The server checks tapes and remixes itself. It takes the phone's word for set-up links and synths opened.
+
+Magpie Run (`bird_game.html`) opens on a phone that has sent 3 things. That count lives on the phone.
+
 ## Takedowns and reports
 
 The pages no longer have a report button (see the fix list above), but the server still takes reports at `POST /api/tapes/<id>/report`. If reports come from 3 different networks (`AUTO_HIDE_REPORTS`), the tape is hidden until you look at it. Reports are logged to `/data/reports.jsonl`.

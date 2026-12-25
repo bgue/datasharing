@@ -43,8 +43,9 @@
     .top { gap: 14px; } .top h2 { font-size: 30px; } .art { width: 104px; }
     .cols p, .foot p { font-size: 16px; } .foot ul { font-size: 15px; } .fig figcaption { font-size: 13px; } .foot { margin-top: 18px; }
   }
+  .lock { margin: auto; text-align: center; font: 500 13pt/1.45 'Inter', sans-serif; } .lock form { display: flex; gap: 10px; justify-content: center; margin: 16px 0; } .lock input { width: 5em; padding: 10px; border: 1.5px solid #111; border-radius: 12px; font: 800 18px 'JetBrains Mono', monospace; text-align: center; letter-spacing: .1em; } .lock button { padding: 10px 16px; border: 0; border-radius: 12px; background: #111; color: #fff; font: 700 15px 'Inter', sans-serif; cursor: pointer; } .shut .art { opacity: .35; }
   @page { size: letter; margin: 0; }
-  @media print { body { background: #fff; } .panel { display: none; } .pg { margin: 0; break-after: page; } .pg:last-child { break-after: auto; } .pg.off { display: none; } }
+  @media print { body { background: #fff; } .panel { display: none; } .pg { margin: 0; break-after: page; } .pg:last-child { break-after: auto; } .pg.off, .pg.shut { display: none; } }
 </style>
 </head>
 <body>
@@ -89,20 +90,44 @@ function bars(f) {
   return `<svg viewBox="0 0 320 100"><path d="M0 80.5H320" stroke="#111"/>${f.v.map((v, i) => `<rect x="${(i + .5) * W - w / 2}" y="${80 - v * 76}" width="${w}" height="${v * 76}" fill="#111"/>` + T((i + .5) * W, 95, f.lab[i], 11)).join('')}</svg>`;
 }
 const FIG = { grid, keys, bars }, P = (a) => a.map((x) => `<p>${esc(x)}</p>`).join('');
-document.getElementById('pages').innerHTML = LINER.map((d) => `<article class="pg" id="n${d.n}">
+const full = (d) => `<article class="pg" id="n${d.n}">
   <header class="top"><div class="t"><div class="num"><b>HDVG</b>No. ${d.n}<span>For the Hamelin Drouin Vladicka Gue cousins</span></div><h2>${esc(d.name)}</h2><div class="who">${esc(d.who)}</div></div><div class="art">${LINER_ART[d.name] || ''}</div></header>
   <div class="cols"><section><h3>Where it came from</h3>${P(d.from)}<h3>Where you'll hear it</h3>${P(d.did)}</section>
   <section><h3>The music theory</h3><figure class="fig">${FIG[d.fig.t](d.fig)}<figcaption>${esc(d.fig.cap)}</figcaption></figure>${P(d.theory)}</section></div>
   <footer class="foot"><section><h3>Try this</h3><p>${esc(d.tryit)}</p></section><section><h3>Listen to</h3><ul>${d.listen.map((l) => `<li><b>${esc(l[0])}</b>, ${esc(l[1])} <span>(${esc(l[2])})</span></li>`).join('')}</ul></section></footer>
-</article>`).join('');
-const pick = document.getElementById('pick'), pages = [...document.querySelectorAll('.pg')];
+</article>`;
+const shut = (d) => `<article class="pg shut" id="n${d.n}">
+  <header class="top"><div class="t"><div class="num"><b>HDVG</b>No. ${d.n}<span>For the Hamelin Drouin Vladicka Gue cousins</span></div><h2>${esc(d.name)}</h2><div class="who">🔒 Locked</div></div><div class="art">${LINER_ART[d.name] || ''}</div></header>
+  <div class="lock"><p>Brian picks who gets to read this one.</p><form><input maxlength="3" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC" aria-label="Your initials"><button type="submit">Try my initials</button></form><p class="msg" aria-live="polite"></p></div>
+</article>`;
+const page = (d) => d.locked ? shut(d) : full(d);
+document.getElementById('pages').innerHTML = LINER.map(page).join('');
+const pick = document.getElementById('pick'); let pages = [...document.querySelectorAll('.pg')];
+// Locked ones: the server sends the words when the initials are on its list
+let me = ''; try { me = JSON.parse(localStorage.getItem('sonic-initials') || '""'); } catch (e) {}
+async function unlock(who) {
+  if (!/^[A-Z]{1,3}$/.test(who) || !LINER.some((d) => d.locked)) return 0;
+  const r = await fetch('/api/notes?who=' + who); if (!r.ok) throw new Error('notes');
+  const got = (await r.json()).notes;
+  got.forEach((d) => { const i = LINER.findIndex((x) => x.n === d.n), at = document.getElementById('n' + d.n); if (i < 0 || !LINER[i].locked) return; LINER[i] = d; at.insertAdjacentHTML('afterend', full(d)); at.remove(); });
+  pages = [...document.querySelectorAll('.pg')]; return got.length;
+}
+document.getElementById('pages').addEventListener('input', (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, ''); });
+document.getElementById('pages').addEventListener('submit', async (e) => {
+  e.preventDefault(); const at = e.target.closest('.pg'), id = at.id, v = e.target.querySelector('input').value, msg = at.querySelector('.msg'); if (!v) return;
+  try { await unlock(v); if (!LINER.find((d) => 'n' + d.n === id).locked) { try { localStorage.setItem('sonic-initials', JSON.stringify(v)); } catch (x) {} document.getElementById(id).scrollIntoView(); } else msg.textContent = 'Not open for ' + v + ' yet. Ask Brian.'; }
+  catch (x) { msg.textContent = 'No answer. Try again in a minute.'; }
+});
+document.querySelectorAll('.lock input').forEach((i) => { i.value = me; });
 pick.innerHTML = LINER.map((d) => `<option value="${d.n}">${d.n}. ${esc(d.name)}</option>`).join('');
 const go = () => document.getElementById('n' + pick.value).scrollIntoView();
 pick.addEventListener('change', go);
 document.getElementById('all').onclick = () => { pages.forEach((p) => p.classList.remove('off')); window.print(); };
 document.getElementById('one').onclick = () => { pages.forEach((p) => p.classList.toggle('off', p.id !== 'n' + pick.value)); window.print(); };
 window.addEventListener('afterprint', () => pages.forEach((p) => p.classList.remove('off')));
-if (/^#n\d+$/.test(location.hash) && document.querySelector(location.hash)) { pick.value = location.hash.slice(2); go(); }
+const jump = () => { if (/^#n\d+$/.test(location.hash) && document.querySelector(location.hash)) { pick.value = location.hash.slice(2); go(); } };
+jump(); unlock(me).then((n) => { if (n) jump(); }, () => {});
 </script>
+<script src="sonic-log.js"></script>
 </body>
 </html>
