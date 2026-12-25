@@ -208,12 +208,7 @@ function fieldName(f) {
 const space = SonicSpace({ mount: document.getElementById('tuneRow'), rev: .38, echo: .14, onChange: () => updateHash() });
 let audioCtx = null, masterGain = null, preFilter = null, comp = null, delay = null;
 
-function makeImpulse(ctx, seconds, decay) {
-  const len = Math.floor(ctx.sampleRate * seconds);
-  const buf = ctx.createBuffer(2, len, ctx.sampleRate);
-  for (let ch = 0; ch < 2; ch++) { const d = buf.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay); }
-  return buf;
-}
+SonicSpace.warm(3.6, 2.4);
 let noiseBuf = null;
 function getNoise() {
   if (noiseBuf) return noiseBuf;
@@ -233,7 +228,7 @@ function initAudio() {
   comp.threshold.value = -12; comp.knee.value = 10; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.25;
   masterGain = audioCtx.createGain(); masterGain.gain.value = 0.9;
   preFilter = audioCtx.createBiquadFilter(); preFilter.type = 'lowpass'; preFilter.frequency.value = 9000; preFilter.Q.value = 0.2;
-  const rev = audioCtx.createConvolver(); rev.buffer = makeImpulse(audioCtx, 3.6, 2.4);
+  const rev = audioCtx.createConvolver(); SonicSpace.fill(rev, 3.6, 2.4);
   const revGain = audioCtx.createGain(); revGain.gain.value = 0.38;
   delay = audioCtx.createDelay(2); delay.delayTime.value = stepDur() * 3;
   const fb = audioCtx.createGain(); fb.gain.value = 0.25;

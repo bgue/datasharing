@@ -67,11 +67,6 @@
   function b64url(u8) { var s = ''; for (var i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
   function unb64url(str) { var s = atob(str.replace(/-/g, '+').replace(/_/g, '/')); var u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
 
-  function makeImpulse(ctx, seconds, decay) {
-    var len = Math.floor(ctx.sampleRate * seconds), buf = ctx.createBuffer(2, len, ctx.sampleRate);
-    for (var ch = 0; ch < 2; ch++) { var d = buf.getChannelData(ch); for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay); }
-    return buf;
-  }
 
   function create(o) {
     if (!document.getElementById('sc-core-style')) { var st = document.createElement('style'); st.id = 'sc-core-style'; st.textContent = CSS; document.head.appendChild(st); }
@@ -104,7 +99,7 @@
       comp.threshold.value = -12; comp.knee.value = 10; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.2;
       master = ctx.createGain(); master.gain.value = 0.9;
       out = ctx.createGain();
-      var rev = ctx.createConvolver(); rev.buffer = makeImpulse(ctx, o.reverbSeconds || 2.6, 2.6);
+      var rev = ctx.createConvolver(); window.SonicSpace.fill(rev, o.reverbSeconds || 2.6, 2.6);
       var revGain = ctx.createGain(); revGain.gain.value = 0.25;
       delay = ctx.createDelay(2); delay.delayTime.value = stepDur() * 3;
       var fb = ctx.createGain(); fb.gain.value = 0.25;
@@ -223,6 +218,7 @@
     o.mount.looper.appendChild(looper);
     (o.mount.settings || o.mount.looper).appendChild(settings);
     space = window.SonicSpace({ mount: settings, rev: o.reverb != null ? o.reverb : 0.25, echo: o.echo != null ? o.echo : 0.12, onChange: saveHash });
+    window.SonicSpace.warm(o.reverbSeconds || 2.6, 2.6);
     ['rec', 'play', 'share', 'midi', 'undo', 'clear', 'layers', 'status', 'canvas', 'bpm', 'bpmv', 'bars', 'click'].forEach(function (k) {
       E[k] = looper.querySelector('.sc-' + k) || settings.querySelector('.sc-' + k);
     });

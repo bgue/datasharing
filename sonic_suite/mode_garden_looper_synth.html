@@ -250,15 +250,7 @@ const space = SonicSpace({ mount: document.getElementById('tuneRow'), rev: .34, 
 let audioCtx = null, masterGain = null, preFilter = null, reverb = null, revGain = null, delay = null, delayGain = null, comp = null;
 let droneNodes = null;
 
-function makeImpulse(ctx, seconds, decay) {
-  const len = Math.floor(ctx.sampleRate * seconds);
-  const buf = ctx.createBuffer(2, len, ctx.sampleRate);
-  for (let ch = 0; ch < 2; ch++) {
-    const d = buf.getChannelData(ch);
-    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay);
-  }
-  return buf;
-}
+SonicSpace.warm(3.2, 2.6);
 
 function initAudio() {
   if (audioCtx) { if (audioCtx.state === 'suspended') audioCtx.resume(); return; }
@@ -278,7 +270,7 @@ function initAudio() {
   comp.threshold.value = -14; comp.knee.value = 12; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.2;
   masterGain = audioCtx.createGain(); masterGain.gain.value = 0.85;
   preFilter = audioCtx.createBiquadFilter(); preFilter.type = 'lowpass'; preFilter.frequency.value = 7200; preFilter.Q.value = 0.3;
-  reverb = audioCtx.createConvolver(); reverb.buffer = makeImpulse(audioCtx, 3.2, 2.6);
+  reverb = audioCtx.createConvolver(); SonicSpace.fill(reverb, 3.2, 2.6);
   revGain = audioCtx.createGain(); revGain.gain.value = 0.34;
   delay = audioCtx.createDelay(2); delay.delayTime.value = stepDur() * 3;
   const fb = audioCtx.createGain(); fb.gain.value = 0.32;
