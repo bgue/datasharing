@@ -479,10 +479,15 @@
   function follow() {   // the open tape comes along to this synth
     var id = Shelf.open(), v = id === 'visit' ? Shelf.visit() : null, r = v ? null : Shelf.get(id), t = clean((v || r || {}).tape);
     if (!t) { if (layers.length || cur) place(null, {}); return false; }
+    if (!Shelf.can(HERE, t)) {   // you can play this synth, but not add it to that tape yet
+      if (layers.length || cur) place(null, {}); say('You can’t add ' + SYN[HERE].label + ' to “' + (v ? t.name || 'that tape' : Shelf.label(r)) + '” yet. Record here to start a new tape. Once you’ve sent it to somebody, you can add ' + SYN[HERE].label + ' to any tape.'); return true;
+    }
     place(t, v ? { from: v.from, by: v.by, visit: true } : { from: r.from, by: r.by, rec: r });
     say('“' + called() + '” is open. ' + (layers.length < MAX_LAYERS ? 'Record adds layer ' + (layers.length + 1) + ', or tap + New.' : 'It’s full. Tap + New to start another.')); return true;
   }
-  function openTape(id) { Shelf.open(id); if (!follow()) { say('That tape would not open.'); return false; } ready(); return true; }
+  function openTape(id, how) {
+    var o = Shelf.get(id); if (o && !Shelf.can(HERE, o.tape)) { Shelf.go(id, how); return false; }   // not on this synth: go to one it was made on
+    Shelf.open(id); if (!follow()) { say('That tape would not open.'); return false; } ready(); return true; }
   function newTape() {
     if (rec || busy) return; var was = cur && !visit ? '“' + called() + '” is in My tapes. ' : '';
     place(null, {}); Shelf.open(''); say(was + 'Tap Record to start a new tape.');
@@ -502,7 +507,7 @@
     if (rec || busy) return;
     tapes = Shelf.sheet({
       open: function () { return cur && !visit ? cur.id : ''; }, playing: heard, play: listen, fresh: newTape,
-      go: function (id) { tapes.shut(); openTape(id); }, send: function (id) { tapes.shut(); if ((cur && !visit && cur.id === id) || openTape(id)) share(); },
+      go: function (id) { tapes.shut(); openTape(id); }, send: function (id) { tapes.shut(); if ((cur && !visit && cur.id === id) || openTape(id, 'send')) share(); },
       renamed: function (id, n) { if (cur && cur.id === id && !peek) setName(n); else { var r = Shelf.get(id); if (!r) return; if (n) r.tape.name = n; else delete r.tape.name; if (r.sent) r.chg = 1; Shelf.save(r); } if (cur && cur.id === id && peek) { cur = Shelf.get(id); title = n; } },
       gone: function (id) { if (peek) unpeek(); if (cur && !visit && cur.id === id) place(null, {}); }, back: function (r, was) { if (was && !layers.length) follow(); else render(); }, change: render, copied: render,
       shut: function () { unpeek(); tapes = null; render(); }
@@ -543,7 +548,7 @@
     var ctl = window.AbortController ? new AbortController() : null, to = setTimeout(function () { if (ctl) ctl.abort(); }, 10000), card = window.SonicCard;
     return fetch('/api/tapes', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, card ? card.auth() : {}), body: JSON.stringify({ kind: 'notes', synth: HERE + '.html', by: by || undefined, from: from || undefined, tape: tape() }), signal: ctl ? ctl.signal : undefined })
       .then(function (r) { clearTimeout(to); if (r.status === 401 && card) { card.forget(); return 'card'; } if (r.status === 400 && by) return r.json().then(function (j) { return j.error === 'bad_name' ? 'name' : null; }); return r.ok ? r.json() : null; })
-      .then(function (j) { if (j === 'card' || j === 'name') return j; if (!j || !j.url) return null; if (card) card.remember(j, HERE + '.html'); if (window.SonicLog) { window.SonicLog.sent(j.url); window.SonicLog.won(j.prizes); } return j.url; })
+      .then(function (j) { if (j === 'card' || j === 'name') return j; if (!j || !j.url) return null; if (card) card.remember(j, HERE + '.html'); if (window.SonicLog) { window.SonicLog.sent(j.url); Shelf.gain([HERE].concat(layers.map(function (L) { return L.y; }))); window.SonicLog.won(j.prizes); } return j.url; })
       .catch(function () { clearTimeout(to); return null; });
   }
   function share() {
@@ -669,7 +674,7 @@
         } else t = JSON.parse(new TextDecoder().decode(u));
       } catch (e) { say('That file is not a tape.'); return; }
       if (t && Array.isArray(t.tracks)) { loadOld(t); return; }
-      t = clean(t); useTape(t, t ? 'Loaded ' + (t.name ? '“' + t.name + '”, ' : '') + plural(t.layers.length) + '. Tap Play.' : '');
+      t = clean(t); if (t) Shelf.gain([HERE].concat(t.layers.map(function (L) { return L.y; }))); useTape(t, t ? 'Loaded ' + (t.name ? '“' + t.name + '”, ' : '') + plural(t.layers.length) + '. Tap Play.' : '');
     };
     r.readAsArrayBuffer(f);
   }
@@ -842,7 +847,7 @@
       say('Opening the tape…');
       fetch('/api/tapes/' + id).then(function (r) { if (!r.ok) throw r; return r.json(); }).then(function (j) {
         var t = clean(j.tape), who = /^[A-Z]{1,3}$/.test(j.by) ? j.by : ''; if (!useTape(t, t ? (t.name ? '“' + t.name + '” ' : 'A tape ') + (who ? 'from ' + who + ' ' : '') + 'with ' + plural(t.layers.length) + '. Tap Play, then add yours.' + (added ? ' The one you added to is in My tapes.' : '') : '', { from: id, by: who, visit: true })) return;
-        if (window.SonicLog) window.SonicLog.note('play', t.name);
+        Shelf.gain([HERE].concat(t.layers.map(function (L) { return L.y; }))); if (window.SonicLog) window.SonicLog.note('play', t.name);
         $('trackDeckBar').scrollIntoView({ block: 'end' });
         script('sonic-card.js', function () { return window.SonicCard; }).then(function () { if (window.SonicCard) window.SonicCard.reportButton($('tdStatus').parentNode); });
       }).catch(function () { follow(); say('That tape has expired or was removed.'); });

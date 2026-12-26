@@ -515,7 +515,7 @@ function me(req, res) {
 // /c/<slug>?k=<code>: a small page that activates the card on this phone, then opens its synth.
 function cardPage(req, res, file, code) {
   const nonce = b64url(crypto.randomBytes(12));
-  const target = '/' + file;
+  const target = '/' + file + (/_synth\.html$/.test(file) ? '?from=card' : '');
   const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><title>Sonic card</title></head>
@@ -944,7 +944,7 @@ async function landing(req, res, id) {
 <meta name="robots" content="noindex">
 </head><body style="font-family:system-ui;background:#0b0b10;color:#eee;padding:40px;text-align:center">
 <p>Opening ${esc(title)}…</p><p><a id="go" style="color:#a78bfa" href="${esc(target)}">Tap here if nothing happens</a></p>
-<script nonce="${nonce}">try { sessionStorage.setItem('sonic-tape', ${JSON.stringify(id)}); } catch (e) {}
+<script nonce="${nonce}">try { sessionStorage.setItem('sonic-tape', ${JSON.stringify(id)}); sessionStorage.setItem('sonic-gift', ${JSON.stringify(meta.synth || '')}); } catch (e) {}
 location.replace(document.getElementById('go').getAttribute('href'));</script>
 </body></html>`;
   send(res, 200, html, Object.assign({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }, pageCsp(nonce)));
@@ -1012,7 +1012,7 @@ async function handle(req, res) {
     const file = Object.prototype.hasOwnProperty.call(CARDS, m[1]) ? CARDS[m[1]] : 'index.html';
     const k = url.searchParams.get('k');
     if (k && keys.normalizeCode(k)) return cardPage(req, res, file, keys.normalizeCode(k));
-    res.writeHead(302, Object.assign({ Location: '/' + file, 'Cache-Control': 'public, max-age=3600' }, securityHeaders(req))); return res.end();
+    res.writeHead(302, Object.assign({ Location: '/' + file + (/_synth\.html$/.test(file) ? '?from=card' : ''), 'Cache-Control': 'public, max-age=3600' }, securityHeaders(req))); return res.end();
   }
   if ((m = /^\/p\/([A-Za-z0-9_-]{16})$/.exec(p)) && req.method === 'GET') { res.writeHead(302, Object.assign({ Location: '/pass_the_loop_synth.html?loop=' + m[1], 'Cache-Control': 'no-store' }, securityHeaders(req))); return res.end(); }
   if (p === '/api/chains') return chainsApi(req, res, null, false);

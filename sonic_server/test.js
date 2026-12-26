@@ -231,7 +231,7 @@ test('tapes expire 90 days after they were last opened', async () => {
 test('card QR links open their synth', async () => {
   const r = await fetch(base + '/c/tr808-work', { redirect: 'manual' });
   assert.strictEqual(r.status, 302);
-  assert.strictEqual(r.headers.get('location'), '/tr808_workstation_synth.html');
+  assert.strictEqual(r.headers.get('location'), '/tr808_workstation_synth.html?from=card');
   assert.strictEqual((await fetch(base + '/c/unknown-card', { redirect: 'manual' })).headers.get('location'), '/index.html');
 });
 
@@ -306,7 +306,7 @@ test('card QR with a code: activation page, code kept out of the page URL', asyn
   const html = await r.text();
   assert.match(r.headers.get('content-security-policy'), /script-src 'nonce-/);
   assert.ok(html.includes(JSON.stringify(code.replace('-', ''))), 'the page carries the code to redeem');
-  assert.ok(html.includes('href="/tr808_workstation_synth.html"'));
+  assert.ok(html.includes('href="/tr808_workstation_synth.html?from=card"'));
   assert.match(html, /history\.replaceState/);
   assert.strictEqual((await fetch(base + '/c/tr808-work?k=<script>', { redirect: 'manual' })).status, 302, 'junk codes just open the synth');
 });
@@ -377,7 +377,7 @@ test('no page loads anything from another site', () => {
 });
 
 test('synth pages get a strict CSP; MediaPipe pages also allow WebAssembly on iOS 15', async () => {
-  const r = await fetch(base + '/tr808_workstation_synth.html');
+  const r = await fetch(base + '/tr808_workstation_synth.html?from=card');
   const csp = r.headers.get('content-security-policy');
   assert.match(csp, /script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval';/);
   assert.match(csp, /connect-src 'self'/);

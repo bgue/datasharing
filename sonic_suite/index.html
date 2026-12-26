@@ -92,6 +92,7 @@
 
     let activeCat = 'all';
     let query = '';
+    let haveNow = null;   // set when adding to a tape: only the synths this phone has
 
     function renderFilters() {
       const row = document.getElementById('filterRow');
@@ -113,6 +114,7 @@
       grid.innerHTML = '';
       const q = query.trim().toLowerCase();
       const filtered = ITEMS.filter(it =>
+        (!haveNow || haveNow(it.file.replace(/\.html$/, ''))) &&
         (activeCat === 'all' || it.cat === activeCat) &&
         (!q || it.name.toLowerCase().includes(q) || it.desc.toLowerCase().includes(q) || it.num.toLowerCase().includes(q))
       );
@@ -144,6 +146,10 @@
   <script src="sonic-card.js"></script>
   <script src="sonic-tape-synths.js"></script>
   <script src="sonic-shelf.js"></script>
+  <script>(function () {   // from + Add another synth: just the synths you can add, and nothing above them
+    var S = SonicShelf, id = S.open(), r = id === 'visit' ? S.visit() : S.get(id); if (!/[?&]add=1/.test(location.search) || !r) return;
+    var h = S.have(), on = r.tape.layers.map(function (L) { return L.y; }); haveNow = function (y) { return !!SonicTapeSynths[y] && (!!h[y] || on.indexOf(y) >= 0); }; renderGrid(); ['news', 'cardPanel', 'tapes', 'board', 'bird', 'filterRow', 'fixes'].forEach(function (x) { document.getElementById(x).style.display = 'none'; });
+  })();</script>
   <script src="sonic-board.js"></script>
   <script src="sonic-fix.js"></script>
   <script>(function () { var m = {}; try { m = JSON.parse(localStorage.getItem('sonic-mine') || '{}'); m.t = JSON.parse(localStorage.getItem('sonic-my-tapes') || '[]').length; } catch (e) {} var n = m.sent == null ? m.t || 0 : m.sent; document.getElementById('birdsay').textContent = n >= 3 ? 'A flying game. It’s open, so go ahead.' : 'Locked. Send 3 tapes or set-ups to open it. You’ve sent ' + n + '.'; })();

@@ -53,7 +53,7 @@
 
   function sent(key) {
     var m = mine(), before = m.sent; key = String(key).slice(-60); if (m.keys.indexOf(key) >= 0) return false;
-    m.keys = m.keys.concat(key).slice(-30); m.sent = before + 1; keep(KEY, m);
+    m.keys = m.keys.concat(key).slice(-30); m.sent = before + 1; keep(KEY, m); if (window.SonicShelf) window.SonicShelf.gain([page]);
     if (before < NEED && m.sent >= NEED && page !== 'bird_game.html') toast('You’ve sent ' + NEED + ' things, so the bird game is open.', 'Play', function () { location.href = 'bird_game.html'; });
     return true;
   }

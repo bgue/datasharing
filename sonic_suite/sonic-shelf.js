@@ -7,6 +7,8 @@
      sonic-tape-open    the id of the tape in the deck, 'visit', or nothing
      sonic-tape-visit   { from, by, tape }: a tape somebody sent, in the deck but not kept. It becomes one of ours once it gets a new
                         layer or is sent on (sonic-tape.js decides), and the next visitor replaces it.
+     sonic-have         { synth: 1 }: the synths this phone may add to a tape. You get one by sending something from it, or by being
+                        sent it: a tape it's on, a set-up link, or its card. Any synth can still be opened and played.
    Loaded after sonic-tape-synths.js on every synth, on the main page and on my_tapes.html.
    ============================================================ */
 (function () {
@@ -52,6 +54,22 @@
     return save(r) === 'ok' ? r : null;
   }
   function rename(id, n) { var r = get(id); if (!r) return; if (n) r.tape.name = n; else delete r.tape.name; if (r.sent) r.chg = 1; save(r); }
+  // ---------- which synths you can add ----------
+  var HAVE = 'sonic-have';
+  function gain(ys) { var h = read(HAVE) || {}, n = 0; ys.forEach(function (y) { y = String(y).replace(/\.html$/, ''); if (Object.prototype.hasOwnProperty.call(window.SonicTapeSynths || {}, y) && !h[y]) { h[y] = 1; n++; } }); if (n) write(HAVE, h); }
+  function on(t) { return t && Array.isArray(t.layers) ? t.layers.map(function (L) { return L.y; }) : []; }
+  function have() {   // what was sent before this was written down counts too
+    var mine = read('sonic-my-tapes'), v = visit(), ys = on(v && v.tape); if (Array.isArray(mine)) mine.forEach(function (x) { if (x && x.synth) ys.push(x.synth); });
+    list().forEach(function (r) { if (r.by || r.from || (r.links || []).length) ys = ys.concat(on(r.tape)); }); gain(ys); return read(HAVE) || {};
+  }
+  function can(y, t) { return on(t).indexOf(y) >= 0 || !!have()[y]; }
+  // Here from a card, or from somebody's link
+  (function () {
+    var page = location.pathname.split('/').pop() || '', q = new URLSearchParams(location.search), gift = ''; try { gift = sessionStorage.getItem('sonic-gift') || ''; if (gift) sessionStorage.removeItem('sonic-gift'); } catch (e) {}
+    if (gift === page || q.get('from') === 'card') gain([page]);
+    if (q.get('from') === 'card') { q.delete('from'); try { history.replaceState(null, '', location.pathname + (String(q) ? '?' + q : '') + location.hash); } catch (e) {} }
+  })();
+
   // Before there was a list, a phone kept one tape
   (function () { var j = read(OLD); if (!j) return; var r = { id: newId(), rev: '', made: Date.now(), from: j.from || '', by: '', tape: j }; delete j.from; if (!good(r) || (save(r) === 'ok' && (open() || open(r.id)))) write(OLD, null); })();
 
@@ -64,7 +82,7 @@
     s.textContent = '.sf-list{font:14px/1.4 system-ui,sans-serif;color:#f1f5f9}.sf-list button,.sf-top button{font:700 14px system-ui,sans-serif;min-height:44px;padding:8px 13px;border-radius:12px;border:1px solid rgba(203,213,225,.2);background:#1f2937;color:#f1f5f9;cursor:pointer}' +
       '.sf-top{display:flex;align-items:center;gap:8px;color:#f1f5f9;font:14px system-ui,sans-serif}.sf-top b{flex:1;font-size:18px;font-weight:800}.sf-row{display:flex;align-items:center;gap:7px;padding:10px 0;border-top:1px solid rgba(203,213,225,.16)}.sf-row>span{flex:1;min-width:0}.sf-row b{display:block;font-size:15px;overflow-wrap:anywhere}.sf-row small{font-size:13px;color:#b6c0d0}.sf-on b{color:#fde68a}.sf-list .sf-nm{flex:1;min-width:0;text-align:left;background:none;border:0;padding:4px 6px;font-weight:400}.sf-list .sf-pl{width:44px;padding:0;border-radius:50%;font-size:15px}' +
       '.sf-more{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:7px;padding-bottom:10px}.sf-say{margin:0;color:#cbd5e1;font:14px/1.4 system-ui,sans-serif;}.sf-say:empty{position:absolute}.sf-sheet{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;z-index:86;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}.sf-sheet>div{box-sizing:border-box;width:100%;max-width:440px;max-height:85vh;overflow:auto;background:#111827;border:1px solid rgba(203,213,225,.2);border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:10px}.sf-sheet>div>*{flex-shrink:0}' +
-      '.sf-pick{margin:0 0 14px;padding:12px 14px;border-radius:12px;background:#fde68a;color:#111827;font:700 16px/1.35 system-ui,sans-serif}' +
+      '.sf-pick{margin:0 0 14px;padding:12px 14px;border-radius:12px;background:#fde68a;color:#111827;font:16px/1.35 system-ui,sans-serif}.sf-pick b{display:block}.sf-pick small{display:block;margin-top:4px;font-size:14px}.sf-pick a{color:#1d4ed8;font-weight:700;display:inline-block;padding:6px 0}' +
       '.sf-home{margin-bottom:16px;padding:14px 16px 6px;border-radius:16px;background:#14101a;border:1px solid #2e2838}.sf-home .sf-list{margin-top:10px}.sf-link{display:flex;align-items:center;justify-content:center;min-height:44px;color:#93c5fd;font:600 14px system-ui,sans-serif}' +
       '.sf-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:16px 12px}.sf-tile{position:relative;min-width:0;font:14px/1.35 system-ui,sans-serif;color:#f1f5f9}.sf-tile>button:first-child{all:unset;box-sizing:border-box;display:block;width:100%;cursor:pointer;border-radius:16px}.sf-tile canvas,.sf-plus{display:block;width:100%;aspect-ratio:1;border-radius:16px;background:#111623;border:1px solid #2a3347;box-sizing:border-box}.sf-on canvas{border:2px solid #fde68a}.sf-plus{display:flex;align-items:center;justify-content:center;font-size:52px;font-weight:300;border-style:dashed;border-color:#64748b}.sf-tile b{display:block;margin-top:8px;padding-right:40px;font-size:15px;overflow-wrap:anywhere}.sf-tile small{display:block;padding-right:40px;color:#b6c0d0;font-size:13px}.sf-tile .sf-dots{position:absolute;right:0;top:0;margin-top:calc(100% + 2px);width:44px;height:44px;border:0;background:none;color:#f1f5f9;font:800 20px system-ui;cursor:pointer}.sf-tile button:focus-visible{outline:3px solid #60a5fa;outline-offset:2px}' +
       '.sf-info{z-index:87}.sf-info canvas{width:100%;height:110px;border-radius:12px;background:#07090e}.sf-info h3{margin:6px 0 0;color:#f1f5f9;font:800 16px system-ui,sans-serif}.sf-facts{margin:0;color:#e2e8f0;font:15px/1.5 system-ui,sans-serif}.sf-trip{list-style:none;margin:0;padding:0;color:#f1f5f9;font:15px/1.4 system-ui,sans-serif}.sf-trip li{position:relative;padding:0 0 14px 24px;overflow-wrap:anywhere}.sf-trip li::before{content:"";position:absolute;left:4px;top:6px;width:10px;height:10px;border-radius:50%;background:#fbbf24}.sf-trip li.o::before{background:none;border:2px solid #94a3b8;box-sizing:border-box}.sf-trip li:not(:last-child)::after{content:"";position:absolute;left:8px;top:19px;bottom:-4px;width:2px;background:#475569}.sf-trip small{display:block;color:#b6c0d0;font-size:13px}' +
@@ -207,7 +225,7 @@
     style(); var adding = /[?&]add=1/.test(location.search);
     function pickNext() {   // came from + Add another synth
       if (!adding) return; var id = open(), v = id === 'visit' ? visit() : null, r = v || get(id), t = r && r.tape, was = document.getElementById('sf-pick'); if (was) was.remove(); if (!t) return;
-      var d = el('div', 'sf-pick', 'Pick a synth for layer ' + (t.layers.length + 1) + ' of ' + (v ? t.name || 'this tape' : label(r))); d.id = 'sf-pick'; d.setAttribute('role', 'status'); var g = document.getElementById('grid') || box; g.parentNode.insertBefore(d, g); setTimeout(function () { d.scrollIntoView({ block: 'center' }); }, 60);
+      var d = el('div', 'sf-pick'), s = el('small'), a = el('a', '', 'See every synth'); d.appendChild(el('b', '', 'Pick a synth for layer ' + (t.layers.length + 1) + ' of ' + (v ? t.name || 'this tape' : label(r)))); s.textContent = 'These are the synths you’ve sent something from or been sent. To get another one, send a tape you made on it. '; a.href = 'index.html'; s.appendChild(a); d.appendChild(s); d.id = 'sf-pick'; d.setAttribute('role', 'status'); var g = document.getElementById('grid') || box; g.parentNode.insertBefore(d, g);
     }
     function draw() {
       var k = count(); box.innerHTML = ''; box.className = ''; if (!k) return;
@@ -219,6 +237,6 @@
     }
     draw(); pickNext(); window.addEventListener('pageshow', function (e) { if (e.persisted) { draw(); pickNext(); } }); window.addEventListener('sonic-shelf', function () { draw(); pickNext(); });
   }
-  window.SonicShelf = { bars: bars, spots: spots, MAX: MAX, NOROOM: NOROOM, full: full, newId: newId, get: get, list: list, count: count, label: label, save: save, put: put, drop: drop, fork: fork, del: del, el: el, open: open, visit: visit, askName: askName, undo: undo, sheet: sheet, info: info, tiles: tiles, home: home };
+  window.SonicShelf = { bars: bars, spots: spots, MAX: MAX, NOROOM: NOROOM, full: full, newId: newId, get: get, list: list, count: count, label: label, save: save, put: put, drop: drop, fork: fork, del: del, el: el, open: open, visit: visit, askName: askName, undo: undo, sheet: sheet, info: info, tiles: tiles, home: home, go: go, gain: gain, have: have, can: can };
   if (/^https?:$/.test(location.protocol)) { var sy = el('script'); sy.src = 'sonic-sync.js'; sy.async = true; document.head.appendChild(sy); }
 })();
