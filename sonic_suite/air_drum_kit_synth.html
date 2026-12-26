@@ -173,7 +173,7 @@ function wobbleOf(i, now) {   // cymbals keep ringing a while
 }
 function drawStage() {
   requestAnimationFrame(drawStage);
-  const dpr = window.devicePixelRatio || 1, w = overlay.clientWidth, h = overlay.clientHeight;
+  const dpr = Math.min(2, window.devicePixelRatio || 1), w = overlay.clientWidth, h = overlay.clientHeight;
   const now = performance.now(), size = w + 'x' + h + dpr + lefty + camOn + core.voice;
   if (size !== lastSize) { lastSize = size; lastActivity = now; }
   const tipsLive = tips.some(t => t.length && now - t[t.length - 1].t < 400);

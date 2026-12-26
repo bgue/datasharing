@@ -277,7 +277,7 @@ recBtn.addEventListener('pointerdown', recStart);
 
 // ---------- Drawing ----------
 const wave = document.getElementById('wave'), wctx = wave.getContext('2d');
-function sizeWave() { const dpr = window.devicePixelRatio || 1, w = wave.clientWidth, h = wave.clientHeight; if (wave.width !== Math.round(w * dpr)) { wave.width = Math.round(w * dpr); wave.height = Math.round(h * dpr); } wctx.setTransform(dpr, 0, 0, dpr, 0, 0); return [w, h]; }
+function sizeWave() { const dpr = Math.min(2, window.devicePixelRatio || 1), w = wave.clientWidth, h = wave.clientHeight; if (wave.width !== Math.round(w * dpr)) { wave.width = Math.round(w * dpr); wave.height = Math.round(h * dpr); } wctx.setTransform(dpr, 0, 0, dpr, 0, 0); return [w, h]; }
 function drawWave(d) {
   const [w, h] = sizeWave(); wctx.clearRect(0, 0, w, h);
   wctx.fillStyle = MODES[core.voice].color;

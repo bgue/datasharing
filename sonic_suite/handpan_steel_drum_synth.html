@@ -318,7 +318,7 @@ const ripples = [];
 function addRipple(f, color, vel, live) { ripples.push({ f, color, vel, t0: performance.now(), live }); if (ripples.length > 40) ripples.shift(); }
 
 function drawPan() {
-  const dpr = window.devicePixelRatio || 1, w = pan.clientWidth;
+  const dpr = Math.min(2, window.devicePixelRatio || 1), w = pan.clientWidth;
   if (pan.width !== Math.round(w * dpr)) { pan.width = Math.round(w * dpr); pan.height = Math.round(w * dpr); }
   const c = pctx; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, w);
   const R = w / 2, cx = R, cy = R;

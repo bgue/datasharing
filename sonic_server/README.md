@@ -187,7 +187,7 @@ A short link's manifest is `{ "kind": "link", "synth": "say_it_again_synth.html"
 
 ### The leaderboard
 
-**Tapes** counts tapes sent with initials on them. The phone asks for initials when somebody taps Send tape, keeps them, and shows them to check next time. The server counts a tape when its link is made (`by` in `POST /api/tapes`). The same tape twice in a row counts once. **Pass the Loop** counts bars in finished loops. The rest is the Ear Gym:
+**Tapes** counts tapes sent with initials on them. The phone asks for initials when somebody taps Send, keeps them, and shows them to check next time. The server counts a tape when its link is made (`by` in `POST /api/tapes`). The same tape twice in a row counts once. **Pass the Loop** counts bars in finished loops. The rest is the Ear Gym:
 
 `scores.json` in the data folder holds initials (one to three letters), counts per level and which phone they came from. Two people can have the same initials; each phone keeps its own row and sees it outlined. A short list of rude ones is refused (`RUDE` in `server.js`). Nicknames from before still work. A phone can have four names, and only people with a card can see the board. The game runs in the browser, so someone determined could send made-up answers. The server limits that: a phone earns room for one more question every 1.5 seconds, with 200 saved up at most and 1,000 a day.
 

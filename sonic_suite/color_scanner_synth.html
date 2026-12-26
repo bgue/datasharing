@@ -325,7 +325,7 @@ setTimeout(() => { if (!source) loadToyBox(false); }, 50);
 const ov = document.getElementById('overlay'), octx = ov.getContext('2d');
 let flashScan = 0;
 function draw() {
-  const dpr = window.devicePixelRatio || 1, w = ov.clientWidth, h = ov.clientHeight;
+  const dpr = Math.min(2, window.devicePixelRatio || 1), w = ov.clientWidth, h = ov.clientHeight;
   if (ov.width !== Math.round(w * dpr)) { ov.width = Math.round(w * dpr); ov.height = Math.round(h * dpr); }
   octx.setTransform(dpr, 0, 0, dpr, 0, 0); octx.clearRect(0, 0, w, h);
   const y0 = h * 0.4, y1 = h * 0.6;

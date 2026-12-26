@@ -64,6 +64,7 @@
     s.textContent = '.sf-list{font:14px/1.4 system-ui,sans-serif;color:#f1f5f9}.sf-list button,.sf-top button{font:700 14px system-ui,sans-serif;min-height:44px;padding:8px 13px;border-radius:12px;border:1px solid rgba(203,213,225,.2);background:#1f2937;color:#f1f5f9;cursor:pointer}' +
       '.sf-top{display:flex;align-items:center;gap:8px;color:#f1f5f9;font:14px system-ui,sans-serif}.sf-top b{flex:1;font-size:18px;font-weight:800}.sf-row{display:flex;align-items:center;gap:7px;padding:10px 0;border-top:1px solid rgba(203,213,225,.16)}.sf-row>span{flex:1;min-width:0}.sf-row b{display:block;font-size:15px;overflow-wrap:anywhere}.sf-row small{font-size:13px;color:#b6c0d0}.sf-on b{color:#fde68a}.sf-list .sf-nm{flex:1;min-width:0;text-align:left;background:none;border:0;padding:4px 6px;font-weight:400}.sf-list .sf-pl{width:44px;padding:0;border-radius:50%;font-size:15px}' +
       '.sf-more{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:7px;padding-bottom:10px}.sf-say{margin:0;color:#cbd5e1;font:14px/1.4 system-ui,sans-serif;}.sf-say:empty{position:absolute}.sf-sheet{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;z-index:86;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}.sf-sheet>div{box-sizing:border-box;width:100%;max-width:440px;max-height:85vh;overflow:auto;background:#111827;border:1px solid rgba(203,213,225,.2);border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:10px}.sf-sheet>div>*{flex-shrink:0}' +
+      '.sf-pick{margin:0 0 14px;padding:12px 14px;border-radius:12px;background:#fde68a;color:#111827;font:700 16px/1.35 system-ui,sans-serif}' +
       '.sf-home{margin-bottom:16px;padding:14px 16px 6px;border-radius:16px;background:#14101a;border:1px solid #2e2838}.sf-home .sf-list{margin-top:10px}.sf-link{display:flex;align-items:center;justify-content:center;min-height:44px;color:#93c5fd;font:600 14px system-ui,sans-serif}' +
       '.sf-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:16px 12px}.sf-tile{position:relative;min-width:0;font:14px/1.35 system-ui,sans-serif;color:#f1f5f9}.sf-tile>button:first-child{all:unset;box-sizing:border-box;display:block;width:100%;cursor:pointer;border-radius:16px}.sf-tile canvas,.sf-plus{display:block;width:100%;aspect-ratio:1;border-radius:16px;background:#111623;border:1px solid #2a3347;box-sizing:border-box}.sf-on canvas{border:2px solid #fde68a}.sf-plus{display:flex;align-items:center;justify-content:center;font-size:52px;font-weight:300;border-style:dashed;border-color:#64748b}.sf-tile b{display:block;margin-top:8px;padding-right:40px;font-size:15px;overflow-wrap:anywhere}.sf-tile small{display:block;padding-right:40px;color:#b6c0d0;font-size:13px}.sf-tile .sf-dots{position:absolute;right:0;top:0;margin-top:calc(100% + 2px);width:44px;height:44px;border:0;background:none;color:#f1f5f9;font:800 20px system-ui;cursor:pointer}.sf-tile button:focus-visible{outline:3px solid #60a5fa;outline-offset:2px}' +
       '.sf-info{z-index:87}.sf-info canvas{width:100%;height:110px;border-radius:12px;background:#07090e}.sf-info h3{margin:6px 0 0;color:#f1f5f9;font:800 16px system-ui,sans-serif}.sf-facts{margin:0;color:#e2e8f0;font:15px/1.5 system-ui,sans-serif}.sf-trip{list-style:none;margin:0;padding:0;color:#f1f5f9;font:15px/1.4 system-ui,sans-serif}.sf-trip li{position:relative;padding:0 0 14px 24px;overflow-wrap:anywhere}.sf-trip li::before{content:"";position:absolute;left:4px;top:6px;width:10px;height:10px;border-radius:50%;background:#fbbf24}.sf-trip li.o::before{background:none;border:2px solid #94a3b8;box-sizing:border-box}.sf-trip li:not(:last-child)::after{content:"";position:absolute;left:8px;top:19px;bottom:-4px;width:2px;background:#475569}.sf-trip small{display:block;color:#b6c0d0;font-size:13px}' +
@@ -122,17 +123,27 @@
   var NOROOM = 'This phone isn’t saving tapes. Send yourself the link to keep this one.';
   function full() { return 'You have ' + MAX + ' tapes. Delete one to make room.'; }
 
+  // ---------- where its layers play ----------
+  function bars(t) {   // from start to end
+    if (t.len) return t.len; var n = 1, some = t.layers.some(function (L) { return !L.m; });
+    t.layers.forEach(function (L) { if (some && L.m) return; n = Math.max(n, (L.b || 16) / 4 + (L.p && L.p.length ? Math.max.apply(null, L.p) : 0)); }); return Math.min(16, n);
+  }
+  function spots(L, all) {   // the bars a layer starts on, from 0. With no p it goes round and round.
+    var b = (L.b || 16) / 4, o = [], k; if (Array.isArray(L.p)) return L.p.filter(function (x) { return x < all; }); for (k = 0; k < all; k += b) o.push(k); return o;
+  }
+
   // ---------- its picture, and its travels ----------
   function art(cv, t) {   // a lane for each layer, in its synth's colour
-    var w = cv.clientWidth, h = cv.clientHeight, r = Math.min(3, window.devicePixelRatio || 1), c = cv.getContext('2d'), n = t.layers.length, all = t.layers.reduce(function (m, L) { return Math.max(m, L.b || 16); }, 4), bms = 60000 / t.bpm; if (!w) return;
+    var w = cv.clientWidth, h = cv.clientHeight, r = Math.min(3, window.devicePixelRatio || 1), c = cv.getContext('2d'), n = t.layers.length, all = bars(t) * 4, bms = 60000 / t.bpm; if (!w) return;
     cv.width = Math.round(w * r); cv.height = Math.round(h * r); c.setTransform(r, 0, 0, r, 0, 0);
     var pad = Math.min(14, h * .1), lane = Math.min((h - 2 * pad) / n, 34), top = (h - lane * n) / 2, px = (w - 2 * pad) / all;
     t.layers.forEach(function (L, k) {
       var y = top + k * lane, notes = Array.isArray(L.n) ? L.n : [], lo = 127, hi = 0, b = L.b || 16, bar = Math.max(3, Math.min(5, lane * .24)); notes.forEach(function (x) { lo = Math.min(lo, x[1]); hi = Math.max(hi, x[1]); }); c.fillStyle = synth(L.y).color;
-      for (var off = 0; off < all; off += b) {
-        c.globalAlpha = L.m ? .06 : .16; c.fillRect(pad + off * px, y + 1, b * px - 1, lane - 3); c.globalAlpha = L.m ? .3 : 1;
-        notes.forEach(function (x) { var a = off * px + x[0] / bms * px; c.fillRect(Math.min(pad + a, w - pad - 4), y + 3 + (hi > lo ? (hi - x[1]) / (hi - lo) : .5) * (lane - 7 - bar), Math.max(3, Math.min(x[3] / bms * px, (off + b) * px - a)), bar); });
-      }
+      spots(L, all / 4).forEach(function (at, q, sp) {
+        var off = at * 4, end = Math.min(off + b, q + 1 < sp.length ? sp[q + 1] * 4 : all);
+        c.globalAlpha = L.m ? .06 : .16; c.fillRect(pad + off * px, y + 1, (end - off) * px - 1, lane - 3); c.globalAlpha = L.m ? .3 : 1;
+        notes.forEach(function (x) { var a = off * px + x[0] / bms * px; if (a < end * px) c.fillRect(Math.min(pad + a, w - pad - 4), y + 3 + (hi > lo ? (hi - x[1]) / (hi - lo) : .5) * (lane - 7 - bar), Math.max(3, Math.min(x[3] / bms * px, end * px - a)), bar); });
+      });
     });
   }
   function kinds(ys) { var a = []; ys.forEach(function (y) { var l = synth(y).label; if (a.indexOf(l) < 0) a.push(l); }); return a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0] || ''; }
@@ -144,7 +155,7 @@
     function shut() { s.remove(); document.removeEventListener('keydown', key, true); if (from && from.focus) from.focus(); }
     x.onclick = shut; s.onclick = function (e) { if (e.target === s) shut(); }; document.addEventListener('keydown', key, true);
     top.appendChild(el('b', '', label(r))); top.appendChild(x); c.appendChild(top); c.appendChild(cv);
-    var beats = t.layers.reduce(function (m, L) { return Math.max(m, L.b || 16); }, 4) / 4;
+    var beats = bars(t);
     c.appendChild(el('p', 'sf-facts', plural(t.layers.length) + ' on ' + kinds(t.layers.map(function (L) { return L.y; })) + '. ' + beats + (beats === 1 ? ' bar' : ' bars') + ' at ' + t.bpm + ' BPM. On this phone since ' + day(r.made) + ', last changed ' + when(r.at) + '.'));
     c.appendChild(el('h3', '', 'Its travels')); c.appendChild(note); c.appendChild(ul); s.appendChild(c); document.body.appendChild(s); art(cv, t); x.focus();
     function yours() { var li = el('li', 'o', (r.links || []).length || r.from ? 'You changed it. You haven’t sent that yet.' : 'You made it. You haven’t sent it yet.'); li.appendChild(el('small', '', stamp(r.at))); ul.appendChild(li); }
@@ -193,17 +204,21 @@
   // ---------- main page ----------
   function go(id, how) { var r = get(id); if (!r) return; open(id); location.href = r.tape.layers[r.tape.layers.length - 1].y + '.html?tape=' + (how || 'mine'); }
   function home(box) {
-    style();
+    style(); var adding = /[?&]add=1/.test(location.search);
+    function pickNext() {   // came from + Add another synth
+      if (!adding) return; var id = open(), v = id === 'visit' ? visit() : null, r = v || get(id), t = r && r.tape, was = document.getElementById('sf-pick'); if (was) was.remove(); if (!t) return;
+      var d = el('div', 'sf-pick', 'Pick a synth for layer ' + (t.layers.length + 1) + ' of ' + (v ? t.name || 'this tape' : label(r))); d.id = 'sf-pick'; d.setAttribute('role', 'status'); var g = document.getElementById('grid') || box; g.parentNode.insertBefore(d, g); setTimeout(function () { d.scrollIntoView({ block: 'center' }); }, 60);
+    }
     function draw() {
       var k = count(); box.innerHTML = ''; box.className = ''; if (!k) return;
       box.className = 'sf-home'; var top = el('div', 'sf-top'), l = el('div'), p = el('p', 'sf-say'), nb = el('button', '', '+ New tape'); top.appendChild(el('b', '', 'My tapes')); top.appendChild(nb); p.setAttribute('role', 'status'); p.style.minHeight = '0';
-      function fresh() { open(''); draw(); box.querySelector('.sf-say').textContent = 'Ready for a new one. Pick a synth and tap Record.'; }
+      function fresh() { open(''); adding = false; var pk = document.getElementById('sf-pick'); if (pk) pk.remove(); draw(); box.querySelector('.sf-say').textContent = 'Ready for a new one. Pick a synth and tap Record.'; }
       nb.onclick = fresh; box.appendChild(top); box.appendChild(p); box.appendChild(l);
       var o = { home: true, most: 3, open: function () { return open(); }, go: go, say: function (m) { p.textContent = m; }, change: draw, back: draw, copied: draw }; rows(l, o);
       var a = el('a', 'sf-link', k > 3 ? 'See all ' + k : 'See them as pictures'); a.href = 'my_tapes.html'; box.appendChild(a);
     }
-    draw(); window.addEventListener('pageshow', function (e) { if (e.persisted) draw(); }); window.addEventListener('sonic-shelf', draw);
+    draw(); pickNext(); window.addEventListener('pageshow', function (e) { if (e.persisted) { draw(); pickNext(); } }); window.addEventListener('sonic-shelf', function () { draw(); pickNext(); });
   }
-  window.SonicShelf = { MAX: MAX, NOROOM: NOROOM, full: full, newId: newId, get: get, list: list, count: count, label: label, save: save, put: put, drop: drop, fork: fork, del: del, el: el, open: open, visit: visit, askName: askName, undo: undo, sheet: sheet, info: info, tiles: tiles, home: home };
+  window.SonicShelf = { bars: bars, spots: spots, MAX: MAX, NOROOM: NOROOM, full: full, newId: newId, get: get, list: list, count: count, label: label, save: save, put: put, drop: drop, fork: fork, del: del, el: el, open: open, visit: visit, askName: askName, undo: undo, sheet: sheet, info: info, tiles: tiles, home: home };
   if (/^https?:$/.test(location.protocol)) { var sy = el('script'); sy.src = 'sonic-sync.js'; sy.async = true; document.head.appendChild(sy); }
 })();

@@ -242,7 +242,7 @@ let lastChordDrawn = -1, spark = 0, blinkAt = performance.now() + 2500;
 function rr(c, x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
 function hexA(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; }
 function draw() {
-  const dpr = window.devicePixelRatio || 1, w = bands.clientWidth, h = bands.clientHeight, now = performance.now();
+  const dpr = Math.min(2, window.devicePixelRatio || 1), w = bands.clientWidth, h = bands.clientHeight, now = performance.now();
   if (bands.width !== Math.round(w * dpr) || bands.height !== Math.round(h * dpr)) { bands.width = Math.round(w * dpr); bands.height = Math.round(h * dpr); }
   const c = bctx; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
   const vi = core.voice, col = VOICES[vi].color;

@@ -291,7 +291,7 @@ function hexA(hex, a) { const n = parseInt(hex.slice(1, 7), 16); return `rgba(${
 const HARM_COLORS = ['#fbbf24', '#f472b6', '#a3e635', '#c4b5fd'];
 const ripples = [];
 function drawLane() {
-  const dpr = window.devicePixelRatio || 1, w = lane.clientWidth, h = lane.clientHeight, now = performance.now();
+  const dpr = Math.min(2, window.devicePixelRatio || 1), w = lane.clientWidth, h = lane.clientHeight, now = performance.now();
   if (lane.width !== Math.round(w * dpr) || lane.height !== Math.round(h * dpr)) { lane.width = Math.round(w * dpr); lane.height = Math.round(h * dpr); }
   const c = lctx; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
   const col = VOICES[core.voice].color;

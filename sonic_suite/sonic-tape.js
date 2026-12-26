@@ -4,8 +4,9 @@
    and plays it again, so a layer made on another synth keeps its own sound and nobody stores audio.
    A tape is a few KB. It travels as a short link, or as a MIDI file that other music apps can open too.
 
-   Tape:  { v: 2, bpm, beats: 16, layers: [Layer] }
-   Layer: { y: synth page without .html, m: muted, s: { slider id: value }, v: { state at the start }, b: beats long (4, 8 or 16; 16 when left out),
+   Tape:  { v: 2, bpm, beats: 16, len: bars from start to end (1 to 16; left out: as long as its longest layer), layers: [Layer] }
+   Layer: { y: synth page without .html, m: muted, s: { slider id: value }, v: { state at the start }, b: beats long (1 to 16 bars; 16 beats when left out),
+            p: [the bars it starts on, from 0] (left out: it goes round and round until the tape ends),
             f: [function names], e: [event], n: [[ms, midi, velocity, ms long, drum?, MIDI sound?]] }
    Event: [ms, i, ...args]   call f[i]        [ms, 's', { changed state }]        [ms, 'c', slider id, value]
    Older tapes (.tape.json with recorded sound) still load and play.
@@ -19,7 +20,7 @@
   'use strict';
   if (window.SonicTape) return;
   var SYN = window.SonicTapeSynths, HERE = (location.pathname.split('/').pop() || '').replace(/\.html$/, ''), spec = SYN[HERE];
-  var MAX_LAYERS = 8, MAX_EVENTS = 5000, AHEAD = 0.15, SAMPLE_MS = 30;
+  var LENGTHS = [1, 2, 3, 4, 8, 12, 16], TAKES = [1, 2, 3, 4, 8, 16], ROW = 36, TOP = 26, MAX_LAYERS = 8, MAX_EVENTS = 5000, AHEAD = 0.15, SAMPLE_MS = 30;
   var $ = function (id) { return document.getElementById(id); };
 
   // ---------- shared by the deck and the frames ----------
@@ -112,13 +113,15 @@
 
   // ---------- deck: audio ----------
   var Shelf = window.SonicShelf, layers = [], tapeBpm = 0, ctx = null, out = null, busFor = {}, waiting = {}, nextId = 1;
-  var playing = false, began = 0, timer = null, rec = null, mine = null, replaceAt = -1, busy = false, link = null;
+  var tapeLen = 0, cursor = 0, playing = false, began = 0, timer = null, rec = null, sel = null, replaceAt = -1, busy = false, link = null;
 
   function hostBpm() { var e = $('bpmSlider'), v = e ? Number(e.value) : typeof bpm !== 'undefined' ? Number(bpm) : 112; return Math.max(50, Math.min(200, Math.round(v) || 112)); }
-  // Layers can be 1, 2 or 4 bars long. Short ones go round more often. The tape is as long as its longest layer.
+  // The tape goes round as one thing. A layer plays on the bars it was put on (sonic-shelf.js works out which).
   function lenOf(L) { return (L.b || 16) * 60 / (tapeBpm || hostBpm()); }
-  function tapeBeats() { return layers.reduce(function (n, L) { return L.m ? n : Math.max(n, L.b || 16); }, 4); }
-  function loopLen() { return tapeBeats() * 60 / (tapeBpm || hostBpm()); }
+  function barSec() { return 240 / (tapeBpm || hostBpm()); }
+  function tapeBars() { return Shelf.bars({ len: tapeLen, layers: layers }); }
+  function spots(L) { return Shelf.spots(L, tapeBars()); }
+  function loopLen() { return tapeBars() * barSec(); }
   function bars(beats) { return beats === 4 ? '1 bar' : beats / 4 + ' bars'; }
   function audio() {
     start();
@@ -145,46 +148,94 @@
     f.src = y + '.html';
     return new Promise(function (resolve, reject) {
       var to = setTimeout(function () { delete waiting[name]; f.remove(); reject(new Error('timeout')); }, 20000);
-      waiting[name] = function (api) { clearTimeout(to); resolve({ api: api, bus: bus, frame: f, name: name }); };
+      waiting[name] = function (api) { clearTimeout(to); resolve({ api: api, bus: bus, gate: gateFor(bus), frame: f, name: name }); };
       document.body.appendChild(f);
     });
   }
-  function closeGuest(L) { if (L.g) { try { L.g.bus.disconnect(); } catch (e) {} if (L.g.frame) { L.g.frame.remove(); delete busFor[L.g.name]; } L.g = null; } L.getting = null; }
+  function gateFor(bus) { var g = ctx.createGain(); bus.connect(g); return g; }   // bus: muted or not. gate: shut while the layer waits for its next turn
+  function closeGuest(L) { if (L.g) { try { L.g.bus.disconnect(); L.g.gate.disconnect(); } catch (e) {} if (L.g.frame) { L.g.frame.remove(); delete busFor[L.g.name]; } L.g = null; L.on = false; L.now = null; } L.getting = null; }
   function wire(L) {   // make sure a layer has something to play it with
     if (L.g) return Promise.resolve();
-    if (L.audio) { L.g = { bus: ctx.createGain() }; return Promise.resolve(); }
+    if (L.audio) { var ab = ctx.createGain(); L.g = { bus: ab, gate: gateFor(ab) }; return Promise.resolve(); }
     return L.getting || (L.getting = openGuest(L.y).then(function (g) { if (!L.getting) { g.frame.remove(); return; } L.g = g; g.api.load(L); }, function () { L.getting = null; L.bad = true; }));
   }
   function wireAll() { return audio().then(function () { return Promise.all(layers.map(wire)); }); }
 
   // ---------- deck: playing ----------
-  function cue(L, t0) {
-    L.base = t0; L.i = -1; if (!L.g) return;
-    L.g.bus.disconnect(); L.g.bus.connect(out); L.g.bus.gain.cancelScheduledValues(0); L.g.bus.gain.setValueAtTime(L.m ? 0 : 1, ctx.currentTime);
+  function on(L) { if (!L.on) { L.g.gate.connect(out); L.on = true; } }
+  function off(L) { if (L.on) { try { L.g.gate.disconnect(out); } catch (e) {} L.on = false; } L.sleep = 0; }   // unplugged, a synth costs the phone nothing
+  function cue(L, t) {   // be ready to play from t on
+    L.at = t; L.now = null; L.fresh = true; if (!L.g) return; off(L); on(L);
+    L.g.bus.gain.cancelScheduledValues(0); L.g.bus.gain.setValueAtTime(L.m ? 0 : 1, ctx.currentTime); L.g.gate.gain.cancelScheduledValues(0); L.g.gate.gain.setValueAtTime(1, ctx.currentTime);
+  }
+  function turnAt(L, t, inside) {   // -> { t, end }: its next turn from t on, or with inside, the one t is in the middle of
+    var all = loopLen(), one = barSec(), sp = spots(L), n = Math.floor((t - began + 1e-4) / all), k, i;
+    for (k = n; k < n + 2; k++) for (i = 0; i < sp.length; i++) {
+      var a = began + k * all + sp[i] * one, end = Math.min(a + lenOf(L), began + k * all + (i + 1 < sp.length ? sp[i + 1] * one : all));
+      if (inside ? a < t - 1e-4 && end > t + 1e-4 : a >= t - 1e-4) return { t: a, end: end, i: -1 };
+    }
+    return null;
+  }
+  function begin(L, x) { L.now = x; L.sleep = 0; on(L); L.g.gate.gain.cancelScheduledValues(x.t); L.g.gate.gain.setValueAtTime(1, Math.max(x.t, ctx.currentTime)); }
+  function rest(L, t, next) {   // echoes get up to two beats to die away
+    var gap = Math.min(next ? next.t - t : 9, 120 / tapeBpm), g = L.g.gate.gain, a = Math.max(t, ctx.currentTime);
+    if (gap < 0.02) return; g.cancelScheduledValues(a); g.setValueAtTime(1, a + gap * 0.4); g.linearRampToValueAtTime(0, a + gap); L.sleep = a + gap + 5;
+  }
+  function join(L) {   // starting in the middle of a turn: set the knobs as they'd be by now, and leave out the notes that have gone
+    L.fresh = false; var x = turnAt(L, L.at, true); if (!x || L.m) return;
+    begin(L, x); if (L.audio) { x.i = L.e.length; return; }
+    L.g.api.rewind(L.at); x.i = 0; while (x.i < L.e.length && x.t + L.e[x.i][0] / 1000 < L.at - 1e-3) { if (typeof L.e[x.i][1] !== 'number') L.g.api.play(L.e[x.i], L.at); x.i++; }
   }
   function feed() {
     var now = ctx.currentTime, to = now + AHEAD;
     layers.forEach(function (L) {
-      if (!L.g) return; var len = lenOf(L);
+      if (!L.g || L.at == null) return; if (L.fresh) join(L);
       for (;;) {
-        var ev = L.i < 0 ? null : L.e[L.i], t = L.base + (ev ? ev[0] / 1000 : L.i < 0 ? 0 : len);
+        var x = L.now;
+        if (!x) {
+          x = L.m ? null : turnAt(L, L.at); if (L.m) L.at = Math.max(L.at, now);
+          if (!x || x.t > to) { if (L.sleep && now > L.sleep) off(L); return; }
+          begin(L, x);
+        }
+        var ev = x.i < 0 ? null : L.e[x.i], t = x.t + (ev ? ev[0] / 1000 : 0);
+        if (x.i >= L.e.length || t >= x.end - 1e-4) {   // that turn is over
+          if (x.end > to) return; L.at = x.end; L.now = null; var next = L.m ? null : turnAt(L, x.end);
+          if (!next || next.t > x.end + 0.001) { if (!L.audio) L.g.api.rewind(Math.max(x.end, now)); rest(L, x.end, next); }
+          continue;
+        }
         if (t > to) return;
-        if (L.i >= L.e.length) { L.base += len; L.i = -1; continue; }
-        L.i++;
-        if (L.audio) { if (now - t < 0.3) { var s = L.src = ctx.createBufferSource(); s.buffer = L.audio; s.connect(L.g.bus); s.start(Math.max(t, now)); s.stop(Math.max(t, now) + len); } }
+        x.i++;
+        if (L.audio) { if (now - t < 0.3) { var s = L.src = ctx.createBufferSource(); s.buffer = L.audio; s.connect(L.g.bus); s.start(Math.max(t, now)); s.stop(Math.max(t, now) + x.end - x.t); } }
         else if (!ev) L.g.api.rewind(Math.max(t, now));
         else if (typeof ev[1] !== 'number' || now - t < 0.25) { L.g.api.play(ev, Math.max(t, now)); if (L.y === HERE && !L.m) light(L, ev, t - now); }   // after a stall, keep the knobs right but don't machine-gun the notes
       }
     });
   }
+  // The arrangement changed while it plays. zero: when bar 0 is now. A turn that no longer belongs stops here.
+  function shift(zero, t) {
+    began = zero; var all = loopLen(), one = barSec();
+    layers.forEach(function (L) {
+      if (!L.g || !L.now) return; var at = Math.round((((L.now.t - began) % all + all) % all) / one) % tapeBars(); if (spots(L).indexOf(at) >= 0) return;
+      L.now = null; L.at = t; if (!L.audio) L.g.api.rewind(t); rest(L, t, turnAt(L, t));
+    });
+  }
+  function arrange(fn) {   // fn changes where layers play or how long the tape is
+    var was = loopLen(); fn(); var all = loopLen(), now = ctx && ctx.currentTime;
+    if (cursor >= tapeBars()) cursor = 0;
+    if (playing && !rec) { shift(now - ((now - began) % was) % all, now); feed(); }
+    var w = keep(); render(); if (w) say(w);
+  }
+  function mute(L) {
+    arrange(function () { L.m = L.m ? 0 : 1; if (L.g) { L.g.bus.gain.setTargetAtTime(L.m ? 0 : 1, ctx.currentTime, 0.01); if (playing && !L.m && !L.now) cue(L, ctx.currentTime); } });
+  }
   function light(L, ev, wait) {   // the pads on this page light up when its own layers play
     if (!spec.show || typeof ev[1] !== 'number') return;
     setTimeout(function () { if (playing && !L.m && !document.hidden) try { spec.show(L.f[ev[1]], ev.slice(2)); } catch (e) {} }, Math.max(0, wait * 1000));
   }
-  function run(t0) { playing = true; began = t0; layers.forEach(function (L) { cue(L, t0); }); clearInterval(timer); timer = setInterval(feed, 25); feed(); render(); draw(); }
+  function run(t0, bar) { playing = true; began = t0 - (bar || 0) * barSec(); layers.forEach(function (L) { cue(L, t0); }); clearInterval(timer); timer = setInterval(feed, 50); feed(); render(); draw(); }
   function stop() {
     playing = false; clearInterval(timer); timer = null;
-    layers.forEach(function (L) { if (L.src) { try { L.src.stop(); } catch (e) {} L.src = null; } if (L.g) { var b = L.g.bus; b.gain.setTargetAtTime(0, ctx.currentTime, 0.02); setTimeout(function () { if (!playing) try { b.disconnect(); } catch (e) {} }, 200); } });
+    layers.forEach(function (L) { L.now = null; L.at = null; if (L.src) { try { L.src.stop(); } catch (e) {} L.src = null; } if (L.g) { L.g.bus.gain.cancelScheduledValues(0); L.g.bus.gain.setTargetAtTime(0, ctx.currentTime, 0.02); setTimeout(function () { if (!playing && L.g) off(L); }, 200); } });
     render();
   }
   function play() {
@@ -196,7 +247,7 @@
       if (my !== turn) return; busy = false;
       if (!layers.length) return;
       if (ctx.state !== 'running') { say('Tap Play again to start the sound.'); return; }
-      var t0 = ctx.currentTime + 0.12; run(t0);
+      var t0 = ctx.currentTime + 0.12; if (cursor >= tapeBars()) cursor = 0; run(t0, peek ? 0 : cursor);
       if (spec.clock && core.isPlaying() && core.state.bpm === tapeBpm) { core.stop(); core.play(t0); }   // the page is going too: put it in step
       var bad = layers.filter(function (L) { return L.bad && !L.g; }).length;
       say(bad ? bad + (bad === 1 ? ' layer' : ' layers') + ' could not open. Check your connection and tap Play again.' : 'Playing ' + layers.filter(function (L) { return !L.m; }).length + ' of ' + layers.length + ' at ' + tapeBpm + ' BPM');
@@ -209,9 +260,9 @@
     var was = heard(); if (was === id) { if (peek) unpeek(); else stop(); return; }
     if (peek) unpeek(); if (cur && !visit && cur.id === id) { play(); return; }
     var r = Shelf.get(id), t = r && clean(r.tape); if (!t) { say('That tape would not open.'); return; }
-    if (playing) stop(); peek = { id: id, layers: layers, bpm: tapeBpm }; layers = t.layers; tapeBpm = t.bpm; play(); tapes.draw('p' + id);
+    if (playing) stop(); peek = { id: id, layers: layers, bpm: tapeBpm, len: tapeLen }; layers = t.layers; tapeBpm = t.bpm; tapeLen = t.len; play(); tapes.draw('p' + id);
   }
-  function unpeek() { if (!peek) return; turn++; busy = false; if (playing) stop(); layers.forEach(closeGuest); layers = peek.layers; tapeBpm = peek.bpm; peek = null; render(); }
+  function unpeek() { if (!peek) return; turn++; busy = false; if (playing) stop(); layers.forEach(closeGuest); layers = peek.layers; tapeBpm = peek.bpm; tapeLen = peek.len; peek = null; render(); }
   function heard() { return peek ? peek.id : playing && cur && !visit ? cur.id : ''; }
 
   // ---------- deck: recording ----------
@@ -314,16 +365,19 @@
     if ((!cur || visit) && Shelf.count() >= Shelf.MAX) { say(Shelf.full()); return; }
     Shelf.undo(); busy = true; if (playing) stop();
     if (!layers.length) tapeBpm = hostBpm(); else if ($('bpmSlider')) write($('bpmSlider'), tapeBpm);   // what you add is in time
-    var beats = +$('tdBars').value * 4;
+    var beats = +$('tdBars').value * 4; if (cursor && !before) hold();
     say('Getting ready…');
-    var next = { y: HERE, m: 0, b: beats, e: [] };
+    var next = { y: HERE, m: 0, b: beats, e: [] }, bar = before ? (before.p ? before.p[0] || 0 : 0) : cursor;
+    if (tapeLen && beats / 4 > tapeLen) tapeLen = LENGTHS.filter(function (n) { return n >= beats / 4; })[0];
+    if (tapeLen) bar = Math.max(0, Math.min(bar, tapeLen - beats / 4));   // it has to fit before the end
+    if (before ? before.p : bar) next.p = before ? before.p : [bar];
     audio().then(function () { return Promise.all([openGuest(HERE)].concat(layers.map(wire))); }).then(function (r) {
       busy = false;
       if (ctx.state !== 'running') { r[0].frame.remove(); putBack(); say('Tap Record again to start the sound.'); return; }
       var beat = 60 / tapeBpm, t0 = ctx.currentTime + 0.15 + 4 * beat, i, go = spec.run && spec.run.auto; if (typeof go === 'function') go = go();
       hush(false);
       latest = null;
-      rec = { t0: t0, go: go, beats: beats, snap: $('tdSnap').checked && snaps(), ms: lenOf(next) * 1000, e: [], n: [], f: [], held: {}, hits: [], moved: {}, v: null, guest: r[0], clicks: [], timers: [] };
+      rec = { t0: t0, bar: bar, go: go, beats: beats, snap: snapOn() && snaps(), ms: lenOf(next) * 1000, e: [], n: [], f: [], held: {}, hits: [], moved: {}, v: null, guest: r[0], clicks: [], timers: [] };
       for (i = 0; i < 4; i++) rec.clicks.push(click(t0 - (4 - i) * beat, true));
       if (!layers.some(function (L) { return !L.m; }) && !go) for (i = 0; i < beats; i++) rec.clicks.push(click(t0 + i * beat, false));   // nothing to play along with yet
       if (go) {   // machines start themselves on the first beat
@@ -331,14 +385,14 @@
         var lead = spec.run.lead ? spec.run.lead() : 0;
         rec.timers.push(setTimeout(function () { if (spec.run.reset) spec.run.reset(); if (!running()) press(true, t0); if (spec.run.reset) spec.run.reset(); }, (t0 - lead - ctx.currentTime) * 1000));
       }
-      if (layers.length) run(t0);
+      if (layers.length) run(t0, bar);
       rec.tick = setInterval(function () {
         var x = ctx.currentTime - t0;
         sample();
-        $('tdRecBtn').textContent = x < 0 ? 'Get ready… ' + Math.min(4, Math.ceil(-x / beat)) : '⏹ Recording… ' + Math.max(1, Math.ceil((beats - x / beat) / 4));
+        var lab = x < 0 ? '⏹ In ' + Math.min(4, Math.ceil(-x / beat)) : '⏹ Bar ' + Math.min(beats / 4, 1 + Math.floor(x / beat / 4)) + '/' + beats / 4; if ($('tdRecBtn').textContent !== lab) $('tdRecBtn').textContent = lab;
         if (x * 1000 >= rec.ms) finish(next);
       }, SAMPLE_MS);
-      say('Four clicks, then play for ' + bars(beats)); render(); draw();
+      say('Four clicks, then play for ' + bars(beats) + (bar ? ', from bar ' + (bar + 1) : '')); render(); draw();
     }, function () { busy = false; putBack(); say('Could not get ready. Check your connection and try again.'); });
   }
   function endRec() { var r = rec; clearInterval(r.tick); r.timers.forEach(clearTimeout); rec = null; return r; }
@@ -361,17 +415,19 @@
     L.s = r.s; L.v = r.v; L.f = r.f; L.n = r.n.sort(function (a, b) { return a[0] - b[0]; });
     L.e = r.e.map(function (e, i) { return [e, i]; }).sort(function (a, b) { return a[0][0] - b[0][0] || a[1] - b[1]; }).map(function (x) { return x[0]; });
     L.g = r.guest; L.g.api.load(L);
+    var was = loopLen();
     if (replaceAt >= 0) layers.splice(Math.min(replaceAt, layers.length), 0, L); else layers.push(L);
-    replaceAt = -1; before = null; mine = L;
+    replaceAt = -1; before = null; sel = L;
     var t0 = r.t0 + r.ms / 1000;
-    if (playing) { cue(L, t0); feed(); } else run(t0);
+    var next = (r.bar + r.beats / 4) % tapeBars();
+    if (playing) { cue(L, t0); if (Math.abs(was - loopLen()) > 1e-6) shift(t0 - next * barSec(), t0); feed(); } else run(t0, next);
     warn = keep(true) || warn; render(); if (window.SonicLog) window.SonicLog.note('record');
-    say(warn || 'Got it. Layer ' + (layers.indexOf(L) + 1) + ' is on the tape. Send tape gives you a QR code, a link or a sound file.');
+    say(warn || 'Got it. Layer ' + (layers.indexOf(L) + 1) + ' is on the tape. ' + (tapeBars() > r.beats / 4 ? 'Tap its bars to choose when it plays.' : 'For a longer tune, change Loop to 8 or 16.'));
   }
 
   // ---------- tapes in and out ----------
-  function data(L) { return { y: L.y, m: L.m ? 1 : 0, b: L.b || 16, s: L.s, v: L.v, f: L.f, e: L.e, n: L.n }; }
-  function tape() { var t = { v: 2, bpm: tapeBpm, beats: 16, layers: layers.filter(function (L) { return !L.audio; }).map(data) }; if (title) t.name = title; return t; }
+  function data(L) { var o = { y: L.y, m: L.m ? 1 : 0, b: L.b || 16, s: L.s, v: L.v, f: L.f, e: L.e, n: L.n }; if (L.p) o.p = L.p; return o; }
+  function tape() { var t = { v: 2, bpm: tapeBpm, beats: 16, layers: layers.filter(function (L) { return !L.audio; }).map(data) }; if (tapeLen) t.len = tapeLen; if (title) t.name = title; return t; }
   // What it's called, and the tape it was built on (its id), if somebody sent one
   var title = '', from = '', by = '';
   // cur: its place in My tapes, or null before the first layer. visit: somebody else's, playing here but not ours yet.
@@ -383,9 +439,9 @@
   function clean(t) {   // a tape we didn't make -> one we can trust the shape of, or null
     if (!plain(t) || t.v !== 2 || !num(t.bpm, 40, 220) || t.beats !== 16 || !Array.isArray(t.layers)) return null;
     var ls = t.layers.slice(0, MAX_LAYERS).filter(function (L) { return plain(L) && typeof L.y === 'string' && Object.prototype.hasOwnProperty.call(SYN, L.y) && Array.isArray(L.e) && Array.isArray(L.n) && Array.isArray(L.f); }).map(function (L) {
-      var b = L.b === 4 || L.b === 8 ? L.b : 16, ms = b * 60000 / t.bpm;
+      var b = num(L.b, 4, 64) && L.b % 4 === 0 ? L.b : 16, p = Array.isArray(L.p) ? L.p.filter(function (x, i) { return num(x, 0, 15) && x % 1 === 0 && L.p.indexOf(x) === i; }).sort(function (a, c) { return a - c; }) : undefined, ms = b * 60000 / t.bpm;
       return {
-        y: L.y, m: L.m ? 1 : 0, b: b, s: plain(L.s) ? L.s : {}, v: plain(L.v) ? L.v : {}, f: L.f.slice(0, 16).map(String),
+        y: L.y, m: L.m ? 1 : 0, b: b, p: p, s: plain(L.s) ? L.s : {}, v: plain(L.v) ? L.v : {}, f: L.f.slice(0, 16).map(String),
         e: L.e.slice(0, MAX_EVENTS).filter(function (e) {
           return Array.isArray(e) && e.length < 12 && num(e[0], 0, ms) && (e[1] === 's' ? plain(e[2]) : e[1] === 'c' ? typeof e[2] === 'string' : num(e[1], 0, 15) &&
             e.slice(2).every(function (x) { return x === null || num(x, -1e6, 1e6) || typeof x === 'boolean' || (typeof x === 'string' && x.length < 24); }));
@@ -393,7 +449,7 @@
         n: L.n.slice(0, MAX_EVENTS).filter(function (n) { return Array.isArray(n) && num(n[0], 0, ms + 2000) && num(n[1], 0, 127) && num(n[2], 0, 127) && num(n[3], 0, 60000) && (n[5] == null || num(n[5], 0, 127)); })
       };
     });
-    return ls.length ? { bpm: t.bpm, layers: ls, name: tidyName(t.name) } : null;
+    return ls.length ? { bpm: t.bpm, len: LENGTHS.indexOf(t.len) >= 0 ? t.len : 0, layers: ls, name: tidyName(t.name) } : null;
   }
   // Saves the open tape. ours: this makes a visitor ours (a new layer, or it was sent on). -> '' or what went wrong, in words
   function keep(ours) {
@@ -409,7 +465,7 @@
   }
   function place(t, o) {   // into the deck. Its synths load when they're needed.
     if (playing) stop(); layers.forEach(closeGuest); Shelf.undo();
-    layers = t ? t.layers : []; if (t) tapeBpm = t.bpm; mine = null; link = null; title = t && t.name || ''; from = o.from || ''; by = o.by || ''; cur = o.rec || null; visit = !!o.visit;
+    layers = t ? t.layers : []; if (t) tapeBpm = t.bpm; tapeLen = t && t.len || 0; cursor = 0; sel = null; link = null; title = t && t.name || ''; from = o.from || ''; by = o.by || ''; cur = o.rec || null; visit = !!o.visit;
     render();
   }
   function ready() { var b = $('bpmSlider'); if (b) write(b, tapeBpm); audio(); layers.forEach(wire); }   // so what you add is in time, and Play is quick
@@ -424,7 +480,7 @@
     var id = Shelf.open(), v = id === 'visit' ? Shelf.visit() : null, r = v ? null : Shelf.get(id), t = clean((v || r || {}).tape);
     if (!t) { if (layers.length || cur) place(null, {}); return false; }
     place(t, v ? { from: v.from, by: v.by, visit: true } : { from: r.from, by: r.by, rec: r });
-    say('“' + called() + '” is open. ' + (layers.length < MAX_LAYERS ? 'Record adds layer ' + (layers.length + 1) + ', or tap + New tape.' : 'It’s full. Tap + New tape to start another.')); return true;
+    say('“' + called() + '” is open. ' + (layers.length < MAX_LAYERS ? 'Record adds layer ' + (layers.length + 1) + ', or tap + New.' : 'It’s full. Tap + New to start another.')); return true;
   }
   function openTape(id) { Shelf.open(id); if (!follow()) { say('That tape would not open.'); return false; } ready(); return true; }
   function newTape() {
@@ -436,9 +492,9 @@
     var id = Shelf.open(), r = cur && Shelf.get(cur.id); if (id !== (visit ? 'visit' : cur ? cur.id : '') || (cur && (!r || r.rev !== cur.rev))) { if (!follow()) say('Tap Record to start a tape.'); }
   }
   function remove(i) {
-    var L = layers[i], was = { cur: cur, visit: visit, title: title, from: from, by: by }; closeGuest(L); layers.splice(i, 1); if (!layers.length && playing) stop(); var w = keep(); render(); if (w) say(w);
+    var L = layers[i], was = { cur: cur, visit: visit, title: title, from: from, by: by, len: tapeLen }; if (sel === L) sel = null; closeGuest(L); arrange(function () { layers.splice(i, 1); }); if (!layers.length) { if (playing) stop(); tapeLen = 0; render(); }
     Shelf.undo('Removed ' + name(L), function () {
-      if (rec || busy) return; if (playing) stop(); if (!layers.length) { cur = was.cur; visit = was.visit; title = was.title; from = was.from; by = was.by; if (visit) Shelf.open('visit'); }
+      if (rec || busy) return; if (playing) stop(); if (!layers.length) { cur = was.cur; visit = was.visit; title = was.title; from = was.from; by = was.by; tapeLen = was.len; if (visit) Shelf.open('visit'); }
       layers.splice(Math.min(i, layers.length), 0, L); var w = keep(); render(); say(w || name(L) + ' is back.');
     });
   }
@@ -455,13 +511,13 @@
   function plural(n) { return n + (n === 1 ? ' layer' : ' layers'); }
 
   function song() {
-    var q = 60000 / tapeBpm / 4, tracks = [], all = tapeBeats() * 4;
+    var q = 60000 / tapeBpm / 4, tracks = [];
     layers.forEach(function (L, i) {
       if (L.audio || L.m) return;
-      var s = SYN[L.y], by = {}, d = { name: (i + 1) + ' ' + s.label + ' drums', drum: true, notes: [] };
+      var s = SYN[L.y], sp = spots(L), by = {}, d = { name: (i + 1) + ' ' + s.label + ' drums', drum: true, notes: [] };
       L.n.forEach(function (x) {
         var p = x[5] == null ? s.program : Math.round(x[5]), t = x[4] ? d : by[p] || (by[p] = { name: (i + 1) + ' ' + s.label, program: p, notes: [] });
-        for (var off = 0; off < all; off += (L.b || 16) * 4) t.notes.push({ at: off + x[0] / q, n: x[1], v: x[2] / 127, len: x[3] / q });
+        sp.forEach(function (b, k) { var at = b * 16 + x[0] / q; if (at < (k + 1 < sp.length ? sp[k + 1] : tapeBars()) * 16) t.notes.push({ at: at, n: x[1], v: x[2] / 127, len: x[3] / q }); });
       });
       Object.keys(by).forEach(function (p) { tracks.push(by[p]); }); tracks.push(d);
     });
@@ -492,7 +548,7 @@
   }
   function share() {
     if (!layers.length && !rec && !busy) {
-      window.SonicExport.menu('Nothing on the tape yet', [['● Record now', record, 'Play for ' + bars($('tdBars').value * 4) + '. Then tap Send tape again to get a QR code, a link or a sound file.']]); return;
+      window.SonicExport.menu('Nothing on the tape yet', [['● Record now', record, 'Play for ' + bars($('tdBars').value * 4) + '. Then tap Send again to get a QR code, a link or a sound file.']]); return;
     }
     if (!needNotes()) return;
     if (link) { offer(link, linkBy); return; }
@@ -528,11 +584,12 @@
   function moreMenu() {   // the … button
     if (rec || busy) return;
     var n = layers.filter(function (L) { return !L.m; }).length, notes = layers.some(function (L) { return !L.audio; }), b = [];
-    var secs = Math.round(loopLen() * 2) + 1, wait = n ? ' Takes ' + secs + ' seconds to make.' : '', first = function (f) { return function () { if (!layers.length) say('Record a layer first.'); else if (!n) say('Every layer is muted.'); else f(); }; };
+    var secs = Math.round(loopLen() + runUp() * barSec()) + 1, wait = n ? ' Takes ' + secs + ' seconds to make.' : '', first = function (f) { return function () { if (!layers.length) say('Record a layer first.'); else if (!n) say('Every layer is muted.'); else f(); }; };
     b.push(['Sound as .mp3', first(function () { bounce('mp3'); }), 'The whole tape as one file. It plays in Messages, Mail and everywhere else.' + wait]);
     b.push(['Sound as .wav', first(function () { bounce('wav'); }), 'The same thing in full quality. A bigger file.' + wait]);
-    b.push(['Each layer as its own .wav', first(function () { bounce('layers'); }), 'For GarageBand or Ableton. Every file is exactly ' + (n ? bars(tapeBeats()) : 'as') + ' long' + (n ? '' : ' as the tape') + '.']);
+    b.push(['Each layer as its own .wav', first(function () { bounce('layers'); }), 'For GarageBand or Ableton. Every file is exactly ' + (n ? bars(tapeBars() * 4) : 'as') + ' long' + (n ? '' : ' as the tape') + '.']);
     if (notes) b.push(['Tape as a MIDI file (.mid)', saveMidi, 'Small. Load it here and it sounds the same. GarageBand and Ableton read the notes and play them on their own instruments.']);
+    if (snaps()) b.push([(snapOn() ? '✓ ' : '') + 'Snap to the beat', flipSnap, snapOn() ? 'On. Your taps are moved onto the beat as you record. Tap to turn it off.' : 'Off. Your taps stay exactly where you played them. Tap to turn it on.']);
     b.push(['Load a tape', function () { $('tdLoadInput').click(); }, 'Open a tape file somebody sent you.']);
     window.SonicExport.more(b, n ? (notes ? 'midi' : 'wav') : '');
   }
@@ -549,39 +606,37 @@
     var S = window.SonicExport, file = function (ext, type, bytes) { return { name: fileName(ext), type: type, bytes: bytes }; }, wav = function () { return file('.wav', 'audio/wav', S.wav(chs, rate)); };
     return kind === 'wav' ? Promise.resolve(wav()) : S.mp3(chs, rate, function (p) { say('Making the mp3… ' + Math.round(p * 100) + '%'); }).then(function (u) { return file('.mp3', 'audio/mpeg', u); }, wav);
   }
+  function runUp() { return tapeBars() > 4 ? 2 : tapeBars(); }   // bars played first, so echoes from the end carry over to the start
   function bounce(kind) {
     if (busy) return; if (playing) stop();
     busy = true; say('Getting the synths ready…');
     var off = function (m) { busy = false; say(m); };
     wireAll().then(function () {
       var ls = layers.filter(function (L) { return !L.m && L.g; }); if (!ls.length || ctx.state !== 'running') return off(ls.length ? 'The sound had not started. Try that again.' : 'Every layer is muted.');
-      var rate = ctx.sampleRate, len = Math.round(loopLen() * rate), chans = ls.length * 2 + 1, parts = [], have = 0, start = -1;
-      var merge = ctx.createChannelMerger(chans), sp = ctx.createScriptProcessor(4096, chans, 1), mark = ctx.createConstantSource(), splits = [], t0 = ctx.currentTime + 0.5;
-      ls.forEach(function (L, i) { var s = ctx.createChannelSplitter(2), st = ctx.createGain(); st.channelCount = 2; st.channelCountMode = 'explicit'; L.tap = st; st.connect(s); s.connect(merge, 0, i * 2); s.connect(merge, 1, i * 2 + 1); splits.push(st); });
+      var rate = ctx.sampleRate, len = Math.round(loopLen() * rate), split = kind === 'layers', chans = (split ? ls.length * 2 : 2) + 1, have = 0, start = -1, pre = Math.round(runUp() * barSec() * rate), all = [], live = true;
+      if ((chans - 1) * len * 4 > 130e6) return off('That is too much sound for a phone to hold at once. Mute some layers, save, then do the others.');
+      for (var z = 0; z < chans - 1; z++) all.push(new Float32Array(len));
+      var merge = ctx.createChannelMerger(chans), sp = ctx.createScriptProcessor(16384, chans, 1), mark = ctx.createConstantSource(), splits = [], t0 = ctx.currentTime + 0.5;
+      ls.forEach(function (L, i) { var s = ctx.createChannelSplitter(2), st = ctx.createGain(); st.channelCount = 2; st.channelCountMode = 'explicit'; L.tap = st; st.connect(s); s.connect(merge, 0, split ? i * 2 : 0); s.connect(merge, 1, split ? i * 2 + 1 : 1); splits.push(st); });
       // the last channel jumps to 1 on the first beat, so every layer is cut on the same sample
       var mg = ctx.createGain(); mg.gain.setValueAtTime(0, 0); mg.gain.setValueAtTime(1, t0); mark.connect(mg); mark.start(); mg.connect(merge, 0, chans - 1);
       merge.connect(sp); sp.connect(ctx.sonicOut || ctx.destination);
       sp.onaudioprocess = function (e) {
-        if (!parts) return;
-        var c = [], k, inb = e.inputBuffer;
-        for (k = 0; k < chans - 1; k++) c.push(new Float32Array(inb.getChannelData(k)));
-        if (start < 0) { var mk = inb.getChannelData(chans - 1); for (k = 0; k < mk.length; k++) if (mk[k] > 0.5) { start = have + k; break; } }
-        parts.push(c); have += inb.length;
-        if (start < 0) return;
-        say('Recording the sound… ' + Math.max(0, Math.ceil((start + 2 * len - have) / rate)) + 's');
-        if (have >= start + 2 * len) done();
-      };
-      run(t0); ls.forEach(function (L) { L.g.bus.connect(L.tap); });
-      var gone = setTimeout(function () { if (parts) { tidy(); off('That took too long. Keep this page open while it records, then try again.'); } }, loopLen() * 2000 + 15000);
-      function tidy() { clearTimeout(gone); sp.onaudioprocess = null; stop(); [merge, sp, mg].concat(splits).forEach(function (x) { try { x.disconnect(); } catch (e) {} }); mark.stop(); var p = parts; parts = null; return p; }
-      function done() {
-        var p = tidy(), from = start + len, peak = 0, all = [];   // the second time round, so echoes from the end carry over to the start
-        for (var c = 0; c < chans - 1; c++) {
-          var o = new Float32Array(len), pos = 0;
-          p.forEach(function (b) { var a = b[c], s = Math.max(0, from - pos), e = Math.min(a.length, from + len - pos); if (e > s) o.set(a.subarray(s, e), pos + s - from); pos += a.length; });
-          for (var i = 0; i < len; i++) { var x = Math.abs(o[i]); if (x > peak) peak = x; }
-          all.push(o);
+        if (!live) return;
+        var inb = e.inputBuffer, k, n = inb.length;
+        if (start < 0) { var mk = inb.getChannelData(chans - 1); for (k = 0; k < n; k++) if (mk[k] > 0.5) { start = have + k; break; } }
+        if (start >= 0) {
+          var from = start + pre, a = Math.max(0, from - have), z = Math.min(n, from + len - have);
+          if (z > a) for (k = 0; k < chans - 1; k++) all[k].set(inb.getChannelData(k).subarray(a, z), have + a - from);
+          say('Recording the sound… ' + Math.max(0, Math.ceil((from + len - have) / rate)) + 's');
         }
+        have += n; if (start >= 0 && have >= start + pre + len) done();
+      };
+      run(t0, tapeBars() - runUp()); ls.forEach(function (L) { L.g.gate.connect(L.tap); });
+      var gone = setTimeout(function () { if (live) { tidy(); off('That took too long. Keep this page open while it records, then try again.'); } }, (loopLen() + runUp() * barSec()) * 1000 + 15000);
+      function tidy() { clearTimeout(gone); sp.onaudioprocess = null; stop(); ls.forEach(function (L) { try { L.g.gate.disconnect(L.tap); } catch (e) {} L.tap = null; }); [merge, sp, mg].concat(splits).forEach(function (x) { try { x.disconnect(); } catch (e) {} }); mark.stop(); live = false; }
+      function done() {
+        tidy(); var peak = 0; all.forEach(function (o) { for (var i = 0; i < len; i++) { var x = Math.abs(o[i]); if (x > peak) peak = x; } });
         if (kind !== 'layers') {
           say('Making the file…');
           setTimeout(function () { sound(kind, mix(all, len, rate), rate).then(function (f) {
@@ -641,105 +696,147 @@
     s.onclick = function (e) { if (e.target === s) s.remove(); };
     document.body.appendChild(s); c.querySelector('button').focus();
   }
+  function btn(cls, text, label, fn) { var x = el('button', cls, text); if (label) x.setAttribute('aria-label', label); x.onclick = function () { if (rec || busy) return; fn(); }; return x; }
   function render() {
-    var n = layers.length, row = $('tdLayersRow');
-    if (tapes) tapes.draw(); if (peek) return;
-    $('tdName').textContent = called() + (visit && title && by ? ', from ' + by : ''); $('tdName').disabled = !layers.length; $('tdMine').textContent = 'My tapes' + (Shelf.count() ? ' (' + Shelf.count() + ')' : ''); $('tdNew').hidden = !n;
-    $('tdPlayBtn').textContent = playing ? '⏹ Stop' : n ? '▶ Play ' + plural(n) : '▶ Play';
-    if (!rec) $('tdRecBtn').textContent = n ? '● Record layer ' + (n + 1) : '● Record';
-    $('tdRedoBtn').classList.toggle('hidden', !mine || !!rec || layers.indexOf(mine) < 0);
+    var n = layers.length, row = $('tdLayersRow'); if (tapes) tapes.draw(); if (peek) return;
+    if (sel && layers.indexOf(sel) < 0) sel = null;
+    $('tdName').textContent = called() + (visit && title && by ? ', from ' + by : ''); $('tdName').disabled = !n; $('tdMine').textContent = 'My tapes' + (Shelf.count() ? ' (' + Shelf.count() + ')' : ''); $('tdNew').hidden = !n;
+    var pb = $('tdPlayBtn'); pb.textContent = playing ? '■' : '▶'; pb.appendChild(el('span', '', playing ? ' Stop' : ' Play')); pb.setAttribute('aria-label', playing ? 'Stop' : 'Play'); if (!rec) $('tdRecBtn').textContent = '● Record';
+    $('tdTracks').hidden = !n && !rec; $('tdAdd').hidden = !n || n >= MAX_LAYERS || !!rec; $('tdBars').disabled = !!rec;
+    var len = $('tdLen'), all = tapeBars(); len.disabled = !!rec; len.innerHTML = ''; LENGTHS.concat(LENGTHS.indexOf(all) < 0 ? [all] : []).sort(function (a, b) { return a - b; }).forEach(function (k) { var o = el('option', '', 'Loop ' + k); o.value = k; len.appendChild(o); }); len.value = String(all);
     row.innerHTML = '';
-    layers.forEach(function (L, i) {
-      var p = el('div', 'st-pill' + (L.m ? ' st-off' : '')), dot = el('span', 'st-dot'); dot.style.background = L.audio ? L.color : SYN[L.y].color; p.appendChild(dot);
-      var t = el(L.audio || L.y === HERE ? 'span' : 'a', 'st-name', (i + 1) + '. ' + name(L)); if (t.tagName === 'A') { t.href = L.y + '.html?tape=mine'; t.title = 'Go to ' + name(L) + '. This tape comes too'; } p.appendChild(t);
-      function b(text, label, fn) { var x = el('button', '', text); x.setAttribute('aria-label', label + ' ' + name(L)); x.onclick = function () { if (rec || busy) return; fn(); }; p.appendChild(x); }
-      b(L.m ? 'Unmute' : 'Mute', L.m ? 'Unmute' : 'Mute', function () { L.m = L.m ? 0 : 1; if (L.g) L.g.bus.gain.setTargetAtTime(L.m ? 0 : 1, ctx.currentTime, 0.01); var w = keep(); render(); if (w) say(w); });
-      if (!L.audio) b('Redo', L.y === HERE ? 'Record again:' : 'Go and record again:', function () { redo(L); });
-      b('✕', 'Remove', function () { remove(i); });
-      row.appendChild(p);
+    layers.forEach(function (L) {
+      var d = el('div', 'st-track' + (L.m ? ' st-off' : '') + (L === sel ? ' st-sel' : '')), c = L.audio ? L.color : SYN[L.y].color, dot = btn('st-dot', '', (L.m ? 'Unmute ' : 'Mute ') + name(L), function () { mute(L); }), i = el('i');
+      i.style.borderColor = c; if (!L.m) i.style.background = c; dot.appendChild(i); d.appendChild(dot);
+      var b = btn('st-name', name(L), name(L) + ': where it plays, and more', function () { pick(L); }); b.setAttribute('aria-expanded', String(L === sel)); d.appendChild(b); row.appendChild(d);
     });
-    paint();
+    if (rec) { var d = el('div', 'st-track'), h = el('span', 'st-dot'), i = el('i'); i.style.background = i.style.borderColor = '#fb7185'; h.appendChild(i); d.appendChild(h); d.appendChild(el('span', 'st-name', 'This take')); row.appendChild(d); }
+    more(); paint();
   }
-  // The strip: a lane for each layer, its notes, and a line showing where the tape is
+  function pick(L) { sel = sel === L ? null : L; render(); }
+  // The track you tapped: which bars it plays on, and what else you can do with it
+  function more() {
+    var box = $('tdTrack'), L = sel; box.innerHTML = ''; box.hidden = !L || !!rec; if (box.hidden) return;
+    var all = tapeBars(), size = (L.b || 16) / 4, sp = spots(L), acts = el('div', 'st-acts');
+    if (all > size) {
+      box.appendChild(el('p', '', name(L) + ' is ' + bars(size * 4) + ' long. Tap the bars where it starts.'));
+      var g = el('div', 'st-bars'), k;
+      for (k = 0; k < all; k++) (function (k) {
+        var at = sp.indexOf(k) >= 0, held = sp.some(function (x) { return k > x && k < x + size; }), b = btn(at ? 'st-at' : held ? 'st-held' : '', String(k + 1), 'Bar ' + (k + 1), function () { place1(L, k); }); b.setAttribute('aria-pressed', String(at)); g.appendChild(b);
+      })(k);
+      box.appendChild(g);
+      acts.appendChild(btn('', 'All the way', '', function () { arrange(function () { delete L.p; }); }));
+      acts.appendChild(btn('', 'Just the end', '', function () { arrange(function () { L.p = [all - size]; hold(); }); }));
+    } else box.appendChild(el('p', '', name(L) + ' fills the loop. To play it only now and then, make Loop longer.'));
+    if (L.y !== HERE && !L.audio) { var a = el('a', '', 'Open'); a.href = L.y + '.html?tape=mine'; a.setAttribute('aria-label', 'Go to ' + name(L) + '. This tape comes too'); acts.appendChild(a); }
+    if (!L.audio) acts.appendChild(btn('', 'Redo', (L.y === HERE ? 'Record again: ' : 'Go and record again: ') + name(L), function () { redo(L); }));
+    acts.appendChild(btn('st-del', 'Remove', 'Remove ' + name(L), function () { remove(layers.indexOf(L)); })); box.appendChild(acts);
+  }
+  function hold() { if (!tapeLen) tapeLen = tapeBars(); }   // once something is placed, the loop keeps its length
+  function place1(L, k) {
+    var sp = spots(L).slice(), i = sp.indexOf(k), size = (L.b || 16) / 4;
+    if (i >= 0) { if (sp.length === 1) { say('That’s the only place it plays. Tap another bar first, or mute it.'); return; } sp.splice(i, 1); }
+    else { sp = sp.filter(function (x) { return !(x < k && x + size > k) && !(x > k && x < k + size); }); sp.push(k); sp.sort(function (a, b) { return a - b; }); }   // it moves out of the way of the new one
+    var all = tapeBars(); arrange(function () { tapeLen = all; L.p = sp; });
+  }
+  // The tracks: each layer's notes along the bars. The line that moves is its own element, so playing doesn't redraw anything.
+  var view = { all: 4, w: 0, left: 0 }, drawn = '';
   function paint() {
-    var cv = $('tdView'), show = layers.length || rec; cv.style.display = show ? 'block' : 'none'; if (!show) return;
-    var lanes = layers.map(function (L) { return { c: L.audio ? L.color : SYN[L.y].color, b: L.b || 16, n: L.n || [], m: L.m, solid: !!L.audio }; });
-    if (rec) lanes.push({ c: '#fb7185', b: rec.beats, n: rec.n.concat(rec.hits.map(function (x) { return [x.ms, 60 + x.h.a % 24, 0, 90]; })), live: true });
-    var r = Math.min(3, window.devicePixelRatio || 1), w = cv.clientWidth, h = lanes.length * 16 + 4, c = cv.getContext('2d'); if (!w) return;
+    var cv = $('tdView'); if (peek || $('tdTracks').hidden) return;
+    var lanes = layers.map(function (L) { return { c: L.audio ? L.color : SYN[L.y].color, b: (L.b || 16) / 4, sp: spots(L), n: L.n || [], m: L.m, solid: !!L.audio, sel: L === sel }; }), all = tapeBars();
+    if (rec) { all = Math.max(all, rec.bar + rec.beats / 4); lanes.push({ c: '#fb7185', b: rec.beats / 4, sp: [rec.bar], n: rec.n.concat(rec.hits.map(function (x) { return [x.ms, 60 + x.h.a % 24, 0, 90]; })) }); }
+    var r = Math.min(2, window.devicePixelRatio || 1), w = cv.clientWidth, h = lanes.length * ROW + TOP, c = cv.getContext('2d'); if (!w) return;
     cv.style.height = h + 'px'; if (cv.width !== Math.round(w * r) || cv.height !== Math.round(h * r)) { cv.width = Math.round(w * r); cv.height = Math.round(h * r); }
     c.setTransform(r, 0, 0, r, 0, 0); c.clearRect(0, 0, w, h);
-    var all = lanes.reduce(function (n, L) { return Math.max(n, L.b); }, 4), px = w / all, bms = 60000 / (tapeBpm || hostBpm()), i;
-    for (i = 0; i < all; i++) { c.fillStyle = i % 4 ? 'rgba(148,163,184,.1)' : 'rgba(148,163,184,.32)'; c.fillRect(Math.round(i * px), 0, 1, h); }
+    var px = w / all, ms = barSec() * 1000, i; view = { all: all, w: w, left: cv.offsetLeft };
+    c.font = '600 11px system-ui,sans-serif'; c.textAlign = 'left';
+    for (i = 0; i < all; i++) {
+      c.fillStyle = i % 4 ? 'rgba(148,163,184,.14)' : 'rgba(148,163,184,.4)'; c.fillRect(Math.round(i * px), 4, 1, h - 4);
+      if (px > 17 || i % 4 === 0) { c.fillStyle = i === cursor ? '#fde68a' : '#94a3b8'; c.fillText(i + 1, i * px + 4, 17); }
+    }
+    if (cursor < all && cursor) { c.fillStyle = '#fde68a'; c.fillRect(cursor * px, 21, px, 3); }
     lanes.forEach(function (L, k) {
-      var y = 2 + k * 16, lo = 127, hi = 0; L.n.forEach(function (x) { lo = Math.min(lo, x[1]); hi = Math.max(hi, x[1]); });
+      var y = TOP + k * ROW, lo = 127, hi = 0; L.n.forEach(function (x) { lo = Math.min(lo, x[1]); hi = Math.max(hi, x[1]); });
+      if (L.sel) { c.fillStyle = 'rgba(148,163,184,.1)'; c.fillRect(0, y, w, ROW); }
       c.fillStyle = L.c;
-      for (var off = 0; off < all; off += L.b) {
-        c.globalAlpha = L.m ? 0.05 : 0.13; c.fillRect(off * px + 1, y + 1, L.b * px - 2, 14);
-        c.globalAlpha = L.m ? 0.25 : off ? 0.55 : 1; if (L.solid) c.fillRect(off * px + 1, y + 6, L.b * px - 2, 4);
-        L.n.forEach(function (x) { var a = off * px + x[0] / bms * px; c.fillRect(a, y + 2 + (hi > lo ? (hi - x[1]) / (hi - lo) : 0.5) * 9, Math.max(3, Math.min(x[3] / bms * px, (off + L.b) * px - a)), 3); });
-      }
+      L.sp.forEach(function (at, q) {
+        var end = Math.min(at + L.b, q + 1 < L.sp.length ? L.sp[q + 1] : all), x0 = at * px;
+        c.globalAlpha = L.m ? 0.07 : 0.2; c.fillRect(x0 + 1, y + 3, (end - at) * px - 2, ROW - 6);
+        c.globalAlpha = L.m ? 0.25 : 1; if (L.solid) c.fillRect(x0 + 1, y + 16, (end - at) * px - 2, 4);
+        L.n.forEach(function (x) { var a = x0 + x[0] / ms * px, z = end * px; if (a < z - 1) c.fillRect(a, y + 7 + (hi > lo ? (hi - x[1]) / (hi - lo) : 0.5) * (ROW - 17), Math.max(2, Math.min(x[3] / ms * px, z - a)), 3); });
+      });
+      c.globalAlpha = 1;
     });
-    c.globalAlpha = 1;
-    var t = !ctx || !(playing || rec) ? null : (ctx.currentTime - lag() - (rec ? rec.t0 : began)) * 1000 / bms;
-    if (t == null) return;
-    if (t >= 0) { c.fillStyle = rec ? '#fb7185' : '#fde68a'; c.fillRect(t % all * px - 1, 0, 2, h); }
+    if (!playing && !rec) $('tdHead').style.display = 'none';
   }
   var drawing = false;
-  function draw() { if (drawing) return; drawing = true; (function f() { if (!playing && !rec) { drawing = false; paint(); return; } paint(); requestAnimationFrame(f); })(); }
-  function redo(L) { if (rec || busy) return; var i = layers.indexOf(L); if (i < 0) return; if (playing) stop(); if (L.y !== HERE) { location.href = L.y + '.html?tape=redo' + i; return; } closeGuest(L); layers.splice(i, 1); replaceAt = i; before = L; render(); record(); if (!busy) putBack(); }
+  function draw() {
+    if (drawing) return; drawing = true; var head = $('tdHead'), at = -1;
+    (function f() {
+      if (!playing && !rec) { drawing = false; head.style.display = 'none'; paint(); return; }
+      requestAnimationFrame(f); if (peek) { head.style.display = 'none'; return; }
+      if (rec) { var k = rec.n.length + '/' + rec.hits.length; if (k !== drawn) { drawn = k; paint(); } }
+      var t = (ctx.currentTime - lag() - (rec ? rec.t0 : began)) / barSec() + (rec ? rec.bar : 0), x = t < 0 || (rec && t < rec.bar) ? -1 : Math.round((t % view.all) / view.all * view.w * 2) / 2;
+      if (x === at) return; at = x; head.style.display = x < 0 ? 'none' : 'block'; if (x >= 0) head.style.transform = 'translateX(' + (view.left + x) + 'px)';
+    })();
+  }
+  function tapped(e) {   // on the numbers: start from there. On a track: open it.
+    if (rec || busy) return; var b = $('tdView').getBoundingClientRect(), y = e.clientY - b.top;
+    if (y >= TOP) { var L = layers[Math.floor((y - TOP) / ROW)]; if (L) pick(L); return; }
+    cursor = Math.max(0, Math.min(tapeBars() - 1, Math.floor((e.clientX - b.left) / b.width * tapeBars()))); paint();
+    if (playing) run(ctx.currentTime + 0.05, cursor);
+    say(cursor ? 'Play and Record start at bar ' + (cursor + 1) + '. What you record plays once, there.' : 'Play and Record start at bar 1.');
+  }
+  function snapOn() { try { return localStorage.getItem('sonic-snap') !== '0'; } catch (e) { return true; } }
+  function flipSnap() { var on = !snapOn(); try { localStorage.setItem('sonic-snap', on ? '1' : '0'); } catch (e) {} say(on ? 'The next thing you record will be moved onto the beat.' : 'The next thing you record will stay exactly how you played it.'); }
+  function redo(L) { if (rec || busy) return; var i = layers.indexOf(L); if (i < 0) return; if (playing) stop(); if (L.y !== HERE) { location.href = L.y + '.html?tape=redo' + i; return; } closeGuest(L); layers.splice(i, 1); replaceAt = i; before = L; if (TAKES.indexOf((L.b || 16) / 4) >= 0) $('tdBars').value = String((L.b || 16) / 4); render(); record(); if (!busy) putBack(); }
 
-  var CSS = '.st-opts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.st-opts label{display:inline-flex;align-items:center;gap:7px;min-height:40px;box-sizing:border-box;padding:4px 12px;border-radius:12px;border:1px solid rgba(203,213,225,.16);background:#1f2430;color:#cbd5e1;font:600 13px system-ui,sans-serif;cursor:pointer}.st-opts select{font:700 14px system-ui,sans-serif;background:#1f2430;color:#f1f5f9;border:0;padding:6px 0}.st-opts input{width:18px;height:18px;margin:0;accent-color:#38bdf8}#tdView{display:none;width:100%;margin-top:8px;border-radius:8px;background:#07090e}' +
-    '.st-deck{font:13px system-ui,sans-serif}.st-deck .hidden{display:none!important}.st-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.st-title{font-weight:800;color:#fde68a;font-size:13px;margin-right:4px}' +
-    '.st-deck .st-row button,.st-deck .st-row label{font:700 14px system-ui,sans-serif;padding:10px 14px;border-radius:12px;border:1px solid rgba(203,213,225,.16);background:#1f2430;color:#f1f5f9;cursor:pointer}.st-deck #tdRecBtn{background:#be123c}.st-deck #tdRedoBtn{background:#b45309}.st-deck #tdPlayBtn{background:#047857}.st-deck #tdShareBtn{background:#1d4ed8}.st-deck #tdStatus{margin-top:8px;font:12px ui-monospace,Menlo,monospace;color:#94a3b8}' +
-    '.st-head{display:flex;gap:8px;align-items:center;margin-bottom:10px}#trackDeckBar .st-head button,#trackDeckBar #tdNew{font:700 14px system-ui,sans-serif;min-height:44px;padding:8px 14px;border-radius:12px;border:1px solid rgba(203,213,225,.16);background:#1f2430;color:#f1f5f9;cursor:pointer}.st-main{display:flex;flex-wrap:wrap;gap:8px}#trackDeckBar .st-main>button,#trackDeckBar .st-main>label{min-height:46px!important;font-size:14px}.st-main>#tdRecBtn{flex:3 1 150px}.st-main>#tdNew{flex:1 0 auto}.st-main>#tdPlayBtn,.st-main>#tdShareBtn{flex:1 1 84px;white-space:nowrap;padding-left:8px!important;padding-right:8px!important}.st-main>#tdExportBtn{flex:0 0 48px}.st-main>i{flex-basis:100%;height:0;margin-top:-8px}@media(max-width:359px){#tdShareBtn .sx-tag{display:none}#trackDeckBar .st-main{gap:7px}#trackDeckBar .st-main>button{font-size:13px}#trackDeckBar .st-main>#tdPlayBtn,#trackDeckBar .st-main>#tdShareBtn{flex:1 1 auto;padding-left:4px!important;padding-right:4px!important}#trackDeckBar .st-main>#tdExportBtn{flex:0 0 44px;min-width:44px;padding:0!important}#tdLayersRow .st-pill button{padding:5px 6px}#tdLayersRow .st-pill{font-size:13px;padding-left:9px;gap:5px}}@media(min-width:700px){.st-main>i{display:none}#trackDeckBar .st-main>button{flex:0 1 auto}}#trackDeckBar .st-head #tdName{flex:1;min-width:0;text-align:left;font-size:17px;background:none;border:0;padding:4px 2px;color:#fde68a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#tdName:not(:disabled)::after{content:" ✎";opacity:.6}#trackDeckBar #tdNew[hidden],#tdRedoBtn{display:none!important}' +
+  var CSS = '#trackDeckBar .hidden,#trackDeckBar [hidden]{display:none!important}#trackDeckBar .st-box{display:block;width:100%;font:13px/1.35 system-ui,sans-serif;color:#cbd5e1;text-align:left}' +
+    '#trackDeckBar .st-box button,#trackDeckBar .st-box select,#trackDeckBar .st-box a{box-sizing:border-box;margin:0;font:600 13px system-ui,sans-serif;min-height:40px!important;height:40px;padding:0 10px!important;border-radius:10px;border:0;background:#1f2430;color:#f1f5f9;cursor:pointer;white-space:nowrap;text-transform:none;letter-spacing:0;box-shadow:none}#trackDeckBar .st-box button:disabled,#trackDeckBar .st-box select:disabled{opacity:.55}' +
+    '.st-head,.st-main{display:flex;align-items:center;gap:6px}.st-main{margin-top:6px}#trackDeckBar .st-main button,#trackDeckBar .st-main select{height:44px;min-height:44px!important}#trackDeckBar .st-head #tdName{flex:1;min-width:0;text-align:left;font-size:15px;font-weight:700;background:none;padding:0 2px!important;color:#fde68a;overflow:hidden;text-overflow:ellipsis;opacity:1}#tdName:not(:disabled)::after{content:" ✎";opacity:.6}#trackDeckBar .st-head #tdNew,#trackDeckBar .st-head #tdMine{background:none;border:1px solid rgba(203,213,225,.2);color:#cbd5e1}' +
+    '.st-rec{display:flex;flex:1 1 0;min-width:0;max-width:300px}#trackDeckBar .st-rec #tdRecBtn{flex:1;min-width:0;background:#be123c;border-radius:10px 0 0 10px;font-weight:700}#trackDeckBar .st-rec #tdBars{background:#9f1239;border-radius:0 10px 10px 0;padding:0 4px!important;border-left:1px solid rgba(255,255,255,.25)}#trackDeckBar #tdPlayBtn{background:#047857;font-weight:700;min-width:74px}#trackDeckBar #tdShareBtn{background:#1d4ed8;font-weight:700}#trackDeckBar #tdExportBtn{width:40px;padding:0!important;flex:none}#trackDeckBar .st-rec #tdRecBtn{padding:0 4px!important}@media(max-width:419px){#tdShareBtn .sx-tag{display:none}}@media(max-width:359px){#trackDeckBar .st-rec #tdBars{-webkit-appearance:none;appearance:none;text-align:center;width:48px}#tdShareBtn .sx-tag,#tdPlayBtn span{display:none}#trackDeckBar .st-main button,#trackDeckBar .st-main select{font-size:12px!important;padding-left:7px!important;padding-right:7px!important}#trackDeckBar .st-rec #tdRecBtn{padding:0 2px!important}#trackDeckBar .st-rec #tdBars{padding:0 2px!important}#trackDeckBar #tdPlayBtn{min-width:42px}}' +
+    '#trackDeckBar #tdStatus{display:block;margin:6px 0 0;font:12px/1.35 system-ui,sans-serif;color:#94a3b8;min-height:16px}' +
+    '#tdTracks{position:relative;margin-top:6px;border-radius:10px;background:#0b0e15;overflow:hidden;--name:118px}@media(min-width:700px){#tdTracks{--name:190px}}#tdView{position:absolute;left:var(--name);top:0;width:calc(100% - var(--name));touch-action:manipulation;cursor:pointer}#tdHead{display:none;position:absolute;left:0;top:0;bottom:0;width:2px;background:#fde68a;pointer-events:none;will-change:transform}' +
+    '#trackDeckBar .st-box #tdLen{display:block;width:calc(var(--name) - 6px);height:26px;min-height:26px!important;background:none;color:#fde68a;font-size:12px;padding:0 4px!important}#trackDeckBar #tdLayersRow{display:block;margin:0;width:var(--name)}#trackDeckBar .st-track{display:flex;align-items:center;height:36px;padding:0;margin:0;border:0;border-radius:0;background:none}#trackDeckBar .st-track.st-sel{background:rgba(148,163,184,.1)}#trackDeckBar .st-track .st-dot{flex:none;display:flex;align-items:center;justify-content:center;width:34px;height:36px;min-height:36px!important;padding:0!important;background:none}.st-dot i{width:11px;height:11px;border-radius:50%;border:2px solid}#trackDeckBar .st-track .st-name{flex:1;min-width:0;height:36px;min-height:36px!important;line-height:36px;text-align:left;padding:0 6px 0 0!important;background:none;color:#e2e8f0;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#trackDeckBar .st-off .st-name{opacity:.55;text-decoration:line-through}' +
+    '#tdTrack{margin-top:6px;padding:8px;border-radius:10px;background:#141926}#tdTrack p{margin:0 0 6px;font:12px/1.35 system-ui,sans-serif;color:#cbd5e1}.st-bars{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin-bottom:6px}@media(min-width:700px){.st-bars{grid-template-columns:repeat(16,1fr)}}#trackDeckBar .st-bars button{padding:0!important;min-width:0;background:#262d3d;color:#94a3b8}#trackDeckBar .st-bars .st-at{background:#fde68a;color:#111827}#trackDeckBar .st-bars .st-held{background:#5b5535;color:#fde68a}.st-acts{display:flex;flex-wrap:wrap;gap:6px}#trackDeckBar .st-acts a{display:inline-flex;align-items:center;text-decoration:none}#trackDeckBar .st-acts .st-del{color:#fda4af}' +
+    '#trackDeckBar .st-box #tdAdd{display:flex;align-items:center;margin-top:6px;background:none;border:1px dashed #475569;color:#cbd5e1;text-decoration:none;justify-content:center;height:40px}' +
     '.st-frame{position:fixed;left:-2000px;top:0;width:390px;height:760px;border:0;opacity:0;pointer-events:none}' +
-    '#tdLayersRow{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:6px}#tdLayersRow:not(:empty){margin-top:8px}' +
-    '.st-pill{display:flex;align-items:center;gap:6px;padding:3px 4px 3px 12px;border-radius:14px;background:#0f172a;border:1px solid #334155;color:#e2e8f0;font:600 14px system-ui,sans-serif}' +
-    '.st-dot{flex:none;width:9px;height:9px;border-radius:50%}.st-name{flex:1;min-width:0;display:flex;align-items:center;min-height:44px;color:inherit;overflow-wrap:anywhere;line-height:1.2}.st-off .st-name{opacity:.5;text-decoration:line-through}' +
-    '.st-pill button{font:600 13px system-ui,sans-serif;min-width:44px;min-height:40px;padding:5px 9px;border-radius:11px;border:0;background:#1e293b;color:#cbd5e1;cursor:pointer}' +
-    '.st-bring{font:600 12px system-ui,sans-serif;padding:7px 12px;border-radius:99px;border:1px dashed #475569;background:none;color:#cbd5e1;cursor:pointer}' +
     '.st-sheet{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;z-index:85;padding:16px}' +
     '.st-card{background:#111827;color:#f1f5f9;border:1px solid rgba(203,213,225,.2);border-radius:18px;padding:16px;width:100%;max-width:440px;display:flex;flex-direction:column;gap:10px;font:14px/1.45 system-ui,sans-serif;max-height:90vh;overflow:auto}' +
     '.st-card b{font-size:16px}.st-card p{margin:0;color:#cbd5e1}.st-card .st-url{font:13px ui-monospace,Menlo,monospace;word-break:break-all;color:#fde68a}' +
     '.st-card button{font:700 14px system-ui,sans-serif;padding:12px;border-radius:12px;border:1px solid rgba(203,213,225,.2);background:#1f2937;color:#f1f5f9;cursor:pointer;text-align:left}' +
     '.st-card button small{display:block;margin-top:4px;font:400 13px/1.4 system-ui,sans-serif;color:#cbd5e1}.st-card .st-go{background:#1d4ed8;border-color:transparent}.st-card .st-go small{color:#dbeafe}.st-card .st-plain{background:none;text-align:center}';
 
-  function head() {   // its name, the list, and a new one right beside Record
-    var h = el('div', 'st-head'), n = el('button'), m = el('button', '', 'My tapes'), f = el('button', '', '+ New tape'), box = $('trackDeckBar').querySelector('.st-title'); n.id = 'tdName'; m.id = 'tdMine'; f.id = 'tdNew';
+  // Every page comes with the buttons. This lays them out: its name, one row of buttons, then the tracks.
+  function build() {
+    var bar = $('trackDeckBar'), box = el('div', 'st-box'), h = el('div', 'st-head'), g = el('div', 'st-main'), rb = el('div', 'st-rec'), tr = el('div'), n = el('button'), m = el('button', '', 'My tapes'), f = el('button', '', '+ New'), st = el('div'), row = el('div'), cv = el('canvas'), hd = el('div'), track = el('div'), add = el('a', '', '+ Add another synth'), sb = el('select'), len = el('select'), keepers = ['tdRecBtn', 'tdPlayBtn', 'tdShareBtn', 'tdExportBtn', 'tdLoadInput'].map($), hello = $('tdStatus').textContent;
+    n.id = 'tdName'; m.id = 'tdMine'; f.id = 'tdNew'; st.id = 'tdStatus'; row.id = 'tdLayersRow'; cv.id = 'tdView'; hd.id = 'tdHead'; tr.id = 'tdTracks'; track.id = 'tdTrack'; add.id = 'tdAdd'; sb.id = 'tdBars'; len.id = 'tdLen';
+    st.setAttribute('role', 'status'); cv.setAttribute('aria-hidden', 'true'); sb.setAttribute('aria-label', 'How long to record'); len.setAttribute('aria-label', 'How many bars the tape is before it goes round again'); f.setAttribute('aria-label', 'New tape');
     n.title = 'Change the name'; n.onclick = function () { if (rec || busy || !layers.length) return; window.SonicExport.ask('What’s this tape called?', { value: title, max: 30, hint: 'Rainy bus', go: 'Name it' }, setName); };
-    m.onclick = myTapes; f.onclick = newTape; h.appendChild(n); h.appendChild(m); var top = $('tdRecBtn').parentNode; while (top.parentNode && top.parentNode.id !== 'trackDeckBar') top = top.parentNode;
-    top.parentNode.insertBefore(h, top); if (box) box.style.display = 'none';
-    // the same row on every synth: Record and + New tape, then Play, Send and the … menu
-    var g = el('div', 'st-main'), was = $('tdRecBtn').parentNode; was.insertBefore(g, $('tdRecBtn')); [$('tdRecBtn'), f, el('i'), $('tdPlayBtn'), $('tdShareBtn'), $('tdExportBtn')].forEach(function (x) { g.appendChild(x); }); g.style.flex = '1 1 100%';
-    Array.prototype.forEach.call(was.children, function (x) { if (x.tagName === 'SPAN' && /tape deck/i.test(x.textContent)) x.style.display = 'none'; });
-  }
-  function options() {   // how long, and whether to tidy the timing
-    var o = el('div', 'st-opts'), st = $('tdStatus'), top = $('tdRecBtn').parentNode, cv = el('canvas'); cv.id = 'tdView'; cv.setAttribute('aria-hidden', 'true');
-    o.innerHTML = '<label>Record <select id="tdBars"><option value="1">1 bar</option><option value="2">2 bars</option><option value="4" selected>4 bars</option></select></label><label><input id="tdSnap" type="checkbox"> Snap to the beat</label>';
-    while (top.parentNode && top.parentNode.id !== 'trackDeckBar') top = top.parentNode;
-    top.parentNode.insertBefore(o, top.nextSibling); $('tdLayersRow').parentNode.insertBefore(cv, $('tdLayersRow'));
-    if (window.sonicBars) $('tdBars').value = String(window.sonicBars);   // a page that knows how long its tune is
-    var s = $('tdSnap'); try { s.checked = localStorage.getItem('sonic-snap') !== '0'; } catch (e) { s.checked = true; }
-    s.onchange = function () { try { localStorage.setItem('sonic-snap', s.checked ? '1' : '0'); } catch (e) {} say(s.checked ? 'The next thing you record will be tidied onto the beat.' : 'The next thing you record will stay exactly how you played it.'); };
-    if (!snaps()) s.parentNode.style.display = 'none';   // a machine is on the beat already, and a slow bow has no beat to go to
-    if (spec.clock && core.spec.hello) st.textContent = core.spec.hello;
+    m.onclick = myTapes; f.onclick = newTape; add.href = 'index.html?add=1'; cv.onclick = tapped; add.onclick = function (e) { if (rec || busy) e.preventDefault(); };
+    TAKES.forEach(function (k) { var o = el('option', '', bars(k * 4)); o.value = k; sb.appendChild(o); }); sb.value = '4'; if (TAKES.indexOf(window.sonicBars) >= 0) sb.value = String(window.sonicBars);   // a page that knows how long its tune is
+    len.onchange = function () { var v = +len.value; if (rec || busy) return; arrange(function () { tapeLen = v; }); };
+    [n, f, m].forEach(function (x) { h.appendChild(x); }); rb.appendChild(keepers[0]); rb.appendChild(sb); g.appendChild(rb); keepers.slice(1).forEach(function (x) { g.appendChild(x); });
+    [len, row, cv, hd].forEach(function (x) { tr.appendChild(x); }); [h, g, st, tr, track, add].forEach(function (x) { box.appendChild(x); });
+    var tag = keepers[2].querySelector('.sx-tag'); keepers[2].textContent = 'Send'; if (tag) keepers[2].appendChild(tag); keepers[2].setAttribute('aria-label', 'Send tape');
+    bar.innerHTML = ''; bar.appendChild(box); st.textContent = spec.clock && core.spec.hello || hello;
   }
   function boot() {
     var st = el('style'); st.textContent = CSS; document.head.appendChild(st);
     Object.keys(spec.calls || {}).forEach(function (k) { wrap(k, spec.calls[k]); });
-    $('tdRecBtn').onclick = record; $('tdRedoBtn').onclick = function () { redo(mine); };
+    build(); $('tdRecBtn').onclick = record;
     $('tdPlayBtn').onclick = function () { if (rec) cancelRec('Stopped. That take was not kept.'); else if (playing) { stop(); say('Stopped'); } else play(); };
     $('tdShareBtn').onclick = share; var more = $('tdExportBtn'), load = $('tdLoadInput'); more.onclick = moreMenu; more.textContent = '⋯'; more.classList.add('sx-more'); more.setAttribute('aria-label', 'More: save files, load files and get help'); more.setAttribute('aria-haspopup', 'dialog');
-    (load.closest('label') || load).style.setProperty('display', 'none', 'important');
+    load.style.setProperty('display', 'none', 'important');
     $('tdLoadInput').onchange = function (e) { var f = e.target.files[0]; e.target.value = ''; if (f && !rec && !busy) loadFile(f); };
     // The synth goes quiet when its take starts looping, so you hear the tape. Touch it and it's back.
     ['pointerdown', 'keydown', 'click'].forEach(function (ev) { window.addEventListener(ev, function (e) { if (e.target && e.target.closest && e.target.closest('#trackDeckBar,.st-sheet,.sx-menu,.sx-sheet')) return; if (e.isTrusted) hush(false); }, true); });
-    options(); head(); render(); window.addEventListener('resize', paint);
+    render(); window.addEventListener('resize', paint);
     window.addEventListener('pageshow', function (e) { if (e.persisted) away(); }); document.addEventListener('visibilitychange', function () { if (!document.hidden) away(); }); window.addEventListener('sonic-shelf', function () { if (tapes) tapes.draw(); away(); render(); });
     var id = new URLSearchParams(location.search).get('tape'), theirs = /^[\w-]{10,40}$/.test(id || ''), again = /^redo(\d)$/.exec(id || ''); if (!theirs) follow(); if (!id) return;
     try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) {}
     window.addEventListener('load', function () {
-      if (!theirs) { if (layers.length) $('trackDeckBar').scrollIntoView({ block: 'end' }); if (again && layers[+again[1]]) say('Tap Redo on layer ' + (+again[1] + 1) + ' to record it again.'); if (id === 'send') share(); return; }
+      if (!theirs) { if (layers.length) $('trackDeckBar').scrollIntoView({ block: 'end' }); if (again && layers[+again[1]]) { sel = layers[+again[1]]; render(); say('Tap Redo to record layer ' + (+again[1] + 1) + ' again.'); } if (id === 'send') share(); return; }
       var own = Shelf.list().filter(function (r) { return (r.links || []).indexOf(id) >= 0; })[0], added = Shelf.list().some(function (r) { return r.from === id; });
       if (own && openTape(own.id)) { say('This one is yours, so it opened from My tapes.'); $('trackDeckBar').scrollIntoView({ block: 'end' }); return; }
       say('Opening the tape…');
@@ -756,7 +853,7 @@
     _ready: function (n, api) { var w = waiting[n]; delete waiting[n]; if (w) w(api); },
     live: live, tape: tape, clean: clean, layers: function () { return layers; }, isPlaying: function () { return playing; }, note: note,
     beat: function () { return rec ? { t0: rec.t0, bpm: tapeBpm } : playing ? { t0: began, bpm: tapeBpm } : null; },   // where the beat is, for a page that wants to join in
-    setBars: function (n) { var b = $('tdBars'); if (b && !rec) b.value = String(n); }, recording: function () { return !!rec; }
+    setBars: function (n) { var b = $('tdBars'); if (b && !rec && TAKES.indexOf(n) >= 0) b.value = String(n); }, recording: function () { return !!rec; }
   };
   if (spec && $('trackDeckBar')) boot();
 })();

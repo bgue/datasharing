@@ -2,7 +2,10 @@
    - Phones only allow audio to start from certain events (the END of a touch, a click, a key).
      Many instruments start on pointerdown, so any sleeping audio is woken on the next allowed one.
    - iPhones mute web audio when the ring/silent switch is off, unless the page says it is playing music.
-   - The microphone needs a different iPhone audio mode, set just before asking for it. */
+   - The microphone needs a different iPhone audio mode, set just before asking for it.
+   It also saves battery. With nothing sounding and nobody touching the page, it draws less often after 5 seconds, and
+   turns the audio off after a minute. The next touch brings both back. A page that is played without touching it
+   (by moving the phone, say) sets window.sonicStayUp = true. */
 (function () {
   'use strict';
   // Opened by a tape deck (sonic-tape.js) in a hidden frame, to play one layer: borrow the deck's audio, draw nothing.
@@ -14,7 +17,7 @@
   var Native = window.AudioContext || window.webkitAudioContext;
   if (!Native || window.__sonicUnlock) return;
   window.__sonicUnlock = true;
-  var live = [], silent = null, micOn = false;
+  var live = [], silent = null, micOn = false, camOn = false;
   var iOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
   function session(type) { try { if (navigator.audioSession) navigator.audioSession.type = type; } catch (e) {} }
@@ -48,7 +51,11 @@
     var c = opts === undefined ? new Native() : new Native(opts);
     live.push(c);
     // The page's own sound goes through one gain, so the tape deck can hush it without touching the page's volume.
-    try { var real = c.destination, gate = c.createGain(); gate.connect(real); Object.defineProperty(c, 'destination', { get: function () { return gate; } }); c.sonicOut = real; c.sonicGate = gate; } catch (e) {}
+    // Two meters say when it's quiet: own hears the page, all hears the page and the tape.
+    try {
+      var real = c.destination, gate = c.createGain(), own = c.createAnalyser(), all = c.createAnalyser(); own.fftSize = all.fftSize = 32768;
+      own.connect(gate); gate.connect(all); all.connect(real); Object.defineProperty(c, 'destination', { get: function () { return own; } }); c.sonicOut = all; c.sonicGate = gate; c.sonicMeters = [own, all];
+    } catch (e) {}
     pastSwitch();   // the first tap is often the one that creates the audio, so don't wait for the next
     return c;
   }
@@ -56,14 +63,37 @@
   window.AudioContext = Wrapped;
   if (window.webkitAudioContext) window.webkitAudioContext = Wrapped;
 
+  // ---------- resting ----------
+  var touched = Date.now(), heard = Date.now(), heardAny = Date.now(), slow = 0, asleep = false, busyMidi = false, buf = null, down = 0;
+  function loud(a) { if (!buf || buf.length !== a.fftSize) buf = new Float32Array(a.fftSize); a.getFloatTimeDomainData(buf); for (var i = 0; i < buf.length; i += 3) if (buf[i] > 0.0004 || buf[i] < -0.0004) return true; return false; }
+  function check() {
+    var now = Date.now(), T = window.SonicTape;
+    if (down || micOn || camOn || window.sonicStayUp || (T && T.recording && T.recording())) touched = now;
+    live.forEach(function (c) { if (c.state !== 'running' || !c.sonicMeters) return; if (loud(c.sonicMeters[0])) heard = heardAny = now; else if (loud(c.sonicMeters[1]) || (T && T.isPlaying && T.isPlaying())) heardAny = now; });
+    var still = now - Math.max(touched, heard); slow = still > 60000 ? 100 : still > 5000 ? 50 : 0;
+    if (!asleep && !busyMidi && now - Math.max(touched, heardAny) > 60000) { asleep = true; live.forEach(function (c) { if (c.state === 'running') quiet(c.suspend()); }); if (silent) silent.pause(); }
+  }
+  setInterval(check, 600);
+  function active(e) { touched = Date.now(); slow = 0; if (asleep) { asleep = false; wake(); } }
+  ['pointerdown', 'pointermove', 'touchstart', 'keydown', 'wheel', 'input'].forEach(function (ev) { window.addEventListener(ev, active, { capture: true, passive: true }); });
+  window.addEventListener('pointerdown', function () { down = 1; }, true); ['pointerup', 'pointercancel', 'blur'].forEach(function (ev) { window.addEventListener(ev, function () { down = 0; }, true); });
+  var raf = window.requestAnimationFrame.bind(window), caf = window.cancelAnimationFrame.bind(window), later = {}, nextLater = -1;
+  window.requestAnimationFrame = function (fn) {
+    if (!slow) return raf(fn);
+    var id = nextLater--; later[id] = { t: setTimeout(function () { later[id].r = raf(function (t) { delete later[id]; fn(t); }); }, slow - 12) }; return id;
+  };
+  window.cancelAnimationFrame = function (id) { var x = later[id]; if (!x) return caf(id); clearTimeout(x.t); if (x.r) caf(x.r); delete later[id]; };
+  if (navigator.requestMIDIAccess) try { var midi = navigator.requestMIDIAccess.bind(navigator); navigator.requestMIDIAccess = function (o) { return midi(o).then(function (a) { if (a.inputs && a.inputs.size) busyMidi = true; return a; }); }; } catch (e) {}
+
   ['touchend', 'pointerup', 'mousedown', 'click', 'keydown'].forEach(function (ev) { window.addEventListener(ev, wake, { capture: true, passive: true }); });
-  document.addEventListener('visibilitychange', function () { if (document.hidden) { if (silent) silent.pause(); } else wake(); });
+  document.addEventListener('visibilitychange', function () { if (document.hidden) { if (silent) silent.pause(); } else { active(); wake(); } });
 
   var md = navigator.mediaDevices;
   if (md && md.getUserMedia) {
     var ask = md.getUserMedia.bind(md);
     try {
       md.getUserMedia = function (c) {
+        if (c && c.video) camOn = true;
         if (!c || !c.audio) return ask(c);
         micOn = true; session('play-and-record');
         return ask(c).catch(function (e) { micOn = false; session('playback'); throw e; });

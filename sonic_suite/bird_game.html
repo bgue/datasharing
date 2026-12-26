@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="robots" content="noindex">
 <title>Magpie Run — Sonic Suite</title>
-  <script src="sonic-unlock.js"></script>
+  <script>window.sonicStayUp = true;</script><script src="sonic-unlock.js"></script>
 <link rel="stylesheet" href="sonic-page.css" />
 <style>
   :root { --accent: #fbbf24; }
@@ -44,7 +44,7 @@ const BX = 64, GROUND = 54, TOP = 262, G = 860, FLAP = 272;   // the bird's x, s
 let W = 300, H = 400, scale = 1, dpr = 1, mode = 'wait', bird, things, run, speed, nextAt, best = load('sonic-bird', 0), overAt = 0, last = 0, wing = 0, feathers = [], beatOn = load('sonic-bird-beat', true);
 
 function size() {
-  dpr = Math.min(3, window.devicePixelRatio || 1); const w = cv.clientWidth, h = cv.clientHeight; if (!w) return;
+  dpr = Math.min(2, window.devicePixelRatio || 1); const w = cv.clientWidth, h = cv.clientHeight; if (!w) return;
   cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); scale = Math.min(h / 330, w / 300); W = w / scale; H = h / scale;
 }
 function fresh() { bird = { y: 120, v: 0, down: false }; things = []; run = 0; speed = 125; nextAt = W + 160; feathers = []; }

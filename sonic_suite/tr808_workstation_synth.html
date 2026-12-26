@@ -654,7 +654,7 @@
     const sCtx = scopeCanvas.getContext('2d');
     function drawScope() {
       const r = scopeCanvas.parentElement.getBoundingClientRect();
-      const dpr = window.devicePixelRatio || 1;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
       if (scopeCanvas.width !== r.width * dpr) {
         scopeCanvas.width = r.width * dpr;
         scopeCanvas.height = r.height * dpr;

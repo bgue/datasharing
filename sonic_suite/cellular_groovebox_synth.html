@@ -448,7 +448,7 @@
 
     function resizeGrid() {
       const r = gridCanvas.parentElement.getBoundingClientRect();
-      const dpr = window.devicePixelRatio || 1;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
       gridCanvas.width = r.width * dpr;
       gridCanvas.height = r.height * dpr;
       gCtx.setTransform(dpr, 0, 0, dpr, 0, 0);

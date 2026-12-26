@@ -104,7 +104,7 @@
       absStep = 0; nextT = at > ctx.currentTime - 0.2 ? at : ctx.currentTime + 0.08;
       var g = at == null && window.SonicTape && window.SonicTape.beat ? window.SonicTape.beat() : null;
       if (g && g.bpm === S.bpm) { absStep = Math.max(0, Math.ceil((nextT - g.t0) / stepDur())); nextT = g.t0 + absStep * stepDur(); }   // a tape is going: come in on its beat
-      playing = true; clearInterval(timer); timer = setInterval(sched, 25); sched();
+      playing = true; clearInterval(timer); timer = setInterval(sched, 40); sched();
     }
     function stop() { playing = false; clearInterval(timer); timer = null; }
     function sched() {

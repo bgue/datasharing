@@ -383,7 +383,7 @@
     let draggingTape = false;
 
     function resizeCanvases() {
-      const dpr = window.devicePixelRatio || 1;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
       const fbRect = fbCanvas.parentElement.getBoundingClientRect();
       fbCanvas.width = fbRect.width * dpr;
       fbCanvas.height = fbRect.height * dpr;

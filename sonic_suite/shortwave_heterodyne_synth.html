@@ -465,7 +465,7 @@
 
     function resizeDial() {
       const r = dialCanvas.parentElement.getBoundingClientRect();
-      const dpr = window.devicePixelRatio || 1;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
       dialCanvas.width = r.width * dpr;
       dialCanvas.height = r.height * dpr;
       dCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
