@@ -53,7 +53,10 @@ See a sound, draw one, and send it through effects.
 - Below it a canvas of boxes joined by lines, from the wave to the speaker. Boxes: wave, second wave, filter, envelope, wobble, crunch, echo, room, mix.
 - Lines only go forward, so nothing can loop back and scream.
 - Tap any line to see the wave at that point. That's the part that teaches.
-- Starts with three boxes. Eight slots to keep your own sounds, and a sound can be sent as a link.
+- Starts with three boxes. A sound can be sent as a link.
+- Eight pads along the bottom, one for each saved sound. Tap a pad to play it, or hold it to save what you've made there.
+- A switch turns the pads into eight notes of a scale, all playing the sound you're working on.
+- The pads record to a tape.
 
 ### 6. Keys and Steps
 A normal piano keyboard with a step sequencer.
