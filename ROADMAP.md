@@ -1,0 +1,68 @@
+# Roadmap: next synths
+
+Nothing here is built yet. Names are placeholders.
+
+## What makes something an instrument here
+
+- One sound. No band, no beat underneath, no notes that play themselves.
+- Each movement does one thing, and it always does the same thing.
+- You can play it badly. It gets better with practice.
+- It records to a tape like the others.
+
+## Simple instruments, played with the phone's sensors
+
+### 1. Long Drone
+Two strings holding one note for as long as you like. Put a thumb down to start it.
+
+- Turn around (compass): brings in one overtone at a time, so each direction has its own colour.
+- Lean (gravity): pulls the second string out of tune. You hear it wobble, and level is in tune.
+- Tip (gravity): darker or brighter.
+- Everything moves slowly. A quick jerk does very little.
+- Settings: the note, and how far apart the strings are (same, fifth, octave).
+
+### 2. Singing Bowl
+Hold the phone flat and move it in small circles to keep the bowl ringing.
+
+- Circling speed (gyroscope): louder as you go. Too fast and it rattles. Stop and it fades by itself.
+- Tap the back (accelerometer): strikes it.
+- Settings: three bowl sizes.
+
+### 3. Compass Bells
+Eight bells standing in a circle around you. Face one and flick the phone to ring it.
+
+- Direction (compass) picks the bell. How hard you flick (accelerometer) is how loud.
+- No picture needed after a while. You learn where the notes are.
+- Settings: the scale.
+
+## Bigger ones
+
+### 4. Two Phones
+Two phones side by side, sharing one room. A ball goes back and forth, and each phone plays its own side.
+
+- One phone shows a QR code and the other scans it. That joins them.
+- Tap to hit the ball when it arrives. Where you hit it picks the note, and how early or late you are changes the speed.
+- Miss it and the last note echoes from phone to phone, quieter each time, until somebody serves.
+- Drawn in lines, like the Windpipe screen. The ball leaves one screen and comes in on the other.
+- Needs a small message relay on our server. The ball takes at least half a second to cross, so the message arrives before the ball does.
+- To test first: how closely two real phones can agree on the time.
+
+### 5. Wave Bench
+See a sound, draw one, and send it through effects.
+
+- A scope across the top: the wave, and the overtones in it.
+- Below it a canvas of boxes joined by lines, from the wave to the speaker. Boxes: wave, second wave, filter, envelope, wobble, crunch, echo, room, mix.
+- Lines only go forward, so nothing can loop back and scream.
+- Tap any line to see the wave at that point. That's the part that teaches.
+- Starts with three boxes. Eight slots to keep your own sounds, and a sound can be sent as a link.
+
+### 6. Keys and Steps
+A normal piano keyboard with a step sequencer.
+
+- Two octaves, black and white keys, and buttons to go up or down. Works with a plugged-in MIDI keyboard where the browser allows it.
+- A row of 16 steps. Tap a step, then a key, or play along and it fills in.
+- Hold, slide and accent on each step. Up to four bars.
+- Five or six plain sounds, plus anything saved in Wave Bench.
+
+## Order
+
+1, then 6, then 5, then 4. Two and 3 share most of their code with 1.
