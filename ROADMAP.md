@@ -54,8 +54,8 @@ See a sound, draw one, and send it through effects.
 - Lines only go forward, so nothing can loop back and scream.
 - Tap any line to see the wave at that point. That's the part that teaches.
 - Starts with three boxes. A sound can be sent as a link.
-- Eight pads along the bottom, one for each saved sound. Tap a pad to play it, or hold it to save what you've made there.
-- A switch turns the pads into eight notes of a scale, all playing the sound you're working on.
+- Sixteen pads, four rows of four, one for each saved sound. Tap a pad to play it, or hold it to save what you've made there.
+- A switch turns the pads into sixteen notes of a scale, low at the bottom left, all playing the sound you're working on.
 - The pads record to a tape.
 
 ### 6. Keys and Steps
