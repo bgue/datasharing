@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="robots" content="noindex">
+<title>My tapes — Sonic Suite</title>
+<link rel="stylesheet" href="sonic-page.css" />
+<style>
+  .wrap { max-width: 1000px; }
+  #find { box-sizing: border-box; width: 100%; margin: 0 0 16px; padding: 12px 14px; border-radius: 12px; border: 1px solid #475569; background: #0f172a; color: #f1f5f9; font: 16px system-ui, sans-serif; }
+</style>
+</head>
+<body>
+<script src="sonic-family.js"></script>
+<div class="wrap">
+  <header>
+    <h1>My tapes <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Every tape on this phone. They save by themselves.</small></h1>
+    <div class="row"><a class="home" href="index.html">← All synths</a></div>
+  </header>
+  <input id="find" type="search" placeholder="Find a tape, a synth or initials" aria-label="Find a tape, a synth or initials" autocomplete="off" hidden>
+  <div id="all"></div>
+</div>
+<script src="sonic-tape-synths.js"></script>
+<script src="sonic-shelf.js"></script>
+<script>
+  // Every tape on this phone. sonic-shelf.js draws them.
+  const f = document.getElementById('find'), t = SonicShelf.tiles(document.getElementById('all'));
+  f.hidden = SonicShelf.count() < 6; f.oninput = () => t.find(f.value);
+</script>
+</body>
+</html>

@@ -585,3 +585,21 @@ test('the register, prizes, tape names and locked liner notes', async () => {
   assert.deepStrictEqual([await notes('PRZ'), await notes('REM'), await notes('')], [[1, 2], [], []]);
   await lock({ cards: 'all' }); assert.strictEqual((await js()).match(/"locked":true/g).length, 53); await lock({ cards: 'all', locked: false }); assert.strictEqual(await js(), whole);
 });
+
+test('a tape’s travels: who started it, who added what, who opened it', async () => {
+  const L = (y, n) => ({ y, e: [[n, 0, 1]], n: [] }), H = () => ({ 'Content-Type': 'application/json', Origin: base, 'Fly-Client-IP': freshIp() });
+  const up = async (by, from, layers, name) => (await post({ kind: 'notes', synth: 'moss_synth.html', by, from, tape: { v: 2, bpm: 90, beats: 16, name, layers } }, { token: freshToken() })).json();
+  const play = (tape, who) => fetch(base + '/api/events', { method: 'POST', headers: H(), body: JSON.stringify({ what: 'play', synth: 'moss_synth.html', tape, who }) });
+  const trip = async (id) => { const r = await fetch(base + '/api/tapes/' + id + '/travels', { headers: H() }); return r.status === 200 ? r.json() : r.status; };
+  const a = L('moss_synth', 1), b = L('air_harp_synth', 2), c = L('blip_synth', 3);
+  const one = await up('AAA', undefined, [a], 'Bus'), two = await up('BBB', one.id, [a, b, b], 'Bus'), three = await up('CCC', two.id, [b, b, c]), other = await up('DDD', one.id, [a]);
+  await Promise.all([play(one.id, 'BBB'), play(one.id, 'BBB'), play(one.id, 'AAA'), play(one.id), play(two.id, 'CCC'), play('nope', 'CCC')]); await new Promise(r => setTimeout(r, 200));
+  const t = await trip(two.id);
+  assert.deepStrictEqual(t.steps.map(s => [s.by, s.layers, s.add]), [['AAA', 1, ['moss_synth']], ['BBB', 3, ['air_harp_synth', 'air_harp_synth']], ['CCC', 3, ['blip_synth']]]);
+  assert.deepStrictEqual(t.opened.map(o => o.by + '<' + o.from).sort(), ['<AAA', 'BBB<AAA', 'CCC<BBB']);
+  assert.strictEqual((await trip(one.id)).steps.length, 4);   // both branches
+  for (const x of [one, two, three, other]) assert.ok(!JSON.stringify(await trip(three.id)).includes(x.id));   // no ids get out
+  await fetch(base + '/api/tapes/' + one.id, { method: 'DELETE', headers: { Origin: base, Authorization: 'Bearer ' + one.deleteToken } });
+  assert.deepStrictEqual((await trip(three.id)).steps.map(s => s.by), ['AAA', 'BBB', 'CCC']);   // the trail outlives the first link
+  assert.strictEqual(await trip(one.id), 404); assert.strictEqual(await trip('xx'), 404);
+});

@@ -8,6 +8,7 @@
      POST   /api/tapes                      store a loop link or a note tape (JSON; sound files only with AUDIO_UPLOADS=1)
      GET    /api/tapes/<id>                 the tape's manifest (JSON)
      GET    /api/tapes/<id>/layers/<n>      one layer's audio, as uploaded
+     GET    /api/tapes/<id>/travels         who made it, who added to it, who opened it
      DELETE /api/tapes/<id>                 needs "Authorization: Bearer <deleteToken>"
      POST   /api/tapes/<id>/report          anyone who has the link can report a tape
      POST   /api/redeem                     a trading card's code -> a device token
@@ -224,6 +225,12 @@ async function readMeta(id) {
   try { return JSON.parse(await fsp.readFile(path.join(tapeDir(id), 'meta.json'), 'utf8')); }
   catch (e) { return null; }
 }
+// One change at a time, so an opening and a remix at the same moment can't undo each other
+let metaLine = Promise.resolve();
+function changeMeta(id, fn) {
+  const go = metaLine.then(async () => { const m = await readMeta(id); if (!m || fn(m) === false) return; await writeJsonAtomic(path.join(tapeDir(id), 'meta.json'), m); });
+  metaLine = go.catch(() => {}); return metaLine;
+}
 async function writeJsonAtomic(file, obj) {
   const tmp = file + '.' + crypto.randomBytes(4).toString('hex') + '.tmp';
   await fsp.writeFile(tmp, JSON.stringify(obj));
@@ -301,6 +308,7 @@ async function createTape(req, res) {
   await fsp.writeFile(path.join(dir, 'manifest.json'), manBuf);
   const bytes = manBuf.length + layerMeta.reduce((a, l) => a + l.bytes, 0);
   const meta = { v: 1, created: now, lastOpened: now, deleteHash: sha256(deleteToken), bytes, layers: layerMeta, kind: manifest.kind || 'tape', synth: manifest.synth || null, by: manifest.by || null, name: manifest.kind === 'notes' && manifest.tape.name || null, owner: device ? device.id : null };
+  if (meta.kind === 'notes') await addStep(id, meta, manifest, from).catch(e => console.error('travels', e.message));
   await writeJsonAtomic(path.join(dir, 'meta.json'), meta);
   usedBytes += bytes;
   let prizes = null;
@@ -329,7 +337,7 @@ async function openTape(id) {   // -> meta, and refresh "last opened" (at most o
   if (!meta) return null;
   if (expired(meta)) { await removeTape(id, meta); return null; }
   if (meta.hidden) return null;   // reported: hidden until an admin looks
-  if (Date.now() - meta.lastOpened > 3600e3) { meta.lastOpened = Date.now(); await writeJsonAtomic(path.join(tapeDir(id), 'meta.json'), meta).catch(() => {}); }
+  if (Date.now() - meta.lastOpened > 3600e3) { meta.lastOpened = Date.now(); await changeMeta(id, (m) => { m.lastOpened = meta.lastOpened; }); }
   return meta;
 }
 async function removeTape(id, meta) {
@@ -609,6 +617,34 @@ async function isRemix(from, man) {
   const old = JSON.parse(await fsp.readFile(path.join(tapeDir(from), 'manifest.json'), 'utf8')).tape.layers.map(layerKey), now = man.tape.layers.map(layerKey);
   return now.some(k => old.includes(k)) && (now.length > old.length || now.some(k => !old.includes(k)));
 }
+// ---------- where a tape has been ----------
+// Each sending is a step: who, when, and which synths they added. A tape carries the steps before it (trail), so they outlive the
+// older links, and knows the tapes built on it (kids). Ids never leave the server this way: they are what lets people open a tape.
+const MAX_STEPS = 30;
+async function addStep(id, meta, man, from) {
+  const old = typeof from === 'string' && ID_RE.test(from) ? await readMeta(from) : null, known = old && old.kind === 'notes' && !old.hidden;
+  const had = known ? JSON.parse(await fsp.readFile(path.join(tapeDir(from), 'manifest.json'), 'utf8')).tape.layers.map(layerKey) : [];
+  meta.step = { by: man.by || '', name: man.tape.name || '', at: meta.created, layers: man.tape.layers.length, add: man.tape.layers.filter(L => { const i = had.indexOf(layerKey(L)); if (i >= 0) had.splice(i, 1); return i < 0; }).map(L => L.y) };
+  if (!known) return;
+  meta.trail = (old.trail || []).concat(Object.assign({ id: from }, old.step)).slice(-MAX_STEPS);
+  await changeMeta(from, (m) => { m.kids = (m.kids || []).concat(id).slice(-MAX_STEPS); });
+}
+async function travels(req, res, id) {
+  const wait = limited('read', clientIp(req)); if (wait) return err(res, 429, 'rate_limited', 'Slow down.', { 'Retry-After': String(wait) });
+  const meta = ID_RE.test(id) ? await readMeta(id) : null;
+  if (!meta || meta.hidden || meta.kind !== 'notes' || expired(meta)) return err(res, 404, 'not_found', 'This tape does not exist or has expired.');
+  const steps = [], opened = [], seen = new Set(), tell = (s) => { if (s && s.at) steps.push({ by: s.by, name: s.name, at: s.at, layers: s.layers, add: s.add }); };
+  const heard = (m) => (m && !m.hidden && m.heard || []).forEach(h => opened.push({ by: h.by, at: h.at, from: m.by || '' }));
+  for (const s of meta.trail || []) { seen.add(s.id); tell(s); heard(await readMeta(s.id)); }
+  const line = [id];
+  while (line.length && seen.size < 100) { const k = line.shift(); if (seen.has(k)) continue; seen.add(k); const m = k === id ? meta : await readMeta(k); if (!m || m.hidden) continue; tell(m.step); heard(m); line.push(...(m.kids || [])); }
+  return send(res, 200, { steps: steps.sort((a, b) => a.at - b.at), opened: opened.sort((a, b) => a.at - b.at) });
+}
+// Somebody opened the link. Each set of initials goes down once, and so does "no initials". The sender doesn't count.
+function hearTape(id, who) {
+  if (typeof id !== 'string' || !ID_RE.test(id)) return;
+  changeMeta(id, (m) => { const h = m.heard || []; if (m.kind !== 'notes' || (who && who === m.by) || h.length >= MAX_STEPS || h.some(x => x.by === who)) return false; m.heard = h.concat({ by: who, at: Date.now() }); });
+}
 // What the pages say happened. Someone's own word is good enough for how many synths they opened: it is worth 100 points once.
 async function eventsApi(req, res) {
   if (req.method !== 'POST') return err(res, 405, 'method', 'Use POST.', { Allow: 'POST' });
@@ -620,6 +656,7 @@ async function eventsApi(req, res) {
   if (!register.FROM_PAGES.has(b.what) || !page(b.synth)) return err(res, 400, 'bad_event', 'Unknown event.');
   const d = keys.check(bearer(req)), who = typeof b.who === 'string' && isInitials(b.who) && !RUDE.has(b.who) ? b.who : '';
   register.write(b.what, { synth: b.synth, who, device: d && d.id, phone: phoneOf(req.headers['user-agent']), name: tapeName(b.name) });
+  if (b.what === 'play') hearTape(b.tape, who);
   if (!d || !who) return send(res, 200, {});
   const due = [], mine = Array.isArray(b.opened) ? new Set(b.opened.slice(0, 100).filter(f => /_synth\.html$/.test(f) && page(f))) : new Set();
   if (b.sent > 0) due.push('share'); if (mine.size >= 10) due.push('ten');
@@ -975,6 +1012,7 @@ async function handle(req, res) {
   if (p === '/api/pass' && req.method === 'POST') return openPass(req, res);
   if (p === '/api/me' && req.method === 'GET') return me(req, res);
   if (p.startsWith('/api/admin/')) return admin(req, res, p);
+  if ((m = /^\/api\/tapes\/([A-Za-z0-9_-]+)\/travels$/.exec(p)) && req.method === 'GET') return travels(req, res, m[1]);
   if ((m = /^\/api\/tapes\/([A-Za-z0-9_-]+)\/layers\/(\d{1,2})(?:\.\w+)?$/.exec(p)) && req.method === 'GET') return getLayer(req, res, m[1], +m[2]);
   if (p.startsWith('/api/')) return err(res, 404, 'not_found', 'Not found.');
   if (req.method === 'GET' || req.method === 'HEAD') return serveStatic(req, res, p);
