@@ -1,0 +1,116 @@
+/* sonic-stage.js: where each sound sits around the listener, and the slow orbit. Dusty Crate, Blip and the 808 use it.
+     const S = SonicStage({ mount: el, parts: [{ name, color, a, pin }], out: () => node, ctx: () => audio, bpm: () => 120, onChange })
+       a: where a part starts, 0 (in front) to 35, clockwise, ten degrees each. pin: stays there while the others orbit.
+     S.node(part, high)      what to connect a sound to (high: 0 low note to 1 high note), or null while everything is in the middle
+     S.play(part, high, fn)  the same for sounds that go to core.out(): S.now is that node while fn runs
+     S.get() S.set(string)   what links and tapes carry
+   On screen it's one Orbit button. The rest is behind the ⋯ beside it.
+   The orbit is counted from bar 1 of the tape, so a tape sounds the same each time you play it. */
+(function () {
+  'use strict';
+  var BARS = [4, 8, 16, 32], TURN = Math.PI * 2;
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; if (tag === 'button') e.type = 'button'; return e; }
+  function SonicStage(o) {
+    // mode: 0 everything in the middle, 1 orbiting, 2 placed and still
+    var S = { now: null }, first = o.parts.map(function (p) { return { a: p.a, r: 5, pin: p.pin ? 1 : 0 }; }), mode, speed, back, spread, dots, nodes = {}, lfo = null, sin = null, cos = null, open = false, drawing = false;
+    function reset() { mode = 0; speed = 2; back = 0; spread = 0; dots = first.map(function (d) { return Object.assign({}, d); }); }
+    reset();
+    S.get = function () { return [mode, speed, back, spread].join('') + dots.map(function (d) { return d.a.toString(36) + d.r + d.pin; }).join(''); };
+    S.set = function (s) {
+      var m = /^([0-2])([0-3])([01])([01])((?:[0-9a-z]\d[01])*)$/.exec(String(s)); if (!m || m[5].length !== dots.length * 3) return;
+      mode = +m[1]; speed = +m[2]; back = +m[3]; spread = +m[4]; dots = dots.map(function (d, i) { var t = m[5].substr(i * 3, 3); return { a: parseInt(t[0], 36), r: +t[1], pin: +t[2] }; }); apply(); sync();
+    };
+
+    // ---------- sound ----------
+    function zero() {   // when bar 1 was
+      var w = window; try { if (window.parent !== window && window.parent.SonicTape && window.__sonicGuest) w = window.parent; } catch (e) {}
+      var b = w.SonicTape && w.SonicTape.beat && w.SonicTape.beat(); return b ? (b.zero == null ? b.t0 : b.zero) : 0;
+    }
+    function period() { return BARS[speed] * 240 / o.bpm(); }
+    function phase(t) { return (back ? -1 : 1) * TURN * (t - zero()) / period(); }
+    function clock() {   // two slow waves turn every part that moves
+      var c = o.ctx(), z = zero(), p = period(), key = back + '/' + p; if (lfo && lfo.key === key && Math.abs(z - lfo.z) < 0.002) return;
+      var t = c.currentTime, f = phase(t); if (lfo) lfo.o.forEach(function (x) { try { x.stop(t); } catch (e) {} });
+      if (!sin) { sin = c.createGain(); cos = c.createGain(); }
+      lfo = { key: key, z: z, o: [[Math.sin(f), Math.cos(f), sin], [Math.cos(f), -Math.sin(f), cos]].map(function (x) {
+        var os = c.createOscillator(), s = back ? -1 : 1; os.setPeriodicWave(c.createPeriodicWave(new Float32Array([0, x[0]]), new Float32Array([0, x[1] * s]), { disableNormalization: true }));
+        os.frequency.value = 1 / p; os.connect(x[2]); os.start(t); return os;
+      }) };
+    }
+    function still() { if (lfo) { lfo.o.forEach(function (x) { try { x.stop(); } catch (e) {} }); lfo = null; } }
+    function tune(n) {
+      var c = o.ctx(), d = dots[n.i], R = d.r / 9, a = d.a * TURN / 36 + n.off, wide = Math.min(1, 0.3 + R * 1.3), t = c.currentTime, move = mode === 1 && !d.pin, v = 1.25 - 0.8 * R;
+      var set = function (p, x) { p.cancelScheduledValues(t); p.setTargetAtTime(x, t, 0.03); };
+      set(n.far.frequency, R > 0.6 ? 18000 * Math.pow(0.14, (R - 0.6) / 0.4) : 18000);
+      set(n.pan.pan, move ? 0 : clamp(Math.sin(a), -1, 1) * wide); set(n.vol.gain, move ? v * 0.85 : v * (0.85 + 0.15 * Math.cos(a)));
+      // sin(a + turn) = sin a cos turn + cos a sin turn, and a little quieter behind you
+      [Math.sin(a) * wide, Math.cos(a) * wide, 0.15 * v * Math.cos(a), -0.15 * v * Math.sin(a)].forEach(function (x, k) { if (n.m[k]) set(n.m[k].gain, move ? x : 0); });
+      if (move && !n.m.length) n.m = [[cos, n.pan.pan, 0], [sin, n.pan.pan, 1], [cos, n.vol.gain, 2], [sin, n.vol.gain, 3]].map(function (x) { var g = c.createGain(); g.gain.value = [Math.sin(a) * wide, Math.cos(a) * wide, 0.15 * v * Math.cos(a), -0.15 * v * Math.sin(a)][x[2]]; x[0].connect(g); g.connect(x[1]); return g; });
+    }
+    function apply() { if (!Object.keys(nodes).length) return; if (mode === 1) clock(); else still(); Object.keys(nodes).forEach(function (k) { tune(nodes[k]); }); }
+    S.node = function (i, high) {
+      var c = o.ctx(); if (!mode || !c || !c.createStereoPanner || !dots[i]) return null;
+      if (mode === 1) clock();
+      var lane = spread ? clamp(Math.round((high == null ? 0.5 : high) * 4), 0, 4) - 2 : 0, k = i + '/' + lane, n = nodes[k];
+      if (!n) {
+        n = nodes[k] = { i: i, off: lane * TURN / 12, far: c.createBiquadFilter(), pan: c.createStereoPanner(), vol: c.createGain(), m: [] }; n.far.type = 'lowpass'; n.far.Q.value = 0.5;
+        n.far.channelCount = 2; n.far.channelCountMode = 'explicit'; n.far.connect(n.pan); n.pan.connect(n.vol); n.vol.connect(o.out());
+        tune(n);
+      }
+      return n.far;
+    };
+    S.play = function (i, high, fn) { S.now = S.node(i, high); try { fn(); } finally { S.now = null; } };
+
+    // ---------- on screen ----------
+    if (!document.getElementById('sg-css')) {
+      var st = el('style'); st.id = 'sg-css';
+      st.textContent = '.sg{flex:1 1 100%;font:13px/1.4 system-ui,sans-serif;color:#cbd5e1}.sg-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.sg button,.sg select{font:700 13px system-ui,sans-serif;min-height:40px;padding:0 13px;border-radius:10px;border:1px solid rgba(203,213,225,.18);background:#1f2430;color:#f1f5f9;cursor:pointer;touch-action:manipulation}.sg button[aria-pressed=true]{background:#fde68a;border-color:#fde68a;color:#111827}.sg button:focus-visible,.sg select:focus-visible{outline:2px solid #fff;outline-offset:2px}.sg-more{margin-top:8px;padding:10px;border-radius:12px;background:rgba(7,9,14,.75)}.sg-more[hidden]{display:none}.sg canvas{display:block;width:100%;max-width:460px;height:250px;margin:0 auto 8px;touch-action:none;cursor:grab}.sg p{margin:0 0 8px;font-size:13px;color:#cbd5e1}.sg label{display:inline-flex;align-items:center;gap:6px;font-weight:600}';
+      document.head.appendChild(st);
+    }
+    var box = el('div', 'sg'), row = el('div', 'sg-row'), orb = el('button', '', 'Orbit'), dotsBtn = el('button', '', '⋯'), more = el('div', 'sg-more'), cv = el('canvas'), sp = el('select'), dir = el('button', '', 'Other way'), spr = el('button', '', 'Spread the notes'), res = el('button', '', 'Reset');
+    orb.title = 'The sounds move slowly around you'; dotsBtn.setAttribute('aria-label', 'More about where the sounds are'); dotsBtn.setAttribute('aria-expanded', 'false'); cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'You are in the middle, with the sounds around you'); sp.setAttribute('aria-label', 'How long one orbit takes');
+    BARS.forEach(function (b, i) { var x = el('option', '', 'Once every ' + b + ' bars'); x.value = i; sp.appendChild(x); });
+    more.hidden = true; more.appendChild(el('p', '', 'You’re in the middle, facing up. Drag a sound to where you want to hear it. Further away is quieter. Tap one to hold it still while the others orbit. It’s clearest on headphones.')); more.appendChild(cv);
+    var r2 = el('div', 'sg-row'); [sp, dir, spr, res].forEach(function (x) { r2.appendChild(x); }); more.appendChild(r2); spr.title = 'Low notes to one side, high notes to the other';
+    row.appendChild(orb); row.appendChild(dotsBtn); box.appendChild(row); box.appendChild(more); if (!window.__sonicGuest) o.mount.appendChild(box);
+    function moved() { return dots.some(function (d, i) { return d.a !== first[i].a || d.r !== first[i].r; }) || !!spread; }
+    function changed() { apply(); sync(); if (o.onChange) o.onChange(); }
+    function sync() { orb.setAttribute('aria-pressed', String(mode === 1)); dir.setAttribute('aria-pressed', String(!!back)); spr.setAttribute('aria-pressed', String(!!spread)); sp.value = speed; if (open) wake(); }
+    orb.onclick = function () { mode = mode === 1 ? (moved() ? 2 : 0) : 1; changed(); };
+    dotsBtn.onclick = function () { open = !open; more.hidden = !open; dotsBtn.setAttribute('aria-expanded', String(open)); wake(); };
+    sp.onchange = function (e) { e.stopPropagation(); speed = +sp.value; changed(); }; dir.onclick = function () { back = back ? 0 : 1; changed(); }; spr.onclick = function () { spread = spread ? 0 : 1; if (spread && !mode) mode = 2; changed(); }; res.onclick = function () { reset(); changed(); };
+
+    function turn() { var c = o.ctx(); return mode === 1 && c ? phase(c.currentTime) : 0; }
+    function at(d, w, h) { var a = d.a * TURN / 36 + (d.pin ? 0 : turn()), k = 0.3 + 0.7 * d.r / 9; return { x: w / 2 + Math.sin(a) * (w / 2 - 34) * k, y: h / 2 - Math.cos(a) * (h / 2 - 20) * k }; }
+    function paint() {
+      var w = cv.clientWidth, h = cv.clientHeight, r = Math.min(2, window.devicePixelRatio || 1), c = cv.getContext('2d'); if (!w) return;
+      if (cv.width !== Math.round(w * r)) { cv.width = Math.round(w * r); cv.height = Math.round(h * r); } c.setTransform(r, 0, 0, r, 0, 0); c.clearRect(0, 0, w, h);
+      c.strokeStyle = 'rgba(148,163,184,.28)'; c.lineWidth = 1; [0.3, 0.69, 1].forEach(function (k) { c.beginPath(); c.ellipse(w / 2, h / 2, (w / 2 - 34) * k, (h / 2 - 20) * k, 0, 0, TURN); c.stroke(); });
+      c.fillStyle = '#e2e8f0'; c.beginPath(); c.arc(w / 2, h / 2, 9, 0, TURN); c.fill(); c.beginPath(); c.moveTo(w / 2 - 4, h / 2 - 7); c.lineTo(w / 2, h / 2 - 14); c.lineTo(w / 2 + 4, h / 2 - 7); c.fill();
+      c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 11px system-ui,sans-serif';
+      dots.forEach(function (d, i) {
+        var p = at(d, w, h), t = o.parts[i].name, tw = c.measureText(t).width + 16; p.x = clamp(p.x, tw / 2 + 2, w - tw / 2 - 2); c.globalAlpha = mode ? 1 : 0.5; c.fillStyle = o.parts[i].color; c.beginPath();
+        c.moveTo(p.x - tw / 2 + 11, p.y - 11); c.lineTo(p.x + tw / 2 - 11, p.y - 11); c.arc(p.x + tw / 2 - 11, p.y, 11, -Math.PI / 2, Math.PI / 2); c.lineTo(p.x - tw / 2 + 11, p.y + 11); c.arc(p.x - tw / 2 + 11, p.y, 11, Math.PI / 2, Math.PI * 1.5); c.closePath(); c.fill();
+        if (d.pin) { c.lineWidth = 2.5; c.strokeStyle = '#fff'; c.stroke(); } c.fillStyle = '#0b0e15'; c.fillText(t, p.x, p.y + 0.5); c.globalAlpha = 1;
+      });
+    }
+    function wake() { if (drawing || !open) return; drawing = true; (function f() { if (!open) { drawing = false; return; } paint(); var c = o.ctx(); if (mode === 1 && c && c.state === 'running') requestAnimationFrame(f); else drawing = false; })(); }
+    S.wake = wake; window.addEventListener('resize', wake); window.addEventListener('pointerup', function () { setTimeout(wake, 250); });   // the first tap on Play starts the audio, and the picture with it
+    var hold = null;
+    function pos(e) { var b = cv.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top, w: b.width, h: b.height }; }
+    cv.addEventListener('pointerdown', function (e) {
+      e.preventDefault(); var p = pos(e), best = 34; hold = null; dots.forEach(function (d, i) { var q = at(d, p.w, p.h), k = Math.hypot((q.x - p.x) * 0.7, q.y - p.y); if (k < best) { best = k; hold = { i: i, x: p.x, y: p.y, moved: false }; } });
+      if (hold) try { cv.setPointerCapture(e.pointerId); } catch (x) {}
+    });
+    cv.addEventListener('pointermove', function (e) {
+      if (!hold) return; var p = pos(e); if (!hold.moved && Math.hypot(p.x - hold.x, p.y - hold.y) < 7) return; hold.moved = true;
+      var dx = (p.x - p.w / 2) / (p.w / 2 - 34), dy = (p.y - p.h / 2) / (p.h / 2 - 20), d = dots[hold.i], a = Math.atan2(dx, -dy) - (d.pin ? 0 : turn());
+      d.a = ((Math.round(a / TURN * 36) % 36) + 36) % 36; d.r = clamp(Math.round((Math.hypot(dx, dy) - 0.3) / 0.7 * 9), 0, 9); if (!mode) mode = 2; changed();
+    });
+    cv.addEventListener('pointerup', function () { if (hold && !hold.moved) { var d = dots[hold.i], t = d.pin ? 0 : turn(); d.a = ((Math.round(d.a + (d.pin ? -turn() : t) / TURN * 36) % 36) + 36) % 36; d.pin = d.pin ? 0 : 1; changed(); } hold = null; });
+    cv.addEventListener('pointercancel', function () { hold = null; });
+    sync(); return S;
+  }
+  window.SonicStage = SonicStage;
+})();

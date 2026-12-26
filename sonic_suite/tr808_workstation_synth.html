@@ -197,8 +197,10 @@
       <h2 class="text-xs font-bold uppercase tracking-wider text-cyan-400">Notes · tap a square to pick a note</h2>
       <div id="synthGrid" class="flex flex-col gap-1.5"></div>
     </section>
+    <section id="stageBox" class="rounded-xl border border-stone-800 bg-black/30 p-3" aria-label="Where the sounds are"></section>
   </main>
 
+  <script src="sonic-stage.js"></script>
   <script>
     const MODES = {
       fifths: [1, 1.5, 2.0, 2.25, 3.0],
@@ -346,9 +348,15 @@
       analyser.connect(audioCtx.destination);
     }
 
+    // Where each sound sits around you, see sonic-stage.js
+    const stage = SonicStage({
+      mount: document.getElementById('stageBox'), ctx: () => audioCtx, out: () => softClip, bpm: () => bpm,
+      parts: [['Kick', '#fca5a5', 0, 1], ['Snare', '#fdba74', 32], ['Clap', '#fcd34d', 4], ['Hat', '#fde047', 8], ['Open hat', '#bef264', 28], ['Cowbell', '#67e8f9', 12], ['Bass', '#86efac', 18, 1], ['Pluck', '#7dd3fc', 24], ['Pad', '#a5b4fc', 21], ['Bell', '#f0abfc', 15]].map(p => ({ name: p[0], color: p[1], a: p[2], pin: p[3] }))
+    });
+
     function playDrum(id, vol, accent, time) {
       if (!audioCtx) return;
-      const boost = accent ? 1.35 : 1.0;
+      const boost = accent ? 1.35 : 1.0, seat = stage.node(DRUM_TRACKS.findIndex(d => d.id === id), .5) || softClip;
       if (id === 'kick') {
         const osc = audioCtx.createOscillator();
         const g = audioCtx.createGain();
@@ -357,7 +365,7 @@
         g.gain.setValueAtTime(0.65 * vol * boost, time);
         g.gain.exponentialRampToValueAtTime(0.001, time + 0.35 * decayAmt + 0.1);
         osc.connect(g);
-        g.connect(softClip);
+        g.connect(seat);
         osc.start(time);
         osc.stop(time + 0.55);
       } else if (id === 'cow') {
@@ -369,7 +377,7 @@
           g.gain.setValueAtTime(0.14 * vol * boost, time);
           g.gain.exponentialRampToValueAtTime(0.001, time + 0.18 * decayAmt);
           o.connect(g);
-          g.connect(softClip);
+          g.connect(seat);
           o.start(time);
           o.stop(time + 0.22);
         });
@@ -388,7 +396,7 @@
         g.gain.exponentialRampToValueAtTime(0.001, time + (id === 'oh' ? 0.28 * decayAmt : 0.09));
         src.connect(filt);
         filt.connect(g);
-        g.connect(softClip);
+        g.connect(seat);
         src.start(time);
       }
     }
@@ -414,7 +422,7 @@
 
       osc.connect(filt);
       filt.connect(g);
-      g.connect(softClip);
+      g.connect(stage.node(DRUM_TRACKS.length + SYNTH_TRACKS.indexOf(track), deg / 4) || softClip);
       osc.start(time);
       osc.stop(time + 0.35);
     }
@@ -796,6 +804,7 @@
             balance: Number((((norm[3] ?? 0.5) * 2) - 1).toFixed(3))
           },
           morphTimeline: importedMorphTimeline,
+          stage: stage.get(),
           nativeEngines: nextEngines
         };
       }
@@ -826,6 +835,7 @@
           const m = findControlById('modeSelect');
           if (m && data.musicalContext.mode) { safeSetControl(m, data.musicalContext.mode); m.dispatchEvent(new Event('change', { bubbles: true })); }
         }
+        if (data.stage && !fromBus) stage.set(data.stage);
         if (data.universalMacros) applyMacros(data.universalMacros);
         if (!fromBus) showToast('Sound loaded');
       }

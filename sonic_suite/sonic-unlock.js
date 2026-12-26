@@ -5,7 +5,7 @@
    - The microphone needs a different iPhone audio mode, set just before asking for it.
    It also saves battery. With nothing sounding and nobody touching the page, it draws less often after 5 seconds, and
    turns the audio off after a minute. The next touch brings both back. A page that is played without touching it
-   (by moving the phone, say) sets window.sonicStayUp = true. */
+   (by moving the phone, say) sets window.sonicStayUp = true, and one whose sound runs in its drawing loop sets window.sonicFullRate = true. */
 (function () {
   'use strict';
   // Opened by a tape deck (sonic-tape.js) in a hidden frame, to play one layer: borrow the deck's audio, draw nothing.
@@ -77,12 +77,23 @@
   function active(e) { touched = Date.now(); slow = 0; if (asleep) { asleep = false; wake(); } }
   ['pointerdown', 'pointermove', 'touchstart', 'keydown', 'wheel', 'input'].forEach(function (ev) { window.addEventListener(ev, active, { capture: true, passive: true }); });
   window.addEventListener('pointerdown', function () { down = 1; }, true); ['pointerup', 'pointercancel', 'blur'].forEach(function (ev) { window.addEventListener(ev, function () { down = 0; }, true); });
-  var raf = window.requestAnimationFrame.bind(window), caf = window.cancelAnimationFrame.bind(window), later = {}, nextLater = -1;
+  // The screen is drawn 24 times a second, which is plenty for these pictures and easier on the battery, unless you ask for smoother. Everything due is
+  // drawn together. A page whose sound comes out of its drawing loop, or that follows a camera, gets every frame.
+  var raf = window.requestAnimationFrame.bind(window), caf = window.cancelAnimationFrame.bind(window), later = {}, nextLater = -1, waiting = false, nextAt = 0;
+  function tick(t) {
+    var gap = slow || 1000 / 24, now = later; waiting = false; later = {}; nextAt = Math.max(nextAt + gap, performance.now() + gap / 2);
+    Object.keys(now).forEach(function (id) { try { now[id](t); } catch (e) { setTimeout(function () { throw e; }, 0); } });
+  }
+  // The choice is in the ⋯ menu, and this phone remembers it
+  var smooth = false; try { smooth = localStorage.getItem('sonic-smooth') === '1'; } catch (e) {}
+  window.sonicSmooth = function (on) { if (on != null) { smooth = !!on; try { if (on) localStorage.setItem('sonic-smooth', '1'); else localStorage.removeItem('sonic-smooth'); } catch (e) {} } return smooth; };
   window.requestAnimationFrame = function (fn) {
-    if (!slow) return raf(fn);
-    var id = nextLater--; later[id] = { t: setTimeout(function () { later[id].r = raf(function (t) { delete later[id]; fn(t); }); }, slow - 12) }; return id;
+    if (!slow && (smooth || window.sonicFullRate || window.sonicStayUp || camOn)) return raf(fn);
+    var id = nextLater--; later[id] = fn;
+    if (!waiting) { var wait = nextAt - performance.now() - 9; waiting = true; if (wait > 4) setTimeout(function () { raf(tick); }, Math.min(wait, 100)); else raf(tick); }
+    return id;
   };
-  window.cancelAnimationFrame = function (id) { var x = later[id]; if (!x) return caf(id); clearTimeout(x.t); if (x.r) caf(x.r); delete later[id]; };
+  window.cancelAnimationFrame = function (id) { if (id < 0) delete later[id]; else caf(id); };
   if (navigator.requestMIDIAccess) try { var midi = navigator.requestMIDIAccess.bind(navigator); navigator.requestMIDIAccess = function (o) { return midi(o).then(function (a) { if (a.inputs && a.inputs.size) busyMidi = true; return a; }); }; } catch (e) {}
 
   ['touchend', 'pointerup', 'mousedown', 'click', 'keydown'].forEach(function (ev) { window.addEventListener(ev, wake, { capture: true, passive: true }); });

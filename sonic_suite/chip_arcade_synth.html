@@ -281,7 +281,7 @@ const hero = { jump: 0 }, coins = [], blocks = [];
 let stars = -9999, scroll = 0;
 function drawScreen() {
   const W = 256, H = 112, now = performance.now();
-  pollPads(); watchLayers();
+  pollPads(); window.sonicFullRate = !!(navigator.getGamepads && Array.prototype.some.call(navigator.getGamepads(), Boolean)); watchLayers();
   // original scene: a neon grid world, different colors per world
   const PAL = [['#0f172a', '#1e1b4b', '#22d3ee', '#a855f7'], ['#020617', '#0f2a1f', '#34d399', '#0ea5e9'], ['#1c0505', '#3b0a0a', '#f97316', '#e11d48'], ['#1e1b4b', '#4c1d95', '#f0abfc', '#7dd3fc'], ['#0a0a14', '#241236', '#c084fc', '#84cc16'], ['#2a1505', '#5c3310', '#fbbf24', '#fb923c']][world];
   const grad = sx.createLinearGradient(0, 0, 0, 92); grad.addColorStop(0, PAL[0]); grad.addColorStop(1, PAL[1]); sx.fillStyle = grad; sx.fillRect(0, 0, W, H);

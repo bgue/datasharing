@@ -40,6 +40,7 @@
 <script src="sonic-space.js"></script>
 <script src="sonic-core.js"></script>
 <script src="sonic-page.js"></script>
+<script src="sonic-stage.js"></script>
 <script>
 /* ============================================================
    Blip — Sonic Suite #53
@@ -69,7 +70,8 @@ let rows = new Array(BAR).fill(255);
 const P = SonicPage({
   id: 'blip', accent: '#e5e7eb', voices: [{ name: 'Blip', color: '#e5e7eb' }], bpm: 104, bars: 2, reverb: 0.12, echo: 0.04, scale: 'mpent', low: 36, selfPlaying: true,
   hello: 'Press Play, then Record to keep it. Then change tabs and record another on top.',
-  play: sound, onStep: step,
+  play: placed, onStep: step,
+  stage: TABS.map((t, i) => ({ name: t.name, color: t.c, a: [31, 5, 23, 13][i] })),
   midiPrograms: [12], midi: notes,
   params: { get: () => ({ tab, keep, five: dots.map(d => d.map(x => x.toString(36)).join('')).join('') || '-', cut: str(tree), rip: [rip.k, rip.n, rip.t, rip.off].join('.'), er: SonicPage.b64(rows) }), set: load },
   onLoad: () => show(tab), shareText: () => ['I made a beat with five dots.', 'I cut a beat into pieces.', 'I made a beat out of lines.', 'I rubbed out most of a beat. This is what was left.'][tab]
@@ -126,6 +128,11 @@ function unpack(ev) {
   return o;
 }
 const pitchOf = (len) => 700 * Math.pow(4 / len, .8);
+function placed(voice, ev, t0) {   // each tab has its own seat, and Erase has its low sounds on one side and its high ones on the other
+  const o = unpack(ev), hi = o.k === 0 ? o.row / 15 : o.k === 1 ? clamp(Math.log2(BAR / o.len * o.n) / 6, 0, 1) : o.k === 2 ? o.line / 11 : .5;
+  if (o.k === 3 && o.rows.length > 1) o.rows.forEach(r => P.stage.play(3, r / 7, () => WALL[r](t0, .95 / Math.sqrt(o.rows.length))));
+  else P.stage.play(o.k, o.k === 3 && o.rows.length ? o.rows[0] / 7 : hi, () => sound(voice, ev, t0));
+}
 function sound(voice, ev, t0) {
   const o = unpack(ev), s = sd(), t = t0 + (o.at || 0) * s;
   if (o.k === 0) for (let i = 0; i < ECHO[o.size]; i++) dot(t + i * 3 * s, o.row, Math.pow(.6, i), Math.pow(.7, i), i ? (i % 2 ? .5 : -.5) : 0);

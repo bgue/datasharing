@@ -578,9 +578,9 @@ test('the register, prizes, tape names and locked liner notes', async () => {
   assert.ok(reg.counts.open >= 4 && reg.events.some(e => e.what === 'tape' && /^Rainy/.test(e.name)) && reg.events.some(e => e.what === 'prize') && reg.events.every(e => e.who === 'PRZ'));
   // liner notes
   const js = async () => (await fetch(base + '/liner-notes.js')).text(), lock = (b) => fetch(base + '/api/admin/notes', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, ADMIN), body: JSON.stringify(b) });
-  const whole = await js(); assert.match(whole, /TR-808 in Japan/); assert.doesNotMatch(whole, /"locked"/);
+  const whole = await js(); assert.match(whole, /made the TR-808/); assert.doesNotMatch(whole, /"locked"/);
   assert.strictEqual((await lock({ cards: [1, 2], who: ['prz'] })).status, 200); assert.strictEqual((await lock({ cards: [999] })).status, 400); assert.strictEqual((await lock({ cards: [1], who: ['TOOLONG'] })).status, 400);
-  const cut = await js(); assert.doesNotMatch(cut, /TR-808 in Japan/); assert.strictEqual(cut.match(/"locked":true/g).length, 2);
+  const cut = await js(); assert.doesNotMatch(cut, /made the TR-808/); assert.strictEqual(cut.match(/"locked":true/g).length, 2);
   const notes = async (w) => (await (await fetch(base + '/api/notes?who=' + w)).json()).notes.map(x => x.n);
   assert.deepStrictEqual([await notes('PRZ'), await notes('REM'), await notes('')], [[1, 2], [], []]);
   await lock({ cards: 'all' }); assert.strictEqual((await js()).match(/"locked":true/g).length, 53); await lock({ cards: 'all', locked: false }); assert.strictEqual(await js(), whole);

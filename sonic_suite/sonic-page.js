@@ -98,17 +98,21 @@
 
     var spec = Object.assign({}, o, {
       params: {
-        get: function () { return Object.assign(o.scale !== null ? { key: P.key, scale: SCALES[P.scaleI].id } : {}, o.params ? o.params.get() : {}); },
+        get: function () { return Object.assign(o.scale !== null ? { key: P.key, scale: SCALES[P.scaleI].id } : {}, P.stage ? { st: P.stage.get() } : {}, o.params ? o.params.get() : {}); },
         set: function (p) {
           if (p.has('key')) P.key = clamp(Math.round(+p.get('key')) || 0, 0, 11);
           var i = SCALES.findIndex(function (s) { return s.id === p.get('scale'); }); if (i >= 0) P.scaleI = i;
+          if (P.stage && p.has('st')) P.stage.set(p.get('st'));
           if (o.params) o.params.set(p);
         }
       },
       onLoad: function () { sync(); if (o.onLoad) o.onLoad(); },
       mount: { settings: setBox }
     });
-    core = P.core = SonicCore.create(spec);
+    if (o.stage) {   // where each sound sits, see sonic-stage.js
+      var box = el('div'); box.style.flex = '1 1 100%'; P.stage = window.SonicStage({ mount: box, parts: o.stage, ctx: function () { return core && core.ctx(); }, out: function () { return core.dry(); }, bpm: function () { return core ? core.state.bpm : 100; }, onChange: function () { core.save(); } });
+    }
+    core = P.core = SonicCore.create(spec); if (P.stage) { var dry = core.out; core.dry = dry; core.out = function () { return P.stage.now || dry(); }; setBox.appendChild(box); }
     window.core = core;   // the tape deck looks for it by this name
     voices(); sync();
     var go = document.getElementById('go'); if (go && !o.bare) core.shareAt(go);

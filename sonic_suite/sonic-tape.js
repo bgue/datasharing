@@ -857,7 +857,7 @@
     _guest: prepareGuest,
     _ready: function (n, api) { var w = waiting[n]; delete waiting[n]; if (w) w(api); },
     live: live, tape: tape, clean: clean, layers: function () { return layers; }, isPlaying: function () { return playing; }, note: note,
-    beat: function () { return rec ? { t0: rec.t0, bpm: tapeBpm } : playing ? { t0: began, bpm: tapeBpm } : null; },   // where the beat is, for a page that wants to join in
+    beat: function () { return rec ? { t0: rec.t0, zero: rec.t0 - rec.bar * barSec(), bpm: tapeBpm } : playing ? { t0: began, zero: began, bpm: tapeBpm } : null; },   // where the beat is, for a page that wants to join in
     setBars: function (n) { var b = $('tdBars'); if (b && !rec && TAKES.indexOf(n) >= 0) b.value = String(n); }, recording: function () { return !!rec; }
   };
   if (spec && $('trackDeckBar')) boot();

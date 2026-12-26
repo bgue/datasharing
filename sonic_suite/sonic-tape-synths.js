@@ -91,12 +91,13 @@
     // These two change shape while a note is held, so the breath and the face are recorded instead of the finished note.
     windpipe_synth: core12('Windpipe', '#5eead4', 65, {}, {
       noHits: true,
-      get: function () { return { voice: core.voice, note: now.midi || 0, breath: now.sounding ? now.breath : 0, bend: Math.round(bendC) }; },
+      get: function () { return { voice: core.voice, note: now.midi || 0, breath: now.sounding ? now.breath : 0, bend: Math.round(bendC), tone: Math.round(move.tone * 20) / 20, shake: Math.round(move.shake * 10) / 10, turn: move.quarter }; },
       set: function (s) {
         if ('voice' in s) core.voice = idx(s.voice, VOICES);
+        if ('tone' in s) move.tone = Math.max(-1, Math.min(1, s.tone)); if ('shake' in s) move.shake = Math.max(0, Math.min(1, s.shake)); if ('turn' in s) move.quarter = idx(s.turn, [0, 1, 2, 3]);
         if ('note' in s) now.midi = s.note ? Math.max(12, Math.min(120, Math.round(s.note))) : null;
         if ('breath' in s) now.touch = Math.max(0, Math.min(1, s.breath));
-        update(); if ('bend' in s && live) live.bend(Math.max(-200, Math.min(200, s.bend)), audioCtx.currentTime);
+        update(); if ('bend' in s) bendC = Math.max(-200, Math.min(200, s.bend)); shape();
       },
       tones: function () { return now.sounding ? [now.midi] : []; }, programs: [65, 73, 56, 81]
     }),
@@ -299,7 +300,7 @@
       run: { on: function () { return isRunning; }, btn: 'runBtn' }
     },
     tr808_workstation_synth: {
-      label: '808 Grid', color: '#f97316', program: 38,
+      label: '808 Grid', color: '#f97316', program: 38, get: function () { return { st: stage.get() }; }, set: function (s) { if (s.st != null) stage.set(s.st); },
       calls: {
         playDrum: { time: 3, save: function (a) { return [a[0], a[1], a[2] ? 1 : 0]; }, notes: function (a) { return drum({ kick: 'kick', snare: 'snare', clap: 'clap', ch: 'hat', oh: 'openhat', cow: 'cowbell' }[a[0]], Math.min(1, a[1] * (a[2] ? 1.35 : 1))); } },
         playSynthNote: { time: 2, save: function (a) { return [SYNTH_TRACKS.indexOf(a[0]), a[1]]; }, load: function (a) { return [SYNTH_TRACKS[idx(a[0], SYNTH_TRACKS)], a[1]]; },

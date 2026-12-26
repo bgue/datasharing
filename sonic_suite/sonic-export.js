@@ -197,6 +197,7 @@
     if (loops.length) b = b.concat([['This loop']], loops);
     if (tape && tape.length) b = b.concat([['This tape']], tape);
     if (parts.sound.length) b = b.concat([['This sound']], parts.sound);
+    var smooth = window.sonicSmooth && window.sonicSmooth(); if (window.sonicSmooth) b.push(['Screen'], [smooth ? 'Save battery' : 'Smoother screen', function () { window.sonicSmooth(!smooth); }, smooth ? 'It’s on smooth now. This draws 24 times a second on every synth.' : 'Draws as fast as your screen can, on every synth. Uses more battery.']);
     b.push(['Help']); if (k) b.push(['How to open files in GarageBand', function () { help(k); }]);
     b.push(['Get a fix from Brian', function () { script('sonic-fix.js', function () { return window.SonicFix; }).then(function () { if (window.SonicFix) window.SonicFix.ask(); }); }, 'Say what went wrong. It goes on the fix list on the main page.']);
     menu('More', b);

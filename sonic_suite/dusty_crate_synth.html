@@ -34,6 +34,7 @@
 <script src="sonic-space.js"></script>
 <script src="sonic-core.js"></script>
 <script src="sonic-page.js"></script>
+<script src="sonic-stage.js"></script>
 <script src="sonic-drift.js"></script>
 <script>
 /* ============================================================
@@ -51,7 +52,8 @@ const swing = () => lazy * .032;   // how late every other sixteenth is, in step
 const P = SonicPage({
   id: 'crate', accent: '#fbbf24', voices: VOICES, bpm: 78, bars: 4, reverb: .24, reverbSeconds: 2.6, echo: .16, scale: 'dorian', key: 2, low: 48, selfPlaying: true,
   hello: 'Drop the needle, then tap Record to keep some of it.',
-  play: sound, onStep: step,
+  play: (v, ev, t) => { const [i, hi] = seat(ev.a); P.stage.play(i, hi, () => sound(v, ev, t)); }, onStep: step,
+  stage: [{ name: 'Kick', color: '#fca5a5', a: 0, pin: 1 }, { name: 'Snare', color: '#fdba74', a: 32 }, { name: 'Hats', color: '#fde047', a: 5 }, { name: 'Bass', color: '#86efac', a: 18, pin: 1 }, { name: 'Chords', color: '#7dd3fc', a: 27 }, { name: 'Horn', color: '#c4b5fd', a: 9 }, { name: 'Scratches', color: '#f9a8d4', a: 23 }],
   midiPrograms: [4, 48, 52, 11],
   midi: (v, ev) => { const late = ev.step % 2 ? swing() : 0, vol = ev.b / 31; return ev.a >= 64 ? [] : ev.a >= 48 ? [{ n: P.midi(ev.a - 48) - 24, len: 3, v: vol, p: 33, late }] : ev.a >= 32 ? [{ drum: true, n: DRUMS[ev.a - 32] || 'hat', v: vol, late }] : ev.a >= 16 ? [{ n: P.midi(ev.a - 16) + 12, len: 5, v: vol, p: 59, late }] : [{ n: P.midi(ev.a), len: v === 0 || v === 3 ? 6 : 14, v: vol, late }]; },
   onPlayed: (v, ev) => seen(ev.a),
@@ -66,6 +68,7 @@ const D = SonicDrift(P, { go: $('go'), labels: ['▶ Drop the needle', '■ Lift
    begin: () => { pat = null; now16 = -1; if (!core.isPlaying()) core.play(); }, end: (ringOut) => { if (!ringOut && core.isPlaying()) core.stop(); },
   bed: [{ crackle: true, type: 'lowpass', f: 6500, level: () => dust * .035 }, { type: 'bandpass', f: 3200, q: .3, level: () => dust * .0012 }, { f: 90, level: () => dust * .004 }] });
 
+const seat = (a) => a >= 64 ? [6, .5] : a >= 48 ? [3, .5] : a >= 32 ? [[0, 1, 2, 1, 2][a - 32] || 0, .5] : a >= 16 ? [5, (a - 16) / 9] : [4, a / 9];   // which part it is, and how high the note is
 function sound(v, ev, t) {
   const vel = Math.max(.08, ev.b / 31); if (ev.step % 2) t += swing() * core.stepDur();   // a loop keeps its notes on the grid, so the lateness goes back on here
   const a = ev.a;
