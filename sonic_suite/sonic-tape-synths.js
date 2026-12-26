@@ -88,6 +88,7 @@
     moss_synth: core12('Moss', '#a3e635', 4),
     dusty_crate_synth: core12('Dusty Crate', '#fbbf24', 4),
     blip_synth: core12('Blip', '#e5e7eb', 12),
+    wave_bench_synth: core12('Wave Bench', '#facc15', 80, {}, { len: 'all' }),
     // These two change shape while a note is held, so the breath and the face are recorded instead of the finished note.
     windpipe_synth: core12('Windpipe', '#5eead4', 65, {}, {
       noHits: true,

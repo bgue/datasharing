@@ -7,6 +7,7 @@
      sonic-tape-open    the id of the tape in the deck, 'visit', or nothing
      sonic-tape-visit   { from, by, tape }: a tape somebody sent, in the deck but not kept. It becomes one of ours once it gets a new
                         layer or is sent on (sonic-tape.js decides), and the next visitor replaces it.
+     sonic-got          [{ id, name, by }]: links to the last tapes people sent, for Wave Bench's pads
      sonic-have         { synth: 1 }: the synths this phone may add to a tape. You get one by sending something from it, or by being
                         sent it: a tape it's on, a set-up link, or its card. Any synth can still be opened and played.
    Loaded after sonic-tape-synths.js on every synth, on the main page and on my_tapes.html.
@@ -47,6 +48,8 @@
   function fork(r) { var c = Object.assign({}, r, { id: newId(), rev: newId(), made: Date.now(), tape: Object.assign({}, r.tape, { name: spare(label(r)) }) }); return write(PRE + c.id, c) ? c : null; }   // two phones changed it: ours goes on as a second tape
   function poke() { if (window.SonicSync) window.SonicSync.soon(); }   // the website's copy, see sonic-sync.js
   function open(id) { if (id === undefined) { try { return localStorage.getItem(OPEN) || ''; } catch (e) { return ''; } } try { localStorage.setItem(OPEN, id); } catch (e) {} return id; }
+  // The last few tapes people sent: just the link, the name and whose it is. The tapes themselves stay on the server.
+  function got(x) { var a = read('sonic-got'); a = Array.isArray(a) ? a.filter(function (y) { return y && /^[\w-]{10,40}$/.test(y.id); }) : []; if (x) { a = [x].concat(a.filter(function (y) { return y.id !== x.id; })).slice(0, 12); write('sonic-got', a); } return a; }
   function visit(v) { if (v === undefined) return read(VISIT); return write(VISIT, v); }
   function copy(id) {
     var r = get(id); if (!r) return null; if (count() >= MAX) return 'full';
@@ -237,6 +240,6 @@
     }
     draw(); pickNext(); window.addEventListener('pageshow', function (e) { if (e.persisted) { draw(); pickNext(); } }); window.addEventListener('sonic-shelf', function () { draw(); pickNext(); });
   }
-  window.SonicShelf = { bars: bars, spots: spots, MAX: MAX, NOROOM: NOROOM, full: full, newId: newId, get: get, list: list, count: count, label: label, save: save, put: put, drop: drop, fork: fork, del: del, el: el, open: open, visit: visit, askName: askName, undo: undo, sheet: sheet, info: info, tiles: tiles, home: home, go: go, gain: gain, have: have, can: can };
+  window.SonicShelf = { got: got, bars: bars, spots: spots, MAX: MAX, NOROOM: NOROOM, full: full, newId: newId, get: get, list: list, count: count, label: label, save: save, put: put, drop: drop, fork: fork, del: del, el: el, open: open, visit: visit, askName: askName, undo: undo, sheet: sheet, info: info, tiles: tiles, home: home, go: go, gain: gain, have: have, can: can };
   if (/^https?:$/.test(location.protocol)) { var sy = el('script'); sy.src = 'sonic-sync.js'; sy.async = true; document.head.appendChild(sy); }
 })();

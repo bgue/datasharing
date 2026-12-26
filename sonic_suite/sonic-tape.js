@@ -612,10 +612,20 @@
     return kind === 'wav' ? Promise.resolve(wav()) : S.mp3(chs, rate, function (p) { say('Making the mp3… ' + Math.round(p * 100) + '%'); }).then(function (u) { return file('.mp3', 'audio/mpeg', u); }, wav);
   }
   function runUp() { return tapeBars() > 4 ? 2 : tapeBars(); }   // bars played first, so echoes from the end carry over to the start
-  function bounce(kind) {
+  // A tape as plain stereo sound, for a page that wants to play it whole (Wave Bench puts them on pads).
+  // It's made in real time, but silently. tick(text) says how far along it is. -> { chs, rate, bpm, bars, name }
+  function toSound(t, tick) {
+    t = clean(t); if (!t) return Promise.reject(new Error('That tape would not open.')); if (rec || busy || peek) return Promise.reject(new Error('The tape deck is busy. Try again in a moment.'));
+    return new Promise(function (ok, no) {
+      if (playing) stop(); peek = { id: '', layers: layers, bpm: tapeBpm, len: tapeLen }; layers = t.layers; tapeBpm = t.bpm; tapeLen = t.len; var n = tapeBars(), said = say, up = window.sonicStayUp; window.sonicStayUp = true; say = tick || function () {};
+      var end = function () { say = said; window.sonicStayUp = up; if (out) out.gain.value = 0.85; unpeek(); };
+      audio().then(function () { out.gain.value = 0; bounce('raw', function (chs, m) { end(); if (chs) ok({ chs: chs, rate: ctx.sampleRate, bpm: t.bpm, bars: n, name: t.name }); else no(new Error(m)); }); }, function () { end(); no(new Error('The sound had not started. Try that again.')); });
+    });
+  }
+  function bounce(kind, got) {
     if (busy) return; if (playing) stop();
     busy = true; say('Getting the synths ready…');
-    var off = function (m) { busy = false; say(m); };
+    var off = function (m) { busy = false; if (got) got(null, m); else say(m); };
     wireAll().then(function () {
       var ls = layers.filter(function (L) { return !L.m && L.g; }); if (!ls.length || ctx.state !== 'running') return off(ls.length ? 'The sound had not started. Try that again.' : 'Every layer is muted.');
       var rate = ctx.sampleRate, len = Math.round(loopLen() * rate), split = kind === 'layers', chans = (split ? ls.length * 2 : 2) + 1, have = 0, start = -1, pre = Math.round(runUp() * barSec() * rate), all = [], live = true;
@@ -642,6 +652,7 @@
       function tidy() { clearTimeout(gone); sp.onaudioprocess = null; stop(); ls.forEach(function (L) { try { L.g.gate.disconnect(L.tap); } catch (e) {} L.tap = null; }); [merge, sp, mg].concat(splits).forEach(function (x) { try { x.disconnect(); } catch (e) {} }); mark.stop(); live = false; }
       function done() {
         tidy(); var peak = 0; all.forEach(function (o) { for (var i = 0; i < len; i++) { var x = Math.abs(o[i]); if (x > peak) peak = x; } });
+        if (got) { busy = false; if (peak > 0.95) all.forEach(function (o) { for (var i = 0; i < len; i++) o[i] *= 0.95 / peak; }); got(all); return; }
         if (kind !== 'layers') {
           say('Making the file…');
           setTimeout(function () { sound(kind, mix(all, len, rate), rate).then(function (f) {
@@ -690,7 +701,7 @@
   }
 
   // ---------- screen ----------
-  function say(m) { $('tdStatus').textContent = m; if (tapes) tapes.say(m); }
+  var say = function (m) { $('tdStatus').textContent = m; if (tapes) tapes.say(m); };
   function name(L) { return L.audio ? L.label : SYN[L.y].label; }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; if (tag === 'button') e.type = 'button'; return e; }
   function sheet(title, text, buttons, isUrl) {
@@ -847,14 +858,14 @@
       say('Opening the tape…');
       fetch('/api/tapes/' + id).then(function (r) { if (!r.ok) throw r; return r.json(); }).then(function (j) {
         var t = clean(j.tape), who = /^[A-Z]{1,3}$/.test(j.by) ? j.by : ''; if (!useTape(t, t ? (t.name ? '“' + t.name + '” ' : 'A tape ') + (who ? 'from ' + who + ' ' : '') + 'with ' + plural(t.layers.length) + '. Tap Play, then add yours.' + (added ? ' The one you added to is in My tapes.' : '') : '', { from: id, by: who, visit: true })) return;
-        Shelf.gain([HERE].concat(t.layers.map(function (L) { return L.y; }))); if (window.SonicLog) window.SonicLog.note('play', t.name);
+        Shelf.got({ id: id, name: t.name || '', by: who }); Shelf.gain([HERE].concat(t.layers.map(function (L) { return L.y; }))); if (window.SonicLog) window.SonicLog.note('play', t.name);
         $('trackDeckBar').scrollIntoView({ block: 'end' });
         script('sonic-card.js', function () { return window.SonicCard; }).then(function () { if (window.SonicCard) window.SonicCard.reportButton($('tdStatus').parentNode); });
       }).catch(function () { follow(); say('That tape has expired or was removed.'); });
     });
   }
   window.SonicTape = {
-    _guest: prepareGuest,
+    _guest: prepareGuest, toSound: toSound,
     _ready: function (n, api) { var w = waiting[n]; delete waiting[n]; if (w) w(api); },
     live: live, tape: tape, clean: clean, layers: function () { return layers; }, isPlaying: function () { return playing; }, note: note,
     beat: function () { return rec ? { t0: rec.t0, zero: rec.t0 - rec.bar * barSec(), bpm: tapeBpm } : playing ? { t0: began, zero: began, bpm: tapeBpm } : null; },   // where the beat is, for a page that wants to join in

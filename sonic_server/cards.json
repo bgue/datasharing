@@ -52,5 +52,6 @@
  "train50": "night_train_synth.html",
  "moss51": "moss_synth.html",
  "crate52": "dusty_crate_synth.html",
- "blip53": "blip_synth.html"
+ "blip53": "blip_synth.html",
+ "bench54": "wave_bench_synth.html"
 }

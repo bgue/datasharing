@@ -1,6 +1,6 @@
 # Roadmap: next synths
 
-Nothing here is built yet. Names are placeholders.
+Not built yet, unless it says so. Names are placeholders.
 
 ## What makes something an instrument here
 
@@ -47,21 +47,9 @@ Two phones side by side, sharing one room. A ball goes back and forth, and each 
 - To test first: how closely two real phones can agree on the time.
 
 ### 5. Wave Bench
-See a sound, draw one, and send it through effects.
+Built. Still to do:
 
-- A scope across the top: the wave, and the overtones in it.
-- Below it a canvas of boxes joined by lines, from the wave to the speaker. Boxes: wave, second wave, filter, envelope, wobble, crunch, echo, room, mix.
-- Lines only go forward, so nothing can loop back and scream.
-- Tap any line to see the wave at that point. That's the part that teaches.
-- Starts with three boxes. A sound can be sent as a link.
-- Sixteen pads, four rows of four, one for each saved sound. Tap a pad to play it, or hold it to save what you've made there.
-- A switch turns the pads into sixteen notes of a scale, low at the bottom left, all playing the sound you're working on.
-- The pads record to a tape.
-- A pad can hold one of your tapes instead of a sound. Pick it from My tapes. Tap to start it on the next bar, tap again to stop. A switch on the pad chooses once or round and round.
-- The phone turns the tape into plain sound when you put it on a pad, so several can play at once. That takes about as long as the tape does. If you change the tape later, the pad offers to update.
-- It works with a tape somebody sent you too. When you open one, there's a "Put it on a pad" choice, and that keeps a copy on your phone, so it still plays after the link expires. The pad shows who made it, and so does the tape's Info if you record with it and send it on.
-- A shared tape on a pad doesn't change by itself. If they send you a newer one, you choose whether to swap it.
-- To decide: tapes at different speeds (stretch them, or only allow matching ones), how many tapes at once an older phone can hold, and how a tape recorded with tape pads gets sent to somebody who doesn't have those tapes.
+- Tapes on pads play live but don't go onto a new tape when you record. For that, the tape on the pad would have to be packed inside the new one.
 
 ### 6. Keys and Steps
 A normal piano keyboard with a step sequencer.
@@ -73,4 +61,4 @@ A normal piano keyboard with a step sequencer.
 
 ## Order
 
-1, then 6, then 5, then 4. Two and 3 share most of their code with 1.
+1, then 6, then 4. Two and 3 share most of their code with 1.

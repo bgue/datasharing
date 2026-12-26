@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>Wave Bench — Sonic Suite</title>
+  <script src="sonic-unlock.js"></script>
+<link rel="stylesheet" href="sonic-page.css" />
+<style>
+  :root { --bg: #0b0f14; --panel: #121821; --panel2: #1c2531; --accent: #facc15; }
+  #scope { height: 128px; background: #070a0e; touch-action: none; }
+  .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
+  .tabs button, .modes button { font: 700 14px system-ui, sans-serif; min-height: 42px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); touch-action: manipulation; cursor: pointer; }
+  .tabs button[aria-selected=true] { background: var(--accent); color: #14101c; }
+  #board { height: 264px; background: #0a0e13; }
+  #pads { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; margin-bottom: 10px; }
+  .pad { position: relative; overflow: hidden; min-height: 66px; min-width: 0; padding: 6px 4px; border-radius: 12px; border: 1px solid var(--line); border-bottom: 3px solid var(--c); background: var(--panel2); color: var(--text); font: 700 13px/1.2 system-ui, sans-serif; touch-action: none; cursor: pointer; overflow-wrap: anywhere; }
+  .pad small { display: block; font: 500 11px/1.25 system-ui, sans-serif; color: var(--dim); margin-top: 2px; }
+  .pad.lit { background: var(--c); color: #0b0f14; } .pad.lit small { color: #0b0f14; }
+  .pad i { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: var(--c); transform: scaleX(0); transform-origin: left; }
+  .edit .pad { border-style: dashed; }
+  .knobs { display: grid; gap: 8px; margin-top: 8px; }
+  .knobs label { display: grid; grid-template-columns: 62px 1fr 48px; align-items: center; gap: 8px; font-size: 14px; }
+  .knobs input { width: 100%; min-height: 32px; accent-color: var(--accent); } .knobs output { text-align: right; font-size: 12px; color: var(--dim); }
+  .knobs select { grid-column: 2 / 4; font: 16px system-ui, sans-serif; background: #0f141b; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 7px; }
+  @media (min-width: 700px) { .pad { min-height: 96px; font-size: 16px; } #board { height: 380px; } #scope { height: 170px; } }
+  #boxName { font-size: 14px; } #tell { min-height: 20px; }
+</style>
+  <link rel="stylesheet" href="sonic-layout.css" />
+</head>
+<body>
+<script src="sonic-family.js"></script>
+<div class="wrap two">
+  <header>
+    <h1>Wave Bench <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Make your own sounds and play them on 16 pads.</small></h1>
+    <div class="row"><span class="badge">#54</span><a class="home" href="index.html">← All synths</a></div>
+  </header>
+  <section class="panel">
+    <div class="stage"><canvas id="scope" role="img" aria-label="The wave on the left, and its overtones on the right"></canvas></div>
+    <div class="tabs" role="tablist"><button type="button" role="tab" id="tabPlay">Play</button><button type="button" role="tab" id="tabBuild">Build</button></div>
+    <div id="play">
+      <div id="pads" role="group" aria-label="16 pads"></div>
+      <div class="row"><button class="b" id="asPads" type="button">Sounds</button><button class="b" id="asNotes" type="button">Notes</button><button class="b" id="edit" type="button" style="margin-left:auto">Edit pads</button></div>
+    </div>
+    <div id="build" hidden>
+      <div class="stage"><canvas id="board" aria-label="The boxes your sound goes through. Use the buttons below to pick one."></canvas></div>
+      <div class="row" style="margin-top:8px"><button class="b go" id="hear" type="button">Hear it</button><button class="b" id="add" type="button">+ Box</button><button class="b" id="next" type="button">Next box</button><button class="b" id="keep" type="button">Put on a pad</button></div>
+      <div id="box"></div>
+    </div>
+    <p class="hint" id="tell" aria-live="polite"></p>
+  </section>
+</div>
+
+<script src="sonic-export.js"></script>
+<script src="sonic-space.js"></script>
+<script src="sonic-core.js"></script>
+<script src="sonic-page.js"></script>
+<script src="sonic-bench.js"></script>
+<script>
+/* ============================================================
+   Wave Bench — Sonic Suite #54
+   Build: boxes joined by lines (sonic-bench.js makes the sound). Play: 16 pads.
+   A pad has a sound of its own, or a whole tape turned into plain sound. "Mine" is the sound on the Build tab.
+   Event: a = 0-15 a pad, 16-31 a note of the scale with "mine".   b = length in sixteenths.
+   Tapes on pads live on this phone (IndexedDB) and are not in links or on tapes.
+   ============================================================ */
+const $ = (id) => document.getElementById(id), clamp = SonicPage.clamp, B = SonicBench, KINDS = B.KINDS, GUEST = !!window.__sonicGuest;
+const COLORS = ['#fb7185', '#fb923c', '#facc15', '#a3e635', '#34d399', '#22d3ee', '#60a5fa', '#a78bfa'];
+
+// ---------- the 16 sounds it comes with ----------  [name, note, boxes, lines]
+const FACTORY = [
+  ['Kick', 0, [['w', 0, 20, 34, 63], ['e', 0, 0, 20], ['c', 22]], '01 12 2o'],
+  ['Snare', 0, [['w', 4, 32, 0, 44], ['w', 1, 40, 14, 40], ['e', 0, 0, 14], ['f', 1, 22, 6]], '02 12 23 3o'],
+  ['Hat', 0, [['w', 4, 56, 0, 44], ['e', 0, 0, 6], ['f', 1, 54, 14]], '01 12 2o'],
+  ['Tom', 3, [['w', 0, 26, 12, 60], ['e', 0, 0, 24], ['r', 0, 20]], '01 12 2o'],
+  ['Fat bass', 0, [['w', 2, 20, 0, 50], ['w', 3, 8, 0, 40], ['f', 0, 24, 18], ['e', 1, 40, 14]], '02 12 23 3o'],
+  ['Rubber', 0, [['w', 2, 20, 10, 52], ['f', 0, 30, 44], ['e', 0, 0, 26], ['c', 20]], '01 12 23 3o'],
+  ['Pluck', 5, [['w', 1, 32, 0, 56], ['e', 0, 0, 24], ['t', 22, 26]], '01 12 2o'],
+  ['Bell', 7, [['w', 0, 44, 0, 44], ['w', 0, 56, 0, 24], ['e', 0, 0, 44], ['r', 1, 30]], '02 12 23 3o'],
+  ['Organ', 2, [['w', 0, 32, 0, 50], ['w', 0, 44, 0, 38], ['w', 0, 51, 0, 24], ['e', 3, 60, 10], ['b', 44, 12]], '03 13 23 34 4o'],
+  ['Strings', 2, [['w', 2, 32, 0, 38], ['w', 2, 44, 0, 24], ['f', 0, 38, 4], ['e', 30, 56, 32], ['b', 40, 12], ['r', 2, 26]], '02 12 23 34 45 5o'],
+  ['Robot', 1, [['w', 3, 32, 0, 48], ['b', 52, 50], ['c', 40], ['f', 2, 38, 22], ['e', 1, 54, 10]], '01 12 23 34 4o'],
+  ['Whistle', 9, [['w', 0, 44, 0, 48], ['w', 4, 44, 0, 14], ['b', 42, 20], ['e', 10, 56, 14], ['r', 1, 24]], '02 13 23 34 4o'],
+  ['Zap', 4, [['w', 3, 44, 44, 44], ['e', 0, 0, 18], ['f', 0, 46, 30], ['t', 12, 34]], '01 12 23 3o'],
+  ['Wind', 0, [['w', 4, 20, 0, 63], ['f', 2, 30, 30], ['e', 36, 56, 44], ['r', 3, 40]], '01 12 23 3o'],
+  ['Far bird', 12, [['w', 0, 44, 16, 46], ['b', 56, 40], ['e', 2, 0, 16], ['t', 34, 46], ['r', 2, 40]], '01 12 23 34 4o'],
+  ['Drone', 0, [['w', 2, 20, 0, 40], ['w', 2, 21, 0, 40], ['f', 0, 26, 24], ['e', 46, 60, 50], ['r', 3, 30]], '02 12 23 34 4o']
+].map(([name, n, bs, ls]) => {
+  const g = { n: bs.map((b) => { const q = B.make(b[0], 0, 0); q.v = b.slice(1); return q; }), e: [] }; ls.split(' ').forEach((l) => B.join(g, +l[0], l[1] === 'o' ? -1 : +l[1]));
+  return { name, n, g: B.write(B.tidy(g)) };
+});
+const pads = FACTORY.map((f) => Object.assign({}, f)), tapes = new Array(16).fill(null);   // tapes[i]: { name, by, id, rev, bpm, bars, loop, buf, src, t0 }
+let mine = B.read(FACTORY[4].g), mineName = FACTORY[4].name, lastNote = 0, notes = false, editing = false, tab = 'play', sel = 0, line = null, still = null, stillFor = '';
+let work = null, ear = null, held = null, rigs = {};
+const clean = (s) => String(s || '').replace(/[^\w &'.-]/g, '').trim().slice(0, 14);
+const dirty = () => pads.map((p, i) => p.g === FACTORY[i].g && p.name === FACTORY[i].name && p.n === FACTORY[i].n ? '' : [i, p.n, p.name, p.g].join(':')).filter(Boolean).join('!');
+
+const P = SonicPage({
+  id: 'bench', accent: '#facc15', voices: [{ name: 'Bench', color: '#facc15' }], bpm: 100, bars: 2, reverb: 0, echo: 0, scale: 'mpent', low: 36,
+  hello: 'Record what you play on the pads, then stack another synth on top.',
+  play: sound, midiPrograms: [80],
+  midi: (v, ev) => { const k = ev.a & 15, d = ev.a >> 4 ? null : ['kick', 'snare', 'hat'][k]; return ev.a > 31 ? [] : [k < 3 && d && /^(Kick|Snare|Hat)$/.test(pads[k].name) ? { n: d, v: .8, len: 1, drum: true } : { n: P.midi(ev.a >> 4 ? k : pads[k].n), v: .75, len: Math.max(1, ev.b) }]; },
+  onPlayed: (v, ev) => light(ev.a),
+  params: {
+    get: () => ({ my: B.write(mine), pads: dirty() }),
+    set: (p) => {
+      const g = B.read(p.get('my')); if (g) { const same = B.form(g) === B.form(mine); mine = g; if (same && work) work.tune(mine); else fresh(); }
+      if (p.has('pads')) {
+        FACTORY.forEach((f, i) => { Object.assign(pads[i], f); });
+        p.get('pads').split('!').forEach((q) => { const m = /^(\d+):(\d+):([^:]*):(.+)$/.exec(q), i = m ? +m[1] : 99, G = m && B.read(m[4]); if (i < 16 && G) pads[i] = { n: clamp(+m[2], 0, 24), name: clean(m[3]) || 'Sound', g: B.write(G) }; });
+      }
+    }
+  },
+  onLoad: () => { if (GUEST) return; picture(); drawPads(); knobs(); }
+});
+
+// ---------- sound ----------
+function hearing() { if (!ear) { const c = core.ctx(); ear = c.createAnalyser(); ear.fftSize = 2048; ear.smoothingTimeConstant = 0; } return ear; }
+function fresh() { if (work) { const w = work; work = null; setTimeout(() => w.close(), 6000); } }
+function rigFor(i) {   // a pad's sound, or "mine" when i is null. Ones that have gone quiet are taken apart.
+  const c = core.ctx(), now = c.currentTime;
+  Object.keys(rigs).forEach((k) => { if (+k !== i && !rigs[k].busy(now)) { rigs[k].close(); delete rigs[k]; } });
+  if (i == null) { if (!work) { work = B.rig(c, mine, core.out()); if (!GUEST) { const at = probe(); if (at == null) work.end.connect(hearing()); else work.tap(at, hearing()); } } return work; }
+  const r = rigs[i]; if (r && r.key === pads[i].g) return r; if (r) setTimeout(() => r.close(), 6000);
+  const n = rigs[i] = B.rig(c, B.read(pads[i].g), core.out()); n.key = pads[i].g; if (!GUEST) n.end.connect(hearing()); return n;
+}
+function sound(v, ev, t) {
+  const pad = ev.a < 16, k = ev.a & 15; if (ev.a > 31) return;
+  held = rigFor(pad ? k : null).note(P.hz(pad ? pads[k].n : k), t, live ? null : Math.max(1, ev.b) * core.stepDur()); heardHz = P.hz(pad ? pads[k].n : k); heardAt = t;
+}
+let live = false, heardHz = 131, heardAt = -9; const down = {};
+function press(id, a) { if (down[id]) return; live = true; const rec = P.now(a, 1); live = false; down[id] = { v: held, rec, a, t0: core.ctx().currentTime }; light(a, true); }
+function lift(id) { const d = down[id]; if (!d) return; delete down[id]; const t = core.ctx().currentTime; d.v.off(t); if (d.rec) d.rec.b = clamp(Math.round((t - d.t0) / core.stepDur()), 1, 64); if (!Object.values(down).some((x) => x.a === d.a)) light(d.a, false); }
+['blur', 'pagehide'].forEach((n) => window.addEventListener(n, () => Object.keys(down).forEach(lift)));
+
+// ---------- tapes on pads ----------
+let db = null; const store = (mode, f) => new Promise((ok) => {
+  const go = () => { try { const r = f(db.transaction('tapes', mode).objectStore('tapes')); r.onsuccess = () => ok(r.result === undefined ? true : r.result); r.onerror = () => ok(null); } catch (e) { ok(null); } };
+  if (db) return go(); try { const q = indexedDB.open('sonic-bench', 1); q.onupgradeneeded = () => q.result.createObjectStore('tapes'); q.onsuccess = () => { db = q.result; go(); }; q.onerror = q.onblocked = () => ok(null); } catch (e) { ok(null); }
+});
+function bufOf(T) { if (!T.buf) { T.buf = core.ctx().createBuffer(2, T.pcm[0].length, T.rate); T.pcm.forEach((d, c) => { const o = T.buf.getChannelData(c); for (let i = 0; i < d.length; i++) o[i] = d[i] / 32767; }); } return T.buf; }
+if (!GUEST) store('readonly', (s) => s.getAllKeys()).then((ks) => { (Array.isArray(ks) ? ks : []).forEach((k) => store('readonly', (s) => s.get(k)).then((T) => { if (T && T.pcm && k >= 0 && k < 16 && !tapes[k]) { tapes[k] = T; drawPads(); } })); });
+const goes = () => tapes.filter((T) => T && T.src);
+function toggleTape(i) {
+  const T = tapes[i], c = core.initAudio(), now = c.currentTime; if (T.src) return halt(T);
+  const others = goes(), beat = window.SonicTape && SonicTape.beat(), lead = others[0] ? { zero: others[0].t0, bpm: others[0].bpm } : beat; let at = now + .06;
+  if (lead) { const bar = 240 / lead.bpm; at = lead.zero + Math.ceil((now + .04 - lead.zero) / bar) * bar; }
+  const g = T.g = c.createGain(), s = T.src = c.createBufferSource(); s.buffer = bufOf(T); s.loop = !!T.loop; s.connect(g); g.connect(core.out()); g.connect(hearing()); g.gain.value = .8; s.start(at); T.t0 = at; s.onended = () => { if (T.src === s) { T.src = null; drawPads(); } };
+  const speeds = goes().map((x) => x.bpm).concat(beat && !others.length ? [beat.bpm] : []).filter((x, k, a) => a.indexOf(x) === k); heardHz = 0; heardAt = at;
+  tell(window.SonicTape && SonicTape.recording() ? 'You’ll hear this, but it won’t go on the tape you’re recording.' : speeds.length > 1 ? 'Different tempos: ' + speeds.join(' and ') + ' bpm. They’ll drift apart as they play.' : lead ? '“' + T.name + '” comes in on the next bar.' : T.loop ? 'Tap it again to stop.' : ''); drawPads();
+}
+function halt(T) { const s = T.src, g = T.g, now = core.ctx().currentTime; if (!s) return; T.src = null; g.gain.setTargetAtTime(0, now, .02); s.stop(now + .15); drawPads(); }
+let making = false;
+async function tapeOnPad(i, what) {   // what: { name, by, id, rev, tape } or { link, name, by }
+  if (making) return tell('Still making the last one.');
+  if (!tapes[i] && tapes.filter(Boolean).length >= 4) return tell('Four pads can hold tapes at once. Take one off first.');
+  making = true; core.initAudio(); if (tapes[i]) halt(tapes[i]);
+  try {
+    if (what.link) { tell('Getting the tape…'); const r = await fetch('/api/tapes/' + what.link).catch(() => null); if (!r || !r.ok) throw new Error(r && r.status === 404 ? 'That tape has expired or was removed.' : 'Could not get that tape. Check the internet and try again.'); what.tape = (await r.json()).tape; }
+    const s = await SonicTape.toSound(what.tape, (m) => tell(/Recording/.test(m) ? 'Putting “' + what.name + '” on the pad…' + m.split('…')[1] : m)), max = 32767;
+    const T = { name: what.name, by: what.by || '', id: what.id || '', rev: what.rev || '', bpm: s.bpm, bars: s.bars, loop: 1, rate: s.rate, pcm: s.chs.map((d) => { const o = new Int16Array(d.length); for (let k = 0; k < d.length; k++) o[k] = Math.max(-1, Math.min(1, d[k])) * max; return o; }) };
+    tapes[i] = T; const kept = await store('readwrite', (st) => st.put(plain(T), i)), clash = tapes.filter((x) => x && x !== T && x.bpm !== T.bpm)[0];
+    tell('“' + T.name + '” is on the pad, at ' + T.bpm + ' bpm. ' + (clash ? '“' + clash.name + '” is ' + clash.bpm + ' bpm, so they’ll drift apart if you play both. ' : '') + (kept ? '' : 'This browser won’t save it, so it goes when you close the page.'));
+  } catch (e) { tell(e.message || 'That didn’t work. Try again.'); }
+  making = false; edits(false);
+}
+const plain = (T) => ({ name: T.name, by: T.by, id: T.id, rev: T.rev, bpm: T.bpm, bars: T.bars, loop: T.loop, rate: T.rate, pcm: T.pcm });
+
+// ---------- the pads ----------
+function tell(m) { $('tell').textContent = m; }
+function edits(on) { editing = on; drawPads(); }
+function drawPads() {
+  const box = $('pads'); if (!box.children.length) for (let k = 0; k < 16; k++) { const b = document.createElement('button'); b.type = 'button'; b.className = 'pad'; b.dataset.i = 12 - (k >> 2) * 4 + (k & 3); box.appendChild(b); wire(b, +b.dataset.i); }
+  Array.from(box.children).forEach((b) => {
+    const i = +b.dataset.i, T = !notes && tapes[i]; b.style.setProperty('--c', notes ? '#facc15' : T ? '#f8fafc' : COLORS[i >> 1]); b.textContent = notes ? P.name(i) : T ? '📼 ' + T.name : pads[i].name;
+    if (T) { const s = document.createElement('small'); s.textContent = (T.by ? 'from ' + T.by + ', ' : '') + T.bpm + (T.loop ? ' ↻' : ''); b.append(s, document.createElement('i')); b.setAttribute('aria-pressed', String(!!T.src)); } else b.removeAttribute('aria-pressed');
+    b.setAttribute('aria-label', (editing ? 'Edit ' : '') + (notes ? 'Note ' + P.name(i) + ' ' + (P.midi(i) / 12 - 1 | 0) : (T ? 'Tape: ' : '') + (T || pads[i]).name));
+  });
+  box.classList.toggle('edit', editing); $('asPads').className = 'b' + (notes ? '' : ' on'); $('asNotes').className = 'b' + (notes ? ' on' : ''); $('asPads').setAttribute('aria-pressed', !notes); $('asNotes').setAttribute('aria-pressed', notes);
+  $('edit').textContent = editing ? 'Done' : 'Edit pads'; $('edit').hidden = notes;
+}
+const byPad = (i) => $('pads').querySelector('[data-i="' + i + '"]');
+function light(a, on) { if ((a > 15) !== notes || a > 31) return; const b = byPad(a & 15); if (!b) return; b.classList.toggle('lit', on !== false); if (on === undefined) setTimeout(() => { if (!Object.values(down).some((x) => x.a === a)) b.classList.remove('lit'); }, 140); }
+function hit(i, id) { if (editing && !notes) return padSheet(i); P.wake(); if (!notes && tapes[i]) return toggleTape(i); if (notes) lastNote = i; press(id, notes ? 16 + i : i); }
+function wire(b, i) {
+  b.onpointerdown = (e) => { e.preventDefault(); if (e.button) return; try { b.setPointerCapture(e.pointerId); } catch (x) {} if (!(editing && !notes)) hit(i, e.pointerId); };
+  b.onpointerup = b.onpointercancel = (e) => lift(e.pointerId);
+  b.onclick = (e) => { if (editing && !notes) padSheet(i); else if (e.detail === 0) { hit(i, 'c' + i); setTimeout(() => lift('c' + i), 180); } };   // a screen reader's or keyboard's click
+  b.oncontextmenu = (e) => e.preventDefault();
+}
+const KEYS = 'zxcvasdfqwer1234';
+addEventListener('keydown', (e) => { const i = KEYS.indexOf(e.key.toLowerCase()); if (i < 0 || e.key.length > 1 || e.repeat || e.metaKey || e.ctrlKey || e.altKey || editing || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && e.target.type !== 'range' || document.querySelector('.st-sheet,.sx-menu,.sx-sheet,.sf-sheet')) return; hit(i, 'k' + i); });
+addEventListener('keyup', (e) => { const i = KEYS.indexOf(e.key.toLowerCase()); if (i >= 0) lift('k' + i); });
+
+function sheet(title, text, items) {   // items: [label, fn, small]
+  const s = document.createElement('div'), c = document.createElement('div'), put = (tag, cls, t) => { const e = document.createElement(tag); e.className = cls; e.textContent = t; if (tag === 'button') e.type = 'button'; c.appendChild(e); return e; }, from = document.activeElement, shut = () => { s.remove(); if (from && from.focus) from.focus(); };
+  s.className = 'st-sheet'; c.className = 'st-card'; s.setAttribute('role', 'dialog'); s.setAttribute('aria-modal', 'true'); s.setAttribute('aria-label', title); put('b', '', title); if (text) put('p', '', text);
+  items.forEach(([t, f, small]) => { if (!f) { put('p', '', t); return; } const b = put('button', '', t); if (small) { const q = document.createElement('small'); q.textContent = small; b.appendChild(q); } b.onclick = () => { shut(); f(); }; });
+  put('button', 'st-plain', 'Close').onclick = shut; s.appendChild(c); s.onclick = (e) => { if (e.target === s) shut(); }; s.onkeydown = (e) => { if (e.key === 'Escape') shut(); }; document.body.appendChild(s); c.querySelector('button').focus();
+}
+function saveOn(i) { const T = tapes[i]; SonicExport.ask('What’s this sound called?', { value: mineName, max: 14, hint: 'Rusty gate', go: 'Put it on the pad' }, (n) => { if (T) offPad(i); mineName = clean(n) || mineName; pads[i] = { name: mineName, n: lastNote, g: B.write(mine) }; core.save(); edits(false); tell(mineName + ' is on the pad.'); }); }
+function offPad(i) { if (tapes[i]) halt(tapes[i]); tapes[i] = null; store('readwrite', (s) => s.delete(i)); drawPads(); }
+function padSheet(i) {
+  const T = tapes[i], items = [], r = T && T.id && SonicShelf.get(T.id);
+  if (T) {
+    items.push([T.loop ? 'Play it once' : 'Play it round and round', () => { T.loop = T.loop ? 0 : 1; if (T.src) halt(T); store('readwrite', (s) => s.put(plain(T), i)); drawPads(); }, T.loop ? 'It loops now.' : 'It stops at the end now.']);
+    if (r && r.rev !== T.rev) items.push(['Use the newest version', () => tapeOnPad(i, fromShelf(r)), 'You’ve changed this tape since you put it here.']);
+    items.push(['Take the tape off', () => { offPad(i); edits(false); }, 'The tape itself stays where it is. ' + pads[i].name + ' comes back.']);
+  } else items.push(['Open ' + pads[i].name + ' in Build', () => openIn(i), 'See how it’s made, and change it.']);
+  items.push(['Put my sound here', () => saveOn(i), 'The one on your Build tab.'], ['Put a tape here', () => tapeSheet(i), 'One of yours, or one somebody sent you.']);
+  if (!T && (pads[i].g !== FACTORY[i].g || pads[i].name !== FACTORY[i].name)) items.push(['Back to ' + FACTORY[i].name, () => { pads[i] = Object.assign({}, FACTORY[i]); core.save(); edits(false); }, 'The sound this pad came with.']);
+  sheet(T ? T.name : pads[i].name, '', items);
+}
+const fromShelf = (r) => ({ name: SonicShelf.label(r), id: r.id, rev: r.rev, tape: r.tape });
+function tapeSheet(i) {
+  const own = SonicShelf.list(), v = SonicShelf.visit(), sent = SonicShelf.got(), secs = (t) => SonicShelf.bars(t), about = (t) => t.bpm + ' bpm, ' + (secs(t) === 1 ? '1 bar' : secs(t) + ' bars'), items = [], has = (id) => sent.some((x) => x.id === id);
+  if (sent.length || (v && v.tape)) items.push(['Sent to you']);
+  if (v && v.tape && !has(v.from)) items.push([v.tape.name || 'A tape', () => tapeOnPad(i, { name: v.tape.name || 'A tape', by: v.by, tape: v.tape }), (v.by ? 'From ' + v.by + '. ' : '') + about(v.tape)]);
+  sent.forEach((x) => items.push([x.name || 'A tape', () => tapeOnPad(i, { link: x.id, name: x.name || 'A tape', by: x.by }), x.by ? 'From ' + x.by : 'From a cousin']));
+  if (own.length) items.push(['My tapes']); own.forEach((r) => items.push([SonicShelf.label(r), () => tapeOnPad(i, fromShelf(r)), about(r.tape)]));
+  sheet('Which tape?', items.length ? 'It takes about as long as the tape does. You can keep playing. Each tape keeps its own speed. If you press Record, the tapes on pads aren’t recorded, only what you play over them.' : 'There aren’t any yet. Record one on any synth, or open one somebody sends you, and it’ll be here.', items);
+}
+$('edit').onclick = () => { edits(!editing); tell(editing ? 'Tap the pad you want to change.' : ''); };
+$('asPads').onclick = () => { notes = false; drawPads(); tell(''); }; $('asNotes').onclick = () => { notes = true; editing = false; drawPads(); tell('Low notes at the bottom. This is the sound on your Build tab.'); };
+
+// ---------- the board ----------
+const BW = 54, BH = 46, EDGE = 44, SPK = { w: 34, h: 58 };
+let bw = 340, bh = 300, drag = null, joining = null;
+const place = (n) => ({ x: 6 + n.x / 63 * (bw - BW - EDGE - 24), y: 6 + n.y / 63 * (bh - BH - 12) }), speaker = () => ({ x: bw - SPK.w - 6, y: bh / 2 - SPK.h / 2 });
+const outOf = (i) => { const p = place(mine.n[i]); return { x: p.x + BW, y: p.y + BH / 2 }; }, intoOf = (i) => { if (i < 0) { const s = speaker(); return { x: s.x, y: s.y + SPK.h / 2 }; } const p = place(mine.n[i]); return { x: p.x, y: p.y + BH / 2 }; };
+function probe() { return tab !== 'build' ? null : line ? line[0] : sel != null && sel < mine.n.length ? sel : null; }
+let pt = 0; function picture() { clearTimeout(pt); pt = setTimeout(() => { const g = B.read(B.write(mine)), key = B.write(mine); if (stillFor === key) return; B.still(g, 130.81).then((s) => { still = s; stillFor = key; if (key !== B.write(mine)) picture(); }, () => {}); }, 90); }
+function changed(shape) { if (shape) fresh(); else if (work) work.tune(mine); core.save(); picture(); }
+function pickBox(i) { sel = i; line = null; joining = null; fresh(); knobs(); }
+function at(p) {
+  const s = speaker(); if (p.x > s.x - 12 && Math.abs(p.y - bh / 2) < SPK.h / 2 + 8) return { i: -1 };
+  for (let i = mine.n.length - 1; i >= 0; i--) { const q = place(mine.n[i]); if (p.x > q.x - 4 && p.x < q.x + BW + 14 && p.y > q.y - 4 && p.y < q.y + BH + 4) return { i, port: p.x > q.x + BW - 9 }; }
+  return null;
+}
+const bez = (a, b, t) => { const k = Math.max(18, Math.abs(b.x - a.x) / 2), u = 1 - t, X = [a.x, a.x + k, b.x - k, b.x], Y = [a.y, a.y, b.y, b.y], f = (v) => u * u * u * v[0] + 3 * u * u * t * v[1] + 3 * u * t * t * v[2] + t * t * t * v[3]; return { x: f(X), y: f(Y) }; };
+function lineAt(p) { let best = 18, hit = null; mine.e.forEach((e) => { const a = outOf(e[0]), b = intoOf(e[1]); for (let t = .1; t < .95; t += .08) { const q = bez(a, b, t), d = Math.hypot(q.x - p.x, q.y - p.y); if (d < best) { best = d; hit = e; } } }); return hit; }
+function link(a, b) { const why = B.join(mine, a, b); joining = null; if (why) tell(why); else { tell(''); changed(true); } knobs(); }
+P.touch($('board'), {
+  down: (p) => { const h = at(p); if (joining != null) { if (h) link(joining, h.i); else { joining = null; tell(''); knobs(); } return null; } if (h && h.i >= 0) { const q = place(mine.n[h.i]); drag = { i: h.i, port: h.port, dx: p.x - q.x, dy: p.y - q.y, x: p.x, y: p.y }; if (sel !== h.i || line) pickBox(h.i); return drag; } const l = h ? null : lineAt(p); if (l) { line = l; sel = null; fresh(); knobs(); } else if (h) { line = null; sel = null; fresh(); knobs(); } return null; },
+  move: (p) => { const d = p.data; if (!d) return; d.x = p.x; d.y = p.y; if (d.port) return; const n = mine.n[d.i]; n.x = clamp(Math.round((p.x - d.dx - 6) / (bw - BW - EDGE - 24) * 63), 0, 63); n.y = clamp(Math.round((p.y - d.dy - 6) / (bh - BH - 12) * 63), 0, 63); },
+  up: (s) => { const d = drag; drag = null; if (!d) return; if (d.port) { const h = at({ x: d.x, y: d.y }); if (h && h.i !== d.i) link(d.i, h.i); } else core.save(); }
+});
+function thumb(c, d, rate, x, y, w, h, env, col, hz) {   // one box's own picture
+  if (!d) return; c.strokeStyle = col; c.fillStyle = col; let k; const mid = y + h / 2;
+  if (env) { const step = d.length / w; let top = .15; const a = []; for (k = 0; k < w; k++) { let m = 0; for (let q = Math.floor(k * step); q < (k + 1) * step; q += 7) m = Math.max(m, Math.abs(d[q])); a.push(m); top = Math.max(top, m); } c.beginPath(); a.forEach((m, i) => c.rect(x + i, mid - m / top * h / 2, 1, Math.max(1, m / top * h))); c.fill(); return; }
+  const s = cycle(d, rate, hz, 2.5); c.lineWidth = 1.5; c.beginPath(); for (k = 0; k <= w; k++) { const v = d[Math.min(d.length - 1, Math.round(s.from + k / w * s.len))] / s.top; c.lineTo(x + k, mid - v * h / 2); } c.stroke();
+}
+function cycle(d, rate, hz, n) {   // where to start so a wave stands still, and how tall it is
+  const per = rate / (hz || 131); let from = 0, top = 0, k; const end = Math.min(d.length - per * n - 1, rate * .6);
+  for (k = 0; k < end; k += 5) if (Math.abs(d[k]) > top * 1.05) { top = Math.abs(d[k]); from = k; } from = Math.max(0, Math.round(Math.min(from, end - per)));
+  for (k = from; k < from + per; k++) if (d[k] <= 0 && d[k + 1] > 0) { from = k; break; } top = 0; for (k = from; k < from + per * n; k += 2) top = Math.max(top, Math.abs(d[k] || 0)); return { from, len: per * n, top: Math.max(.05, top) };
+}
+P.canvas($('board'), (c, w, h) => {
+  if (tab !== 'build') return; bw = w; bh = h; c.clearRect(0, 0, w, h); c.fillStyle = '#1a2330'; for (let x = 12; x < w; x += 22) for (let y = 12; y < h; y += 22) c.fillRect(x, y, 1.5, 1.5);
+  mine.e.forEach((e) => { const a = outOf(e[0]), b = intoOf(e[1]), k = Math.max(18, Math.abs(b.x - a.x) / 2), on = line && line[0] === e[0] && line[1] === e[1]; c.strokeStyle = on ? '#fff' : KINDS[mine.n[e[0]].k].c; c.globalAlpha = on ? 1 : .75; c.lineWidth = on ? 4 : 2.5; c.beginPath(); c.moveTo(a.x, a.y); c.bezierCurveTo(a.x + k, a.y, b.x - k, b.y, b.x, b.y); c.stroke(); c.globalAlpha = 1; });
+  if (drag && drag.port) { const a = outOf(drag.i); c.strokeStyle = '#fff'; c.setLineDash([5, 5]); c.lineWidth = 2; c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(drag.x, drag.y); c.stroke(); c.setLineDash([]); }
+  mine.n.forEach((n, i) => {
+    const p = place(n), K = KINDS[n.k], on = i === sel; SonicPage.rr(c, p.x, p.y, BW, BH, 8); c.fillStyle = '#121a24'; c.fill(); c.strokeStyle = on ? '#fff' : K.c; c.lineWidth = on ? 2.5 : 1.5; c.stroke();
+    c.fillStyle = on ? '#fff' : K.c; c.font = '700 10px system-ui,sans-serif'; c.textAlign = 'center'; c.fillText(K.name, p.x + BW / 2, p.y + 13); if (still && still.ch.length === mine.n.length + 1) thumb(c, still.ch[i], still.rate, p.x + 6, p.y + 18, BW - 12, 22, /[etr]/.test(n.k), K.c, still.hz * (n.k === 'w' ? Math.pow(2, B.semis(n.v[1]) / 12) : 1));
+    c.fillStyle = K.c; c.beginPath(); c.arc(p.x + BW, p.y + BH / 2, 5, 0, 7); c.fill();
+  });
+  const s = speaker(); c.fillStyle = '#e5e7eb'; c.beginPath(); c.moveTo(s.x + 4, s.y + 20); c.lineTo(s.x + 14, s.y + 20); c.lineTo(s.x + 28, s.y + 6); c.lineTo(s.x + 28, s.y + 52); c.lineTo(s.x + 14, s.y + 38); c.lineTo(s.x + 4, s.y + 38); c.closePath(); c.fill();
+});
+
+// ---------- the screen on top ----------
+const drawing = () => tab === 'build' && !line && sel != null && mine.n[sel] && mine.n[sel].k === 'w' && mine.n[sel].v[0] === 5;
+const live2 = new Float32Array(2048);
+P.canvas($('scope'), (c, w, h) => {
+  const ctx = core.ctx(), split = Math.round(w * .66), pen = drawing(); c.clearRect(0, 0, w, h); c.fillStyle = '#16202c'; for (let k = 1; k < 8; k++) c.fillRect(split * k / 8, 0, 1, h); c.fillRect(0, h / 2, split, 1); c.fillRect(split, 0, 1, h);
+  let d = null, rate = 44100, hz = 131, top = 1, from = 0, len = 1, col = '#facc15'; const i = probe();
+  if (ear && ctx.currentTime - heardAt < 12) { ear.getFloatTimeDomainData(live2); let m = 0; for (let k = 0; k < 2048; k += 3) m = Math.max(m, Math.abs(live2[k])); if (m > .004) { d = live2; rate = ctx.sampleRate; hz = heardHz; top = Math.max(.12, m * 1.1); const per = rate / (hz || 100); len = Math.min(1100, hz ? per * 4 : 1100); while (len < 160) len *= 2; for (let k = 0; k < 2048 - len; k++) if (d[k] <= 0 && d[k + 1] > 0) { from = k; break; } } }
+  if (!d && still && tab === 'build') { d = still.ch[i == null || i >= still.ch.length - 1 ? still.ch.length - 1 : i]; hz = still.hz; const s = cycle(d, rate, hz, 4); from = s.from; len = s.len; top = s.top * 1.1; }
+  if (i != null && mine.n[i]) col = KINDS[mine.n[i].k].c;
+  if (pen) { const D = mine.n[sel].d; c.fillStyle = 'rgba(250,204,21,.25)'; D.forEach((v, k) => { const y = h - 6 - v / 63 * (h - 12); c.fillRect(k * split / 32 + 1, Math.min(y, h / 2), split / 32 - 2, Math.abs(y - h / 2)); }); c.strokeStyle = '#facc15'; c.lineWidth = 3; c.beginPath(); D.forEach((v, k) => c.lineTo((k + .5) * split / 32, h - 6 - v / 63 * (h - 12))); c.stroke(); }
+  else if (d) { c.strokeStyle = col; c.lineWidth = 2; c.beginPath(); for (let x = 0; x < split; x++) c.lineTo(x, h / 2 - (d[Math.floor(from + x / split * len)] || 0) / top * (h / 2 - 8)); c.stroke(); }
+  if (d) { const N = Math.min(2048, d.length - from), W = w - split - 12, bars = 16; let best = 0; const a = [], f0 = hz || 110; for (let k = 1; k <= bars; k++) { const q = 2 * Math.PI * f0 * k / rate; let re = 0, im = 0; if (f0 * k < rate / 2) for (let n = 0; n < N; n++) { const v = d[from + n] * (.5 - .5 * Math.cos(2 * Math.PI * n / N)); re += v * Math.cos(q * n); im += v * Math.sin(q * n); } a.push(Math.sqrt(re * re + im * im)); best = Math.max(best, a[k - 1]); } c.fillStyle = col; a.forEach((v, k) => { const y = best ? Math.max(0, 1 + Math.log10(v / best + 1e-6) / 2.4) : 0; c.fillRect(split + 7 + k * W / bars, h - 6 - y * (h - 28), Math.max(2, W / bars - 2), y * (h - 28)); }); }
+  c.fillStyle = '#a3adba'; c.font = '600 11px system-ui,sans-serif'; c.textAlign = 'left'; c.fillText(pen ? 'Draw one wave here' : !d && tab === 'play' ? 'Play a pad to see its wave' : tab === 'build' && i != null ? 'After ' + KINDS[mine.n[i].k].name : 'Wave', 8, 15); c.fillText('Overtones', split + 7, 15);
+  tapes.forEach((T, k) => { const b = T && !notes && byPad(k), bar = b && b.querySelector('i'); if (!bar) return; const now = ctx ? ctx.currentTime : 0, L = T.pcm[0].length / T.rate; bar.style.transform = 'scaleX(' + (T.src && now >= T.t0 ? ((now - T.t0) % L) / L : 0).toFixed(3) + ')'; b.classList.toggle('lit', !!T.src && now >= T.t0); });
+});
+P.touch($('scope'), { down: (p) => { ink(p, p); return p; }, move: (p) => ink(p, p.from) });
+function ink(p, q) { if (!drawing()) return; const D = mine.n[sel].d, W = p.w * .66, col = (x) => clamp(Math.floor(x / W * 32), 0, 31), hgt = (y) => clamp(Math.round((p.h - 6 - y) / (p.h - 12) * 63), 0, 63), a = col(q.x), b = col(p.x), n = Math.abs(b - a) || 1; for (let k = 0; k <= n; k++) D[Math.round(a + (b - a) * k / n)] = hgt(q.y + (p.y - q.y) * (a === b ? 1 : k / n)); changed(); }
+
+// ---------- the sliders for one box ----------
+const words = (n, k, v) => n.k === 'w' && k === 1 ? (B.semis(v) > 0 ? '+' : '') + B.semis(v) : n.k === 't' && k === 0 ? (0.04 + v / 63 * .8).toFixed(2) + ' s' : n.k === 'f' && k === 1 ? (() => { const f = 60 * Math.pow(2, v / 63 * 8); return f < 1000 ? Math.round(f) + ' Hz' : (f / 1000).toFixed(1) + ' k'; })() : Math.round(v / 63 * 100) + '%';
+function button(row, t, f, cls) { const b = document.createElement('button'); b.type = 'button'; b.className = 'b' + (cls || ''); b.textContent = t; b.onclick = f; row.appendChild(b); return b; }
+function knobs() {
+  const box = $('box'), row = document.createElement('div'), t = document.createElement('p'); box.innerHTML = ''; row.className = 'row'; row.style.marginTop = '8px'; t.className = 'hint'; if (sel != null && sel >= mine.n.length) sel = 0;
+  if (line) { t.textContent = 'This line goes from ' + KINDS[mine.n[line[0]].k].name + ' to ' + (line[1] < 0 ? 'the speaker' : KINDS[mine.n[line[1]].k].name) + '. The screen shows the sound at this point.'; button(row, 'Add a box here', addSheet); button(row, 'Remove line', () => { mine.e = mine.e.filter((e) => e !== line); line = null; sel = 0; changed(true); knobs(); }); box.append(t, row); return; }
+  if (sel == null) { t.textContent = 'The speaker. The screen shows the finished sound.'; box.append(t); return; }
+  const n = mine.n[sel], K = KINDS[n.k], g = document.createElement('div'), name = document.createElement('b'); name.id = 'boxName'; name.style.color = K.c; name.textContent = K.name; t.append(name, ' ' + K.says); g.className = 'knobs';
+  K.p.forEach(([label, , list], k) => {
+    const l = document.createElement('label'), s = document.createElement('span'); s.textContent = label; l.appendChild(s);
+    if (list) { const q = document.createElement('select'); list.forEach((x, v) => q.add(new Option(x, v))); q.value = n.v[k]; q.onchange = () => { const was = B.form(mine); n.v[k] = +q.value; changed(B.form(mine) !== was); if (drawing()) tell('Draw a wave on the screen at the top.'); else tell(''); }; l.appendChild(q); }
+    else { const q = document.createElement('input'), o = document.createElement('output'); q.type = 'range'; q.min = 0; q.max = 63; if (n.k === 'w' && k === 1) { q.min = 8; q.max = 56; } q.value = n.v[k]; o.textContent = words(n, k, n.v[k]); q.oninput = () => { n.v[k] = +q.value; o.textContent = words(n, k, n.v[k]); changed(); }; l.append(q, o); }
+    g.appendChild(l);
+  });
+  button(row, joining === sel ? 'Tap a box to join' : 'Join to…', () => { joining = joining === sel ? null : sel; tell(joining == null ? '' : 'Tap the box it should go into, or the speaker.'); knobs(); }, joining === sel ? ' on' : ''); if (mine.n.length > 1) button(row, 'Remove ' + K.name, () => { B.cut(mine, sel); sel = 0; changed(true); knobs(); }); button(row, 'Tidy up', () => { B.tidy(mine); core.save(); });
+  if (mine.n.length < 2) button(row, 'Start with ' + FACTORY[4].name, () => openIn(4)); box.append(t, g, row);
+}
+function addSheet() {
+  if (mine.n.length >= B.MAX) return tell('Ten boxes is as many as fit. Take one out first.');
+  sheet('Add a box', line ? 'It goes on the line you picked.' : 'A new wave goes next to the ones you have. Anything else goes in just before the speaker. You can move the lines after.', Object.keys(KINDS).map((k) => [KINDS[k].name, () => {
+    const i = mine.n.length, first = mine.n.findIndex((n) => n.k === 'w'), after = mine.e.filter((e) => e[0] === first)[0]; mine.n.push(B.make(k, 30, 30));
+    if (k === 'w') B.join(mine, i, after ? after[1] : -1); else if (line) { const [a, b] = line; mine.e = mine.e.filter((e) => e !== line); B.join(mine, a, i); B.join(mine, i, b); } else { mine.e.forEach((e) => { if (e[1] < 0) e[1] = i; }); if (!mine.e.some((e) => e[1] === i) && first >= 0) B.join(mine, first, i); B.join(mine, i, -1); }
+    B.tidy(mine); changed(true); pickBox(i);
+  }, KINDS[k].says]));
+}
+function openIn(i) { mine = B.read(pads[i].g); mineName = pads[i].name; lastNote = pads[i].n; sel = 0; line = null; fresh(); editing = false; core.save(); picture(); show('build'); drawPads(); tell(mineName + ' is open. Tap a box to change it.'); }
+function show(t) { tab = t; editing = false; fresh(); $('play').hidden = t !== 'play'; $('build').hidden = t === 'play'; $('tabPlay').setAttribute('aria-selected', t === 'play'); $('tabBuild').setAttribute('aria-selected', t === 'build'); drawPads(); knobs(); picture(); tell(t === 'play' ? 'Tap or hold a pad. ' + (matchMedia('(pointer:fine)').matches ? 'The keys 1 to 4 and the rows below them work too.' : '') : 'The sound goes left to right, from the wave to the speaker. Tap a box or a line to see it on the screen.'); }
+$('tabPlay').onclick = () => show('play'); $('tabBuild').onclick = () => show('build'); $('add').onclick = addSheet; $('next').onclick = () => pickBox(line || sel == null ? 0 : (sel + 1) % mine.n.length);
+$('keep').onclick = () => { show('play'); notes = false; edits(true); tell('Tap a pad, then “Put my sound here”.'); };
+$('hear').onpointerdown = (e) => { e.preventDefault(); try { $('hear').setPointerCapture(e.pointerId); } catch (x) {} P.wake(); press('h', 16 + clamp(lastNote, 0, 15)); }; $('hear').onpointerup = $('hear').onpointercancel = () => lift('h');
+$('hear').onclick = (e) => { if (e.detail === 0) { press('h', 16 + clamp(lastNote, 0, 15)); setTimeout(() => lift('h'), 500); } };
+if (!GUEST) show(core.fromLink && /my=/.test(location.hash) && !/pads=[^&]/.test(location.hash) && B.write(mine) !== FACTORY[4].g ? 'build' : 'play');
+</script>
+<script src="sonic-tape-synths.js"></script>
+<script src="sonic-shelf.js"></script>
+<script src="sonic-tape.js"></script>
+</body>
+</html>
