@@ -59,6 +59,8 @@ See a sound, draw one, and send it through effects.
 - The pads record to a tape.
 - A pad can hold one of your tapes instead of a sound. Pick it from My tapes. Tap to start it on the next bar, tap again to stop. A switch on the pad chooses once or round and round.
 - The phone turns the tape into plain sound when you put it on a pad, so several can play at once. That takes about as long as the tape does. If you change the tape later, the pad offers to update.
+- It works with a tape somebody sent you too. When you open one, there's a "Put it on a pad" choice, and that keeps a copy on your phone, so it still plays after the link expires. The pad shows who made it, and so does the tape's Info if you record with it and send it on.
+- A shared tape on a pad doesn't change by itself. If they send you a newer one, you choose whether to swap it.
 - To decide: tapes at different speeds (stretch them, or only allow matching ones), how many tapes at once an older phone can hold, and how a tape recorded with tape pads gets sent to somebody who doesn't have those tapes.
 
 ### 6. Keys and Steps
