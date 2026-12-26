@@ -513,5 +513,15 @@ const LINER = [
   theory: ["Every steady note is a stack of smooth waves. The lowest one is the note you hear. The rest are overtones, at two times the speed, three times, four times and so on. The bars on the right of the screen show how loud each one is.",
     "A square wave only has the odd ones, which is why it sounds hollow. A saw has all of them, so it buzzes, and that gives a filter plenty to take away."],
   tryit: "Open Fat bass in Build. Tap the Filter box and move Where up and down. Watch the bars on the right come and go.",
-  listen: [["Delia Derbyshire","Doctor Who theme","1963"],["Wendy Carlos","Switched-On Bach","1968, a whole album"],["DJ Shadow","Building Steam with a Grain of Salt","1996, played on 16 pads"]] }
+  listen: [["Delia Derbyshire","Doctor Who theme","1963"],["Wendy Carlos","Switched-On Bach","1968, a whole album"],["DJ Shadow","Building Steam with a Grain of Salt","1996, played on 16 pads"]] },
+
+{ n: 55, name: "Long Drone", who: "Bagpipes, tanpuras and long notes, a very long time ago to now",
+  from: ["A drone is a note that stays put while everything else moves. Bagpipes have pipes that only play one note. In Indian classical music somebody sits behind the singer playing four strings over and over, on a tanpura, so the singer always knows where home is.",
+    "In the 1960s some musicians in New York started playing the drone by itself, for hours, and listening to what was inside it."],
+  did: ["Singers in Tuva, in the middle of Asia, hold one low note and change the shape of their mouth so a whistle comes out on top. The whistle is an overtone of the low note. Turning around with this one does the same job."],
+  fig: {"t":"bars","v":[1,0.5,0.333,0.25,0.2,0.167,0.143,0.125,0.111],"lab":["C","C","G","C","E","G","B♭","C","D"],"cap":"The note and the next eight overtones above it. Each bar is how long the wave is. The B♭ is a bit lower than the one on a piano."},
+  theory: ["One string makes a lot of notes at once. The low one is the loudest and the others are overtones, at two, three, four times the speed. The ring goes through them in order, so the notes get closer together as you go round.",
+    "Two strings tuned almost the same drift in and out of step, and you hear it as a wobble. If one goes 200 times a second and the other goes 202, it wobbles twice a second. People tune guitars by listening for the wobble to stop."],
+  tryit: "Turn on Play by moving and tap Keep it going. Close your eyes, lean the phone, then bring it back until the wobble stops. Open them and see how level you are.",
+  listen: [["Huun-Huur-Tu","Sixty Horses in My Herd","1993, a whole album"],["Pauline Oliveros","Deep Listening","1989, recorded in an underground water tank"],["La Monte Young","The Well-Tuned Piano","1981, five hours"]] }
 ];

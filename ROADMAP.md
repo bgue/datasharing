@@ -12,13 +12,7 @@ Not built yet, unless it says so. Names are placeholders.
 ## Simple instruments, played with the phone's sensors
 
 ### 1. Long Drone
-Two strings holding one note for as long as you like. Put a thumb down to start it.
-
-- Turn around (compass): brings in one overtone at a time, so each direction has its own colour.
-- Lean (gravity): pulls the second string out of tune. You hear it wobble, and level is in tune.
-- Tip (gravity): darker or brighter.
-- Everything moves slowly. A quick jerk does very little.
-- Settings: the note, and how far apart the strings are (same, fifth, octave).
+Built. `sonic-tilt.js` reads the phone's position for the next two.
 
 ### 2. Singing Bowl
 Hold the phone flat and move it in small circles to keep the bowl ringing.
@@ -61,4 +55,4 @@ A normal piano keyboard with a step sequencer.
 
 ## Order
 
-1, then 6, then 4. Two and 3 share most of their code with 1.
+2 and 3 (they share code with 1), 6, then 4.

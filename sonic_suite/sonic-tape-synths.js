@@ -89,6 +89,12 @@
     dusty_crate_synth: core12('Dusty Crate', '#fbbf24', 4),
     blip_synth: core12('Blip', '#e5e7eb', 12),
     wave_bench_synth: core12('Wave Bench', '#facc15', 80, {}, { len: 'all' }),
+    long_drone_synth: core12('Long Drone', '#f59e0b', 89, {}, {
+      noHits: true, gate: ['on'],
+      get: function () { return { on: D.on, lean: Math.round(D.lean * 50) / 50, tip: Math.round(D.tip * 25) / 25, turn: Math.round(D.turn * 10) / 10 % 8, amt: Math.round(D.amt * 20) / 20 }; },
+      set: function (s) { if ('on' in s) D.on = s.on ? 1 : 0; ['lean', 'tip'].forEach(function (k) { if (k in s) D[k] = Math.max(-1, Math.min(1, s[k])); }); if ('turn' in s) D.turn = Math.max(0, Math.min(7.99, s.turn)); if ('amt' in s) D.amt = Math.max(0, Math.min(1, s.amt)); shape(); },
+      tones: function () { return D.on ? [root(), root() + [0, 7, 12][set.gap]] : []; }
+    }),
     // These two change shape while a note is held, so the breath and the face are recorded instead of the finished note.
     windpipe_synth: core12('Windpipe', '#5eead4', 65, {}, {
       noHits: true,
