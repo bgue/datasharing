@@ -235,7 +235,7 @@ document.addEventListener('keydown', (e) => {
 });
 document.addEventListener('keyup', (e) => { if ('123456'.includes(e.key)) chordUp(); });
 
-// ---------- The robot: a drawn head whose mouth grille shows the voice bands ----------
+// ---------- The robot: a helmet whose visor lights show the voice bands ----------
 const bands = document.getElementById('bands'), bctx = bands.getContext('2d'), tmp = new Float32Array(32);
 const lv = new Float32Array(NB);
 let lastChordDrawn = -1, spark = 0, blinkAt = performance.now() + 2500;
@@ -263,63 +263,57 @@ function draw() {
   c.strokeStyle = 'rgba(148,163,184,.06)'; c.lineWidth = 1;
   for (let x = 12; x < w; x += 24) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke(); }
 
-  // head geometry
-  const H = h * 0.74, W = Math.min(w * 0.62, H * 1.15), x0 = w / 2 - W / 2, y0 = h * 0.2 + Math.sin(now / 700) * 2 - loud * 3;
-  // antenna (sparks when the chord changes)
-  c.strokeStyle = '#94a3b8'; c.lineWidth = 3;
-  if (vi === 2) {          // organ: a row of pipes on top
-    for (let i = 0; i < 7; i++) { const pw = W * 0.08, px = w / 2 - pw * 3.5 + i * pw, ph = H * (0.12 + 0.05 * Math.abs(3 - i)) * (1 + lv[i * 2] * 0.3); const g = c.createLinearGradient(px, 0, px + pw, 0); g.addColorStop(0, '#78350f'); g.addColorStop(0.5, '#fde68a'); g.addColorStop(1, '#92400e'); c.fillStyle = g; rr(c, px + 1, y0 - ph, pw - 2, ph + 4, 2); c.fill(); }
-  } else {
-    const ants = vi === 3 ? [-0.25, 0.25] : [0];
-    ants.forEach(ax => {
-      const tx = w / 2 + ax * W, ty = y0 - H * 0.2;
-      c.beginPath(); c.moveTo(w / 2 + ax * W * 0.6, y0); c.lineTo(tx, ty); c.stroke();
-      const r = 5 + spark * 4;
-      c.save(); c.shadowColor = col; c.shadowBlur = 8 + spark * 20; c.fillStyle = spark > 0.1 ? '#fff' : col; c.beginPath(); c.arc(tx, ty, r, 0, Math.PI * 2); c.fill(); c.restore();
-      if (spark > 0.15) { c.strokeStyle = hexA(col, spark); c.lineWidth = 2; for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2 + now / 200; c.beginPath(); c.moveTo(tx + Math.cos(a) * 9, ty + Math.sin(a) * 9); c.lineTo(tx + Math.cos(a) * (12 + spark * 10), ty + Math.sin(a) * (12 + spark * 10)); c.stroke(); } c.strokeStyle = '#94a3b8'; c.lineWidth = 3; }
-    });
+  // helmet: a polished shell with a dark glass visor. The lights behind the glass are the voice bands.
+  const H = h * 0.8, W = Math.min(w * 0.62, H * 1.02), y0 = h * 0.15 + Math.sin(now / 700) * 2 - loud * 3;
+  const X = u => w / 2 + u * W / 2, Y = v => y0 + v * H;
+  const shell = () => { c.beginPath(); c.moveTo(X(-1), Y(.5)); c.bezierCurveTo(X(-1), Y(.16), X(-.62), Y(0), X(0), Y(0)); c.bezierCurveTo(X(.62), Y(0), X(1), Y(.16), X(1), Y(.5)); c.bezierCurveTo(X(1), Y(.64), X(.96), Y(.74), X(.86), Y(.83)); c.bezierCurveTo(X(.76), Y(.94), X(.6), Y(1), X(.4), Y(1)); c.lineTo(X(-.4), Y(1)); c.bezierCurveTo(X(-.6), Y(1), X(-.76), Y(.94), X(-.86), Y(.83)); c.bezierCurveTo(X(-.96), Y(.74), X(-1), Y(.64), X(-1), Y(.5)); c.closePath(); };
+  const visor = (g) => { c.beginPath(); c.moveTo(X(-.9 - g), Y(.33 - g / 2)); c.quadraticCurveTo(X(0), Y(.21 - g), X(.9 + g), Y(.33 - g / 2)); c.bezierCurveTo(X(.97 + g), Y(.45), X(.95 + g), Y(.6), X(.82 + g), Y(.68 + g / 2)); c.quadraticCurveTo(X(0), Y(.78 + g), X(-.82 - g), Y(.68 + g / 2)); c.bezierCurveTo(X(-.95 - g), Y(.6), X(-.97 - g), Y(.45), X(-.9 - g), Y(.33 - g / 2)); c.closePath(); };
+  if (vi === 2) for (let i = 0; i < 7; i++) {   // organ: pipes behind the helmet
+    const pw = W * 0.08, px = w / 2 - pw * 3.5 + i * pw, ph = H * (0.17 - 0.03 * Math.abs(3 - i)) * (1 + lv[i * 2] * 0.2), g = c.createLinearGradient(px, 0, px + pw, 0); g.addColorStop(0, '#78350f'); g.addColorStop(0.5, '#fde68a'); g.addColorStop(1, '#92400e'); c.fillStyle = g; rr(c, px + 1, y0 - ph + H * .05, pw - 2, ph + H * .06, 2); c.fill();
   }
-  if (vi === 1) { c.save(); c.strokeStyle = hexA('#fde68a', 0.8); c.lineWidth = 3; c.shadowColor = '#fde68a'; c.shadowBlur = 12; c.beginPath(); c.ellipse(w / 2, y0 - H * 0.12, W * 0.32, H * 0.06, 0, 0, Math.PI * 2); c.stroke(); c.restore(); }   // choir halo
-  // ears
-  [-1, 1].forEach(s => { const g = c.createLinearGradient(0, y0 + H * 0.3, 0, y0 + H * 0.7); g.addColorStop(0, '#cbd5e1'); g.addColorStop(1, '#475569'); c.fillStyle = g; rr(c, w / 2 + s * W / 2 - (s > 0 ? 0 : W * 0.08), y0 + H * 0.3, W * 0.08, H * 0.36, 6); c.fill(); c.fillStyle = hexA(col, 0.4 + lv[s > 0 ? 12 : 3] * 0.6); c.beginPath(); c.arc(w / 2 + s * (W / 2 + W * 0.04), y0 + H * 0.48, 4, 0, Math.PI * 2); c.fill(); });
-  // head shell: brushed metal with a rim light
-  const sh = c.createLinearGradient(x0, y0, x0 + W, y0 + H);
-  sh.addColorStop(0, '#e2e8f0'); sh.addColorStop(0.35, '#94a3b8'); sh.addColorStop(1, '#334155');
-  c.save(); c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = 18; c.shadowOffsetY = 8; c.fillStyle = sh; rr(c, x0, y0, W, H, H * 0.18); c.fill(); c.restore();
-  c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 1.5; rr(c, x0 + 1, y0 + 1, W - 2, H - 2, H * 0.18); c.stroke();
-  // face plate
-  const fx = x0 + W * 0.08, fy = y0 + H * 0.1, fw = W * 0.84, fh = H * 0.8;
-  const fp = c.createLinearGradient(0, fy, 0, fy + fh); fp.addColorStop(0, '#0f1a1a'); fp.addColorStop(1, '#050909');
-  c.fillStyle = fp; rr(c, fx, fy, fw, fh, H * 0.12); c.fill();
-  // rivets
-  c.fillStyle = '#cbd5e1'; [[x0 + 14, y0 + 14], [x0 + W - 14, y0 + 14], [x0 + 14, y0 + H - 14], [x0 + W - 14, y0 + H - 14]].forEach(([rx, ry]) => { c.beginPath(); c.arc(rx, ry, 2.4, 0, Math.PI * 2); c.fill(); });
-  // eyes: blink now and then; alien gets three
-  if (now > blinkAt + 140) blinkAt = now + 1800 + Math.random() * 3000;
-  const blink = now > blinkAt ? 0.12 : 1;
-  const look = Math.sin(now / 1600) * fw * 0.03;
-  const eyes = vi === 3 ? [-0.27, 0, 0.27] : [-0.22, 0.22];
-  eyes.forEach((ex, k) => {
-    const cx = w / 2 + ex * fw + look, cy = fy + fh * (vi === 3 && k === 1 ? 0.2 : 0.3), er = fh * (vi === 3 ? 0.1 : 0.13);
-    c.save(); c.shadowColor = col; c.shadowBlur = 14 + loud * 16; c.fillStyle = col;
-    if (vi === 0) rr(c, cx - er, cy - er * blink, er * 2, er * 2 * blink, 4);
-    else { c.beginPath(); c.ellipse(cx, cy, er, er * blink, 0, 0, Math.PI * 2); }
-    c.fill(); c.restore();
-    if (blink > 0.5) { c.fillStyle = 'rgba(255,255,255,.85)'; c.beginPath(); c.arc(cx - er * 0.35, cy - er * 0.35, er * 0.22, 0, Math.PI * 2); c.fill(); }
+  if (vi === 1) { c.save(); c.strokeStyle = hexA('#fde68a', 0.8); c.lineWidth = 3; c.shadowColor = '#fde68a'; c.shadowBlur = 12; c.beginPath(); c.ellipse(w / 2, y0 - H * 0.06, W * 0.3, H * 0.045, 0, 0, Math.PI * 2); c.stroke(); c.restore(); }   // choir halo
+  // ear discs, half behind the shell
+  [-1, 1].forEach(s => {
+    const ex = X(s * 1.01), ey = Y(.5), g = c.createLinearGradient(0, ey - H * .16, 0, ey + H * .16); g.addColorStop(0, '#f1f5f9'); g.addColorStop(.5, '#64748b'); g.addColorStop(1, '#1e293b');
+    c.fillStyle = g; c.beginPath(); c.ellipse(ex, ey, W * .06, H * .16, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = hexA(col, 0.35 + lv[s > 0 ? 12 : 3] * 0.65); c.beginPath(); c.ellipse(ex + s * W * .025, ey, W * .014, H * .07, 0, 0, Math.PI * 2); c.fill();
   });
-  // mouth grille: the vocoder bands as LED columns
-  const mx = fx + fw * 0.12, my = fy + fh * 0.52, mw = fw * 0.76, mh = fh * 0.36, bw = mw / NB;
-  c.fillStyle = '#020404'; rr(c, mx - 4, my - 4, mw + 8, mh + 8, 8); c.fill();
-  for (let i = 0; i < NB; i++) {
-    const v = lv[i], segs = 6, on = Math.round(v * segs);
-    for (let s = 0; s < segs; s++) {
-      const lit = Math.abs(s - (segs - 1) / 2) * 2 < on;   // grows from the middle, like a talking mouth
-      const sx = mx + i * bw + 1.5, sy = my + s * mh / segs + 1, sw = bw - 3, shh = mh / segs - 2;
-      c.fillStyle = lit ? col : 'rgba(148,163,184,.10)';
-      if (lit) { c.save(); c.shadowColor = col; c.shadowBlur = 6; }
-      rr(c, sx, sy, sw, shh, 1.5); c.fill();
-      if (lit) c.restore();
+  // shell: bright sky, a dark horizon, light again under it
+  const sh = c.createLinearGradient(0, Y(0), 0, Y(1));
+  [[0, '#f8fafc'], [.12, '#cbd5e1'], [.27, '#94a3b8'], [.3, '#475569'], [.55, '#334155'], [.74, '#1e293b'], [.78, '#cbd5e1'], [.88, '#94a3b8'], [1, '#334155']].forEach(q => sh.addColorStop(q[0], q[1]));
+  c.save(); c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = 18; c.shadowOffsetY = 8; c.fillStyle = sh; shell(); c.fill(); c.restore();
+  c.save(); shell(); c.clip();
+  const side = c.createLinearGradient(X(-1), 0, X(1), 0); [[0, 'rgba(2,6,23,.7)'], [.16, 'rgba(2,6,23,0)'], [.3, 'rgba(255,255,255,.35)'], [.42, 'rgba(255,255,255,0)'], [.84, 'rgba(2,6,23,0)'], [1, 'rgba(2,6,23,.75)']].forEach(q => side.addColorStop(q[0], q[1]));
+  c.fillStyle = side; c.fillRect(X(-1), Y(0), W, H);
+  c.fillStyle = hexA(col, .1 + loud * .2); c.fillRect(X(-1), Y(.7), W, H * .3);   // the lights shine on the chin
+  c.strokeStyle = 'rgba(15,23,42,.55)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(X(-.5), Y(.76)); c.lineTo(X(-.34), Y(1)); c.moveTo(X(.5), Y(.76)); c.lineTo(X(.34), Y(1)); c.stroke();
+  c.fillStyle = 'rgba(2,6,23,.8)'; for (let i = 0; i < 3; i++) { rr(c, X(-.2 + i * .02), Y(.835 + i * .045), W * (.2 - i * .02), H * .018, 3); c.fill(); }
+  c.restore();
+  c.strokeStyle = 'rgba(255,255,255,.4)'; c.lineWidth = 1.5; shell(); c.stroke();
+  // visor
+  c.fillStyle = '#0b1220'; visor(.03); c.fill();
+  const gl = c.createLinearGradient(0, Y(.25), 0, Y(.75)); gl.addColorStop(0, '#1b2433'); gl.addColorStop(.4, '#05080d'); gl.addColorStop(1, '#020305');
+  c.fillStyle = gl; visor(0); c.fill();
+  c.save(); visor(0); c.clip();
+  // the lights: eyes while it waits, the voice bands while it sings
+  if (now > blinkAt + 140) blinkAt = now + 1800 + Math.random() * 3000;
+  const shut = now > blinkAt, cols = NB * 2 - 1, rows = 9, sx = W * .8 / cols, sy = H * .36 / rows, r = Math.min(sx, sy) * .36, look = Math.round(Math.sin(now / 1600) * 1.4), mid = (cols - 1) / 2, talk = loud > .08;
+  const eyes = vi === 3 ? [-8, 0, 8] : [-7, 7];
+  for (let i = 0; i < cols; i++) {
+    const b = i >> 1, v = i % 2 ? (lv[b] + lv[Math.min(NB - 1, b + 1)]) / 2 : lv[b], u = (i - mid) / mid;
+    for (let k = 0; k < rows; k++) {
+      const dy = k - (rows - 1) / 2; let on;
+      if (talk) on = Math.abs(dy) <= v * (rows / 2);
+      else on = eyes.some(e => { const dx = i - mid - e - look; return shut ? Math.abs(dx) <= 2 && dy === 0 : vi === 0 ? Math.abs(dx) <= 2 && Math.abs(dy) <= 1 : dx * dx / 6 + dy * dy / 5 <= 1; });
+      c.fillStyle = on ? col : 'rgba(148,163,184,.09)'; c.beginPath(); c.arc(w / 2 + (i - mid) * sx, Y(.485) + dy * sy - (1 - u * u) * H * .012, on ? r * 1.15 : r, 0, Math.PI * 2);
+      if (on) { c.save(); c.shadowColor = col; c.shadowBlur = 7; c.fill(); c.restore(); } else c.fill();
     }
   }
+  // reflections, and a flash that crosses the glass when the chord changes
+  c.fillStyle = 'rgba(255,255,255,.07)'; c.beginPath(); c.moveTo(X(-.72), Y(.2)); c.lineTo(X(-.42), Y(.2)); c.lineTo(X(-.62), Y(.8)); c.lineTo(X(-.92), Y(.8)); c.fill();
+  if (spark > .03) { const f = X(1.4 - spark * 2.6), g = c.createLinearGradient(f - W * .14, 0, f + W * .14, 0); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(.5, `rgba(255,255,255,${.5 * Math.min(1, spark * 2)})`); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(X(-1), Y(.2), W, H * .6); }
+  c.restore();
+  c.strokeStyle = 'rgba(255,255,255,.28)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(X(-.88), Y(.335)); c.quadraticCurveTo(X(0), Y(.215), X(.88), Y(.335)); c.stroke();
   // chest screen: current chord, like a status LED
   c.save(); c.font = '800 13px ui-monospace, Menlo, monospace'; c.textAlign = 'center';
   const label = chordName(chord) + (mic ? '  ● LIVE' : '');

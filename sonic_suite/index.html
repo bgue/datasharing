@@ -19,6 +19,10 @@
     .clan { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; padding: 14px 16px; border-radius: 16px; background: #fbbf24; color: #1c1402; }
     .clan b { font: 900 34px/1 var(--font-ui); letter-spacing: -.03em; } .clan span { font: 600 14px/1.35 var(--font-ui); } .clan strong { font-weight: 800; }
     .mono { font-family: var(--font-mono); }
+      .news { margin-bottom: 16px; padding: 14px 16px; border-radius: 16px; background: #14101a; border: 1px solid #2e2838; color: #e2e8f0; font: 15px/1.45 var(--font-ui); } .news[hidden] { display: none; }
+    .news div { display: flex; align-items: baseline; gap: 10px; } .news h2 { margin: 0; font-size: 18px; font-weight: 800; color: #fff; } .news small { flex: 1; font-size: 13px; color: #b6c0d0; }
+    .news button { min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid rgba(203,213,225,.2); background: #1f2937; color: #f1f5f9; font: 700 14px var(--font-ui); cursor: pointer; }
+    .news ul { margin: 8px 0 0; padding: 0; list-style: none; } .news li { padding: 8px 0; border-top: 1px solid rgba(203,213,225,.14); } .news li b { color: #fde68a; } .news a { color: #93c5fd; display: inline-block; padding: 4px 0; text-decoration: underline; }
   </style>
   <link rel="stylesheet" href="vendor/suite.css">
 </head>
@@ -45,6 +49,16 @@
 
   <main class="max-w-5xl mx-auto px-4 pt-5">
     <div class="clan"><b>HDVG</b><span>For the cousins of the <strong>Hamelin Drouin Vladicka Gue</strong> clan</span></div>
+    <section id="news" class="news" data-day="2026-12-26" hidden>
+      <div><h2>What’s new today</h2><small>Dec 26</small><button type="button" id="newsOff">Hide</button></div>
+      <ul>
+        <li><b>Your tapes save by themselves.</b> Name them, open an old one, or start a new one any time. Inspired by Hazel.</li>
+        <li><b>All your tapes on one page.</b> Each one has a picture of its notes. <a href="my_tapes.html">See My tapes</a></li>
+        <li><b>See where a tape has been.</b> Tap ⋯ then Info to see who made it, who changed it and who sent it on.</li>
+        <li><b>Use your tapes on two phones.</b> The button is at the bottom of My tapes.</li>
+        <li><b>Robot Voice has a new helmet.</b> The visor lights up when you talk. <a href="robot_vocoder_synth.html">Try it</a></li>
+      </ul>
+    </section>
     <div id="cardPanel" class="mb-4"></div>
     <div id="tapes"></div>
     <div id="board" style="margin-bottom:16px"></div>
@@ -120,6 +134,10 @@
     renderFilters();
     renderGrid();
   </script>
+  <script>(function () {   // Hide puts today's news away on this phone. A new data-day shows it again.
+    var n = document.getElementById('news'), d = n.dataset.day; try { if (localStorage.getItem('sonic-news') === d) return; } catch (e) {} n.hidden = false;
+    document.getElementById('newsOff').onclick = function () { n.hidden = true; try { localStorage.setItem('sonic-news', d); } catch (e) {} };
+  })();</script>
   <script src="sonic-card.js"></script>
   <script src="sonic-tape-synths.js"></script>
   <script src="sonic-shelf.js"></script>
