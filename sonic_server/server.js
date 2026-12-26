@@ -8,7 +8,8 @@
      POST   /api/tapes                      store a loop link or a note tape (JSON; sound files only with AUDIO_UPLOADS=1)
      GET    /api/tapes/<id>                 the tape's manifest (JSON)
      GET    /api/tapes/<id>/layers/<n>      one layer's audio, as uploaded
-     GET    /api/tapes/<id>/travels         who made it, who added to it, who opened it
+     POST   /api/shelf  /move  /join        a phone's own list of tapes, kept a year and a week (shelves.js)
+     GET    /api/tapes/<id>/travels         who made it, who changed it and who sent it on
      DELETE /api/tapes/<id>                 needs "Authorization: Bearer <deleteToken>"
      POST   /api/tapes/<id>/report          anyone who has the link can report a tape
      POST   /api/redeem                     a trading card's code -> a device token
@@ -41,6 +42,7 @@ const crypto = require('crypto');
 const { createKeys } = require('./keys.js');
 const { createChains } = require('./chains.js');
 const { createRegister, PRIZES } = require('./register.js');
+const createShelves = require('./shelves.js');
 const vm = require('vm');
 
 const ENV = process.env;
@@ -80,6 +82,9 @@ const LIMITS = {   // [max requests, per window ms]
   report: [[10, 3600e3]],
   fix: [[8, 3600e3], [30, 86400e3]],                // "Get a fix from Brian", per IP
   bar: [[12, 10 * 60e3], [100, 86400e3]],           // Pass the Loop bars, per device token
+  shelf: [[600, 10 * 60e3], [15000, 86400e3]],     // My tapes: one or two for every page opened or tape changed
+  shelfNew: [[60, 86400e3]],                       // phones starting a list
+  move: [[30, 10 * 60e3]],                         // moving tapes to another phone
   event: [[200, 10 * 60e3], [3000, 86400e3]],       // the register, per IP: a houseful of cousins
   score: [[40, 10 * 60e3], [600, 86400e3]],         // leaderboard posts, per device token
   adminFail: [[10, 10 * 60e3]]
@@ -100,6 +105,7 @@ const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const tapeDir = (id) => path.join(TAPES_DIR, id.slice(0, 2), id);
 let usedBytes = 0;
 let register = null;   // what happens in the suite, and locked liner notes, opened in start()
+let shelves = null;  // the copy of each phone's tapes, opened in start()
 let chains = null;   // Pass the Loop, opened in start()
 let keys = null;   // card codes + device tokens, opened in start()
 const bearer = (req) => { const m = /^Bearer\s+(\S+)$/i.exec(req.headers.authorization || ''); return m ? m[1] : null; };
@@ -240,6 +246,11 @@ function expired(meta) { return Date.now() - meta.lastOpened > TTL_MS; }
 
 // What somebody called their tape: one short line of plain text
 const tapeName = (n) => typeof n === 'string' ? n.normalize('NFC').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e\u2066-\u2069<>]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 30).trim() : '';
+function badTape(t) {
+  if (!t || typeof t !== 'object' || t.v !== 2 || !(t.bpm >= 40 && t.bpm <= 220) || !Array.isArray(t.layers) || !t.layers.length || t.layers.length > MAX_LAYERS) return 'That is not a note tape.';
+  for (const L of t.layers) if (!L || typeof L.y !== 'string' || !SYNTH_RE.test(L.y + '.html') || !Array.isArray(L.e) || !Array.isArray(L.n)) return 'A layer in that tape is broken.';
+  return '';
+}
 function validateManifest(man) {
   if (!man || typeof man !== 'object' || Array.isArray(man)) return 'The tape must be a JSON object.';
   if (man.synth != null && !(typeof man.synth === 'string' && SYNTH_RE.test(man.synth) && fs.existsSync(path.join(PUBLIC_DIR, man.synth)))) return 'Unknown synth.';
@@ -249,8 +260,7 @@ function validateManifest(man) {
   } else if (man.kind === 'notes') {   // sonic-tape.js checks the rest when it opens one
     const t = man.tape;
     if (!man.synth) return 'A note tape needs its synth.';
-    if (!t || typeof t !== 'object' || t.v !== 2 || !(t.bpm >= 40 && t.bpm <= 220) || !Array.isArray(t.layers) || !t.layers.length || t.layers.length > MAX_LAYERS) return 'That is not a note tape.';
-    for (const L of t.layers) if (!L || typeof L.y !== 'string' || !SYNTH_RE.test(L.y + '.html') || !Array.isArray(L.e) || !Array.isArray(L.n)) return 'A layer in that tape is broken.';
+    const bad = badTape(t); if (bad) return bad;
   } else if (!AUDIO_UPLOADS) return 'Only loop links and note tapes are stored here.';
   return null;
 }
@@ -618,14 +628,15 @@ async function isRemix(from, man) {
   return now.some(k => old.includes(k)) && (now.length > old.length || now.some(k => !old.includes(k)));
 }
 // ---------- where a tape has been ----------
-// Each sending is a step: who, when, and which synths they added. A tape carries the steps before it (trail), so they outlive the
+// Each sending is a step: who, when, which synths they added, and whether they changed anything. Nobody is noted for only opening it. A tape carries the steps before it (trail), so they outlive the
 // older links, and knows the tapes built on it (kids). Ids never leave the server this way: they are what lets people open a tape.
 const MAX_STEPS = 30;
 async function addStep(id, meta, man, from) {
   const old = typeof from === 'string' && ID_RE.test(from) ? await readMeta(from) : null, known = old && old.kind === 'notes' && !old.hidden;
-  const had = known ? JSON.parse(await fsp.readFile(path.join(tapeDir(from), 'manifest.json'), 'utf8')).tape.layers.map(layerKey) : [];
+  const was = known ? JSON.parse(await fsp.readFile(path.join(tapeDir(from), 'manifest.json'), 'utf8')).tape : null, had = was ? was.layers.map(layerKey) : [];
   meta.step = { by: man.by || '', name: man.tape.name || '', at: meta.created, layers: man.tape.layers.length, add: man.tape.layers.filter(L => { const i = had.indexOf(layerKey(L)); if (i >= 0) had.splice(i, 1); return i < 0; }).map(L => L.y) };
   if (!known) return;
+  if (JSON.stringify([was.bpm, was.name || '', was.layers]) !== JSON.stringify([man.tape.bpm, man.tape.name || '', man.tape.layers])) meta.step.chg = 1;   // not the same tape that came in
   meta.trail = (old.trail || []).concat(Object.assign({ id: from }, old.step)).slice(-MAX_STEPS);
   await changeMeta(from, (m) => { m.kids = (m.kids || []).concat(id).slice(-MAX_STEPS); });
 }
@@ -633,17 +644,31 @@ async function travels(req, res, id) {
   const wait = limited('read', clientIp(req)); if (wait) return err(res, 429, 'rate_limited', 'Slow down.', { 'Retry-After': String(wait) });
   const meta = ID_RE.test(id) ? await readMeta(id) : null;
   if (!meta || meta.hidden || meta.kind !== 'notes' || expired(meta)) return err(res, 404, 'not_found', 'This tape does not exist or has expired.');
-  const steps = [], opened = [], seen = new Set(), tell = (s) => { if (s && s.at) steps.push({ by: s.by, name: s.name, at: s.at, layers: s.layers, add: s.add }); };
-  const heard = (m) => (m && !m.hidden && m.heard || []).forEach(h => opened.push({ by: h.by, at: h.at, from: m.by || '' }));
-  for (const s of meta.trail || []) { seen.add(s.id); tell(s); heard(await readMeta(s.id)); }
+  const steps = [], seen = new Set(), tell = (s) => { if (s && s.at) steps.push({ by: s.by, name: s.name, at: s.at, layers: s.layers, add: s.add, chg: s.chg }); };
+  for (const s of meta.trail || []) { seen.add(s.id); tell(s); }
   const line = [id];
-  while (line.length && seen.size < 100) { const k = line.shift(); if (seen.has(k)) continue; seen.add(k); const m = k === id ? meta : await readMeta(k); if (!m || m.hidden) continue; tell(m.step); heard(m); line.push(...(m.kids || [])); }
-  return send(res, 200, { steps: steps.sort((a, b) => a.at - b.at), opened: opened.sort((a, b) => a.at - b.at) });
+  while (line.length && seen.size < 100) { const k = line.shift(); if (seen.has(k)) continue; seen.add(k); const m = k === id ? meta : await readMeta(k); if (!m || m.hidden) continue; tell(m.step); line.push(...(m.kids || [])); }
+  return send(res, 200, { steps: steps.sort((a, b) => a.at - b.at) });
 }
-// Somebody opened the link. Each set of initials goes down once, and so does "no initials". The sender doesn't count.
-function hearTape(id, who) {
-  if (typeof id !== 'string' || !ID_RE.test(id)) return;
-  changeMeta(id, (m) => { const h = m.heard || []; if (m.kind !== 'notes' || (who && who === m.by) || h.length >= MAX_STEPS || h.some(x => x.by === who)) return false; m.heard = h.concat({ by: who, at: Date.now() }); });
+// ---------- My tapes: the copy kept here (shelves.js) ----------
+async function shelfApi(req, res, what) {
+  if (req.method !== 'POST') return err(res, 405, 'method', 'Use POST.', { Allow: 'POST' });
+  if (!originOk(req)) return err(res, 403, 'origin', 'Only the suite itself can ask for this.');
+  const ip = clientIp(req), w = limited(what === 'sync' ? 'shelf' : 'move', ip); if (w) return err(res, 429, 'rate_limited', 'Slow down a little.', { 'Retry-After': String(w) });
+  const https = publicBase(req).startsWith('https:'), tok = shelves.token(req), set = (t) => ({ 'Set-Cookie': shelves.cookie(t, https) });
+  let b = null; try { b = JSON.parse((await readBody(req, what === 'sync' ? shelves.BODY : 4096)).toString('utf8')); } catch (e) { if (e.status) return err(res, e.status, 'too_big', 'That is too much at once.'); }
+  if (!b || typeof b !== 'object') return err(res, 400, 'bad_json', 'Send JSON.');
+  if (what === 'join') { const t = await shelves.join(b.code, tok); return t ? send(res, 200, {}, set(t)) : err(res, 404, 'not_found', 'That code has run out.'); }
+  let s = await shelves.find(tok), mine = tok, fresh = false;
+  if (what === 'move') return s ? send(res, 200, await shelves.code(s)) : err(res, 404, 'not_found', 'No tapes are kept here for this phone.');
+  if (!s) {   // a phone nobody knows. It gets a list once it has something to put on it.
+    if (!Array.isArray(b.put) || !b.put.length) return send(res, 200, { none: true });
+    const n = limited('shelfNew', ip); if (n) return err(res, 429, 'rate_limited', 'Too many new phones at once.', { 'Retry-After': String(n) });
+    ({ s, tok: mine } = await shelves.make()); fresh = true;
+  }
+  const out = await shelves.sync(s, b); if (!out) return err(res, 503, 'again', 'Try again.');
+  if (fresh) out.fresh = true;
+  return send(res, 200, out, set(mine));
 }
 // What the pages say happened. Someone's own word is good enough for how many synths they opened: it is worth 100 points once.
 async function eventsApi(req, res) {
@@ -656,7 +681,6 @@ async function eventsApi(req, res) {
   if (!register.FROM_PAGES.has(b.what) || !page(b.synth)) return err(res, 400, 'bad_event', 'Unknown event.');
   const d = keys.check(bearer(req)), who = typeof b.who === 'string' && isInitials(b.who) && !RUDE.has(b.who) ? b.who : '';
   register.write(b.what, { synth: b.synth, who, device: d && d.id, phone: phoneOf(req.headers['user-agent']), name: tapeName(b.name) });
-  if (b.what === 'play') hearTape(b.tape, who);
   if (!d || !who) return send(res, 200, {});
   const due = [], mine = Array.isArray(b.opened) ? new Set(b.opened.slice(0, 100).filter(f => /_synth\.html$/.test(f) && page(f))) : new Set();
   if (b.sent > 0) due.push('share'); if (mine.size >= 10) due.push('ten');
@@ -1006,6 +1030,7 @@ async function handle(req, res) {
   if (p === '/api/redeem' && req.method === 'POST') return redeem(req, res);
   if (p === '/api/scores' || p === '/api/scores/rename') return scoresApi(req, res, p);
   if (p === '/api/fixes') return fixesApi(req, res);
+  if ((m = /^\/api\/shelf(?:\/(move|join))?$/.exec(p))) return shelfApi(req, res, m[1] || 'sync');
   if (p === '/api/events') return eventsApi(req, res);
   if (p === '/api/notes') return notesApi(req, res, url);
   if (p === '/liner-notes.js' && (req.method === 'GET' || req.method === 'HEAD')) return linerFile(req, res);
@@ -1035,6 +1060,7 @@ async function roomFor(bytes) {
 
 async function sweep() {
   if (chains) await chains.sweep();
+  if (shelves) await shelves.sweep().catch(e => console.error('shelves', e.message));
   let total = 0, removed = 0, evicted = 0;
   const live = [];
   let shards = [];
@@ -1087,6 +1113,7 @@ function start() {
   keys = createKeys({ dataDir: DATA_DIR, pepper: ENV.CODE_PEPPER, maxDevices: +(ENV.MAX_DEVICES_PER_CARD || 3), evictIdleDays: +(ENV.EVICT_IDLE_DAYS || 14), openPasses: !REQUIRE_CARD });
   register = createRegister({ dataDir: DATA_DIR, writeJsonAtomic });
   chains = createChains({ dataDir: DATA_DIR, ttlMs: TTL_MS, writeJsonAtomic, okName: (n) => typeof n === 'string' && isInitials(n) && !RUDE.has(n) });
+  shelves = createShelves({ dataDir: DATA_DIR, keepDays: +(ENV.SHELF_DAYS || 372), writeJsonAtomic, badTape, tapeName, roomFor });
   if (!ADMIN_TOKEN) console.log('ADMIN_TOKEN is not set (or shorter than 24 characters): the admin API is off.');
   if (!REQUIRE_CARD) console.log('REQUIRE_CARD=0: anyone can upload.');
   const server = http.createServer((req, res) => {

@@ -10,24 +10,69 @@
 <style>
   .wrap { max-width: 1000px; }
   #find { box-sizing: border-box; width: 100%; margin: 0 0 16px; padding: 12px 14px; border-radius: 12px; border: 1px solid #475569; background: #0f172a; color: #f1f5f9; font: 16px system-ui, sans-serif; }
+  #kept { margin-top: 26px; padding-top: 14px; border-top: 1px solid #2a3347; } #kept[hidden] { display: none; }
+  #where { margin: 0 0 10px; color: #b6c0d0; font: 14px/1.45 system-ui, sans-serif; }
+  #move, .mv button { min-height: 46px; padding: 0 18px; border-radius: 12px; border: 1px solid #475569; background: #1f2937; color: #f1f5f9; font: 700 15px system-ui, sans-serif; cursor: pointer; }
+  .mv { display: flex; flex-direction: column; gap: 12px; } .mv .yes { background: #fbbf24; color: #1c1402; border: 0; } .mv button:disabled { opacity: .5; }
+  .mvq svg { display: block; width: 100%; max-width: 250px; margin: 0 auto; border-radius: 14px; }
+  #move:focus-visible, .mv button:focus-visible { outline: 3px solid #60a5fa; outline-offset: 2px; }
 </style>
 </head>
 <body>
 <script src="sonic-family.js"></script>
 <div class="wrap">
   <header>
-    <h1>My tapes <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Every tape on this phone. They save by themselves.</small></h1>
+    <h1>My tapes <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Your tapes save by themselves.</small></h1>
     <div class="row"><a class="home" href="index.html">← All synths</a></div>
   </header>
   <input id="find" type="search" placeholder="Find a tape, a synth or initials" aria-label="Find a tape, a synth or initials" autocomplete="off" hidden>
   <div id="all"></div>
+  <section id="kept" hidden>
+    <p id="where" role="status"></p>
+    <button id="move" type="button">Use these tapes on another phone</button>
+  </section>
 </div>
 <script src="sonic-tape-synths.js"></script>
 <script src="sonic-shelf.js"></script>
+<script src="sonic-export.js"></script>
 <script>
-  // Every tape on this phone. sonic-shelf.js draws them.
-  const f = document.getElementById('find'), t = SonicShelf.tiles(document.getElementById('all'));
-  f.hidden = SonicShelf.count() < 6; f.oninput = () => t.find(f.value);
+  // Every tape on this phone. sonic-shelf.js draws them, sonic-sync.js keeps the website's copy.
+  const $ = i => document.getElementById(i), f = $('find'), S = SonicShelf, t = S.tiles($('all'));
+  f.oninput = () => t.find(f.value);
+  const code = (/^#move=([\w-]{24})$/.exec(location.hash) || [])[1];
+  if (location.hash) history.replaceState(null, '', location.pathname);
+  let since = Date.now();
+  function tell() {
+    const n = S.count(), w = window.SonicSync, s = w && w.state(), kept = w && s.ok && !w.waiting(); if (kept) since = Date.now(); f.hidden = n < 6; $('kept').hidden = !n;
+    $('where').textContent = !kept ? Date.now() - since < 5000 ? 'Saving a copy on the website…' : 'The website doesn’t have a copy of your newest changes yet.' : 'The website keeps a copy too, for a year and a week after your last visit.' + (s.phones > 1 ? ' ' + s.phones + ' phones share this list.' : '');
+  }
+  function sheet(name, words) {
+    const s = S.el('div', 'sf-sheet'), c = S.el('div'), top = S.el('div', 'sf-top'), x = S.el('button', '', 'Close'), p = S.el('p', 'sf-say', words), body = S.el('div', 'mv'), from = document.activeElement;
+    const key = e => { if (e.key === 'Escape') shut(); }, shut = () => { s.remove(); document.removeEventListener('keydown', key); if (from) from.focus(); };
+    s.setAttribute('role', 'dialog'); s.setAttribute('aria-modal', 'true'); s.setAttribute('aria-label', name); p.setAttribute('role', 'status'); x.onclick = shut; s.onclick = e => { if (e.target === s) shut(); }; document.addEventListener('keydown', key);
+    top.append(S.el('b', '', name), x); c.append(top, p, body); s.append(c); document.body.append(s); x.focus(); return { p, body, shut };
+  }
+  $('move').onclick = async () => {
+    const h = sheet('Use these tapes on another phone', 'Getting a code…');
+    try {
+      const j = await SonicSync.move(), url = location.origin + location.pathname + '#move=' + j.code;
+      await new Promise(r => { if (window.qrcode) return r(); const s = S.el('script'); s.src = 'vendor/qrcode.js'; s.onload = s.onerror = r; document.head.append(s); });
+      h.p.textContent = 'Point the other phone’s camera at this. It works once, in the next 10 minutes. After that both phones share one list.';
+      const q = S.el('div', 'mvq'), b = S.el('button', '', 'Copy the link'); q.innerHTML = window.qrcode ? SonicExport.qr(url) : '';
+      b.onclick = () => navigator.clipboard ? navigator.clipboard.writeText(url).then(() => { b.textContent = 'Copied'; }, () => prompt('Copy this link:', url)) : prompt('Copy this link:', url);
+      h.body.append(q, S.el('p', 'sf-say', 'This is for your own phones. Anybody who scans it can change and delete all of your tapes. To give someone one tape, use Send.'), b);
+    } catch (e) { h.p.textContent = 'Can’t reach the website right now. Try again in a minute.'; }
+  };
+  if (code) {
+    const h = sheet('Bring your tapes to this phone?', 'Both phones will share one list. Change or delete a tape on one and it changes on the other.' + (S.count() ? ' The tapes already on this phone go on the list too.' : '')), b = S.el('button', 'yes', 'Bring them here');
+    h.body.append(b);
+    b.onclick = async () => {
+      b.disabled = true; h.p.textContent = 'Bringing them over…';
+      try { const ok = await SonicSync.join(code); t.draw(); tell(); b.remove(); h.p.textContent = ok ? 'Done. This phone has ' + S.count() + (S.count() === 1 ? ' tape now.' : ' tapes now.') : 'The phones are joined. Some tapes are still on their way, so leave this page open for a bit.'; }
+      catch (e) { b.disabled = false; if (e && e.status === 404) b.remove(); h.p.textContent = e && e.status === 404 ? 'That code has been used or has run out. Make a new one on the other phone.' : 'Can’t reach the website right now. Try again.'; }
+    };
+  }
+  tell(); setInterval(tell, 1500);
 </script>
 </body>
 </html>

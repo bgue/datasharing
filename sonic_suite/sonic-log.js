@@ -24,12 +24,12 @@
       if (!j || !j.token) return {}; keep('sonic-card', { token: j.token, card: j.card, serial: j.serial, at: Date.now() }); return { Authorization: 'Bearer ' + j.token };
     }).catch(function () { return {}; });
   }
-  function note(what, name, tape) {   // tape: the id, when it was somebody's link
+  function note(what, name) {
     if (!web) return Promise.resolve();
     var m = mine(), w = who(), ids = Object.keys(m.opened), due = w && (m.sent || ids.length >= TEN);
     return auth(due).then(function (h) {
       h['Content-Type'] = 'application/json';
-      return fetch('/api/events', { method: 'POST', headers: h, keepalive: true, body: JSON.stringify({ what: what, synth: page, who: w, name: name || undefined, tape: tape || undefined, sent: m.sent, opened: ids.length >= TEN ? ids : undefined }) });
+      return fetch('/api/events', { method: 'POST', headers: h, keepalive: true, body: JSON.stringify({ what: what, synth: page, who: w, name: name || undefined, sent: m.sent, opened: ids.length >= TEN ? ids : undefined }) });
     }).then(function (r) { return r.ok ? r.json() : null; }).then(won).catch(function () {});
   }
 

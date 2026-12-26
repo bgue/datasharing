@@ -586,20 +586,49 @@ test('the register, prizes, tape names and locked liner notes', async () => {
   await lock({ cards: 'all' }); assert.strictEqual((await js()).match(/"locked":true/g).length, 53); await lock({ cards: 'all', locked: false }); assert.strictEqual(await js(), whole);
 });
 
-test('a tape’s travels: who started it, who added what, who opened it', async () => {
+test('a tape’s travels: who started it, who changed it, who sent it on', async () => {
   const L = (y, n) => ({ y, e: [[n, 0, 1]], n: [] }), H = () => ({ 'Content-Type': 'application/json', Origin: base, 'Fly-Client-IP': freshIp() });
   const up = async (by, from, layers, name) => (await post({ kind: 'notes', synth: 'moss_synth.html', by, from, tape: { v: 2, bpm: 90, beats: 16, name, layers } }, { token: freshToken() })).json();
-  const play = (tape, who) => fetch(base + '/api/events', { method: 'POST', headers: H(), body: JSON.stringify({ what: 'play', synth: 'moss_synth.html', tape, who }) });
   const trip = async (id) => { const r = await fetch(base + '/api/tapes/' + id + '/travels', { headers: H() }); return r.status === 200 ? r.json() : r.status; };
   const a = L('moss_synth', 1), b = L('air_harp_synth', 2), c = L('blip_synth', 3);
   const one = await up('AAA', undefined, [a], 'Bus'), two = await up('BBB', one.id, [a, b, b], 'Bus'), three = await up('CCC', two.id, [b, b, c]), other = await up('DDD', one.id, [a]);
-  await Promise.all([play(one.id, 'BBB'), play(one.id, 'BBB'), play(one.id, 'AAA'), play(one.id), play(two.id, 'CCC'), play('nope', 'CCC')]); await new Promise(r => setTimeout(r, 200));
   const t = await trip(two.id);
-  assert.deepStrictEqual(t.steps.map(s => [s.by, s.layers, s.add]), [['AAA', 1, ['moss_synth']], ['BBB', 3, ['air_harp_synth', 'air_harp_synth']], ['CCC', 3, ['blip_synth']]]);
-  assert.deepStrictEqual(t.opened.map(o => o.by + '<' + o.from).sort(), ['<AAA', 'BBB<AAA', 'CCC<BBB']);
+  assert.deepStrictEqual(t.steps.map(s => [s.by, s.layers, s.add, s.chg]), [['AAA', 1, ['moss_synth'], undefined], ['BBB', 3, ['air_harp_synth', 'air_harp_synth'], 1], ['CCC', 3, ['blip_synth'], 1]]);
+  assert.deepStrictEqual(Object.keys(t), ['steps']);   // nobody is noted for only opening it
   assert.strictEqual((await trip(one.id)).steps.length, 4);   // both branches
   for (const x of [one, two, three, other]) assert.ok(!JSON.stringify(await trip(three.id)).includes(x.id));   // no ids get out
   await fetch(base + '/api/tapes/' + one.id, { method: 'DELETE', headers: { Origin: base, Authorization: 'Bearer ' + one.deleteToken } });
   assert.deepStrictEqual((await trip(three.id)).steps.map(s => s.by), ['AAA', 'BBB', 'CCC']);   // the trail outlives the first link
   assert.strictEqual(await trip(one.id), 404); assert.strictEqual(await trip('xx'), 404);
+});
+
+test('My tapes: the server keeps a copy, two phones share it, nobody loses work', async () => {
+  const T = (id, rev, name, n) => ({ id, rev, made: 1e12, at: 1e12, from: '', by: '', junk: 'x', tape: { v: 2, bpm: 90, beats: 16, name, layers: [{ y: 'moss_synth', e: [[n || 1, 0, 1]], n: [] }] } });
+  const call = async (path, body, cookie, more) => { const r = await fetch(base + '/api/shelf' + path, { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json', Origin: base, 'Fly-Client-IP': freshIp() }, cookie ? { Cookie: cookie } : {}, more), body: JSON.stringify(body) }); return { status: r.status, set: r.headers.get('set-cookie') || '', j: await r.json() }; };
+  const put = (r, ...b) => ({ base: b, r });
+  let r = await call('', { have: {}, put: [], gone: {} }); assert.deepStrictEqual([r.j, r.set], [{ none: true }, '']);   // nothing to keep, no list
+  r = await call('', { have: { a1: null }, put: [put(T('a1', 'r1', 'Bus'))] }); const A = r.set.split(';')[0];
+  assert.deepStrictEqual([r.j.saved, r.j.fresh, r.j.phones], [['a1'], true, 1]); assert.match(r.set, /HttpOnly; SameSite=Strict/); assert.match(r.set, /Max-Age=32140800/);
+  assert.match((await call('', { have: {} }, A, { 'X-Forwarded-Proto': 'https' })).set, /Secure/);
+  r = await call('', { have: {}, put: [] }, A); assert.strictEqual(r.j.tapes[0].tape.name, 'Bus'); assert.ok(!('junk' in r.j.tapes[0]));   // the phone forgot, and gets it back
+  assert.strictEqual((await call('/move', {})).status, 404);
+  const { code } = (await call('/move', {}, A)).j, both = await Promise.all([call('/join', { code }), call('/join', { code })]);   // only one of them wins
+  assert.deepStrictEqual(both.map(x => x.status).sort(), [200, 404]); const B = both.find(x => x.status === 200).set.split(';')[0]; assert.notStrictEqual(A, B);
+  r = await call('', { have: {} }, B); assert.deepStrictEqual([r.j.tapes.length, r.j.phones], [1, 2]);
+  r = await call('', { have: { a1: null }, put: [put(T('a1', 'r2', 'Bus', 2), 'r1')] }, A); assert.deepStrictEqual(r.j.saved, ['a1']);
+  r = await call('', { have: { a1: null }, put: [put(T('a1', 'r3', 'Bus', 3), 'r1')] }, B); assert.deepStrictEqual([r.j.saved, r.j.clash[0].rev], [[], 'r2']);   // changed on both
+  r = await call('', { have: { a1: null }, put: [put(T('a1', 'r4', 'Bus', 4), 'r1', 'r2')] }, A); assert.deepStrictEqual(r.j.saved, ['a1']);   // the answer to r2 got lost on the way
+  r = await call('', { have: {}, gone: { a1: ['r2'] } }, B); assert.deepStrictEqual([r.j.removed, r.j.tapes[0].rev], [[], 'r4']);   // deleted there, changed here since: it stays
+  r = await call('', { have: {}, gone: { a1: ['r4'] } }, B); assert.deepStrictEqual(r.j.removed, ['a1']);
+  r = await call('', { have: { a1: 'r4', zz: 'q' } }, A); assert.deepStrictEqual([r.j.gone, r.j.want], [['a1'], ['zz']]);
+  r = await call('', { have: { a1: null }, put: [put(T('a1', 'r4', 'Bus', 4))] }, A); assert.deepStrictEqual(r.j.saved, ['a1']);   // Undo
+  const bad = [Object.assign(T('b1', 'r', 'x'), { tape: { v: 2 } }), T('../b', 'r', 'x'), T('b2', 'r', 'x'.repeat(9), 'y'.repeat(300000)), null];
+  r = await call('', { have: {}, put: bad.map(x => put(x)) }, A); assert.deepStrictEqual([r.j.saved, r.j.no.sort()], [[], ['b1', 'b2']]);
+  r = await call('', { have: {}, put: Array.from({ length: 130 }, (_, i) => put(T('m' + i, 'r', 'M'))) }, A); assert.strictEqual(r.j.saved.length, 119);
+  assert.strictEqual((await call('', { have: {} }, A, { Origin: 'https://evil.example' })).status, 403);
+  assert.deepStrictEqual((await call('', { have: {} }, 'sonic_tapes=' + 'x'.repeat(32))).j, { none: true });
+  assert.ok(!fs.readdirSync(path.join(DATA, 'shelves', 'phones')).some(f => f.includes(A.split('=')[1])));   // only a hash of the cookie is stored
+  const age = (days) => { for (const s of fs.readdirSync(path.join(DATA, 'shelves', 'lists'))) { const f = path.join(DATA, 'shelves', 'lists', s, 'shelf.json'), L = JSON.parse(fs.readFileSync(f)); L.seen = Date.now() - days * 86400e3; fs.writeFileSync(f, JSON.stringify(L)); } };
+  age(371); await sweep(); assert.strictEqual((await call('', { have: {} }, A)).j.tapes.length, 120);
+  age(373); await sweep(); assert.deepStrictEqual((await call('', { have: {} }, A)).j, { none: true }); assert.deepStrictEqual([fs.readdirSync(path.join(DATA, 'shelves', 'lists')), fs.readdirSync(path.join(DATA, 'shelves', 'phones'))], [[], []]);
 });

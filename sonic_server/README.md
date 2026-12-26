@@ -107,9 +107,17 @@ It holds 500, up to 8 an hour from one network, and is part of `node admin.js ba
 
 ## My tapes, and where a tape has been
 
-Every phone keeps its own list of up to 50 tapes in the browser (`sonic_suite/sonic-shelf.js`). The server has no copy yet, so clearing the browser's data clears the list. `/my_tapes.html` shows them as pictures. A tape somebody sends only plays. It joins the list when the phone records a layer on it or sends it on.
+Every phone keeps its own list of up to 50 tapes in the browser (`sonic_suite/sonic-shelf.js`). `/my_tapes.html` shows them as pictures. A tape somebody sends only plays. It joins the list when the phone records a layer on it or sends it on.
 
-A tape's Info screen reads `GET /api/tapes/<id>/travels`: who made it, who added which synths, who opened the link, and when. People show as the initials they typed. Each set of initials is noted once per link, and so is "no initials". Anyone who has a tape's link can see its travels. The answer never holds tape ids. Earlier steps are copied into each new tape, so they outlive the older links.
+The server keeps a copy of each list (`shelves.js`, in `DATA/shelves`), and `sonic-sync.js` keeps the two the same. The phone is known by a random cookie that page scripts can't read, and only its hash is stored. So:
+
+- A phone that loses its tapes but still has the cookie gets them back. Safari can drop a site's saved data after a week without a visit, but keeps this kind of cookie.
+- Clearing all of Safari's history and website data removes the cookie too. Then the tapes only come back from a second phone that shares the list.
+- A list is kept 372 days (a year and a week, `SHELF_DAYS`) after the last visit, and is never removed to make room for links.
+- "Use these tapes on another phone" makes a code that works once, for 10 minutes. After that both phones share one list. If both change the same tape at once, both versions are kept.
+- The lists are not in the admin backup file. Fly's own daily volume snapshots have them.
+
+A tape's Info screen reads `GET /api/tapes/<id>/travels`: who made it, who changed it, who sent it on, and when. People show as the initials they typed. Nobody is listed for only opening a tape. Anyone who has a tape's link can see its travels. The answer never holds tape ids. Earlier steps are copied into each new tape, so they outlive the older links.
 
 ## Brian's desk, prizes and locked liner notes
 
@@ -162,7 +170,8 @@ On the home page, kids see which card the phone holds and a **Delete my short li
 | `GET /api/tapes/<id>` | The tape's manifest (JSON). |
 | `GET /api/tapes/<id>/layers/<n>` | One layer's audio, for tapes stored with sound; supports byte ranges for Safari. |
 | `DELETE /api/tapes/<id>` | Deletes it. Needs `Authorization: Bearer <deleteToken>`. |
-| `GET /api/tapes/<id>/travels` | `{ steps: [{ by, name, at, layers, add }], opened: [{ by, at, from }] }` |
+| `GET /api/tapes/<id>/travels` | `{ steps: [{ by, name, at, layers, add, chg }] }` |
+| `POST /api/shelf`, `/move`, `/join` | A phone's own list of tapes: match it up, make a code for another phone, use that code |
 | `GET /t/<id>` | The link people receive. Opens the tape's synth. |
 | `GET /c/<slug>` | Trading-card QR codes. Opens the card's synth. With `?k=<code>`, it activates the card first. |
 | `GET, POST /api/fixes` | The fix list. POST `{ synth, text, who, tape }`. |

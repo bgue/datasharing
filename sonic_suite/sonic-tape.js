@@ -654,7 +654,7 @@
       var t = el(L.audio || L.y === HERE ? 'span' : 'a', 'st-name', (i + 1) + '. ' + name(L)); if (t.tagName === 'A') { t.href = L.y + '.html?tape=mine'; t.title = 'Go to ' + name(L) + '. This tape comes too'; } p.appendChild(t);
       function b(text, label, fn) { var x = el('button', '', text); x.setAttribute('aria-label', label + ' ' + name(L)); x.onclick = function () { if (rec || busy) return; fn(); }; p.appendChild(x); }
       b(L.m ? 'Unmute' : 'Mute', L.m ? 'Unmute' : 'Mute', function () { L.m = L.m ? 0 : 1; if (L.g) L.g.bus.gain.setTargetAtTime(L.m ? 0 : 1, ctx.currentTime, 0.01); var w = keep(); render(); if (w) say(w); });
-      if (!L.audio) b('↻', L.y === HERE ? 'Record again:' : 'Go and record again:', function () { redo(L); });
+      if (!L.audio) b('Redo', L.y === HERE ? 'Record again:' : 'Go and record again:', function () { redo(L); });
       b('✕', 'Remove', function () { remove(i); });
       row.appendChild(p);
     });
@@ -691,12 +691,12 @@
   var CSS = '.st-opts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.st-opts label{display:inline-flex;align-items:center;gap:7px;min-height:40px;box-sizing:border-box;padding:4px 12px;border-radius:12px;border:1px solid rgba(203,213,225,.16);background:#1f2430;color:#cbd5e1;font:600 13px system-ui,sans-serif;cursor:pointer}.st-opts select{font:700 14px system-ui,sans-serif;background:#1f2430;color:#f1f5f9;border:0;padding:6px 0}.st-opts input{width:18px;height:18px;margin:0;accent-color:#38bdf8}#tdView{display:none;width:100%;margin-top:8px;border-radius:8px;background:#07090e}' +
     '.st-deck{font:13px system-ui,sans-serif}.st-deck .hidden{display:none!important}.st-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.st-title{font-weight:800;color:#fde68a;font-size:13px;margin-right:4px}' +
     '.st-deck .st-row button,.st-deck .st-row label{font:700 14px system-ui,sans-serif;padding:10px 14px;border-radius:12px;border:1px solid rgba(203,213,225,.16);background:#1f2430;color:#f1f5f9;cursor:pointer}.st-deck #tdRecBtn{background:#be123c}.st-deck #tdRedoBtn{background:#b45309}.st-deck #tdPlayBtn{background:#047857}.st-deck #tdShareBtn{background:#1d4ed8}.st-deck #tdStatus{margin-top:8px;font:12px ui-monospace,Menlo,monospace;color:#94a3b8}' +
-    '.st-head{display:flex;gap:8px;align-items:center;margin-bottom:10px}.st-deck .st-head button,.st-deck #tdNew{font:700 14px system-ui,sans-serif;min-height:44px;padding:8px 14px;border-radius:12px;border:1px solid rgba(203,213,225,.16);background:#1f2430;color:#f1f5f9;cursor:pointer}.st-deck .st-head #tdName{flex:1;min-width:0;text-align:left;font-size:17px;background:none;border:0;padding:4px 2px;color:#fde68a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#tdName:not(:disabled)::after{content:" ✎";opacity:.6}.st-deck #tdNew[hidden]{display:none}' +
+    '.st-head{display:flex;gap:8px;align-items:center;margin-bottom:10px}#trackDeckBar .st-head button,#trackDeckBar #tdNew{font:700 14px system-ui,sans-serif;min-height:44px;padding:8px 14px;border-radius:12px;border:1px solid rgba(203,213,225,.16);background:#1f2430;color:#f1f5f9;cursor:pointer}.st-main{display:flex;flex-wrap:wrap;gap:8px}#trackDeckBar .st-main>button,#trackDeckBar .st-main>label{min-height:46px!important;font-size:14px}.st-main>#tdRecBtn{flex:3 1 150px}.st-main>#tdNew{flex:1 0 auto}.st-main>#tdPlayBtn,.st-main>#tdShareBtn{flex:1 1 84px;white-space:nowrap;padding-left:8px!important;padding-right:8px!important}.st-main>#tdExportBtn{flex:0 0 48px}.st-main>i{flex-basis:100%;height:0;margin-top:-8px}@media(max-width:359px){#tdShareBtn .sx-tag{display:none}#trackDeckBar .st-main{gap:7px}#trackDeckBar .st-main>button{font-size:13px}#trackDeckBar .st-main>#tdPlayBtn,#trackDeckBar .st-main>#tdShareBtn{flex:1 1 auto;padding-left:4px!important;padding-right:4px!important}#trackDeckBar .st-main>#tdExportBtn{flex:0 0 44px;min-width:44px;padding:0!important}#tdLayersRow .st-pill button{padding:5px 6px}#tdLayersRow .st-pill{font-size:13px;padding-left:9px;gap:5px}}@media(min-width:700px){.st-main>i{display:none}#trackDeckBar .st-main>button{flex:0 1 auto}}#trackDeckBar .st-head #tdName{flex:1;min-width:0;text-align:left;font-size:17px;background:none;border:0;padding:4px 2px;color:#fde68a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#tdName:not(:disabled)::after{content:" ✎";opacity:.6}#trackDeckBar #tdNew[hidden],#tdRedoBtn{display:none!important}' +
     '.st-frame{position:fixed;left:-2000px;top:0;width:390px;height:760px;border:0;opacity:0;pointer-events:none}' +
-    '#tdLayersRow{display:flex;flex-wrap:wrap;gap:6px}#tdLayersRow:not(:empty){margin-top:8px}' +
-    '.st-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 6px 4px 10px;border-radius:99px;background:#0f172a;border:1px solid #334155;color:#e2e8f0;font:600 12px system-ui,sans-serif}' +
-    '.st-dot{width:8px;height:8px;border-radius:50%}.st-name{color:inherit}.st-off .st-name{opacity:.5;text-decoration:line-through}' +
-    '.st-pill button{font:600 12px system-ui,sans-serif;min-width:28px;padding:5px 7px;border-radius:99px;border:0;background:#1e293b;color:#cbd5e1;cursor:pointer}' +
+    '#tdLayersRow{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:6px}#tdLayersRow:not(:empty){margin-top:8px}' +
+    '.st-pill{display:flex;align-items:center;gap:6px;padding:3px 4px 3px 12px;border-radius:14px;background:#0f172a;border:1px solid #334155;color:#e2e8f0;font:600 14px system-ui,sans-serif}' +
+    '.st-dot{flex:none;width:9px;height:9px;border-radius:50%}.st-name{flex:1;min-width:0;display:flex;align-items:center;min-height:44px;color:inherit;overflow-wrap:anywhere;line-height:1.2}.st-off .st-name{opacity:.5;text-decoration:line-through}' +
+    '.st-pill button{font:600 13px system-ui,sans-serif;min-width:44px;min-height:40px;padding:5px 9px;border-radius:11px;border:0;background:#1e293b;color:#cbd5e1;cursor:pointer}' +
     '.st-bring{font:600 12px system-ui,sans-serif;padding:7px 12px;border-radius:99px;border:1px dashed #475569;background:none;color:#cbd5e1;cursor:pointer}' +
     '.st-sheet{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;z-index:85;padding:16px}' +
     '.st-card{background:#111827;color:#f1f5f9;border:1px solid rgba(203,213,225,.2);border-radius:18px;padding:16px;width:100%;max-width:440px;display:flex;flex-direction:column;gap:10px;font:14px/1.45 system-ui,sans-serif;max-height:90vh;overflow:auto}' +
@@ -708,7 +708,10 @@
     var h = el('div', 'st-head'), n = el('button'), m = el('button', '', 'My tapes'), f = el('button', '', '+ New tape'), box = $('trackDeckBar').querySelector('.st-title'); n.id = 'tdName'; m.id = 'tdMine'; f.id = 'tdNew';
     n.title = 'Change the name'; n.onclick = function () { if (rec || busy || !layers.length) return; window.SonicExport.ask('What’s this tape called?', { value: title, max: 30, hint: 'Rainy bus', go: 'Name it' }, setName); };
     m.onclick = myTapes; f.onclick = newTape; h.appendChild(n); h.appendChild(m); var top = $('tdRecBtn').parentNode; while (top.parentNode && top.parentNode.id !== 'trackDeckBar') top = top.parentNode;
-    top.parentNode.insertBefore(h, top); $('tdRecBtn').parentNode.insertBefore(f, $('tdRecBtn').nextSibling); if (box) box.style.display = 'none';
+    top.parentNode.insertBefore(h, top); if (box) box.style.display = 'none';
+    // the same row on every synth: Record and + New tape, then Play, Send and the … menu
+    var g = el('div', 'st-main'), was = $('tdRecBtn').parentNode; was.insertBefore(g, $('tdRecBtn')); [$('tdRecBtn'), f, el('i'), $('tdPlayBtn'), $('tdShareBtn'), $('tdExportBtn')].forEach(function (x) { g.appendChild(x); }); g.style.flex = '1 1 100%';
+    Array.prototype.forEach.call(was.children, function (x) { if (x.tagName === 'SPAN' && /tape deck/i.test(x.textContent)) x.style.display = 'none'; });
   }
   function options() {   // how long, and whether to tidy the timing
     var o = el('div', 'st-opts'), st = $('tdStatus'), top = $('tdRecBtn').parentNode, cv = el('canvas'); cv.id = 'tdView'; cv.setAttribute('aria-hidden', 'true');
@@ -732,17 +735,17 @@
     // The synth goes quiet when its take starts looping, so you hear the tape. Touch it and it's back.
     ['pointerdown', 'keydown', 'click'].forEach(function (ev) { window.addEventListener(ev, function (e) { if (e.target && e.target.closest && e.target.closest('#trackDeckBar,.st-sheet,.sx-menu,.sx-sheet')) return; if (e.isTrusted) hush(false); }, true); });
     options(); head(); render(); window.addEventListener('resize', paint);
-    window.addEventListener('pageshow', function (e) { if (e.persisted) away(); }); document.addEventListener('visibilitychange', function () { if (!document.hidden) away(); });
+    window.addEventListener('pageshow', function (e) { if (e.persisted) away(); }); document.addEventListener('visibilitychange', function () { if (!document.hidden) away(); }); window.addEventListener('sonic-shelf', function () { if (tapes) tapes.draw(); away(); render(); });
     var id = new URLSearchParams(location.search).get('tape'), theirs = /^[\w-]{10,40}$/.test(id || ''), again = /^redo(\d)$/.exec(id || ''); if (!theirs) follow(); if (!id) return;
     try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) {}
     window.addEventListener('load', function () {
-      if (!theirs) { if (layers.length) $('trackDeckBar').scrollIntoView({ block: 'end' }); if (again && layers[+again[1]]) say('Tap ↻ on layer ' + (+again[1] + 1) + ' to record it again.'); if (id === 'send') share(); return; }
+      if (!theirs) { if (layers.length) $('trackDeckBar').scrollIntoView({ block: 'end' }); if (again && layers[+again[1]]) say('Tap Redo on layer ' + (+again[1] + 1) + ' to record it again.'); if (id === 'send') share(); return; }
       var own = Shelf.list().filter(function (r) { return (r.links || []).indexOf(id) >= 0; })[0], added = Shelf.list().some(function (r) { return r.from === id; });
       if (own && openTape(own.id)) { say('This one is yours, so it opened from My tapes.'); $('trackDeckBar').scrollIntoView({ block: 'end' }); return; }
       say('Opening the tape…');
       fetch('/api/tapes/' + id).then(function (r) { if (!r.ok) throw r; return r.json(); }).then(function (j) {
         var t = clean(j.tape), who = /^[A-Z]{1,3}$/.test(j.by) ? j.by : ''; if (!useTape(t, t ? (t.name ? '“' + t.name + '” ' : 'A tape ') + (who ? 'from ' + who + ' ' : '') + 'with ' + plural(t.layers.length) + '. Tap Play, then add yours.' + (added ? ' The one you added to is in My tapes.' : '') : '', { from: id, by: who, visit: true })) return;
-        if (window.SonicLog) window.SonicLog.note('play', t.name, id);
+        if (window.SonicLog) window.SonicLog.note('play', t.name);
         $('trackDeckBar').scrollIntoView({ block: 'end' });
         script('sonic-card.js', function () { return window.SonicCard; }).then(function () { if (window.SonicCard) window.SonicCard.reportButton($('tdStatus').parentNode); });
       }).catch(function () { follow(); say('That tape has expired or was removed.'); });
