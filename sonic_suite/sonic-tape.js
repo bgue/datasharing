@@ -305,7 +305,7 @@
     if (spec.noHits) return null;
     var ms = tapeMs(ctx.currentTime - (ago < 0 ? 0 : lag()) - ago, true); if (ms < 0 || ms >= rec.ms - 12 || rec.hits.length >= MAX_EVENTS) return null;
     if (ago >= 0) ms = snap(ms);
-    var abs = core.nowAbs(), b = ev.b == null ? 24 : ev.b, h = { a: ev.a }, hit = { ms: ms, voice: core.voice, h: h, abs: abs == null ? undefined : Math.round(abs), done: false };
+    var abs = core.nowAbs(), b = ev.b == null ? 24 : ev.b, h = { a: ev.a }, hit = { ms: ms, voice: ev.voice == null ? core.voice : ev.voice, h: h, abs: abs == null ? undefined : Math.round(abs), done: false };
     if (ago < 0 && abs != null) hit.abs = Math.round(abs - ago / core.stepDur());   // scheduled ahead: the step it sounds on
     Object.defineProperty(h, 'b', { get: function () { return b; }, set: function (v) { b = v; hit.done = true; } });
     if (rec.snap && ago >= 0) for (var i = rec.hits.length - 1; i >= 0; i--) {   // two taps that landed on the same 16th are one note

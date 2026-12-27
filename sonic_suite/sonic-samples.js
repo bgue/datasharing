@@ -3,7 +3,7 @@
      SonicSamples.LIST                     [{ id, name, group, program, hold, notes, drum }]
      SonicSamples.load(ctx, id)            -> Promise, true once it can be played
      SonicSamples.ready(id)
-     SonicSamples.note(ctx, id, out, n, t, len, { from, loud }) -> { off(t) }     n: MIDI note, len: seconds, or null until off() is called
+     SonicSamples.note(ctx, id, out, n, t, len, { from, loud }) -> { off(t), cut(t) }     n: MIDI note, len: seconds, or null until off() is called
    The drum kit has 24 sounds, on MIDI notes 36 to 59, and they come round again every two octaves. */
 (function () {
   'use strict';
@@ -64,7 +64,8 @@
     if (x.from && !I.drum) { s.playbackRate.setValueAtTime(Math.pow(2, (x.from - near) / 12), t); s.playbackRate.linearRampToValueAtTime(rate, t + 0.09); } else s.playbackRate.value = rate;
     var v = 0.42 * Math.min(1.5, x.loud || 1); g.gain.setValueAtTime(v, t); s.connect(g); g.connect(out); s.start(t, q.at); s.onended = function () { try { g.disconnect(); } catch (e) {} };
     function off(at) { if (done) return; done = true; if (I.drum) return; at = Math.max(at, t + 0.03, ctx.currentTime); var f = I.hold ? 0.18 : 0.3; g.gain.setValueAtTime(v, at); g.gain.linearRampToValueAtTime(v * 0.25, at + f * 0.4); g.gain.linearRampToValueAtTime(0, at + f); s.stop(at + f + 0.02); }
-    if (len != null) off(t + len); return { off: off };
+    if (len != null) off(t + len);
+    return { off: off, cut: function (at) { at = Math.max(at, ctx.currentTime); g.gain.setTargetAtTime(0, at, 0.012); s.stop(at + 0.1); } };   // cut: a closed hat stops an open one
   }
   window.SonicSamples = { LIST: LIST, find: find, load: load, ready: function (id) { return !!(sets[id] && sets[id].ok); }, note: note, hit: hit, drumName: function (n) { return KIT[hit(n) - 36]; } };
 })();

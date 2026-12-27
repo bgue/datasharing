@@ -101,7 +101,7 @@
       tones: function () { return loud(G.rub) ? [note(core.voice)] : []; }
     }),
     compass_bells_synth: core12('Compass Bells', '#7dd3fc', 14),
-    keys_steps_synth: core12('Keys and Steps', '#f9a8d4', 4, { my: '', myn: '', sm: 'piano' }, { len: 'all' }),
+    keys_steps_synth: core12('Keys and Steps', '#f9a8d4', 4, { my: '', myn: '', sm: 'piano' }, { len: 'all', warn: function () { return clipHeard ? 'Your clips stay on this phone. Friends will hear the rest of the tape without them.' : ''; } }),
     // These two change shape while a note is held, so the breath and the face are recorded instead of the finished note.
     windpipe_synth: core12('Windpipe', '#5eead4', 65, {}, {
       noHits: true,

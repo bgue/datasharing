@@ -102,6 +102,7 @@
   ['touchend', 'pointerup', 'mousedown', 'click', 'keydown'].forEach(function (ev) { window.addEventListener(ev, wake, { capture: true, passive: true }); });
   document.addEventListener('visibilitychange', function () { if (document.hidden) { if (silent) silent.pause(); } else { active(); wake(); } });
 
+  window.sonicMicOff = function () { micOn = false; session('playback'); };   // a page calls this once it has let go of the microphone
   var md = navigator.mediaDevices;
   if (md && md.getUserMedia) {
     var ask = md.getUserMedia.bind(md);

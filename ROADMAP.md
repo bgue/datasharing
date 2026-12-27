@@ -38,6 +38,8 @@ Built. Still to do:
 - Tapes on pads play live but don't go onto a new tape when you record. For that, the tape on the pad would have to be packed inside the new one.
 
 ### 6. Keys and Steps
+
+Since then: it opens on 16 colour pads for the beat, with the keys as the tune over it. Holding a pad gives it a drum, a chord, a recorded clip or a tape. Clips and tapes on pads stay on the phone.
 Built. One note to a step, so for chords record a second layer.
 
 ## Order
