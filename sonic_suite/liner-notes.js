@@ -543,5 +543,15 @@ const LINER = [
   theory: ["The five-note scale leaves out the notes that clash, so any two bells sound fine together. Change the scale and some neighbours start to rub.",
     "A harder hit is brighter as well as louder. It wakes up more of the high notes in the metal, and those die away first."],
   tryit: "Learn three bells: the front, the one on your right and the one behind you. Shut your eyes and play them in any order you like. Then add a fourth.",
-  listen: [["Mike Oldfield","Tubular Bells","1973"],["Arvo Pärt","Cantus in Memory of Benjamin Britten","1977, one bell and strings"],["AC/DC","Hells Bells","1980"]] }
+  listen: [["Mike Oldfield","Tubular Bells","1973"],["Arvo Pärt","Cantus in Memory of Benjamin Britten","1977, one bell and strings"],["AC/DC","Hells Bells","1980"]] },
+
+{ n: 58, name: "Keys and Steps", who: "Step sequencers, 1960s to now",
+  from: ["Early synthesizers were hard to play fast, so people built a box with a row of knobs. Each knob was one note. The box went along the row, played each one, and started again.",
+    "In 1981 a Japanese company called Roland put one inside a small silver bass machine, the TB-303. It was meant to stand in for a bass player. Hardly anyone bought it, and a few years later kids in Chicago were getting them second-hand for next to nothing."],
+  did: ["Those kids turned the knobs while it played and called it acid house. The Slide and Loud buttons here do what the slide and accent buttons did on that machine."],
+  fig: {"t":"grid","rows":[["Note","A.CE-GE.A.CD-CG."],["Loud","x.......x......."],["Slide",".....x.......x.."]],"text":1,"cap":"The tune that is already in there. A dash means the note before it keeps going."},
+  theory: ["Sixteen steps make one bar, so each step is a sixteenth note. Four steps are one beat.",
+    "If the tune sounds too busy, empty a few steps. A slide joins two notes together, and a loud note stands out, so put those where you would clap."],
+  tryit: "Clear it. Put the same low note on steps 1, 4, 7, 11 and 15. Press Play, then change one of them to a different note.",
+  listen: [["Donna Summer","I Feel Love","1977, the bass is a sequencer"],["Tangerine Dream","Phaedra","1974"],["Phuture","Acid Tracks","1987, a TB-303 and a drum machine"]] }
 ];

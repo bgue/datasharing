@@ -38,13 +38,8 @@ Built. Still to do:
 - Tapes on pads play live but don't go onto a new tape when you record. For that, the tape on the pad would have to be packed inside the new one.
 
 ### 6. Keys and Steps
-A normal piano keyboard with a step sequencer.
-
-- Two octaves, black and white keys, and buttons to go up or down. Works with a plugged-in MIDI keyboard where the browser allows it.
-- A row of 16 steps. Tap a step, then a key, or play along and it fills in.
-- Hold, slide and accent on each step. Up to four bars.
-- Five or six plain sounds, plus anything saved in Wave Bench.
+Built. One note to a step, so for chords record a second layer.
 
 ## Order
 
-6, then 4.
+Only 4 is left.

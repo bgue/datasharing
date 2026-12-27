@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>Keys and Steps — Sonic Suite</title>
+  <script src="sonic-unlock.js"></script>
+<link rel="stylesheet" href="sonic-page.css" />
+<style>
+  :root { --bg: #0c090c; --panel: #171217; --panel2: #251c25; --accent: #f9a8d4; }
+  #sounds .row { gap: 6px; } #sounds button.b { padding: 8px 10px; }
+  #steps { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; margin-top: 10px; }
+  .st { position: relative; min-width: 0; height: 44px; padding: 0; border-radius: 8px; border: 1px solid var(--line); background: #0f0b0f; color: var(--text); font: 700 14px system-ui, sans-serif; touch-action: manipulation; cursor: pointer; }
+  .st:nth-child(4n+1) { border-color: rgba(249,168,212,.5); } .st.on { background: #5b2f4a; } .st.on.acc { background: var(--accent); color: #1b0f17; }
+  .st.hold::before { content: ''; position: absolute; left: -6px; right: 25%; top: 50%; height: 4px; margin-top: -2px; border-radius: 2px; background: var(--accent); }
+  .st.sl::after { content: '↗'; position: absolute; left: 2px; top: 0; font-size: 11px; }
+  .st.sel { outline: 3px solid #fff; outline-offset: -1px; z-index: 1; } .st.now { box-shadow: inset 0 -5px 0 #fff; }
+  .acts { margin-top: 8px; min-height: 40px; gap: 6px; } .acts button.b { flex: 1 1 auto; padding: 8px 6px; }
+  #barTabs { margin-top: 8px; gap: 6px; } #barTabs button { flex: 1; min-height: 36px; padding: 4px; }
+  #keys { display: flex; flex-direction: column-reverse; gap: 6px; margin-top: 8px; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .oct { position: relative; display: flex; height: 112px; flex: 1 1 auto; } .oct div { box-sizing: border-box; }
+  .wk { flex: 1; border: 1px solid #0c090c; border-radius: 0 0 7px 7px; background: #f3ecf0; color: #6b5a64; font: 600 12px system-ui, sans-serif; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 6px; }
+  .bk { position: absolute; top: 0; width: 9.4%; height: 60%; border-radius: 0 0 5px 5px; background: #1c151a; border: 1px solid #0c090c; z-index: 1; }
+  .wk.lit, .bk.lit { background: var(--accent); }
+  #tell { min-height: 38px; }
+  @media (min-width: 700px) { #steps { grid-template-columns: repeat(16, 1fr); } #keys { flex-direction: row; gap: 0; } .oct { height: 190px; } }
+  @media (min-width: 700px) and (max-height: 500px) { .oct { height: 130px; } }
+</style>
+<link rel="stylesheet" href="sonic-layout.css" />
+</head>
+<body>
+<script src="sonic-family.js"></script>
+<div class="wrap two">
+  <header>
+    <h1>Keys and Steps <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Play the keys, or put notes in the 16 squares and let it play them.</small></h1>
+    <div class="row"><span class="badge">#58</span><a class="home" href="index.html">← All synths</a></div>
+  </header>
+  <section class="panel">
+    <div id="sounds"></div>
+    <label class="t wide" id="mineRow" style="margin-top:8px" hidden>Sound <select class="k-mine" aria-label="A sound from Wave Bench"></select></label>
+    <div id="barTabs" class="row" role="group" aria-label="Which bar" hidden></div>
+    <div id="steps" role="group" aria-label="16 steps"></div>
+    <div class="row acts" id="play"><button class="b go" id="go" type="button">▶ Play</button><button class="b" id="fill" type="button" aria-pressed="false">Play it in</button><button class="b" id="wipe" type="button">Clear</button></div>
+    <div class="row acts" id="edit" hidden><button class="b" id="aRest" type="button">Empty</button><button class="b" id="aHold" type="button">Hold</button><button class="b" id="aSlide" type="button">Slide</button><button class="b" id="aLoud" type="button">Loud</button><button class="b" id="aDone" type="button">Done</button></div>
+    <div id="keys" aria-label="Two octaves of keys"></div>
+    <div class="row" style="margin-top:8px"><button class="b" id="down" type="button" aria-label="Lower">◀ Lower</button><button class="b" id="up" type="button" aria-label="Higher">Higher ▶</button><label class="t">Bars <select class="k-len" aria-label="How many bars"><option>1</option><option>2</option><option>4</option></select></label><button class="b" id="midiBtn" type="button" style="margin-left:auto" hidden>🔌 Plug in</button></div>
+    <p class="hint" id="tell" aria-live="polite"></p>
+  </section>
+</div>
+
+<script src="sonic-export.js"></script>
+<script src="sonic-space.js"></script>
+<script src="sonic-core.js"></script>
+<script src="sonic-page.js"></script>
+<script src="sonic-bench.js"></script>
+<script>
+/* ============================================================
+   Keys and Steps — Sonic Suite #58
+   Two octaves of keys and a row of steps, 16 to a bar, one note to a step. sonic-bench.js makes the sounds.
+   A step: 0 empty, -1 hold (the note before keeps going), or { n: MIDI note, s: slides here from the note before, a: loud }
+   Event: voice = the sound.  a = note + 128 loud + 256 full length.  b = length in steps + 128 x the note it slides from (0: none).
+   As text (links and tapes): _ empty, - hold, or the note in base 36 and then s + 2a.
+   ============================================================ */
+const $ = (id) => document.getElementById(id), kc = (c) => document.querySelector('.k-' + c), clamp = SonicPage.clamp, NOTE = SonicPage.NOTE, B = SonicBench, GUEST = !!window.__sonicGuest;
+const SOUNDS = [   // [name, boxes, lines, General MIDI sound]
+  ['Piano', [['w', 1, 32, 0, 50], ['w', 0, 44, 0, 28], ['e', 0, 3, 40], ['f', 0, 46, 2]], '02 12 23 3o', 4],
+  ['Organ', [['w', 0, 32, 0, 48], ['w', 0, 44, 0, 38], ['w', 0, 51, 0, 24], ['e', 2, 60, 8], ['b', 44, 10]], '03 13 23 34 4o', 16],
+  ['Bass', [['w', 2, 20, 0, 52], ['w', 3, 20, 0, 34], ['f', 0, 27, 22], ['e', 0, 36, 16]], '02 12 23 3o', 38],
+  ['Lead', [['w', 3, 32, 0, 46], ['w', 2, 33, 0, 26], ['f', 0, 42, 14], ['e', 1, 52, 12]], '02 12 23 3o', 80],
+  ['Strings', [['w', 2, 32, 0, 58], ['w', 2, 44, 0, 38], ['f', 0, 40, 4], ['e', 22, 56, 30], ['b', 40, 12]], '02 12 23 34 4o', 48],
+  ['Chime', [['w', 0, 44, 0, 46], ['w', 0, 56, 0, 24], ['e', 0, 2, 46]], '02 12 2o', 14]
+].map(([name, bs, ls, pg]) => { const g = { n: bs.map((b) => { const q = B.make(b[0], 0, 0); q.v = b.slice(1); return q; }), e: [] }; ls.split(' ').forEach((l) => B.join(g, +l[0], l[1] === 'o' ? -1 : +l[1])); return { name, g: B.write(g), pg }; });
+const MINE = SOUNDS.length, clean = (s) => String(s || '').replace(/[^\w &'.-]/g, '').trim().slice(0, 14);
+let mine = null, low = 48, sel = null, bar = 0, len = 1, filling = false, undo = null, rigs = {}, steps = [], nowAt = -1, voiceIn = null;   // mine: { name, g }, a sound from Wave Bench
+read('1l2_1o01s0-1v11s0_1l2_1o01q0-1o11j0_');   // something to hear the first time you press Play
+
+function write() { return steps.slice(0, len * 16).map((s) => !s ? '_' : s === -1 ? '-' : ('0' + s.n.toString(36)).slice(-2) + ((s.s ? 1 : 0) + (s.a ? 2 : 0))).join(''); }
+function read(q) {
+  const m = String(q).match(/_|-|[0-3][0-9a-z][0-3]/g) || []; steps = new Array(64).fill(0);
+  m.slice(0, 64).forEach((x, i) => { steps[i] = x === '_' ? 0 : x === '-' ? -1 : { n: clamp(parseInt(x.slice(0, 2), 36), 12, 119), s: !!(+x[2] & 1), a: !!(+x[2] & 2) }; });
+}
+const P = SonicPage({
+  id: 'keys', accent: '#f9a8d4', voices: SOUNDS.map((s) => ({ name: s.name, color: '#f9a8d4' })).concat({ name: 'Wave Bench', color: '#f9a8d4' }), bpm: 108, bars: 1, reverb: 0.15, echo: 0.05, scale: null, selfPlaying: true,
+  hello: 'Press Play, then Record to keep it. Or press Record and play the keys.',
+  play: sound, onStep: step, midiPrograms: SOUNDS.map((s) => s.pg).concat(80), midi: (v, ev) => [{ n: ev.a & 127, v: ev.a & 128 ? 1 : 0.7, len: Math.max(0.5, (ev.b & 127) - (ev.a & 256 ? 0 : 0.2)) }],
+  onPlayed: (v, ev) => { light(ev.a & 127, true); setTimeout(() => light(ev.a & 127, false), 140); }, onVoice: picked,
+  params: {
+    get: () => Object.assign({ q: write(), n: len, vo: P && P.core ? core.voice : 0 }, mine ? { my: mine.g, myn: mine.name } : {}),
+    set: (p) => {
+      if (p.has('n')) len = [1, 2, 4].indexOf(+p.get('n')) < 0 ? 1 : +p.get('n'); if (p.has('q')) read(p.get('q')); const g = B.read(p.get('my')); if (g) mine = { g: B.write(g), name: clean(p.get('myn')) || 'Sound' };
+      if (p.has('vo')) voiceIn = clamp(Math.round(+p.get('vo')) || 0, 0, MINE);
+    }
+  },
+  onLoad: () => { if (GUEST) return; if (voiceIn != null) { P.setVoice(voiceIn); voiceIn = null; } bar = 0; sel = null; draw(); }
+});
+
+// ---------- sound ----------
+let holding = null, live = false;
+function rigFor(v) {
+  const c = core.ctx(), now = c.currentTime, g = v === MINE ? (mine ? mine.g : SOUNDS[3].g) : SOUNDS[v].g; Object.keys(rigs).forEach((k) => { if (+k !== v && !rigs[k].busy(now)) { rigs[k].close(); delete rigs[k]; } });
+  const r = rigs[v]; if (r && r.key === g) return r; if (r) setTimeout(() => r.close(), 6000); const n = rigs[v] = B.rig(c, B.read(g), core.out()); n.key = g; return n;
+}
+function sound(v, ev, t) {
+  const n = ev.a & 127, from = Math.floor(ev.b / 128), l = Math.max(1, ev.b & 127), sd = core.stepDur();
+  holding = rigFor(v).note(P.mhz(n), t, live ? null : (ev.a & 256 ? l : l - 0.2) * sd, { from: from ? P.mhz(from) : 0, loud: ev.a & 128 ? 1.5 : 1 });
+}
+
+// ---------- the steps, playing ----------
+let lastAbs = -1; const skip = new Set();
+function prev(i) { const N = len * 16; for (let k = 1; k < N; k++) { const s = steps[(i - k + N) % N]; if (s !== -1) return s ? s.n : 0; } return 0; }
+function lasts(i) { const N = len * 16; let l = 1; while (l < N && steps[(i + l) % N] === -1) l++; return l; }
+function step(abs, t) {
+  if (abs < 0 || !P.live()) return; lastAbs = abs; const N = len * 16, i = abs % N, s = steps[i]; setTimeout(() => { if (core.isPlaying()) { nowAt = i; mark(); } }, Math.max(0, (t - core.ctx().currentTime) * 1000));
+  if (skip.delete(abs) || !s || s === -1) return;
+  const l = lasts(i), nx = steps[(i + l) % N], from = s.s && abs ? prev(i) : 0, b = l + 128 * from, h = P.put(s.n + (s.a ? 128 : 0) + (nx && nx.s ? 256 : 0), b, t); if (h) h.b = b;   // its length is known already
+  const d = Math.max(0, (t - core.ctx().currentTime) * 1000); setTimeout(() => light(s.n, true), d); setTimeout(() => light(s.n, false), d + l * core.stepDur() * 900);
+}
+
+// ---------- the keys ----------
+const down = {};   // finger, key or MIDI note -> what it is holding
+function press(id, n, loud) {
+  if (down[id] || n < 12 || n > 119) return; P.wake(); live = true; const rec = P.now(n + (loud ? 128 : 0) + 256, 1); live = false; const d = down[id] = { v: holding, rec, n, t0: core.ctx().currentTime }; light(n, true);
+  if (sel != null) { put({ n, s: false, a: !!loud }); return; }
+  if (filling && core.isPlaying()) {   // onto the nearest step
+    const abs = Math.max(0, Math.round(core.nowAbs())), i = abs % (len * 16); steps[i] = { n, s: false, a: !!loud }; if (abs > lastAbs) skip.add(abs); d.step = i; d.abs = abs; bar = i >> 4; draw(); core.save();
+  }
+}
+function lift(id) {
+  const d = down[id]; if (!d) return; delete down[id]; const t = core.ctx().currentTime, l = clamp(Math.round((t - d.t0) / core.stepDur()), 1, 64); d.v.off(t); if (d.rec) d.rec.b = l; if (!Object.values(down).some((x) => x.n === d.n)) light(d.n, false);
+  if (d.step != null) { const N = len * 16; for (let k = 1; k < Math.min(l, N); k++) { const j = (d.step + k) % N; steps[j] = -1; } if (l > 1) { draw(); core.save(); } }
+}
+function light(n, on) { const k = document.querySelector('[data-n="' + (n - low) + '"]'); if (k) k.classList.toggle('lit', on); }
+function keyAt(e) { const k = document.elementFromPoint(e.clientX, e.clientY); return k && k.dataset && k.dataset.n != null ? low + +k.dataset.n : null; }
+[0, 1].forEach((o) => {
+  const q = document.createElement('div'); q.className = 'oct'; $('keys').appendChild(q);
+  [0, 2, 4, 5, 7, 9, 11].forEach((s) => { const w = document.createElement('div'); w.className = 'wk'; w.dataset.n = o * 12 + s; q.appendChild(w); });
+  [[1, 1], [3, 2], [6, 4], [8, 5], [10, 6]].forEach(([s, at]) => { const w = document.createElement('div'); w.className = 'bk'; w.dataset.n = o * 12 + s; w.style.left = (at / 7 * 100 - 4.7) + '%'; q.appendChild(w); });
+});
+$('keys').addEventListener('pointerdown', (e) => { if (e.button) return; e.preventDefault(); const n = keyAt(e); try { e.target.releasePointerCapture(e.pointerId); } catch (x) {} if (n != null) press(e.pointerId, n); });
+addEventListener('pointermove', (e) => { const d = down[e.pointerId]; if (!d || sel != null) return; const n = keyAt(e); if (n != null && n !== d.n) { lift(e.pointerId); press(e.pointerId, n); } });   // run a finger along the keys
+['pointerup', 'pointercancel'].forEach((k) => addEventListener(k, (e) => lift(e.pointerId))); $('keys').oncontextmenu = (e) => e.preventDefault(); $('keys').addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+const TYPE = 'zsxdcvgbhnjm', TYPE2 = 'q2w3er5t6y7u';
+function typed(e) { const k = e.key.toLowerCase(), i = TYPE.indexOf(k), j = TYPE2.indexOf(k); return k.length > 1 ? -1 : i >= 0 ? i : j >= 0 ? 12 + j : -1; }
+addEventListener('keydown', (e) => { const i = typed(e); if (i < 0 || e.repeat || e.metaKey || e.ctrlKey || e.altKey || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && e.target.type !== 'range' || document.querySelector('.st-sheet,.sx-menu,.sx-sheet,.sf-sheet')) return; press('k' + i, low + i); });
+addEventListener('keyup', (e) => { const i = typed(e); if (i >= 0) lift('k' + i); }); addEventListener('blur', () => Object.keys(down).forEach(lift));
+function octave(d) { Object.keys(down).forEach(lift); low = clamp(low + d, 24, 84); names(); }
+$('down').onclick = () => octave(-12); $('up').onclick = () => octave(12);
+function names() { document.querySelectorAll('.wk').forEach((w) => { w.textContent = +w.dataset.n % 12 ? '' : 'C' + ((low + +w.dataset.n) / 12 - 1); }); $('down').disabled = low <= 24; $('up').disabled = low >= 84; }
+if (navigator.requestMIDIAccess) {
+  $('midiBtn').hidden = false; $('midiBtn').onclick = async () => {
+    core.initAudio(); try {
+      const acc = await navigator.requestMIDIAccess(), hook = () => { const a = []; acc.inputs.forEach((i) => { a.push(i.name); i.onmidimessage = (e) => { const c = e.data[0] & 240, n = e.data[1], v = e.data[2]; if (c === 144 && v) press('m' + n, n, v > 105); else if (c === 128 || c === 144) lift('m' + n); }; }); $('midiBtn').textContent = a.length ? '🔌 ' + a[0].slice(0, 18) : '🔌 Nothing plugged in yet'; }; hook(); acc.onstatechange = hook;
+    } catch (e) { tell('This browser said no to a plugged-in keyboard.'); }
+  };
+}
+
+// ---------- changing the steps ----------
+function tell(m) { $('tell').textContent = m; }
+function edited() { undo = null; core.save(); draw(); }
+function onward() { const N = len * 16; if (sel + 1 >= N) sel = null; else { sel++; bar = sel >> 4; } }
+function put(s) { steps[sel] = s; onward(); edited(); }
+function draw() {
+  if (GUEST) return; const box = $('steps'); if (!box.children.length) for (let i = 0; i < 16; i++) { const b = document.createElement('button'); b.type = 'button'; b.onclick = () => { const at = bar * 16 + i; sel = sel === at ? null : at; draw(); }; box.appendChild(b); }
+  bar = Math.min(bar, len - 1);
+  Array.from(box.children).forEach((b, i) => { const at = bar * 16 + i, s = steps[at], on = s && s !== -1, nm = on ? NOTE[s.n % 12] : ''; b.className = 'st' + (on ? ' on' + (s.s ? ' sl' : '') + (s.a ? ' acc' : '') : s === -1 ? ' hold' : '') + (sel === at ? ' sel' : ''); b.textContent = nm; b.setAttribute('aria-label', 'Step ' + (i + 1) + ', ' + (on ? nm + (s.s ? ', slides' : '') + (s.a ? ', loud' : '') : s === -1 ? 'hold' : 'empty')); b.setAttribute('aria-pressed', String(sel === at)); });
+  const tabs = $('barTabs'); tabs.hidden = len < 2; tabs.innerHTML = ''; for (let i = 0; i < len; i++) { const b = document.createElement('button'); b.type = 'button'; b.className = 'b' + (i === bar ? ' on' : ''); b.textContent = 'Bar ' + (i + 1); b.setAttribute('aria-pressed', String(i === bar)); b.onclick = () => { bar = i; if (sel != null) sel = i * 16; draw(); }; tabs.appendChild(b); }
+  kc('len').value = len; $('play').hidden = sel != null; $('edit').hidden = sel == null; const c = sel == null ? null : steps[sel], on = c && c !== -1;
+  $('aSlide').disabled = $('aLoud').disabled = !on; [['aSlide', on && c.s], ['aLoud', on && c.a]].forEach(([id, y]) => { $(id).className = 'b' + (y ? ' on' : ''); $(id).setAttribute('aria-pressed', String(!!y)); });
+  $('wipe').textContent = undo ? 'Undo' : 'Clear'; $('fill').className = 'b' + (filling ? ' on' : ''); $('fill').setAttribute('aria-pressed', String(filling)); mark(); help();
+}
+function mark() { Array.from($('steps').children).forEach((b, i) => b.classList.toggle('now', core.isPlaying() && nowAt === bar * 16 + i)); }
+function help() { tell(core.voice === MINE && !shelf().length ? 'Nothing from Wave Bench yet. Make a sound there and put it on a pad, and it shows up here.' : sel != null ? 'Play a key to put it in step ' + (sel % 16 + 1) + '. Hold makes the note before it longer. Slide bends up or down from the note before.' : filling ? 'Play along and your notes go into the squares.' : 'Tap a square, then a key. Or tap Play it in and play along.'); }
+$('aRest').onclick = () => put(0); $('aHold').onclick = () => put(-1); $('aDone').onclick = () => { sel = null; draw(); };
+$('aSlide').onclick = () => { steps[sel].s = !steps[sel].s; edited(); }; $('aLoud').onclick = () => { steps[sel].a = !steps[sel].a; edited(); };
+$('wipe').onclick = () => { if (undo) { steps = undo; edited(); } else { const was = steps.slice(); steps = steps.map((s, i) => i < len * 16 ? 0 : s); core.save(); undo = was; draw(); } };
+$('fill').onclick = () => { filling = !filling; P.wake(); if (filling && !core.isPlaying()) core.play(); draw(); };
+kc('len').onchange = () => { const n = +kc('len').value; while (len < n) { const at = len * 16; if (!steps.slice(at, at * 2).some(Boolean)) for (let i = 0; i < at; i++) steps[at + i] = copy(steps[i]); len *= 2; } len = n; sel = null; edited(); };   // new bars start as a copy
+function copy(s) { return s && s !== -1 ? Object.assign({}, s) : s; }
+$('go').onclick = () => { P.wake(); if (core.isPlaying()) core.stop(); else core.play(); };
+setInterval(() => { const on = core.isPlaying(), t = on ? '■ Stop' : '▶ Play'; if ($('go').textContent !== t) { $('go').textContent = t; if (!on) { nowAt = lastAbs = -1; skip.clear(); mark(); } } }, 200);
+
+// ---------- sounds from Wave Bench ----------
+function shelf() { let a = []; try { a = JSON.parse(localStorage.getItem('sonic-bench-sounds')) || []; } catch (e) {} a = (Array.isArray(a) ? a : []).filter((s) => s && B.read(s.g)).map((s) => ({ name: clean(s.name) || 'Sound', g: s.g })); if (mine && !a.some((s) => s.g === mine.g)) a.unshift(mine); return a; }
+function picked(v) {
+  if (GUEST) return; const a = shelf(), s = kc('mine'); $('mineRow').hidden = v !== MINE || !a.length; if (v === MINE && a.length) { if (!mine) mine = a[0]; s.innerHTML = ''; a.forEach((x, i) => s.add(new Option(x.name, i))); s.value = a.findIndex((x) => x.g === mine.g); s.onchange = () => { mine = a[+s.value]; core.save(); }; }
+  if (P && P.core) { help(); core.save(); }
+}
+$('sounds').appendChild(P.controls.firstChild); P.controls.remove();
+if (voiceIn != null) P.setVoice(voiceIn); names(); draw(); picked(core.voice);
+</script>
+<script src="sonic-tape-synths.js"></script>
+<script src="sonic-shelf.js"></script>
+<script src="sonic-tape.js"></script>
+</body>
+</html>

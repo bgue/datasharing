@@ -1,7 +1,7 @@
 /* sonic-bench.js: the sound maker behind Wave Bench. A sound is a few boxes joined by lines that only go forward, ending at the speaker.
      G = { n: [{ k, v: [0..63], d: [32 heights 0..63], x, y }], e: [[from, to]] }     to = -1 is the speaker
      SonicBench.read(text) -> G or null      SonicBench.write(G) -> text for links and tapes
-     SonicBench.rig(ctx, G, out) -> { note(hz, t, len), tune(G), tap(i, node), busy(now), close() }
+     SonicBench.rig(ctx, G, out) -> { note(hz, t, len, { from: Hz to slide up or down from, loud: 1 is normal }), tune(G), tap(i, node), busy(now), close() }
      SonicBench.still(G, hz) -> Promise of what comes out of every box, with no sound made
    A wave, and everything between it and the first echo or room, is made fresh for each note. From there on there is only one of each,
    so a long echo doesn't cost more the faster you play. */
@@ -88,14 +88,14 @@
     var x = { on: function () {}, off: function () {}, free: function () {} }, g = function (v) { var q = ctx.createGain(); q.gain.value = v; return q; }, soon = function (p, v) { p.setTargetAtTime(v, ctx.currentTime, 0.015); }, first = true;
     var put = function (p, v) { if (first) p.value = v; else soon(p, v); };
     if (n.k === 'w') {
-      var hiss = n.v[0] === 4, o = hiss ? ctx.createBufferSource() : ctx.createOscillator(), a = g(0), end = g(1), was = ''; o.connect(a); a.connect(end); x.out = end;
+      var hiss = n.v[0] === 4, o = hiss ? ctx.createBufferSource() : ctx.createOscillator(), a = g(0), end = g(1), was = '', loud = n.loud || 1; o.connect(a); a.connect(end); x.out = end;
       if (hiss) { o.buffer = hissOf(ctx); o.loop = true; }
       x.tune = function (n) {
-        put(a.gain, Math.pow(n01(n.v[3]), 1.5) * (n.v[0] === 2 || n.v[0] === 3 ? 0.6 : 1));
+        put(a.gain, Math.pow(n01(n.v[3]), 1.5) * (n.v[0] === 2 || n.v[0] === 3 ? 0.6 : 1) * loud);
         if (hiss) { put(o.playbackRate, Math.pow(2, semis(n.v[1]) / 12)); return; }
         put(o.detune, semis(n.v[1]) * 100); var s = n.v[0] === 5 ? 'd' + n.d.join() : 't' + n.v[0]; if (s !== was) { was = s; if (n.v[0] === 5) o.setPeriodicWave(drawn(ctx, n.d)); else o.type = ['sine', 'triangle', 'sawtooth', 'square'][n.v[0]]; }
       };
-      if (!hiss) { var dr = n01(n.v[2]); if (dr) { o.frequency.setValueAtTime(Math.min(12000, hz * Math.pow(2, dr * 5)), t); o.frequency.exponentialRampToValueAtTime(hz, t + 0.02 + dr * 0.16); } else o.frequency.setValueAtTime(hz, t); }
+      if (!hiss) { var dr = n01(n.v[2]); if (n.from) { o.frequency.setValueAtTime(n.from, t); o.frequency.exponentialRampToValueAtTime(hz, t + 0.07); } else if (dr) { o.frequency.setValueAtTime(Math.min(12000, hz * Math.pow(2, dr * 5)), t); o.frequency.exponentialRampToValueAtTime(hz, t + 0.02 + dr * 0.16); } else o.frequency.setValueAtTime(hz, t); }
       x.on = function (t) { o.start(t, hiss ? Math.random() * 0.8 : undefined); }; if (!hiss) x.on = function (t) { o.start(t); };
       x.off = function (t) { end.gain.setTargetAtTime(0, t, 0.008); try { o.stop(t + 0.06); } catch (e) {} };
     } else if (n.k === 'e') {
@@ -105,7 +105,7 @@
         p.setTargetAtTime(n01(v[1]), t + a, secs.fade(v[2]) / 3); };
       x.off = function (t) { e.gain.cancelScheduledValues(t); e.gain.setTargetAtTime(0, t, secs.fade(v[2]) / 4); };
     } else if (n.k === 'f') {
-      var f = ctx.createBiquadFilter(); x.in = x.out = f; x.tune = function (n) { f.type = ['lowpass', 'highpass', 'bandpass'][n.v[0]]; put(f.frequency, 60 * Math.pow(2, n01(n.v[1]) * 8)); put(f.Q, n01(n.v[2]) * (n.v[0] === 2 ? 12 : 20)); };
+      var f = ctx.createBiquadFilter(), open = n.loud > 1 ? 1.7 : 1; x.in = x.out = f; x.tune = function (n) { f.type = ['lowpass', 'highpass', 'bandpass'][n.v[0]]; put(f.frequency, Math.min(18000, 60 * Math.pow(2, n01(n.v[1]) * 8) * open)); put(f.Q, n01(n.v[2]) * (n.v[0] === 2 ? 12 : 20)); };
     } else if (n.k === 'b') {
       var dl = ctx.createDelay(0.1), lfo = ctx.createOscillator(), am = g(0); dl.delayTime.value = 0.02; lfo.connect(am); am.connect(dl.delayTime); x.in = x.out = dl;
       x.tune = function (n) { var s = 0.3 * Math.pow(2, n01(n.v[0]) * 5.6); put(lfo.frequency, s); put(am.gain, Math.min(0.018, n01(n.v[1]) * 0.07 / (2 * Math.PI * s))); }; lfo.start(Math.max(0, t || 0)); x.free = function (t) { try { lfo.stop(t); } catch (e) {} };
@@ -130,9 +130,9 @@
     function under(i) { var a = []; G.e.forEach(function (e) { if (e[0] === i && e[1] >= 0) { if (G.n[e[1]].k === 'e') a.push(G.n[e[1]]); a = a.concat(under(e[1])); } }); return a; }
     var R = { form: form(G), G: G, end: end,
       // len: seconds, or null to hold it until off(t)
-      note: function (hz, t, len) {
+      note: function (hz, t, len, how) {
         var mine = {}, voice = { off: off, done: 0 }, hold = 0, drum = true, any = false, a = ctx.currentTime; t = Math.max(t, a);
-        G.n.forEach(function (n, i) { if (!one[i] && (heard[i] || taps.length)) { var c = Object.assign({}, n, { once: true }); mine[i] = part(ctx, c, hz, t); } });
+        G.n.forEach(function (n, i) { if (!one[i] && (heard[i] || taps.length)) { var c = Object.assign({}, n, { once: true }, how); mine[i] = part(ctx, c, hz, t); } });
         G.e.forEach(function (e) { if (mine[e[0]] && (e[1] < 0 || mine[e[1]] || one[e[1]])) mine[e[0]].out.connect(e[1] < 0 ? end : (mine[e[1]] || one[e[1]]).in); });
         taps.forEach(function (x) { if (mine[x[0]]) mine[x[0]].out.connect(x[1]); });
         var each = function (f) { Object.keys(mine).forEach(function (i) { f(mine[i], G.n[i], +i); }); }, envs = [];

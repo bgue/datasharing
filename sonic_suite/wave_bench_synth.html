@@ -199,7 +199,8 @@ function sheet(title, text, items) {   // items: [label, fn, small]
   items.forEach(([t, f, small]) => { if (!f) { put('p', '', t); return; } const b = put('button', '', t); if (small) { const q = document.createElement('small'); q.textContent = small; b.appendChild(q); } b.onclick = () => { shut(); f(); }; });
   put('button', 'st-plain', 'Close').onclick = shut; s.appendChild(c); s.onclick = (e) => { if (e.target === s) shut(); }; s.onkeydown = (e) => { if (e.key === 'Escape') shut(); }; document.body.appendChild(s); c.querySelector('button').focus();
 }
-function saveOn(i) { const T = tapes[i]; SonicExport.ask('What’s this sound called?', { value: mineName, max: 14, hint: 'Rusty gate', go: 'Put it on the pad' }, (n) => { if (T) offPad(i); mineName = clean(n) || mineName; pads[i] = { name: mineName, n: lastNote, g: B.write(mine) }; core.save(); edits(false); tell(mineName + ' is on the pad.'); }); }
+function shelve(p) { try { const k = 'sonic-bench-sounds', a = JSON.parse(localStorage.getItem(k)) || []; localStorage.setItem(k, JSON.stringify([{ name: p.name, g: p.g }].concat(a.filter((s) => s.name !== p.name)).slice(0, 12))); } catch (e) {} }   // Keys and Steps can play these
+function saveOn(i) { const T = tapes[i]; SonicExport.ask('What’s this sound called?', { value: mineName, max: 14, hint: 'Rusty gate', go: 'Put it on the pad' }, (n) => { if (T) offPad(i); mineName = clean(n) || mineName; pads[i] = { name: mineName, n: lastNote, g: B.write(mine) }; shelve(pads[i]); core.save(); edits(false); tell(mineName + ' is on the pad.'); }); }
 function offPad(i) { if (tapes[i]) halt(tapes[i]); tapes[i] = null; store('readwrite', (s) => s.delete(i)); drawPads(); }
 function padSheet(i) {
   const T = tapes[i], items = [], r = T && T.id && SonicShelf.get(T.id);

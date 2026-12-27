@@ -80,7 +80,7 @@
 
 <div class="panel">
   <h1>Print the deck</h1>
-  <p>57 instrument cards, the Ear Gym and a how-it-works card, 9 to a sheet, each sheet followed by its backs. The seventh sheet is Blip, Wave Bench, Long Drone, Singing Bowl, Compass Bells and four blanks, so if you already printed the first six you only need that one. Tick the box for one more sheet of blanks, to invent your own. Everything is black and white, ready to colour in. Print on letter card stock, <b>two-sided, flip on long edge</b>, at <b>Actual size (100%)</b>, not "Fit to page". Then cut on the grey marks.</p>
+  <p>58 instrument cards, the Ear Gym and a how-it-works card, 9 to a sheet, each sheet followed by its backs. The seventh sheet is Blip, Wave Bench, Long Drone, Singing Bowl, Compass Bells, Keys and Steps and three blanks, so if you already printed the first six you only need that one. Tick the box for one more sheet of blanks, to invent your own. Everything is black and white, ready to colour in. Print on letter card stock, <b>two-sided, flip on long edge</b>, at <b>Actual size (100%)</b>, not "Fit to page". Then cut on the grey marks.</p>
   <div class="row">
     <label class="file">Load codes.csv (pick more than one if you have them) <input id="csv" type="file" multiple accept=".csv,text/csv" hidden></label>
     <label>Deck # <input id="deckNo" type="number" min="1" value="1"></label>
@@ -253,7 +253,9 @@ const DECK = [
   ['sing', 'Singing Bowl', 'bowl56', "Slow circles.", 'bowl',
     "Hold the phone flat and swirl it like a cup of tea. The bowl starts to ring and gets louder as you go. Too fast and it rattles. Stop and it fades out by itself. Tap the back to strike it."],
   ['hit', 'Compass Bells', 'bells57', "Eight bells, and you're in the middle.", 'bells',
-    "Stand up and give yourself some room. There are eight bells around you, one for each direction. Point the phone at one and flick your wrist to ring it. Learn where they are and play it with your eyes shut."]
+    "Stand up and give yourself some room. There are eight bells around you, one for each direction. Point the phone at one and flick your wrist to ring it. Learn where they are and play it with your eyes shut."],
+  ['strum', 'Keys and Steps', 'keys58', "Write a tune, one square at a time.", 'keys2',
+    "Two octaves of piano keys and a row of 16 squares. Tap a square, then a key. Do that a few times, press Play, and it plays your tune around and around. Make a note longer, louder, or slide into the next one."]
 ];
 
 // ---------------------------------------------------------------------------
@@ -721,6 +723,11 @@ const ART = {
       s += path(`M${f(x - 15)} ${f(y + 11)} q6 -4 6 -14 q1 -11 9 -11 q8 0 9 11 q0 10 6 14 Z`, on ? K : '#fff', ` stroke="${K}" stroke-width="2.4"`) + circ(x, y + 15, 3, on ? K : '#fff', ` stroke="${K}" stroke-width="2"`); }
     return s + path('M100 76 l10 26 l-10 -6 l-10 6 Z', '#fff', ` stroke="${K}" stroke-width="2.4"`);
   },
+  keys2() {
+    let s = ''; const h = [3, 0, 5, 7, 0, 4, 2, 0]; h.forEach((v, i) => { s += rect(14 + i * 21.7, 22, 18, 46, '#fff', 4, ` stroke="${K}" stroke-width="2.2"`); if (v) s += rect(17.5 + i * 21.7, 60 - v * 4.6, 11, 6, K, 1.5); });
+    for (let i = 0; i < 7; i++) s += rect(14 + i * 24.6, 82, 24.6, 80, '#fff', 3, ` stroke="${K}" stroke-width="2.4"`);
+    [1, 2, 4, 5, 6].forEach((i) => { s += rect(14 + i * 24.6 - 7.5, 82, 15, 48, K, 2); }); return s;
+  },
   blank() {
     return rect(10, 10, 180, 164, 'none', 10, ` stroke="${K}" stroke-width="1.5" stroke-dasharray="4 5" opacity=".45"`) +
       `<text x="182" y="166" text-anchor="end" font-family="Inter" font-weight="700" font-size="8" fill="#aaa">draw it here</text>`;
@@ -738,7 +745,7 @@ function glyph(suit) {
 // The art is drawn in colour above; this turns it into clean black outlines to colour in.
 const LINE = 1.7;
 // keeps these drawings clear of the number tab and inside the frame
-const NUDGE = { bowl: 'translate(26 12) scale(.87)', bells: 'translate(26 12) scale(.87)', drone: 'translate(26 12) scale(.87)', bench: 'translate(26 12) scale(.87)', blip: 'translate(26 12) scale(.87)', train: 'translate(26 12) scale(.87)', tide: 'translate(18 8) scale(.92)', beatbox: 'translate(24 12) scale(.88)', wheel: 'translate(28 14) scale(.86)', cells: 'translate(33 14) scale(.83)', grid: 'translate(10 8)', reels: 'translate(26 12) scale(.88)', mbira: 'translate(17 6) scale(.87)', harp: 'translate(24 10) scale(.88)', sayit: 'translate(24 12) scale(.88)', pipes: 'translate(24 14) scale(.88)', radio: 'translate(26 20) scale(.87)', bounce: 'translate(22 16) scale(.9)', vowels: 'translate(14 8) scale(.92)' };
+const NUDGE = { keys2: 'translate(26 12) scale(.87)', bowl: 'translate(26 12) scale(.87)', bells: 'translate(26 12) scale(.87)', drone: 'translate(26 12) scale(.87)', bench: 'translate(26 12) scale(.87)', blip: 'translate(26 12) scale(.87)', train: 'translate(26 12) scale(.87)', tide: 'translate(18 8) scale(.92)', beatbox: 'translate(24 12) scale(.88)', wheel: 'translate(28 14) scale(.86)', cells: 'translate(33 14) scale(.83)', grid: 'translate(10 8)', reels: 'translate(26 12) scale(.88)', mbira: 'translate(17 6) scale(.87)', harp: 'translate(24 10) scale(.88)', sayit: 'translate(24 12) scale(.88)', pipes: 'translate(24 14) scale(.88)', radio: 'translate(26 20) scale(.87)', bounce: 'translate(22 16) scale(.9)', vowels: 'translate(14 8) scale(.92)' };
 const artHost = document.createElement('div');
 artHost.style.cssText = 'position:absolute;left:-9999px;top:0;width:400px;visibility:hidden';
 document.body.appendChild(artHost);
@@ -778,7 +785,7 @@ function frontHtml(c) {
     return `<div class="card front">
       <div class="art">${artSvg('intro', 'none')}</div>
       <div class="ititle">Sonic<br>Suite</div>
-      <div class="txt"><div class="tag">57 instruments for the cousins of the Hamelin Drouin Vladicka Gue clan.</div></div>
+      <div class="txt"><div class="tag">58 instruments for the cousins of the Hamelin Drouin Vladicka Gue clan.</div></div>
       <div class="suits">${['hit', 'strum', 'sing', 'glow', 'twist'].map(k => `<span>${glyph(k)}${SUITS[k].word}</span>`).join('')}</div>
     </div>`;
   }
