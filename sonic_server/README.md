@@ -123,6 +123,7 @@ A tape's Info screen reads `GET /api/tapes/<id>/travels`: who made it, who chang
 
 `/desk.html` (linked at the bottom of the main page) asks for `ADMIN_TOKEN`, then shows:
 
+- **Morning feed**: one entry a day, made at 10:00 in Alberta (`morning.js`): liner notes unlocked, totals, who did what, points. Everybody gets the same news, without who did what, over the first synth they open. A synth gets a Liner notes button on its own page after 5 shares or 10 recordings. `/data/mornings.json` keeps the counts, and it is in the admin backup. The machine may be asleep at 10, so the first visit after that makes the entry, counting up to 10. New things to announce go in `sonic_suite/whats-new.json`: each title goes out once, up to five a morning, not before its `from` day if it has one.
 - **The register**: pages opened, layers recorded, tapes and set-ups sent, tapes opened, sound files, loops, prizes, fixes and best bird game runs. Each line has the time, the initials on that phone if it has any, the kind of phone, and a four-letter tag for the phone. No IP addresses. It is `/data/register.jsonl`; past 5 MB the older half goes. It is not in the backup.
 - **Liner notes**: lock a card's page and list the initials that can still read it. The server takes the words out of `liner-notes.js` for everyone else. Initials are not a password, and the full text is in this repository.
 

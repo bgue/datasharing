@@ -657,3 +657,25 @@ test('two phones: a room, two seats, messages, the time', async () => {
   b.stop(); assert.deepStrictEqual(await a.next(), { here: 1 }); const b2 = await line(B); assert.strictEqual((await b2.next()).seat, 1); a.stop(); b2.stop();
   assert.strictEqual((await fetch(base + '/api/duo/' + 'z'.repeat(16) + '/live?me=' + A)).status, 404);
 });
+
+test('every morning at 10: what was used enough, what happened, what is new', async () => {
+  const { createMorning } = require('./morning.js'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sonic-morn-')), ten = Date.UTC(2026, 11, 27, 16), H = 3600e3;
+  let now = ten - H, log = [], news = [{ title: 'A' }, { title: 'B', from: '2026-12-29' }], shut = new Set(); const ev = (what, synth, at, who) => log.push({ what, synth, at, who }), all = [[1, 'tr808_workstation_synth.html'], [8, 'cellular_groovebox_synth.html'], [2, 'air_harp_synth.html'], [54, 'wave_bench_synth.html'], [55, 'blip_synth.html']].map(([n, file]) => ({ n, file, name: 'S' + n }));
+  const make = () => createMorning({ dataDir: dir, now: () => now, writeJsonAtomic: async (f, x) => fs.writeFileSync(f, JSON.stringify(x)), register: { read: async () => ({ events: log }), canRead: (n) => !shut.has(n) }, synths: () => all, board: () => [{ rank: 1, name: 'AAA', points: 10 }], news: () => news });
+  let m = make();
+  for (let i = 0; i < 9; i++) ev('record', 'air_harp_synth.html', ten - 50 * H, 'AAA');
+  for (let i = 0; i < 4; i++) ev('tape', 'wave_bench_synth.html', ten - 2 * H, 'BBB');
+  ev('setup', 'wave_bench_synth.html', ten - H, 'BBB'); ev('record', 'air_harp_synth.html', ten + 1, 'AAA'); ev('open', 'blip_synth.html', ten - H);
+  assert.deepStrictEqual(await m.today(true), { open: { 'tr808_workstation_synth.html': 1, 'cellular_groovebox_synth.html': 8 }, today: null });   // not 10 yet
+  now = ten + 5 * H; const [a] = await Promise.all([m.today(true), m.today(true), m.feed()]);   // nobody came until 3
+  assert.deepStrictEqual(a.today.unlocked.map(x => [x.n, x.why]), [[1, ''], [8, ''], [54, '5 shares']]); assert.strictEqual(a.open['wave_bench_synth.html'], 54); assert.ok(!a.open['air_harp_synth.html']);   // the tenth one was after 10
+  assert.deepStrictEqual([a.today.did.shares, a.today.did.recordings, a.today.news, a.today.top.name, a.today.board.length], [5, 0, [news[0]], 'S55', 1]); assert.ok(!('people' in a.today)); assert.ok(!(await m.today(false)).today.board);
+  let f = await m.feed(); assert.strictEqual(f.days.length, 1); assert.deepStrictEqual(f.days[0].people, { BBB: { shares: 5 } }); assert.deepStrictEqual([f.close[0].name, f.close[0].recordings, f.now.did.recordings, f.next], ['S2', 10, 1, ten + 24 * H]);
+  m = make(); now = ten + 72 * H; shut.add(1); const b = await m.today(true);   // a restart, and two mornings nobody came
+  assert.deepStrictEqual([b.today.day, b.today.unlocked.map(x => x.n), b.today.news, b.today.since], ['2026-12-30', [2], [news[1]], ten]); assert.ok(!b.open['tr808_workstation_synth.html']);   // locked on the desk
+  now = ten + 96 * H; assert.strictEqual((await m.today(true)).today, null); assert.strictEqual((await m.feed()).days.length, 3);   // a quiet day
+  fs.rmSync(dir, { recursive: true, force: true });
+  // and the real one
+  const r = await fetch(base + '/api/today'), j = await r.json(); assert.strictEqual(r.status, 200); assert.strictEqual(j.open['tr808_workstation_synth.html'], 1);
+  assert.strictEqual((await fetch(base + '/api/admin/feed')).status, 401); const g = await (await fetch(base + '/api/admin/feed', { headers: ADMIN })).json(); assert.ok(g.now.did.recordings >= 0 && g.open.length === 4);
+});

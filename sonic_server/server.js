@@ -24,6 +24,7 @@
      *      /api/duo...                     two phones playing together (duo.js); nothing is kept
      *      /api/scores                     the leaderboard
      POST   /api/events                     the pages say what happened (register.js); prizes come back
+     GET    /api/today                      which synths show their liner notes, and this morning's news (morning.js)
      GET    /api/notes?who=ABC              locked liner notes these initials may read
      *      /api/admin/...                  takedowns and card codes; needs ADMIN_TOKEN (see README)
      GET    /*                              the suite's static files
@@ -44,6 +45,7 @@ const { createKeys } = require('./keys.js');
 const { createChains } = require('./chains.js');
 const { createDuo } = require('./duo.js');
 const { createRegister, PRIZES } = require('./register.js');
+const { createMorning } = require('./morning.js');
 const createShelves = require('./shelves.js');
 const vm = require('vm');
 
@@ -107,7 +109,8 @@ const b64url = (buf) => buf.toString('base64').replace(/\+/g, '-').replace(/\//g
 const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const tapeDir = (id) => path.join(TAPES_DIR, id.slice(0, 2), id);
 let usedBytes = 0;
-let register = null;   // what happens in the suite, and locked liner notes, opened in start()
+let register = null;
+let morning = null;   // morning.js   // what happens in the suite, and locked liner notes, opened in start()
 let shelves = null;  // the copy of each phone's tapes, opened in start()
 let chains = null;   // Pass the Loop, opened in start()
 let keys = null;   // card codes + device tokens, opened in start()
@@ -717,6 +720,17 @@ function notesApi(req, res, url) {
   const who = String(url.searchParams.get('who') || '');
   return send(res, 200, { notes: isInitials(who) ? liner().filter(d => !register.canRead(d.n) && register.canRead(d.n, who)) : [] });
 }
+// The cards on the main page: [{ n, name, file }]
+let SYNTHS = null;
+function synthList() {
+  if (!SYNTHS) { try { SYNTHS = JSON.parse(/const ITEMS = (\[.*?\]);/s.exec(fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8'))[1]).map(x => ({ n: +x.num.slice(1), name: x.name, file: x.file })).filter(x => liner().some(d => d.n === x.n)); } catch (e) { console.error('[morning]', e.message); SYNTHS = []; } }
+  return SYNTHS;
+}
+function whatsNew() { try { return JSON.parse(fs.readFileSync(path.join(PUBLIC_DIR, 'whats-new.json'), 'utf8')); } catch (e) { console.error('[morning]', e.message); return []; } }
+async function todayApi(req, res) {
+  if (req.method !== 'GET') return err(res, 405, 'method', 'Use GET.', { Allow: 'GET' });
+  return send(res, 200, await morning.today(!REQUIRE_CARD || !!keys.check(bearer(req))));
+}
 async function creditLoop(writers) {
   const once = new Set(); let any = false;
   for (const w of writers) {
@@ -758,12 +772,12 @@ async function chainsApi(req, res, id, bars) {
 }
 // Everything that can't be made again: card codes, scores and loops being passed around. Not the tapes.
 const pepperTag = () => keys.pepperTag();
-async function backup() { return { sonicBackup: 1, at: new Date().toISOString(), pepper: pepperTag(), keys: keys.dump(), scores: loadScores(), fixes: loadFixes(), chains: await chains.dump(), notes: register.locks() }; }
+async function backup() { return { sonicBackup: 1, at: new Date().toISOString(), pepper: pepperTag(), keys: keys.dump(), scores: loadScores(), fixes: loadFixes(), chains: await chains.dump(), notes: register.locks(), mornings: morning.dump() }; }
 async function restoreBackup(b) {
   if (!b || b.sonicBackup !== 1 || !b.keys || !b.keys.codes || !b.scores || !Array.isArray(b.scores.entries)) return [400, 'bad_backup', 'That is not a backup file.'];
   if (b.pepper !== pepperTag()) return [409, 'pepper', 'This server has a different CODE_PEPPER, so the printed codes would not work. Set the old one first.'];
   if (keys.stats().codes || loadScores().entries.length) return [409, 'not_empty', 'This server already has codes or scores. A backup only goes onto an empty one.'];
-  keys.load(b.keys); scores = b.scores; await saveScores(); if (b.fixes && Array.isArray(b.fixes.list)) { fixes = b.fixes; await saveFixes(); } await chains.load(b.chains); if (b.notes && typeof b.notes === 'object') await register.setLocks(b.notes);
+  keys.load(b.keys); scores = b.scores; await saveScores(); if (b.fixes && Array.isArray(b.fixes.list)) { fixes = b.fixes; await saveFixes(); } await chains.load(b.chains); if (b.notes && typeof b.notes === 'object') await register.setLocks(b.notes); if (b.mornings && Array.isArray(b.mornings.days)) await morning.load(b.mornings);
   return null;
 }
 
@@ -883,6 +897,7 @@ async function admin(req, res, p) {
     const q = new URL(req.url, 'http://x').searchParams;
     return send(res, 200, await register.read({ limit: Math.min(2000, Math.max(1, +q.get('limit') || 200)), days: Math.min(3650, Math.max(1, +q.get('days') || 30)), what: q.get('what') || '', who: q.get('who') || '' }));
   }
+  if (p === '/api/admin/feed' && req.method === 'GET') return send(res, 200, await morning.feed());
   if (p === '/api/admin/notes' && req.method === 'GET') return send(res, 200, { cards: liner().map(d => ({ n: d.n, name: d.name })), locks: register.locks() });
   if (p === '/api/admin/notes' && req.method === 'POST') {   // { cards: [1, 2] or 'all', locked: true, who: ['ABC'] }
     const all = liner().map(d => d.n), cards = body.cards === 'all' ? all : Array.isArray(body.cards) ? body.cards.map(Number).filter(n => all.includes(n)) : [];
@@ -1046,6 +1061,7 @@ async function handle(req, res) {
   if ((m = /^\/api\/duo(?:\/([A-Za-z0-9_-]{16})(\/live)?)?$/.exec(p))) return duo(req, res, m[1], !!m[2], url);
   if (p === '/api/events') return eventsApi(req, res);
   if (p === '/api/notes') return notesApi(req, res, url);
+  if (p === '/api/today') return todayApi(req, res);
   if (p === '/liner-notes.js' && (req.method === 'GET' || req.method === 'HEAD')) return linerFile(req, res);
   if (p === '/api/pass' && req.method === 'POST') return openPass(req, res);
   if (p === '/api/me' && req.method === 'GET') return me(req, res);
@@ -1125,6 +1141,7 @@ function start() {
   scanPages();
   keys = createKeys({ dataDir: DATA_DIR, pepper: ENV.CODE_PEPPER, maxDevices: +(ENV.MAX_DEVICES_PER_CARD || 3), evictIdleDays: +(ENV.EVICT_IDLE_DAYS || 14), openPasses: !REQUIRE_CARD });
   register = createRegister({ dataDir: DATA_DIR, writeJsonAtomic });
+  morning = createMorning({ dataDir: DATA_DIR, writeJsonAtomic, register, synths: synthList, news: whatsNew, board: () => pointsBoard(null).slice(0, 5).map(x => ({ rank: x.rank, name: x.name, points: x.points })) });
   chains = createChains({ dataDir: DATA_DIR, ttlMs: TTL_MS, writeJsonAtomic, okName: (n) => typeof n === 'string' && isInitials(n) && !RUDE.has(n) });
   shelves = createShelves({ dataDir: DATA_DIR, keepDays: +(ENV.SHELF_DAYS || 372), writeJsonAtomic, badTape, tapeName, roomFor });
   if (!ADMIN_TOKEN) console.log('ADMIN_TOKEN is not set (or shorter than 24 characters): the admin API is off.');
