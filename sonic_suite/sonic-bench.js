@@ -80,6 +80,7 @@
   function drawn(ctx, d) {
     var N = 128, H = 28, re = new Float32Array(H + 1), im = new Float32Array(H + 1), k, i;
     for (i = 0; i < N; i++) { var p = i / 4, a = Math.floor(p), y = (d[a] + (d[(a + 1) % 32] - d[a]) * (p - a)) / 31.5 - 1; for (k = 1; k <= H; k++) { re[k] += y * Math.cos(2 * Math.PI * k * i / N) * 2 / N; im[k] += y * Math.sin(2 * Math.PI * k * i / N) * 2 / N; } }
+    if (Math.max.apply(null, d) - Math.min.apply(null, d) < 2) return ctx.createPeriodicWave(new Float32Array(2), new Float32Array(2), { disableNormalization: true });   // a flat line. Turned up to full, the rounding would be a loud note
     return ctx.createPeriodicWave(re, im);
   }
   var secs = { start: function (v) { return 0.002 + n01(v) * n01(v) * 2; }, fade: function (v) { return 0.03 + n01(v) * n01(v) * 4; } };
