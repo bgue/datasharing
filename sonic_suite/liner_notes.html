@@ -27,7 +27,8 @@
   .art svg { display: block; width: 100%; height: auto; }
   .cols { display: grid; grid-template-columns: 1fr 1fr; gap: .36in; margin-top: .2in; flex: 1; align-content: start; }
   h3 { margin: 0 0 .06in; font: 900 13pt/1.2 'Inter', sans-serif; letter-spacing: -.01em; }
-  .cols p { margin: 0 0 .1in; font: 400 12.2pt/1.5 'Inter', sans-serif; text-wrap: pretty; }
+  .cols p { margin: 0 0 .1in; font: 400 var(--p, 12.2pt)/1.5 'Inter', sans-serif; text-wrap: pretty; }
+  .long { --p: 10.5pt; }
   .cols h3:not(:first-child) { margin-top: .17in; }
   .fig { margin: 0 0 .15in; padding: .13in .14in .11in; border: 1.1pt solid #111; border-radius: .08in; }
   .fig svg { display: block; width: 100%; height: auto; }
@@ -63,10 +64,11 @@
 <script>
 'use strict';
 const esc = LinerFig.esc, P = (a) => a.map((x) => `<p>${esc(x)}</p>`).join('');
-const full = (d) => `<article class="pg" id="n${d.n}">
+const HEAR = d => `<h3>Where you'll hear it</h3>${P(d.did)}`, long = d => d.from.join('').length > 1000;   // a long story gets the left column to itself
+const full = (d) => `<article class="pg${long(d) ? ' long' : ''}" id="n${d.n}">
   <header class="top"><div class="t"><div class="num"><b>HDVG</b>No. ${d.n}<span>For the Hamelin Drouin Vladicka Gue cousins</span></div><h2>${esc(d.name)}</h2><div class="who">${esc(d.who)}</div></div><div class="art">${LINER_ART[d.name] || ''}</div></header>
-  <div class="cols"><section><h3>Where it came from</h3>${P(d.from)}<h3>Where you'll hear it</h3>${P(d.did)}</section>
-  <section><h3>The music theory</h3><figure class="fig">${LinerFig.draw(d.fig)}<figcaption>${esc(d.fig.cap)}</figcaption></figure>${P(d.theory)}</section></div>
+  <div class="cols"><section><h3>Where it came from</h3>${P(d.from)}${long(d) ? '' : HEAR(d)}</section>
+  <section><h3>The music theory</h3><figure class="fig">${LinerFig.draw(d.fig)}<figcaption>${esc(d.fig.cap)}</figcaption></figure>${P(d.theory)}${long(d) ? HEAR(d) : ''}</section></div>
   <footer class="foot"><section><h3>Try this</h3><p>${esc(d.tryit)}</p></section><section><h3>Listen to</h3><ul>${d.listen.map((l) => `<li><b>${esc(l[0])}</b>, ${esc(l[1])} <span>(${esc(l[2])})</span></li>`).join('')}</ul></section></footer>
 </article>`;
 const shut = (d) => `<article class="pg shut" id="n${d.n}">

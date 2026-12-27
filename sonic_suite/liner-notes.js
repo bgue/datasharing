@@ -213,8 +213,10 @@ const LINER = [
   tryit: "Do the Peanuts teacher. Move the slide anywhere you like, and open and close the plunger once for each word.",
   listen: [["Duke Ellington","Black and Tan Fantasy","1927"],["Duke Ellington","Ko-Ko","1940, Nanton solo"],["J.J. Johnson","Lament","1950s"]] },
 
-{ n: 24, name: "Scratch Deck", who: "Turntables, the Bronx, 1970s",
-  from: ["DJ Kool Herc played parties in the Bronx in the 1970s, and saw that people danced hardest during the part of a record where it's only drums. So he got two copies of the same record and went back and forth between them to keep that part going.",
+{ n: 24, name: "Scratch Deck", who: "Turntables, the Bronx, 1973",
+  from: ["In the summer of 1973 Cindy Campbell wanted new clothes for school, so she threw a party to pay for them. She rented the recreation room in her family's building, 1520 Sedgwick Avenue in the Bronx, for $25, and wrote the invitations by hand. It was on August 11. Girls paid 25 cents and boys paid 50. Her brother Clive, who was 18, played the records. His DJ name was Kool Herc.",
+    "They used their dad's sound system, with speakers six feet tall. A few hundred kids came in and out, and Cindy made a few hundred dollars. By the end of the year the parties were too big for the room, so they moved to the parks. Many people call Cindy's party the start of hip-hop.",
+    "Herc saw that people danced hardest during the part of a record where it's only drums. So he got two copies of the same record and went back and forth between them to keep that part going.",
     "Scratching came from a kid of about twelve, Theodore Livingston, practising at home. His mother came in to talk to him, so he held the record still with his hand and kept moving it a little while she talked. He liked the sound, worked on it, and started doing it at parties."],
   did: ["\"Rockit\" was the first time a lot of people heard scratching. The Grandmaster Flash record is a live mix of other people's records, done on three turntables."],
   fig: {"t":"grid","rows":[["Record",">.<.>.<.>.<.>.<."],["Sound on","x.x.x...x.x.x..."]],"text":1,"cap":"Hand goes forward and back. The mute button decides which moves you hear."},
