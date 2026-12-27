@@ -27,7 +27,7 @@
       if (did.length) box.appendChild(el('p', 'Since ' + new Date(d.since).toLocaleDateString('en-CA', { weekday: 'long' }) + ': ' + list(did) + '.' + (d.top ? ' The synth opened most was ' + d.top.name + '.' : '')));
       if (d.board && d.board.length) { var ol = el('ol'); ol.style.cssText = 'margin:0;padding-left:24px'; d.board.forEach(function (x) { var li = el('li'); li.appendChild(el('strong', x.name)); li.appendChild(document.createTextNode(' ' + x.points + ' points')); ol.appendChild(li); }); box.appendChild(ol); }
     }
-    row.className = 'hf-row'; row.style.cssText = 'position:sticky;bottom:-18px;margin-bottom:-18px;padding:8px 0 16px;background:#fdf6e3'; b.type = 'button'; row.appendChild(b); box.appendChild(row); c.appendChild(box);
+    row.className = 'hf-row hf-end'; b.type = 'button'; row.appendChild(b); box.appendChild(row); c.appendChild(box);
     function shut() { c.remove(); document.removeEventListener('keydown', key, true); if (from && from.focus) from.focus({ preventScroll: true }); }
     function key(e) { e.stopPropagation(); if (e.key === 'Escape') shut(); }   // the letters play notes on some pages
     b.onclick = shut; c.onclick = function (e) { if (e.target === c) shut(); }; document.body.appendChild(c); document.addEventListener('keydown', key, true); b.focus({ preventScroll: true }); box.scrollTop = 0;
