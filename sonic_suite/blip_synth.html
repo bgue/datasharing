@@ -69,7 +69,7 @@ let rows = new Array(BAR).fill(255);
 
 const P = SonicPage({
   id: 'blip', accent: '#e5e7eb', voices: [{ name: 'Blip', color: '#e5e7eb' }], bpm: 104, bars: 2, reverb: 0.12, echo: 0.04, scale: 'mpent', low: 36, selfPlaying: true,
-  hello: 'Press Play, then Record to keep it. Then change tabs and record another on top.',
+  hello: 'Press Play, then Record to keep it. Then tap Add another synth to put more with it.',
   play: placed, onStep: step,
   stage: TABS.map((t, i) => ({ name: t.name, color: t.c, a: [31, 5, 23, 13][i] })),
   midiPrograms: [12], midi: notes,

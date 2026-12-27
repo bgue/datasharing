@@ -98,7 +98,7 @@ const dirty = () => pads.map((p, i) => p.g === FACTORY[i].g && p.name === FACTOR
 
 const P = SonicPage({
   id: 'bench', accent: '#facc15', voices: [{ name: 'Bench', color: '#facc15' }], bpm: 100, bars: 2, reverb: 0, echo: 0, scale: 'mpent', low: 36,
-  hello: 'Record what you play on the pads, then stack another synth on top.',
+  hello: 'Record what you play on the pads, then add another synth.',
   play: sound, midiPrograms: [80],
   midi: (v, ev) => { const k = ev.a & 15, d = ev.a >> 4 ? null : ['kick', 'snare', 'hat'][k]; return ev.a > 31 ? [] : [k < 3 && d && /^(Kick|Snare|Hat)$/.test(pads[k].name) ? { n: d, v: .8, len: 1, drum: true } : { n: P.midi(ev.a >> 4 ? k : pads[k].n), v: .75, len: Math.max(1, ev.b) }]; },
   onPlayed: (v, ev) => light(ev.a),
