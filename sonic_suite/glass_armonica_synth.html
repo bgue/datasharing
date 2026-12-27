@@ -94,6 +94,7 @@
     const bowlGlow = new Float32Array(12);
     const ripples = [];  // water & acoustic rings
 
+    let reverbIn = null;
     function initAudio() {
       if (audioCtx) {
         if (audioCtx.state === 'suspended') audioCtx.resume();
@@ -111,7 +112,7 @@
       const wet = audioCtx.createGain(); wet.gain.value = 0.45;
       const lp = audioCtx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 4200;
 
-      const reverbIn = audioCtx.createGain();
+      reverbIn = audioCtx.createGain();
       reverbIn.connect(d1);
       d1.connect(d2);
       d2.connect(lp);

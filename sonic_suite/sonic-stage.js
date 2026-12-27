@@ -6,9 +6,12 @@
      S.seat(part, high)      the same, but never null: for a sound that is already going when somebody moves it
      S.play(part, high, fn)  the same for sounds that go to core.out(): S.now is that node while fn runs
      S.get() S.set(string)   what links and tapes carry
+     S.node(part, high, false, to)  the same, on its way to another node than out()
      S.sheet()               opens it over the page. It's under the ⋯ on the tape deck.
    With mount (Blip and Dusty Crate) it's on the page too: a Soundstage button that opens the picture, and Orbit beside it.
    whole: () => node         instead of node/seat/play: everything the synth plays comes out of that node, and is moved together.
+   solo: true              only the picture and the string, for a track of the tape. Its sounds are made in another page.
+   after: fn               called when anything has moved, before the sounds do
    The orbit is counted from bar 1 of the tape, so a tape sounds the same each time you play it. */
 (function () {
   'use strict';
@@ -19,7 +22,7 @@
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; if (tag === 'button') e.type = 'button'; return e; }
   function SonicStage(o) {
     // mode: 0 everything in the middle, 1 orbiting, 2 placed and still
-    var S = { now: null }, first = o.parts.map(function (p) { return { a: p.a, r: 5, pin: p.pin ? 1 : 0, own: null }; }), mode, speed, back, spread, sep, dots, nodes = {}, turns = {}, pick = -1, open = false, drawing = false;
+    var S = { now: null, parts: o.parts }, first = o.parts.map(function (p) { return { a: p.a, r: 5, pin: p.pin ? 1 : 0, own: null }; }), mode, speed, back, spread, sep, dots, nodes = {}, turns = {}, pick = -1, open = false, drawing = false;
     function reset() { mode = 0; speed = 2; back = 0; spread = 0; sep = 6; pick = -1; dots = first.map(function (d) { return Object.assign({}, d); }); }
     reset();
     S.get = function () { return mode + speed.toString(36) + back + spread + dots.map(function (d) { return d.a.toString(36) + d.r + (d.pin ? 1 : d.own ? (2 + d.own.speed + 16 * d.own.back).toString(36) : 0); }).join('') + '~' + sep; };
@@ -54,7 +57,8 @@
     }
     function tune(n, fresh) {   // fresh: nothing has come through it yet, so it's put in place at once. Gliding there would leave the first short sound in the middle.
       var c = o.ctx(), d = dots[n.i], R = d.r / 9, a = d.a * TURN / 36 + n.off, wide = Math.min(1, 0.3 + R * 1.3) * 3 * Math.pow(sep / 9, 1.5), t = c.currentTime, move = mode === 1 && !d.pin, v = (1.25 - 0.8 * R) * (o.whole ? 0.65 : 1);
-      var set = function (p, x) { p.cancelScheduledValues(t); if (fresh) { p.value = x; p.setValueAtTime(x, t); } else p.setTargetAtTime(x, t, 0.03); };
+      n.set = []; clearTimeout(n.late); if (!fresh) n.late = setTimeout(function land() { if (c.currentTime < t + 0.1) { n.late = setTimeout(land, 60); return; } n.set.forEach(function (q) { q[0].value = q[1]; }); }, 120);   // Chrome skips a move made while the sound is silent, so set it again after
+      var set = function (p, x) { p.cancelScheduledValues(t); if (fresh) { p.value = x; p.setValueAtTime(x, t); } else { p.setValueAtTime(p.value, t); p.linearRampToValueAtTime(x, t + 0.08); n.set.push([p, x]); } };
       if (!mode) { set(n.far.frequency, 18000); set(n.pan.pan, 0); set(n.vol.gain, 1); n.m.forEach(function (g) { set(g.gain, 0); }); return; }
       set(n.far.frequency, R > 0.6 ? 18000 * Math.pow(0.14, (R - 0.6) / 0.4) : 18000);
       set(n.pan.pan, move ? 0 : clamp(Math.sin(a) * wide, -1, 1)); set(n.vol.gain, move ? v * 0.85 : v * (0.85 + 0.15 * Math.cos(a)));
@@ -69,15 +73,17 @@
     function route() {   // whole: through its one part, or straight out while everything is in the middle
       var src = o.ctx() && o.whole(), to = src && (S.node(0, 0.5) || o.out()); if (!src || S.to === to) return; src.disconnect(); src.connect(to); S.to = to;
     }
-    function apply() { if (o.whole) route(); if (!Object.keys(nodes).length) return; Object.keys(nodes).forEach(function (k) { tune(nodes[k]); }); rest(); }
+    function apply() { if (o.solo) return; if (o.after) o.after(); if (o.whole) route(); if (!Object.keys(nodes).length) return; Object.keys(nodes).forEach(function (k) { tune(nodes[k]); }); rest(); }
+    var numbers = new WeakMap(), count = 0;
+    function number(x) { if (!numbers.has(x)) numbers.set(x, ++count); return numbers.get(x); }
     S.seat = function (i, high) { return S.node(i, high, true) || o.out(); };
-    S.node = function (i, high, always) {
+    S.node = function (i, high, always, to) {
       var c = o.ctx(); if ((!mode && !always) || !c || !c.createStereoPanner || !dots[i]) return null;
       if (mode === 1 && !dots[i].pin) clock(way(dots[i]));
-      var lane = spread ? clamp(Math.round((high == null ? 0.5 : high) * 4), 0, 4) - 2 : 0, k = i + '/' + lane, n = nodes[k];
+      var lane = spread ? clamp(Math.round((high == null ? 0.5 : high) * 4), 0, 4) - 2 : 0, k = i + '/' + lane + (to ? '/' + number(to) : ''), n = nodes[k];
       if (!n) {
         n = nodes[k] = { i: i, off: lane * TURN / 12, far: c.createBiquadFilter(), pan: c.createStereoPanner(), vol: c.createGain(), m: [] }; n.far.type = 'lowpass'; n.far.Q.value = 0.5;
-        n.far.channelCount = 2; n.far.channelCountMode = 'explicit'; n.far.connect(n.pan); n.pan.connect(n.vol); n.vol.connect(o.out());
+        n.far.channelCount = 2; n.far.channelCountMode = 'explicit'; n.far.connect(n.pan); n.pan.connect(n.vol); n.vol.connect(to || o.out());
         tune(n, true);
       }
       return n.far;
@@ -108,12 +114,12 @@
     row.appendChild(dotsBtn); row.appendChild(orb); box.appendChild(row); box.appendChild(more); if (o.mount && !window.__sonicGuest) o.mount.appendChild(box);
     function round() { if (dots.every(function (d) { return d.pin; })) free(); }   // Orbit with everything held still would do nothing
     function moved() { return dots.some(function (d, i) { return d.a !== first[i].a || d.r !== first[i].r; }) || !!spread; }
-    function changed() { apply(); sync(); if (o.onChange) o.onChange(); var T = window.SonicTape; if (T && T.restage) T.restage(S.get()); }   // the take on the tape moves with it
+    function changed() { apply(); sync(); if (o.onChange) o.onChange(S.get()); if (o.solo) return; var T = window.SonicTape; if (T && T.restage) T.restage(S.get()); }   // the take on the tape moves with it
     function sync() { orb.setAttribute('aria-pressed', String(mode === 1)); var d = dots[pick], w = d ? way(d) : { speed: speed, back: back }, off = mode !== 1 || !!(d && d.pin); whoI.value = pick; dir.setAttribute('aria-pressed', String(!!w.back)); dir.disabled = !!d && off; spr.setAttribute('aria-pressed', String(!!spread)); sp.value = off ? 0 : SLOW.indexOf(w.speed) + 1; spSaid.textContent = off ? 'Still' : pace(w); sp.setAttribute('aria-valuetext', spSaid.textContent); sepI.value = sep; modes.forEach(function (b, i) { b.setAttribute('aria-pressed', String([0, 2, 1][i] === mode)); }); if (open) wake(); }
     orb.onclick = function () { mode = mode === 1 ? (moved() ? 2 : 0) : 1; if (mode === 1) round(); changed(); };
-    function take() { var T = window.SonicTape, s = !mode && T && T.stageOf && T.stageOf(); if (s) S.set(s); }   // start from how the take on the tape is
+    function take() { var T = window.SonicTape, s = !o.solo && !mode && T && T.stageOf && T.stageOf(); if (s) S.set(s); }   // start from how the take on the tape is
     S.sheet = function () {
-      var over = el('div', 'sg-over'), home = box.parentNode, was = open, done = el('button', 'sg-done', 'Done'), from = document.activeElement, title = el('b', '', 'Soundstage');
+      var over = el('div', 'sg-over'), home = box.parentNode, was = open, done = el('button', 'sg-done', 'Done'), from = document.activeElement, title = el('b', '', o.title || 'Soundstage');
       function shut() { document.removeEventListener('keydown', esc); done.remove(); title.remove(); if (home) home.appendChild(box); over.remove(); open = was; more.hidden = !open; if (from && from.focus) from.focus(); }
       function esc(e) { if (e.key === 'Escape') shut(); }
       if (o.wake) o.wake(); take(); over.setAttribute('role', 'dialog'); over.setAttribute('aria-modal', 'true'); over.setAttribute('aria-label', 'Soundstage'); more.insertBefore(title, more.firstChild); more.appendChild(done); over.appendChild(box); document.body.appendChild(over); open = true; more.hidden = false; done.onclick = shut; over.onclick = function (e) { if (e.target === over) shut(); }; document.addEventListener('keydown', esc); sync(); modes[[0, 2, 1][mode]].focus();
@@ -156,7 +162,7 @@
     });
     cv.addEventListener('pointerup', function () { if (hold && !hold.moved) { pick = pick === hold.i ? -1 : hold.i; sync(); wake(); } hold = null; });
     cv.addEventListener('pointercancel', function () { hold = null; });
-    if (!o.whole) window.sonicStage = S; sync(); return S;
+    if (!o.whole && !o.solo) window.sonicStage = S; sync(); return S;
   }
   window.SonicStage = SonicStage;
 })();

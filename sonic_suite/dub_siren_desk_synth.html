@@ -72,7 +72,7 @@
 
     let sirenOsc = null, sirenGain = null, lfoOsc = null, lfoGain = null;
     let delayNode = null, delayFb = null, delayTone = null, wetGain = null;
-    let springInput = null, springWet = null;
+    let springInput = null, springWet = null, satNode = null;
     let stepTimer = null, stepPhase = 0;
 
     const state = {
@@ -118,6 +118,7 @@
       }
       sat.curve = curve;
       sat.connect(masterGain);
+      satNode = sat;
       masterGain.connect(audioCtx.destination);
 
       // Tape Echo Loop

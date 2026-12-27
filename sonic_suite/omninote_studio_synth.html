@@ -145,7 +145,7 @@
 
     const recordedChords = [];
     const space = SonicSpace({ mount: SonicSpace.row(), rev: 0, echo: 0 });
-    let audioCtx = null, masterGain = null, padOscs = [], padGain = null;
+    let audioCtx = null, masterGain = null, padOscs = [], padGain = null, padOut = null;
     let grooveTimer = null, grooveStep = 0, strumDown = false, lastZone = -1;
 
     function midiToHz(m) { return 440 * Math.pow(2, (m - 69) / 12); }
@@ -189,7 +189,7 @@
       const lp = audioCtx.createBiquadFilter();
       lp.type = 'lowpass';
       lp.frequency.value = 950;
-      padGain.connect(lp);
+      padGain.connect(lp); padOut = lp;
       lp.connect(masterGain);
 
       getActiveChordNotes().forEach(m => {

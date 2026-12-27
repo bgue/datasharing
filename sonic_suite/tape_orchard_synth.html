@@ -240,7 +240,7 @@
         filt.connect(pan);
         pan.connect(compressor);
 
-        reelNodes.push({ delay, filt, fb });
+        reelNodes.push({ delay, filt, fb, pan });
       });
 
       compressor.connect(masterGain);

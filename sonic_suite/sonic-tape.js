@@ -29,14 +29,52 @@
   // Synths that pick notes at random must pick the same ones on replay, so each call rolls dice seeded by its place on the tape.
   function seeded(ms, i, fn) { var was = Math.random; Math.random = dice(ms * 31 + i * 7919 + 1); try { return fn(); } finally { Math.random = was; } }
   function round(x) { return typeof x !== 'number' ? x : !isFinite(x) ? 0 : Math.abs(x) < 10 ? Math.round(x * 1000) / 1000 : +x.toPrecision(5); }
-  // A synth with no soundstage of its own (sonic-stage.js) gets one that moves everything it plays together
+  // A synth with no soundstage of its own (sonic-stage.js) gets one here. SonicTapeSynths says which sounds are which part, or it all moves together.
   function stage() {
-    if (window.sonicStage || !window.SonicStage) return window.sonicStage; var G = window.__sonicGuest, c = function () { try { return audioCtx; } catch (e) { return null; } };
-    window.sonicStage = window.SonicStage({ parts: [{ name: spec.label, color: spec.color, a: 0 }], ctx: c, wake: start, bpm: function () { return G ? G.bpm || 112 : hostBpm(); },
-      whole: function () { return G ? G.pre : c().sonicMeters && c().sonicMeters[0]; }, out: function () { return G ? G.bus : c().sonicGate; } });
-    window.sonicStage.whole = true; return window.sonicStage;
+    if (window.sonicStage || !window.SonicStage) return window.sonicStage; var G = window.__sonicGuest, c = function () { try { return audioCtx; } catch (e) { return null; } }, P = spec.stage, o = { ctx: c, wake: start, bpm: function () { return G ? G.bpm || 112 : hostBpm(); } };
+    if (P) {
+      var names = typeof P.parts === 'function' ? P.parts() : P.parts, n = names.length, all = ['#fbbf24', '#38bdf8', '#f472b6', '#a3e635', '#c084fc', '#fb923c', '#5eead4', '#f87171'];
+      o.parts = names.map(function (x, i) { return { name: x, color: all[i % 8], a: (Math.round(14 * i / (n - 1) - 7) + 36) % 36 }; }); o.after = rewire;
+    } else { o.parts = [{ name: spec.label, color: spec.color, a: 0 }]; o.whole = function () { return G ? G.pre : c().sonicMeters && c().sonicMeters[0]; }; }
+    o.out = function () { return G ? G.bus : c().sonicGate; };
+    var g = window.sonicStage = window.SonicStage(o); g.ours = true; return g;
   }
-  function state() { var s = spec.get ? spec.get() : {}, o = {}, g = stage(); if (g && g.whole) s = Object.assign({}, s, { st: g.get() }); Object.keys(s).forEach(function (k) { o[k] = Array.isArray(s[k]) ? s[k].map(round) : round(s[k]); }); return o; }
+  // While one of the synth's own functions makes a sound, whatever it plugs into the rest of the synth goes through that sound's place on the stage.
+  function router(w) {   // w: the window the audio belongs to
+    if (w.__sonicRoute) return w.__sonicRoute; if (!w.BaseAudioContext) return null;
+    var R = w.__sonicRoute = { now: null }, made = new WeakSet(), C = w.BaseAudioContext.prototype, N = w.AudioNode.prototype, plug = N.connect;
+    Object.getOwnPropertyNames(C).forEach(function (k) {
+      if (!/^create/.test(k) || k === 'createBuffer' || k === 'createPeriodicWave') return; var f = C[k];
+      C[k] = function () { var n = f.apply(this, arguments); if (R.now) made.add(n); return n; };
+    });
+    N.connect = function (to) {
+      var r = R.now, n = null;
+      if (r && arguments.length === 1 && to && to.connect && made.has(this) && !made.has(to) && (!r.only || r.only() === to)) { R.now = null; try { n = r.at(to); } finally { R.now = r; } }
+      if (!n) return plug.apply(this, arguments); plug.call(this, n); return to;
+    };
+    return R;
+  }
+  function seats() {   // seat: { function: its arguments -> [part, 0 low to 1 high, held] }
+    var P = spec.stage, R = P && router(window.__sonicGuest ? window.parent : window); if (!R) return;
+    Object.keys(P.seat || {}).forEach(function (name) {
+      var real = window[name]; if (typeof real !== 'function') { console.warn('stage: no function ' + name); return; }
+      window[name] = function () {
+        var x = P.seat[name].apply(null, arguments), g = x && (x[2] ? stage() : window.sonicStage), was = R.now; if (!g || !g.ours) return real.apply(this, arguments);
+        var high = x[1] >= 0 ? x[1] : 0.5; R.now = { at: function (to) { return g.node(x[0], high, !!x[2], to); }, only: P.only };
+        try { return real.apply(this, arguments); } finally { R.now = was; }
+      };
+    });
+  }
+  var wired = new WeakMap();
+  function rewire() {   // wires: sounds that never stop, [node, where it goes, part, high]
+    var c; try { c = audioCtx; } catch (e) {} if (!c || !spec.stage.wires) return;
+    spec.stage.wires().forEach(function (w) {
+      if (!w[0] || !w[1]) return; var m = wired.get(w[0]); if (!m) wired.set(w[0], m = new Map());
+      var was = m.get(w[1]) || w[1], to = window.sonicStage.node(w[2], w[3], false, w[1]) || w[1]; if (was === to) return;
+      try { w[0].disconnect(was); } catch (e) {} w[0].connect(to); m.set(w[1], to);
+    });
+  }
+  function state() { var s = spec.get ? spec.get() : {}, o = {}, g = stage(); if (g && g.ours) s = Object.assign({}, s, { st: g.get() }); Object.keys(s).forEach(function (k) { o[k] = Array.isArray(s[k]) ? s[k].map(round) : round(s[k]); }); return o; }
   function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
   function start() { if (spec.init) spec.init(); else initAudio(); }
   function controls() {
@@ -87,7 +125,7 @@
     function apply(s) {
       var d = {}, any = false;
       Object.keys(like).forEach(function (k) { if (!(k in s)) return; var v = fit(like[k], s[k]); if (v !== undefined && !same(v, now[k])) { d[k] = v; now[k] = v; any = true; } });
-      if (d.st != null && stage() && stage().whole) { stage().set(d.st); delete d.st; }
+      if (d.st != null && stage() && stage().ours) { stage().set(d.st); delete d.st; }
       if (any && spec.set) spec.set(d);
     }
     var api = {
@@ -101,6 +139,7 @@
         Object.keys(L.s).forEach(function (id) { if (els[id]) at(t, function () { write(els[id], L.s[id]); }); });
         at(t, function () { apply(L.v); }); api.tempo(tempo, t);
       },
+      parts: function () { return stage() && stage().parts.map(function (p) { return { name: p.name, color: p.color, a: p.a, pin: p.pin }; }); },
       stage: function (st) { at(null, function () { apply({ st: st }); }); },
       tempo: function (bpm, t) { tempo = G.bpm = bpm; if (els.bpmSlider) at(t, function () { write(els.bpmSlider, bpm); }); },
       play: function (ev, t) {
@@ -120,7 +159,7 @@
     function ready() { setTimeout(function () { window.parent.SonicTape._ready(window.name, api); }, 0); }
     if (document.readyState === 'complete') ready(); else window.addEventListener('load', ready);
   }
-  if (window.__sonicGuest) { guest(); return; }
+  if (window.__sonicGuest) { seats(); guest(); return; }
 
   // ---------- deck: audio ----------
   var Shelf = window.SonicShelf, layers = [], tapeBpm = 0, ctx = null, out = null, busFor = {}, waiting = {}, nextId = 1;
@@ -243,9 +282,19 @@
   var moving = null;
   function placed() { var a = layers.filter(function (L) { return L.y === HERE && !L.audio; }); return a.indexOf(sel) >= 0 ? [sel] : visit ? [] : a; }
   function restage(st) {
-    if (rec || busy || peek) return; var a = placed(); if (!a.length) return;
+    if (rec || busy || peek) return; var a = placed(); if (a.length) seat(a, st);
+  }
+  function seat(a, st) {
     a.forEach(function (L) { L.v = Object.assign({}, L.v, { st: st }); L.e.forEach(function (e) { if (e[1] === 's' && e[2] && e[2].st != null) { e[2] = Object.assign({}, e[2]); delete e[2].st; } }); if (L.g && L.g.api) L.g.api.stage(st); });
     clearTimeout(moving); moving = setTimeout(function () { if (!rec && !busy && !peek) { var w = keep(); if (w) say(w); } }, 500);
+  }
+  function stageFor(L) {   // one track's own soundstage. Its page knows what the parts are.
+    if (rec || busy || peek) return; say('Opening the soundstage…');
+    audio().then(function () { return wire(L); }).then(function () {
+      var ps = L.g && L.g.api && L.g.api.parts(); if (!ps || rec || peek || layers.indexOf(L) < 0) { say(ps ? '' : 'That synth could not open. Check your connection and try again.'); return; } say('');
+      var S = window.SonicStage({ solo: true, title: 'Soundstage: ' + name(L), parts: ps, ctx: function () { return ctx; }, wake: audio, bpm: function () { return tapeBpm; }, onChange: function (st) { if (layers.indexOf(L) >= 0) seat([L], st); } });
+      if (L.v.st) S.set(L.v.st); S.sheet();
+    });
   }
   function stageOf() { var a = placed(); return a.length ? a[a.length - 1].v.st : null; }
   // Speed. The notes stay as they were recorded, and are played sooner or later. It can change while the tape goes.
@@ -854,11 +903,12 @@
       })(k);
       box.appendChild(g);
       acts.appendChild(btn('', 'All the way', '', function () { arrange(function () { delete L.p; }); }));
-      acts.appendChild(btn('', 'Just the end', '', function () { arrange(function () { L.p = [all - size]; hold(); }); }));
     } else box.appendChild(el('p', '', name(L) + ' fills the loop. To play it only now and then, make Loop longer.'));
     if (L.y !== HERE && !L.audio) { var a = el('a', '', 'Open'); a.href = L.y + '.html?tape=mine'; a.setAttribute('aria-label', 'Go to ' + name(L) + '. This tape comes too'); acts.appendChild(a); }
     if (!L.audio) acts.appendChild(btn('', 'Redo', (L.y === HERE ? 'Record again: ' : 'Go and record again: ') + name(L), function () { redo(L); }));
     if (!L.audio && L.y === HERE) acts.appendChild(btn('', 'Record on top', 'Keep this and record another ' + name(L) + ' with it', function () { record(null, true); }));
+    var extra = []; if (!L.audio) extra.push(['Soundstage', function () { stageFor(L); }]); if (all > size) extra.push(['Play it only at the end', function () { arrange(function () { L.p = [all - size]; hold(); }); }]);
+    if (extra.length) acts.appendChild(btn('', '⋯', 'More for ' + name(L), function () { sheet(name(L), '', extra); }));
     acts.appendChild(btn('st-del', 'Remove', 'Remove ' + name(L), function () { remove(layers.indexOf(L)); })); box.appendChild(acts);
   }
   function hold() { if (!tapeLen) tapeLen = tapeBars(); }   // once something is placed, the loop keeps its length
@@ -958,7 +1008,7 @@
   }
   function boot() {
     var st = el('style'); st.textContent = CSS; document.head.appendChild(st);
-    Object.keys(spec.calls || {}).forEach(function (k) { wrap(k, spec.calls[k]); });
+    seats(); Object.keys(spec.calls || {}).forEach(function (k) { wrap(k, spec.calls[k]); });
     build(); $('tdRecBtn').onclick = function () { record(); };
     $('tdPlayBtn').onclick = function () { if (rec) stopRec(); else if (playing) pause(); else play(); };
     $('tdShareBtn').onclick = share; var more = $('tdExportBtn'), load = $('tdLoadInput'); more.onclick = moreMenu; more.textContent = '⋯'; more.classList.add('sx-more'); more.setAttribute('aria-label', 'More: save files, load files and get help'); more.setAttribute('aria-haspopup', 'dialog');

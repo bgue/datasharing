@@ -347,4 +347,49 @@
       show: function (name, a) { if (VOICES[a[0]]) flashPad(a[1], VOICES[a[0]].color, false); }
     }
   };
+
+  // ---------- soundstage ----------
+  // For synths that don't lay out their own (sonic-page.js does): what the parts are called, and which one each sound is.
+  //   parts  their names, from left to right
+  //   seat   { page function that makes a sound: its arguments -> [part, 0 low to 1 high, true if it's held a long time] }
+  //   wires  sounds that never stop: [node, where it's plugged in, part, high]
+  //   only   the one node to do this for, when the others come back through a part of their own
+  // One left out here moves as one sound, because it is one: a bow, a horn, a voice.
+  var LOW = ['Low', 'Middle', 'High'], S = window.SonicTapeSynths;
+  function three(x, held) { x = Math.max(0, Math.min(1, x)); return [Math.min(2, Math.floor(x * 3)), x, held]; }
+  function names() { return VOICES.map(function (v) { return v.name.replace(/^[^\w]+/, ''); }); }
+  function deg(d) { return d / 14; }
+  function on(page, o) { S[page + '_synth'].stage = o; }
+  on('air_drum_kit', { parts: function () { return PIECES.map(function (p) { return p.name; }); }, seat: { drum: function (kit, i) { return [i, 0.5]; } } });
+  on('beatbox_machine', { parts: function () { return SOUNDS.map(function (p) { return p.name; }); }, seat: { drum: function (kit, i) { return [i, 0.5]; } } });
+  on('knock_kit', { parts: function () { return HITS.map(function (p) { return p.nm; }); }, seat: { strike: function (kit, i) { return [i, 0.5]; } } });
+  on('chip_arcade', { parts: function () { return CHANS.map(function (v) { return v.name.replace(/^[^\w]+/, ''); }); }, seat: { chip: function (c, i) { return [c, i / 7]; }, liveNote: function (c, i) { return [c, i / 7]; } } });
+  on('body_band', { parts: ['Drums', 'Bass', 'Chords', 'Tune'], seat: { sound: function (v, a) { return [Math.min(3, a >> 4), (a & 15) / 7]; } } });
+  on('color_scanner', { parts: names, seat: { play: function (v, a) { return [v, v === 3 ? 0.5 : deg(a)]; } } });
+  on('doodle_wave', { parts: names, seat: { makeNote: function (v, d) { return [v, deg(d)]; } } });
+  on('hum_harmonizer', { parts: names, seat: { makePart: function (v, midi) { return [v, (midi - 48) / 30]; } } });
+  on('say_it_again', { parts: function () { return core.spec.voices.map(function (v) { return v.name.replace(/^[^\w]+/, ''); }); }, seat: { playSample: function (v, d) { return [v, deg(d)]; } } });
+  on('saber_swing', { parts: function () { return names().concat('Band'); }, seat: { sound: function (v, a) { return [v, (a & 7) / 7]; }, sonicStep: function () { return [4, 0.5]; } } });
+  on('windpipe', { parts: ['Pipe', 'Band'], seat: { makeVoice: function () { return [0, 0.5, true]; }, sonicStep: function () { return [1, 0.5]; } } });
+  on('air_harp', { parts: LOW, seat: { pluckBeam: function (i) { return three(i / Math.max(1, beams.length - 1)); } } });
+  on('bounce_box', { parts: LOW, seat: { playBounceNote: function (x, y) { return three(1 - y); } } });
+  on('cellular_groovebox', { parts: ['Kick', 'Notes', 'Hat'], seat: { triggerKick: function () { return [0, 0.5]; }, triggerAcidNote: function (row) { return [1, 1 - row / (ROWS - 1)]; }, triggerHat: function () { return [2, 0.5]; } } });
+  on('counterpoint_loom', { parts: ['First tune', 'Second tune'], seat: { playVoice: function (d, oct) { return [oct === 1 ? 0 : 1, (((d % 8) + 8) % 8) / 7]; } } });
+  on('euclids_compass', { parts: ['Outer ring', 'Middle ring', 'Inner ring'], seat: { triggerVoice: function (r) { return [r.id, 0.5]; } } });
+  on('pendulum_phase_loom', { parts: LOW, seat: { triggerGateHit: function (i) { return [i, 0.5]; } } });
+  on('ratchet_escapement', { parts: ['Big gear', 'Middle gear', 'Small gear'], seat: { triggerPawlTooth: function (g, t) { return [g, t / 15]; } } });
+  on('handpan_steel_drum', { parts: LOW, seat: { playHit: function (v, f) { return three(f / 8); } } });
+  on('mbira_thumb_piano', { parts: LOW, seat: { pluckTine: function (t) { return three(t.noteIdx / Math.max(1, tines.length - 1)); } } });
+  on('tape_choir_deck', { parts: LOW, seat: { startKeyVoice: function (k) { return three(k / (KEYS.length - 1)); } } });
+  on('lipstick_and_tape', { parts: LOW.concat('Spring'), seat: { pluckString: function (s, hz) { return three(Math.log2(hz / 80) / 3); }, kickSpringTank: function () { return [3, 0.5]; } } });
+  on('mode_garden_looper', { parts: function () { return names().concat('Drone'); }, seat: { playNote: function (v, d) { return [v, deg(d)]; }, setDrone: function () { return [4, 0]; } }, wires: function () { return droneNodes ? [[droneNodes.g, preFilter, 4, 0]] : []; } });
+  on('omninote_studio', { parts: ['Bass', 'Chords', 'Strings', 'Band'], seat: { tickGroove: function () { return [0, 0]; }, updatePad: function () { return [1, 0.5]; }, triggerHarpNote: function (midi) { return [2, (midi - 48) / 36]; }, bandStep: function () { return [3, 0.5]; } }, wires: function () { return [[padOut, masterGain, 1, 0.5]]; } });
+  on('tape_orchard', { parts: ['Reel 1', 'Reel 2', 'Reel 3', 'Reel 4'], only: function () { return compressor; }, seat: { injectNoteIntoReel: function (i) { return [i, 0.5]; } }, wires: function () { return reelNodes.map(function (r, i) { return [r.pan, compressor, i, 0.5]; }); } });
+  on('glass_armonica', { parts: LOW, wires: function () { var w = []; voices.forEach(function (v, i) { var t = three(i / 11); [[v.g1, masterGain], [v.g1, reverbIn], [v.g2, masterGain], [v.g2, reverbIn], [v.gs, masterGain]].forEach(function (x) { w.push([x[0], x[1], t[0], t[1]]); }); }); return w; } });
+  on('pedal_steel_prism', { parts: LOW, wires: function () { return voices.map(function (v, i) { return [v.g, pickupFilter].concat(three(i / 5)); }); } });
+  on('spectral_prism', { parts: LOW, wires: function () { return partialGains.map(function (g, i) { return [g, vowelFilter].concat(three(i / 15)); }); } });
+  on('wind_harp_canyon', { parts: LOW.concat('Wind'), wires: function () { var w = [[noiseGain, compressor, 3, 0.5], [noiseGain, delayNode, 3, 0.5]]; wireVoices.forEach(function (v, i) { [compressor, delayNode].forEach(function (to) { w.push([v.g, to].concat(three(i / 5))); }); }); return w; } });
+  on('shortwave_heterodyne', { parts: ['Station', 'Static'], wires: function () { return [[stationGain, driveNode, 0, 0.5], [noiseGain, driveNode, 1, 0.5]]; } });
+  on('sonic_clay_v2', { parts: ['Left taps', 'Drone', 'Bells', 'Right taps'], seat: { triggerTickleExcitation: function (side) { return [side === 'left' ? 0 : 3, 0.5]; }, playBell: function (hz) { return [2, Math.log2(hz / 200) / 3]; } }, wires: function () { return [compressor, delayNode, reverbConv].map(function (to) { return [pannerNode, to, 1, 0.5]; }); } });
+  on('dub_siren_desk', { parts: ['Siren', 'Spring'], seat: { triggerSpringCrash: function () { return [1, 0.5]; } }, wires: function () { return [satNode, delayNode, springInput].map(function (to) { return [sirenGain, to, 0, 0.5]; }); } });
 })();

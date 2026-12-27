@@ -301,7 +301,7 @@
       const n = 512;
       const c = new Float32Array(n);
       for (let i = 0; i < n; i++) {
-        const x = (i * 2) / n - 1;
+        const x = (i * 2) / (n - 1) - 1;
         c[i] = k <= 0.01 ? x : Math.tanh(x * (1 + k * 0.2));
       }
       return c;

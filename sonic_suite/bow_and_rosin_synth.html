@@ -215,7 +215,7 @@
       const n = 512;
       const c = new Float32Array(n);
       for (let i = 0; i < n; i++) {
-        const x = (i * 2) / n - 1;
+        const x = (i * 2) / (n - 1) - 1;
         c[i] = Math.tanh(x * k);
       }
       return c;
