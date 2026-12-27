@@ -82,7 +82,7 @@
     <label class="ctl">Key <select id="rootSelect"></select></label>
     <label class="ctl">Scale <select id="scaleSelect"></select> <span id="moodLabel" class="mood" hidden></span></label>
     <label class="ctl">Tuning <select id="tuneSelect"><option value="equal">Piano</option><option value="just">Pure</option></select></label>
-    <label class="ctl">BPM <input id="bpmSlider" type="range" min="60" max="140" value="90" /> <b id="bpmVal">90</b></label>
+    <label class="ctl">BPM <input id="bpmSlider" type="range" min="20" max="140" value="90" /> <b id="bpmVal">90</b></label>
     <button id="shareBtn" class="sc-setup" type="button">🔗 Send this</button>
   </section>
 
@@ -184,7 +184,7 @@ function initAudio() {
   preFilter = audioCtx.createBiquadFilter(); preFilter.type = 'lowpass'; preFilter.frequency.value = 9000; preFilter.Q.value = 0.2;
   const rev = audioCtx.createConvolver(); SonicSpace.fill(rev, 3.6, 2.4);
   const revGain = audioCtx.createGain(); revGain.gain.value = 0.38;
-  delay = audioCtx.createDelay(2); delay.delayTime.value = stepDur() * 3;
+  delay = audioCtx.createDelay(3); delay.delayTime.value = stepDur() * 3;
   const fb = audioCtx.createGain(); fb.gain.value = 0.25;
   const dlp = audioCtx.createBiquadFilter(); dlp.type = 'lowpass'; dlp.frequency.value = 2200;
   const dGain = audioCtx.createGain(); dGain.gain.value = 0.14;
@@ -408,7 +408,7 @@ function loadFromHash() {
   const key = Number(p.get('key')); if (key >= 0 && key < 12) state.root = key;
   if (SCALES[p.get('scale')]) state.scale = p.get('scale');
   if (p.get('tune') === 'equal' || p.get('tune') === 'just') state.tune = p.get('tune');
-  const bpm = Number(p.get('bpm')); if (bpm >= 60 && bpm <= 140) state.bpm = bpm;
+  const bpm = Number(p.get('bpm')); if (bpm >= 20 && bpm <= 140) state.bpm = bpm;
   space.set(p);
   return true;
 }

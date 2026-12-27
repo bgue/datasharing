@@ -261,7 +261,7 @@ function show(k) {
 }
 $('keep').onchange = () => { keep = $('keep').checked ? keep | 1 << tab : keep & ~(1 << tab); show(tab); core.save(); };
 $('go').onclick = () => { P.wake(); if (core.isPlaying()) core.stop(); else core.play(); };
-setInterval(() => { const t = core.isPlaying() ? '■ Stop' : '▶ Play'; if ($('go').textContent !== t) $('go').textContent = t; }, 200);
+core.onPlaying = () => { const t = core.isPlaying() ? '■ Stop' : '▶ Play'; if ($('go').textContent !== t) $('go').textContent = t; }; setInterval(core.onPlaying, 200);
 show(tab);
 </script>
 <script src="sonic-tape-synths.js"></script>

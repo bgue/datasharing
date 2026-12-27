@@ -39,7 +39,7 @@
   function read(e) { return e.type === 'checkbox' ? (e.checked ? 1 : 0) : e.type === 'range' ? Number(e.value) : e.value; }
   function write(e, v) {
     if (read(e) === v) return;
-    if (e.id === 'bpmSlider') { if (v >= 40 && v < +e.min) e.min = v; if (v <= 220 && v > +e.max) e.max = v; }   // a tape keeps its speed even where this synth's own slider stops short
+    if (e.id === 'bpmSlider') { if (v >= 20 && v < +e.min) e.min = v; if (v <= 220 && v > +e.max) e.max = v; }   // a tape keeps its speed even where this synth's own slider stops short
     if (e.type === 'checkbox') e.checked = !!v;
     else if (e.type === 'range') { if (typeof v !== 'number' || !isFinite(v)) return; e.value = String(v); }
     else { if (!Array.prototype.some.call(e.options, function (o) { return o.value === v; })) return; e.value = v; }
@@ -85,7 +85,7 @@
       load: function (layer) {
         L = layer; at(null, start);
         like = state(); now = {}; controls().forEach(function (e) { els[e.id] = e; });
-        api.rewind(null);
+        api.rewind(null); return window.sonicNeeds ? window.sonicNeeds(L) : null;   // a page with recordings to fetch
       },
       // back to how the synth was set when the recording started
       rewind: function (t) {
@@ -115,7 +115,7 @@
   var Shelf = window.SonicShelf, layers = [], tapeBpm = 0, ctx = null, out = null, busFor = {}, waiting = {}, nextId = 1;
   var tapeLen = 0, cursor = 0, playing = false, began = 0, timer = null, rec = null, sel = null, replaceAt = -1, busy = false, link = null;
 
-  function hostBpm() { var e = $('bpmSlider'), v = e ? Number(e.value) : typeof bpm !== 'undefined' ? Number(bpm) : 112; return Math.max(50, Math.min(200, Math.round(v) || 112)); }
+  function hostBpm() { var e = $('bpmSlider'), v = e ? Number(e.value) : typeof bpm !== 'undefined' ? Number(bpm) : 112; return Math.max(20, Math.min(200, Math.round(v) || 112)); }
   // The tape goes round as one thing. A layer plays on the bars it was put on (sonic-shelf.js works out which).
   function lenOf(L) { return (L.b || 16) * 60 / (tapeBpm || hostBpm()); }
   function barSec() { return 240 / (tapeBpm || hostBpm()); }
@@ -157,7 +157,7 @@
   function wire(L) {   // make sure a layer has something to play it with
     if (L.g) return Promise.resolve();
     if (L.audio) { var ab = ctx.createGain(); L.g = { bus: ab, gate: gateFor(ab) }; return Promise.resolve(); }
-    return L.getting || (L.getting = openGuest(L.y).then(function (g) { if (!L.getting) { g.frame.remove(); return; } L.g = g; g.api.load(L); }, function () { L.getting = null; L.bad = true; }));
+    return L.getting || (L.getting = openGuest(L.y).then(function (g) { if (!L.getting) { g.frame.remove(); return; } var w = g.api.load(L); if (!w) { L.g = g; return; } return Promise.race([w, new Promise(function (r) { setTimeout(r, 15000); })]).then(function () { if (L.getting) L.g = g; else g.frame.remove(); }); }, function () { L.getting = null; L.bad = true; }));
   }
   function wireAll() { return audio().then(function () { return Promise.all(layers.map(wire)); }); }
 
@@ -437,7 +437,7 @@
   function num(x, lo, hi) { return typeof x === 'number' && isFinite(x) && x >= lo && x <= hi; }
   function plain(o) { return o && typeof o === 'object' && !Array.isArray(o); }
   function clean(t) {   // a tape we didn't make -> one we can trust the shape of, or null
-    if (!plain(t) || t.v !== 2 || !num(t.bpm, 40, 220) || t.beats !== 16 || !Array.isArray(t.layers)) return null;
+    if (!plain(t) || t.v !== 2 || !num(t.bpm, 20, 220) || t.beats !== 16 || !Array.isArray(t.layers)) return null;
     var ls = t.layers.slice(0, MAX_LAYERS).filter(function (L) { return plain(L) && typeof L.y === 'string' && Object.prototype.hasOwnProperty.call(SYN, L.y) && Array.isArray(L.e) && Array.isArray(L.n) && Array.isArray(L.f); }).map(function (L) {
       var b = num(L.b, 4, 64) && L.b % 4 === 0 ? L.b : 16, p = Array.isArray(L.p) ? L.p.filter(function (x, i) { return num(x, 0, 15) && x % 1 === 0 && L.p.indexOf(x) === i; }).sort(function (a, c) { return a - c; }) : undefined, ms = b * 60000 / t.bpm;
       return {
@@ -690,7 +690,7 @@
     r.readAsArrayBuffer(f);
   }
   function loadOld(t) {   // tapes from before, with the sound inside
-    var b = t.loopSpec && num(t.loopSpec.bpm, 40, 220) ? t.loopSpec.bpm : hostBpm();
+    var b = t.loopSpec && num(t.loopSpec.bpm, 20, 220) ? t.loopSpec.bpm : hostBpm();
     audio().then(function () {
       return Promise.all(t.tracks.slice(0, 16).map(function (x) {
         var m = x && x.stemAudio && /^data:audio\/[\w.+-]+;base64,(.+)$/.exec(x.stemAudio.dataUri || ''); if (!m) return null;

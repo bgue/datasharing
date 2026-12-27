@@ -56,7 +56,7 @@
 
       <div class="flex items-center gap-2 bg-slate-900/90 border border-slate-800 rounded-lg px-3 py-1.5">
         <span class="text-xs text-slate-400 uppercase tracking-wider">BPM</span>
-        <input id="bpmSlider" type="range" min="60" max="180" value="116" class="w-20 sm:w-24" />
+        <input id="bpmSlider" type="range" min="20" max="180" value="116" class="w-20 sm:w-24" />
         <span id="bpmVal" class="mono text-xs font-semibold text-amber-400 w-8 text-right">116</span>
       </div>
 
@@ -232,7 +232,7 @@
       analyser = audioCtx.createAnalyser();
       analyser.fftSize = 512;
 
-      delayNode = audioCtx.createDelay(2.0);
+      delayNode = audioCtx.createDelay(3);
       delayNode.delayTime.value = (60 / bpm) * 0.75; // dotted eighth
       delayFeedback = audioCtx.createGain();
       delayFeedback.gain.value = 0.38;

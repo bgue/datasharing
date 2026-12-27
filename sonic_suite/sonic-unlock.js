@@ -4,7 +4,7 @@
    - iPhones mute web audio when the ring/silent switch is off, unless the page says it is playing music.
    - The microphone needs a different iPhone audio mode, set just before asking for it.
    It also saves battery. With nothing sounding and nobody touching the page, it draws less often after 5 seconds, and
-   turns the audio off after a minute. The next touch brings both back. A page that is played without touching it
+   turns the audio off after four minutes (starting it again takes a phone a moment, so not sooner). The next touch brings both back. A page that is played without touching it
    (by moving the phone, say) sets window.sonicStayUp = true, and one whose sound runs in its drawing loop sets window.sonicFullRate = true. */
 (function () {
   'use strict';
@@ -71,7 +71,7 @@
     if (down || micOn || camOn || window.sonicStayUp || (T && T.recording && T.recording())) touched = now;
     live.forEach(function (c) { if (c.state !== 'running' || !c.sonicMeters) return; if (loud(c.sonicMeters[0])) heard = heardAny = now; else if (loud(c.sonicMeters[1]) || (T && T.isPlaying && T.isPlaying())) heardAny = now; });
     var still = now - Math.max(touched, heard); slow = still > 60000 ? 100 : still > 5000 ? 50 : 0;
-    if (!asleep && !busyMidi && now - Math.max(touched, heardAny) > 60000) { asleep = true; live.forEach(function (c) { if (c.state === 'running') quiet(c.suspend()); }); if (silent) silent.pause(); }
+    if (!asleep && !busyMidi && now - Math.max(touched, heardAny) > 240000) { asleep = true; live.forEach(function (c) { if (c.state === 'running') quiet(c.suspend()); }); if (silent) silent.pause(); }
   }
   setInterval(check, 600);
   function active(e) { touched = Date.now(); slow = 0; if (asleep) { asleep = false; wake(); } }
@@ -79,18 +79,21 @@
   window.addEventListener('pointerdown', function () { down = 1; }, true); ['pointerup', 'pointercancel', 'blur'].forEach(function (ev) { window.addEventListener(ev, function () { down = 0; }, true); });
   // The screen is drawn 24 times a second, which is plenty for these pictures and easier on the battery, unless you ask for smoother. Everything due is
   // drawn together. A page whose sound comes out of its drawing loop, or that follows a camera, gets every frame.
-  var raf = window.requestAnimationFrame.bind(window), caf = window.cancelAnimationFrame.bind(window), later = {}, nextLater = -1, waiting = false, nextAt = 0;
+  var raf = window.requestAnimationFrame.bind(window), caf = window.cancelAnimationFrame.bind(window), later = {}, nextLater = -1, waiting = false, nextAt = 0, due = 0, quick = 0;
   function tick(t) {
     var gap = slow || 1000 / 24, now = later; waiting = false; later = {}; nextAt = Math.max(nextAt + gap, performance.now() + gap / 2);
     Object.keys(now).forEach(function (id) { try { now[id](t); } catch (e) { setTimeout(function () { throw e; }, 0); } });
   }
+  // While a finger is down, and just after, everything is drawn straight away
+  function hurry() { quick = performance.now() + 400; if (due) { clearTimeout(due); due = 0; raf(tick); } }
+  ['pointerdown', 'keydown'].forEach(function (ev) { window.addEventListener(ev, hurry, { capture: true, passive: true }); });
   // The choice is in the ⋯ menu, and this phone remembers it
   var smooth = false; try { smooth = localStorage.getItem('sonic-smooth') === '1'; } catch (e) {}
   window.sonicSmooth = function (on) { if (on != null) { smooth = !!on; try { if (on) localStorage.setItem('sonic-smooth', '1'); else localStorage.removeItem('sonic-smooth'); } catch (e) {} } return smooth; };
   window.requestAnimationFrame = function (fn) {
-    if (!slow && (smooth || window.sonicFullRate || window.sonicStayUp || camOn)) return raf(fn);
+    if (!slow && (down || performance.now() < quick || smooth || window.sonicFullRate || window.sonicStayUp || camOn)) return raf(fn);
     var id = nextLater--; later[id] = fn;
-    if (!waiting) { var wait = nextAt - performance.now() - 9; waiting = true; if (wait > 4) setTimeout(function () { raf(tick); }, Math.min(wait, 100)); else raf(tick); }
+    if (!waiting) { var wait = nextAt - performance.now() - 9; waiting = true; if (wait > 4) due = setTimeout(function () { due = 0; raf(tick); }, Math.min(wait, 100)); else raf(tick); }
     return id;
   };
   window.cancelAnimationFrame = function (id) { if (id < 0) delete later[id]; else caf(id); };

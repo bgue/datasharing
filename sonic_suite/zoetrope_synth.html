@@ -125,7 +125,7 @@ function sync() {
   INKS.forEach((L, k) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'b' + (k === ink && !rub ? ' on' : ''); b.style.setProperty('--c', L.c); b.innerHTML = '<i></i>'; b.append(L.name); b.onclick = () => { ink = k; rub = false; sync(); tell(k === 3 ? 'Kick in the middle, cymbals at the edge' : ''); }; $('inks').appendChild(b); });
 }
 $('go').onclick = () => { P.wake(); if (core.isPlaying()) core.stop(); else { tell(cells.size ? '' : 'It\'s blank. Draw while it goes round'); core.play(); } };
-setInterval(() => { const t = core.isPlaying() ? '■ Stop' : '▶ Spin'; if ($('go').textContent !== t) $('go').textContent = t; }, 200);
+core.onPlaying = () => { const t = core.isPlaying() ? '■ Stop' : '▶ Spin'; if ($('go').textContent !== t) $('go').textContent = t; }; setInterval(core.onPlaying, 200);
 $('rub').onclick = () => { rub = !rub; sync(); }; $('wipe').onclick = () => { cells.clear(); core.save(); tell('All yours. Draw something'); }; $('turn').onchange = () => { turn = +$('turn').value; core.save(); };
 sync();
 </script>

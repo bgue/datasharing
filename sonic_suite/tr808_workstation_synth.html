@@ -109,7 +109,7 @@
 
       <div class="flex items-center gap-1.5 bg-black/40 border border-stone-700 rounded-lg px-2.5 py-1">
         <span class="text-[10px] uppercase opacity-70">BPM</span>
-        <input id="bpmSlider" type="range" min="60" max="180" value="122" class="w-16 sm:w-20" />
+        <input id="bpmSlider" type="range" min="20" max="180" value="122" class="w-16 sm:w-20" />
         <span id="bpmVal" class="mono text-xs text-orange-400 font-semibold w-7 text-right">122</span>
       </div>
 
@@ -329,7 +329,7 @@
       analyser = audioCtx.createAnalyser();
       analyser.fftSize = 512;
 
-      delayNode = audioCtx.createDelay(1.0);
+      delayNode = audioCtx.createDelay(3);
       delayNode.delayTime.value = (60 / bpm) * 0.75;
       delayFb = audioCtx.createGain();
       delayFb.gain.value = 0.35;
@@ -937,7 +937,7 @@
     }
 
     function __buildMidiBytes(tracks, bpmVal, ppq = 480) {
-      const mpqn = Math.round(60000000 / Math.max(40, Math.min(240, bpmVal || 120)));
+      const mpqn = Math.round(60000000 / Math.max(20, Math.min(240, bpmVal || 120)));
       const tempoTrack = [{
         tick: 0, order: 0,
         bytes: [0xff, 0x51, 0x03, (mpqn >>> 16) & 0xff, (mpqn >>> 8) & 0xff, mpqn & 0xff]

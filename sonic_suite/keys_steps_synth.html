@@ -22,6 +22,7 @@
   .oct { position: relative; display: flex; height: 112px; flex: 1 1 auto; } .oct div { box-sizing: border-box; }
   .wk { flex: 1; border: 1px solid #0c090c; border-radius: 0 0 7px 7px; background: #f3ecf0; color: #6b5a64; font: 600 12px system-ui, sans-serif; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 6px; }
   .bk { position: absolute; top: 0; width: 9.4%; height: 60%; border-radius: 0 0 5px 5px; background: #1c151a; border: 1px solid #0c090c; z-index: 1; }
+  .dr .wk { font-size: 10px; } .dr .bk { color: #d9c3cf; font: 600 9px system-ui, sans-serif; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 5px; } .dr .st { font-size: 11px; }
   .wk.lit, .bk.lit { background: var(--accent); }
   #tell { min-height: 38px; }
   @media (min-width: 700px) { #steps { grid-template-columns: repeat(16, 1fr); } #keys { flex-direction: row; gap: 0; } .oct { height: 190px; } }
@@ -38,7 +39,7 @@
   </header>
   <section class="panel">
     <div id="sounds"></div>
-    <label class="t wide" id="mineRow" style="margin-top:8px" hidden>Sound <select class="k-mine" aria-label="A sound from Wave Bench"></select></label>
+    <label class="t wide" id="mineRow" style="margin-top:8px" hidden>Sound <select class="k-mine"></select></label>
     <div id="barTabs" class="row" role="group" aria-label="Which bar" hidden></div>
     <div id="steps" role="group" aria-label="16 steps"></div>
     <div class="row acts" id="play"><button class="b go" id="go" type="button">▶ Play</button><button class="b" id="fill" type="button" aria-pressed="false">Play it in</button><button class="b" id="wipe" type="button">Clear</button></div>
@@ -54,6 +55,7 @@
 <script src="sonic-core.js"></script>
 <script src="sonic-page.js"></script>
 <script src="sonic-bench.js"></script>
+<script src="sonic-samples.js"></script>
 <script>
 /* ============================================================
    Keys and Steps — Sonic Suite #58
@@ -71,8 +73,8 @@ const SOUNDS = [   // [name, boxes, lines, General MIDI sound]
   ['Strings', [['w', 2, 32, 0, 58], ['w', 2, 44, 0, 38], ['f', 0, 40, 4], ['e', 22, 56, 30], ['b', 40, 12]], '02 12 23 34 4o', 48],
   ['Chime', [['w', 0, 44, 0, 46], ['w', 0, 56, 0, 24], ['e', 0, 2, 46]], '02 12 2o', 14]
 ].map(([name, bs, ls, pg]) => { const g = { n: bs.map((b) => { const q = B.make(b[0], 0, 0); q.v = b.slice(1); return q; }), e: [] }; ls.split(' ').forEach((l) => B.join(g, +l[0], l[1] === 'o' ? -1 : +l[1])); return { name, g: B.write(g), pg }; });
-const MINE = SOUNDS.length, clean = (s) => String(s || '').replace(/[^\w &'.-]/g, '').trim().slice(0, 14);
-let mine = null, low = 48, sel = null, bar = 0, len = 1, filling = false, undo = null, rigs = {}, steps = [], nowAt = -1, voiceIn = null;   // mine: { name, g }, a sound from Wave Bench
+const MINE = SOUNDS.length, SAMP = MINE + 1, SS = window.SonicSamples, clean = (s) => String(s || '').replace(/[^\w &'.-]/g, '').trim().slice(0, 14);
+let smp = 'piano', mine = null, low = 48, sel = null, bar = 0, len = 1, filling = false, undo = null, rigs = {}, steps = [], nowAt = -1, voiceIn = null;   // mine: { name, g }, a sound from Wave Bench
 read('1l2_1o01s0-1v11s0_1l2_1o01q0-1o11j0_');   // something to hear the first time you press Play
 
 function write() { return steps.slice(0, len * 16).map((s) => !s ? '_' : s === -1 ? '-' : ('0' + s.n.toString(36)).slice(-2) + ((s.s ? 1 : 0) + (s.a ? 2 : 0))).join(''); }
@@ -81,15 +83,15 @@ function read(q) {
   m.slice(0, 64).forEach((x, i) => { steps[i] = x === '_' ? 0 : x === '-' ? -1 : { n: clamp(parseInt(x.slice(0, 2), 36), 12, 119), s: !!(+x[2] & 1), a: !!(+x[2] & 2) }; });
 }
 const P = SonicPage({
-  id: 'keys', accent: '#f9a8d4', voices: SOUNDS.map((s) => ({ name: s.name, color: '#f9a8d4' })).concat({ name: 'Wave Bench', color: '#f9a8d4' }), bpm: 108, bars: 1, reverb: 0.15, echo: 0.05, scale: null, selfPlaying: true,
+  id: 'keys', quick: true, accent: '#f9a8d4', voices: SOUNDS.map((s) => ({ name: s.name, color: '#f9a8d4' })).concat({ name: 'Wave Bench', color: '#f9a8d4' }, { name: 'Samples', color: '#f9a8d4' }), bpm: 108, bars: 1, reverb: 0.15, echo: 0.05, scale: null, selfPlaying: true,
   hello: 'Press Play, then Record to keep it. Or press Record and play the keys.',
-  play: sound, onStep: step, midiPrograms: SOUNDS.map((s) => s.pg).concat(80), midi: (v, ev) => [{ n: ev.a & 127, v: ev.a & 128 ? 1 : 0.7, len: Math.max(0.5, (ev.b & 127) - (ev.a & 256 ? 0 : 0.2)) }],
+  play: sound, onStep: step, midiPrograms: SOUNDS.map((s) => s.pg).concat(80), midi: (v, ev) => [{ n: isKit(v) ? SS.hit(ev.a & 127) : ev.a & 127, drum: isKit(v), p: v === SAMP ? SS.find(smp).program : null, v: ev.a & 128 ? 1 : 0.7, len: Math.max(0.5, (ev.b & 127) - (ev.a & 256 ? 0 : 0.2)) }],
   onPlayed: (v, ev) => { light(ev.a & 127, true); setTimeout(() => light(ev.a & 127, false), 140); }, onVoice: picked,
   params: {
-    get: () => Object.assign({ q: write(), n: len, vo: P && P.core ? core.voice : 0 }, mine ? { my: mine.g, myn: mine.name } : {}),
+    get: () => Object.assign({ q: write(), n: len, vo: P && P.core ? core.voice : 0 }, mine ? { my: mine.g, myn: mine.name } : {}, smp !== 'piano' ? { sm: smp } : {}),
     set: (p) => {
       if (p.has('n')) len = [1, 2, 4].indexOf(+p.get('n')) < 0 ? 1 : +p.get('n'); if (p.has('q')) read(p.get('q')); const g = B.read(p.get('my')); if (g) mine = { g: B.write(g), name: clean(p.get('myn')) || 'Sound' };
-      if (p.has('vo')) voiceIn = clamp(Math.round(+p.get('vo')) || 0, 0, MINE);
+      if (SS.find(p.get('sm'))) smp = p.get('sm'); if (p.has('vo')) voiceIn = clamp(Math.round(+p.get('vo')) || 0, 0, SAMP);
     }
   },
   onLoad: () => { if (GUEST) return; if (voiceIn != null) { P.setVoice(voiceIn); voiceIn = null; } bar = 0; sel = null; draw(); }
@@ -97,12 +99,15 @@ const P = SonicPage({
 
 // ---------- sound ----------
 let holding = null, live = false;
+function isKit(v) { return v === SAMP && smp === 'drums'; }
+window.sonicNeeds = (L) => { const c = core.initAudio(), want = [L.v.sm || 'piano']; L.e.forEach((e) => { if (e[1] === 's' && e[2] && e[2].sm) want.push(e[2].sm); }); return Promise.all(want.map((id) => SS.load(c, id))); };   // a tape waits for these
 function rigFor(v) {
   const c = core.ctx(), now = c.currentTime, g = v === MINE ? (mine ? mine.g : SOUNDS[3].g) : SOUNDS[v].g; Object.keys(rigs).forEach((k) => { if (+k !== v && !rigs[k].busy(now)) { rigs[k].close(); delete rigs[k]; } });
   const r = rigs[v]; if (r && r.key === g) return r; if (r) setTimeout(() => r.close(), 6000); const n = rigs[v] = B.rig(c, B.read(g), core.out()); n.key = g; return n;
 }
 function sound(v, ev, t) {
   const n = ev.a & 127, from = Math.floor(ev.b / 128), l = Math.max(1, ev.b & 127), sd = core.stepDur();
+  if (v === SAMP) { holding = SS.note(core.ctx(), smp, core.out(), n, t, live ? null : (ev.a & 256 ? l : l - 0.2) * sd, { from, loud: ev.a & 128 ? 1.4 : 1 }); return; }
   holding = rigFor(v).note(P.mhz(n), t, live ? null : (ev.a & 256 ? l : l - 0.2) * sd, { from: from ? P.mhz(from) : 0, loud: ev.a & 128 ? 1.5 : 1 });
 }
 
@@ -146,7 +151,7 @@ addEventListener('keydown', (e) => { const i = typed(e); if (i < 0 || e.repeat |
 addEventListener('keyup', (e) => { const i = typed(e); if (i >= 0) lift('k' + i); }); addEventListener('blur', () => Object.keys(down).forEach(lift));
 function octave(d) { Object.keys(down).forEach(lift); low = clamp(low + d, 24, 84); names(); }
 $('down').onclick = () => octave(-12); $('up').onclick = () => octave(12);
-function names() { document.querySelectorAll('.wk').forEach((w) => { w.textContent = +w.dataset.n % 12 ? '' : 'C' + ((low + +w.dataset.n) / 12 - 1); }); $('down').disabled = low <= 24; $('up').disabled = low >= 84; }
+function names() { const kit = isKit(core.voice); $('keys').classList.toggle('dr', kit); $('steps').classList.toggle('dr', kit); document.querySelectorAll('.bk').forEach((w) => { w.textContent = kit ? SS.drumName(low + +w.dataset.n) : ''; }); document.querySelectorAll('.wk').forEach((w) => { w.textContent = kit ? SS.drumName(low + +w.dataset.n) : +w.dataset.n % 12 ? '' : 'C' + ((low + +w.dataset.n) / 12 - 1); }); $('down').disabled = low <= 24; $('up').disabled = low >= 84; }
 if (navigator.requestMIDIAccess) {
   $('midiBtn').hidden = false; $('midiBtn').onclick = async () => {
     core.initAudio(); try {
@@ -163,7 +168,7 @@ function put(s) { steps[sel] = s; onward(); edited(); }
 function draw() {
   if (GUEST) return; const box = $('steps'); if (!box.children.length) for (let i = 0; i < 16; i++) { const b = document.createElement('button'); b.type = 'button'; b.onclick = () => { const at = bar * 16 + i; sel = sel === at ? null : at; draw(); }; box.appendChild(b); }
   bar = Math.min(bar, len - 1);
-  Array.from(box.children).forEach((b, i) => { const at = bar * 16 + i, s = steps[at], on = s && s !== -1, nm = on ? NOTE[s.n % 12] : ''; b.className = 'st' + (on ? ' on' + (s.s ? ' sl' : '') + (s.a ? ' acc' : '') : s === -1 ? ' hold' : '') + (sel === at ? ' sel' : ''); b.textContent = nm; b.setAttribute('aria-label', 'Step ' + (i + 1) + ', ' + (on ? nm + (s.s ? ', slides' : '') + (s.a ? ', loud' : '') : s === -1 ? 'hold' : 'empty')); b.setAttribute('aria-pressed', String(sel === at)); });
+  Array.from(box.children).forEach((b, i) => { const at = bar * 16 + i, s = steps[at], on = s && s !== -1, nm = on ? (isKit(core.voice) ? SS.drumName(s.n) : NOTE[s.n % 12]) : ''; b.className = 'st' + (on ? ' on' + (s.s ? ' sl' : '') + (s.a ? ' acc' : '') : s === -1 ? ' hold' : '') + (sel === at ? ' sel' : ''); b.textContent = nm; b.setAttribute('aria-label', 'Step ' + (i + 1) + ', ' + (on ? nm + (s.s ? ', slides' : '') + (s.a ? ', loud' : '') : s === -1 ? 'hold' : 'empty')); b.setAttribute('aria-pressed', String(sel === at)); });
   const tabs = $('barTabs'); tabs.hidden = len < 2; tabs.innerHTML = ''; for (let i = 0; i < len; i++) { const b = document.createElement('button'); b.type = 'button'; b.className = 'b' + (i === bar ? ' on' : ''); b.textContent = 'Bar ' + (i + 1); b.setAttribute('aria-pressed', String(i === bar)); b.onclick = () => { bar = i; if (sel != null) sel = i * 16; draw(); }; tabs.appendChild(b); }
   kc('len').value = len; $('play').hidden = sel != null; $('edit').hidden = sel == null; const c = sel == null ? null : steps[sel], on = c && c !== -1;
   $('aSlide').disabled = $('aLoud').disabled = !on; [['aSlide', on && c.s], ['aLoud', on && c.a]].forEach(([id, y]) => { $(id).className = 'b' + (y ? ' on' : ''); $(id).setAttribute('aria-pressed', String(!!y)); });
@@ -178,13 +183,22 @@ $('fill').onclick = () => { filling = !filling; P.wake(); if (filling && !core.i
 kc('len').onchange = () => { const n = +kc('len').value; while (len < n) { const at = len * 16; if (!steps.slice(at, at * 2).some(Boolean)) for (let i = 0; i < at; i++) steps[at + i] = copy(steps[i]); len *= 2; } len = n; sel = null; edited(); };   // new bars start as a copy
 function copy(s) { return s && s !== -1 ? Object.assign({}, s) : s; }
 $('go').onclick = () => { P.wake(); if (core.isPlaying()) core.stop(); else core.play(); };
-setInterval(() => { const on = core.isPlaying(), t = on ? '■ Stop' : '▶ Play'; if ($('go').textContent !== t) { $('go').textContent = t; if (!on) { nowAt = lastAbs = -1; skip.clear(); mark(); } } }, 200);
+core.onPlaying = () => { const on = core.isPlaying(), t = on ? '■ Stop' : '▶ Play'; if ($('go').textContent !== t) { $('go').textContent = t; if (!on) { nowAt = lastAbs = -1; skip.clear(); mark(); } } }; setInterval(core.onPlaying, 200);
 
 // ---------- sounds from Wave Bench ----------
 function shelf() { let a = []; try { a = JSON.parse(localStorage.getItem('sonic-bench-sounds')) || []; } catch (e) {} a = (Array.isArray(a) ? a : []).filter((s) => s && B.read(s.g)).map((s) => ({ name: clean(s.name) || 'Sound', g: s.g })); if (mine && !a.some((s) => s.g === mine.g)) a.unshift(mine); return a; }
+function getSample() {
+  const id = smp; if (SS.ready(id)) return; tell('Loading ' + SS.find(id).name + '…');
+  SS.load(core.initAudio(), id).then((ok) => { if (smp !== id || core.voice !== SAMP) return; if (ok) help(); else tell('That sample didn’t load. Check your connection and pick it again.'); });
+}
 function picked(v) {
   if (GUEST) return; const a = shelf(), s = kc('mine'); $('mineRow').hidden = v !== MINE || !a.length; if (v === MINE && a.length) { if (!mine) mine = a[0]; s.innerHTML = ''; a.forEach((x, i) => s.add(new Option(x.name, i))); s.value = a.findIndex((x) => x.g === mine.g); s.onchange = () => { mine = a[+s.value]; core.save(); }; }
-  if (P && P.core) { help(); core.save(); }
+  s.setAttribute('aria-label', v === SAMP ? 'Which sample' : 'A sound from Wave Bench');
+  if (v === SAMP) {
+    $('mineRow').hidden = false; s.innerHTML = ''; const g = {}; SS.LIST.forEach((x) => { if (!g[x.group]) { g[x.group] = document.createElement('optgroup'); g[x.group].label = x.group; s.appendChild(g[x.group]); } g[x.group].appendChild(new Option(x.name, x.id)); }); s.value = smp;
+    s.onchange = () => { smp = s.value; getSample(); names(); draw(); core.save(); }; if (P && P.core) getSample();
+  }
+  if (P && P.core) { names(); draw(); core.save(); }
 }
 $('sounds').appendChild(P.controls.firstChild); P.controls.remove();
 if (voiceIn != null) P.setVoice(voiceIn); names(); draw(); picked(core.voice);

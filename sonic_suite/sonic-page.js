@@ -115,7 +115,6 @@
     core = P.core = SonicCore.create(spec); if (P.stage) { var dry = core.out; core.dry = dry; core.out = function () { return P.stage.now || dry(); }; setBox.appendChild(box); }
     window.core = core;   // the tape deck looks for it by this name
     voices(); sync();
-    var go = document.getElementById('go'); if (go && !o.bare) core.shareAt(go);
 
     P.put = function (a, b, t) { var ctx = core.ctx(); o.play(core.voice, { a: a, b: b }, t); return core.hit({ a: a, b: b }, ctx.currentTime - t); };
     P.now = function (a, b) { var ctx = core.initAudio(); o.play(core.voice, { a: a, b: b }, ctx.currentTime); return core.hit({ a: a, b: b }, 0); };

@@ -297,7 +297,7 @@ $('noteSel').onchange = (e) => { wholeScale = e.target.value === 'scale'; core.s
 $('goBtn').onclick = () => {
   if (core.isPlaying()) core.stop(); else { core.initAudio(); core.play(); startMotion(); }
 };
-setInterval(() => { const t = core.isPlaying() ? '■ Stop' : '▶ Start'; if ($('goBtn').textContent !== t) $('goBtn').textContent = t; }, 150);
+core.onPlaying = () => { const t = core.isPlaying() ? '■ Stop' : '▶ Start'; if ($('goBtn').textContent !== t) $('goBtn').textContent = t; }; setInterval(core.onPlaying, 200);
 function buildVoices() {
   const row = $('voiceRow'); row.innerHTML = '';
   VOICES.forEach((v, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'b' + (i === core.voice ? ' on' : ''); b.textContent = v.name; b.onclick = () => { core.voice = i; buildVoices(); fire(rung(), 0.7); }; row.appendChild(b); });

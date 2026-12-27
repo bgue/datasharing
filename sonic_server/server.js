@@ -250,7 +250,7 @@ function expired(meta) { return Date.now() - meta.lastOpened > TTL_MS; }
 // What somebody called their tape: one short line of plain text
 const tapeName = (n) => typeof n === 'string' ? n.normalize('NFC').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e\u2066-\u2069<>]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 30).trim() : '';
 function badTape(t) {
-  if (!t || typeof t !== 'object' || t.v !== 2 || !(t.bpm >= 40 && t.bpm <= 220) || !Array.isArray(t.layers) || !t.layers.length || t.layers.length > MAX_LAYERS) return 'That is not a note tape.';
+  if (!t || typeof t !== 'object' || t.v !== 2 || !(t.bpm >= 20 && t.bpm <= 220) || !Array.isArray(t.layers) || !t.layers.length || t.layers.length > MAX_LAYERS) return 'That is not a note tape.';
   for (const L of t.layers) if (!L || typeof L.y !== 'string' || !SYNTH_RE.test(L.y + '.html') || !Array.isArray(L.e) || !Array.isArray(L.n)) return 'A layer in that tape is broken.';
   return '';
 }

@@ -8,6 +8,7 @@
   var st = document.createElement('style');
   st.textContent = '.hf-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;flex:none;box-sizing:border-box;padding:0 max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left));background:#07090f;color:#cbd5e1;font:600 12px/1 system-ui,-apple-system,sans-serif;border-bottom:1px solid rgba(203,213,225,.12)}' +
     '.hf-bar span{white-space:nowrap}.hf-bar button{all:unset;box-sizing:border-box;min-height:36px;display:flex;align-items:center;padding:0 2px 0 12px;color:#fde68a;cursor:pointer;white-space:nowrap;touch-action:manipulation}.hf-bar button:focus-visible,.hf-tag:focus-visible{outline:2px solid #38bdf8;border-radius:6px}' +
+    ':where(a,button,label,select,summary,[role=button]){touch-action:manipulation}' +   // or a phone waits to see if a tap is a double tap
     '.hf-tag{position:relative;cursor:pointer;touch-action:manipulation}.hf-tag::after{content:"";position:absolute;inset:-14px -8px}' +
     '.hf-card{position:fixed;inset:0;z-index:98;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.75);font-family:system-ui,-apple-system,sans-serif}' +
     '.hf-card>div{box-sizing:border-box;width:100%;max-width:680px;max-height:100%;overflow:auto;padding:clamp(18px,5vmin,44px);border-radius:28px;background:#fbbf24;color:#1c1402;text-align:center}' +

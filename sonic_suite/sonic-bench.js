@@ -107,8 +107,9 @@
     } else if (n.k === 'f') {
       var f = ctx.createBiquadFilter(), open = n.loud > 1 ? 1.7 : 1; x.in = x.out = f; x.tune = function (n) { f.type = ['lowpass', 'highpass', 'bandpass'][n.v[0]]; put(f.frequency, Math.min(18000, 60 * Math.pow(2, n01(n.v[1]) * 8) * open)); put(f.Q, n01(n.v[2]) * (n.v[0] === 2 ? 12 : 20)); };
     } else if (n.k === 'b') {
-      var dl = ctx.createDelay(0.1), lfo = ctx.createOscillator(), am = g(0); dl.delayTime.value = 0.02; lfo.connect(am); am.connect(dl.delayTime); x.in = x.out = dl;
-      x.tune = function (n) { var s = 0.3 * Math.pow(2, n01(n.v[0]) * 5.6); put(lfo.frequency, s); put(am.gain, Math.min(0.018, n01(n.v[1]) * 0.07 / (2 * Math.PI * s))); }; lfo.start(Math.max(0, t || 0)); x.free = function (t) { try { lfo.stop(t); } catch (e) {} };
+      var dl = ctx.createDelay(0.1), lfo = ctx.createOscillator(), am = g(0); lfo.connect(am); am.connect(dl.delayTime); x.in = x.out = dl;
+      x.tune = function (n) { var s = 0.3 * Math.pow(2, n01(n.v[0]) * 5.6); put(lfo.frequency, s); var far = Math.min(0.018, n01(n.v[1]) * 0.07 / (2 * Math.PI * s)); put(am.gain, far); put(dl.delayTime, far + 0.0002); };   // no longer than the wobble needs, or every note is late
+      lfo.start(Math.max(0, t || 0)); x.free = function (t) { try { lfo.stop(t); } catch (e) {} };
     } else if (n.k === 'c') {
       var i = g(0), sh = ctx.createWaveShaper(), po = g(1); sh.curve = CURVE; i.connect(sh); sh.connect(po); x.in = i; x.out = po; x.tune = function (n) { var a = n01(n.v[0]); put(i.gain, 0.2 + a * a * 9); put(po.gain, 1.1 - a * 0.6); };
     } else if (n.k === 't') {

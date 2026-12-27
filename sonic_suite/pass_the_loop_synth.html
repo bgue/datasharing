@@ -43,7 +43,7 @@
   <section class="panel" id="setup">
     <div class="row">
       <label class="t">How long <select id="len"><option value="8">8 bars, 8 turns</option><option value="4">4 bars, 4 turns</option></select></label>
-      <label class="t">Speed <select id="bpm"><option value="76">Slow</option><option value="96" selected>Medium</option><option value="116">Quick</option><option value="138">Fast</option></select></label>
+      <label class="t">Speed <select id="bpm"><option value="48">Very slow</option><option value="76">Slow</option><option value="96" selected>Medium</option><option value="116">Quick</option><option value="138">Fast</option></select></label>
       <label class="t wide">Mood <select id="mood"></select></label>
     </div>
   </section>
@@ -224,7 +224,7 @@ function pack(c) {
   return SonicPage.b64(o);
 }
 function unpack(str) {
-  const u = SonicPage.unb64(str); if (u[0] !== 1 || (u[1] !== 4 && u[1] !== 8) || !(u[2] >= 60 && u[2] <= 160) || u[3] > 11 || !SonicPage.SCALES[u[4]] || !u[5] || u[5] > u[1]) return null;
+  const u = SonicPage.unb64(str); if (u[0] !== 1 || (u[1] !== 4 && u[1] !== 8) || !(u[2] >= 20 && u[2] <= 160) || u[3] > 11 || !SonicPage.SCALES[u[4]] || !u[5] || u[5] > u[1]) return null;
   const bars = []; let i = 6;
   for (let k = 0; k < u[5]; k++) {
     const name = String.fromCharCode(u[i], u[i + 1], u[i + 2]).replace(/[^A-Z]/g, ''), v = u[i + 3], n = u[i + 4], ev = []; i += 5;

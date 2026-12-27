@@ -165,7 +165,7 @@ function foods() {
 document.addEventListener('keydown', (e) => { const i = 'asdfghjk'.indexOf(e.key.toLowerCase()); if (i < 0 || e.repeat || /INPUT|SELECT/.test(e.target.tagName)) return; core.initAudio(); feed(i); });
 function sync() { $('hush').textContent = hush[who] ? '🎶 Let it sing' : '🤫 Hush this one'; $('burp').disabled = !tum[who].length; $('hum').textContent = mic ? '■ That\'s it' : '🎤 Hum to it'; }
 $('go').onclick = () => {tell(''); P.wake(); if (core.isPlaying()) core.stop(); else core.play(); };
-setInterval(() => { const t = core.isPlaying() ? '■ Stop' : '▶ Sing'; if ($('go').textContent !== t) $('go').textContent = t; }, 200);
+core.onPlaying = () => { const t = core.isPlaying() ? '■ Stop' : '▶ Sing'; if ($('go').textContent !== t) $('go').textContent = t; }; setInterval(core.onPlaying, 200);
 $('hush').onclick = () => { hush[who] = !hush[who]; sync(); core.save(); }; $('burp').onclick = () => { tum[who] = []; sung[who] = 0; P.hiss && core.ctx() && P.osc(core.ctx().currentTime, { type: 'sawtooth', f: 95, to: 55, glide: .3, peak: .2, r: .3, lp: 500, q: 5, vib: [24, 200] }); tell('Pardon me'); sync(); core.save(); }; $('hum').onclick = hum;
 document.addEventListener('visibilitychange', () => { if (document.hidden && mic) doneHum(); });
 foods(); sync();

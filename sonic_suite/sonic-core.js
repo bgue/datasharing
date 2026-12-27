@@ -6,6 +6,7 @@
    const core = SonicCore.create({
      id: 'air-drum', accent: '#f97316',
      voices: [{ name: '808', color: '#f97316' }, ...],
+     quick: true,                     // for keyboards: no 6 ms wait at the end of the chain
      bpm: 100, bars: 2,               // bars: how long the page's own pattern is, for core.totalSteps()
      hello: 'Tap Record.',            // what the tape deck says when the page opens
      play(voice, ev, time) {},        // schedule a sound; ev = { step, a, b }  (a, b: 0..255)
@@ -74,22 +75,31 @@
       if (!navigator.audioSession) {   // iOS 15-16: a playing <audio> lets sound through the silent switch
         try { var a = document.createElement('audio'); a.loop = true; a.src = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAAAAAAAA'; a.play().catch(function () {}); } catch (e) {}
       }
-      comp = ctx.createDynamicsCompressor();
-      comp.threshold.value = -12; comp.knee.value = 10; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.2;
+      if (o.quick) comp = leveller(); else { comp = ctx.createDynamicsCompressor(); comp.threshold.value = -12; comp.knee.value = 10; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.2; }
       master = ctx.createGain(); master.gain.value = 0.9;
       out = ctx.createGain();
       var rev = ctx.createConvolver(); window.SonicSpace.fill(rev, o.reverbSeconds || 2.6, 2.6);
       var revGain = ctx.createGain(); revGain.gain.value = 0.25;
-      delay = ctx.createDelay(2); delay.delayTime.value = stepDur() * 3;
+      delay = ctx.createDelay(3); delay.delayTime.value = stepDur() * 3;
       var fb = ctx.createGain(); fb.gain.value = 0.25;
       var dlp = ctx.createBiquadFilter(); dlp.type = 'lowpass'; dlp.frequency.value = 2200;
       var dGain = ctx.createGain(); space.bind(ctx, revGain, dGain);
       out.connect(comp);
       out.connect(rev); rev.connect(revGain); revGain.connect(comp);
       out.connect(delay); delay.connect(dlp); dlp.connect(fb); fb.connect(delay); dlp.connect(dGain); dGain.connect(comp);
-      comp.connect(master); master.connect(ctx.destination);
+      (comp.end || comp).connect(master); master.connect(ctx.destination);
       window.audioCtx = ctx; window.masterGain = master;   // for TrackDeck and clips
       return ctx;
+    }
+    // The browser's compressor holds everything back 6 ms to look ahead. This one turns loud parts down by the same amount without the wait:
+    // the sound goes straight through a gain, and a smoothed copy of how loud it is turns that gain down.
+    function leveller() {
+      var i = ctx.createGain(), v = ctx.createGain(), abs = ctx.createWaveShaper(), lp = ctx.createBiquadFilter(), sh = ctx.createWaveShaper(), n = 2049, c = new Float32Array(n), up = 1.44;
+      for (var k = 0; k < n; k++) { var x = Math.abs(k / (n - 1) * 2 - 1) * 4 * 2.4, d = 20 * Math.log10(Math.max(1e-4, x)) + 12, less = d <= 0 ? 0 : d < 10 ? d * d * 0.0375 : 3.75 + (d - 10) * 0.75; c[k] = up * (Math.pow(10, -less / 20) - 1); }
+      abs.curve = new Float32Array([1, 0, 1]); sh.curve = c; lp.type = 'lowpass'; lp.frequency.value = 45; lp.Q.value = -3; v.gain.value = up; var half = ctx.createGain(); half.gain.value = 0.25; half.channelCount = 1; half.channelCountMode = 'explicit';
+      // and the first instant of a big chord, before that has caught up, is rounded off instead of cut off
+      var cap = ctx.createWaveShaper(), q = new Float32Array(n), pre = ctx.createGain(); pre.gain.value = 0.25; for (k = 0; k < n; k++) { var y = (k / (n - 1) * 2 - 1) * 4, m = Math.abs(y); q[k] = (y < 0 ? -1 : 1) * (m < 0.6 ? m : 0.6 + 0.45 * Math.tanh((m - 0.6) / 0.45)); } cap.curve = q;
+      v.connect(pre); pre.connect(cap); i.connect(v); i.connect(half); half.connect(abs); abs.connect(lp); lp.connect(sh); sh.connect(v.gain); i.end = cap; return i;
     }
     function noiseBuffer() {
       if (noise) return noise;
@@ -101,7 +111,7 @@
     // ---------- transport ----------
     function start(at) {   // at: the exact moment for step 0, a little ahead
       initAudio();
-      absStep = 0; nextT = at > ctx.currentTime - 0.2 ? at : ctx.currentTime + 0.08;
+      absStep = 0; nextT = at > ctx.currentTime - 0.2 ? at : ctx.currentTime + 0.03;
       var g = at == null && window.SonicTape && window.SonicTape.beat ? window.SonicTape.beat() : null;
       if (g && g.bpm === S.bpm) { absStep = Math.max(0, Math.ceil((nextT - g.t0) / stepDur())); nextT = g.t0 + absStep * stepDur(); }   // a tape is going: come in on its beat
       playing = true; clearInterval(timer); timer = setInterval(sched, 40); sched();
@@ -125,7 +135,7 @@
     // ---------- UI ----------
     var E = {};
     var settings = h('<div style="display:contents">' +
-      '<label class="sc-ctl">BPM <input class="sc-bpm" id="bpmSlider" type="range" min="60" max="160" /> <b class="sc-bpmv"></b></label><button class="sc-btn sc-setup" type="button">🔗 Send this</button></div>');
+      '<label class="sc-ctl">BPM <input class="sc-bpm" id="bpmSlider" type="range" min="20" max="160" /> <b class="sc-bpmv"></b></label><button class="sc-btn sc-setup" type="button">🔗 Send this</button></div>');
     o.mount.settings.appendChild(settings);
     space = window.SonicSpace({ mount: settings, rev: o.reverb != null ? o.reverb : 0.25, echo: o.echo != null ? o.echo : 0.12, onChange: saveHash });
     window.SonicSpace.warm(o.reverbSeconds || 2.6, 2.6);
@@ -148,7 +158,7 @@
     function loadHash() {
       var hs = location.hash.replace(/^#/, ''); if (!hs) return false;
       var p = new URLSearchParams(hs); if (p.get('v') !== '1') return false;
-      var bpm = Number(p.get('bpm')); if (bpm >= 60 && bpm <= 160) S.bpm = bpm;
+      var bpm = Number(p.get('bpm')); if (bpm >= 20 && bpm <= 160) S.bpm = bpm;
       var bars = Number(p.get('bars')); if (bars === 1 || bars === 2 || bars === 4) S.bars = bars;
       if (o.params) o.params.set(p);
       space.set(p);
@@ -170,8 +180,9 @@
     syncControls();
 
     core.totalSteps = total;
-    core.play = function (at) { if (!playing) start(at); };
-    core.stop = function () { if (playing) stop(); };
+    function told() { if (core.onPlaying) core.onPlaying(); }   // a page sets this to keep its Play button right
+    core.play = function (at) { if (!playing) { start(at); told(); } };
+    core.stop = function () { if (playing) { stop(); told(); } };
     core.setTempo = function (b) { S.bpm = b; syncControls(); if (delay) delay.delayTime.setTargetAtTime(stepDur() * 3, ctx.currentTime, 0.1); saveHash(); };
     core.initAudio = initAudio;
     core.ctx = function () { return ctx; };
@@ -184,6 +195,8 @@
     core.toast = toast;
     core.save = saveHash;
     core.fromLink = fromLink;
+    // Get the audio ready before the first tap, so that tap doesn't have to wait for it
+    if (!window.__sonicGuest) window.addEventListener('load', function () { setTimeout(initAudio, 300); });
     // The page's settings as a link. It sits in the ⋯ menu, unless the page's own picture is worth sending: then the button goes up there, after el
     core.shareAt = function (el) { E.share.className = 'sc-btn sc-share'; el.parentNode.insertBefore(E.share, el.nextSibling); };
     return core;

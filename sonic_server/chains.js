@@ -54,7 +54,7 @@ function createChains({ dataDir, ttlMs, writeJsonAtomic, okName }) {
     },
     async create(b, device) {
       const bar = cleanBar(b && b.bar, device);
-      if (!bar || !(b.len === 4 || b.len === 8) || !int(b.bpm, 60, 160) || !int(b.key, 0, 11) || typeof b.scale !== 'string' || !/^[a-z0-9]{2,8}$/.test(b.scale)) return { error: 'bad_bar' };
+      if (!bar || !(b.len === 4 || b.len === 8) || !int(b.bpm, 20, 160) || !int(b.key, 0, 11) || typeof b.scale !== 'string' || !/^[a-z0-9]{2,8}$/.test(b.scale)) return { error: 'bad_bar' };
       let n = 0; try { n = (await fsp.readdir(dir)).length; } catch (e) {}
       if (n >= MAX_CHAINS) return { error: 'full' };
       const id = crypto.randomBytes(12).toString('base64').replace(/\+/g, '-').replace(/\//g, '_'), now = Date.now();

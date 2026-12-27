@@ -381,7 +381,7 @@ syncSel(); buildVoices();
 renderCells();
 core.shareAt(document.getElementById('go'));
 document.getElementById('go').onclick = () => { if (core.isPlaying()) core.stop(); else if (slots.some(Boolean)) { core.initAudio(); core.play(); } else core.toast('Scan something first, or tap the slots'); };
-setInterval(() => { const t = core.isPlaying() ? '■ Stop' : '▶ Play', g = document.getElementById('go'); if (g.textContent !== t) g.textContent = t; }, 200);
+core.onPlaying = () => { const t = core.isPlaying() ? '■ Stop' : '▶ Play', g = document.getElementById('go'); if (g.textContent !== t) g.textContent = t; }; setInterval(core.onPlaying, 200);
 requestAnimationFrame(draw);
 </script>
 <script src="sonic-tape-synths.js"></script>

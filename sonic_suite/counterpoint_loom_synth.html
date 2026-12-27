@@ -48,7 +48,7 @@
       </button>
       <div class="flex items-center gap-1.5 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1">
         <span class="text-[10px] uppercase text-slate-400">BPM</span>
-        <input id="bpmSlider" type="range" min="60" max="160" value="108" class="w-16" />
+        <input id="bpmSlider" type="range" min="20" max="160" value="108" class="w-16" />
         <span id="bpmVal" class="mono text-xs text-emerald-400 font-semibold w-7 text-right">108</span>
       </div>
       <select id="rootSelect" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-amber-200">
@@ -479,7 +479,7 @@
     }
 
     function __buildMidiBytes(tracks, bpmVal, ppq = 480) {
-      const mpqn = Math.round(60000000 / Math.max(40, Math.min(240, bpmVal || 120)));
+      const mpqn = Math.round(60000000 / Math.max(20, Math.min(240, bpmVal || 120)));
       const tempoTrack = [{
         tick: 0, order: 0,
         bytes: [0xff, 0x51, 0x03, (mpqn >>> 16) & 0xff, (mpqn >>> 8) & 0xff, mpqn & 0xff]

@@ -161,7 +161,7 @@ function sync() { $('name').value = name; $('rhythm').value = rhythm; $('band').
 $('name').oninput = () => { const v = $('name').value; if (v.length < name.length || !v.startsWith(name)) moves = []; name = v; build(); P.wake(); core.save(); };
 $('name').onkeydown = (e) => { if (e.key === 'Enter') { $('name').blur(); P.wake(); if (!core.isPlaying()) core.play(); } };
 $('go').onclick = () => { P.wake(); if (core.isPlaying()) core.stop(); else core.play(); };
-setInterval(() => { const t = core.isPlaying() ? '■ Stop' : '▶ Hear it'; if ($('go').textContent !== t) $('go').textContent = t; }, 200);
+core.onPlaying = () => { const t = core.isPlaying() ? '■ Stop' : '▶ Hear it'; if ($('go').textContent !== t) $('go').textContent = t; }; setInterval(core.onPlaying, 200);
 $('rhythm').onchange = () => { rhythm = +$('rhythm').value; build(); P.wake(); core.save(); };
 $('band').onchange = () => { band = $('band').checked; core.save(); };
 $('reset').onclick = () => { moves = []; build(); core.save(); };

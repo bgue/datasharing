@@ -12,6 +12,7 @@
      vendor/fonts.css      Inter + JetBrains Mono (latin), and their .woff2 files
      vendor/qrcode.js      qrcode-generator 1.4.4
      vendor/three.min.js   three.js r128
+     vendor/samples        recorded instruments: some of the files in @nice2dev/assets-audio-gm 1.0.0 (MIT), copied by hand
    Built at deploy time only (60 MB, see .gitignore and the Dockerfile):
      vendor/mediapipe/hands, vendor/mediapipe/face_mesh, vendor/mediapipe/pose (its smallest model only)
 

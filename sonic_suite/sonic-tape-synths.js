@@ -35,7 +35,7 @@
   function core12(label, color, program, extra, more) {
     var notes = function (a) {
       var o = core.spec, sd = core.stepDur();
-      return o.midi(a[0], { step: a[3] || 0, a: a[1], b: a[2] }, a[4] || 0).map(function (x) { return { n: x.drum ? window.SonicExport.DRUM[x.n] : x.n, v: x.v == null ? 0.8 : x.v, len: (x.len || 1) * sd, late: (x.late || 0) * sd, drum: !!x.drum, p: x.p == null ? (o.midiPrograms || [])[a[0]] : x.p }; });
+      return o.midi(a[0], { step: a[3] || 0, a: a[1], b: a[2] }, a[4] || 0).map(function (x) { return { n: x.drum ? window.SonicExport.DRUM[x.n] || x.n : x.n, v: x.v == null ? 0.8 : x.v, len: (x.len || 1) * sd, late: (x.late || 0) * sd, drum: !!x.drum, p: x.p == null ? (o.midiPrograms || [])[a[0]] : x.p }; });
     };
     var full = function () { return Object.assign({}, extra, core.spec.params ? core.spec.params.get() : {}); }, own = more || {}, me;
     return me = Object.assign({}, own, {
@@ -101,7 +101,7 @@
       tones: function () { return loud(G.rub) ? [note(core.voice)] : []; }
     }),
     compass_bells_synth: core12('Compass Bells', '#7dd3fc', 14),
-    keys_steps_synth: core12('Keys and Steps', '#f9a8d4', 4, {}, { len: 'all' }),
+    keys_steps_synth: core12('Keys and Steps', '#f9a8d4', 4, { my: '', myn: '', sm: 'piano' }, { len: 'all' }),
     // These two change shape while a note is held, so the breath and the face are recorded instead of the finished note.
     windpipe_synth: core12('Windpipe', '#5eead4', 65, {}, {
       noHits: true,

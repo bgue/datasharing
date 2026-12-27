@@ -136,7 +136,7 @@ function sync() {
   LINES.forEach((L, k) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'b' + (k === cur ? ' on' : ''); b.style.setProperty('--c', L.c); b.innerHTML = '<i></i>'; b.append(L.name + (chains[k].length ? ' · ' + chains[k].length : '')); b.onclick = () => { cur = k; sync(); }; $('lines').appendChild(b); });
 }
 $('go').onclick = () => { P.wake(); if (!chains.some(c => c.length)) { tell('Tap some stars first'); return; } if (core.isPlaying()) core.stop(); else { tell(''); core.play(); } };
-setInterval(() => { const t = core.isPlaying() ? '■ Stop' : '▶ Play the sky'; if ($('go').textContent !== t) $('go').textContent = t; }, 200);
+core.onPlaying = () => { const t = core.isPlaying() ? '■ Stop' : '▶ Play the sky'; if ($('go').textContent !== t) $('go').textContent = t; }; setInterval(core.onPlaying, 200);
 $('undo').onclick = () => { chains[cur].pop(); sync(); core.save(); };
 $('clear').onclick = () => { chains[cur] = []; sync(); core.save(); tell('Tap a star to start again'); };
 $('sky').onclick = () => { if (chains.some(c => c.length) && !confirm('Swap this sky for a new one? The constellations go with it.')) return; seed = Math.floor(Math.random() * 9999); chains = [[], [], [], []]; makeSky(); sync(); core.save(); tell('Tap a star, then another one'); };

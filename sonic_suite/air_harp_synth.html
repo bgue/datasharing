@@ -131,7 +131,7 @@
 
         <div>
           <div class="flex justify-between text-xs mb-1"><span class="text-slate-300">Speed (when it plays by itself)</span><span id="valBpm" class="mono text-amber-300">108</span></div>
-          <input id="bpmSlider" type="range" min="60" max="160" value="108" class="w-full accent-amber-400" />
+          <input id="bpmSlider" type="range" min="20" max="160" value="108" class="w-full accent-amber-400" />
         </div>
       </div>
 
@@ -477,7 +477,7 @@
             if (p.musicalContext) {
               { const hz = Number(p.musicalContext.rootHz); if (hz >= 20 && hz <= 2000) state.rootHz = hz; }
               if (SCALES[p.musicalContext.mode]) state.scale = p.musicalContext.mode;
-              { const bpm = Number(p.musicalContext.bpm); if (bpm >= 40 && bpm <= 240) state.bpm = bpm; }
+              { const bpm = Number(p.musicalContext.bpm); if (bpm >= 20 && bpm <= 240) state.bpm = bpm; }
               document.getElementById('scaleSelect').value = state.scale;
               rebuildBeams();
             }
