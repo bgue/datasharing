@@ -632,3 +632,23 @@ test('My tapes: the server keeps a copy, two phones share it, nobody loses work'
   age(371); await sweep(); assert.strictEqual((await call('', { have: {} }, A)).j.tapes.length, 120);
   age(373); await sweep(); assert.deepStrictEqual((await call('', { have: {} }, A)).j, { none: true }); assert.deepStrictEqual([fs.readdirSync(path.join(DATA, 'shelves', 'lists')), fs.readdirSync(path.join(DATA, 'shelves', 'phones'))], [[], []]);
 });
+
+test('two phones: a room, two seats, messages, the time', async () => {
+  const H = (more) => Object.assign({ 'Content-Type': 'application/json', Origin: base, 'Fly-Client-IP': freshIp() }, more || {}), A = 'a'.repeat(16), B = 'b'.repeat(16);
+  const { id } = await (await fetch(base + '/api/duo', { method: 'POST', headers: H() })).json(); assert.match(id, /^[A-Za-z0-9_-]{16}$/);
+  const say = (b, more) => fetch(base + '/api/duo/' + id, { method: 'POST', headers: H(more), body: JSON.stringify(b) });
+  const line = async (me) => {
+    const stop = new AbortController(), r = await fetch(base + '/api/duo/' + id + '/live?me=' + me, { signal: stop.signal }); if (r.status !== 200) { const j = await r.json(); return { status: r.status, error: j.error }; }
+    const rd = r.body.getReader(), got = []; let buf = '';
+    return { status: 200, stop: () => stop.abort(), next: async () => { while (!got.length) { buf += Buffer.from((await rd.read()).value).toString(); let i; while ((i = buf.indexOf('\n\n')) >= 0) { const s = buf.slice(0, i); buf = buf.slice(i + 2); if (s.startsWith('data: ')) got.push(JSON.parse(s.slice(6))); } } return got.shift(); } };
+  };
+  assert.strictEqual((await say({ me: A })).status, 403);   // not in the room yet
+  const a = await line(A); assert.deepStrictEqual(await a.next(), { seat: 0, here: 1 });
+  const b = await line(B); assert.deepStrictEqual(await b.next(), { seat: 1, here: 2 }); assert.deepStrictEqual(await a.next(), { here: 2 });
+  assert.strictEqual((await line('c'.repeat(16))).error, 'full'); assert.strictEqual((await line('x')).error, 'bad_key');
+  const t = (await (await say({ me: A, m: { hi: 1 } })).json()).t; assert.ok(Math.abs(t - Date.now()) < 1000); assert.deepStrictEqual(await b.next(), { m: { hi: 1 }, seat: 0 });
+  await say({ me: B }); await say({ me: B, m: 2 }); assert.deepStrictEqual(await a.next(), { m: 2, seat: 1 });   // asking the time sends nothing on
+  assert.strictEqual((await say({ me: A, m: 'x'.repeat(3000) })).status, 403); assert.strictEqual((await say({ me: A }, { Origin: 'https://evil.example' })).status, 403);
+  b.stop(); assert.deepStrictEqual(await a.next(), { here: 1 }); const b2 = await line(B); assert.strictEqual((await b2.next()).seat, 1); a.stop(); b2.stop();
+  assert.strictEqual((await fetch(base + '/api/duo/' + 'z'.repeat(16) + '/live?me=' + A)).status, 404);
+});

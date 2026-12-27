@@ -21,6 +21,7 @@
      POST   /api/chains                     start a loop with bar 1; needs a card
      GET    /api/chains/<id>                how far it got (every bar once it is finished)
      POST   /api/chains/<id>/bars           add the next bar; needs a card
+     *      /api/duo...                     two phones playing together (duo.js); nothing is kept
      *      /api/scores                     the leaderboard
      POST   /api/events                     the pages say what happened (register.js); prizes come back
      GET    /api/notes?who=ABC              locked liner notes these initials may read
@@ -41,6 +42,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { createKeys } = require('./keys.js');
 const { createChains } = require('./chains.js');
+const { createDuo } = require('./duo.js');
 const { createRegister, PRIZES } = require('./register.js');
 const createShelves = require('./shelves.js');
 const vm = require('vm');
@@ -87,6 +89,7 @@ const LIMITS = {   // [max requests, per window ms]
   move: [[30, 10 * 60e3]],                         // moving tapes to another phone
   event: [[200, 10 * 60e3], [3000, 86400e3]],       // the register, per IP: a houseful of cousins
   score: [[40, 10 * 60e3], [600, 86400e3]],         // leaderboard posts, per device token
+  duo: [[30, 10 * 60e3], [300, 86400e3]],          // rooms for two phones, per IP
   adminFail: [[10, 10 * 60e3]]
 };
 
@@ -1002,6 +1005,7 @@ async function serveStatic(req, res, urlPath) {
 // ---------------------------------------------------------------------------
 // Router
 // ---------------------------------------------------------------------------
+const duo = createDuo({ send, err, limited, originOk, clientIp, readBody, securityHeaders });
 async function handle(req, res) {
   const url = new URL(req.url, 'http://x');
   const p = url.pathname;
@@ -1031,6 +1035,7 @@ async function handle(req, res) {
   if (p === '/api/scores' || p === '/api/scores/rename') return scoresApi(req, res, p);
   if (p === '/api/fixes') return fixesApi(req, res);
   if ((m = /^\/api\/shelf(?:\/(move|join))?$/.exec(p))) return shelfApi(req, res, m[1] || 'sync');
+  if ((m = /^\/api\/duo(?:\/([A-Za-z0-9_-]{16})(\/live)?)?$/.exec(p))) return duo(req, res, m[1], !!m[2], url);
   if (p === '/api/events') return eventsApi(req, res);
   if (p === '/api/notes') return notesApi(req, res, url);
   if (p === '/liner-notes.js' && (req.method === 'GET' || req.method === 'HEAD')) return linerFile(req, res);

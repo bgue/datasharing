@@ -30,7 +30,7 @@ Two phones side by side, sharing one room. A ball goes back and forth, and each 
 - Miss it and the last note echoes from phone to phone, quieter each time, until somebody serves.
 - Drawn in lines, like the Windpipe screen. The ball leaves one screen and comes in on the other.
 - Needs a small message relay on our server. The ball takes at least half a second to cross, so the message arrives before the ball does.
-- To test first: how closely two real phones can agree on the time.
+- To test first: how closely two real phones can agree on the time. The test page is `two_phones_test.html`, and `sonic_server/duo.js` passes the messages. Waiting on results from two real phones.
 
 ### 5. Wave Bench
 Built. Still to do:
