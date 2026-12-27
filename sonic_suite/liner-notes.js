@@ -523,5 +523,25 @@ const LINER = [
   theory: ["One string makes a lot of notes at once. The low one is the loudest and the others are overtones, at two, three, four times the speed. The ring goes through them in order, so the notes get closer together as you go round.",
     "Two strings tuned almost the same drift in and out of step, and you hear it as a wobble. If one goes 200 times a second and the other goes 202, it wobbles twice a second. People tune guitars by listening for the wobble to stop."],
   tryit: "Turn on Play by moving and tap Keep it going. Close your eyes, lean the phone, then bring it back until the wobble stops. Open them and see how level you are.",
-  listen: [["Huun-Huur-Tu","Sixty Horses in My Herd","1993, a whole album"],["Pauline Oliveros","Deep Listening","1989, recorded in an underground water tank"],["La Monte Young","The Well-Tuned Piano","1981, five hours"]] }
+  listen: [["Huun-Huur-Tu","Sixty Horses in My Herd","1993, a whole album"],["Pauline Oliveros","Deep Listening","1989, recorded in an underground water tank"],["La Monte Young","The Well-Tuned Piano","1981, five hours"]] },
+
+{ n: 56, name: "Singing Bowl", who: "Metal bowls from Nepal, Tibet and Japan, and wet fingers on wine glasses",
+  from: ["People in Nepal, Tibet and Japan have used metal bowls as bells for hundreds of years. You hit one, or you push a wooden stick around the rim and it starts to ring.",
+    "A lot of people in North America first heard them on a record from 1972 called Tibetan Bells, made by two people with a pile of bowls and bells and no other instruments."],
+  did: ["You can do the same thing with a wine glass and a wet finger. In the 1760s Benjamin Franklin built a machine with a row of spinning glass bowls so you could play tunes that way. Mozart wrote music for it."],
+  fig: {"t":"bars","v":[0.122,0.33,0.628,1],"lab":["1","2.7","5.2","8.2"],"cap":"The four loudest notes in this bowl, and how many times faster each one is than the lowest. On a string they would be 1, 2, 3 and 4."},
+  theory: ["The stick grabs the rim, slips, and grabs again, hundreds of times a second. Each grab is a tiny push. If you go at a steady speed the pushes add up, so it takes a while to get loud and a while to stop.",
+    "No bowl is perfectly round, so it rings at two speeds that are almost the same. That is why it wavers."],
+  tryit: "Get the big bowl ringing, switch to the middle one while it is still going, and keep circling. How long can you keep both of them alive?",
+  listen: [["Henry Wolff and Nancy Hennings","Tibetan Bells","1972, a whole album"],["Mozart","Adagio for Glass Harmonica","1791"],["Pink Floyd","Shine On You Crazy Diamond","1975, wine glasses at the start"]] },
+
+{ n: 57, name: "Compass Bells", who: "Church towers and handbells, 1600s to now",
+  from: ["In a lot of English churches every bell has its own rope and its own person. Nobody plays the tune alone. You stand in a circle, know which bell is yours, and pull when it is your turn. They have been doing it since the 1600s.",
+    "Handbells were a way to practise indoors, without waking up the whole village."],
+  did: ["Bells turn up in rock songs when somebody wants it to sound big. AC/DC had their own one made for Hells Bells. It weighs about a ton."],
+  fig: {"t":"bars","v":[0.1,0.21,0.33,0.49,0.61,0.78,0.89,1],"lab":["C","D","E","G","A","C","D","E"],"cap":"The eight bells, going clockwise from the front. The scale has five notes, so the sixth bell is the first one again, higher up."},
+  theory: ["The five-note scale leaves out the notes that clash, so any two bells sound fine together. Change the scale and some neighbours start to rub.",
+    "A harder hit is brighter as well as louder. It wakes up more of the high notes in the metal, and those die away first."],
+  tryit: "Learn three bells: the front, the one on your right and the one behind you. Shut your eyes and play them in any order you like. Then add a fourth.",
+  listen: [["Mike Oldfield","Tubular Bells","1973"],["Arvo Pärt","Cantus in Memory of Benjamin Britten","1977, one bell and strings"],["AC/DC","Hells Bells","1980"]] }
 ];

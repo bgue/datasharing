@@ -80,7 +80,7 @@
 
 <div class="panel">
   <h1>Print the deck</h1>
-  <p>55 instrument cards, the Ear Gym and a how-it-works card, 9 to a sheet, each sheet followed by its backs. The seventh sheet is Blip, Wave Bench, Long Drone and six blanks, so if you already printed the first six you only need that one. Tick the box for one more sheet of blanks, to invent your own. Everything is black and white, ready to colour in. Print on letter card stock, <b>two-sided, flip on long edge</b>, at <b>Actual size (100%)</b>, not "Fit to page". Then cut on the grey marks.</p>
+  <p>57 instrument cards, the Ear Gym and a how-it-works card, 9 to a sheet, each sheet followed by its backs. The seventh sheet is Blip, Wave Bench, Long Drone, Singing Bowl, Compass Bells and four blanks, so if you already printed the first six you only need that one. Tick the box for one more sheet of blanks, to invent your own. Everything is black and white, ready to colour in. Print on letter card stock, <b>two-sided, flip on long edge</b>, at <b>Actual size (100%)</b>, not "Fit to page". Then cut on the grey marks.</p>
   <div class="row">
     <label class="file">Load codes.csv (pick more than one if you have them) <input id="csv" type="file" multiple accept=".csv,text/csv" hidden></label>
     <label>Deck # <input id="deckNo" type="number" min="1" value="1"></label>
@@ -249,7 +249,11 @@ const DECK = [
   ['twist', 'Wave Bench', 'bench54', "Find out what a sound is made of.", 'bench',
     "Start with a plain wave, or draw one with your finger. Send it through a filter or an echo and watch it change shape. When you like it, put it on one of the 16 pads. A pad can hold one of your tapes too."],
   ['strum', 'Long Drone', 'drone55', "One note is plenty.", 'drone',
-    "Two strings and one long note. Turn around slowly and other notes come out of it, one for each direction. Lean the phone and a string goes out of tune, so it wobbles. See how long you can hold it perfectly still."]
+    "Two strings and one long note. Turn around slowly and other notes come out of it, one for each direction. Lean the phone and a string goes out of tune, so it wobbles. See how long you can hold it perfectly still."],
+  ['sing', 'Singing Bowl', 'bowl56', "Slow circles.", 'bowl',
+    "Hold the phone flat and swirl it like a cup of tea. The bowl starts to ring and gets louder as you go. Too fast and it rattles. Stop and it fades out by itself. Tap the back to strike it."],
+  ['hit', 'Compass Bells', 'bells57', "Eight bells, and you're in the middle.", 'bells',
+    "Stand up and give yourself some room. There are eight bells around you, one for each direction. Point the phone at one and flick your wrist to ring it. Learn where they are and play it with your eyes shut."]
 ];
 
 // ---------------------------------------------------------------------------
@@ -707,6 +711,16 @@ const ART = {
     [[88, 0], [112, 0]].forEach(([x]) => { s += path(`M${x} 44 C${x - 12} 66 ${x - 12} 118 ${x} 140 C${x + 12} 118 ${x + 12} 66 ${x} 44 Z`, '#fff', ` stroke="${K}" stroke-width="2.4"`) + circ(x, 42, 3.5, '#fff', ` stroke="${K}" stroke-width="2"`) + circ(x, 142, 3.5, '#fff', ` stroke="${K}" stroke-width="2"`); });
     return s;
   },
+  bowl() {
+    let s = ''; [78, 58, 38].forEach((r) => { s += circ(100, 92, r, '#fff', ` stroke="${K}" stroke-width="${r > 70 ? 3.4 : 2.2}"`); });
+    s += stroke('M100 92 m-66 0 a66 66 0 0 1 66 -66', K, 1.6) + stroke('M94 21 l7 5 l-7 6', K, 1.6);
+    return s + circ(155, 37, 11, K) + circ(100, 92, 3.5, K);
+  },
+  bells() {
+    let s = ''; for (let i = 0; i < 8; i++) { const a = i / 8 * 2 * Math.PI - Math.PI / 2, x = 100 + Math.cos(a) * 66, y = 92 + Math.sin(a) * 66, on = !i;
+      s += path(`M${f(x - 15)} ${f(y + 11)} q6 -4 6 -14 q1 -11 9 -11 q8 0 9 11 q0 10 6 14 Z`, on ? K : '#fff', ` stroke="${K}" stroke-width="2.4"`) + circ(x, y + 15, 3, on ? K : '#fff', ` stroke="${K}" stroke-width="2"`); }
+    return s + path('M100 76 l10 26 l-10 -6 l-10 6 Z', '#fff', ` stroke="${K}" stroke-width="2.4"`);
+  },
   blank() {
     return rect(10, 10, 180, 164, 'none', 10, ` stroke="${K}" stroke-width="1.5" stroke-dasharray="4 5" opacity=".45"`) +
       `<text x="182" y="166" text-anchor="end" font-family="Inter" font-weight="700" font-size="8" fill="#aaa">draw it here</text>`;
@@ -724,7 +738,7 @@ function glyph(suit) {
 // The art is drawn in colour above; this turns it into clean black outlines to colour in.
 const LINE = 1.7;
 // keeps these drawings clear of the number tab and inside the frame
-const NUDGE = { drone: 'translate(26 12) scale(.87)', bench: 'translate(26 12) scale(.87)', blip: 'translate(26 12) scale(.87)', train: 'translate(26 12) scale(.87)', tide: 'translate(18 8) scale(.92)', beatbox: 'translate(24 12) scale(.88)', wheel: 'translate(28 14) scale(.86)', cells: 'translate(33 14) scale(.83)', grid: 'translate(10 8)', reels: 'translate(26 12) scale(.88)', mbira: 'translate(17 6) scale(.87)', harp: 'translate(24 10) scale(.88)', sayit: 'translate(24 12) scale(.88)', pipes: 'translate(24 14) scale(.88)', radio: 'translate(26 20) scale(.87)', bounce: 'translate(22 16) scale(.9)', vowels: 'translate(14 8) scale(.92)' };
+const NUDGE = { bowl: 'translate(26 12) scale(.87)', bells: 'translate(26 12) scale(.87)', drone: 'translate(26 12) scale(.87)', bench: 'translate(26 12) scale(.87)', blip: 'translate(26 12) scale(.87)', train: 'translate(26 12) scale(.87)', tide: 'translate(18 8) scale(.92)', beatbox: 'translate(24 12) scale(.88)', wheel: 'translate(28 14) scale(.86)', cells: 'translate(33 14) scale(.83)', grid: 'translate(10 8)', reels: 'translate(26 12) scale(.88)', mbira: 'translate(17 6) scale(.87)', harp: 'translate(24 10) scale(.88)', sayit: 'translate(24 12) scale(.88)', pipes: 'translate(24 14) scale(.88)', radio: 'translate(26 20) scale(.87)', bounce: 'translate(22 16) scale(.9)', vowels: 'translate(14 8) scale(.92)' };
 const artHost = document.createElement('div');
 artHost.style.cssText = 'position:absolute;left:-9999px;top:0;width:400px;visibility:hidden';
 document.body.appendChild(artHost);
@@ -764,7 +778,7 @@ function frontHtml(c) {
     return `<div class="card front">
       <div class="art">${artSvg('intro', 'none')}</div>
       <div class="ititle">Sonic<br>Suite</div>
-      <div class="txt"><div class="tag">55 instruments for the cousins of the Hamelin Drouin Vladicka Gue clan.</div></div>
+      <div class="txt"><div class="tag">57 instruments for the cousins of the Hamelin Drouin Vladicka Gue clan.</div></div>
       <div class="suits">${['hit', 'strum', 'sing', 'glow', 'twist'].map(k => `<span>${glyph(k)}${SUITS[k].word}</span>`).join('')}</div>
     </div>`;
   }

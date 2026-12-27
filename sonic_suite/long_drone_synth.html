@@ -88,7 +88,7 @@ function shape() {   // send D to the sound, slowly
 }
 
 // ---------- playing ----------
-let fingers = 0, latch = false, tilt = null, moving = false, busy = false;
+let fingers = 0, latch = false, tilt = null, moving = false;
 function sound() { const on = fingers > 0 || latch ? 1 : 0; if (on !== D.on) { D.on = on; if (on) { core.initAudio(); core.hit({ a: 0, b: 0 }, 0); } } shape(); }
 function tell(m) { if ($('note').textContent !== m) $('note').textContent = m; }
 function where(p) { if (moving) return; const x = p.x - p.w / 2, y = p.y - p.h / 2, r = Math.min(p.w, p.h) / 2 - 26; if (Math.hypot(x, y) > 14) D.turn = (Math.atan2(x, -y) / (2 * Math.PI) * 8 + 8) % 8; D.amt = clamp(Math.hypot(x, y) / r, 0, 1); }
@@ -98,13 +98,9 @@ $('latch').onclick = () => { latch = !latch; P.wake(); $('latch').textContent = 
 k('lean').oninput = () => { D.lean = k('lean').value / 100; shape(); }; k('tip').oninput = () => { D.tip = k('tip').value / 100; shape(); };
 function flat(v, dead, full) { return Math.sign(v) * clamp((Math.abs(v) - dead) / (full - dead), 0, 1); }
 tilt = SonicTilt({ move: (x) => { moving = true; D.lean = flat(x.lean, 2.5, 50); D.tip = flat(x.tip, 4, 50); D.turn = (x.turn / 45 + 8) % 8; D.amt = 0.8; shape(); } });
-$('moveBtn').onclick = async () => {
-  if (busy) return; core.initAudio(); if (tilt.on()) { tilt.stop(); moving = false; D.lean = k('lean').value / 100; D.tip = k('tip').value / 100; shape(); mode(); return; }
-  busy = true; const r = await tilt.start(); busy = false; if (r !== 'ok') moving = false; mode();
-  if (r === 'denied') tell('Your phone said no to motion. Close this page, open it again and tap Allow. Until then, use your finger.'); if (r === 'none') tell('This one can’t feel itself move. Use your finger and the sliders.');
-};
+tilt.button($('moveBtn'), { before: () => core.initAudio(), say: tell, change: (on) => { moving = on; if (!on) { D.lean = k('lean').value / 100; D.tip = k('tip').value / 100; shape(); } mode(); } });
 $('fwd').onclick = () => { tilt.home(); tell('This way is forward now.'); };
-function mode() { const m = tilt.on(); $('moveBtn').className = 'b' + (m ? ' on' : ' go'); $('moveBtn').setAttribute('aria-pressed', String(m)); $('hand').hidden = m; $('fwd').hidden = !m; $('hint').textContent = m ? 'Turn around and each direction brings in a different overtone. Lean it and one string goes out of tune, so you hear a wobble. Hold it level to stop the wobble. Tip it away for bright and towards you for dark.' : 'Hold your finger inside the ring. Go around it for a different overtone, and further out to make the overtone louder.'; help(); }
+function mode() { const m = tilt.on(); $('hand').hidden = m; $('fwd').hidden = !m; $('hint').textContent = m ? 'Turn around and each direction brings in a different overtone. Lean it and one string goes out of tune, so you hear a wobble. Hold it level to stop the wobble. Tip it away for bright and towards you for dark.' : 'Hold your finger inside the ring. Go around it for a different overtone, and further out to make the overtone louder.'; help(); }
 function help() { tell(D.on ? (Math.abs(cents()) < 0.5 ? '' : 'Wobbling ' + wobble().toFixed(1) + ' times a second') : tilt.on() ? 'Put a thumb on the ring' : 'Put a finger on the ring'); }
 function wobble() { const f = hz() * [1, 3, 2][set.gap]; return Math.abs(f * (Math.pow(2, cents() / 1200) - 1)); }
 setInterval(() => { if (D.on) help(); }, 400);

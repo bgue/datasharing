@@ -12,21 +12,13 @@ Not built yet, unless it says so. Names are placeholders.
 ## Simple instruments, played with the phone's sensors
 
 ### 1. Long Drone
-Built. `sonic-tilt.js` reads the phone's position for the next two.
+Built. `sonic-tilt.js` reads how the phone is held and moved, for all three.
 
 ### 2. Singing Bowl
-Hold the phone flat and move it in small circles to keep the bowl ringing.
-
-- Circling speed (gyroscope): louder as you go. Too fast and it rattles. Stop and it fades by itself.
-- Tap the back (accelerometer): strikes it.
-- Settings: three bowl sizes.
+Built.
 
 ### 3. Compass Bells
-Eight bells standing in a circle around you. Face one and flick the phone to ring it.
-
-- Direction (compass) picks the bell. How hard you flick (accelerometer) is how loud.
-- No picture needed after a while. You learn where the notes are.
-- Settings: the scale.
+Built.
 
 ## Bigger ones
 
@@ -55,4 +47,4 @@ A normal piano keyboard with a step sequencer.
 
 ## Order
 
-2 and 3 (they share code with 1), 6, then 4.
+6, then 4.

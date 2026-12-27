@@ -95,6 +95,12 @@
       set: function (s) { if ('on' in s) D.on = s.on ? 1 : 0; ['lean', 'tip'].forEach(function (k) { if (k in s) D[k] = Math.max(-1, Math.min(1, s[k])); }); if ('turn' in s) D.turn = Math.max(0, Math.min(7.99, s.turn)); if ('amt' in s) D.amt = Math.max(0, Math.min(1, s.amt)); shape(); },
       tones: function () { return D.on ? [root(), root() + [0, 7, 12][set.gap]] : []; }
     }),
+    singing_bowl_synth: core12('Singing Bowl', '#fcd34d', 92, {}, {
+      get: function () { return { voice: core.voice, rub: G.rub }; },
+      set: function (s) { if ('voice' in s) P.setVoice(idx(s.voice, BOWLS)); if ('rub' in s) { G.rub = Math.max(0, Math.min(6, s.rub)); rubbing(); } },
+      tones: function () { return loud(G.rub) ? [note(core.voice)] : []; }
+    }),
+    compass_bells_synth: core12('Compass Bells', '#7dd3fc', 14),
     // These two change shape while a note is held, so the breath and the face are recorded instead of the finished note.
     windpipe_synth: core12('Windpipe', '#5eead4', 65, {}, {
       noHits: true,
