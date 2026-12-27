@@ -124,6 +124,7 @@
         b(m, 'Info', 'Info', 'i', function () { info(r.id); });
         b(m, 'Rename', 'Rename', 'r', function () { askName(r.id, function (v) { if (o.renamed) o.renamed(r.id, v); else rename(r.id, v); draw('m' + r.id); }); });
         b(m, 'Copy', 'Copy', 'c', function () { var c = copy(r.id); if (!c || c === 'full') { o.say(c ? full() : NOROOM); return; } more = ''; if (o.copied) o.copied(c); o.say('Made “' + label(c) + '”.'); draw('m' + c.id); });
+        b(m, 'Mix', 'Open in the Mix Room', 'x', function () { open(r.id); location.href = 'mix_room.html'; });
         b(m, 'Send', 'Send', 's', function () { (o.send || function (id) { go(id, 'send'); })(r.id); });
         b(m, 'Delete', 'Delete', 'd', function () { var was = open() === r.id, rec = get(r.id); more = ''; if (o.gone) o.gone(r.id); del(r.id); draw(); undo('Deleted “' + n + '”', function () { put(rec); if (was && !open()) open(r.id); if (o.back) o.back(rec, was); draw('m' + r.id); }); if (o.change) o.change(); });
       });
@@ -189,7 +190,7 @@
       ev.forEach(function (q) {
         var li = el('li'), w = q.by || 'Somebody', words;
         if (first) { words = w + ' made it' + (q.add.length ? ' on ' + kinds(q.add) : '') + ' and sent it'; first = false; }
-        else words = w + (q.add.length ? ' added ' + kinds(q.add) + ' and sent it on' : q.chg ? ' changed it and sent it on' : ' sent it on');
+        else words = w + (q.add.length ? ' added ' + kinds(q.add) + (q.mix ? ', mixed it' : '') + ' and sent it on' : q.mix ? ' mixed it and sent it on' : q.chg ? ' changed it and sent it on' : ' sent it on');
         li.appendChild(document.createTextNode(words + (q.name && q.name !== called ? ', called “' + q.name + '”' : ''))); if (q.name) called = q.name; li.appendChild(el('small', '', stamp(q.at))); ul.appendChild(li);
       });
       if (ev.length && (r.chg || !(r.links || []).length)) yours();
@@ -213,7 +214,7 @@
       function key(e) { if (document.querySelector('.sx-menu,.sf-info')) return; if (e.key === 'Escape') shut(); }
       function shut(id) { s.remove(); document.removeEventListener('keydown', key, true); draw(id || r.id); }
       x.onclick = function () { shut(); }; s.onclick = function (e) { if (e.target === s) shut(); }; document.addEventListener('keydown', key, true); top.appendChild(el('b', '', n)); top.appendChild(x); c.appendChild(top); c.appendChild(g); s.appendChild(c); document.body.appendChild(s);
-      [['Open', function () { go(r.id); }], ['Info', function () { info(r.id); }], ['Send', function () { go(r.id, 'send'); }], ['Rename', function () { askName(r.id, function (v) { rename(r.id, v); shut(); }); }],
+      [['Open', function () { go(r.id); }], ['Mix', function () { open(r.id); location.href = 'mix_room.html'; }], ['Info', function () { info(r.id); }], ['Send', function () { go(r.id, 'send'); }], ['Rename', function () { askName(r.id, function (v) { rename(r.id, v); shut(); }); }],
         ['Copy', function () { var k = copy(r.id); if (!k || k === 'full') { say.textContent = k ? full() : NOROOM; c.appendChild(say); return; } shut(k.id); }],
         ['Delete', function () { var was = open() === r.id, rec = get(r.id); del(r.id); shut(); undo('Deleted “' + n + '”', function () { put(rec); if (was && !open()) open(r.id); draw(r.id); }); }]].forEach(function (q) { var b = el('button', '', q[0]); b.onclick = q[1]; g.appendChild(b); });
       g.firstChild.focus();

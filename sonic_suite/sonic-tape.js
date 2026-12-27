@@ -4,10 +4,11 @@
    and plays it again, so a layer made on another synth keeps its own sound and nobody stores audio.
    A tape is a few KB. It travels as a short link, or as a MIDI file that other music apps can open too.
 
-   Tape:  { v: 2, bpm, beats: 16, len: bars from start to end (1 to 16; left out: as long as its longest layer), layers: [Layer] }
+   Tape:  { v: 2, bpm, beats: 16, len: bars from start to end (1 to 16; left out: as long as its longest layer), layers: [Layer], mix: { the settings for the whole mix } }
    Layer: { y: synth page without .html, m: muted, s: { slider id: value }, v: { state at the start }, b: beats long (1 to 16 bars; 16 beats when left out),
             p: [the bars it starts on, from 0] (left out: it goes round and round until the tape ends),
             r: the bpm it was recorded at, when the tape has been sped up or slowed down since (its ms below are at that speed),
+            x: { how it sits in the mix, see sonic-mix.js },
             f: [function names], e: [event], n: [[ms, midi, velocity, ms long, drum?, MIDI sound?]] }
    Event: [ms, i, ...args]   call f[i]        [ms, 's', { changed state }]        [ms, 'c', slider id, value]
    Older tapes (.tape.json with recorded sound) still load and play.
@@ -20,7 +21,7 @@
 (function () {
   'use strict';
   if (window.SonicTape) return;
-  var SYN = window.SonicTapeSynths, HERE = (location.pathname.split('/').pop() || '').replace(/\.html$/, ''), spec = SYN[HERE];
+  var SYN = window.SonicTapeSynths, HERE = (location.pathname.split('/').pop() || '').replace(/\.html$/, ''), ROOM = window.sonicMixRoom, spec = SYN[HERE] || (ROOM && { label: 'Mix Room', color: '#94a3b8' });
   var LENGTHS = [1, 2, 3, 4, 8, 12, 16], TAKES = [1, 2, 3, 4, 8, 16], ROW = 36, TOP = 26, MAX_LAYERS = 8, MAX_EVENTS = 5000, SLOW = 20, FAST = 300, AHEAD = 0.15, SAMPLE_MS = 30;
   var $ = function (id) { return document.getElementById(id); };
 
@@ -163,6 +164,7 @@
 
   // ---------- deck: audio ----------
   var Shelf = window.SonicShelf, layers = [], tapeBpm = 0, ctx = null, out = null, busFor = {}, waiting = {}, nextId = 1;
+  var tapeMix = null, M = null, mixing = false;   // tapeMix: the settings for the whole mix. M: sonic-mix.js, once it's needed
   var tapeLen = 0, cursor = 0, playing = false, began = 0, timer = null, rec = null, sel = null, busy = false, link = null;
 
   function hostBpm() { var e = $('bpmSlider'), v = e ? Number(e.value) : typeof bpm !== 'undefined' ? Number(bpm) : 112; return Math.max(SLOW, Math.min(FAST, Math.round(v) || 112)); }
@@ -205,17 +207,33 @@
     });
   }
   function gateFor(bus) { var g = ctx.createGain(); bus.connect(g); return g; }   // bus: muted or not. gate: shut while the layer waits for its next turn
-  function closeGuest(L) { if (L.g) { try { L.g.bus.disconnect(); L.g.gate.disconnect(); } catch (e) {} if (L.g.frame) { L.g.frame.remove(); delete busFor[L.g.name]; } L.g = null; L.on = false; L.now = null; } L.getting = null; }
+  function closeGuest(L) { if (L.g) { if (M) M.drop(L); try { L.g.bus.disconnect(); L.g.gate.disconnect(); } catch (e) {} if (L.g.frame) { L.g.frame.remove(); delete busFor[L.g.name]; } L.g = null; L.on = false; L.now = null; } L.getting = null; }
   function wire(L) {   // make sure a layer has something to play it with
     if (L.g) return Promise.resolve();
     if (L.audio) { var ab = ctx.createGain(); L.g = { bus: ab, gate: gateFor(ab) }; return Promise.resolve(); }
     return L.getting || (L.getting = openGuest(L.y).then(function (g) { if (!L.getting) { g.frame.remove(); return; } var w = g.api.load(L, tapeBpm); if (!w) { L.g = g; return; } return Promise.race([w, new Promise(function (r) { setTimeout(r, 15000); })]).then(function () { if (L.getting) L.g = g; else g.frame.remove(); }); }, function () { L.getting = null; L.bad = true; }));
   }
-  function wireAll() { return audio().then(function () { return Promise.all(layers.map(wire)); }); }
+  function wireAll() { return audio().then(function () { return Promise.all(layers.map(wire).concat(mixer())); }); }
+
+  // ---------- deck: the mix ----------
+  function mixed() { return !!tapeMix || layers.some(function (L) { return L.x; }); }
+  function mixer() {   // if sonic-mix.js can't be fetched, the tape plays without its mix
+    if (!ROOM && !mixed()) { mixing = false; return Promise.resolve(); }
+    return script('sonic-mix.js', function () { return window.SonicMix; }).then(function () { if (!window.SonicMix) return; if (!M) M = window.SonicMix(ctx, out, { compare: !!ROOM }); mixing = true; M.sync(layers, tapeMix, tapeBpm, cursor); });
+  }
+  function remix() { if (M && mixing) M.sync(layers, tapeMix, tapeBpm, cursor); }
+  function hits(L, from, to) {   // when its notes start, between two moments
+    var o = [], all = loopLen(), one = barSec(), sp = spots(L), k, drum = L.n.filter(function (x) { return x[4] && (x[1] === 35 || x[1] === 36); }), ns = drum.length ? drum : L.n;   // on a drum machine, that's the kick
+    for (k = Math.floor((from - began) / all); k <= Math.floor((to - began) / all); k++) sp.forEach(function (b, i) {
+      var a = began + k * all + b * one, end = Math.min(a + lenOf(L), began + k * all + (i + 1 < sp.length ? sp[i + 1] * one : all)); if (a > to || end < from) return;
+      ns.forEach(function (x) { var t = a + secs(L, x[0]); if (t > from && t <= to && t < end && o.indexOf(t) < 0) o.push(t); });
+    });
+    return o;
+  }
 
   // ---------- deck: playing ----------
-  function on(L) { if (!L.on) { L.g.gate.connect(out); L.on = true; } }
-  function off(L) { if (L.on) { try { L.g.gate.disconnect(out); } catch (e) {} L.on = false; } L.sleep = 0; }   // unplugged, a synth costs the phone nothing
+  function on(L) { if (!L.on) { L.g.to = mixing ? M.input(L) : out; L.g.gate.connect(L.g.to); L.on = true; } }
+  function off(L) { if (L.on) { try { L.g.gate.disconnect(L.g.to); } catch (e) {} L.on = false; } L.sleep = 0; }   // unplugged, a synth costs the phone nothing
   function cue(L, t) {   // be ready to play from t on
     L.at = t; L.now = null; L.fresh = true; L.until = 0; if (!L.g) return; off(L); on(L);
     L.g.bus.gain.cancelScheduledValues(0); L.g.bus.gain.setValueAtTime(L.m ? 0 : 1, ctx.currentTime); L.g.gate.gain.cancelScheduledValues(0); L.g.gate.gain.setValueAtTime(1, ctx.currentTime);
@@ -263,6 +281,7 @@
         else if (typeof ev[1] !== 'number' || now - t < 0.25) { L.g.api.play(ev, Math.max(t, now)); if (L.y === HERE && !L.m) light(L, ev, t - now); }   // after a stall, keep the knobs right but don't machine-gun the notes
       }
     });
+    if (mixing) M.tick({ now: now, to: to, began: began, one: barSec(), all: tapeBars(), hits: hits });
   }
   // The arrangement changed while it plays. zero: when bar 0 is now. A turn that no longer belongs stops here.
   function shift(zero, t) {
@@ -278,11 +297,12 @@
     if (playing && !rec) { shift(now - ((now - began) % was) % all, now); feed(); }
     var w = keep(); render(); if (w) say(w);
   }
-  // Moving a sound on this page's soundstage moves it in your takes on the tape as well: the one that's open, or all of them
+  // Moving a sound on this page's soundstage moves it on one track of the tape as well: the one that's open, or the newest. Each track keeps its own places and orbit
   var moving = null;
-  function placed() { var a = layers.filter(function (L) { return L.y === HERE && !L.audio; }); return a.indexOf(sel) >= 0 ? [sel] : visit ? [] : a; }
+  function placed() { var a = layers.filter(function (L) { return L.y === HERE && !L.audio; }); return a.indexOf(sel) >= 0 ? [sel] : visit ? [] : a.slice(-1); }
   function restage(st) {
-    if (rec || busy || peek) return; var a = placed(); if (a.length) seat(a, st);
+    if (rec || busy || peek) return; var a = placed(); if (!a.length) return; seat(a, st);
+    if (a[0] !== sel && layers.filter(function (L) { return L.y === HERE && !L.audio; }).length > 1) say('That moved your newest ' + name(a[0]) + ' track. For another one, tap its name, then ⋯ and Soundstage.');
   }
   function seat(a, st) {
     a.forEach(function (L) { L.v = Object.assign({}, L.v, { st: st }); L.e.forEach(function (e) { if (e[1] === 's' && e[2] && e[2].st != null) { e[2] = Object.assign({}, e[2]); delete e[2].st; } }); if (L.g && L.g.api) L.g.api.stage(st); });
@@ -308,7 +328,7 @@
       if (playing) { if (L.now) { L.now.t = to(L.now.t); L.now.end = to(L.now.end); } if (L.at > t) L.at = to(L.at); if (L.src) L.src.playbackRate.value = b / made(L); }
       if (L.g && L.g.api) L.g.api.tempo(b, playing ? t : null);
     });
-    if ($('bpmSlider')) write($('bpmSlider'), b); if (playing) feed(); speedo();
+    if ($('bpmSlider')) write($('bpmSlider'), b); remix(); if (playing) feed(); speedo();
   }
   function retimed() {   // the slider was let go
     if (rec || busy || peek || !layers.length) return; Shelf.undo(); if (playing && spec.clock && core.isPlaying()) { core.stop(); core.play(); }   // the page finds the tape's beat again
@@ -322,9 +342,9 @@
     if (!spec.show || typeof ev[1] !== 'number') return;
     setTimeout(function () { if (playing && !L.m && !document.hidden) try { spec.show(L.f[ev[1]], ev.slice(2)); } catch (e) {} }, Math.max(0, wait * 1000));
   }
-  function run(t0, bar) { playing = true; began = t0 - (bar || 0) * barSec(); layers.forEach(function (L) { cue(L, t0); }); clearInterval(timer); timer = setInterval(feed, 50); feed(); render(); draw(); }
+  function run(t0, bar) { playing = true; if (mixing) { M.stop(); remix(); } began = t0 - (bar || 0) * barSec(); layers.forEach(function (L) { cue(L, t0); }); clearInterval(timer); timer = setInterval(feed, 50); feed(); render(); draw(); }
   function stop() {
-    playing = false; clearInterval(timer); timer = null;
+    playing = false; clearInterval(timer); timer = null; if (mixing) M.stop();
     layers.forEach(function (L) { L.now = null; L.at = null; if (L.src) { try { L.src.stop(); } catch (e) {} L.src = null; } if (L.g) { L.g.bus.gain.cancelScheduledValues(0); L.g.bus.gain.setTargetAtTime(0, ctx.currentTime, 0.02); setTimeout(function () { if (!playing && L.g) off(L); }, 200); } });
     render();
   }
@@ -356,7 +376,7 @@
       if (ctx.state !== 'running') { say('Tap Play again to start the sound.'); return; }
       var t0 = ctx.currentTime + 0.12; if (cursor >= tapeBars()) cursor = 0; run(t0, peek ? 0 : cursor); inStep(t0, peek ? 0 : cursor);
       var bad = layers.filter(function (L) { return L.bad && !L.g; }).length;
-      say(bad ? bad + (bad === 1 ? ' layer' : ' layers') + ' could not open. Check your connection and tap Play again.' : 'Playing ' + layers.filter(function (L) { return !L.m; }).length + ' of ' + layers.length + ' at ' + tapeBpm + ' BPM');
+      say(bad ? bad + (bad === 1 ? ' layer' : ' layers') + ' could not open. Check your connection and tap Play again.' : 'Playing ' + layers.filter(function (L) { return !L.m; }).length + ' of ' + layers.length + ' at ' + tapeBpm + ' BPM' + (mixing && mixed() ? ', with its mix' : ''));
     }, function () { if (my !== turn) return; busy = false; say('Could not start the sound. Try again.'); });
   }
   // Play in the list: another tape has the deck for a moment, and the open one is put back afterwards
@@ -366,9 +386,9 @@
     var was = heard(); if (was === id) { if (peek) unpeek(); else stop(); return; }
     if (peek) unpeek(); if (cur && !visit && cur.id === id) { play(); return; }
     var r = Shelf.get(id), t = r && clean(r.tape); if (!t) { say('That tape would not open.'); return; }
-    if (playing) stop(); peek = { id: id, layers: layers, bpm: tapeBpm, len: tapeLen }; layers = t.layers; tapeBpm = t.bpm; tapeLen = t.len; play(); tapes.draw('p' + id);
+    if (playing) stop(); peek = { id: id, layers: layers, bpm: tapeBpm, len: tapeLen, mix: tapeMix }; layers = t.layers; tapeBpm = t.bpm; tapeLen = t.len; tapeMix = t.mix || null; play(); tapes.draw('p' + id);
   }
-  function unpeek() { if (!peek) return; turn++; busy = false; if (playing) stop(); layers.forEach(closeGuest); layers = peek.layers; tapeBpm = peek.bpm; tapeLen = peek.len; peek = null; render(); }
+  function unpeek() { if (!peek) return; turn++; busy = false; if (playing) stop(); layers.forEach(closeGuest); layers = peek.layers; tapeBpm = peek.bpm; tapeLen = peek.len; tapeMix = peek.mix; peek = null; render(); }
   function heard() { return peek ? peek.id : playing && cur && !visit ? cur.id : ''; }
 
   // ---------- deck: recording ----------
@@ -507,7 +527,7 @@
       next.b = beats; if (only ? only.p : bar || (!top && mine().some(function (L) { return L.p; }))) next.p = only ? only.p : [bar];
     }
     say('Getting ready…');
-    audio().then(function () { return Promise.all([openGuest(HERE)].concat(layers.map(wire))); }).then(function (r) {
+    audio().then(function () { return Promise.all([openGuest(HERE)].concat(layers.map(wire), mixer())); }).then(function (r) {
       busy = false;
       if (ctx.state !== 'running') { r[0].frame.remove(); render(); say('Tap Record again to start the sound.'); return; }
       if (roll && !playing) roll = false;
@@ -570,8 +590,8 @@
     L.s = r.s; L.v = r.v; L.f = r.f; L.n = r.n.sort(function (a, b) { return a[0] - b[0]; });
     L.e = r.e.map(function (e, i) { return [e, i]; }).sort(function (a, b) { return a[0][0] - b[0][0] || a[1] - b[1]; }).map(function (x) { return x[0]; });
     L.g = r.guest; delete L.r; L.g.api.load(L, tapeBpm);
-    var was = loopLen();
-    layers.splice(Math.min(r.at, layers.length), 0, L); sel = L;
+    var was = loopLen(), old = r.only || (r.was.ls.filter(function (x) { return layers.indexOf(x.L) < 0 && x.L.x; })[0] || {}).L; if (old && old.x) L.x = old.x;   // the same place in the mix
+    layers.splice(Math.min(r.at, layers.length), 0, L); sel = L; if (mixing || L.x) { if (!playing) mixer(); else remix(); }
     var over = r.was.ls.some(function (x) { return layers.indexOf(x.L) < 0 || x.L.b !== x.b || x.L.p !== x.p; }); r.was.ls.forEach(function (x) { if (layers.indexOf(x.L) < 0) closeGuest(x.L); });
     var t0 = r.t0 + r.ms / 1000;
     var next = (r.bar + r.beats / 4) % tapeBars();
@@ -582,8 +602,8 @@
   }
 
   // ---------- tapes in and out ----------
-  function data(L) { var o = { y: L.y, m: L.m ? 1 : 0, b: L.b || 16, s: L.s, v: L.v, f: L.f, e: L.e, n: L.n }; if (L.p) o.p = L.p; if (L.r && L.r !== tapeBpm) o.r = L.r; return o; }
-  function tape() { var t = { v: 2, bpm: tapeBpm, beats: 16, layers: layers.filter(function (L) { return !L.audio; }).map(data) }; if (tapeLen) t.len = tapeLen; if (title) t.name = title; return t; }
+  function data(L) { var o = { y: L.y, m: L.m ? 1 : 0, b: L.b || 16, s: L.s, v: L.v, f: L.f, e: L.e, n: L.n }; if (L.p) o.p = L.p; if (L.x) o.x = L.x; if (L.r && L.r !== tapeBpm) o.r = L.r; return o; }
+  function tape() { var t = { v: 2, bpm: tapeBpm, beats: 16, layers: layers.filter(function (L) { return !L.audio; }).map(data) }; if (tapeLen) t.len = tapeLen; if (tapeMix) t.mix = tapeMix; if (title) t.name = title; return t; }
   // What it's called, and the tape it was built on (its id), if somebody sent one
   var title = '', from = '', by = '';
   // cur: its place in My tapes, or null before the first layer. visit: somebody else's, playing here but not ours yet.
@@ -592,12 +612,26 @@
   function setName(n) { n = tidyName(n); if (n === title) return; title = n; var w = keep(); render(); if (w) say(w); }
   function num(x, lo, hi) { return typeof x === 'number' && isFinite(x) && x >= lo && x <= hi; }
   function plain(o) { return o && typeof o === 'object' && !Array.isArray(o); }
+  // A layer's mix and the tape's, in the right shape, with everything that does nothing left out. -> undefined when there's nothing left
+  function some(o) { return Object.keys(o).length ? o : undefined; }
+  function tidyX(x) {
+    if (!plain(x)) return undefined; var o = {}, to = function (v, d) { var m = Math.pow(10, d); return Math.round(v * m) / m; }, lim = function (k, lo, hi, none) { if (num(x[k], lo, hi) && x[k] !== none) o[k] = to(x[k], 1); };
+    lim('lv', -60, 6, 0); lim('cut', 20, 400); lim('lo', -12, 12, 0); lim('mi', -12, 12, 0); lim('hi', -12, 12, 0); lim('sq', 0, 100, 0); lim('rm', 0, 100, 0); lim('ec', 0, 100, 0); lim('w', 0, 200, 100);
+    ['id', 'dk'].forEach(function (k) { if (num(x[k], 1, 9999) && x[k] % 1 === 0) o[k] = x[k]; });
+    if (Array.isArray(x.p) && num(x.p[0], -1, 1) && num(x.p[1], -1, 1)) o.p = [to(x.p[0], 2), to(x.p[1], 2)];
+    var used = {}, k = Array.isArray(x.k) ? x.k.filter(function (a) { return Array.isArray(a) && num(a[0], 1, 15) && a[0] % 1 === 0 && !used[a[0]] && num(a[1], -60, 6) && num(a[2], -1, 1) && num(a[3], -1, 1) && (used[a[0]] = 1); }).slice(0, 8).map(function (a) { return [a[0], to(a[1], 1), to(a[2], 2), to(a[3], 2), a[4] ? 1 : 0]; }).sort(function (a, b) { return a[0] - b[0]; }) : []; if (k.length) o.k = k;
+    var v = x.mv; if (plain(v) && num(v.b, 0.25, 256)) { var q = Array.isArray(v.q) ? v.q.slice(0, 64) : null; if (q && q.length >= 4 && q.length % 2 === 0 && q.every(function (n) { return num(n, -1, 1); })) o.mv = { b: v.b, m: v.m === 1 || v.m === 2 ? v.m : 0, q: q.map(function (n) { return to(n, 2); }) }; else if (!q) o.mv = { b: v.b, c: v.c < 0 ? -1 : 1 }; }
+    return some(o);
+  }
+  function tidyMix(m) {
+    if (!plain(m)) return undefined; var o = {}; if (m.rk === 1 || m.rk === 2) o.rk = m.rk; if (m.et === 0 || m.et === 2 || m.et === 3) o.et = m.et; if (num(m.gl, 1, 100)) o.gl = Math.round(m.gl); if (m.ld) o.ld = 1; return some(o);
+  }
   function clean(t) {   // a tape we didn't make -> one we can trust the shape of, or null
     if (!plain(t) || t.v !== 2 || !num(t.bpm, SLOW, FAST) || t.beats !== 16 || !Array.isArray(t.layers)) return null;
     var ls = t.layers.slice(0, MAX_LAYERS).filter(function (L) { return plain(L) && typeof L.y === 'string' && Object.prototype.hasOwnProperty.call(SYN, L.y) && Array.isArray(L.e) && Array.isArray(L.n) && Array.isArray(L.f); }).map(function (L) {
       var b = num(L.b, 4, 64) && L.b % 4 === 0 ? L.b : 16, p = Array.isArray(L.p) ? L.p.filter(function (x, i) { return num(x, 0, 15) && x % 1 === 0 && L.p.indexOf(x) === i; }).sort(function (a, c) { return a - c; }) : undefined, spd = num(L.r, SLOW, FAST) ? L.r : undefined, ms = b * 60000 / (spd || t.bpm);
       return {
-        r: spd, y: L.y, m: L.m ? 1 : 0, b: b, p: p, s: plain(L.s) ? L.s : {}, v: plain(L.v) ? L.v : {}, f: L.f.slice(0, 16).map(String),
+        r: spd, y: L.y, m: L.m ? 1 : 0, b: b, p: p, x: tidyX(L.x), s: plain(L.s) ? L.s : {}, v: plain(L.v) ? L.v : {}, f: L.f.slice(0, 16).map(String),
         e: L.e.slice(0, MAX_EVENTS).filter(function (e) {
           return Array.isArray(e) && e.length < 12 && num(e[0], 0, ms) && (e[1] === 's' ? plain(e[2]) : e[1] === 'c' ? typeof e[2] === 'string' : num(e[1], 0, 15) &&
             e.slice(2).every(function (x) { return x === null || num(x, -1e6, 1e6) || typeof x === 'boolean' || (typeof x === 'string' && x.length < 24); }));
@@ -605,7 +639,7 @@
         n: L.n.slice(0, MAX_EVENTS).filter(function (n) { return Array.isArray(n) && num(n[0], 0, ms + 2000) && num(n[1], 0, 127) && num(n[2], 0, 127) && num(n[3], 0, 60000) && (n[5] == null || num(n[5], 0, 127)); })
       };
     });
-    return ls.length ? { bpm: t.bpm, len: LENGTHS.indexOf(t.len) >= 0 ? t.len : 0, layers: ls, name: tidyName(t.name) } : null;
+    return ls.length ? { bpm: t.bpm, len: LENGTHS.indexOf(t.len) >= 0 ? t.len : 0, layers: ls, mix: tidyMix(t.mix), name: tidyName(t.name) } : null;
   }
   // Saves the open tape. ours: this makes a visitor ours (a new layer, or it was sent on). -> '' or what went wrong, in words
   function keep(ours) {
@@ -622,7 +656,7 @@
   }
   function place(t, o) {   // into the deck. Its synths load when they're needed.
     if (playing) stop(); layers.forEach(closeGuest); Shelf.undo();
-    layers = t ? t.layers : []; if (t) tapeBpm = home = t.bpm; tapeLen = t && t.len || 0; cursor = 0; sel = null; link = null; title = t && t.name || ''; from = o.from || ''; by = o.by || ''; cur = o.rec || null; visit = !!o.visit;
+    layers = t ? t.layers : []; if (t) tapeBpm = home = t.bpm; tapeLen = t && t.len || 0; tapeMix = t && t.mix || null; cursor = 0; sel = null; link = null; title = t && t.name || ''; from = o.from || ''; by = o.by || ''; cur = o.rec || null; visit = !!o.visit;
     render();
   }
   function ready() { var b = $('bpmSlider'); if (b) write(b, tapeBpm); audio(); layers.forEach(wire); }   // so what you add is in time, and Play is quick
@@ -636,14 +670,14 @@
   function follow() {   // the open tape comes along to this synth
     var id = Shelf.open(), v = id === 'visit' ? Shelf.visit() : null, r = v ? null : Shelf.get(id), t = clean((v || r || {}).tape);
     if (!t) { if (layers.length || cur) place(null, {}); return false; }
-    if (!Shelf.can(HERE, t)) {   // you can play this synth, but not add it to that tape yet
+    if (!ROOM && !Shelf.can(HERE, t)) {   // you can play this synth, but not add it to that tape yet
       if (layers.length || cur) place(null, {}); say('You can’t add ' + SYN[HERE].label + ' to “' + (v ? t.name || 'that tape' : Shelf.label(r)) + '” yet. Record here to start a new tape. Once you’ve sent it to somebody, you can add ' + SYN[HERE].label + ' to any tape.'); return true;
     }
     place(t, v ? { from: v.from, by: v.by, visit: true } : { from: r.from, by: r.by, rec: r });
     say('“' + called() + '” is open. ' + (layers.length < MAX_LAYERS ? 'Record adds layer ' + (layers.length + 1) + ', or tap + New.' : 'It’s full. Tap + New to start another.')); return true;
   }
   function openTape(id, how) {
-    var o = Shelf.get(id); if (o && !Shelf.can(HERE, o.tape)) { Shelf.go(id, how); return false; }   // not on this synth: go to one it was made on
+    var o = Shelf.get(id); if (o && !ROOM && !Shelf.can(HERE, o.tape)) { Shelf.go(id, how); return false; }   // not on this synth: go to one it was made on
     Shelf.open(id); if (!follow()) { say('That tape would not open.'); return false; } ready(); return true; }
   function newTape() {
     if (rec || busy) return; var was = cur && !visit ? '“' + called() + '” is in My tapes. ' : '';
@@ -685,7 +719,7 @@
     });
     return { bpm: tapeBpm, tracks: tracks, data: JSON.stringify(tape()) };
   }
-  function fileName(ext) { var n = title.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); return (n || 'sonic-tape-' + plural(layers.length).replace(' ', '-')) + '-' + tapeBpm + 'bpm' + ext; }
+  function fileName(ext) { var n = title.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); return (n || 'sonic-tape-' + plural(layers.length).replace(' ', '-')) + (M && mixing && M.mode() === 'head' && !/mid$/.test(ext) ? '-for-headphones' : '') + '-' + tapeBpm + 'bpm' + ext; }
   function saveMidi() { return window.SonicExport.saveMidi(song(), fileName('.mid')).then(function (r) { if (r !== 'cancelled') say('Saved. To open it here again, use Load a tape in the ⋯ menu.'); }); }
 
   function needTape() {
@@ -700,12 +734,13 @@
   }
   function script(src, ok) { return ok() ? Promise.resolve() : new Promise(function (r) { var s = document.createElement('script'); s.src = src; s.onload = s.onerror = function () { r(); }; document.head.appendChild(s); }); }
 
+  function PAGE() { return ROOM ? layers[layers.length - 1].y : HERE; }   // the synth a link opens
   // -> url, 'card' (the server wants a card code first) or null
   function upload(by) {
     var ctl = window.AbortController ? new AbortController() : null, to = setTimeout(function () { if (ctl) ctl.abort(); }, 10000), card = window.SonicCard;
-    return fetch('/api/tapes', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, card ? card.auth() : {}), body: JSON.stringify({ kind: 'notes', synth: HERE + '.html', by: by || undefined, from: from || undefined, tape: tape() }), signal: ctl ? ctl.signal : undefined })
+    return fetch('/api/tapes', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, card ? card.auth() : {}), body: JSON.stringify({ kind: 'notes', synth: PAGE() + '.html', by: by || undefined, from: from || undefined, tape: tape() }), signal: ctl ? ctl.signal : undefined })
       .then(function (r) { clearTimeout(to); if (r.status === 401 && card) { card.forget(); return 'card'; } if (r.status === 400 && by) return r.json().then(function (j) { return j.error === 'bad_name' ? 'name' : null; }); return r.ok ? r.json() : null; })
-      .then(function (j) { if (j === 'card' || j === 'name') return j; if (!j || !j.url) return null; if (card) card.remember(j, HERE + '.html'); if (window.SonicLog) { window.SonicLog.sent(j.url); Shelf.gain([HERE].concat(layers.map(function (L) { return L.y; }))); window.SonicLog.won(j.prizes); } return j.url; })
+      .then(function (j) { if (j === 'card' || j === 'name') return j; if (!j || !j.url) return null; if (card) card.remember(j, PAGE() + '.html'); if (window.SonicLog) { window.SonicLog.sent(j.url); Shelf.gain([HERE].concat(layers.map(function (L) { return L.y; }))); window.SonicLog.won(j.prizes); } return j.url; })
       .catch(function () { clearTimeout(to); return null; });
   }
   function share() {
@@ -749,10 +784,12 @@
     var secs = Math.round(loopLen() + runUp() * barSec()) + 1, wait = n ? ' Takes ' + secs + ' seconds to make.' : '', first = function (f) { return function () { if (!layers.length) say('Record a layer first.'); else if (!n) say('Every layer is muted.'); else f(); }; };
     b.push(['Sound as .mp3', first(function () { bounce('mp3'); }), 'The whole tape as one file. It plays in Messages, Mail and everywhere else.' + wait]);
     b.push(['Sound as .wav', first(function () { bounce('wav'); }), 'The same thing in full quality. A bigger file.' + wait]);
-    b.push(['Each layer as its own .wav', first(function () { bounce('layers'); }), 'For GarageBand or Ableton. Every file is exactly ' + (n ? bars(tapeBars() * 4) : 'as') + ' long' + (n ? '' : ' as the tape') + '.']);
+    b.push(['Each layer as its own .wav', first(function () { bounce('layers'); }), (mixed() ? 'Without the mix. ' : '') + 'For GarageBand or Ableton. Every file is exactly ' + (n ? bars(tapeBars() * 4) : 'as') + ' long' + (n ? '' : ' as the tape') + '.']);
+    if (mixed()) b.push(['Each layer with its mix, as .wav', first(function () { bounce('stems'); }), 'Level, tone and place are on each file. The shared room, echo and glue are left out.']);
     if (notes) b.push(['Tape as a MIDI file (.mid)', saveMidi, 'Small. Load it here and it sounds the same. GarageBand and Ableton read the notes and play them on their own instruments.']);
-    if (snaps()) b.push([(snapOn() ? '✓ ' : '') + 'Snap to the beat', flipSnap, snapOn() ? 'On. Your taps are moved onto the beat as you record. Tap to turn it off.' : 'Off. Your taps stay exactly where you played them. Tap to turn it on.']);
-    if (stage()) b.push(['Soundstage', function () { stage().sheet(); }, 'Move sounds left, right and further away, or let them drift slowly around you.']);
+    if (!ROOM) b.push(['Mix Room', function () { if (!notes) say('Record a layer first.'); else toRoom(); }, 'Set how loud each track is and where it sits, and add echo and a room. Good on a laptop.']);
+    if (!ROOM && snaps()) b.push([(snapOn() ? '✓ ' : '') + 'Snap to the beat', flipSnap, snapOn() ? 'On. Your taps are moved onto the beat as you record. Tap to turn it off.' : 'Off. Your taps stay exactly where you played them. Tap to turn it on.']);
+    if (!ROOM && stage()) b.push(['Soundstage', function () { stage().sheet(); }, 'Move sounds left, right and further away, or let them drift slowly around you.']);
     b.push(['Load a tape', function () { $('tdLoadInput').click(); }, 'Open a tape file somebody sent you.']);
     window.SonicExport.more(b, n ? (notes ? 'midi' : 'wav') : '');
   }
@@ -775,22 +812,23 @@
   function toSound(t, tick) {
     t = clean(t); if (!t) return Promise.reject(new Error('That tape would not open.')); if (rec || busy || peek) return Promise.reject(new Error('The tape deck is busy. Try again in a moment.'));
     return new Promise(function (ok, no) {
-      if (playing) stop(); peek = { id: '', layers: layers, bpm: tapeBpm, len: tapeLen }; layers = t.layers; tapeBpm = t.bpm; tapeLen = t.len; var n = tapeBars(), said = say, up = window.sonicStayUp; window.sonicStayUp = true; say = tick || function () {};
+      if (playing) stop(); peek = { id: '', layers: layers, bpm: tapeBpm, len: tapeLen, mix: tapeMix }; layers = t.layers; tapeBpm = t.bpm; tapeLen = t.len; tapeMix = t.mix || null; var n = tapeBars(), said = say, up = window.sonicStayUp; window.sonicStayUp = true; say = tick || function () {};
       var end = function () { say = said; window.sonicStayUp = up; if (out) out.gain.value = 0.85; unpeek(); };
       audio().then(function () { out.gain.value = 0; bounce('raw', function (chs, m) { end(); if (chs) ok({ chs: chs, rate: ctx.sampleRate, bpm: t.bpm, bars: n, name: t.name }); else no(new Error(m)); }); }, function () { end(); no(new Error('The sound had not started. Try that again.')); });
     });
   }
   function bounce(kind, got) {
-    if (busy) return; if (playing) stop();
+    if (busy) return; if (playing) stop(); if (M) { M.solo([]); M.before(false); }
     busy = true; say('Getting the synths ready…');
     var off = function (m) { busy = false; if (got) got(null, m); else say(m); };
     wireAll().then(function () {
       var ls = layers.filter(function (L) { return !L.m && L.g; }); if (!ls.length || ctx.state !== 'running') return off(ls.length ? 'The sound had not started. Try that again.' : 'Every layer is muted.');
-      var rate = ctx.sampleRate, len = Math.round(loopLen() * rate), split = kind === 'layers', chans = (split ? ls.length * 2 : 2) + 1, have = 0, start = -1, pre = Math.round(runUp() * barSec() * rate), all = [], live = true;
+      var rate = ctx.sampleRate, len = Math.round(loopLen() * rate), stems = kind === 'stems', split = kind === 'layers' || stems, whole = mixing && !split, chans = (split ? ls.length * 2 : 2) + 1, have = 0, start = -1, pre = Math.round(runUp() * barSec() * rate), all = [], live = true;
       if ((chans - 1) * len * 4 > 130e6) return off('That is too much sound for a phone to hold at once. Mute some layers, save, then do the others.');
       for (var z = 0; z < chans - 1; z++) all.push(new Float32Array(len));
       var merge = ctx.createChannelMerger(chans), sp = ctx.createScriptProcessor(16384, chans, 1), mark = ctx.createConstantSource(), splits = [], t0 = ctx.currentTime + 0.5;
-      ls.forEach(function (L, i) { var s = ctx.createChannelSplitter(2), st = ctx.createGain(); st.channelCount = 2; st.channelCountMode = 'explicit'; L.tap = st; st.connect(s); s.connect(merge, 0, split ? i * 2 : 0); s.connect(merge, 1, split ? i * 2 + 1 : 1); splits.push(st); });
+      if (whole) { var ms = ctx.createChannelSplitter(2), mt = ctx.createGain(); mt.channelCount = 2; mt.channelCountMode = 'explicit'; M.tap.connect(mt); mt.connect(ms); ms.connect(merge, 0, 0); ms.connect(merge, 1, 1); splits.push(mt, ms); }
+      else ls.forEach(function (L, i) { var s = ctx.createChannelSplitter(2), st = ctx.createGain(); st.channelCount = 2; st.channelCountMode = 'explicit'; L.tap = st; st.connect(s); s.connect(merge, 0, split ? i * 2 : 0); s.connect(merge, 1, split ? i * 2 + 1 : 1); splits.push(st); });
       // the last channel jumps to 1 on the first beat, so every layer is cut on the same sample
       var mg = ctx.createGain(); mg.gain.setValueAtTime(0, 0); mg.gain.setValueAtTime(1, t0); mark.connect(mg); mark.start(); mg.connect(merge, 0, chans - 1);
       merge.connect(sp); sp.connect(ctx.sonicOut || ctx.destination);
@@ -805,13 +843,13 @@
         }
         have += n; if (start >= 0 && have >= start + pre + len) done();
       };
-      run(t0, tapeBars() - runUp()); ls.forEach(function (L) { L.g.gate.connect(L.tap); });
+      run(t0, tapeBars() - runUp()); if (!whole) ls.forEach(function (L) { L.from = stems && mixing ? M.after(L) : L.g.gate; L.from.connect(L.tap); });
       var gone = setTimeout(function () { if (live) { tidy(); off('That took too long. Keep this page open while it records, then try again.'); } }, (loopLen() + runUp() * barSec()) * 1000 + 15000);
-      function tidy() { clearTimeout(gone); sp.onaudioprocess = null; stop(); ls.forEach(function (L) { try { L.g.gate.disconnect(L.tap); } catch (e) {} L.tap = null; }); [merge, sp, mg].concat(splits).forEach(function (x) { try { x.disconnect(); } catch (e) {} }); mark.stop(); live = false; }
+      function tidy() { clearTimeout(gone); sp.onaudioprocess = null; stop(); if (whole) try { M.tap.disconnect(mt); } catch (e) {} ls.forEach(function (L) { try { L.from.disconnect(L.tap); } catch (e) {} L.tap = L.from = null; }); [merge, sp, mg].concat(splits).forEach(function (x) { try { x.disconnect(); } catch (e) {} }); mark.stop(); live = false; }
       function done() {
         tidy(); var peak = 0; all.forEach(function (o) { for (var i = 0; i < len; i++) { var x = Math.abs(o[i]); if (x > peak) peak = x; } });
         if (got) { busy = false; if (peak > 0.95) all.forEach(function (o) { for (var i = 0; i < len; i++) o[i] *= 0.95 / peak; }); got(all); return; }
-        if (kind !== 'layers') {
+        if (!split) {
           say('Making the file…');
           setTimeout(function () { sound(kind, mix(all, len, rate), rate).then(function (f) {
             off('Your sound file is ready');
@@ -821,7 +859,7 @@
           return;
         }
         if (peak > 0.98) all.forEach(function (o) { for (var i = 0; i < o.length; i++) o[i] *= 0.98 / peak; });   // one gain for all, so the mix stays put
-        var files = ls.map(function (L, i) { return { name: (layers.indexOf(L) + 1) + '-' + name(L).toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + tapeBpm + 'bpm.wav', bytes: window.SonicExport.wav([all[i * 2], all[i * 2 + 1]], rate) }; });
+        var files = ls.map(function (L, i) { return { name: (layers.indexOf(L) + 1) + '-' + name(L).toLowerCase().replace(/[^a-z0-9]+/g, '-') + (stems ? '-mixed' : '') + '-' + tapeBpm + 'bpm.wav', bytes: window.SonicExport.wav([all[i * 2], all[i * 2 + 1]], rate) }; });
         off('Sound files ready');
         sheet('Sound files ready', plural(files.length) + ' at ' + tapeBpm + ' BPM. Set your song to the same tempo and they line up.', [['Save them', function () { window.SonicExport.saveWavs(files, fileName('')).then(function (r) { if (r !== 'cancelled') say('Saved'); }); }]]);
       }
@@ -859,7 +897,7 @@
   }
 
   // ---------- screen ----------
-  var say = function (m) { $('tdStatus').textContent = m; if (tapes) tapes.say(m); };
+  var say = function (m) { $('tdStatus').textContent = m; if (tapes) tapes.say(m); if (ROOM && ROOM.say) ROOM.say(m); };
   function name(L) { return L.audio ? L.label : SYN[L.y].label; }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; if (tag === 'button') e.type = 'button'; return e; }
   function sheet(title, text, buttons, isUrl) {
@@ -872,7 +910,7 @@
   }
   function btn(cls, text, label, fn) { var x = el('button', cls, text); if (label) x.setAttribute('aria-label', label); x.onclick = function () { if (rec || busy) return; fn(); }; return x; }
   function render() {
-    var n = layers.length, row = $('tdLayersRow'); if (tapes) tapes.draw(); if (peek) return;
+    var n = layers.length, row = $('tdLayersRow'); if (tapes) tapes.draw(); if (ROOM && ROOM.changed) ROOM.changed(); if (peek) return;
     if (sel && layers.indexOf(sel) < 0) sel = null;
     $('tdName').textContent = called() + (visit && title && by ? ', from ' + by : ''); $('tdName').disabled = !n; $('tdMine').textContent = 'My tapes' + (Shelf.count() ? ' (' + Shelf.count() + ')' : ''); $('tdNew').hidden = !n;
     var pb = $('tdPlayBtn'), word = rec ? 'Stop' : playing ? 'Pause' : 'Play'; pb.innerHTML = ICON[word]; pb.appendChild(el('span', '', word)); pb.setAttribute('aria-label', rec ? 'Stop recording and keep it' : word); if (!rec) $('tdRecBtn').textContent = '● Record';
@@ -907,10 +945,11 @@
     if (L.y !== HERE && !L.audio) { var a = el('a', '', 'Open'); a.href = L.y + '.html?tape=mine'; a.setAttribute('aria-label', 'Go to ' + name(L) + '. This tape comes too'); acts.appendChild(a); }
     if (!L.audio) acts.appendChild(btn('', 'Redo', (L.y === HERE ? 'Record again: ' : 'Go and record again: ') + name(L), function () { redo(L); }));
     if (!L.audio && L.y === HERE) acts.appendChild(btn('', 'Record on top', 'Keep this and record another ' + name(L) + ' with it', function () { record(null, true); }));
-    var extra = []; if (!L.audio) extra.push(['Soundstage', function () { stageFor(L); }]); if (all > size) extra.push(['Play it only at the end', function () { arrange(function () { L.p = [all - size]; hold(); }); }]);
+    var extra = []; if (!L.audio) extra.push(['Soundstage', function () { stageFor(L); }], ['Mix Room', toRoom]); if (all > size) extra.push(['Play it only at the end', function () { arrange(function () { L.p = [all - size]; hold(); }); }]);
     if (extra.length) acts.appendChild(btn('', '⋯', 'More for ' + name(L), function () { sheet(name(L), '', extra); }));
     acts.appendChild(btn('st-del', 'Remove', 'Remove ' + name(L), function () { remove(layers.indexOf(L)); })); box.appendChild(acts);
   }
+  function toRoom() { if (rec || busy) return; if (playing) stop(); location.href = 'mix_room.html'; }   // the open tape is saved, so it comes along
   function hold() { if (!tapeLen) tapeLen = tapeBars(); }   // once something is placed, the loop keeps its length
   function place1(L, k) {
     var sp = spots(L).slice(), i = sp.indexOf(k), size = (L.b || 16) / 4;
@@ -1033,7 +1072,18 @@
       }).catch(function () { follow(); say('That tape has expired or was removed.'); });
     });
   }
+  var saving = 0;
+  function saveMix() { clearTimeout(saving); saving = 0; if (rec || busy || peek || !layers.length) return; var theirs = visit, w = keep(true); if (w) say(w); else if (theirs) { say('This is your own copy now. ' + (by ? by + '’s' : 'The') + ' tape stays as it was.'); render(); } }
+  if (ROOM) window.addEventListener('pagehide', function () { if (saving) saveMix(); });
+  var room = ROOM && {
+    layers: function () { return layers; }, mix: function () { return tapeMix || {}; }, name: name, color: function (L) { return L.audio ? L.color : SYN[L.y].color; }, title: called, visit: function () { return visit; }, id: function () { return cur && !visit ? cur.id : visit ? 'visit' : ''; },
+    set: function (L, x) { x = tidyX(x); if (x) L.x = x; else delete L.x; remix(); clearTimeout(saving); saving = setTimeout(saveMix, 700); },
+    setMix: function (m) { tapeMix = tidyMix(m) || null; remix(); clearTimeout(saving); saving = setTimeout(saveMix, 700); },
+    play: play, pause: pause, goTo: goTo, busy: function () { return busy; }, engine: function () { return M; }, bars: tapeBars, bpm: function () { return tapeBpm; }, where: function () { return playing ? where() : cursor; }, cursor: function () { return cursor; }, gone: function () { return playing ? Math.max(0, (ctx.currentTime - lag() - began) / barSec()) : cursor; },
+    mute: mute, parts: stageFor, tapes: myTapes, rename: setName, send: share, more: moreMenu
+  };
   window.SonicTape = {
+    room: room, bounce: bounce, tidyX: tidyX, tidyMix: tidyMix,
     _guest: prepareGuest, toSound: toSound,
     _ready: function (n, api) { var w = waiting[n]; delete waiting[n]; if (w) w(api); },
     live: live, restage: restage, stageOf: stageOf, tape: tape, clean: clean, layers: function () { return layers; }, isPlaying: function () { return playing; }, note: note,

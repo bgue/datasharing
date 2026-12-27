@@ -252,9 +252,17 @@ function expired(meta) { return Date.now() - meta.lastOpened > TTL_MS; }
 
 // What somebody called their tape: one short line of plain text
 const tapeName = (n) => typeof n === 'string' ? n.normalize('NFC').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e\u2066-\u2069<>]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 30).trim() : '';
+// A layer's place in the mix, or the settings for the whole mix: a few numbers. sonic-tape.js checks what each one means.
+function badMix(x, most) {
+  if (x === undefined) return false; if (!x || typeof x !== 'object' || Array.isArray(x)) return true;
+  const num = (v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 9999, nums = (a, n) => Array.isArray(a) && a.length <= n && a.every(num), keys = Object.keys(x);
+  return keys.length > most || keys.some(k => k === 'k' ? !Array.isArray(x.k) || x.k.length > 8 || !x.k.every(a => nums(a, 5)) : k === 'p' ? !nums(x.p, 2) : k === 'mv' ? !x.mv || typeof x.mv !== 'object' || Object.keys(x.mv).length > 4 || Object.keys(x.mv).some(j => j === 'q' ? !nums(x.mv.q, 64) : !num(x.mv[j])) : !num(x[k]));
+}
+const mixOf = (t) => JSON.stringify([t.layers.map(L => L.x || 0), t.mix || 0]);
 function badTape(t) {
   if (!t || typeof t !== 'object' || t.v !== 2 || !(t.bpm >= 20 && t.bpm <= 300) || !Array.isArray(t.layers) || !t.layers.length || t.layers.length > MAX_LAYERS) return 'That is not a note tape.';
-  for (const L of t.layers) if (!L || typeof L.y !== 'string' || !SYNTH_RE.test(L.y + '.html') || !Array.isArray(L.e) || !Array.isArray(L.n)) return 'A layer in that tape is broken.';
+  for (const L of t.layers) if (!L || typeof L.y !== 'string' || !SYNTH_RE.test(L.y + '.html') || !Array.isArray(L.e) || !Array.isArray(L.n) || badMix(L.x, 14)) return 'A layer in that tape is broken.';
+  if (badMix(t.mix, 6)) return 'The mix on that tape is broken.';
   return '';
 }
 function validateManifest(man) {
@@ -332,8 +340,8 @@ async function createTape(req, res) {
     register.write('tape', { synth: manifest.synth, who: manifest.by, device: device && device.id, phone: phoneOf(req.headers['user-agent']), name: manifest.tape.name });
     if (device && manifest.by) {
       const remix = await isRemix(from, manifest).catch(() => false);
-      // the name doesn't count: a tape with a new name is the same tape
-      prizes = await creditTape(device.id, manifest.by, sha256(JSON.stringify([manifest.tape.bpm, manifest.tape.layers])), remix ? ['share', 'remix'] : ['share']).catch(e => { console.error('tape credit', e.message); return null; });
+      // the name and the mix don't count: a tape with a new name or a new mix is the same tape
+      prizes = await creditTape(device.id, manifest.by, sha256(JSON.stringify([manifest.tape.bpm, manifest.tape.layers.map(L => ({ ...L, x: undefined }))])), remix ? ['share', 'remix'] : ['share']).catch(e => { console.error('tape credit', e.message); return null; });
     }
   }
 
@@ -650,6 +658,7 @@ async function addStep(id, meta, man, from) {
   meta.step = { by: man.by || '', name: man.tape.name || '', at: meta.created, layers: man.tape.layers.length, add: man.tape.layers.filter(L => { const i = had.indexOf(layerKey(L)); if (i >= 0) had.splice(i, 1); return i < 0; }).map(L => L.y) };
   if (!known) return;
   if (JSON.stringify([was.bpm, was.name || '', was.layers]) !== JSON.stringify([man.tape.bpm, man.tape.name || '', man.tape.layers])) meta.step.chg = 1;   // not the same tape that came in
+  if (mixOf(was) !== mixOf(man.tape)) meta.step.mix = meta.step.chg = 1;
   meta.trail = (old.trail || []).concat(Object.assign({ id: from }, old.step)).slice(-MAX_STEPS);
   await changeMeta(from, (m) => { m.kids = (m.kids || []).concat(id).slice(-MAX_STEPS); });
 }
@@ -657,7 +666,7 @@ async function travels(req, res, id) {
   const wait = limited('read', clientIp(req)); if (wait) return err(res, 429, 'rate_limited', 'Slow down.', { 'Retry-After': String(wait) });
   const meta = ID_RE.test(id) ? await readMeta(id) : null;
   if (!meta || meta.hidden || meta.kind !== 'notes' || expired(meta)) return err(res, 404, 'not_found', 'This tape does not exist or has expired.');
-  const steps = [], seen = new Set(), tell = (s) => { if (s && s.at) steps.push({ by: s.by, name: s.name, at: s.at, layers: s.layers, add: s.add, chg: s.chg }); };
+  const steps = [], seen = new Set(), tell = (s) => { if (s && s.at) steps.push({ by: s.by, name: s.name, at: s.at, layers: s.layers, add: s.add, chg: s.chg, mix: s.mix }); };
   for (const s of meta.trail || []) { seen.add(s.id); tell(s); }
   const line = [id];
   while (line.length && seen.size < 100) { const k = line.shift(); if (seen.has(k)) continue; seen.add(k); const m = k === id ? meta : await readMeta(k); if (!m || m.hidden) continue; tell(m.step); line.push(...(m.kids || [])); }

@@ -607,6 +607,14 @@ test('a tape’s travels: who started it, who changed it, who sent it on', async
   assert.strictEqual(await trip(one.id), 404); assert.strictEqual(await trip('xx'), 404);
 });
 
+test('a mix: kept, noted in the travels, and junk is turned away', async () => {
+  const L = (x) => ({ y: 'moss_synth', e: [[1, 0, 1]], n: [], x }), up = (by, from, layers, mix) => post({ kind: 'notes', synth: 'moss_synth.html', by, from, tape: { v: 2, bpm: 90, beats: 16, layers, mix } }, { token: freshToken() });
+  const one = await (await up('AAA', undefined, [L()])).json(), two = await (await up('BBB', one.id, [L({ lv: -6, p: [-1, 0], k: [[4, 0, 1, 0, 1]], mv: { b: 4, m: 1, q: [0, 0, 1, 0] } })], { rk: 1 })).json();
+  const got = await (await fetch(base + '/api/tapes/' + two.id)).json(); assert.deepStrictEqual([got.tape.layers[0].x.p, got.tape.mix], [[-1, 0], { rk: 1 }]);
+  const steps = (await (await fetch(base + '/api/tapes/' + two.id + '/travels', { headers: { Origin: base, 'Fly-Client-IP': freshIp() } })).json()).steps; assert.deepStrictEqual(steps.map(s => [s.by, s.add, s.mix]), [['AAA', ['moss_synth'], undefined], ['BBB', [], 1]]);
+  for (const [x, m] of [[{ lv: 'loud' }], [[]], ['x'], [{ k: Array(9).fill([1, 0, 0, 0, 0]) }], [{ mv: { q: Array(65).fill(0) } }], [undefined, { rk: 'big' }], [undefined, { a: 1, b: 1, c: 1, d: 1, e: 1, f: 1, g: 1 }]]) assert.strictEqual((await up('CCC', undefined, [L(x)], m)).status, 400);
+});
+
 test('My tapes: the server keeps a copy, two phones share it, nobody loses work', async () => {
   const T = (id, rev, name, n) => ({ id, rev, made: 1e12, at: 1e12, from: '', by: '', junk: 'x', tape: { v: 2, bpm: 90, beats: 16, name, layers: [{ y: 'moss_synth', e: [[n || 1, 0, 1]], n: [] }] } });
   const call = async (path, body, cookie, more) => { const r = await fetch(base + '/api/shelf' + path, { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json', Origin: base, 'Fly-Client-IP': freshIp() }, cookie ? { Cookie: cookie } : {}, more), body: JSON.stringify(body) }); return { status: r.status, set: r.headers.get('set-cookie') || '', j: await r.json() }; };
