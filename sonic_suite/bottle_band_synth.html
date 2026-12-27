@@ -35,6 +35,7 @@
 <script src="sonic-core.js"></script>
 <script src="sonic-mic.js"></script>
 <script src="sonic-page.js"></script>
+<script src="sonic-stage.js"></script>
 <script>
 /* ============================================================
    Bottle Band — Sonic Suite #42
@@ -92,7 +93,7 @@ function runUp() {   // hear the new tuning, bottom to top. It isn't recorded.
 function begin(id, i, vel, quiet) {
   end(id); aim = i; hitLook(i, vel, core.voice); const v = core.voice, ctx = core.initAudio(), b = Math.round(vel * 15) << 4;
   if (v === 0) { if (quiet) core.hit({ a: i, b: b | 1 }, 0); else P.now(i, b | 1); return; }
-  held.set(id, { i, h: quiet ? null : hoot(v, i, ctx.currentTime, vel), rec: core.hit({ a: i, b }, 0), t0: ctx.currentTime });
+  held.set(id, { i, h: quiet ? null : P.seated(v, { a: i, b }, () => hoot(v, i, ctx.currentTime, vel)), rec: core.hit({ a: i, b }, 0), t0: ctx.currentTime });
 }
 function end(id) {
   const x = held.get(id); if (!x) return; held.delete(id); const t = core.ctx().currentTime; if (x.h) x.h.stop(t);

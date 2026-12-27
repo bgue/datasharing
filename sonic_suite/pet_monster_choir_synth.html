@@ -36,6 +36,7 @@
 <script src="sonic-core.js"></script>
 <script src="sonic-mic.js"></script>
 <script src="sonic-page.js"></script>
+<script src="sonic-stage.js"></script>
 <script>
 /* ============================================================
    Pet Monster Choir — Sonic Suite #46
@@ -56,6 +57,7 @@ let tum = [[0, 3], [2, 4, 3, 2], [5, 4], []], hush = [false, false, false, false
 const P = SonicPage({
   id: 'monsters', accent: '#a3e635', voices: [{ name: 'Choir', color: '#a3e635' }], bpm: 100, bars: 2, reverb: 0.22, echo: 0.1, scale: 'pent', low: 55, selfPlaying: true,
   hello: 'Feed somebody, press Sing, then Record to keep it.',
+  stage: M.map((m, i) => ({ name: ['Purple', 'Green', 'Orange', 'Pink'][i], color: m.c, a: [29, 33, 3, 7][i] })), seat: (v, ev) => [ev.a >> 5 & 3, (ev.a & 31) / 12],
   play: sound, onStep: step,
   midiPrograms: [52], midi: (v, ev) => { const m = M[ev.a >> 5 & 3]; return [{ n: P.midi(ev.a & 31) + m.o, len: (ev.b & 15) + 1, v: .8, p: m.p }]; },
   onPlayed: (v, ev) => open(ev.a >> 5 & 3, ev.b >> 4, ((ev.b & 15) + 1) * core.stepDur(), ev.a & 7),

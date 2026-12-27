@@ -155,11 +155,11 @@
 
   // ---------- its picture, and its travels ----------
   function art(cv, t) {   // a lane for each layer, in its synth's colour
-    var w = cv.clientWidth, h = cv.clientHeight, r = Math.min(3, window.devicePixelRatio || 1), c = cv.getContext('2d'), n = t.layers.length, all = bars(t) * 4, bms = 60000 / t.bpm; if (!w) return;
+    var w = cv.clientWidth, h = cv.clientHeight, r = Math.min(3, window.devicePixelRatio || 1), c = cv.getContext('2d'), n = t.layers.length, all = bars(t) * 4; if (!w) return;
     cv.width = Math.round(w * r); cv.height = Math.round(h * r); c.setTransform(r, 0, 0, r, 0, 0);
     var pad = Math.min(14, h * .1), lane = Math.min((h - 2 * pad) / n, 34), top = (h - lane * n) / 2, px = (w - 2 * pad) / all;
     t.layers.forEach(function (L, k) {
-      var y = top + k * lane, notes = Array.isArray(L.n) ? L.n : [], lo = 127, hi = 0, b = L.b || 16, bar = Math.max(3, Math.min(5, lane * .24)); notes.forEach(function (x) { lo = Math.min(lo, x[1]); hi = Math.max(hi, x[1]); }); c.fillStyle = synth(L.y).color;
+      var bms = 60000 / (L.r || t.bpm), y = top + k * lane, notes = Array.isArray(L.n) ? L.n : [], lo = 127, hi = 0, b = L.b || 16, bar = Math.max(3, Math.min(5, lane * .24)); notes.forEach(function (x) { lo = Math.min(lo, x[1]); hi = Math.max(hi, x[1]); }); c.fillStyle = synth(L.y).color;
       spots(L, all / 4).forEach(function (at, q, sp) {
         var off = at * 4, end = Math.min(off + b, q + 1 < sp.length ? sp[q + 1] * 4 : all);
         c.globalAlpha = L.m ? .06 : .16; c.fillRect(pad + off * px, y + 1, (end - off) * px - 1, lane - 3); c.globalAlpha = L.m ? .3 : 1;

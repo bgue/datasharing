@@ -41,8 +41,8 @@
 'use strict';
 const $ = (id) => document.getElementById(id), KEY = 'sonic-desk';
 const mk = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
-const WORDS = { open: 'opened', record: 'recorded on', play: 'opened a tape on', tape: 'sent a tape from', setup: 'sent a set-up from', sound: 'saved the sound from', midi: 'saved a MIDI file from', loopstart: 'started a loop in', loop: 'finished a loop in', game: 'played', fix: 'asked for a fix on', prize: 'won' };
-const KINDS = { open: 'Pages opened', record: 'Layers recorded', tape: 'Tapes sent', play: 'Tapes opened', setup: 'Set-ups sent', sound: 'Sound files', midi: 'MIDI files', loopstart: 'Loops started', loop: 'Loops finished', game: 'Bird games', prize: 'Prizes', fix: 'Fixes asked for' };
+const WORDS = { open: 'opened', record: 'recorded on', save: 'saved a tape on', play: 'opened a tape on', tape: 'sent a tape from', setup: 'sent a set-up from', sound: 'saved the sound from', midi: 'saved a MIDI file from', loopstart: 'started a loop in', loop: 'finished a loop in', game: 'played', fix: 'asked for a fix on', prize: 'won' };
+const KINDS = { open: 'Pages opened', record: 'Layers recorded', save: 'Tapes saved', tape: 'Tapes sent', play: 'Tapes opened', setup: 'Set-ups sent', sound: 'Sound files', midi: 'MIDI files', loopstart: 'Loops started', loop: 'Loops finished', game: 'Bird games', prize: 'Prizes', fix: 'Fixes asked for' };
 let token = ''; try { token = sessionStorage.getItem(KEY) || ''; } catch (e) {}
 let names = {}, locks = {}, cards = [];
 function say(t) { $('msg').hidden = !t; $('msg').textContent = t || ''; }

@@ -43,6 +43,7 @@
 <script src="sonic-space.js"></script>
 <script src="sonic-core.js"></script>
 <script src="sonic-page.js"></script>
+<script src="sonic-stage.js"></script>
 <script src="sonic-tilt.js"></script>
 <script>
 /* ============================================================
@@ -63,13 +64,13 @@ const P = SonicPage({
   id: 'drone', accent: '#f59e0b', voices: [{ name: 'Drone', color: '#f59e0b' }], bpm: 60, bars: 4, reverb: 0.3, echo: 0, scale: null,
   hello: 'Record the drone first, then play something else on top of it.', play: () => {}, midi: () => [],
   params: { get: () => ({ key: set.key, oct: set.oct, gap: set.gap }), set: (p) => { for (const [n, m] of [['key', 11], ['oct', 2], ['gap', 2]]) if (p.has(n)) set[n] = clamp(Math.round(+p.get(n)) || 0, 0, m); shape(); } },
-  onLoad: menus
+  onLoad: menus, stage: [{ name: 'Drone', color: '#f59e0b', a: 5 }]
 });
 
 // ---------- the two strings ----------
 let A = null, gone = null;
 function strings() {
-  if (A) return A; const c = core.initAudio(), t = c.currentTime, out = c.createGain(), lp = c.createBiquadFilter(), H = 28; out.gain.value = 0; lp.Q.value = 0.8; lp.frequency.value = 500; lp.connect(out); out.connect(core.out());
+  const seat = P.stage ? P.stage.seat(0) : null; if (A) return A; const c = core.initAudio(), t = c.currentTime, out = c.createGain(), lp = c.createBiquadFilter(), H = 28; out.gain.value = 0; lp.Q.value = 0.8; lp.frequency.value = 500; lp.connect(out); out.connect(seat || core.out());
   // The second string is quieter and has more of the even overtones, so the two never cancel each other out completely
   const s = [0, 1].map((i) => { const re = new Float32Array(H + 1), im = new Float32Array(H + 1); for (let n = 1; n <= H; n++) im[n] = Math.pow(n, -1.15) * (i && n % 2 ? 0.7 : 1); const o = c.createOscillator(), g = c.createGain(), p = c.createStereoPanner ? c.createStereoPanner() : c.createGain(); o.setPeriodicWave(c.createPeriodicWave(re, im)); g.gain.value = i ? 0.34 : 0.5; if (p.pan) p.pan.value = i ? 0.4 : -0.4; o.connect(g); g.connect(p); p.connect(lp); o.start(t); return o; });
   const over = []; for (let n = 0; n < 8; n++) { const o = c.createOscillator(), g = c.createGain(); g.gain.value = 0; o.connect(g); g.connect(out); o.start(t); over.push({ o, g }); }

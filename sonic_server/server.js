@@ -250,7 +250,7 @@ function expired(meta) { return Date.now() - meta.lastOpened > TTL_MS; }
 // What somebody called their tape: one short line of plain text
 const tapeName = (n) => typeof n === 'string' ? n.normalize('NFC').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e\u2066-\u2069<>]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 30).trim() : '';
 function badTape(t) {
-  if (!t || typeof t !== 'object' || t.v !== 2 || !(t.bpm >= 20 && t.bpm <= 220) || !Array.isArray(t.layers) || !t.layers.length || t.layers.length > MAX_LAYERS) return 'That is not a note tape.';
+  if (!t || typeof t !== 'object' || t.v !== 2 || !(t.bpm >= 20 && t.bpm <= 300) || !Array.isArray(t.layers) || !t.layers.length || t.layers.length > MAX_LAYERS) return 'That is not a note tape.';
   for (const L of t.layers) if (!L || typeof L.y !== 'string' || !SYNTH_RE.test(L.y + '.html') || !Array.isArray(L.e) || !Array.isArray(L.n)) return 'A layer in that tape is broken.';
   return '';
 }
@@ -611,15 +611,22 @@ async function creditTape(device, name, hash, prizes) {
   const got = award(e, prizes); await saveScores(); return got;
 }
 // Prizes: once each for every set of initials on a phone. -> { points, got: [the new ones] }
-const pointsOf = (e) => Object.keys(e.prizes || {}).reduce((n, k) => n + (PRIZES[k] ? PRIZES[k].points : 0), 0);
+const SAVE = { points: 10, words: 'Tape saved', aDay: 5 };
+const pointsOf = (e) => Object.keys(e.prizes || {}).reduce((n, k) => n + (PRIZES[k] ? PRIZES[k].points : 0), 0) + (e.saved || 0) * SAVE.points;
+// A new tape in My tapes. The page's word for it, so only a few count in a day, and the same tape counts once.
+function creditSave(e, key) {
+  const day = Math.floor(Date.now() / 86400e3), s = e.saves && e.saves.day === day ? e.saves : { day, n: 0, ids: (e.saves && e.saves.ids) || [] };
+  if (s.n >= SAVE.aDay || s.ids.includes(key)) return false;
+  s.n++; s.ids = s.ids.concat(key).slice(-20); e.saves = s; e.saved = (e.saved || 0) + 1; e.at = e.at || Date.now(); return true;
+}
 function award(e, ids) {
   const got = ids.filter(k => PRIZES[k] && !(e.prizes && e.prizes[k]));
   got.forEach(k => { e.prizes = e.prizes || {}; e.prizes[k] = Date.now(); register.write('prize', { who: e.name, device: e.device, name: PRIZES[k].words }); });
   return { points: pointsOf(e), got: got.map(k => PRIZES[k]) };
 }
 function pointsBoard(device) {
-  const rows = loadScores().entries.filter(e => pointsOf(e) > 0).sort((a, b) => pointsOf(b) - pointsOf(a) || Math.max(...Object.values(a.prizes)) - Math.max(...Object.values(b.prizes)))
-    .map((e, i) => Object.assign({ rank: i + 1, name: e.name, points: pointsOf(e), prizes: Object.keys(e.prizes).filter(k => PRIZES[k]).map(k => PRIZES[k].words) }, e.device === device ? { you: true } : {}));
+  const rows = loadScores().entries.filter(e => pointsOf(e) > 0).sort((a, b) => pointsOf(b) - pointsOf(a) || Math.max(0, ...Object.values(a.prizes || {})) - Math.max(0, ...Object.values(b.prizes || {})))
+    .map((e, i) => Object.assign({ rank: i + 1, name: e.name, points: pointsOf(e), prizes: Object.keys(e.prizes || {}).filter(k => PRIZES[k]).map(k => PRIZES[k].words).concat(e.saved ? e.saved + (e.saved === 1 ? ' tape saved' : ' tapes saved') : []) }, e.device === device ? { you: true } : {}));
   return rows.filter((x, i) => i < SCORE.show || x.you);
 }
 const layerKey = (L) => JSON.stringify([L.y, L.e, L.n]);
@@ -688,9 +695,10 @@ async function eventsApi(req, res) {
   const due = [], mine = Array.isArray(b.opened) ? new Set(b.opened.slice(0, 100).filter(f => /_synth\.html$/.test(f) && page(f))) : new Set();
   if (b.sent > 0) due.push('share'); if (mine.size >= 10) due.push('ten');
   const old = loadScores().entries.find(x => x.device === d.id && x.name === who);
-  if (!due.some(k => !(old && old.prizes && old.prizes[k]))) return send(res, 200, { points: old ? pointsOf(old) : 0, got: [] });
+  const key = b.what === 'save' && typeof b.key === 'string' && /^[A-Za-z0-9_-]{4,64}$/.test(b.key) ? b.key : '';
+  if (!key && !due.some(k => !(old && old.prizes && old.prizes[k]))) return send(res, 200, { points: old ? pointsOf(old) : 0, got: [] });
   const e = rowFor(d.id, who); if (!e) return send(res, 200, {});
-  const out = award(e, due); await saveScores(); send(res, 200, out);
+  const plus = key && creditSave(e, key), out = award(e, due); if (plus) out.got.push({ points: SAVE.points, words: SAVE.words }); await saveScores(); send(res, 200, out);
 }
 // ---------- liner notes, some of them locked (register.js) ----------
 let LINER = null;

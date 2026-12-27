@@ -33,6 +33,7 @@
 <script src="sonic-space.js"></script>
 <script src="sonic-core.js"></script>
 <script src="sonic-page.js"></script>
+<script src="sonic-stage.js"></script>
 <script src="sonic-tilt.js"></script>
 <script>
 /* ============================================================
@@ -68,8 +69,8 @@ function strike(v, ev, t) {
 // ---------- rubbed ----------
 const A = [null, null, null];
 function sing(i) {
-  if (A[i]) { clearTimeout(A[i].gone); A[i].gone = null; return A[i]; }
-  const c = core.initAudio(), t = c.currentTime, out = c.createGain(), hi = c.createGain(), buzz = c.createGain(), o = []; out.gain.value = hi.gain.value = buzz.gain.value = 0; [out, hi, buzz].forEach((g) => g.connect(core.out()));
+  const seat = P.stage.seat(i); if (A[i]) { clearTimeout(A[i].gone); A[i].gone = null; return A[i]; }
+  const c = core.initAudio(), t = c.currentTime, out = c.createGain(), hi = c.createGain(), buzz = c.createGain(), o = []; out.gain.value = hi.gain.value = buzz.gain.value = 0; [out, hi, buzz].forEach((g) => g.connect(seat));
   PART.slice(0, 2).forEach((p, n) => [0, 1].forEach((two) => { const x = c.createOscillator(), g = c.createGain(); g.gain.value = (n ? 0.13 : 0.28) * (two ? 0.55 : 1); x.connect(g); g.connect(n ? hi : out); x.start(t); o.push({ x, p, add: two * (0.7 + n * 0.5) }); }));
   const r = c.createOscillator(), bp = c.createBiquadFilter(); r.type = 'sawtooth'; r.frequency.value = 27; bp.type = 'bandpass'; bp.Q.value = 5; r.connect(bp); bp.connect(buzz); r.start(t);   // the stick bouncing on the rim
   A[i] = { out, hi, buzz, bp, o, r, gone: null }; tune(i); return A[i];

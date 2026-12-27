@@ -143,7 +143,7 @@
     var toastEl = h('<div class="sc-toast"></div>'); document.body.appendChild(toastEl);
     var toastT = null;
     function toast(m) { toastEl.textContent = m; toastEl.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(function () { toastEl.classList.remove('show'); }, 2200); }
-    function syncControls() { E.bpm.value = String(S.bpm); E.bpmv.textContent = S.bpm; }
+    function syncControls() { if (S.bpm > +E.bpm.max) E.bpm.max = S.bpm; E.bpm.value = String(S.bpm); E.bpmv.textContent = S.bpm; }
 
     // ---------- links ----------
     function params() {
@@ -158,7 +158,7 @@
     function loadHash() {
       var hs = location.hash.replace(/^#/, ''); if (!hs) return false;
       var p = new URLSearchParams(hs); if (p.get('v') !== '1') return false;
-      var bpm = Number(p.get('bpm')); if (bpm >= 20 && bpm <= 160) S.bpm = bpm;
+      var bpm = Number(p.get('bpm')); if (bpm >= 20 && bpm <= 300) S.bpm = bpm;
       var bars = Number(p.get('bars')); if (bars === 1 || bars === 2 || bars === 4) S.bars = bars;
       if (o.params) o.params.set(p);
       space.set(p);

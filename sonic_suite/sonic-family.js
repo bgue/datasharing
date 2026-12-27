@@ -12,8 +12,9 @@
     '.hf-tag{position:relative;cursor:pointer;touch-action:manipulation}.hf-tag::after{content:"";position:absolute;inset:-14px -8px}' +
     '.hf-card{position:fixed;inset:0;z-index:98;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.75);font-family:system-ui,-apple-system,sans-serif}' +
     '.hf-card>div{box-sizing:border-box;width:100%;max-width:680px;max-height:100%;overflow:auto;padding:clamp(18px,5vmin,44px);border-radius:28px;background:#fbbf24;color:#1c1402;text-align:center}' +
-    '.hf-card b{display:block;font-weight:900;font-size:min(27vw,25vh,190px);line-height:.95;letter-spacing:-.05em}.hf-card p{margin:.5em 0 0;font-weight:600;font-size:clamp(17px,3.6vmin,26px);line-height:1.3}.hf-card strong{display:block;font-weight:900;font-size:1.35em;line-height:1.2}' +
-    '.hf-card button{all:unset;box-sizing:border-box;cursor:pointer;margin-top:22px;padding:13px 34px;border-radius:14px;background:#1c1402;color:#fde68a;font-weight:800;font-size:17px}.hf-card button:focus-visible{outline:3px solid #fff}@media(max-width:480px){.hf-bar button{min-height:32px}}@media print{.hf-bar{display:none}}';
+    '.hf-card b{display:block;font-weight:900;font-size:min(27vw,25vh,190px);line-height:.95;letter-spacing:-.05em}.hf-card p{margin:.5em 0 0;font-weight:600;font-size:clamp(17px,3.6vmin,26px);line-height:1.3}.hf-card strong{display:block;font-weight:900;font-size:1.35em;line-height:1.2}.hf-card.hf-notes strong{display:inline;font-size:1em}' +
+    '.hf-card button{all:unset;box-sizing:border-box;cursor:pointer;margin-top:22px;padding:13px 34px;border-radius:14px;background:#1c1402;color:#fde68a;font-weight:800;font-size:17px}.hf-card button:focus-visible{outline:3px solid #fff}@media(max-width:480px){.hf-bar button{min-height:32px}}.hf-bar .hf-ln{margin-left:auto;color:#7dd3fc;padding:0 10px}@media(max-width:400px){.hf-bar{font-size:11px;padding-left:8px;padding-right:8px}.hf-bar button{padding-left:6px}.hf-bar .hf-ln{padding:0 4px}}' +
+    '.hf-notes{padding:12px}.hf-notes>div{max-width:560px;text-align:left;padding:18px;border-radius:20px;background:#fdf6e3;color:#231a08;font-size:16px;line-height:1.5}.hf-notes h2{margin:0;font-size:24px;line-height:1.15}.hf-notes small{display:block;margin-top:4px;font-size:14px;color:#6b5524}.hf-notes h3{margin:16px 0 4px;font-size:15px;color:#9a3412}.hf-notes p,.hf-notes li{margin:0 0 8px;font-weight:400;font-size:16px;line-height:1.5}.hf-notes ul{margin:12px 0 0;padding-left:20px}.hf-notes a{color:#9a3412;font-weight:700}.hf-row{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:14px}.hf-row a{flex:1 1 180px}.hf-notes button{margin:0;padding:12px 26px}@media print{.hf-bar{display:none}}';
   document.head.appendChild(st);
 
   function fix() {
@@ -39,6 +40,23 @@
       t.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); card(t); } });
     });
   }
+  // ---------- this instrument's page of the liner notes, opened over the synth ----------
+  var NOTES = { 'tr808_workstation_synth.html': 1, 'cellular_groovebox_synth.html': 8, 'cut_scratch_lab_synth.html': 24, 'beatbox_machine_synth.html': 27 }, n = NOTES[location.pathname.split('/').pop()];
+  function notes(from) {
+    var go = function () {
+      var d = LINER.filter(function (x) { return x.n === n; })[0], c = document.createElement('div'), box = document.createElement('div'); c.className = 'hf-card hf-notes'; c.setAttribute('role', 'dialog'); c.setAttribute('aria-modal', 'true'); c.setAttribute('aria-label', 'Liner notes');
+      function add(tag, words) { var e = document.createElement(tag); e.textContent = words; box.appendChild(e); return e; }
+      add('h2', d.name); if (d.locked) add('p', 'This one is locked for now.'); else { add('small', d.who); [['Where it came from', d.from], ['What people did with it', d.did], ['Try it', d.tryit]].forEach(function (s) { if (!s[1] || !s[1].length) return; add('h3', s[0]); [].concat(s[1]).forEach(function (p) { add('p', p); }); }); }
+      var row = add('div', ''), a = document.createElement('a'), b = document.createElement('button'); row.className = 'hf-row'; a.href = 'liner_notes.html#n' + n; a.textContent = 'The whole page, with the theory and what to listen to'; b.type = 'button'; b.textContent = 'Close'; row.appendChild(a); row.appendChild(b); c.appendChild(box);
+      function shut() { c.remove(); document.removeEventListener('keydown', key, true); from.focus(); }
+      function key(e) { e.stopPropagation(); if (e.key === 'Escape') shut(); }
+      b.onclick = shut; c.onclick = function (e) { if (e.target === c) shut(); }; document.body.appendChild(c); document.addEventListener('keydown', key, true); b.focus({ preventScroll: true }); box.scrollTop = 0;
+    };
+    if (typeof LINER !== 'undefined') return go(); var s = document.createElement('script'); s.src = 'liner-notes.js'; s.onload = go; document.head.appendChild(s);
+  }
+  if (n) { var nb = document.createElement('button'); nb.type = 'button'; nb.className = 'hf-ln'; nb.textContent = 'Liner notes'; nb.onclick = function () { notes(nb); }; bar.insertBefore(nb, bar.lastChild); }
+  // What's new, the first time somebody opens a synth on the day. From 10 in the morning to midnight in Alberta.
+  if (/_synth\.html$/.test(location.pathname) && Date.now() >= Date.UTC(2026, 11, 27, 16) && Date.now() < Date.UTC(2026, 11, 28, 6)) { var nw = document.createElement('script'); nw.src = 'sonic-news.js'; document.head.appendChild(nw); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', tags); else tags();
   if (!/desk\.html$/.test(location.pathname)) { var log = document.createElement('script'); log.src = 'sonic-log.js'; document.head.appendChild(log); }   // what happened, and prizes
 })();

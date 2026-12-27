@@ -1,25 +1,30 @@
-/* sonic-stage.js: where each sound sits around the listener, and the slow orbit. Dusty Crate, Blip and the 808 use it.
+/* sonic-stage.js: where each sound sits around the listener, and the slow orbit. sonic-page.js gives every synth built on it one, the 808 has its own,
+   and sonic-tape.js gives the rest one that moves the whole synth.
      const S = SonicStage({ mount: el, parts: [{ name, color, a, pin }], out: () => node, ctx: () => audio, bpm: () => 120, onChange })
        a: where a part starts, 0 (in front) to 35, clockwise, ten degrees each. pin: stays there while the others orbit.
      S.node(part, high)      what to connect a sound to (high: 0 low note to 1 high note), or null while everything is in the middle
+     S.seat(part, high)      the same, but never null: for a sound that is already going when somebody moves it
      S.play(part, high, fn)  the same for sounds that go to core.out(): S.now is that node while fn runs
      S.get() S.set(string)   what links and tapes carry
-   On screen it's one Orbit button. The rest is behind the ⋯ beside it.
+     S.sheet()               opens it over the page. It's under the ⋯ on the tape deck.
+   With mount (Blip and Dusty Crate) it's on the page too: a Soundstage button that opens the picture, and Orbit beside it.
+   whole: () => node         instead of node/seat/play: everything the synth plays comes out of that node, and is moved together.
    The orbit is counted from bar 1 of the tape, so a tape sounds the same each time you play it. */
 (function () {
   'use strict';
   var BARS = [4, 8, 16, 32], TURN = Math.PI * 2;
+  var HELP = 'Both sound the same? Try headphones, or turn the phone on its side. A single speaker plays both together.';
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; if (tag === 'button') e.type = 'button'; return e; }
   function SonicStage(o) {
     // mode: 0 everything in the middle, 1 orbiting, 2 placed and still
-    var S = { now: null }, first = o.parts.map(function (p) { return { a: p.a, r: 5, pin: p.pin ? 1 : 0 }; }), mode, speed, back, spread, dots, nodes = {}, lfo = null, sin = null, cos = null, open = false, drawing = false;
-    function reset() { mode = 0; speed = 2; back = 0; spread = 0; dots = first.map(function (d) { return Object.assign({}, d); }); }
+    var S = { now: null }, first = o.parts.map(function (p) { return { a: p.a, r: 5, pin: p.pin ? 1 : 0 }; }), mode, speed, back, spread, sep, dots, nodes = {}, lfo = null, sin = null, cos = null, open = false, drawing = false;
+    function reset() { mode = 0; speed = 2; back = 0; spread = 0; sep = 6; dots = first.map(function (d) { return Object.assign({}, d); }); }
     reset();
-    S.get = function () { return [mode, speed, back, spread].join('') + dots.map(function (d) { return d.a.toString(36) + d.r + d.pin; }).join(''); };
+    S.get = function () { return [mode, speed, back, spread].join('') + dots.map(function (d) { return d.a.toString(36) + d.r + d.pin; }).join('') + '~' + sep; };
     S.set = function (s) {
-      var m = /^([0-2])([0-3])([01])([01])((?:[0-9a-z]\d[01])*)$/.exec(String(s)); if (!m || m[5].length !== dots.length * 3) return;
-      mode = +m[1]; speed = +m[2]; back = +m[3]; spread = +m[4]; dots = dots.map(function (d, i) { var t = m[5].substr(i * 3, 3); return { a: parseInt(t[0], 36), r: +t[1], pin: +t[2] }; }); apply(); sync();
+      var m = /^([0-2])([0-3])([01])([01])((?:[0-9a-z]\d[01])*)(?:~(\d))?$/.exec(String(s)); if (!m || m[5].length !== dots.length * 3) return;
+      mode = +m[1]; speed = +m[2]; back = +m[3]; spread = +m[4]; sep = m[6] == null ? 6 : +m[6]; dots = dots.map(function (d, i) { var t = m[5].substr(i * 3, 3); return { a: parseInt(t[0], 36), r: +t[1], pin: +t[2] }; }); apply(); sync();
     };
 
     // ---------- sound ----------
@@ -39,24 +44,29 @@
       }) };
     }
     function still() { if (lfo) { lfo.o.forEach(function (x) { try { x.stop(); } catch (e) {} }); lfo = null; } }
-    function tune(n) {
-      var c = o.ctx(), d = dots[n.i], R = d.r / 9, a = d.a * TURN / 36 + n.off, wide = Math.min(1, 0.3 + R * 1.3), t = c.currentTime, move = mode === 1 && !d.pin, v = 1.25 - 0.8 * R;
-      var set = function (p, x) { p.cancelScheduledValues(t); p.setTargetAtTime(x, t, 0.03); };
+    function tune(n, fresh) {   // fresh: nothing has come through it yet, so it's put in place at once. Gliding there would leave the first short sound in the middle.
+      var c = o.ctx(), d = dots[n.i], R = d.r / 9, a = d.a * TURN / 36 + n.off, wide = Math.min(1, 0.3 + R * 1.3) * 3 * Math.pow(sep / 9, 1.5), t = c.currentTime, move = mode === 1 && !d.pin, v = (1.25 - 0.8 * R) * (o.whole ? 0.65 : 1);
+      var set = function (p, x) { p.cancelScheduledValues(t); if (fresh) { p.value = x; p.setValueAtTime(x, t); } else p.setTargetAtTime(x, t, 0.03); };
+      if (!mode) { set(n.far.frequency, 18000); set(n.pan.pan, 0); set(n.vol.gain, 1); n.m.forEach(function (g) { set(g.gain, 0); }); return; }
       set(n.far.frequency, R > 0.6 ? 18000 * Math.pow(0.14, (R - 0.6) / 0.4) : 18000);
-      set(n.pan.pan, move ? 0 : clamp(Math.sin(a), -1, 1) * wide); set(n.vol.gain, move ? v * 0.85 : v * (0.85 + 0.15 * Math.cos(a)));
+      set(n.pan.pan, move ? 0 : clamp(Math.sin(a) * wide, -1, 1)); set(n.vol.gain, move ? v * 0.85 : v * (0.85 + 0.15 * Math.cos(a)));
       // sin(a + turn) = sin a cos turn + cos a sin turn, and a little quieter behind you
       [Math.sin(a) * wide, Math.cos(a) * wide, 0.15 * v * Math.cos(a), -0.15 * v * Math.sin(a)].forEach(function (x, k) { if (n.m[k]) set(n.m[k].gain, move ? x : 0); });
       if (move && !n.m.length) n.m = [[cos, n.pan.pan, 0], [sin, n.pan.pan, 1], [cos, n.vol.gain, 2], [sin, n.vol.gain, 3]].map(function (x) { var g = c.createGain(); g.gain.value = [Math.sin(a) * wide, Math.cos(a) * wide, 0.15 * v * Math.cos(a), -0.15 * v * Math.sin(a)][x[2]]; x[0].connect(g); g.connect(x[1]); return g; });
     }
-    function apply() { if (!Object.keys(nodes).length) return; if (mode === 1) clock(); else still(); Object.keys(nodes).forEach(function (k) { tune(nodes[k]); }); }
-    S.node = function (i, high) {
-      var c = o.ctx(); if (!mode || !c || !c.createStereoPanner || !dots[i]) return null;
+    function route() {   // whole: through its one part, or straight out while everything is in the middle
+      var src = o.ctx() && o.whole(), to = src && (S.node(0, 0.5) || o.out()); if (!src || S.to === to) return; src.disconnect(); src.connect(to); S.to = to;
+    }
+    function apply() { if (o.whole) route(); if (!Object.keys(nodes).length) return; if (mode === 1) clock(); else still(); Object.keys(nodes).forEach(function (k) { tune(nodes[k]); }); }
+    S.seat = function (i, high) { return S.node(i, high, true) || o.out(); };
+    S.node = function (i, high, always) {
+      var c = o.ctx(); if ((!mode && !always) || !c || !c.createStereoPanner || !dots[i]) return null;
       if (mode === 1) clock();
       var lane = spread ? clamp(Math.round((high == null ? 0.5 : high) * 4), 0, 4) - 2 : 0, k = i + '/' + lane, n = nodes[k];
       if (!n) {
         n = nodes[k] = { i: i, off: lane * TURN / 12, far: c.createBiquadFilter(), pan: c.createStereoPanner(), vol: c.createGain(), m: [] }; n.far.type = 'lowpass'; n.far.Q.value = 0.5;
         n.far.channelCount = 2; n.far.channelCountMode = 'explicit'; n.far.connect(n.pan); n.pan.connect(n.vol); n.vol.connect(o.out());
-        tune(n);
+        tune(n, true);
       }
       return n.far;
     };
@@ -65,20 +75,36 @@
     // ---------- on screen ----------
     if (!document.getElementById('sg-css')) {
       var st = el('style'); st.id = 'sg-css';
-      st.textContent = '.sg{flex:1 1 100%;font:13px/1.4 system-ui,sans-serif;color:#cbd5e1}.sg-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.sg button,.sg select{font:700 13px system-ui,sans-serif;min-height:40px;padding:0 13px;border-radius:10px;border:1px solid rgba(203,213,225,.18);background:#1f2430;color:#f1f5f9;cursor:pointer;touch-action:manipulation}.sg button[aria-pressed=true]{background:#fde68a;border-color:#fde68a;color:#111827}.sg button:focus-visible,.sg select:focus-visible{outline:2px solid #fff;outline-offset:2px}.sg-more{margin-top:8px;padding:10px;border-radius:12px;background:rgba(7,9,14,.75)}.sg-more[hidden]{display:none}.sg canvas{display:block;width:100%;max-width:460px;height:250px;margin:0 auto 8px;touch-action:none;cursor:grab}.sg p{margin:0 0 8px;font-size:13px;color:#cbd5e1}.sg label{display:inline-flex;align-items:center;gap:6px;font-weight:600}';
+      st.textContent = '.sg{flex:1 1 100%;font:13px/1.4 system-ui,sans-serif;color:#cbd5e1}.sg-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.sg button,.sg select{font:700 13px system-ui,sans-serif;min-height:40px;padding:0 13px;border-radius:10px;border:1px solid rgba(203,213,225,.18);background:#1f2430;color:#f1f5f9;cursor:pointer;touch-action:manipulation}.sg button[aria-pressed=true]{background:#fde68a;border-color:#fde68a;color:#111827}.sg button:focus-visible,.sg select:focus-visible{outline:2px solid #fff;outline-offset:2px}.sg-more{margin-top:8px;padding:10px;border-radius:12px;background:rgba(7,9,14,.75)}.sg-more[hidden]{display:none}.sg input[type=range]{flex:1;min-width:0;height:40px;margin:0;accent-color:#fde68a}.sg .sg-sep{display:flex;flex:1 1 100%;margin-bottom:8px;gap:10px}.sg-3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px}.sg-over{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;z-index:85;padding:12px}.sg-over>.sg{flex:0 1 460px;max-height:100%;overflow:auto;box-sizing:border-box;background:#111827;border:1px solid rgba(203,213,225,.2);border-radius:18px;padding:14px}.sg-over .sg-row:first-child{display:none}.sg-over .sg-more{margin:0;padding:0;background:none}.sg-more b{display:block;font-size:16px;color:#f1f5f9;margin-bottom:6px}.sg button.sg-done{display:block;width:100%;margin-top:10px;position:sticky;bottom:0;background:#1d4ed8;border-color:transparent}.sg-over .sg canvas{height:210px}@media (min-width:600px){.sg-over{align-items:center}}.sg canvas{display:block;width:100%;max-width:460px;height:250px;margin:0 auto 8px;touch-action:none;cursor:grab}.sg p{margin:0 0 8px;font-size:13px;color:#cbd5e1}.sg label{display:inline-flex;align-items:center;gap:6px;font-weight:600}';
       document.head.appendChild(st);
     }
-    var box = el('div', 'sg'), row = el('div', 'sg-row'), orb = el('button', '', 'Orbit'), dotsBtn = el('button', '', '⋯'), more = el('div', 'sg-more'), cv = el('canvas'), sp = el('select'), dir = el('button', '', 'Other way'), spr = el('button', '', 'Spread the notes'), res = el('button', '', 'Reset');
-    orb.title = 'The sounds move slowly around you'; dotsBtn.setAttribute('aria-label', 'More about where the sounds are'); dotsBtn.setAttribute('aria-expanded', 'false'); cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'You are in the middle, with the sounds around you'); sp.setAttribute('aria-label', 'How long one orbit takes');
+    var box = el('div', 'sg'), row = el('div', 'sg-row'), orb = el('button', '', 'Orbit'), dotsBtn = el('button', 'sg-open', 'Soundstage ▸'), more = el('div', 'sg-more'), cv = el('canvas'), sp = el('select'), dir = el('button', '', 'Other way'), spr = el('button', '', 'Spread the notes'), res = el('button', '', 'Reset'), three = el('div', 'sg-3'), modes = ['Off', 'Still', 'Orbit'].map(function (x, i) { var b = el('button', '', x); b.onclick = function () { mode = [0, 2, 1][i]; changed(); }; three.appendChild(b); return b; }), sepL = el('label', 'sg-sep', 'Separation'), sepI = el('input'), test = el('button', '', 'Test left and right'), said = el('p'), one = dots.length === 1;
+    orb.title = 'The sounds move slowly around you'; dotsBtn.setAttribute('aria-expanded', 'false'); cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'You are in the middle, with the sounds around you'); sp.setAttribute('aria-label', 'How long one orbit takes');
     BARS.forEach(function (b, i) { var x = el('option', '', 'Once every ' + b + ' bars'); x.value = i; sp.appendChild(x); });
-    more.hidden = true; more.appendChild(el('p', '', 'You’re in the middle, facing up. Drag a sound to where you want to hear it. Further away is quieter. Tap one to hold it still while the others orbit. It’s clearest on headphones.')); more.appendChild(cv);
-    var r2 = el('div', 'sg-row'); [sp, dir, spr, res].forEach(function (x) { r2.appendChild(x); }); more.appendChild(r2); spr.title = 'Low notes to one side, high notes to the other';
-    row.appendChild(orb); row.appendChild(dotsBtn); box.appendChild(row); box.appendChild(more); if (!window.__sonicGuest) o.mount.appendChild(box);
+    more.hidden = true; more.appendChild(three); more.appendChild(el('p', '', one ? 'You’re in the middle, facing up. Drag the synth to where you want to hear it. Further away is quieter. Orbit moves it slowly around you.' : 'You’re in the middle, facing up. Drag a sound to where you want to hear it. Further away is quieter. Orbit moves them slowly around you. Tap one to hold it still while the others go round.')); more.appendChild(cv);
+    sepI.type = 'range'; sepI.min = 0; sepI.max = 9; sepI.step = 1; sepI.oninput = function (e) { e.stopPropagation(); sep = +sepI.value; if (!mode) mode = 2; changed(); }; sepI.onchange = function (e) { e.stopPropagation(); }; sepL.appendChild(sepI); more.appendChild(sepL); said.setAttribute('aria-live', 'polite');
+    var r2 = el('div', 'sg-row'); [sp, dir, one ? null : spr, test, res].forEach(function (x) { if (x) r2.appendChild(x); }); more.appendChild(r2); said.style.margin = '8px 0 0'; more.appendChild(said);
+    said.textContent = HELP; test.onclick = function () {   // the same note on one side, then the other
+      if (o.wake) o.wake(); var c = o.ctx(); if (!c || !c.createStereoPanner) return; test.disabled = true;
+      [-1, 1].forEach(function (side, i) {
+        var t = c.currentTime + 0.1 + i * 0.9, s = c.createOscillator(), g = c.createGain(), p = c.createStereoPanner(); s.type = 'triangle'; s.frequency.value = 660; p.pan.value = side;
+        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.3, t + 0.01); g.gain.setTargetAtTime(0, t + 0.3, 0.08); s.connect(g); g.connect(p); p.connect(c.sonicOut || c.destination); s.start(t); s.stop(t + 0.8);
+        setTimeout(function () { said.textContent = i ? 'Right' : 'Left'; }, 100 + i * 900);
+      }); setTimeout(function () { said.textContent = HELP; test.disabled = false; }, 2300);
+    }; spr.title = 'Low notes to one side, high notes to the other';
+    row.appendChild(dotsBtn); row.appendChild(orb); box.appendChild(row); box.appendChild(more); if (o.mount && !window.__sonicGuest) o.mount.appendChild(box);
     function moved() { return dots.some(function (d, i) { return d.a !== first[i].a || d.r !== first[i].r; }) || !!spread; }
-    function changed() { apply(); sync(); if (o.onChange) o.onChange(); }
-    function sync() { orb.setAttribute('aria-pressed', String(mode === 1)); dir.setAttribute('aria-pressed', String(!!back)); spr.setAttribute('aria-pressed', String(!!spread)); sp.value = speed; if (open) wake(); }
+    function changed() { apply(); sync(); if (o.onChange) o.onChange(); var T = window.SonicTape; if (T && T.restage) T.restage(S.get()); }   // the take on the tape moves with it
+    function sync() { orb.setAttribute('aria-pressed', String(mode === 1)); dir.setAttribute('aria-pressed', String(!!back)); spr.setAttribute('aria-pressed', String(!!spread)); sp.value = speed; sepI.value = sep; modes.forEach(function (b, i) { b.setAttribute('aria-pressed', String([0, 2, 1][i] === mode)); }); if (open) wake(); }
     orb.onclick = function () { mode = mode === 1 ? (moved() ? 2 : 0) : 1; changed(); };
-    dotsBtn.onclick = function () { open = !open; more.hidden = !open; dotsBtn.setAttribute('aria-expanded', String(open)); wake(); };
+    function take() { var T = window.SonicTape, s = !mode && T && T.stageOf && T.stageOf(); if (s) S.set(s); }   // start from how the take on the tape is
+    S.sheet = function () {
+      var over = el('div', 'sg-over'), home = box.parentNode, was = open, done = el('button', 'sg-done', 'Done'), from = document.activeElement, title = el('b', '', 'Soundstage');
+      function shut() { document.removeEventListener('keydown', esc); done.remove(); title.remove(); if (home) home.appendChild(box); over.remove(); open = was; more.hidden = !open; if (from && from.focus) from.focus(); }
+      function esc(e) { if (e.key === 'Escape') shut(); }
+      if (o.wake) o.wake(); take(); over.setAttribute('role', 'dialog'); over.setAttribute('aria-modal', 'true'); over.setAttribute('aria-label', 'Soundstage'); more.insertBefore(title, more.firstChild); more.appendChild(done); over.appendChild(box); document.body.appendChild(over); open = true; more.hidden = false; done.onclick = shut; over.onclick = function (e) { if (e.target === over) shut(); }; document.addEventListener('keydown', esc); sync(); modes[[0, 2, 1][mode]].focus();
+    };
+    dotsBtn.onclick = function () { if (!open) take(); open = !open; more.hidden = !open; dotsBtn.textContent = 'Soundstage ' + (open ? '▾' : '▸'); dotsBtn.setAttribute('aria-expanded', String(open)); wake(); };
     sp.onchange = function (e) { e.stopPropagation(); speed = +sp.value; changed(); }; dir.onclick = function () { back = back ? 0 : 1; changed(); }; spr.onclick = function () { spread = spread ? 0 : 1; if (spread && !mode) mode = 2; changed(); }; res.onclick = function () { reset(); changed(); };
 
     function turn() { var c = o.ctx(); return mode === 1 && c ? phase(c.currentTime) : 0; }
@@ -110,7 +136,7 @@
     });
     cv.addEventListener('pointerup', function () { if (hold && !hold.moved) { var d = dots[hold.i], t = d.pin ? 0 : turn(); d.a = ((Math.round(d.a + (d.pin ? -turn() : t) / TURN * 36) % 36) + 36) % 36; d.pin = d.pin ? 0 : 1; changed(); } hold = null; });
     cv.addEventListener('pointercancel', function () { hold = null; });
-    sync(); return S;
+    if (!o.whole) window.sonicStage = S; sync(); return S;
   }
   window.SonicStage = SonicStage;
 })();

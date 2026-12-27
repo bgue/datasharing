@@ -34,6 +34,7 @@
 <script src="sonic-core.js"></script>
 <script src="sonic-drums.js"></script>
 <script src="sonic-page.js"></script>
+<script src="sonic-stage.js"></script>
 <script>
 /* ============================================================
    Zoetrope — Sonic Suite #47
@@ -49,6 +50,7 @@ const cells = new Map(); let ink = 0, rub = false, turn = 32, rot = 0, spin = 0,
 const P = SonicPage({
   id: 'zoetrope', accent: '#f0abfc', voices: [{ name: 'Disc', color: '#f0abfc' }], bpm: 104, bars: 2, reverb: 0.2, echo: 0.16, scale: 'pent', low: 48, selfPlaying: true,
   hello: 'Draw on the disc, press Spin, then Record to keep it.',
+  stage: INKS.map((k, i) => ({ name: k.name, color: k.c, a: [30, 6, 18, 0][i] })), seat: (v, ev) => [ev.a >> 5 & 3, (ev.a & 7) / 7],
   play: sound, onStep: step,
   midiPrograms: [24], midi: (v, ev) => { const k = ev.a >> 5 & 3, r = ev.a & 7; return k === 3 ? [{ drum: true, n: KIT[r], v: ev.b / 31 }] : [{ n: P.midi(r) + (k === 1 ? 24 : k === 2 ? -12 : 12), len: 2, v: ev.b / 31, p: INKS[k].p }]; },
   params: {

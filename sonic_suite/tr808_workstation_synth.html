@@ -197,7 +197,6 @@
       <h2 class="text-xs font-bold uppercase tracking-wider text-cyan-400">Notes · tap a square to pick a note</h2>
       <div id="synthGrid" class="flex flex-col gap-1.5"></div>
     </section>
-    <section id="stageBox" class="rounded-xl border border-stone-800 bg-black/30 p-3" aria-label="Where the sounds are"></section>
   </main>
 
   <script src="sonic-stage.js"></script>
@@ -350,7 +349,7 @@
 
     // Where each sound sits around you, see sonic-stage.js
     const stage = SonicStage({
-      mount: document.getElementById('stageBox'), ctx: () => audioCtx, out: () => softClip, bpm: () => bpm,
+      wake: () => initAudio(), ctx: () => audioCtx, out: () => softClip, bpm: () => bpm,
       parts: [['Kick', '#fca5a5', 0, 1], ['Snare', '#fdba74', 32], ['Clap', '#fcd34d', 4], ['Hat', '#fde047', 8], ['Open hat', '#bef264', 28], ['Cowbell', '#67e8f9', 12], ['Bass', '#86efac', 18, 1], ['Pluck', '#7dd3fc', 24], ['Pad', '#a5b4fc', 21], ['Bell', '#f0abfc', 15]].map(p => ({ name: p[0], color: p[1], a: p[2], pin: p[3] }))
     });
 

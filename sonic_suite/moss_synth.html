@@ -33,6 +33,7 @@
 <script src="sonic-space.js"></script>
 <script src="sonic-core.js"></script>
 <script src="sonic-page.js"></script>
+<script src="sonic-stage.js"></script>
 <script src="sonic-drift.js"></script>
 <script>
 /* ============================================================
@@ -53,6 +54,7 @@ function plant(xb, yb) { const p = clump(.05 + xb / 255 * .9, .07 + yb / 255 * .
 const P = SonicPage({
   id: 'moss', accent: '#a3e635', voices: VOICES, bpm: 70, bars: 4, reverb: .5, reverbSeconds: 5, echo: .26, scale: 'pent', low: 53, selfPlaying: true,
   hello: 'Let it grow, then tap Record to keep some of it.',
+  stage: [{ name: 'Low plants', color: '#86efac', a: 31 }, { name: 'High plants', color: '#d9f99d', a: 5 }, { name: 'Roots', color: '#fdba74', a: 18 }], seat: (v, ev) => ev.a >= 32 ? [2, .5] : [ev.a > 6 ? 1 : 0, clamp(ev.a / 13, 0, 1)],
   play: (v, ev, t) => ev.a >= 32 ? D.tone('low', t, { f: P.hz(ev.a - 32) / 4, vel: ev.b / 31, len: 9 }) : D.tone(KIND[v] || 'keys', t, { f: P.hz(ev.a), vel: Math.max(.12, ev.b / 31), len: v > 1 ? 5 : 4.5, pan: ((ev.a * 5) % 7 - 3) / 5 }),
   midiPrograms: [4, 98, 89, 91], midi: (v, ev) => ev.a >= 32 ? [{ n: P.midi(ev.a - 32) - 24, len: 24, v: ev.b / 31, p: 32 }] : [{ n: P.midi(ev.a), len: v > 1 ? 14 : 8, v: ev.b / 31 }],
   onPlayed: (v, ev) => { const c = all().find(x => x.a === ev.a); if (c) lightUp(c); },

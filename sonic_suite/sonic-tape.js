@@ -7,6 +7,7 @@
    Tape:  { v: 2, bpm, beats: 16, len: bars from start to end (1 to 16; left out: as long as its longest layer), layers: [Layer] }
    Layer: { y: synth page without .html, m: muted, s: { slider id: value }, v: { state at the start }, b: beats long (1 to 16 bars; 16 beats when left out),
             p: [the bars it starts on, from 0] (left out: it goes round and round until the tape ends),
+            r: the bpm it was recorded at, when the tape has been sped up or slowed down since (its ms below are at that speed),
             f: [function names], e: [event], n: [[ms, midi, velocity, ms long, drum?, MIDI sound?]] }
    Event: [ms, i, ...args]   call f[i]        [ms, 's', { changed state }]        [ms, 'c', slider id, value]
    Older tapes (.tape.json with recorded sound) still load and play.
@@ -20,7 +21,7 @@
   'use strict';
   if (window.SonicTape) return;
   var SYN = window.SonicTapeSynths, HERE = (location.pathname.split('/').pop() || '').replace(/\.html$/, ''), spec = SYN[HERE];
-  var LENGTHS = [1, 2, 3, 4, 8, 12, 16], TAKES = [1, 2, 3, 4, 8, 16], ROW = 36, TOP = 26, MAX_LAYERS = 8, MAX_EVENTS = 5000, AHEAD = 0.15, SAMPLE_MS = 30;
+  var LENGTHS = [1, 2, 3, 4, 8, 12, 16], TAKES = [1, 2, 3, 4, 8, 16], ROW = 36, TOP = 26, MAX_LAYERS = 8, MAX_EVENTS = 5000, SLOW = 20, FAST = 300, AHEAD = 0.15, SAMPLE_MS = 30;
   var $ = function (id) { return document.getElementById(id); };
 
   // ---------- shared by the deck and the frames ----------
@@ -28,7 +29,14 @@
   // Synths that pick notes at random must pick the same ones on replay, so each call rolls dice seeded by its place on the tape.
   function seeded(ms, i, fn) { var was = Math.random; Math.random = dice(ms * 31 + i * 7919 + 1); try { return fn(); } finally { Math.random = was; } }
   function round(x) { return typeof x !== 'number' ? x : !isFinite(x) ? 0 : Math.abs(x) < 10 ? Math.round(x * 1000) / 1000 : +x.toPrecision(5); }
-  function state() { var s = spec.get ? spec.get() : {}, o = {}; Object.keys(s).forEach(function (k) { o[k] = Array.isArray(s[k]) ? s[k].map(round) : round(s[k]); }); return o; }
+  // A synth with no soundstage of its own (sonic-stage.js) gets one that moves everything it plays together
+  function stage() {
+    if (window.sonicStage || !window.SonicStage) return window.sonicStage; var G = window.__sonicGuest, c = function () { try { return audioCtx; } catch (e) { return null; } };
+    window.sonicStage = window.SonicStage({ parts: [{ name: spec.label, color: spec.color, a: 0 }], ctx: c, wake: start, bpm: function () { return G ? G.bpm || 112 : hostBpm(); },
+      whole: function () { return G ? G.pre : c().sonicMeters && c().sonicMeters[0]; }, out: function () { return G ? G.bus : c().sonicGate; } });
+    window.sonicStage.whole = true; return window.sonicStage;
+  }
+  function state() { var s = spec.get ? spec.get() : {}, o = {}, g = stage(); if (g && g.whole) s = Object.assign({}, s, { st: g.get() }); Object.keys(s).forEach(function (k) { o[k] = Array.isArray(s[k]) ? s[k].map(round) : round(s[k]); }); return o; }
   function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
   function start() { if (spec.init) spec.init(); else initAudio(); }
   function controls() {
@@ -39,7 +47,7 @@
   function read(e) { return e.type === 'checkbox' ? (e.checked ? 1 : 0) : e.type === 'range' ? Number(e.value) : e.value; }
   function write(e, v) {
     if (read(e) === v) return;
-    if (e.id === 'bpmSlider') { if (v >= 20 && v < +e.min) e.min = v; if (v <= 220 && v > +e.max) e.max = v; }   // a tape keeps its speed even where this synth's own slider stops short
+    if (e.id === 'bpmSlider') { if (v >= 20 && v < +e.min) e.min = v; if (v <= FAST && v > +e.max) e.max = v; }   // a tape keeps its speed even where this synth's own slider stops short
     if (e.type === 'checkbox') e.checked = !!v;
     else if (e.type === 'range') { if (typeof v !== 'number' || !isFinite(v)) return; e.value = String(v); }
     else { if (!Array.prototype.some.call(e.options, function (o) { return o.value === v; })) return; e.value = v; }
@@ -49,11 +57,11 @@
   // ---------- guest: this page is one layer, inside someone's tape deck ----------
   // Called by sonic-unlock.js in the frame, before the synth's own script runs.
   function prepareGuest(win) {
-    var host = busFor[win.name], g = win.__sonicGuest = { time: null }, fns = {};
-    var proxy = new Proxy(host.ctx, {
+    var host = busFor[win.name], g = win.__sonicGuest = { time: null, bus: host.bus, pre: host.ctx.createGain() }, fns = {};
+    g.pre.connect(host.bus); var proxy = new Proxy(host.ctx, {
       get: function (c, k) {
         if (k === 'currentTime') return g.time == null ? c.currentTime : g.time;
-        if (k === 'destination') return host.bus;
+        if (k === 'destination') return g.pre;
         if (k === 'state') return 'running';
         if (k === 'resume' || k === 'suspend' || k === 'close') return function () { return Promise.resolve(); };
         var v = c[k]; if (typeof v !== 'function') return v;
@@ -68,7 +76,7 @@
     try { Object.defineProperty(win.navigator, 'requestMIDIAccess', { value: undefined }); } catch (e) {}
   }
   function guest() {
-    var G = window.__sonicGuest, L = null, now = {}, like = {}, els = {};
+    var G = window.__sonicGuest, L = null, tempo = 0, now = {}, like = {}, els = {};
     function fit(a, v) {   // v, if it is the same kind of thing as a
       if (typeof a === 'number') return typeof v === 'number' && isFinite(v) && Math.abs(v) < 1e6 ? v : undefined;
       if (typeof a === 'boolean') return !!v;
@@ -79,22 +87,25 @@
     function apply(s) {
       var d = {}, any = false;
       Object.keys(like).forEach(function (k) { if (!(k in s)) return; var v = fit(like[k], s[k]); if (v !== undefined && !same(v, now[k])) { d[k] = v; now[k] = v; any = true; } });
-      if (any) spec.set(d);
+      if (d.st != null && stage() && stage().whole) { stage().set(d.st); delete d.st; }
+      if (any && spec.set) spec.set(d);
     }
     var api = {
-      load: function (layer) {
-        L = layer; at(null, start);
+      load: function (layer, bpm) {
+        L = layer; tempo = G.bpm = bpm; at(null, start);
         like = state(); now = {}; controls().forEach(function (e) { els[e.id] = e; });
         api.rewind(null); return window.sonicNeeds ? window.sonicNeeds(L) : null;   // a page with recordings to fetch
       },
       // back to how the synth was set when the recording started
       rewind: function (t) {
         Object.keys(L.s).forEach(function (id) { if (els[id]) at(t, function () { write(els[id], L.s[id]); }); });
-        at(t, function () { apply(L.v); });
+        at(t, function () { apply(L.v); }); api.tempo(tempo, t);
       },
+      stage: function (st) { at(null, function () { apply({ st: st }); }); },
+      tempo: function (bpm, t) { tempo = G.bpm = bpm; if (els.bpmSlider) at(t, function () { write(els.bpmSlider, bpm); }); },
       play: function (ev, t) {
         if (ev[1] === 's') return at(t, function () { apply(ev[2]); });
-        if (ev[1] === 'c') return at(t, function () { if (els[ev[2]]) write(els[ev[2]], ev[3]); });
+        if (ev[1] === 'c') return at(t, function () { if (els[ev[2]]) write(els[ev[2]], ev[2] === 'bpmSlider' && L.r ? Math.round(ev[3] * tempo / L.r) : ev[3]); });
         var name = L.f[ev[1]], c = spec.calls && Object.prototype.hasOwnProperty.call(spec.calls, name) && spec.calls[name];
         if (!c) return;
         at(t, function () {
@@ -115,9 +126,11 @@
   var Shelf = window.SonicShelf, layers = [], tapeBpm = 0, ctx = null, out = null, busFor = {}, waiting = {}, nextId = 1;
   var tapeLen = 0, cursor = 0, playing = false, began = 0, timer = null, rec = null, sel = null, busy = false, link = null;
 
-  function hostBpm() { var e = $('bpmSlider'), v = e ? Number(e.value) : typeof bpm !== 'undefined' ? Number(bpm) : 112; return Math.max(20, Math.min(200, Math.round(v) || 112)); }
+  function hostBpm() { var e = $('bpmSlider'), v = e ? Number(e.value) : typeof bpm !== 'undefined' ? Number(bpm) : 112; return Math.max(SLOW, Math.min(FAST, Math.round(v) || 112)); }
   // The tape goes round as one thing. A layer plays on the bars it was put on (sonic-shelf.js works out which).
   function lenOf(L) { return (L.b || 16) * 60 / (tapeBpm || hostBpm()); }
+  function made(L) { return L.r || tapeBpm; }   // the speed its times are written in
+  function secs(L, ms) { return ms / 1000 * made(L) / tapeBpm; }   // and when that is at the speed the tape goes now
   function barSec() { return 240 / (tapeBpm || hostBpm()); }
   function tapeBars() { return Shelf.bars({ len: tapeLen, layers: layers }); }
   function spots(L) { return Shelf.spots(L, tapeBars()); }
@@ -157,7 +170,7 @@
   function wire(L) {   // make sure a layer has something to play it with
     if (L.g) return Promise.resolve();
     if (L.audio) { var ab = ctx.createGain(); L.g = { bus: ab, gate: gateFor(ab) }; return Promise.resolve(); }
-    return L.getting || (L.getting = openGuest(L.y).then(function (g) { if (!L.getting) { g.frame.remove(); return; } var w = g.api.load(L); if (!w) { L.g = g; return; } return Promise.race([w, new Promise(function (r) { setTimeout(r, 15000); })]).then(function () { if (L.getting) L.g = g; else g.frame.remove(); }); }, function () { L.getting = null; L.bad = true; }));
+    return L.getting || (L.getting = openGuest(L.y).then(function (g) { if (!L.getting) { g.frame.remove(); return; } var w = g.api.load(L, tapeBpm); if (!w) { L.g = g; return; } return Promise.race([w, new Promise(function (r) { setTimeout(r, 15000); })]).then(function () { if (L.getting) L.g = g; else g.frame.remove(); }); }, function () { L.getting = null; L.bad = true; }));
   }
   function wireAll() { return audio().then(function () { return Promise.all(layers.map(wire)); }); }
 
@@ -185,7 +198,7 @@
   function join(L) {   // starting in the middle of a turn: set the knobs as they'd be by now, and leave out the notes that have gone
     L.fresh = false; var x = turnAt(L, L.at, true); if (!x || L.m) return;
     begin(L, x); if (L.audio) { x.i = L.e.length; return; }
-    L.g.api.rewind(L.at); x.i = 0; while (x.i < L.e.length && x.t + L.e[x.i][0] / 1000 < L.at - 1e-3) { if (typeof L.e[x.i][1] !== 'number') L.g.api.play(L.e[x.i], L.at); x.i++; }
+    L.g.api.rewind(L.at); x.i = 0; while (x.i < L.e.length && x.t + secs(L, L.e[x.i][0]) < L.at - 1e-3) { if (typeof L.e[x.i][1] !== 'number') L.g.api.play(L.e[x.i], L.at); x.i++; }
   }
   function feed() {
     var now = ctx.currentTime, to = now + AHEAD;
@@ -198,7 +211,7 @@
           if (!x || x.t > to) { if (L.sleep && now > L.sleep) off(L); return; }
           begin(L, x);
         }
-        var ev = x.i < 0 ? null : L.e[x.i], t = x.t + (ev ? ev[0] / 1000 : 0);
+        var ev = x.i < 0 ? null : L.e[x.i], t = x.t + (ev ? secs(L, ev[0]) : 0);
         if (x.i >= L.e.length || t >= x.end - 1e-4) {   // that turn is over
           if (x.end > to) return; L.at = x.end; L.now = null; var next = L.m ? null : turnAt(L, x.end);
           if (!next || next.t > x.end + 0.001) { if (!L.audio) L.g.api.rewind(Math.max(x.end, now)); rest(L, x.end, next); }
@@ -206,7 +219,7 @@
         }
         if (t > to) return;
         x.i++;
-        if (L.audio) { if (now - t < 0.3) { var s = L.src = ctx.createBufferSource(); s.buffer = L.audio; s.connect(L.g.bus); s.start(Math.max(t, now)); s.stop(Math.max(t, now) + x.end - x.t); } }
+        if (L.audio) { if (now - t < 0.3) { var s = L.src = ctx.createBufferSource(); s.buffer = L.audio; s.playbackRate.value = tapeBpm / made(L); s.connect(L.g.bus); s.start(Math.max(t, now)); s.stop(Math.max(t, now) + x.end - x.t); } }
         else if (!ev) L.g.api.rewind(Math.max(t, now));
         else if (typeof ev[1] !== 'number' || now - t < 0.25) { L.g.api.play(ev, Math.max(t, now)); if (L.y === HERE && !L.m) light(L, ev, t - now); }   // after a stall, keep the knobs right but don't machine-gun the notes
       }
@@ -226,6 +239,33 @@
     if (playing && !rec) { shift(now - ((now - began) % was) % all, now); feed(); }
     var w = keep(); render(); if (w) say(w);
   }
+  // Moving a sound on this page's soundstage moves it in your takes on the tape as well: the one that's open, or all of them
+  var moving = null;
+  function placed() { var a = layers.filter(function (L) { return L.y === HERE && !L.audio; }); return a.indexOf(sel) >= 0 ? [sel] : visit ? [] : a; }
+  function restage(st) {
+    if (rec || busy || peek) return; var a = placed(); if (!a.length) return;
+    a.forEach(function (L) { L.v = Object.assign({}, L.v, { st: st }); L.e.forEach(function (e) { if (e[1] === 's' && e[2] && e[2].st != null) { e[2] = Object.assign({}, e[2]); delete e[2].st; } }); if (L.g && L.g.api) L.g.api.stage(st); });
+    clearTimeout(moving); moving = setTimeout(function () { if (!rec && !busy && !peek) { var w = keep(); if (w) say(w); } }, 500);
+  }
+  function stageOf() { var a = placed(); return a.length ? a[a.length - 1].v.st : null; }
+  // Speed. The notes stay as they were recorded, and are played sooner or later. It can change while the tape goes.
+  var home = 0;   // the speed it had when it was opened
+  function retime(b) {
+    b = Math.max(SLOW, Math.min(FAST, Math.round(b))); if (rec || busy || peek || !layers.length || b === tapeBpm) return;
+    var old = tapeBpm, k = old / b, t = ctx ? ctx.currentTime : 0, to = function (x) { return t + (x - t) * k; };
+    layers.forEach(function (L) { if (!L.r) L.r = old; if (L.r === b) delete L.r; }); tapeBpm = b;
+    if (playing) began = to(began);
+    layers.forEach(function (L) {
+      if (playing) { if (L.now) { L.now.t = to(L.now.t); L.now.end = to(L.now.end); } if (L.at > t) L.at = to(L.at); if (L.src) L.src.playbackRate.value = b / made(L); }
+      if (L.g && L.g.api) L.g.api.tempo(b, playing ? t : null);
+    });
+    if ($('bpmSlider')) write($('bpmSlider'), b); if (playing) feed(); speedo();
+  }
+  function retimed() {   // the slider was let go
+    if (rec || busy || peek || !layers.length) return; Shelf.undo(); if (playing && spec.clock && core.isPlaying()) { core.stop(); core.play(); }   // the page finds the tape's beat again
+    var w = keep(); say(w || tapeBpm + ' bpm' + (tapeBpm === home ? '.' : tapeBpm < home ? ', slower than it was. ' : ', faster than it was. ') + (tapeBpm === home ? '' : 'Tap the number to go back to ' + home + '.'));
+  }
+  function speedo() { var i = $('tdSpeed'), n = $('tdSpeedNow'); i.value = String(100 * Math.log(tapeBpm / SLOW) / Math.log(FAST / SLOW)); n.textContent = tapeBpm + ' bpm'; n.disabled = tapeBpm === home; n.setAttribute('aria-label', tapeBpm + ' beats a minute' + (tapeBpm === home ? '' : '. Go back to ' + home)); i.setAttribute('aria-valuetext', tapeBpm + ' beats a minute'); }
   function mute(L) {
     arrange(function () { L.m = L.m ? 0 : 1; if (L.g) { L.g.bus.gain.setTargetAtTime(L.m ? 0 : 1, ctx.currentTime, 0.01); if (playing && !L.m && !L.now) cue(L, ctx.currentTime); } });
   }
@@ -385,7 +425,7 @@
   function photo() { return { len: tapeLen, ls: layers.map(function (L) { return { L: L, p: L.p, b: L.b, e: L.e, n: L.n }; }) }; }
   function putBack(w) { layers = w.ls.map(function (x) { var L = x.L; if (x.p) L.p = x.p; else delete L.p; L.b = x.b; L.e = x.e; L.n = x.n; L.until = 0; return L; }); tapeLen = w.len; }
   function cut(L, beats) {   // keep only the first part of a take
-    var ms = beats * 60000 / tapeBpm; L.b = beats; L.e = L.e.filter(function (e) { return e[0] < ms - 1; });
+    var ms = beats * 60000 / made(L); L.b = beats; L.e = L.e.filter(function (e) { return e[0] < ms - 1; });
     L.n = L.n.filter(function (n) { return n[0] < ms - 1; }).map(function (n) { n = n.slice(); n[3] = Math.min(n[3], Math.max(20, Math.round(ms - n[0]))); return n; });
   }
   function clear(next, bar, only, top) {   // make room for the take. -> where it goes in the list
@@ -407,7 +447,7 @@
     if ((!cur || visit) && Shelf.count() >= Shelf.MAX) { say(Shelf.full()); return; }
     var now = lives(), roll = now && playing && !peek && !only;   // roll: the tape keeps going and the take comes in on it
     Shelf.undo(); busy = true; if (playing && !roll) stop();
-    if (!layers.length) tapeBpm = hostBpm(); else if ($('bpmSlider')) write($('bpmSlider'), tapeBpm);   // what you add is in time
+    if (!layers.length) tapeBpm = home = hostBpm(); else if ($('bpmSlider')) write($('bpmSlider'), tapeBpm);   // what you add is in time
     var was = photo(), all = tapeBars(), beats = only ? only.b || 16 : +$('tdBars').value * 4, bar = only ? (only.p ? only.p[0] || 0 : 0) : Math.min(Math.floor(cursor), 15), next = { y: HERE, m: 0, b: beats, e: [], n: [] };
     function fit() {   // it stops where the tape does, unless it starts at the end or is the longest thing on it
       if (!only) {
@@ -480,7 +520,7 @@
     hush(!halt);
     L.s = r.s; L.v = r.v; L.f = r.f; L.n = r.n.sort(function (a, b) { return a[0] - b[0]; });
     L.e = r.e.map(function (e, i) { return [e, i]; }).sort(function (a, b) { return a[0][0] - b[0][0] || a[1] - b[1]; }).map(function (x) { return x[0]; });
-    L.g = r.guest; L.g.api.load(L);
+    L.g = r.guest; delete L.r; L.g.api.load(L, tapeBpm);
     var was = loopLen();
     layers.splice(Math.min(r.at, layers.length), 0, L); sel = L;
     var over = r.was.ls.some(function (x) { return layers.indexOf(x.L) < 0 || x.L.b !== x.b || x.L.p !== x.p; }); r.was.ls.forEach(function (x) { if (layers.indexOf(x.L) < 0) closeGuest(x.L); });
@@ -493,7 +533,7 @@
   }
 
   // ---------- tapes in and out ----------
-  function data(L) { var o = { y: L.y, m: L.m ? 1 : 0, b: L.b || 16, s: L.s, v: L.v, f: L.f, e: L.e, n: L.n }; if (L.p) o.p = L.p; return o; }
+  function data(L) { var o = { y: L.y, m: L.m ? 1 : 0, b: L.b || 16, s: L.s, v: L.v, f: L.f, e: L.e, n: L.n }; if (L.p) o.p = L.p; if (L.r && L.r !== tapeBpm) o.r = L.r; return o; }
   function tape() { var t = { v: 2, bpm: tapeBpm, beats: 16, layers: layers.filter(function (L) { return !L.audio; }).map(data) }; if (tapeLen) t.len = tapeLen; if (title) t.name = title; return t; }
   // What it's called, and the tape it was built on (its id), if somebody sent one
   var title = '', from = '', by = '';
@@ -504,11 +544,11 @@
   function num(x, lo, hi) { return typeof x === 'number' && isFinite(x) && x >= lo && x <= hi; }
   function plain(o) { return o && typeof o === 'object' && !Array.isArray(o); }
   function clean(t) {   // a tape we didn't make -> one we can trust the shape of, or null
-    if (!plain(t) || t.v !== 2 || !num(t.bpm, 20, 220) || t.beats !== 16 || !Array.isArray(t.layers)) return null;
+    if (!plain(t) || t.v !== 2 || !num(t.bpm, SLOW, FAST) || t.beats !== 16 || !Array.isArray(t.layers)) return null;
     var ls = t.layers.slice(0, MAX_LAYERS).filter(function (L) { return plain(L) && typeof L.y === 'string' && Object.prototype.hasOwnProperty.call(SYN, L.y) && Array.isArray(L.e) && Array.isArray(L.n) && Array.isArray(L.f); }).map(function (L) {
-      var b = num(L.b, 4, 64) && L.b % 4 === 0 ? L.b : 16, p = Array.isArray(L.p) ? L.p.filter(function (x, i) { return num(x, 0, 15) && x % 1 === 0 && L.p.indexOf(x) === i; }).sort(function (a, c) { return a - c; }) : undefined, ms = b * 60000 / t.bpm;
+      var b = num(L.b, 4, 64) && L.b % 4 === 0 ? L.b : 16, p = Array.isArray(L.p) ? L.p.filter(function (x, i) { return num(x, 0, 15) && x % 1 === 0 && L.p.indexOf(x) === i; }).sort(function (a, c) { return a - c; }) : undefined, spd = num(L.r, SLOW, FAST) ? L.r : undefined, ms = b * 60000 / (spd || t.bpm);
       return {
-        y: L.y, m: L.m ? 1 : 0, b: b, p: p, s: plain(L.s) ? L.s : {}, v: plain(L.v) ? L.v : {}, f: L.f.slice(0, 16).map(String),
+        r: spd, y: L.y, m: L.m ? 1 : 0, b: b, p: p, s: plain(L.s) ? L.s : {}, v: plain(L.v) ? L.v : {}, f: L.f.slice(0, 16).map(String),
         e: L.e.slice(0, MAX_EVENTS).filter(function (e) {
           return Array.isArray(e) && e.length < 12 && num(e[0], 0, ms) && (e[1] === 's' ? plain(e[2]) : e[1] === 'c' ? typeof e[2] === 'string' : num(e[1], 0, 15) &&
             e.slice(2).every(function (x) { return x === null || num(x, -1e6, 1e6) || typeof x === 'boolean' || (typeof x === 'string' && x.length < 24); }));
@@ -527,12 +567,13 @@
     var c = visit || !cur ? { id: Shelf.newId(), rev: '', made: Date.now() } : cur;
     c.tape = t; c.from = from; c.by = by; if (c.sent) c.chg = 1;
     var r = Shelf.save(c); if (r === 'full') return Shelf.full(); if (r === 'no') return Shelf.NOROOM;
+    if (c !== cur && window.SonicLog && window.SonicLog.saved) window.SonicLog.saved(c.id, t.name);
     if (visit) Shelf.visit(null); cur = c; visit = false; title = t.name || ''; Shelf.open(c.id);
     return r === 'split' ? 'This tape was changed somewhere else too, so this one is now “' + title + '”.' : '';
   }
   function place(t, o) {   // into the deck. Its synths load when they're needed.
     if (playing) stop(); layers.forEach(closeGuest); Shelf.undo();
-    layers = t ? t.layers : []; if (t) tapeBpm = t.bpm; tapeLen = t && t.len || 0; cursor = 0; sel = null; link = null; title = t && t.name || ''; from = o.from || ''; by = o.by || ''; cur = o.rec || null; visit = !!o.visit;
+    layers = t ? t.layers : []; if (t) tapeBpm = home = t.bpm; tapeLen = t && t.len || 0; cursor = 0; sel = null; link = null; title = t && t.name || ''; from = o.from || ''; by = o.by || ''; cur = o.rec || null; visit = !!o.visit;
     render();
   }
   function ready() { var b = $('bpmSlider'); if (b) write(b, tapeBpm); audio(); layers.forEach(wire); }   // so what you add is in time, and Play is quick
@@ -583,10 +624,10 @@
   function plural(n) { return n + (n === 1 ? ' layer' : ' layers'); }
 
   function song() {
-    var q = 60000 / tapeBpm / 4, tracks = [];
+    var tracks = [];
     layers.forEach(function (L, i) {
       if (L.audio || L.m) return;
-      var s = SYN[L.y], sp = spots(L), by = {}, d = { name: (i + 1) + ' ' + s.label + ' drums', drum: true, notes: [] };
+      var q = 15000 / made(L), s = SYN[L.y], sp = spots(L), by = {}, d = { name: (i + 1) + ' ' + s.label + ' drums', drum: true, notes: [] };
       L.n.forEach(function (x) {
         var p = x[5] == null ? s.program : Math.round(x[5]), t = x[4] ? d : by[p] || (by[p] = { name: (i + 1) + ' ' + s.label, program: p, notes: [] });
         sp.forEach(function (b, k) { var at = b * 16 + x[0] / q; if (at < (k + 1 < sp.length ? sp[k + 1] : tapeBars()) * 16) t.notes.push({ at: at, n: x[1], v: x[2] / 127, len: x[3] / q }); });
@@ -662,6 +703,7 @@
     b.push(['Each layer as its own .wav', first(function () { bounce('layers'); }), 'For GarageBand or Ableton. Every file is exactly ' + (n ? bars(tapeBars() * 4) : 'as') + ' long' + (n ? '' : ' as the tape') + '.']);
     if (notes) b.push(['Tape as a MIDI file (.mid)', saveMidi, 'Small. Load it here and it sounds the same. GarageBand and Ableton read the notes and play them on their own instruments.']);
     if (snaps()) b.push([(snapOn() ? '✓ ' : '') + 'Snap to the beat', flipSnap, snapOn() ? 'On. Your taps are moved onto the beat as you record. Tap to turn it off.' : 'Off. Your taps stay exactly where you played them. Tap to turn it on.']);
+    if (stage()) b.push(['Soundstage', function () { stage().sheet(); }, 'Move sounds left, right and further away, or let them drift slowly around you.']);
     b.push(['Load a tape', function () { $('tdLoadInput').click(); }, 'Open a tape file somebody sent you.']);
     window.SonicExport.more(b, n ? (notes ? 'midi' : 'wav') : '');
   }
@@ -757,12 +799,12 @@
     r.readAsArrayBuffer(f);
   }
   function loadOld(t) {   // tapes from before, with the sound inside
-    var b = t.loopSpec && num(t.loopSpec.bpm, 20, 220) ? t.loopSpec.bpm : hostBpm();
+    var b = t.loopSpec && num(t.loopSpec.bpm, SLOW, FAST) ? t.loopSpec.bpm : hostBpm();
     audio().then(function () {
       return Promise.all(t.tracks.slice(0, 16).map(function (x) {
         var m = x && x.stemAudio && /^data:audio\/[\w.+-]+;base64,(.+)$/.exec(x.stemAudio.dataUri || ''); if (!m) return null;
         var s = atob(m[1]), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
-        return new Promise(function (ok) { ctx.decodeAudioData(u.buffer, function (buf) { ok({ audio: buf, label: String(x.label || 'Recording').replace(/[^\w &'.-]/g, '').slice(0, 30), color: /^#[0-9a-f]{3,8}$/i.test(x.color) ? x.color : '#94a3b8', m: x.muted ? 1 : 0, e: [] }); }, function () { ok(null); }); });
+        return new Promise(function (ok) { ctx.decodeAudioData(u.buffer, function (buf) { ok({ audio: buf, label: String(x.label || 'Recording').replace(/[^\w &'.-]/g, '').slice(0, 30), color: /^#[0-9a-f]{3,8}$/i.test(x.color) ? x.color : '#94a3b8', m: x.muted ? 1 : 0, r: b, e: [] }); }, function () { ok(null); }); });
       }));
     }).then(function (ls) { ls = ls.filter(Boolean); if (ls.length) useTape({ bpm: b, layers: ls }, 'Loaded an older tape: ' + plural(ls.length) + ' of recorded sound.'); else say('That file has no layers in it.'); }).catch(function () { say('That tape would not open.'); });
   }
@@ -785,7 +827,7 @@
     if (sel && layers.indexOf(sel) < 0) sel = null;
     $('tdName').textContent = called() + (visit && title && by ? ', from ' + by : ''); $('tdName').disabled = !n; $('tdMine').textContent = 'My tapes' + (Shelf.count() ? ' (' + Shelf.count() + ')' : ''); $('tdNew').hidden = !n;
     var pb = $('tdPlayBtn'), word = rec ? 'Stop' : playing ? 'Pause' : 'Play'; pb.innerHTML = ICON[word]; pb.appendChild(el('span', '', word)); pb.setAttribute('aria-label', rec ? 'Stop recording and keep it' : word); if (!rec) $('tdRecBtn').textContent = '● Record';
-    $('tdBack').disabled = !n || !!rec || (!playing && !cursor); $('tdOn').disabled = !n || !!rec; $('tdHow').disabled = !!rec;
+    $('tdBack').disabled = !n || !!rec || (!playing && !cursor); $('tdOn').disabled = !n || !!rec; $('tdHow').disabled = !!rec; $('tdPace').hidden = !n || !!rec; if (n) speedo();
     $('tdTracks').hidden = !n && !rec; $('tdAdd').hidden = !n || n >= MAX_LAYERS || !!rec; $('tdBars').disabled = !!rec;
     var len = $('tdLen'), all = tapeBars(); len.disabled = !!rec; len.innerHTML = ''; LENGTHS.concat(LENGTHS.indexOf(all) < 0 ? [all] : []).sort(function (a, b) { return a - b; }).forEach(function (k) { var o = el('option', '', 'Loop ' + k); o.value = k; len.appendChild(o); }); len.value = String(all);
     row.innerHTML = '';
@@ -830,12 +872,12 @@
   var view = { all: 4, w: 0, left: 0 }, drawn = '';
   function paint() {
     var cv = $('tdView'); if (peek || $('tdTracks').hidden) return;
-    var lanes = layers.map(function (L) { return { c: L.audio ? L.color : SYN[L.y].color, b: (L.b || 16) / 4, sp: spots(L), n: L.n || [], m: L.m, solid: !!L.audio, sel: L === sel }; }), all = tapeBars();
-    if (rec) { all = Math.max(all, rec.bar + rec.beats / 4); lanes.push({ c: '#fb7185', b: rec.beats / 4, sp: [rec.bar], n: rec.n.concat(rec.hits.map(function (x) { return [x.ms, 60 + x.h.a % 24, 0, 90]; })) }); }
+    var lanes = layers.map(function (L) { return { c: L.audio ? L.color : SYN[L.y].color, b: (L.b || 16) / 4, sp: spots(L), n: L.n || [], m: L.m, ms: 240000 / made(L), solid: !!L.audio, sel: L === sel }; }), all = tapeBars();
+    if (rec) { all = Math.max(all, rec.bar + rec.beats / 4); lanes.push({ c: '#fb7185', b: rec.beats / 4, sp: [rec.bar], ms: barSec() * 1000, n: rec.n.concat(rec.hits.map(function (x) { return [x.ms, 60 + x.h.a % 24, 0, 90]; })) }); }
     var r = Math.min(2, window.devicePixelRatio || 1), w = cv.clientWidth, h = lanes.length * ROW + TOP, c = cv.getContext('2d'); if (!w) return;
     cv.style.height = h + 'px'; if (cv.width !== Math.round(w * r) || cv.height !== Math.round(h * r)) { cv.width = Math.round(w * r); cv.height = Math.round(h * r); }
     c.setTransform(r, 0, 0, r, 0, 0); c.clearRect(0, 0, w, h);
-    var px = w / all, ms = barSec() * 1000, i; view = { all: all, w: w, left: cv.offsetLeft };
+    var px = w / all, i; view = { all: all, w: w, left: cv.offsetLeft };
     c.font = '600 11px system-ui,sans-serif'; c.textAlign = 'left';
     for (i = 0; i < all; i++) {
       c.fillStyle = i % 4 ? 'rgba(148,163,184,.14)' : 'rgba(148,163,184,.4)'; c.fillRect(Math.round(i * px), 4, 1, h - 4);
@@ -850,7 +892,7 @@
         var end = Math.min(at + L.b, q + 1 < L.sp.length ? L.sp[q + 1] : all), x0 = at * px;
         c.globalAlpha = L.m ? 0.07 : 0.2; c.fillRect(x0 + 1, y + 3, (end - at) * px - 2, ROW - 6);
         c.globalAlpha = L.m ? 0.25 : 1; if (L.solid) c.fillRect(x0 + 1, y + 16, (end - at) * px - 2, 4);
-        L.n.forEach(function (x) { var a = x0 + x[0] / ms * px, z = end * px; if (a < z - 1) c.fillRect(a, y + 7 + (hi > lo ? (hi - x[1]) / (hi - lo) : 0.5) * (ROW - 17), Math.max(2, Math.min(x[3] / ms * px, z - a)), 3); });
+        L.n.forEach(function (x) { var a = x0 + x[0] / L.ms * px, z = end * px; if (a < z - 1) c.fillRect(a, y + 7 + (hi > lo ? (hi - x[1]) / (hi - lo) : 0.5) * (ROW - 17), Math.max(2, Math.min(x[3] / L.ms * px, z - a)), 3); });
       });
       c.globalAlpha = 1;
     });
@@ -888,6 +930,7 @@
     '#trackDeckBar .st-box #tdLen{display:block;width:calc(var(--name) - 6px);height:26px;min-height:26px!important;background:none;color:#fde68a;font-size:12px;padding:0 4px!important}#trackDeckBar #tdLayersRow{display:block;margin:0;width:var(--name)}#trackDeckBar .st-track{display:flex;align-items:center;height:36px;padding:0;margin:0;border:0;border-radius:0;background:none}#trackDeckBar .st-track.st-sel{background:rgba(148,163,184,.1)}#trackDeckBar .st-track .st-dot{flex:none;display:flex;align-items:center;justify-content:center;width:34px;height:36px;min-height:36px!important;padding:0!important;background:none}.st-dot i{width:11px;height:11px;border-radius:50%;border:2px solid}#trackDeckBar .st-track .st-name{flex:1;min-width:0;height:36px;min-height:36px!important;line-height:36px;text-align:left;padding:0 6px 0 0!important;background:none;color:#e2e8f0;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#trackDeckBar .st-off .st-name{opacity:.55;text-decoration:line-through}' +
     '#tdTrack{margin-top:6px;padding:8px;border-radius:10px;background:#141926}#tdTrack p{margin:0 0 6px;font:12px/1.35 system-ui,sans-serif;color:#cbd5e1}.st-bars{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin-bottom:6px}@media(min-width:700px){.st-bars{grid-template-columns:repeat(16,1fr)}}#trackDeckBar .st-bars button{padding:0!important;min-width:0;background:#262d3d;color:#94a3b8}#trackDeckBar .st-bars .st-at{background:#fde68a;color:#111827}#trackDeckBar .st-bars .st-held{background:#5b5535;color:#fde68a}.st-acts{display:flex;flex-wrap:wrap;gap:6px}#trackDeckBar .st-acts a{display:inline-flex;align-items:center;text-decoration:none}#trackDeckBar .st-acts .st-del{color:#fda4af}' +
     '#trackDeckBar .st-box #tdAdd{display:flex;align-items:center;margin-top:6px;background:none;border:1px dashed #475569;color:#cbd5e1;text-decoration:none;justify-content:center;height:40px}' +
+    '.st-pace{display:flex;align-items:center;gap:8px;margin-top:4px}.st-pace label{flex:1;display:flex;align-items:center;gap:10px;min-width:0;margin:0;font:600 12px system-ui,sans-serif;color:#94a3b8;padding-left:4px}.st-pace input{flex:1;min-width:0;height:40px;margin:0;accent-color:#fde68a;touch-action:pan-y}#trackDeckBar .st-box #tdSpeedNow{flex:none;min-width:74px;padding:0 6px!important;background:none;color:#fde68a}#trackDeckBar .st-box #tdSpeedNow:not(:disabled){border:1px solid rgba(253,230,138,.5)}#trackDeckBar .st-box #tdSpeedNow:disabled{opacity:1}' +
     '.st-frame{position:fixed;left:-2000px;top:0;width:390px;height:760px;border:0;opacity:0;pointer-events:none}' +
     '.st-sheet{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;z-index:85;padding:16px}' +
     '.st-card{background:#111827;color:#f1f5f9;border:1px solid rgba(203,213,225,.2);border-radius:18px;padding:16px;width:100%;max-width:440px;display:flex;flex-direction:column;gap:10px;font:14px/1.45 system-ui,sans-serif;max-height:90vh;overflow:auto}' +
@@ -897,8 +940,10 @@
 
   // Every page comes with the buttons. This lays them out: its name, one row of buttons, then the tracks.
   function build() {
-    var bar = $('trackDeckBar'), box = el('div', 'st-box'), h = el('div', 'st-head'), g = el('div', 'st-main'), dk = el('div', 'st-row2'), op = el('div', 'st-opts'), bk = el('button'), on = el('button'), how = el('select'), tr = el('div'), n = el('button'), m = el('button', '', 'My tapes'), f = el('button', '', '+ New'), st = el('div'), row = el('div'), cv = el('canvas'), hd = el('div'), track = el('div'), add = el('a', '', '+ Add another synth'), sb = el('select'), len = el('select'), keepers = ['tdRecBtn', 'tdPlayBtn', 'tdShareBtn', 'tdExportBtn', 'tdLoadInput'].map($), hello = $('tdStatus').textContent;
-    n.id = 'tdName'; m.id = 'tdMine'; f.id = 'tdNew'; st.id = 'tdStatus'; row.id = 'tdLayersRow'; cv.id = 'tdView'; hd.id = 'tdHead'; tr.id = 'tdTracks'; track.id = 'tdTrack'; add.id = 'tdAdd'; sb.id = 'tdBars'; len.id = 'tdLen'; bk.id = 'tdBack'; on.id = 'tdOn'; how.id = 'tdHow'; bk.innerHTML = ICON.Back; on.innerHTML = ICON.On; [bk, on].forEach(function (x) { x.type = 'button'; }); bk.setAttribute('aria-label', 'Rewind'); on.setAttribute('aria-label', 'Fast forward'); winder(bk, -1); winder(on, 1);
+    var bar = $('trackDeckBar'), box = el('div', 'st-box'), h = el('div', 'st-head'), g = el('div', 'st-main'), dk = el('div', 'st-row2'), op = el('div', 'st-opts'), bk = el('button'), on = el('button'), how = el('select'), tr = el('div'), n = el('button'), m = el('button', '', 'My tapes'), f = el('button', '', '+ New'), st = el('div'), row = el('div'), cv = el('canvas'), hd = el('div'), track = el('div'), add = el('a', '', '+ Add another synth'), pace = el('div', 'st-pace'), pl = el('label', '', 'Speed'), pi = el('input'), pn = el('button'), sb = el('select'), len = el('select'), keepers = ['tdRecBtn', 'tdPlayBtn', 'tdShareBtn', 'tdExportBtn', 'tdLoadInput'].map($), hello = $('tdStatus').textContent;
+    n.id = 'tdName'; m.id = 'tdMine'; f.id = 'tdNew'; st.id = 'tdStatus'; row.id = 'tdLayersRow'; cv.id = 'tdView'; hd.id = 'tdHead'; tr.id = 'tdTracks'; track.id = 'tdTrack'; add.id = 'tdAdd'; sb.id = 'tdBars'; len.id = 'tdLen'; bk.id = 'tdBack'; on.id = 'tdOn'; how.id = 'tdHow'; pace.id = 'tdPace'; pi.id = 'tdSpeed'; pn.id = 'tdSpeedNow';
+    pi.type = 'range'; pi.min = 0; pi.max = 100; pi.step = 0.1; pi.oninput = function () { retime(SLOW * Math.pow(FAST / SLOW, pi.value / 100)); }; pi.onchange = retimed; pn.type = 'button'; pn.onclick = function () { retime(home); retimed(); }; pl.appendChild(pi); pace.appendChild(pl); pace.appendChild(pn);
+    bk.innerHTML = ICON.Back; on.innerHTML = ICON.On; [bk, on].forEach(function (x) { x.type = 'button'; }); bk.setAttribute('aria-label', 'Rewind'); on.setAttribute('aria-label', 'Fast forward'); winder(bk, -1); winder(on, 1);
     [['Count in', 0], ['Live', 1]].forEach(function (x) { how.appendChild(new Option(x[0], x[1])); }); how.value = lives() ? '1' : '0'; how.setAttribute('aria-label', 'How recording starts');
     how.onchange = function () { try { localStorage.setItem('sonic-live', how.value); } catch (e) {} say(how.value === '1' ? 'Live: Record starts straight away. If the tape is playing, it comes in without stopping.' : 'Count in: you hear four clicks, then it records.'); };
     st.setAttribute('role', 'status'); cv.setAttribute('aria-hidden', 'true'); sb.setAttribute('aria-label', 'How long to record'); len.setAttribute('aria-label', 'How many bars the tape is before it goes round again'); f.setAttribute('aria-label', 'New tape');
@@ -907,7 +952,7 @@
     TAKES.forEach(function (k) { var o = el('option', '', bars(k * 4)); o.value = k; sb.appendChild(o); }); sb.value = '4'; if (TAKES.indexOf(window.sonicBars) >= 0) sb.value = String(window.sonicBars);   // a page that knows how long its tune is
     len.onchange = function () { var v = +len.value; if (rec || busy) return; arrange(function () { tapeLen = v; }); };
     [n, f, m].forEach(function (x) { h.appendChild(x); }); [bk, keepers[1], on, keepers[0]].forEach(function (x) { g.appendChild(x); }); [how, sb].concat(keepers.slice(2)).forEach(function (x) { op.appendChild(x); }); dk.appendChild(g); dk.appendChild(op);
-    [len, row, cv, hd].forEach(function (x) { tr.appendChild(x); }); [h, dk, st, tr, track, add].forEach(function (x) { box.appendChild(x); });
+    [len, row, cv, hd].forEach(function (x) { tr.appendChild(x); }); [h, dk, st, tr, pace, track, add].forEach(function (x) { box.appendChild(x); });
     var tag = keepers[2].querySelector('.sx-tag'); keepers[2].textContent = 'Send'; if (tag) keepers[2].appendChild(tag); keepers[2].setAttribute('aria-label', 'Send tape');
     bar.innerHTML = ''; bar.appendChild(box); st.textContent = spec.clock && core.spec.hello || hello;
   }
@@ -941,7 +986,7 @@
   window.SonicTape = {
     _guest: prepareGuest, toSound: toSound,
     _ready: function (n, api) { var w = waiting[n]; delete waiting[n]; if (w) w(api); },
-    live: live, tape: tape, clean: clean, layers: function () { return layers; }, isPlaying: function () { return playing; }, note: note,
+    live: live, restage: restage, stageOf: stageOf, tape: tape, clean: clean, layers: function () { return layers; }, isPlaying: function () { return playing; }, note: note,
     beat: function () { return rec ? { t0: rec.t0, zero: rec.t0 - rec.bar * barSec(), bpm: tapeBpm } : playing ? { t0: began, zero: began, bpm: tapeBpm } : null; },   // where the beat is, for a page that wants to join in
     setBars: function (n) { var b = $('tdBars'); if (b && !rec && TAKES.indexOf(n) >= 0) b.value = String(n); }, recording: function () { return !!rec; }
   };

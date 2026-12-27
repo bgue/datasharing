@@ -32,6 +32,7 @@
 <script src="sonic-space.js"></script>
 <script src="sonic-core.js"></script>
 <script src="sonic-page.js"></script>
+<script src="sonic-stage.js"></script>
 <script>
 /* ============================================================
    Rain Window — Sonic Suite #45
@@ -50,6 +51,7 @@ let raining = false, rate = 4, wind = 0, tilt = null, inTime = true, drops = [],
 const P = SonicPage({
   id: 'rain', accent: '#7dd3fc', voices: VOICES, bpm: 80, bars: 4, reverb: 0.4, reverbSeconds: 3.4, echo: 0.22, scale: 'insen', low: 57, selfPlaying: true,
   hello: 'Start the rain, then tap Record to keep some of it.',
+  stage: [{ name: 'Low wires', color: '#7dd3fc', a: 30 }, { name: 'High wires', color: '#bae6fd', a: 6 }, { name: 'Pots', color: '#fdba74', a: 18 }], seat: (v, ev) => ev.a >= 32 ? [2, (ev.a & 3) / 3] : [ev.a > 5 ? 1 : 0, clamp(ev.a / 12, 0, 1)],
   play: sound, onStep: step,
   midiPrograms: [46, 11, 12, 114], midi: (v, ev) => ev.a >= 32 ? [{ n: P.midi(POTS[ev.a - 32 & 3]) - 12, len: 1, v: ev.b / 31 * .7, p: 47 }] : [{ n: P.midi(ev.a), len: 4, v: ev.b / 31 }],
   onPlayed: (v, ev) => ring(ev.a, ev.b / 31),

@@ -2,6 +2,7 @@
    sonic-family.js loads it on every page.
 
    SonicLog.note(what, name)   record, play, setup, sound, midi or game (register.js has the list)
+   SonicLog.saved(id, name)    a new tape went into My tapes
    SonicLog.sent(key)          something went out to somebody. The same key twice counts once. -> true if it was new
    SonicLog.count()            how many things this phone has sent. NEED of them open the bird game.
    SonicLog.won({ points, got })   says so on screen
@@ -24,12 +25,12 @@
       if (!j || !j.token) return {}; keep('sonic-card', { token: j.token, card: j.card, serial: j.serial, at: Date.now() }); return { Authorization: 'Bearer ' + j.token };
     }).catch(function () { return {}; });
   }
-  function note(what, name) {
+  function note(what, name, key) {
     if (!web) return Promise.resolve();
-    var m = mine(), w = who(), ids = Object.keys(m.opened), due = w && (m.sent || ids.length >= TEN);
+    var m = mine(), w = who(), ids = Object.keys(m.opened), due = w && (m.sent || ids.length >= TEN || what === 'save');
     return auth(due).then(function (h) {
       h['Content-Type'] = 'application/json';
-      return fetch('/api/events', { method: 'POST', headers: h, keepalive: true, body: JSON.stringify({ what: what, synth: page, who: w, name: name || undefined, sent: m.sent, opened: ids.length >= TEN ? ids : undefined }) });
+      return fetch('/api/events', { method: 'POST', headers: h, keepalive: true, body: JSON.stringify({ what: what, synth: page, who: w, name: name || undefined, key: key, sent: m.sent, opened: ids.length >= TEN ? ids : undefined }) });
     }).then(function (r) { return r.ok ? r.json() : null; }).then(won).catch(function () {});
   }
 
@@ -57,8 +58,13 @@
     if (before < NEED && m.sent >= NEED && page !== 'bird_game.html') toast('You’ve sent ' + NEED + ' things, so the bird game is open.', 'Play', function () { location.href = 'bird_game.html'; });
     return true;
   }
-  function askWho(words) {
-    toast(words, 'Put them in', function () { script('sonic-export.js', function () { return window.SonicExport; }).then(function () { if (window.SonicExport) window.SonicExport.name(function () { note('open'); }); }); });
+  // A new tape in My tapes is worth 10 points, five times a day (the server counts)
+  function saved(id, name) {
+    var m = mine(); if (who()) return note('save', name, id); if (!web || m.askedSave) return; m.askedSave = 1; keep(KEY, m);
+    askWho('Tape saved. Put your initials in and get 10 points.', function () { note('save', name, id); });
+  }
+  function askWho(words, then) {
+    toast(words, 'Put them in', function () { script('sonic-export.js', function () { return window.SonicExport; }).then(function () { if (window.SonicExport) window.SonicExport.name(function () { if (then) then(); else note('open'); }); }); });
   }
   function opened() {
     var m = mine(), n; if (/_synth\.html$/.test(page)) m.opened[page] = 1; n = Object.keys(m.opened).length;
@@ -68,6 +74,6 @@
     if (Date.now() - was > 600e3) note('open');
     if (ask) askWho('That’s ' + n + ' synths. Put your initials in and get 100 points.');
   }
-  window.SonicLog = { note: note, sent: sent, won: won, count: function () { return mine().sent; }, NEED: NEED };
+  window.SonicLog = { note: note, saved: saved, sent: sent, won: won, count: function () { return mine().sent; }, NEED: NEED };
   if (document.readyState === 'complete') opened(); else window.addEventListener('load', opened);
 })();

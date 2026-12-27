@@ -369,6 +369,7 @@ syncSel(); buildPads(); buildModes(); loadPending();
 let lastCols = window.innerWidth <= 520; window.addEventListener('resize', () => { const c = window.innerWidth <= 520; if (c !== lastCols) { lastCols = c; buildPads(); } });
 if (!sampleData) setSample(defaultSound(48000), 48000, false);
 </script>
+<script src="sonic-stage.js"></script>
 <script src="sonic-tape-synths.js"></script>
 <script src="sonic-shelf.js"></script>
 <script src="sonic-tape.js"></script>

@@ -33,6 +33,7 @@
 <script src="sonic-space.js"></script>
 <script src="sonic-core.js"></script>
 <script src="sonic-page.js"></script>
+<script src="sonic-stage.js"></script>
 <script src="sonic-drift.js"></script>
 <script>
 /* ============================================================
@@ -50,6 +51,7 @@ let trip = 1928, speed = 4, sleepy = 4, sky = 0, st = null, moved = 0, lastStati
 const P = SonicPage({
   id: 'train', accent: '#fbbf24', voices: VOICES, bpm: 70, bars: 4, reverb: .5, reverbSeconds: 4.5, echo: .16, scale: 'major', low: 48, selfPlaying: true,
   hello: 'Get on the train, then tap Record to keep some of it.',
+  stage: [{ name: 'Chords', color: '#fbbf24', a: 0 }, { name: 'Rails', color: '#94a3b8', a: 18 }, { name: 'Horn', color: '#fca5a5', a: 30 }, { name: 'Bell', color: '#7dd3fc', a: 6 }], seat: (v, ev) => ev.a === 64 || ev.a === 65 ? [1, .5] : ev.a === 66 ? [2, .5] : ev.a === 67 ? [3, .5] : [0, clamp(ev.a / 14, 0, 1)],
   play: sound, midiPrograms: [89, 91, 4, 98],
   midi: (v, ev) => ev.a === 64 || ev.a === 65 ? [{ drum: true, n: 'floor', v: ev.b / 31 * .6 }] : ev.a === 66 ? [0, 2, 4].map(d => ({ n: P.midi(d) + 12, len: 10, v: ev.b / 31 * .5, p: 60 })) : ev.a === 67 ? [{ n: 88, len: 2, v: ev.b / 31 * .5, p: 14 }] : [{ n: P.midi(ev.a) - 12, len: v === 2 ? 14 : 32, v: ev.b / 31 }],
   onPlayed: (v, ev) => { if (ev.a === 64) jolt = 1; },

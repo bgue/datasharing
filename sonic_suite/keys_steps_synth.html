@@ -12,6 +12,17 @@
   .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .tabs button { font: 700 16px/1.15 system-ui, sans-serif; min-height: 48px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); cursor: pointer; }
   .tabs small { display: block; font: 500 12px system-ui, sans-serif; opacity: .75; } .tabs button[aria-selected=true] { background: var(--text); color: #14101c; }
+  .mode { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin-bottom: 8px; border-radius: 14px; background: #0c090c; border: 1px solid var(--line); }
+  .mode button { font: 800 16px system-ui, sans-serif; min-height: 44px; border: 0; border-radius: 10px; background: none; color: var(--dim); cursor: pointer; touch-action: manipulation; }
+  .mode button[aria-pressed=true] { background: var(--accent); color: #14101c; } .editing .mode button[aria-pressed=true] { background: #fde047; }
+  .panel.editing { border-color: #fde047; } .editing .pad { border-style: dashed; } .editing .pad.sel { border-style: solid; }
+  .zone h2 { display: none; }
+  .editing .zone { margin-top: 12px; padding: 10px; border-radius: 14px; background: #0c090c; border: 1px solid var(--line); }
+  .editing .zone h2 { display: block; margin: 0 0 8px; font: 800 14px system-ui, sans-serif; color: #fde047; } .editing #whenIs { margin-top: 14px; color: var(--text); }
+  .editing #stepBox { background: #2a2210; border: 2px solid #fde047; } .editing #stepBox .st { background: #120e06; } .editing #stepBox .st.on { background: linear-gradient(rgba(12,9,12,.5), rgba(12,9,12,.5)), var(--c); } .editing #stepBox .st.on.acc { background: var(--c); }
+  .editing #pads, .editing #keysBox > label { margin-top: 0 !important; } .editing .pad { height: 54px; padding: 2px; font-size: 12px; } .editing #stepName { margin: 0; } #stepName .b { flex: 1; } #stepName .tag { flex: 1; padding: 9px 12px; min-height: 42px; box-sizing: border-box; display: flex; align-items: center; border-radius: 12px; background: var(--c); color: #0b0f14; font-weight: 800; }
+  .editing #tell { margin: 10px 4px 0; min-height: 0; }
+  .perform .pad { height: 78px; } .perform #keys .oct { height: 124px; }
   .acts { margin-top: 8px; gap: 6px; } .acts button.b { flex: 1 1 auto; padding: 8px 6px; min-height: 42px; }
   #fill.on { background: #e11d48; color: #fff; outline: none; border-color: transparent; } #beatOn.off, #tuneOn.off { opacity: .55; }
   #pads { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -39,8 +50,8 @@
   .ps .oct { height: 78px; } .ps .list button { display: block; width: 100%; text-align: left; margin-top: 6px; } .ps .list small { display: block; font-weight: 500; color: var(--dim); }
   .sw { width: 32px; height: 32px; padding: 0; border-radius: 50%; border: 2px solid transparent; background: var(--c); cursor: pointer; } .sw.on { border-color: #fff; }
   .ps input[type=text] { flex: 1; min-width: 0; font: 16px system-ui, sans-serif; background: #0f0d15; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
-  @media (min-width: 700px) { #steps { grid-template-columns: repeat(16, 1fr); } #keys { flex-direction: row; gap: 0; } #keys .oct { height: 190px; } .pad { height: 92px; font-size: 16px; } .st-sheet { align-items: center !important; } }
-  @media (min-width: 700px) and (max-height: 500px) { #keys .oct { height: 130px; } .pad { height: 50px; } }
+  @media (min-width: 700px) { #steps { grid-template-columns: repeat(16, 1fr); } #keys { flex-direction: row; gap: 0; } #keys .oct, .perform #keys .oct { height: 190px; } .pad, .perform .pad { height: 92px; font-size: 16px; } .st-sheet { align-items: center !important; } }
+  @media (min-width: 700px) and (max-height: 500px) { #keys .oct, .perform #keys .oct { height: 130px; } .pad, .perform .pad { height: 50px; } }
 </style>
 <link rel="stylesheet" href="sonic-layout.css" />
 </head>
@@ -51,23 +62,26 @@
     <h1>Keys and Steps <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Tap out a beat on the pads, then play a tune over it.</small></h1>
     <div class="row"><span class="badge">#58</span><a class="home" href="index.html">← All synths</a></div>
   </header>
-  <section class="panel">
+  <section class="panel" id="main">
+    <div class="mode" role="group" aria-label="Perform or edit"><button type="button" id="mPlay">Perform</button><button type="button" id="mEdit">Edit</button></div>
     <div class="tabs" role="tablist"><button type="button" role="tab" id="tabPads">Pads <small>the beat</small></button><button type="button" role="tab" id="tabKeys">Keys <small>the tune</small></button></div>
     <div class="row acts" id="play"><button class="b go" id="go" type="button">▶ Play</button><button class="b" id="fill" type="button" aria-pressed="false">● Add to loop</button><button class="b" id="beatOn" type="button">Beat</button><button class="b" id="tuneOn" type="button">Tune</button></div>
-    <div id="padsBox"><div id="pads" role="group" aria-label="16 pads"></div></div>
-    <div id="keysBox" hidden>
+    <div id="padsBox" class="zone"><h2>1. Pick a pad</h2><div id="pads" role="group" aria-label="16 pads"></div></div>
+    <div id="keysBox" class="zone" hidden><h2>1. Pick a sound</h2>
       <label class="t wide" style="margin-top:10px;max-width:none">Sound <select class="k-snd" aria-label="What the keys sound like"></select></label>
       <div id="keys" class="keys" aria-label="Two octaves of keys"></div>
       <div class="row acts"><button class="b" id="down" type="button" aria-label="Lower">◀ Lower</button><button class="b" id="up" type="button" aria-label="Higher">Higher ▶</button></div>
     </div>
     <p class="hint" id="tell" aria-live="polite"></p>
-    <div class="row acts"><button class="b" id="fold" type="button" aria-expanded="false">▸ Steps</button><label class="t">Bars <select class="k-len" aria-label="How many bars"><option>1</option><option>2</option><option>4</option></select></label><button class="b" id="wipe" type="button">Clear beat</button><button class="b" id="undo" type="button" disabled>Undo</button></div>
-    <div id="stepBox" hidden>
+    <div id="stepBox" class="zone" hidden>
+      <h2>2. Change <span id="what"></span></h2>
       <div class="row" id="stepName"></div>
+      <h2 id="whenIs">When it plays</h2>
       <div id="barTabs" class="row" role="group" aria-label="Which bar" hidden></div>
       <div id="steps" role="group" aria-label="16 steps"></div>
       <div class="row acts" id="edit" hidden><button class="b" id="aRest" type="button">Empty</button><button class="b" id="aHold" type="button">Hold</button><button class="b" id="aSlide" type="button">Slide</button><button class="b" id="aLoud" type="button">Loud</button><button class="b" id="aDone" type="button">Done</button></div>
     </div>
+    <div class="zone" id="loopBox"><h2>The whole loop</h2><div class="row acts"><label class="t" id="barsBox">Bars <select class="k-len" aria-label="How many bars"><option>1</option><option>2</option><option>4</option></select></label><button class="b" id="wipe" type="button">Clear beat</button><button class="b" id="undo" type="button" disabled>Undo</button></div></div>
     <div class="row"><button class="b" id="midiBtn" type="button" style="margin-top:8px" hidden>🔌 Plug in a keyboard or pads</button></div>
   </section>
 </div>
@@ -76,6 +90,7 @@
 <script src="sonic-space.js"></script>
 <script src="sonic-core.js"></script>
 <script src="sonic-page.js"></script>
+<script src="sonic-stage.js"></script>
 <script src="sonic-bench.js"></script>
 <script src="sonic-samples.js"></script>
 <script>
@@ -110,7 +125,7 @@ const FACTORY = [   // from the bottom left
 ];
 const HAND = (k) => k === 't', copyPad = (p) => Object.assign({}, p, Array.isArray(p.n) ? { n: p.n.slice() } : {});
 let smp = 'piano', mine = null, low = 48, sel = null, bar = 0, len = 1, filling = false, undo = null, rigs = {}, steps = [], nowAt = -1, voiceIn = null;   // mine: { name, g }, a sound from Wave Bench
-let pads = FACTORY.map(copyPad), beat = blank(), part = 'pads', cur = 0, open = false, off = { beat: false, tune: false }, clipHeard = false, media = {};   // media[id]: a clip or a tape, once it has been fetched from this phone
+let pads = FACTORY.map(copyPad), beat = blank(), part = 'pads', cur = 0, edit = false, off = { beat: false, tune: false }, clipHeard = false, media = {};   // media[id]: a clip or a tape, once it has been fetched from this phone
 readTune('');
 beat[0] = line('1000001010000000'); beat[1] = line('0000200000002000'); beat[2] = line('1010101010101000'); beat[3] = line('0000000000000010');   // something to hear the first time you press Play
 if (!GUEST) try { readPads(localStorage.getItem('sonic-pads') || ''); } catch (e) {}
@@ -140,6 +155,7 @@ function okSound(s) { return /^v[0-5]$/.test(s) || (s[0] === 's' && !!SS.find(s.
 const P = SonicPage({
   id: 'keys', quick: true, accent: '#f9a8d4', voices: SOUNDS.map((s) => ({ name: s.name, color: '#f9a8d4' })).concat({ name: 'Wave Bench', color: '#f9a8d4' }, { name: 'Samples', color: '#f9a8d4' }, { name: 'Pads', color: '#f9a8d4' }), bpm: 92, bars: 1, reverb: 0.12, echo: 0, scale: null, selfPlaying: true,
   hello: 'Got a loop you like? Press Play, then Record puts the beat and the tune on a tape.',
+  stage: [{ name: 'Drums', color: '#fb923c', a: 0 }, { name: 'Other pads', color: '#a78bfa', a: 31 }, { name: 'Keys', color: '#f9a8d4', a: 5 }],
   play: sound, onStep: step, midiPrograms: SOUNDS.map((s) => s.pg).concat(80),
   midi: (v, ev) => {
     if (v !== PAD) return [{ n: isKit(v) ? SS.hit(ev.a & 127) : ev.a & 127, drum: isKit(v), p: v === SAMP ? SS.find(smp).program : null, v: ev.a & 128 ? 1 : 0.7, len: Math.max(0.5, (ev.b & 127) - (ev.a & 256 ? 0 : 0.2)) }];
@@ -175,23 +191,23 @@ window.sonicNeeds = (L) => {   // a tape waits for these
 };
 
 // ---------- sound ----------
-let holding = null, live = false, openHat = null; const still = { off: () => {} };
+let seat = 2, holding = null, live = false, openHat = null; const still = { off: () => {} };
 function isKit(v) { return v === SAMP && smp === 'drums'; }
 function rigFor(g) {
-  const c = core.ctx(), now = c.currentTime; Object.keys(rigs).forEach((k) => { if (k !== g && now - rigs[k].last > 8 && !rigs[k].busy(now)) { rigs[k].close(); delete rigs[k]; } });
-  const r = rigs[g] || (rigs[g] = B.rig(c, B.read(g), core.out())); r.last = now; return r;
+  const c = core.ctx(), now = c.currentTime; Object.keys(rigs).forEach((k) => { if (k !== seat + g && now - rigs[k].last > 8 && !rigs[k].busy(now)) { rigs[k].close(); delete rigs[k]; } });
+  const k = seat + g, r = rigs[k] || (rigs[k] = B.rig(c, B.read(g), P.stage.seat(seat))); r.last = now; return r;
 }
-function one(s, n, t, l, x) { return s[0] === 's' ? SS.note(core.ctx(), s.slice(1), core.out(), n, t, l, x) : rigFor(s[0] === 'v' ? SOUNDS[+s[1]].g : s.slice(1)).note(P.mhz(n), t, l, { from: x.from ? P.mhz(x.from) : 0, loud: x.loud }); }
+function one(s, n, t, l, x) { return s[0] === 's' ? SS.note(core.ctx(), s.slice(1), P.stage.seat(seat), n, t, l, x) : rigFor(s[0] === 'v' ? SOUNDS[+s[1]].g : s.slice(1)).note(P.mhz(n), t, l, { from: x.from ? P.mhz(x.from) : 0, loud: x.loud }); }
 function sound(v, ev, t) {
-  if (v === PAD) return padSound(pads[ev.a & 15], !!(ev.a & 16), t); const n = ev.a & 127, from = Math.floor(ev.b / 128), l = Math.max(1, ev.b & 127), sd = core.stepDur();
+  if (v === PAD) return padSound(pads[ev.a & 15], !!(ev.a & 16), t); seat = 2; const n = ev.a & 127, from = Math.floor(ev.b / 128), l = Math.max(1, ev.b & 127), sd = core.stepDur();
   holding = one(v === SAMP ? 's' + smp : v === MINE ? 'w' + (mine ? mine.g : SOUNDS[3].g) : 'v' + v, n, t, live ? null : (ev.a & 256 ? l : l - 0.2) * sd, { from, loud: ev.a & 128 ? 1.5 : 1 });
 }
 function padSound(p, loud, t) {
-  holding = still; const x = (0.3 + p.v / 10) * (loud ? 1.4 : 1);
-  if (p.k === 'd') { if ((p.n === 42 || p.n === 44) && openHat && openHat.cut) openHat.cut(t); const h = SS.note(core.ctx(), 'drums', core.out(), p.n, t, null, { loud: x }); if (p.n === 46) openHat = h; }
+  holding = still; seat = p.k === 'd' ? 0 : 1; const x = (0.3 + p.v / 10) * (loud ? 1.4 : 1);
+  if (p.k === 'd') { if ((p.n === 42 || p.n === 44) && openHat && openHat.cut) openHat.cut(t); const h = SS.note(core.ctx(), 'drums', P.stage.seat(0), p.n, t, null, { loud: x }); if (p.n === 46) openHat = h; }
   else if (p.k === 'n') p.n.forEach((n) => one(p.s, n, t, p.r * core.stepDur() * 0.95, { loud: x / Math.sqrt(p.n.length) * 1.1 }));
   else if (p.k === 'c' && media[p.id]) {
-    const m = media[p.id], c = core.ctx(), s = c.createBufferSource(), g = c.createGain(); t = Math.max(t, c.currentTime); s.buffer = bufOf(m); g.gain.value = Math.min(1.3, x); s.connect(g); g.connect(core.out()); s.start(t); if (m.cut) m.cut(t); clipHeard = true;
+    const m = media[p.id], c = core.ctx(), s = c.createBufferSource(), g = c.createGain(); t = Math.max(t, c.currentTime); s.buffer = bufOf(m); g.gain.value = Math.min(1.3, x); s.connect(g); g.connect(P.stage.seat(1)); s.start(t); if (m.cut) m.cut(t); clipHeard = true;
     m.cut = (at) => { try { g.gain.setTargetAtTime(0, at, 0.01); s.stop(at + 0.08); } catch (e) {} }; s.onended = () => g.disconnect();
   }
 }
@@ -255,8 +271,8 @@ if (navigator.requestMIDIAccess) {
 function flash(i) { const b = $('pads').querySelector('[data-i="' + i + '"]'); if (!b) return; b.classList.add('lit'); clearTimeout(b.t); b.t = setTimeout(() => b.classList.remove('lit'), 130); }
 function tap(i, loud) {
   P.wake(); core.initAudio(); const p = pads[i], was = cur; cur = i;
-  if (p.k === 't') { if (media[p.id]) tapeGo(i); else tell('That tape isn’t on this phone. Hold the pad to put something else there.'); if (was !== i) draw(); return; }
-  if (p.k === 'c' && !media[p.id]) tell('That clip is on the phone it was recorded on. Hold the pad to put something else there.');
+  if (p.k === 't') { if (media[p.id]) tapeGo(i); else tell('That tape isn’t on this phone. To put something else there, tap Edit.'); if (was !== i) draw(); return; }
+  if (p.k === 'c' && !media[p.id]) tell('That clip is on the phone it was recorded on. To put something else there, tap Edit.');
   putPad(i, loud, core.ctx().currentTime); flash(i);
   if (filling && core.isPlaying()) { const abs = nearest(), k = abs % (len * 16); beat[i][k] = Math.max(beat[i][k], loud ? 2 : 1); if (abs > lastAbs) skip.add(i + '@' + abs); bar = k >> 4; core.save(); draw(); } else if (was !== i) draw();
 }
@@ -264,19 +280,19 @@ function drawPads() {
   if (GUEST) return; const box = $('pads'); if (!box.children.length) for (let k = 0; k < 16; k++) { const b = document.createElement('button'); b.type = 'button'; b.dataset.i = 12 - (k >> 2) * 4 + (k & 3); box.appendChild(b); wire(b, +b.dataset.i); }
   Array.from(box.children).forEach((b) => {
     const i = +b.dataset.i, p = pads[i], m = media[p.id], sub = p.k === 't' ? (m ? '📼 ' + m.bpm + (m.loop ? ' ↻' : '') : '📼 not here') : p.k === 'c' ? (m ? '🎤' : '🎤 not here') : p.k === 'n' ? (p.n.length > 1 ? 'chord' : NOTE[p.n[0] % 12] + (p.n[0] / 12 - 1 | 0)) : '', lit = b.classList.contains('lit');
-    b.className = 'pad' + (open && i === cur ? ' sel' : '') + (m && m.src ? ' going' : '') + (lit ? ' lit' : ''); b.style.setProperty('--c', COLORS[p.c]); b.style.fontSize = p.name.split(' ').some((w) => w.length > 9) ? '11px' : ''; b.textContent = p.name; if (sub) { const s = document.createElement('small'); s.textContent = sub; b.appendChild(s); } b.setAttribute('aria-label', p.name + (sub ? ', ' + sub : ''));
+    b.className = 'pad' + (edit && i === cur ? ' sel' : '') + (m && m.src ? ' going' : '') + (lit ? ' lit' : ''); b.style.setProperty('--c', COLORS[p.c]); b.style.fontSize = p.name.split(' ').some((w) => w.length > 9) ? '11px' : ''; b.textContent = p.name; if (sub) { const s = document.createElement('small'); s.textContent = sub; b.appendChild(s); } b.setAttribute('aria-label', p.name + (sub ? ', ' + sub : ''));
   });
 }
 function wire(b, i) {
   let wait = 0; const stop = () => { clearTimeout(wait); wait = 0; };
-  b.onpointerdown = (e) => { e.preventDefault(); if (e.button) return; const was = media[pads[i].id] && media[pads[i].id].src; tap(i); stop(); if (!filling && !(window.SonicTape && SonicTape.recording())) wait = setTimeout(() => { if (pads[i].k === 't' && media[pads[i].id] && !!media[pads[i].id].src !== !!was) tapeGo(i); padSheet(i); }, 550); };
+  b.onpointerdown = (e) => { e.preventDefault(); if (e.button) return; const was = media[pads[i].id] && media[pads[i].id].src; tap(i); stop(); if (edit && !(window.SonicTape && SonicTape.recording())) wait = setTimeout(() => { if (pads[i].k === 't' && media[pads[i].id] && !!media[pads[i].id].src !== !!was) tapeGo(i); padSheet(i); }, 550); };
   b.onpointerup = b.onpointercancel = b.onpointerleave = stop; b.onclick = (e) => { if (e.detail === 0) tap(i); };   // detail 0: a screen reader's or keyboard's click
 }
 function tapeGo(i) {   // a tape starts on the next bar of whatever is going, and stops when you tap it again
   const p = pads[i], T = media[p.id], c = core.ctx(), now = c.currentTime; if (T.src) { const s = T.src; T.src = null; T.g.gain.setTargetAtTime(0, now, .02); s.stop(now + .15); return drawPads(); }
   const going = Object.values(media).filter((x) => x.src), lead = core.isPlaying() ? core.state.bpm : going[0] ? going[0].bpm : 0; let at = now + .03;
   if (core.isPlaying()) { const a = core.nowAbs(); at = now + (Math.ceil((a + .3) / 16) * 16 - a) * core.stepDur(); } else if (going[0]) { const q = 240 / going[0].bpm; at = going[0].t0 + Math.ceil((now + .04 - going[0].t0) / q) * q; }
-  const g = T.g = c.createGain(), s = T.src = c.createBufferSource(); s.buffer = bufOf(T); s.loop = !!T.loop; g.gain.value = 0.3 + p.v / 10; s.connect(g); g.connect(core.out()); s.start(at); T.t0 = at; s.onended = () => { if (T.src === s) { T.src = null; drawPads(); } };
+  const g = T.g = c.createGain(), s = T.src = c.createBufferSource(); s.buffer = bufOf(T); s.loop = !!T.loop; g.gain.value = 0.3 + p.v / 10; s.connect(g); g.connect(P.stage.seat(1)); s.start(at); T.t0 = at; s.onended = () => { if (T.src === s) { T.src = null; drawPads(); } };
   tell(window.SonicTape && SonicTape.recording() ? 'You’ll hear this, but it won’t go on the tape you’re recording.' : lead && lead !== T.bpm ? 'Different tempos: this is ' + lead + ' and the tape is ' + T.bpm + '. They’ll drift apart as they play.' : lead ? 'It comes in on the next bar.' : 'Tap it again to stop.'); drawPads();
 }
 
@@ -368,7 +384,7 @@ function draw() {
     const at = bar * 16 + i, s = P1 ? beat[cur][at] : steps[at], on = s && s !== -1, a = P1 ? s === 2 : on && s.a, nm = !on ? '' : P1 ? (a ? '●' : '') : kit ? SS.drumName(s.n) : NOTE[s.n % 12];
     b.className = 'st' + (on ? ' on' + (s.s ? ' sl' : '') + (a ? ' acc' : '') : s === -1 ? ' hold' : '') + (!P1 && sel === at ? ' sel' : ''); b.textContent = nm; b.disabled = P1 && HAND(p.k); b.setAttribute('aria-label', 'Step ' + (i + 1) + ', ' + (on ? (P1 ? p.name : nm) + (s.s ? ', slides' : '') + (a ? ', loud' : '') : s === -1 ? 'hold' : 'empty')); b.setAttribute('aria-pressed', String(P1 ? !!on : sel === at));
   });
-  $('stepBox').hidden = !open; $('fold').textContent = (open ? '▾' : '▸') + ' Steps'; $('fold').setAttribute('aria-expanded', String(open)); $('stepName').textContent = P1 ? p.name : 'The tune'; if (P1) { const b = el('button', 'b', 'Change this pad'); b.style.marginLeft = 'auto'; b.onclick = () => padSheet(cur); $('stepName').appendChild(b); }
+  $('main').className = 'panel ' + (edit ? 'editing' : 'perform'); [['mPlay', !edit], ['mEdit', edit]].forEach(([id, x]) => $(id).setAttribute('aria-pressed', String(x))); ['fill', 'beatOn', 'tuneOn'].forEach((id) => { $(id).hidden = edit; }); ['barsBox', 'wipe', 'stepBox'].forEach((id) => { $(id).hidden = !edit; }); $('undo').hidden = !edit && !undo; $('loopBox').hidden = !edit && !undo; $('what').textContent = P1 ? 'this pad' : 'the tune'; $('whenIs').hidden = P1 && HAND(p.k); $('stepName').textContent = ''; $('stepName').hidden = !P1; if (P1) { const t = el('span', 'tag', p.name), b = el('button', 'b', 'Change its sound'); t.style.setProperty('--c', COLORS[p.c]); $('stepName').appendChild(t); b.onclick = () => padSheet(cur); $('stepName').appendChild(b); }
   const tabs = $('barTabs'); tabs.hidden = len < 2; tabs.innerHTML = ''; for (let i = 0; i < len; i++) { const b = document.createElement('button'); b.type = 'button'; b.className = 'b' + (i === bar ? ' on' : ''); b.textContent = 'Bar ' + (i + 1); b.setAttribute('aria-pressed', String(i === bar)); b.onclick = () => { bar = i; if (sel != null) sel = i * 16; draw(); }; tabs.appendChild(b); }
   kc('len').value = len; $('edit').hidden = P1 || sel == null; const c = sel == null ? null : steps[sel], on = c && c !== -1;
   $('aSlide').disabled = $('aLoud').disabled = !on; [['aSlide', on && c.s], ['aLoud', on && c.a]].forEach(([id, y]) => { $(id).className = 'b' + (y ? ' on' : ''); $(id).setAttribute('aria-pressed', String(!!y)); });
@@ -379,12 +395,13 @@ function mark() { Array.from($('steps').children).forEach((b, i) => b.classList.
 function help() {
   const P1 = part === 'pads', p = pads[cur];
   tell(P1 && pads.some((x) => x.k === 'd') && !SS.ready('drums') ? 'Getting the drums…' : filling ? (P1 ? 'Hit the pads in time. Every hit goes in the loop, and you can add more each time round.' : 'Play along. Your notes go in the loop, one at a time.') + ' Tap Adding when you’re done.' :
-    P1 ? (open ? (HAND(p.k) ? 'A tape starts and stops when you tap it, so it has no steps.' : 'Tap a square for a hit, again for a loud one, and again to take it out.') : 'Tap the pads. Hold one down to change what it plays.') :
-    core.voice === MINE && !shelf().length ? 'Nothing from Wave Bench yet. Make a sound there and put it on a pad, and it shows up here.' : sel != null ? 'Play a key to put it in step ' + (sel % 16 + 1) + '. Hold makes the note before it longer. Slide bends up or down from the note before.' : open ? 'Tap a square, then a key.' : 'Press Play and your beat goes on behind you. Tap Add to loop to keep what you play.');
+    P1 ? (edit ? 'Pick a pad. ' + (HAND(p.k) ? 'A tape starts and stops when you tap it, so it has no steps.' : 'Then tap the squares for when it plays: once for a hit, again for a loud one, again to take it out.') : 'Play the pads. To change what they do, tap Edit.') :
+    core.voice === MINE && !shelf().length ? 'Nothing from Wave Bench yet. Make a sound there and put it on a pad, and it shows up here.' : sel != null ? 'Play a key to put it in step ' + (sel % 16 + 1) + '. Hold makes the note before it longer. Slide bends up or down from the note before.' : edit ? 'Tap a square, then a key.' : 'Press Play and your beat goes on behind you. Tap Add to loop to keep what you play.');
 }
 $('aRest').onclick = () => put(0); $('aHold').onclick = () => put(-1); $('aDone').onclick = () => { sel = null; draw(); };
 $('aSlide').onclick = () => { snap(); steps[sel] = Object.assign({}, steps[sel], { s: !steps[sel].s }); edited(); }; $('aLoud').onclick = () => { snap(); steps[sel] = Object.assign({}, steps[sel], { a: !steps[sel].a }); edited(); };
-$('fold').onclick = () => { open = !open; sel = null; draw(); };
+function setMode(on) { edit = on; sel = null; if (on) filling = false; draw(); }   // Perform: everything makes sound and nothing gets changed by accident. Edit: what the pads are, and the steps
+$('mPlay').onclick = () => setMode(false); $('mEdit').onclick = () => setMode(true);
 $('beatOn').onclick = () => { off.beat = !off.beat; edited(); }; $('tuneOn').onclick = () => { off.tune = !off.tune; edited(); };
 $('wipe').onclick = () => { snap(); if (part === 'pads') beat = blank(); else steps = new Array(64).fill(0); sel = null; edited(); };
 $('undo').onclick = () => { if (!undo) return; const u = undo; snap(); steps = u.steps; beat = u.beat; len = u.len; sel = null; edited(); };   // again puts it back

@@ -51,6 +51,16 @@
   }
 
   function SonicPage(o) {
+    // Where the sounds sit (sonic-stage.js). A page names its parts with stage, and seat(voice, ev) -> [part, 0 low to 1 high] says which one a sound belongs to.
+    // Without that: one part for each voice, or low, middle and high notes.
+    if (o.stage === undefined && !o.bare && window.SonicStage) {
+      if (o.scale === null) { o.stage = o.voices.map(function (v, i, a) { return { name: v.name, color: v.color, a: a.length > 1 ? (36 + Math.round((i / (a.length - 1) - 0.5) * 14)) % 36 : 0 }; }); o.seat = function (v) { return [v, 0.5]; }; }
+      else {
+        o.stage = [{ name: 'Low', color: '#fca5a5', a: 31 }, { name: 'Middle', color: '#fde047', a: 0 }, { name: 'High', color: '#7dd3fc', a: 5 }];
+        o.seat = function (v, ev) { var x = null; try { x = o.midi(v, ev)[0]; } catch (e) {} var d = x && typeof x.n === 'number' ? x.n - low - P.key : 10; return [d < 7 ? 0 : d < 14 ? 1 : 2, clamp(d / 24, 0, 1)]; };
+      }
+    }
+    if (o.stage && o.seat) { var raw = o.play; o.play = function (v, ev, t) { P.seated(v, ev, function () { raw(v, ev, t); }); }; }
     var P = { key: o.key || 0, scaleI: Math.max(0, SCALES.findIndex(function (s) { return s.id === (o.scale || 'pent'); })) };
     var low = o.low == null ? 48 : o.low, core;
     var wrap = document.querySelector('.wrap');
@@ -58,6 +68,7 @@
     P.midi = function (d) { var s = P.scale(), n = s.length; return low + P.key + Math.floor(d / n) * 12 + s[((d % n) + n) % n]; };
     P.mhz = function (m) { return 440 * Math.pow(2, (m - 69) / 12); };
     P.hz = function (d) { return P.mhz(P.midi(d)); };
+    P.seated = function (v, ev, fn) { if (!P.stage || !o.seat) return fn(); var s = o.seat(v, ev), r; P.stage.play(s[0], s[1], function () { r = fn(); }); return r; };
     P.name = function (d) { return NOTE[(P.midi(d) % 12 + 12) % 12]; };
 
     // ---- controls ----
@@ -110,9 +121,9 @@
       mount: { settings: setBox }
     });
     if (o.stage) {   // where each sound sits, see sonic-stage.js
-      var box = el('div'); box.style.flex = '1 1 100%'; P.stage = window.SonicStage({ mount: box, parts: o.stage, ctx: function () { return core && core.ctx(); }, out: function () { return core.dry(); }, bpm: function () { return core ? core.state.bpm : 100; }, onChange: function () { core.save(); } });
+      P.stage = window.SonicStage({ mount: o.stageAt, wake: function () { P.wake(); }, parts: o.stage, ctx: function () { return core && core.ctx(); }, out: function () { return core.dry(); }, bpm: function () { return core ? core.state.bpm : 100; }, onChange: function () { core.save(); } });
     }
-    core = P.core = SonicCore.create(spec); if (P.stage) { var dry = core.out; core.dry = dry; core.out = function () { return P.stage.now || dry(); }; setBox.appendChild(box); }
+    core = P.core = SonicCore.create(spec); if (P.stage) { var dry = core.out; core.dry = dry; core.out = function () { return P.stage.now || dry(); }; }
     window.core = core;   // the tape deck looks for it by this name
     voices(); sync();
 

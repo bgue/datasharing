@@ -384,6 +384,7 @@ document.getElementById('go').onclick = () => { if (core.isPlaying()) core.stop(
 core.onPlaying = () => { const t = core.isPlaying() ? '■ Stop' : '▶ Play', g = document.getElementById('go'); if (g.textContent !== t) g.textContent = t; }; setInterval(core.onPlaying, 200);
 requestAnimationFrame(draw);
 </script>
+<script src="sonic-stage.js"></script>
 <script src="sonic-tape-synths.js"></script>
 <script src="sonic-shelf.js"></script>
 <script src="sonic-tape.js"></script>

@@ -26,6 +26,7 @@
       <label class="t">Lazy <input id="lazy" type="range" min="0" max="10" /></label><label class="t">Dust <input id="dust" type="range" min="0" max="10" /></label></div>
     <div class="row" id="parts" style="margin-top:8px"></div>
     <div class="row" id="sleep" style="margin-top:8px"></div>
+    <div class="row" id="seats" style="margin-top:8px"></div>
     <p class="hint">Tap a part to take it out and tap again to bring it back. Lazy pushes every other note a little late. The same record number always plays the same beat.</p>
   </section>
 </div>
@@ -53,7 +54,7 @@ const P = SonicPage({
   id: 'crate', accent: '#fbbf24', voices: VOICES, bpm: 78, bars: 4, reverb: .24, reverbSeconds: 2.6, echo: .16, scale: 'dorian', key: 2, low: 48, selfPlaying: true,
   hello: 'Drop the needle, then tap Record to keep some of it.',
   play: (v, ev, t) => { const [i, hi] = seat(ev.a); P.stage.play(i, hi, () => sound(v, ev, t)); }, onStep: step,
-  stage: [{ name: 'Kick', color: '#fca5a5', a: 0, pin: 1 }, { name: 'Snare', color: '#fdba74', a: 32 }, { name: 'Hats', color: '#fde047', a: 5 }, { name: 'Bass', color: '#86efac', a: 18, pin: 1 }, { name: 'Chords', color: '#7dd3fc', a: 27 }, { name: 'Horn', color: '#c4b5fd', a: 9 }, { name: 'Scratches', color: '#f9a8d4', a: 23 }],
+  stageAt: document.getElementById('seats'), stage: [{ name: 'Kick', color: '#fca5a5', a: 0, pin: 1 }, { name: 'Snare', color: '#fdba74', a: 32 }, { name: 'Hats', color: '#fde047', a: 5 }, { name: 'Bass', color: '#86efac', a: 18, pin: 1 }, { name: 'Chords', color: '#7dd3fc', a: 27 }, { name: 'Horn', color: '#c4b5fd', a: 9 }, { name: 'Scratches', color: '#f9a8d4', a: 23 }],
   midiPrograms: [4, 48, 52, 11],
   midi: (v, ev) => { const late = ev.step % 2 ? swing() : 0, vol = ev.b / 31; return ev.a >= 64 ? [] : ev.a >= 48 ? [{ n: P.midi(ev.a - 48) - 24, len: 3, v: vol, p: 33, late }] : ev.a >= 32 ? [{ drum: true, n: DRUMS[ev.a - 32] || 'hat', v: vol, late }] : ev.a >= 16 ? [{ n: P.midi(ev.a - 16) + 12, len: 5, v: vol, p: 59, late }] : [{ n: P.midi(ev.a), len: v === 0 || v === 3 ? 6 : 14, v: vol, late }]; },
   onPlayed: (v, ev) => seen(ev.a),

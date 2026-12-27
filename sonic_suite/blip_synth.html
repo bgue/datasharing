@@ -32,6 +32,7 @@
     <div class="stage under"><canvas id="cv" role="tabpanel"></canvas><div class="note" id="note" aria-live="polite"></div></div>
     <div class="row"><button class="b go" id="go" type="button">▶ Play</button><label class="t"><input id="keep" type="checkbox"> Keep this one going</label></div>
     <div class="row" id="tools"></div>
+    <div class="row" id="seats" style="margin-top:8px"></div>
     <p class="hint" id="hint"></p>
   </section>
 </div>
@@ -71,7 +72,7 @@ const P = SonicPage({
   id: 'blip', accent: '#e5e7eb', voices: [{ name: 'Blip', color: '#e5e7eb' }], bpm: 104, bars: 2, reverb: 0.12, echo: 0.04, scale: 'mpent', low: 36, selfPlaying: true,
   hello: 'Press Play, then Record to keep it. Then tap Add another synth to put more with it.',
   play: placed, onStep: step,
-  stage: TABS.map((t, i) => ({ name: t.name, color: t.c, a: [31, 5, 23, 13][i] })),
+  stageAt: $('seats'), stage: TABS.map((t, i) => ({ name: t.name, color: t.c, a: [31, 5, 23, 13][i] })),
   midiPrograms: [12], midi: notes,
   params: { get: () => ({ tab, keep, five: dots.map(d => d.map(x => x.toString(36)).join('')).join('') || '-', cut: str(tree), rip: [rip.k, rip.n, rip.t, rip.off].join('.'), er: SonicPage.b64(rows) }), set: load },
   onLoad: () => show(tab), shareText: () => ['I made a beat with five dots.', 'I cut a beat into pieces.', 'I made a beat out of lines.', 'I rubbed out most of a beat. This is what was left.'][tab]

@@ -33,13 +33,13 @@ Two phones side by side, sharing one room. A ball goes back and forth, and each 
 - To test first: how closely two real phones can agree on the time. The test page is `two_phones_test.html`, and `sonic_server/duo.js` passes the messages. Waiting on results from two real phones.
 
 ### 5. Wave Bench
-Built. Still to do:
+Built. It opens as an oscilloscope on the microphone. Common waves is one tap in, and the sound designer one more. Still to do:
 
 - Tapes on pads play live but don't go onto a new tape when you record. For that, the tape on the pad would have to be packed inside the new one.
 
 ### 6. Keys and Steps
 
-Since then: it opens on 16 colour pads for the beat, with the keys as the tune over it. Holding a pad gives it a drum, a chord, a recorded clip or a tape. Clips and tapes on pads stay on the phone.
+Since then: it opens on 16 colour pads for the beat, with the keys as the tune over it. Perform and Edit are separate: in Edit, a pad can be given a drum, a chord, a recorded clip or a tape. Clips and tapes on pads stay on the phone.
 Built. One note to a step, so for chords record a second layer.
 
 ## Order

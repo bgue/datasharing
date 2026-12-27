@@ -572,6 +572,11 @@ test('the register, prizes, tape names and locked liner notes', async () => {
   assert.deepStrictEqual((await up({ by: 'PRZ', from: a.id, tape: tape([L(1), L(3)]) }, token)).prizes.got, []);   // your own tape
   const board = (await (await fetch(base + '/api/scores', { headers: H(token) })).json()).points;
   assert.deepStrictEqual(board.filter(x => /PRZ|REM/.test(x.name)).map(x => [x.name, x.points, !!x.you]).sort(), [['PRZ', 200, true], ['REM', 200, false]]);
+  // saving tapes: 10 points each, five a day, and the same one once
+  const save = async (key, w = 'SAV', t = token) => (await fetch(base + '/api/events', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: base, 'Fly-Client-IP': freshIp(), Authorization: 'Bearer ' + t }, body: JSON.stringify({ what: 'save', synth: 'moss_synth.html', who: w, key }) })).json();
+  assert.deepStrictEqual(await save('tape1'), { points: 10, got: [{ points: 10, words: 'Tape saved' }] }); assert.deepStrictEqual(await save('tape1'), { points: 10, got: [] });
+  for (let i = 2; i < 9; i++) await save('tape' + i);
+  assert.strictEqual((await save('tape9')).points, 50); assert.strictEqual((await save('<bad>')).points, 50);
   // the register
   assert.strictEqual((await fetch(base + '/api/admin/events')).status, 401);
   const reg = await (await fetch(base + '/api/admin/events?who=PRZ', { headers: ADMIN })).json();

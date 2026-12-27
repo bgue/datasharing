@@ -7,7 +7,7 @@
    notes.json: { "<card number>": ["ABC", ...] }   a card in here is locked, except for those initials */
 const fs = require('fs'), fsp = fs.promises, path = require('path'), crypto = require('crypto');
 
-const FROM_PAGES = new Set(['open', 'record', 'play', 'setup', 'sound', 'midi', 'game']);   // the server writes the rest itself
+const FROM_PAGES = new Set(['open', 'record', 'save', 'play', 'setup', 'sound', 'midi', 'game']);   // the server writes the rest itself
 const PRIZES = {
   share: { points: 100, words: 'First share' },
   remix: { points: 100, words: 'First remix' },

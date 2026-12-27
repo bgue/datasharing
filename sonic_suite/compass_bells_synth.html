@@ -32,6 +32,7 @@
 <script src="sonic-space.js"></script>
 <script src="sonic-core.js"></script>
 <script src="sonic-page.js"></script>
+<script src="sonic-stage.js"></script>
 <script src="sonic-tilt.js"></script>
 <script>
 /* ============================================================
@@ -44,7 +45,9 @@
 const $ = (id) => document.getElementById(id), clamp = SonicPage.clamp, PART = [1, 2, 3.01, 4.17, 5.43];
 const P = SonicPage({
   id: 'bells', accent: '#7dd3fc', voices: [{ name: 'Bells', color: '#7dd3fc' }], bpm: 90, bars: 4, reverb: 0.3, echo: 0, scale: 'pent', low: 60, tuneAt: $('tune'),
-  hello: 'Press Record, then ring the bells.', play: ring, midi: (v, ev) => [{ n: P.midi(ev.a), v: clamp(ev.b, 0.1, 1), len: 6 }], onPlayed: (v, ev) => { lit[ev.a] = Math.max(0.4, ev.b); }
+  hello: 'Press Record, then ring the bells.', play: ring,
+  stage: ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'].map((name, i) => ({ name, color: '#7dd3fc', a: Math.round(i * 4.5) })), seat: (v, ev) => [ev.a & 7, 0.5],
+  midi: (v, ev) => [{ n: P.midi(ev.a), v: clamp(ev.b, 0.1, 1), len: 6 }], onPlayed: (v, ev) => { lit[ev.a] = Math.max(0.4, ev.b); }
 });
 const lit = [0, 0, 0, 0, 0, 0, 0, 0]; let live = [];
 

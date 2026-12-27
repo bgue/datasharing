@@ -35,6 +35,7 @@
 <script src="sonic-core.js"></script>
 <script src="sonic-drums.js"></script>
 <script src="sonic-page.js"></script>
+<script src="sonic-stage.js"></script>
 <script>
 /* ============================================================
    Name Song — Sonic Suite #40
@@ -79,6 +80,7 @@ function build() {   // the name -> letters[] (what you see) and notes[] (what p
 const P = SonicPage({
   id: 'name-song', accent: '#fb923c', voices: STYLES, bpm: 108, bars: 2, reverb: 0.24, echo: 0.12, scale: 'pent', low: 60, selfPlaying: true,
   hello: 'Type a name and tap Hear it. Record keeps it as a layer.',
+  stage: [{ name: 'Tune', color: '#fb923c', a: 0 }, { name: 'Bass', color: '#86efac', a: 18, pin: 1 }, { name: 'Drums', color: '#fca5a5', a: 5 }], seat: (v, ev) => ev.a >= 64 ? [2, (ev.a - 64) % 5 / 4] : ev.a >= 32 ? [1, .5] : [0, clamp(ev.a / 10, 0, 1)],
   play: sound, onStep: step,
   midiPrograms: [10, 56, 80, 79],
   midi: (v, ev) => ev.a >= 64 ? [{ drum: true, n: DRUMS[(ev.a - 64) % 5], v: (ev.b >> 4) / 15 }] : ev.a >= 32 ? [{ n: P.midi(ev.a - 32) - 24, len: 2, p: 32, v: .7 }] : [{ n: P.midi(ev.a), len: (ev.b & 15) + 1, v: (ev.b >> 4) / 15 }],
