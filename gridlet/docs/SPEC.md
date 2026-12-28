@@ -1,7 +1,7 @@
 # Gridlet: design specification
 
 **Draft 2, for review round 1.** Nothing here is built. Draft 2 makes everyday Excel habits work in the core (3.3) adds CSS styling (7.3), and adds forms, web services and offline working (section 8). "Gridlet" (the product) and "Patter" (its language) are working names.
-**Prefer pictures?** Open [pictures.html](pictures.html) for mock-ups and diagrams.
+**Prefer pictures?** Open [pictures.html](pictures.html) for mock-ups and diagrams. Open [mockup.html](mockup.html) to try it: throwaway code with sample data and pretend services.
 Read with [LANGUAGE.md](LANGUAGE.md) and [ROADMAP.md](ROADMAP.md).
 
 ## 1. What we are making
@@ -449,15 +449,15 @@ Extensions change data only through operations, and declare the permissions they
 | D11 | Rows have permanent ids | Rows by position only | **New in draft 2:** late replies must find their row after sorting |
 | D12 | **Settled:** our own message format (8.3) is the only one in version 1 | Mapping to existing services | No services exist yet, so new ones are built to it |
 | D13 | **Settled:** unsent entries are kept until sent, without encryption or expiry | Encrypt and expire | Forms won't hold sensitive data. Revisit before any that do |
+| D14 | **Settled:** design for children, sell to developers | Office workers first | Keeps it simple for everyone |
+| D15 | **Settled:** no editing the same cells together in version 1 | Build it in now | Live mode shares rows (8.4), and permanent row ids keep the option open |
+| D16 | **Settled:** one table per sheet is the normal case | Several tables per sheet | Keeps names simple. Imported extra tables become named regions |
 
 **Open questions**, each with our recommendation:
 
 | | Question | Recommendation |
 |---|---|---|
-| Q1 | Who comes first: children, office users, or developers embedding it? | Design for children, sell to developers. This affects milestone order |
 | Q2 | Is 0.1 + 0.2 shown and compared as 0.3? | Yes: 64-bit floats, compared at 15 digits, which vendor packs need. True decimals would be cleaner but break compatibility |
-| Q3 | Will several people edit one sheet at the same moment? | Not in version 1. Live mode shares rows through your service (8.4), and permanent row ids keep the option open |
-| Q4 | Several tables on one sheet? | Named regions, import only at first. D2 makes one table per sheet the easy path |
 | Q5 | Pause macros with our own state machines, or the browser's JS Promise Integration? | Our own, unless M0 shows support on every browser we target |
 | Q6 | Translate the language's keywords? | Not in version 1, but keep keywords in a table so it stays possible |
 | Q7 | Licence, and is any part paid? | Yours to decide before M3, when the API becomes public |

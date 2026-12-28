@@ -26,14 +26,14 @@ M2, M3 and M4 can run side by side once M1 has fixed the contracts between them.
 
 | Round | Looks at | Reviewers | Finished when |
 |---|---|---|---|
-| **1. Experience** | SPEC 1 to 3. Clickable mock-up of five tasks | Product, UX, accessibility, 5 non-technical adults and 5 children (with guardian consent) | Q1 and Q4 answered; D2 and D3 confirmed by watching people use them |
-| **2. Architecture** | SPEC 4 to 10, with M0 results | Engineering, security, one team that would embed it | Q2, Q3, Q5 and Q8 answered; D4 to D13 confirmed |
+| **1. Experience** | SPEC 1 to 3. [Live mock-up](mockup.html) with six tasks | Product, UX, accessibility, 5 non-technical adults and 5 children (with guardian consent) | D2 and D3 confirmed by watching people use them |
+| **2. Architecture** | SPEC 4 to 10, with M0 results | Engineering, security, one team that would embed it | Q2, Q5 and Q8 answered; D4 to D13 confirmed |
 | **3. Language and compatibility** | LANGUAGE, SPEC 9. People read and write scripts on paper | UX, compiler engineer, heavy Excel user | D1 and Q6 settled; grammar has no known gaps; 100 example programs agreed |
 | **4. Buildability** | Contracts and M1 packets | Lead engineer, two cheap agents | Each agent does a sample packet with no questions that the spec should have answered |
 
 Each round produces a changed spec and a short record of what was decided and why. A round repeats if it overturns a decision that other sections depend on.
 
-**The five tasks for round 1:** add up pocket money; name a column and make a rule; fix a mistake after a problem message; sort a list; make a button that colours late items.
+**The six tasks for round 1**, built into the mock-up: add up pocket money; name a column and fill it with a formula; fix a mistake after a problem message; sort a list; change what a script does; submit a form while offline.
 
 ## 3. Milestones
 

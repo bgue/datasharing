@@ -238,6 +238,11 @@ NAME       = letter { letter | digit | "_" } | "[" { any except "]" } "]" ;
 
 `#` starts a comment. `NL` is one or more line breaks.
 
+**Found while building the mock-up:**
+
+- `=sum(amount)` typed under the amounts would include itself. The mock-up skips the cell holding the formula. A total typed among the data is still counted by formulas elsewhere, so the total row stays the safer place.
+- Excel's `COUNT` counts only numbers, while people expect `count(item)` to count names. The mock-up counts anything when given a column name, and only numbers when given a range.
+
 **Known gaps for review round 3:** telling `if(a, b, c)` from `if (a) then`, which needs one rule for looking ahead; two-word function names must be recognised by the tokenizer before keywords, which matters for `is blank(x)` after `is`; assigning to `a1:b2` in one statement is undefined; list literals are missing.
 
 ## 6. Writing it
