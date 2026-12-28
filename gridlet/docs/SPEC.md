@@ -376,6 +376,7 @@ Two people changing the same row gives the 409 case above. This is sharing by ro
 - Sign-in details come from the host when needed. They are never stored in a book, visible to scripts, or written to the outbox.
 - A script can reach only services the host named, or web addresses the user allowed. Addresses must be written out in the script, so the permission question can list them.
 - HTTPS only, except on `localhost`.
+- The outbox isn't encrypted, so version 1 is not suitable for sensitive personal data. The host documentation says so plainly.
 - The outbox is kept per signed-in user, and is cleared on `signOut()` after a warning if entries are waiting.
 
 ## 9. Extensions
@@ -446,6 +447,8 @@ Extensions change data only through operations, and declare the permissions they
 | D9 | Hosts style the grid with real CSS, through parts and variables | Theme options in JavaScript | **New in draft 2:** designers already know it, and it follows the host live |
 | D10 | Two verbs for services: `call` needs a connection, `submit` is saved and sent when possible | One verb that behaves differently offline | **New in draft 2:** people can tell what will happen |
 | D11 | Rows have permanent ids | Rows by position only | **New in draft 2:** late replies must find their row after sorting |
+| D12 | **Settled:** our own message format (8.3) is the only one in version 1 | Mapping to existing services | No services exist yet, so new ones are built to it |
+| D13 | **Settled:** unsent entries are kept until sent, without encryption or expiry | Encrypt and expire | Forms won't hold sensitive data. Revisit before any that do |
 
 **Open questions**, each with our recommendation:
 
@@ -459,5 +462,3 @@ Extensions change data only through operations, and declare the permissions they
 | Q6 | Translate the language's keywords? | Not in version 1, but keep keywords in a table so it stays possible |
 | Q7 | Licence, and is any part paid? | Yours to decide before M3, when the API becomes public |
 | Q8 | Which browsers and versions? | Current and previous two major versions of Chrome, Edge, Firefox and Safari |
-| Q9 | Do your services already exist, with their own request format? | Support both: our simple format (8.3) by default, and a mapping for existing ones. An example API would help |
-| Q10 | How long may unsent entries stay on a device, and may they hold personal data? | Yours to decide. It settles expiry and encryption |

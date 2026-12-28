@@ -27,7 +27,7 @@ M2, M3 and M4 can run side by side once M1 has fixed the contracts between them.
 | Round | Looks at | Reviewers | Finished when |
 |---|---|---|---|
 | **1. Experience** | SPEC 1 to 3. Clickable mock-up of five tasks | Product, UX, accessibility, 5 non-technical adults and 5 children (with guardian consent) | Q1 and Q4 answered; D2 and D3 confirmed by watching people use them |
-| **2. Architecture** | SPEC 4 to 10, with M0 results | Engineering, security, one team that would embed it | Q2, Q3, Q5 and Q8 answered; Q9 and Q10 answered; D4 to D11 confirmed |
+| **2. Architecture** | SPEC 4 to 10, with M0 results | Engineering, security, one team that would embed it | Q2, Q3, Q5 and Q8 answered; D4 to D13 confirmed |
 | **3. Language and compatibility** | LANGUAGE, SPEC 9. People read and write scripts on paper | UX, compiler engineer, heavy Excel user | D1 and Q6 settled; grammar has no known gaps; 100 example programs agreed |
 | **4. Buildability** | Contracts and M1 packets | Lead engineer, two cheap agents | Each agent does a sample packet with no questions that the spec should have answered |
 
@@ -83,7 +83,7 @@ Form view, checks, `call` and `submit`, outbox, live mode, conflict choice, offl
 
 **Gate:** a test cuts the connection, closes the page and crashes the worker at random through 10,000 submissions; every one arrives and none is recorded twice. 8 of 10 people fill in a form offline and can say whether it was sent. Sign-in details appear in no book, outbox or log.
 
-**Version 1 = M2 + M3 + M4 + M5.** If forms matter most to your first customers, a smaller first release is possible: M1, then only the parts of M2 to M5 that a form needs.
+**Version 1 = M2 + M3 + M4 + M5.** Forms are not the main use for the first customers, so the order stands: the everyday sheet comes first.
 
 ### M6. Excel pack
 
