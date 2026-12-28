@@ -1,6 +1,7 @@
 # Gridlet: design specification
 
 **Draft 1, for review round 1.** Nothing here is built. "Gridlet" (the product) and "Patter" (its language) are working names.
+**Prefer pictures?** Open [pictures.html](pictures.html) for mock-ups and diagrams.
 Read with [LANGUAGE.md](LANGUAGE.md) and [ROADMAP.md](ROADMAP.md).
 
 ## 1. What we are making
