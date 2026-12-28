@@ -514,7 +514,7 @@ const LINER = [
   fig: {"t":"grid","rows":[["Smooth","x..............."],["Square","x.x.x.x.x.x.x.x."],["Saw","xxxxxxxxxxxxxxxx"]],"cap":"Which overtones are in each wave, counting from the note itself on the left. Higher ones are quieter."},
   theory: ["Every steady note is a stack of smooth waves. The lowest one is the note you hear. The rest are overtones, at two times the speed, three times, four times and so on. The bars on the right of the screen show how loud each one is.",
     "A square wave only has the odd ones, which is why it sounds hollow. A saw has all of them, so it buzzes, and that gives a filter plenty to take away."],
-  tryit: "On the Build tab, tap New sound and Draw a wave. Draw one smooth hump up and one down, and press Play. Now add some sharp corners while it plays. Listen to it get buzzier, and watch the bars on the right grow.",
+  tryit: "Tap Common waves, then Draw your own. Draw one smooth hump up and one down, and press Play. Now add some sharp corners while it plays. Listen to it get buzzier, and watch the bars on the right grow.",
   listen: [["Delia Derbyshire","Doctor Who theme","1963"],["Wendy Carlos","Switched-On Bach","1968, a whole album"],["DJ Shadow","Building Steam with a Grain of Salt","1996, played on 16 pads"]] },
 
 { n: 55, name: "Long Drone", who: "Bagpipes, tanpuras and long notes, a very long time ago to now",

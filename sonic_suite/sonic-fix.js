@@ -27,7 +27,8 @@
   }
   function keep(it) {   // -> the tape's id, or null: the words still go without it
     var ctl = window.AbortController ? new AbortController() : null, to = setTimeout(function () { if (ctl) ctl.abort(); }, 10000);
-    return fetch('/api/tapes', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, auth()), body: JSON.stringify(it), signal: ctl ? ctl.signal : undefined })
+    var clips = window.SonicExport && window.SonicExport.clips ? window.SonicExport.clips(JSON.stringify(it)) : Promise.resolve();   // its recordings go first
+    return clips.then(function () { return fetch('/api/tapes', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, auth()), body: JSON.stringify(it), signal: ctl ? ctl.signal : undefined }); })
       .then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { clearTimeout(to); return j && j.id || null; }).catch(function () { clearTimeout(to); return null; });
   }
 

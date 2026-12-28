@@ -687,3 +687,40 @@ test('every morning at 10: what was used enough, what happened, what is new', as
   const r = await fetch(base + '/api/today'), j = await r.json(); assert.strictEqual(r.status, 200); assert.strictEqual(j.open['tr808_workstation_synth.html'], 1);
   assert.strictEqual((await fetch(base + '/api/admin/feed')).status, 401); const g = await (await fetch(base + '/api/admin/feed', { headers: ADMIN })).json(); assert.ok(g.now.did.recordings >= 0 && g.open.length === 4);
 });
+
+// ---------- recordings that go with a tape ----------
+const { idOf } = require('./clips.js');
+function clipWav(n, k) {
+  const b = Buffer.alloc(44 + n, 0xff); b.write('RIFF', 0); b.writeUInt32LE(36 + n, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(7, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(32000, 24); b.writeUInt32LE(32000, 28); b.writeUInt16LE(1, 32); b.writeUInt16LE(8, 34); b.write('data', 36); b.writeUInt32LE(n, 40);
+  for (let i = 0; i < n; i++) b[44 + i] = (i * k) & 255; return b;
+}
+const putClip = (id, b, h) => fetch(base + '/api/clips/' + id, { method: 'PUT', headers: Object.assign({ Origin: base, 'Fly-Client-IP': freshIp(), Authorization: 'Bearer ' + TOKEN }, h || {}), body: b });
+const clipIs = async (id, method) => (await fetch(base + '/api/clips/' + id, { method: method || 'GET', headers: { 'Fly-Client-IP': freshIp() } })).status;
+
+test('recordings: only real ones, and only heard through a tape', async () => {
+  const b = clipWav(3200, 7), id = idOf(b), bad = Buffer.from(b); bad[20] = 1;
+  assert.strictEqual(await clipIs(id, 'HEAD'), 404);
+  assert.strictEqual((await putClip(id, bad)).status, 400); assert.strictEqual((await putClip(idOf(bad), bad)).status, 400); assert.strictEqual((await putClip('a'.repeat(22), b)).status, 400);
+  assert.strictEqual((await putClip(id, Buffer.from('<script>alert(1)</script>'.repeat(9)))).status, 400);
+  assert.strictEqual((await putClip(id, b, { Origin: 'https://evil.example' })).status, 403);
+  assert.strictEqual((await putClip(id, b, { Authorization: '' })).status, 401);
+  const big = clipWav(32000 * 13, 3), res = await putClip(idOf(big), big).then(r => r.status, () => 413); assert.strictEqual(res, 413);
+  assert.strictEqual((await putClip(id, b)).status, 204); assert.strictEqual((await putClip(id, b)).status, 204);
+  assert.strictEqual(await clipIs(id, 'HEAD'), 200); assert.strictEqual(await clipIs(id), 404);   // here, but no tape uses it
+  const pads = '3:0:Clap:*' + id, notes = { kind: 'notes', synth: 'wave_bench_synth.html', tape: { v: 2, bpm: 100, layers: [{ y: 'wave_bench_synth', v: { pads }, e: [[0, 0]], n: [] }] } };
+  const one = await (await post(notes)).json(), two = await (await post({ kind: 'link', synth: 'wave_bench_synth.html', hash: 'v=1&' + new URLSearchParams({ pads }) })).json();
+  const got = await fetch(base + '/api/clips/' + id); assert.strictEqual(got.status, 200); assert.strictEqual(got.headers.get('content-type'), 'audio/wav'); assert.ok(Buffer.from(await got.arrayBuffer()).equals(b));
+  const del = (t) => fetch(base + '/api/tapes/' + t.id, { method: 'DELETE', headers: { Origin: base, Authorization: 'Bearer ' + t.deleteToken, 'Fly-Client-IP': freshIp() } });
+  await sweep(); assert.strictEqual(await clipIs(id), 200);
+  assert.strictEqual((await del(one)).status, 204); assert.strictEqual(await clipIs(id), 200);   // the other tape still uses it
+  assert.strictEqual((await del(two)).status, 204); assert.strictEqual(await clipIs(id), 404); assert.strictEqual(await clipIs(id, 'HEAD'), 404);   // gone with the last one
+});
+
+test('recordings: a hidden tape hides them, an expired one takes them along, and unused ones go', async () => {
+  const send = async (k) => { const b = clipWav(1600, k), id = idOf(b); await putClip(id, b); const t = await (await post({ kind: 'link', synth: 'wave_bench_synth.html', hash: 'v=1&pads=1%3A0%3AHm%3A*' + id })).json(); return { id, dir: path.join(DATA, 'tapes', fs.readdirSync(path.join(DATA, 'tapes')).find(s => fs.existsSync(path.join(DATA, 'tapes', s, t.id))), t.id, 'meta.json') }; };
+  const edit = (f, o) => fs.writeFileSync(f, JSON.stringify(Object.assign(JSON.parse(fs.readFileSync(f)), o)));
+  const a = await send(11), b = await send(13); edit(a.dir, { hidden: true }); assert.strictEqual(await clipIs(a.id), 404); assert.strictEqual(await clipIs(b.id), 200);
+  edit(b.dir, { lastOpened: Date.now() - 91 * 86400e3 }); await sweep(); assert.strictEqual(await clipIs(b.id, 'HEAD'), 404); assert.strictEqual(await clipIs(a.id, 'HEAD'), 200);
+  const w = clipWav(800, 17), id = idOf(w); await putClip(id, w); await sweep(); assert.strictEqual(await clipIs(id, 'HEAD'), 200);
+  const old = new Date(Date.now() - 2 * 3600e3); fs.utimesSync(path.join(DATA, 'clips', id + '.wav'), old, old); await sweep(); assert.strictEqual(await clipIs(id, 'HEAD'), 404);
+});

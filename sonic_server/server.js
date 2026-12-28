@@ -47,6 +47,7 @@ const { createDuo } = require('./duo.js');
 const { createRegister, PRIZES } = require('./register.js');
 const { createMorning } = require('./morning.js');
 const createShelves = require('./shelves.js');
+const createClips = require('./clips.js');
 const vm = require('vm');
 
 const ENV = process.env;
@@ -80,6 +81,7 @@ const LIMITS = {   // [max requests, per window ms]
   uploadIp: [[60, 10 * 60e3], [300, 86400e3]],      // per IP: a whole school on one Wi-Fi still fits
   del: [[30, 10 * 60e3]],
   read: [[300, 10 * 60e3]],
+  clip: [[200, 10 * 60e3], [1000, 86400e3]],       // recordings that go with a tape, per IP
   redeem: [[10, 10 * 60e3], [40, 86400e3]],         // per IP
   pass: [[30, 10 * 60e3], [150, 86400e3]],          // tokens without a code (REQUIRE_CARD=0), per IP
   redeemFail: [[300, 3600e3]],                      // wrong codes from everyone together
@@ -111,6 +113,7 @@ const tapeDir = (id) => path.join(TAPES_DIR, id.slice(0, 2), id);
 let usedBytes = 0;
 let register = null;
 let morning = null;   // morning.js   // what happens in the suite, and locked liner notes, opened in start()
+let clips = null;    // recordings that go with tapes, opened in start()
 let shelves = null;  // the copy of each phone's tapes, opened in start()
 let chains = null;   // Pass the Loop, opened in start()
 let keys = null;   // card codes + device tokens, opened in start()
@@ -317,6 +320,7 @@ async function createTape(req, res) {
   if (manifest.by != null && manifest.by !== '' && (!isInitials(manifest.by) || RUDE.has(manifest.by))) return err(res, 400, 'bad_name', 'Pick different letters.');
   if (!manifest.by) delete manifest.by;
   if (manifest.kind === 'notes') { const t = tapeName(manifest.tape.name); if (t) manifest.tape.name = t; else delete manifest.tape.name; }
+  const heard = clips.idsIn(JSON.stringify(manifest)), clipIds = []; for (const c of heard) if (await clips.touch(c)) clipIds.push(c);   // its recordings, sent just before it
   const from = manifest.from; delete manifest.from;   // the tape this one was built on
 
   const id = b64url(crypto.randomBytes(16));
@@ -332,8 +336,9 @@ async function createTape(req, res) {
   await fsp.writeFile(path.join(dir, 'manifest.json'), manBuf);
   const bytes = manBuf.length + layerMeta.reduce((a, l) => a + l.bytes, 0);
   const meta = { v: 1, created: now, lastOpened: now, deleteHash: sha256(deleteToken), bytes, layers: layerMeta, kind: manifest.kind || 'tape', synth: manifest.synth || null, by: manifest.by || null, name: manifest.kind === 'notes' && manifest.tape.name || null, owner: device ? device.id : null };
+  if (clipIds.length) meta.clips = clipIds;
   if (meta.kind === 'notes') await addStep(id, meta, manifest, from).catch(e => console.error('travels', e.message));
-  await writeJsonAtomic(path.join(dir, 'meta.json'), meta);
+  await writeJsonAtomic(path.join(dir, 'meta.json'), meta); clips.hold(id, clipIds);
   usedBytes += bytes;
   let prizes = null;
   if (manifest.kind === 'notes') {
@@ -367,6 +372,7 @@ async function openTape(id) {   // -> meta, and refresh "last opened" (at most o
 async function removeTape(id, meta) {
   await fsp.rm(tapeDir(id), { recursive: true, force: true });
   if (meta && meta.bytes) usedBytes = Math.max(0, usedBytes - meta.bytes);
+  if (meta && meta.clips) await clips.letGo(id, meta.clips);
 }
 
 async function getManifest(req, res, id) {
@@ -397,6 +403,22 @@ async function getLayer(req, res, id, n) {
   }
   res.writeHead(200, Object.assign({ 'Content-Length': size }, head));
   pipeFile(file, res);
+}
+
+async function clipApi(req, res, id) {
+  if (req.method === 'GET') {
+    const wait = limited('read', clientIp(req)); if (wait) return err(res, 429, 'rate_limited', 'Slow down.', { 'Retry-After': String(wait) });
+    const size = await clips.open(id); if (!size) return err(res, 404, 'not_found', 'That recording isn’t here any more.');
+    res.writeHead(200, Object.assign({ 'Content-Type': 'audio/wav', 'Content-Length': size, 'Cache-Control': 'private, max-age=86400' }, securityHeaders(req))); return pipeFile(clips.file(id), res);
+  }
+  if (req.method !== 'PUT' && req.method !== 'HEAD') return err(res, 405, 'method', 'Use GET, HEAD or PUT.', { Allow: 'GET, HEAD, PUT' });
+  const wait = limited('clip', clientIp(req)); if (wait) return err(res, 429, 'rate_limited', 'Too many recordings from here. Try again later.', { 'Retry-After': String(wait) });
+  if (req.method === 'HEAD') { res.writeHead(await clips.touch(id) ? 200 : 404, securityHeaders(req)); return res.end(); }
+  if (!originOk(req)) return err(res, 403, 'origin', 'Recordings are only accepted from the suite itself.');
+  if (REQUIRE_CARD && !keys.check(bearer(req))) return err(res, 401, 'card_needed', 'Enter the code from your Sonic card to send recordings.', { 'WWW-Authenticate': 'Bearer' });
+  let b; try { b = await readBody(req, clips.MAX); } catch (e) { return err(res, e.status || 400, e.status === 413 ? 'too_big' : 'bad_body', e.status === 413 ? 'Recordings can be at most 12 seconds.' : 'Could not read the upload.'); }
+  const bad = await clips.keep(id, b); if (bad) return err(res, ...bad);
+  res.writeHead(204, securityHeaders(req)); res.end();
 }
 
 async function deleteTape(req, res, id) {
@@ -866,7 +888,7 @@ async function admin(req, res, p) {
   let m;
   if (p === '/api/admin/backup' && req.method === 'GET') return send(res, 200, await backup());
   if (p === '/api/admin/backup' && req.method === 'POST') { const bad = await restoreBackup(body); return bad ? err(res, ...bad) : send(res, 200, { restored: keys.stats() }); }
-  if (p === '/api/admin/stats' && req.method === 'GET') return send(res, 200, Object.assign({ usedMB: +(usedBytes / 1048576).toFixed(1) }, keys.stats()));
+  if (p === '/api/admin/stats' && req.method === 'GET') return send(res, 200, Object.assign({ usedMB: +(usedBytes / 1048576).toFixed(1) }, clips.stats(), keys.stats()));
   if (p === '/api/admin/codes' && req.method === 'POST') {
     const card = String(body.card || ''), count = Math.floor(+body.count || 0);
     if (!Object.prototype.hasOwnProperty.call(CARDS, card) && card !== 'any') return err(res, 400, 'bad_card', 'Unknown card slug (see cards.json), or use "any".');
@@ -1063,6 +1085,7 @@ async function handle(req, res) {
     return err(res, 405, 'method', 'Use GET or DELETE.', { Allow: 'GET, DELETE' });
   }
   if ((m = /^\/api\/tapes\/([A-Za-z0-9_-]+)\/report$/.exec(p)) && req.method === 'POST') return reportTape(req, res, m[1]);
+  if ((m = /^\/api\/clips\/([A-Za-z0-9_-]{22})$/.exec(p))) return clipApi(req, res, m[1]);
   if (p === '/api/redeem' && req.method === 'POST') return redeem(req, res);
   if (p === '/api/scores' || p === '/api/scores/rename') return scoresApi(req, res, p);
   if (p === '/api/fixes') return fixesApi(req, res);
@@ -1113,10 +1136,11 @@ async function sweep() {
         if (st && Date.now() - st.mtimeMs > 3600e3) { await fsp.rm(path.join(TAPES_DIR, s, id), { recursive: true, force: true }); removed++; }
         continue;
       }
-      if (expired(meta)) { await removeTape(id, null); removed++; } else { total += meta.bytes || 0; live.push({ id, at: meta.lastOpened, bytes: meta.bytes || 0 }); }
+      if (expired(meta)) { await removeTape(id, meta.clips ? { clips: meta.clips } : null); removed++; } else { total += meta.bytes || 0; live.push({ id, at: meta.lastOpened, bytes: meta.bytes || 0, clips: meta.clips }); }
     }
   }
   usedBytes = total;
+  if (clips) await clips.sweep(live.map(t => [t.id, t.clips]));
   // Low on disk (or over the cap): remove the least recently opened tapes until there is
   // twice the minimum free (and 10% under the cap), so uploads never stay blocked.
   let free = await freeBytes();
@@ -1125,7 +1149,7 @@ async function sweep() {
     live.sort((a, b) => a.at - b.at);
     for (const t of live) {
       if (target()) break;
-      await removeTape(t.id, { bytes: t.bytes });
+      await removeTape(t.id, { bytes: t.bytes, clips: t.clips });
       evicted++;
       free = await freeBytes();
     }
@@ -1152,6 +1176,7 @@ function start() {
   register = createRegister({ dataDir: DATA_DIR, writeJsonAtomic });
   morning = createMorning({ dataDir: DATA_DIR, writeJsonAtomic, register, synths: synthList, news: whatsNew, board: () => pointsBoard(null).slice(0, 5).map(x => ({ rank: x.rank, name: x.name, points: x.points })) });
   chains = createChains({ dataDir: DATA_DIR, ttlMs: TTL_MS, writeJsonAtomic, okName: (n) => typeof n === 'string' && isInitials(n) && !RUDE.has(n) });
+  clips = createClips({ dataDir: DATA_DIR, roomFor, maxBytes: +(ENV.MAX_CLIPS_MB || 1000) * 1048576, readTape: async (id) => { const m = await readMeta(id); return m && !m.hidden && !expired(m); } });
   shelves = createShelves({ dataDir: DATA_DIR, keepDays: +(ENV.SHELF_DAYS || 372), writeJsonAtomic, badTape, tapeName, roomFor });
   if (!ADMIN_TOKEN) console.log('ADMIN_TOKEN is not set (or shorter than 24 characters): the admin API is off.');
   if (!REQUIRE_CARD) console.log('REQUIRE_CARD=0: anyone can upload.');

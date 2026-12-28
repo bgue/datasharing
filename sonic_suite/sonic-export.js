@@ -261,9 +261,18 @@
       return '<svg viewBox="-3 -3 ' + (n + 6) + ' ' + (n + 6) + '" role="img" aria-label="QR code for this link">' + out + '</svg>';
     } catch (e) { return ''; }
   }
+  // Recordings on pads go to the server before the link or tape that uses them. -> true, 'card' or false. Most have none, and then this does nothing.
+  var HAS = /\*[\w-]{22}(?![\w-])/;
+  function clips(text) {
+    if (!HAS.test(text)) return Promise.resolve(true);
+    return script('sonic-clips.js', function () { return window.SonicClips; }).then(function () { return window.SonicClips ? window.SonicClips.send(text) : false; }).catch(function () { return false; });
+  }
   // -> a short url, 'card' (it wants a card code) or null
   function shorten(url) {
     if (made[url]) return Promise.resolve(made[url]);
+    return clips(url.split('#')[1] || '').then(function (ok) { return ok === true ? shorter(url) : ok === 'card' ? ok : null; });
+  }
+  function shorter(url) {
     var ctl = window.AbortController ? new AbortController() : null, to = setTimeout(function () { if (ctl) ctl.abort(); }, 6000), card = window.SonicCard, file = location.pathname.split('/').pop() || 'index.html';
     return fetch('/api/tapes', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, card ? card.auth() : {}), body: JSON.stringify({ kind: 'link', synth: file, hash: url.split('#')[1] || '' }), signal: ctl ? ctl.signal : undefined })
       .then(function (r) { clearTimeout(to); if (r.status === 401) { if (card) card.forget(); return 'card'; } return r.ok ? r.json() : null; })
@@ -329,12 +338,13 @@
       wait(false);
     }
     function trim(ask) {
-      wait(true); $('say').textContent = 'Making a short link…';
+      wait(true); $('say').textContent = HAS.test(url) ? 'Sending your recordings…' : 'Making a short link…';
       return script('sonic-card.js', function () { return window.SonicCard; }).then(function () { return shorten(url); }).then(function (u) {
         if (u !== 'card' || !ask || !window.SonicCard) return u;
         return window.SonicCard.ask('Short links need the code printed on your Sonic card. You only type it once on this phone.').then(function (ok) { return ok ? shorten(url) : 'no'; });
       }).then(function (u) {
         var got = u && u !== 'card' && u !== 'no'; if (got) url = u; show();
+        if (!got && HAS.test(url)) { $('short').hidden = false; $('short').textContent = 'Try again'; $('say').textContent = 'Your recordings didn’t get through, so this link plays without them.'; return; }
         if (!got && ask && u !== 'no') $('say').textContent = 'That didn’t work this time. The long link is still fine.';
       });
     }
@@ -351,12 +361,12 @@
     $('short').onclick = function () { trim(true); }; $('close').onclick = shut; s.onclick = function (e) { if (e.target === s) shut(); };
     document.body.appendChild(s); document.addEventListener('keydown', key, true); wait(true); $('close').focus();
     script('vendor/qrcode.js', function () { return window.qrcode || !web; }).then(function () {
-      if (web && url.length > EASY && url.indexOf('#') > 0) return trim(false);
+      if (web && (url.length > EASY || HAS.test(url)) && url.indexOf('#') > 0) return trim(false);
       show();
     });
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fold); else setTimeout(fold, 0);
 
-  window.SonicExport = { ask: ask, out: out, name: name, menu: menu, more: more, share: share, who: who, initials: initials, qr: qr, midi: midi, midiData: midiData, saveMidi: saveMidi, saveFile: saveFile, mp3: mp3, wav: wav, saveWavs: saveWavs, zip: zip, DRUM: DRUM, help: help };
+  window.SonicExport = { ask: ask, out: out, name: name, menu: menu, more: more, share: share, who: who, initials: initials, qr: qr, midi: midi, midiData: midiData, clips: clips, saveMidi: saveMidi, saveFile: saveFile, mp3: mp3, wav: wav, saveWavs: saveWavs, zip: zip, DRUM: DRUM, help: help };
 })();

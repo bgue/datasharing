@@ -736,7 +736,8 @@
 
   function PAGE() { return ROOM ? layers[layers.length - 1].y : HERE; }   // the synth a link opens
   // -> url, 'card' (the server wants a card code first) or null
-  function upload(by) {
+  function upload(by) { return window.SonicExport.clips(JSON.stringify(tape())).then(function (ok) { return ok === true ? post(by) : ok || 'clips'; }); }   // recordings on pads go first
+  function post(by) {
     var ctl = window.AbortController ? new AbortController() : null, to = setTimeout(function () { if (ctl) ctl.abort(); }, 10000), card = window.SonicCard;
     return fetch('/api/tapes', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, card ? card.auth() : {}), body: JSON.stringify({ kind: 'notes', synth: PAGE() + '.html', by: by || undefined, from: from || undefined, tape: tape() }), signal: ctl ? ctl.signal : undefined })
       .then(function (r) { clearTimeout(to); if (r.status === 401 && card) { card.forget(); return 'card'; } if (r.status === 400 && by) return r.json().then(function (j) { return j.error === 'bad_name' ? 'name' : null; }); return r.ok ? r.json() : null; })
@@ -762,6 +763,7 @@
     }).then(function (u) {
       btn.disabled = false;
       if (u === 'name') { say(''); window.SonicExport.who(send, 'Pick different letters.', NAMING); return; }
+      if (u === 'clips') { say(''); sheet('No link yet', 'The recordings on this tape didn’t get through. Try again, or send just the sound.', [['Try again', function () { send(by); }]].concat(SOUND)); return; }
       if (u && u !== 'card' && u !== 'no') { if (same(sent, tape())) { var w = wentOut(u); link = u; linkBy = by; } say('Link ready' + (layers.some(function (L) { return L.audio; }) ? '. Older sound recordings were left out.' : '.') + (w ? ' ' + w : '')); offer(u, by); } else noLink(u === 'no');
     });
   }

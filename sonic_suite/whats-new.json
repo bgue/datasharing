@@ -5,5 +5,6 @@
   { "title": "Try this:", "words": "use the BPM slider to slow a synth down big time. How does it sound?" },
   { "from": "2026-12-28", "title": "Mix your tapes.", "words": "Tap Mixer under the tracks on the tape deck. Set how loud each track is, move it around, and add echo. The liner notes there show you how. It’s good on a laptop.", "label": "Open the mixer", "link": "mix_room.html" },
   { "from": "2026-12-28", "title": "Sounds that go round you.", "words": "Tap ⋯ on the tape deck, then Soundstage, then Orbit. Every track on the tape has its own orbit. Tap a track’s name, then ⋯, to set how fast it goes. Wear headphones." },
-  { "from": "2026-12-28", "title": "Points for saving tapes.", "words": "Each new tape you save is worth 10 points, up to five a day." }
+  { "from": "2026-12-28", "title": "Points for saving tapes.", "words": "Each new tape you save is worth 10 points, up to five a day." },
+  { "from": "2026-12-28", "title": "Record any sound and play it on a pad.", "words": "Open Wave Bench and tap Record. Clap, sing or tap a glass, then put it on a pad. When you send a link or a tape, your recording goes with it.", "label": "Open Wave Bench", "link": "wave_bench_synth.html" }
 ]
