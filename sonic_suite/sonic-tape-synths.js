@@ -102,6 +102,7 @@
     }),
     compass_bells_synth: core12('Compass Bells', '#7dd3fc', 14),
     keys_steps_synth: core12('Keys and Steps', '#f9a8d4', 4, { my: '', myn: '', sm: 'piano' }, { len: 'all'}),
+    ambient_eno_synth: core12('Ambient Eno', '#93c5fd', 89),
     // These two change shape while a note is held, so the breath and the face are recorded instead of the finished note.
     windpipe_synth: core12('Windpipe', '#5eead4', 65, {}, {
       noHits: true,

@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>Ambient Eno — Sonic Suite</title>
+  <script src="sonic-unlock.js"></script>
+<link rel="stylesheet" href="sonic-page.css" />
+<style>
+  :root { --bg: #080b12; --panel: #111622; --panel2: #1c2333; --accent: #93c5fd; }
+  .mode { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin-bottom: 8px; border-radius: 14px; background: #080b12; border: 1px solid var(--line); }
+  .mode button { font: 800 16px system-ui, sans-serif; min-height: 44px; border: 0; border-radius: 10px; background: none; color: var(--dim); cursor: pointer; touch-action: manipulation; }
+  .mode button[aria-pressed=true] { background: var(--accent); color: #0b1220; }
+  .stage canvas { height: 264px; } @media (max-width: 480px) { .stage canvas { height: 228px; } } #rings { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: 1fr 1fr; }
+  #rings button { all: unset; cursor: pointer; touch-action: manipulation; border-radius: 16px; -webkit-tap-highlight-color: transparent; } #rings button:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
+  .acts { margin-top: 10px; } .acts .b { min-height: 48px; font-size: 16px; } .acts #go { flex: 2; } .acts #keep { flex: 1; }
+  .notes { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; margin-top: 10px; } .notes button { font: 700 16px system-ui, sans-serif; height: 76px; min-width: 0; padding: 0; border-radius: 12px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .notes button:active, .notes button.lit { background: var(--accent); color: #0b1220; } @media (max-width: 480px) { .notes { grid-template-columns: repeat(4, 1fr); } .notes button { height: 54px; } }
+  .sl { display: grid; grid-template-columns: 96px 1fr; align-items: center; gap: 10px; margin-top: 8px; min-height: 44px; font-size: 15px; } .sl input { width: 100%; min-height: 32px; accent-color: var(--accent); }
+  #sleep { margin-top: 10px; } #tell { margin-top: 8px; min-height: 19px; color: var(--text); }
+  .time { position: relative; margin-left: 96px; } #ruler { height: 44px; border-bottom: 1px solid var(--line); cursor: pointer; touch-action: pan-y; user-select: none; -webkit-user-select: none; } #ruler:focus-visible { outline: 2px solid #fff; } #ruler span { position: absolute; bottom: 5px; font: 600 12px system-ui, sans-serif; color: var(--dim); transform: translateX(-50%); pointer-events: none; } #ruler span:first-child { transform: none; } #ruler span:last-of-type { transform: translateX(-100%); }
+  #rows { position: relative; margin-top: 6px; } .lp { display: flex; align-items: center; gap: 8px; height: 46px; } .lp .nm { all: unset; box-sizing: border-box; flex: none; width: 88px; height: 44px; display: flex; align-items: center; font: 600 14px/1.15 system-ui, sans-serif; cursor: pointer; overflow: hidden; } .lp .nm:focus-visible { outline: 2px solid #fff; border-radius: 6px; } .lp.sel .nm { color: #fff; font-weight: 800; }
+  .lane { position: relative; flex: 1; min-width: 0; height: 44px; border-radius: 8px; background: rgba(255,255,255,.04); touch-action: pan-y; cursor: pointer; } .bar { position: absolute; top: 5px; bottom: 5px; min-width: 6px; box-sizing: border-box; border-radius: 8px; background: var(--c); opacity: .55; } .lp.sel .bar { opacity: 1; box-shadow: inset 0 0 0 2px #fff; } .lp.sel .bar::before, .lp.sel .bar::after { content: ''; position: absolute; top: 9px; bottom: 9px; width: 3px; border-radius: 2px; background: rgba(8,11,18,.75); left: 6px; } .lp.sel .bar::after { left: auto; right: 6px; }
+  .now { position: absolute; top: 0; bottom: 0; width: 2px; background: #fff; pointer-events: none; z-index: 2; }
+  #loopBox { margin-top: 12px; padding: 12px; border-radius: 14px; background: #080b12; border: 1px solid var(--line); } #loopBox h2 { margin: 0 0 4px; font-size: 17px; } .stp { display: flex; align-items: center; gap: 8px; min-height: 50px; font-size: 15px; } .stp > span { flex: 1; } .stp .b { min-width: 48px; min-height: 44px; font-size: 18px; } .seg { display: flex; gap: 6px; } .seg .b { font-size: 14px; } .stp .txt { font-size: 14px; white-space: nowrap; } @media (max-width: 360px) { .stp .b { padding: 9px; } }
+  #setBox2 { margin-top: 10px; } #setBox2 .b, #setBox2 label.t { min-height: 44px; } #setBox2 .b { min-width: 48px; }
+  .st-sheet { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 80; display: flex; align-items: flex-end; justify-content: center; padding: 12px; box-sizing: border-box; background: rgba(0,0,0,.65); } @media (min-width: 700px) { .st-sheet { align-items: center; } }
+  .ps { width: 100%; max-width: 460px; max-height: 88vh; overflow: auto; -webkit-overflow-scrolling: touch; box-sizing: border-box; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 14px; } .ps h2 { margin: 0; font-size: 18px; } .ps h3 { font: 700 14px system-ui, sans-serif; margin: 16px 0 0; color: var(--accent); } .ps p { margin: 8px 0 0; font-size: 14px; line-height: 1.4; color: var(--dim); }
+  .ps .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 10px; } .ps .b { min-height: 46px; } .ps .notes { grid-template-columns: repeat(4, 1fr); } .ps .notes button { height: 54px; } .ps .row { margin-top: 10px; } .ps .row .b { flex: 1 1 auto; } .ps .red { background: #be123c; color: #fff; border-color: transparent; } .ps .one { display: flex; gap: 8px; margin-top: 8px; } .ps .one .b:first-child { flex: 1; min-width: 0; text-align: left; } .ps .shut { display: block; width: 100%; margin-top: 12px; background: none; }
+</style>
+<link rel="stylesheet" href="sonic-layout.css">
+</head>
+<body>
+<script src="sonic-family.js"></script>
+<div class="wrap two">
+  <header>
+    <h1>Ambient Eno <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Make a long, slow piece out of loops.</small></h1>
+    <div class="row"><span class="badge">#59</span><a class="home" href="index.html">← All synths</a></div>
+  </header>
+  <section class="panel" id="main">
+    <div class="mode" role="group" aria-label="Perform or edit"><button type="button" id="mPlay" aria-pressed="true">Perform</button><button type="button" id="mEdit" aria-pressed="false">Edit</button></div>
+    <div id="perform"><div class="stage"><canvas id="cv" aria-hidden="true"></canvas><div id="rings" role="group" aria-label="Eight loops"></div></div></div>
+    <div id="edit" hidden>
+      <div class="time" id="ruler" role="slider" tabindex="0" aria-label="Where you are in the piece" aria-valuemin="0"></div>
+      <div id="rows"></div>
+      <div id="loopBox" hidden></div>
+    </div>
+    <div class="row acts"><button class="b go" id="go" type="button">▶ Play</button><button class="b" id="keep" type="button">Keep</button><button class="b" id="undo" type="button" hidden>Undo</button></div>
+    <p class="hint" id="tell" aria-live="polite"></p>
+    <div id="along">
+      <label class="t wide" style="max-width:none">Play along with <select id="snd"></select></label>
+      <div class="notes" id="notes" role="group" aria-label="Eight notes in key"></div>
+      <label class="sl">Echo <input id="echo" type="range" min="0" max="63" /></label>
+      <label class="sl">Brightness <input id="bright" type="range" min="0" max="63" /></label>
+      <label class="sl" id="spaceRow">Space </label>
+    </div>
+    <div id="setBox2" class="row" hidden>
+      <label class="t">How long <select id="mins"><option value="3">3 minutes</option><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="20">20 minutes</option><option value="30">30 minutes</option><option value="0">Until I stop it</option></select></label>
+      <label class="t">Start from <select id="start"><option value="">Choose…</option><option>Morning</option><option>Night</option><option>Two to start</option><option>Nothing</option></select></label>
+      <button class="b" id="extra" type="button" aria-label="More" aria-expanded="false">⋯</button>
+      <label class="t" id="halfRow" hidden><input id="half" type="checkbox" /> Half speed</label>
+    </div>
+    <div id="sleepBox"><div class="row" id="sleep"></div></div>
+  </section>
+</div>
+
+<script src="sonic-export.js"></script>
+<script src="sonic-space.js"></script>
+<script src="sonic-core.js"></script>
+<script src="sonic-page.js"></script>
+<script src="sonic-stage.js"></script>
+<script src="sonic-drift.js"></script>
+<script src="sonic-clips.js"></script>
+<script>
+/* ============================================================
+   Ambient Eno — Sonic Suite #59
+   Up to eight loops, each its own length, so they keep meeting in new places. You choose when each one comes in and goes out.
+   Nothing is random: a sound falls at  in + k * length + when,  so a link plays the same piece everywhere.
+   The piece in a link, e=: 'a' + 8 letters (minutes, echo time x2, echo feedback, echo level, flags, brightness, spare), then for each loop
+   '.' + 8 letters (sound, length x2 in 0.1 s, comes in x2 and goes out x2 in 5 s, level) + up to 4 notes of 3 letters (when in 0.2 s, step, loudness) or *<recording>.
+   Loop event: voice 0-7 = that loop, 8-12 = a sound played along. a = scale step, 255 = the loop's recording. b = loudness 1-31.
+   ============================================================ */
+const C = window.SonicClips, $ = (id) => document.getElementById(id), clamp = SonicPage.clamp, GUEST = !!window.__sonicGuest, ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+const SOUND = [{ k: 'keys', name: 'Soft keys', c: '#93c5fd', at: 60, from: 60, p: 4, len: 5 }, { k: 'glass', name: 'Glass', c: '#a5f3fc', at: 72, from: 72, p: 98, len: 5 }, { k: 'pad', name: 'Warm pad', c: '#c4b5fd', at: 48, from: 48, p: 89, len: 7 }, { k: 'choir', name: 'Voices', c: '#f9a8d4', at: 48, from: 55, p: 91, len: 7 }, { k: 'low', name: 'Low', c: '#fcd34d', at: 36, from: 36, p: 32, len: 7 }], REC = 5, RECC = '#86efac', MAXL = 8, MAXN = 4;
+const LENS = [13, 17, 23, 31, 19, 29, 37, 41], LV = [25, 40, 55], FIRST = { mins: 5, echoT: 28, echoF: 30, echoL: 20, flags: 0, bright: 48 };
+// Three pieces to start from: sound, length, comes in, goes out (seconds), notes [when, step, loudness]
+const PIECES = {
+  Morning: [[0, 13, 0, 270, [[0, 2, 22], [1.4, 3, 18], [3, 5, 20]]], [4, 31, 0, 0, [[4, 0, 24]]], [3, 23, 35, 0, [[0, 3, 20]]], [1, 17, 70, 230, [[2, 1, 18], [2.6, 4, 14]]]],
+  Night: [[2, 29, 0, 0, [[0, 4, 22], [0, 2, 18]]], [0, 19, 0, 220, [[3, 0, 20], [6, 1, 16]]], [3, 37, 45, 260, [[0, 7, 18]]], [1, 23, 90, 0, [[5, 3, 16]]], [4, 41, 120, 0, [[2, 4, 24]]]],
+  'Two to start': [[2, 17, 0, 0, [[0, 0, 22], [0, 3, 18]]], [4, 29, 0, 0, [[3, 0, 24]]]], Nothing: []
+};
+const n1 = (v) => ABC[clamp(Math.round(v), 0, 63)], n2 = (v) => { v = clamp(Math.round(v), 0, 4095); return ABC[v >> 6] + ABC[v & 63]; }, r1 = (s, i) => Math.max(0, ABC.indexOf(s[i] || 'A')), r2 = (s, i) => r1(s, i) * 64 + r1(s, i + 1);
+let piece = Object.assign({}, FIRST), loops = built('Morning');
+function built(name) { return PIECES[name].map((x) => ({ snd: x[0], len: x[1] * 10, in: x[2] / 5, out: x[3] / 5, lv: 40, notes: x[4].map((n) => [Math.round(n[0] * 5), n[1], n[2]]), ref: '' })); }
+function write() { return 'a' + n1(piece.mins) + n2(piece.echoT) + n1(piece.echoF) + n1(piece.echoL) + n1(piece.flags) + n1(piece.bright) + 'A' + loops.map((l) => '.' + n1(l.snd) + n2(l.len) + n2(l.in) + n2(l.out) + n1(l.lv) + (l.snd === REC ? l.ref : l.notes.map((x) => n1(x[0]) + n1(x[1]) + n1(x[2])).join(''))).join(''); }
+function read(s) {
+  if (typeof s !== 'string' || s[0] !== 'a' || s.length < 9) return false; const q = s.split('.'), h = q[0], m = r1(h, 1);
+  piece = { mins: [0, 3, 5, 10, 20, 30].indexOf(m) < 0 ? 5 : m, echoT: clamp(r2(h, 2), 3, 80), echoF: r1(h, 4), echoL: r1(h, 5), flags: r1(h, 6) & 1, bright: r1(h, 7) };
+  loops = q.slice(1).map((x) => {
+    if (x.length < 11) return null; const l = { snd: r1(x, 0), len: clamp(r2(x, 1), 10, 900), in: clamp(r2(x, 3), 0, 360), out: clamp(r2(x, 5), 0, 360), lv: r1(x, 7), notes: [], ref: '' }, rest = x.slice(8); if (l.snd > REC) return null; if (l.out && l.out <= l.in) l.out = 0;
+    if (l.snd === REC) { if (!C.is(rest)) return null; l.ref = rest; } else for (let i = 0; i + 2 < rest.length && l.notes.length < MAXN; i += 3) l.notes.push([r1(rest, i), clamp(r1(rest, i + 1), 0, 20), clamp(r1(rest, i + 2), 1, 31)]); return l;
+  }).filter(Boolean).slice(0, MAXL); return true;
+}
+const P = SonicPage({
+  id: 'eno', accent: '#93c5fd', voices: [{ name: 'Loops', color: '#93c5fd' }], bpm: 60, bars: 4, reverb: .5, reverbSeconds: 5, echo: 0, scale: 'pent', low: 0, selfPlaying: true, hello: 'Press Play, then Record keeps a short part of it.',
+  stage: [0, 1, 2, 3, 4, 5, 6, 7].map((i) => ({ name: 'Circle ' + (i + 1), color: '#93c5fd', a: (36 + Math.round((i - 3.5) * 4)) % 36 })),
+  play: (v, ev, t) => sound(v, ev, t), midi: (v, ev) => { const s = v > 7 ? v - 8 : loops[v] ? loops[v].snd : REC; return ev.a === 255 || !SOUND[s] ? [] : [{ n: note(s, ev.a) - (slow() > 1 ? 12 : 0), len: SOUND[s].len * 3 * slow(), v: ev.b / 31, p: SOUND[s].p }]; },
+  params: { get: () => ({ e: write() }), set: (p) => { if (p.has('e')) read(p.get('e')); } },
+  onScale: () => { drawNotes(); paint(); }, onLoad: () => { if (GUEST) return; undos = []; sel = -1; renew(); follow(); paint(); fetchAll(); }, shareText: () => 'I made a slow piece of music. Put it on and leave it.'
+});
+const core = P.core, slow = () => piece.flags & 1 ? 2 : 1, note = (s, d) => SOUND[s].at + P.midi(d), T = () => piece.mins * 60, SPAN = () => T() || 600, nm = (d) => P.name(d);
+const lowest = (s) => { let d = 0; while (d < 12 && SOUND[s].at + P.midi(d) - P.key < SOUND[s].from) d++; return d; };
+const colour = (l) => l.snd === REC ? RECC : SOUND[l.snd].c, clock = (s) => Math.floor(s / 60) + ':' + ('0' + Math.floor(s % 60)).slice(-2), hold = (l) => l.snd === REC ? Math.ceil(C.secs(l.ref) || 1) + 1 : Math.max(0, ...l.notes.map((n) => n[0] / 5)) + 1;
+function title(l) { const base = l.snd === REC ? 'Your sound' : SOUND[l.snd].name, same = loops.filter((x) => x.snd === l.snd); return same.length > 1 ? base + ' ' + (same.indexOf(l) + 1) : base; }
+
+// ---------- sound ----------
+// Every loop goes through its own volume, for its fades, then the brightness filter, then its place on the stage. The echo hears it after that.
+let chans = [], echo = null;
+const brightHz = () => 500 * Math.pow(26, piece.bright / 63), echoOut = () => piece.echoL / 63;
+function echoIn() {
+  if (echo) return echo.inp; const c = core.ctx(), d = c.createDelay(8.5), fb = c.createGain(), lp = c.createBiquadFilter(), out = c.createGain(), inp = c.createGain(); d.delayTime.value = piece.echoT / 10; fb.gain.value = piece.echoF / 63 * .75; lp.frequency.value = 3200; lp.Q.value = .3; out.gain.value = echoOut();
+  inp.connect(d); d.connect(lp); lp.connect(fb); fb.connect(d); lp.connect(out); out.connect(P.stage.now ? core.dry() : core.out()); echo = { inp, d, fb, out }; return inp;
+}
+function endEcho() { const e = echo, c = core.ctx(); echo = null; if (!e) return; e.out.gain.setTargetAtTime(0, c.currentTime, .3); setTimeout(() => { e.out.disconnect(); e.inp.disconnect(); e.fb.disconnect(); }, 2500); }
+function chan(i) {
+  if (chans[i]) return chans[i]; const c = core.ctx(), g = c.createGain(), lp = c.createBiquadFilter(); lp.Q.value = .3; lp.frequency.value = brightHz(); g.connect(lp); lp.connect(i < 8 ? P.stage.seat(i, .5) : core.dry()); lp.connect(echoIn()); return chans[i] = { g, lp };
+}
+function renew() { const c = core.ctx(); if (!c) return; const old = chans; chans = []; old.forEach((x) => { if (!x) return; const v = x.g.gain; v.cancelScheduledValues(0); v.setTargetAtTime(0, c.currentTime, .12); setTimeout(() => { x.g.disconnect(); x.lp.disconnect(); }, 900); }); }
+function sound(v, ev, t) {
+  const c = core.initAudio(), sp = slow(), l = loops[v], s = v > 7 ? v - 8 : l ? l.snd : -1; if (s < 0 || s > REC) return; const out = chan(Math.min(v, 8)).g; t = Math.max(t, c.currentTime);
+  if (ev.a === 255) {
+    if (!l || !C.has(l.ref)) return; const d = C._pcm(l.ref), b = l.buf && l.bufOf === l.ref ? l.buf : c.createBuffer(1, d.length, 32000), q = c.createBufferSource(), g = c.createGain(), lp = c.createBiquadFilter(), secs = d.length / 32000 * sp, top = ev.b / 31 * .9; if (l.buf !== b) { b.getChannelData(0).set(d); l.buf = b; l.bufOf = l.ref; }
+    q.buffer = b; q.playbackRate.value = 1 / sp; lp.frequency.value = 7000; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(top, t + .03); g.gain.setValueAtTime(top, t + Math.max(.04, secs - .15)); g.gain.linearRampToValueAtTime(0, t + Math.max(.05, secs)); q.connect(lp); lp.connect(g); g.connect(out); q.start(t); q.onended = () => g.disconnect(); return;
+  }
+  if (s === REC) return; const was = P.stage.now; P.stage.now = out; try { D.tone(SOUND[s].k, t, { f: P.mhz(note(s, ev.a)) / sp, vel: ev.b / 31, len: SOUND[s].len * sp }); } finally { P.stage.now = was; }
+}
+
+// ---------- the clock ----------
+let t0 = 0, shift = 0, from = 0, streams = [];   // piece time = seconds since Start + shift
+const pos = () => { const t = D.time(); return t == null ? from : Math.max(0, t + shift); };
+const level = (l, p) => Math.max(0, Math.min(l.in ? (p - l.in * 5) / 8 : 1, l.out ? (l.out * 5 - p) / 8 : 1, T() ? (T() - p) / 20 : 1, 1));
+function fades() {   // each loop's volume from here to the end
+  const c = core.ctx(), now = c.currentTime, p = pos(); loops.forEach((l, i) => {
+    const g = chan(i).g.gain, a = l.in * 5, z = l.out * 5, e = T(); g.cancelScheduledValues(0); if (l.mute) { g.setTargetAtTime(0, now, 1.5); return; }
+    g.setTargetAtTime(level(l, p), now, .08); const pts = [a, a + 8].concat(z ? [z - 8, z] : [], e ? [e - 20, e] : []).filter((x) => x > p + .4).sort((x, y) => x - y); if (!pts.length) return; g.setValueAtTime(level(l, p + .35), now + .35); pts.forEach((x) => g.linearRampToValueAtTime(level(l, x), now + x - p));
+  });
+}
+function events(l) { return (l.snd === REC ? [[0, 255, 24]] : l.notes.map((n) => [n[0] / 5 * slow(), n[1], n[2]])).map((n) => [n[0], n[1], clamp(Math.round(n[2] * l.lv / 40), 1, 31)]).sort((a, b) => a[0] - b[0]); }
+function stream(l, i, p) {   // every sound of one loop from p on
+  const L = l.len / 10 * slow(), a = l.in * 5, z = Math.min(l.out ? l.out * 5 : Infinity, T() || Infinity), ev = events(l); let k = Math.max(0, Math.floor((p - a) / L) - 1), j = 0; const when = () => { const t = a + k * L + ev[j][0]; return t < z ? t : a + k * L >= z ? Infinity : t; }, on = () => { if (++j >= ev.length) { j = 0; k++; } };
+  if (!ev.length) return { n: Infinity, f: () => Infinity }; while (when() < p) on(); return { n: when() - shift, f: () => { const t = when(); if (t < z) put(i, ev[j][1], ev[j][2], t); on(); return when() - shift; } };
+}
+function put(i, a, b, t) {
+  const l = loops[i], at = t0 + t - shift, now = core.ctx().currentTime; if (!l || l.mute || at < now - .3) return; const w = Math.max(at, now), v = Math.round(b * level(l, t)); core.spec.play(i, { a, b }, w); if (v) core.hit({ voice: i, a, b: v }, now - w); D.show(w, () => { glow[i] = 1; });
+}
+function follow() {   // after any change: work out what's next, from now
+  if (!D.running()) return; const p = pos(); fades(); streams = loops.map((l, i) => stream(l, i, p < .02 ? 0 : p + .16)); if (T()) streams.push({ n: T() - shift, f: () => { setTimeout(() => { if (D.running()) { D.stop(true); say('That’s the end of the piece.'); } }, 0); return Infinity; } });
+}
+function go(to) { from = clamp(to, 0, SPAN()); renew(); if (D.running()) { shift += from - pos(); follow(); } else D.start(); head(); }
+const D = SonicDrift(P, { go: $('go'), labels: ['▶ Play', '■ Stop'], row: $('sleep'), tell: (m) => say(m), begin: () => { t0 = core.ctx().currentTime - D.time(); shift = from - D.time(); renew(); if (loops.length) follow(); else { streams = []; say('Tap a circle to put a loop in it.'); } }, end: () => { from = 0; endEcho(); head(); }, streams: () => streams });
+function fetchAll() { return Promise.all(loops.map((l) => l.snd === REC ? C.load(l.ref) : true)).then((ok) => { if (GUEST) return; if (ok.some((x) => !x)) say('One of the recordings in this piece couldn’t be found.'); paint(); }); }
+window.sonicNeeds = (L) => {   // a tape waits for its recordings
+  const was = write(), want = []; [L.v && L.v.e].concat((L.e || []).filter((x) => x[1] === 's' && x[2]).map((x) => x[2].e)).forEach((s) => { if (read(s)) loops.forEach((l) => { if (l.snd === REC) want.push(C.load(l.ref)); }); }); read(was); return Promise.all(want);
+};
+
+// ---------- changing it ----------
+let undos = [], sel = -1, mode = 0, glow = [], tellT = 0; const say = (m) => { $('tell').textContent = m; clearTimeout(tellT); if (m) tellT = setTimeout(() => { $('tell').textContent = ''; }, 9000); };
+const snap = () => ({ e: write(), key: P.key, sc: SonicPage.SCALES[P.scaleI].id, mute: loops.map((l) => l.mute) });
+function mark() { undos.push(snap()); if (undos.length > 30) undos.shift(); }
+function changed(fresh) { if (fresh) renew(); follow(); core.save(); paint(); }
+function change(f, fresh) { mark(); f(); changed(fresh); }
+function back() { const u = undos.pop(); if (!u) return; read(u.e); loops.forEach((l, i) => { l.mute = u.mute[i]; }); P.key = u.key; P.setScale(u.sc); if (sel >= loops.length) sel = -1; fetchAll(); changed(true); say('Undone.'); }
+function nextLen(min) { const used = loops.map((l) => l.len / 10); let n = LENS.find((x) => used.indexOf(x) < 0 && x >= min); if (!n) { n = Math.ceil(min); while (used.some((x) => x === n || x === n * 2 || n === x * 2) && n < 90) n++; } return n * 10; }
+function add(l) { if (loops.length >= MAXL) return say('All eight circles are full. You can remove one in Edit.'); l.in = D.running() ? clamp(Math.floor(pos() / 5), 0, Math.max(0, SPAN() / 5 - 4)) : 0; l.out = 0; l.lv = 40; l.len = nextLen(hold(l)); change(() => { loops.push(l); sel = loops.length - 1; }); return l; }
+function pairs() { for (let i = 0; i < loops.length; i++) for (let j = 0; j < i; j++) { const a = loops[i].len, b = loops[j].len; if (a === b || a === b * 2 || b === a * 2) return title(loops[j]) + ' and ' + title(loops[i]) + ' will always line up. Change one of their lengths if you’d like them to drift.'; } return ''; }
+
+// ---------- playing along ----------
+let mine = 0, played = []; SOUND.forEach((s, i) => $('snd').add(new Option(s.name, i))); $('snd').onchange = () => { mine = +$('snd').value; drawNotes(); };
+function one(s, d) { const c = core.initAudio(); P.wake(); core.spec.play(8 + s, { a: d, b: 22 }, c.currentTime); core.hit({ voice: 8 + s, a: d, b: 22 }, 0); return c.currentTime; }
+function noteRow(box, s, tap) { box.innerHTML = ''; const lo = lowest(s); for (let k = 0; k < 8; k++) { const d = lo + k, b = document.createElement('button'); b.type = 'button'; b.textContent = nm(d); b.setAttribute('aria-label', nm(d) + ', note ' + (k + 1) + ' of 8'); b.onpointerdown = (e) => { e.preventDefault(); tap(d); b.classList.add('lit'); setTimeout(() => b.classList.remove('lit'), 260); }; b.onclick = (e) => { if (!e.detail) tap(d); }; box.appendChild(b); } }
+function drawNotes() { noteRow($('notes'), mine, (d) => { played.push({ t: one(mine, d), s: mine, d }); if (played.length > MAXN) played.shift(); }); }
+$('keep').onclick = () => {   // the last few notes you played, as a loop of their own
+  const z = played[played.length - 1]; if (!z) return say('Play some notes first, then tap Keep to make a loop of them.'); const ns = played.filter((n) => n.s === z.s && z.t - n.t <= 12.6 * slow()), a = ns[0].t;
+  if (add({ snd: z.s, notes: ns.map((n) => [clamp(Math.round((n.t - a) / slow() * 5), 0, 63), n.d, 22]), ref: '' })) { played = []; say('Kept as ' + title(loops[loops.length - 1]) + '. It comes round every ' + every(loops[loops.length - 1]) + ' seconds.'); }
+};
+const every = (l) => Math.round(l.len / 10 * slow());
+
+// ---------- the sheet: what a loop plays ----------
+function sheet(i) {   // i: a loop to change, or none for a new one
+  if (document.querySelector('.st-sheet')) return; const old = loops[i], s = document.createElement('div'), c = document.createElement('div'), focus = document.activeElement; let snd = old && old.snd < REC ? old.snd : 0, got = [], base = 0, maker = null, gone = false, heard = null; s.className = 'st-sheet'; c.className = 'ps'; s.setAttribute('role', 'dialog'); s.setAttribute('aria-modal', 'true'); s.setAttribute('aria-label', old ? 'Change ' + title(old) : 'Fill this circle'); s.appendChild(c); document.body.appendChild(s);
+  const el = (tag, cls, text, at) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; if (tag === 'button') e.type = 'button'; (at || c).appendChild(e); return e; }, quiet = () => { if (heard) heard.cut(core.ctx().currentTime); heard = null; };
+  const shut = () => { if (gone) return; gone = true; quiet(); if (maker) maker.close(); s.remove(); if (focus && focus.isConnected) focus.focus({ preventScroll: true }); };
+  s.onclick = (e) => { if (e.target === s && !maker) shut(); }; s.onkeydown = (e) => { if (e.key === 'Escape') shut(); };
+  const use = (l) => { if (old) change(() => { Object.assign(old, l); if (old.len / 10 < hold(old)) old.len = nextLen(hold(old)); }, true); else { add(l); const n = loops[loops.length - 1]; if (mode === 0) say(title(n) + ' comes round every ' + every(n) + ' seconds.'); } shut(); };
+  const useRec = (ref) => { shut(); C.load(ref).then(() => { use({ snd: REC, ref, notes: [] }); if (!localStorage.getItem('eno-pitch')) { say('Recordings keep their own pitch, so they may not match the notes.'); try { localStorage.setItem('eno-pitch', 1); } catch (e) {} } }); };
+  function home() {
+    c.innerHTML = ''; el('h2', '', old ? 'Change what it plays' : 'Fill this circle'); const g = el('div', 'grid'); SOUND.forEach((x, k) => { const b = el('button', 'b' + (k === snd ? ' on' : ''), x.name, g); b.setAttribute('aria-pressed', String(k === snd)); b.onclick = () => { snd = k; got = []; one(k, lowest(k)); home(); }; }); el('button', 'b red', '● Record', g).onclick = rec;
+    el('p', '', 'Tap up to four notes, as slowly as you like. The loop keeps your timing.'); const box = el('div', 'notes'), list = el('p'), row = el('div', 'row'), hear = el('button', 'b', '▶ Hear it', row), again = el('button', 'b', 'Start again', row), ok = el('button', 'b go', old ? 'Use these' : 'Put it in', row); list.setAttribute('aria-live', 'polite');
+    const show = () => { list.textContent = got.length ? got.map((n) => nm(n[1]) + (n[0] ? ' at ' + (n[0] / 5).toFixed(1) + ' s' : '')).join(', ') : 'No notes yet.'; [hear, again, ok].forEach((b) => { b.disabled = !got.length; }); }; show();
+    noteRow(box, snd, (d) => { const t = one(snd, d); if (got.length >= MAXN) { list.textContent = 'Four notes is all a loop holds. Tap Start again to change them.'; return; } if (!got.length) base = t; const w = Math.round((t - base) / slow() * 5); if (w > 63) { list.textContent = 'That one came too late. The notes have to fit in 12 seconds.'; return; } got.push([w, d, 22]); show(); });
+    hear.onclick = () => { const t = core.initAudio().currentTime + .05; got.forEach((n) => core.spec.play(8 + snd, { a: n[1], b: n[2] }, t + n[0] / 5 * slow())); }; again.onclick = () => { got = []; show(); }; ok.onclick = () => use({ snd, notes: got, ref: '' });
+    const recs = el('div'); C.list().then((a) => { if (gone || !recs.isConnected || !a.length) return; el('h3', '', 'Your recordings', recs); a.forEach((x) => { const o = el('div', 'one', '', recs), b = el('button', 'b', x.name || 'Recording', o), u = el('button', 'b go', 'Use', o); u.setAttribute('aria-label', 'Use ' + (x.name || 'Recording')); b.onclick = () => C.load(x.ref).then((ok2) => { quiet(); if (ok2 && !gone) heard = C.play(x.ref, core.initAudio(), core.dry(), core.ctx().currentTime, .8); }); u.onclick = () => useRec(x.ref); }); });
+    el('button', 'b shut', 'Close').onclick = shut;
+  }
+  function rec() {
+    if (window.SonicTape && SonicTape.recording()) { say('You’re recording a tape. Try again when it’s done.'); return shut(); } if (D.running()) D.stop(); quiet(); c.innerHTML = ''; el('h2', '', 'Record a sound'); el('p', '', 'Hum one long note, ring a glass, or catch the birds outside. Up to 12 seconds.'); const at = el('div'); at.style.marginTop = '10px';
+    maker = C.maker(at, { ctx: () => core.initAudio(), out: () => core.dry(), color: RECC, start: true, use: 'Put it in', onUse: (ref) => { maker.close(); maker = null; useRec(ref); } }); el('button', 'b shut', 'Cancel').onclick = () => { maker.close(); maker = null; home(); };
+  }
+  home(); c.querySelector('.b').focus({ preventScroll: true });
+}
+
+// ---------- Perform ----------
+const cv = $('cv'), ring = []; for (let i = 0; i < MAXL; i++) { const b = document.createElement('button'); b.type = 'button'; b.onclick = () => { const l = loops[i]; if (!l) return sheet(); l.mute = !l.mute; if (D.running()) follow(); paint(); say(l.mute ? title(l) + ' is off. Tap it again to bring it back.' : title(l) + ' is back.'); }; $('rings').appendChild(b); ring.push(b); }
+P.canvas(cv, (c, w, h, dt) => {
+  D.frame(); if (mode) return head(); c.fillStyle = '#080b12'; c.fillRect(0, 0, w, h); const cw = w / 4, ch = h / 2, R = Math.max(12, Math.min(cw * .4, (ch - 30) * .46)), p = pos(), on = D.running(); c.textAlign = 'center'; c.textBaseline = 'middle';
+  for (let i = 0; i < MAXL; i++) {
+    const x = cw * (i % 4 + .5), y = ch * (i >> 2) + R + 12, l = loops[i]; c.globalAlpha = 1; c.lineWidth = 2; glow[i] = (glow[i] || 0) * Math.exp(-dt * .9);
+    if (!l) { c.strokeStyle = 'rgba(203,213,225,.35)'; c.setLineDash([5, 6]); c.beginPath(); c.arc(x, y, R, 0, 7); c.stroke(); c.setLineDash([]); c.fillStyle = 'rgba(203,213,225,.6)'; c.font = '400 26px system-ui,sans-serif'; c.fillText('+', x, y + 1); continue; }
+    const L = l.len / 10 * slow(), a = l.in * 5, z = l.out ? l.out * 5 : Infinity, wait = on && p < a, over = on && p >= z, col = colour(l); c.globalAlpha = l.mute ? .3 : wait || over ? .45 : 1;
+    if (glow[i] > .02) { const g = c.createRadialGradient(x, y, R * .3, x, y, R * 1.5); g.addColorStop(0, col); g.addColorStop(1, 'rgba(8,11,18,0)'); const was = c.globalAlpha; c.globalAlpha = was * glow[i] * .6; c.fillStyle = g; c.fillRect(x - R * 1.5, y - R * 1.5, R * 3, R * 3); c.globalAlpha = was; }
+    c.strokeStyle = col; c.beginPath(); c.arc(x, y, R, 0, 7); c.stroke(); const f = on && !wait && !over ? (p - a) % L / L : 0, q = f * 6.2832 - 1.5708; c.fillStyle = '#fff'; c.beginPath(); c.arc(x + Math.cos(q) * R, y + Math.sin(q) * R, 5, 0, 7); c.fill();
+    const s = streams[i], n = s && on ? s.n + shift - p : Infinity; c.fillStyle = '#f8fafc'; c.font = '700 ' + Math.round(Math.max(13, Math.min(18, R * .42))) + 'px system-ui,sans-serif'; c.fillText(l.mute ? 'Off' : over ? 'Done' : wait ? 'in ' + clock(a - p + .99) : on && isFinite(n) ? Math.max(1, Math.ceil(n)) + ' s' : on ? '' : every(l) + ' s', x, y + 1);
+    c.font = '600 13px system-ui,sans-serif'; c.fillStyle = '#dbe4f0'; c.fillText(title(l), x, y + R + 15, cw - 6);
+  }
+  c.globalAlpha = 1;
+});
+
+// ---------- Edit ----------
+const mk = (tag, cls, text, at) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; if (tag === 'button') e.type = 'button'; at.appendChild(e); return e; }, heads = [];
+function head() { const x = Math.min(100, pos() / SPAN() * 100); heads.forEach((h) => { h.style.left = 'calc(' + x + '% - 1px)'; h.hidden = !D.running(); }); $('ruler').setAttribute('aria-valuenow', Math.round(pos())); $('ruler').setAttribute('aria-valuetext', clock(pos())); }
+function barAt(b, l) { const S = SPAN() / 5, a = Math.min(l.in, S), z = l.out ? Math.min(l.out, S) : S; b.style.left = a / S * 100 + '%'; b.style.width = Math.max(1, (z - a) / S * 100) + '%'; }
+function paint() {
+  if (GUEST) return; $('undo').hidden = !undos.length; ring.forEach((b, i) => { const l = loops[i]; b.setAttribute('aria-label', l ? title(l) + ', every ' + every(l) + ' seconds' : 'Empty circle ' + (i + 1) + '. Tap to fill it'); if (l) b.setAttribute('aria-pressed', String(!l.mute)); else b.removeAttribute('aria-pressed'); });
+  $('echo').value = piece.echoL; $('bright').value = piece.bright; $('mins').value = piece.mins; $('half').checked = slow() > 1; if (!mode) return;
+  const R = $('ruler'), rows = $('rows'), S = SPAN(), step = S <= 300 ? 60 : S <= 600 ? 120 : 300; heads.length = 0; R.innerHTML = ''; R.setAttribute('aria-valuemax', S); const wide = R.clientWidth || 260; let last = -99; for (let t = 0; t <= S; t += step) { const x = t / S * wide; if (t && t < S && (x - last < 46 || wide - x < 58)) continue; last = x; mk('span', '', clock(t), R).style.left = t / S * 100 + '%'; } heads.push(mk('i', 'now', '', R));
+  rows.innerHTML = ''; loops.forEach((l, i) => {
+    const r = mk('div', 'lp' + (i === sel ? ' sel' : ''), '', rows), n = mk('button', 'nm', title(l), r), lane = mk('div', 'lane', '', r), b = mk('div', 'bar', '', lane); r.style.setProperty('--c', colour(l)); n.setAttribute('aria-pressed', String(i === sel)); n.onclick = () => { sel = sel === i ? -1 : i; paint(); }; barAt(b, l); heads.push(mk('i', 'now', '', lane)); drag(lane, b, l, i);
+  });
+  if (loops.length < MAXL) { const b = mk('button', 'b', '+ Add a loop', rows); b.style.marginTop = '8px'; b.style.minHeight = '44px'; b.onclick = () => sheet(); } head(); box();
+}
+function drag(lane, b, l, i) {   // the ends move by themselves, the middle moves both
+  let d = null; lane.onpointerdown = (e) => { const r = lane.getBoundingClientRect(), S = SPAN() / 5, x = (e.clientX - r.left) / r.width * S, z = l.out || S, near = 26 / r.width * S, a = Math.abs(x - l.in), q = Math.abs(x - z); d = { x, r, S, in: l.in, out: z, end: l.out, part: sel !== i ? '' : Math.min(a, q) < near ? (a <= q ? 'in' : 'out') : x > l.in && x < z ? 'both' : '', moved: false }; try { lane.setPointerCapture(e.pointerId); } catch (x2) {} };
+  lane.onpointermove = (e) => {
+    if (!d || !d.part) return; const by = Math.round((e.clientX - d.r.left) / d.r.width * d.S - d.x); if (!by && !d.moved) return; if (!d.moved) { d.moved = true; mark(); $('undo').hidden = false; }
+    if (d.part === 'in') l.in = clamp(d.in + by, 0, d.out - 1); else if (d.part === 'out') { const z = clamp(d.out + by, l.in + 1, d.S); l.out = z >= d.S ? 0 : z; } else { const m = clamp(by, -d.in, d.end ? d.S - d.out : d.S - d.in - 1); l.in = d.in + m; if (d.end) l.out = d.out + m >= d.S ? 0 : d.out + m; } barAt(b, l); box();
+  };
+  lane.onpointerup = () => { const m = d && d.moved; d = null; if (m) changed(); else { sel = i; paint(); } }; lane.onpointercancel = () => { const m = d && d.moved; d = null; if (m) changed(); };
+}
+function box() {
+  const B = $('loopBox'), l = loops[sel], was = document.activeElement && B.contains(document.activeElement) ? document.activeElement.getAttribute('aria-label') : null; B.hidden = !l; B.innerHTML = ''; if (!l) return; mk('h2', '', title(l), B);
+  const S = SPAN() / 5, row = (text, less, more, what) => { const r = mk('div', 'stp', '', B); mk('span', '', text, r); [['−', less, 'Less: '], ['+', more, 'More: ']].forEach((x) => { const b = mk('button', 'b', x[0], r); b.setAttribute('aria-label', x[2] + what); b.disabled = !x[1]; b.onclick = () => change(x[1]); }); };
+  const min = Math.ceil(hold(l)) * 10; const pl = mk('div', 'stp', '', B); mk('span', '', l.snd === REC ? 'Plays your recording' : 'Plays ' + l.notes.map((n) => nm(n[1])).join(', '), pl); mk('button', 'b', 'Change', pl).onclick = () => sheet(loops.indexOf(l)); pl.lastChild.classList.add('txt');
+  row('Every ' + every(l) + ' seconds', l.len - 10 >= min && (() => { l.len -= 10; }), l.len + 10 <= 900 && (() => { l.len += 10; }), 'length');
+  row(l.in ? 'Comes in at ' + clock(l.in * 5) : 'Comes in at the start', l.in > 0 && (() => { l.in--; }), l.in + 1 < (l.out || S) && (() => { l.in++; }), 'when it comes in');
+  row(l.out ? 'Goes out at ' + clock(l.out * 5) : 'Stays to the end', (l.out || S) - 1 > l.in && (() => { l.out = Math.min(l.out || S, S) - 1; }), !!l.out && (() => { l.out = l.out + 1 >= S ? 0 : l.out + 1; }), 'when it goes out');
+  const v = mk('div', 'stp', '', B), g = mk('div', 'seg', '', v); g.setAttribute('role', 'group'); g.setAttribute('aria-label', 'How loud'); ['Soft', 'Medium', 'Loud'].forEach((t, k) => { const on = LV[k] === l.lv, b = mk('button', 'b' + (on ? ' on' : ''), t, g); b.setAttribute('aria-pressed', String(on)); b.setAttribute('aria-label', t); b.onclick = () => change(() => { l.lv = LV[k]; }); }); mk('span', '', '', v); const x = mk('button', 'b txt', 'Remove', v); x.onclick = () => { const t = title(l); change(() => { loops.splice(loops.indexOf(l), 1); sel = -1; }, true); say(t + ' is gone. Undo puts it back.'); };
+  const two = pairs(); if (two) mk('p', 'hint', two, B); if (was) { const f = B.querySelector('[aria-label="' + was + '"]'); if (f && !f.disabled) f.focus({ preventScroll: true }); }
+}
+const rulerTo = (e) => { const r = $('ruler').getBoundingClientRect(); go(Math.min(SPAN() - 1, Math.max(0, (e.clientX - r.left) / r.width) * SPAN())); }; $('ruler').onclick = rulerTo;
+$('ruler').onkeydown = (e) => { const by = { ArrowLeft: -5, ArrowRight: 5, PageDown: -30, PageUp: 30 }[e.key]; if (by) { e.preventDefault(); go(Math.min(SPAN() - 1, pos() + by)); } };
+
+// ---------- controls ----------
+function setMode(m) { mode = m; $('mPlay').setAttribute('aria-pressed', String(!m)); $('mEdit').setAttribute('aria-pressed', String(!!m)); $('perform').hidden = $('along').hidden = $('sleepBox').hidden = $('keep').hidden = !!m; $('edit').hidden = $('setBox2').hidden = !m; P.controls.hidden = !m; const a = document.querySelector('.acts'), t = $('tell'); if (m) { $('edit').before(a); a.after(t); } else { $('along').before(a); a.after(t); } paint(); }
+$('mPlay').onclick = () => setMode(0); $('mEdit').onclick = () => setMode(1); $('undo').onclick = back;
+$('echo').oninput = () => { piece.echoL = +$('echo').value; if (echo) echo.out.gain.setTargetAtTime(echoOut(), core.ctx().currentTime, .1); core.save(); };
+$('bright').oninput = () => { piece.bright = +$('bright').value; chans.forEach((x) => { if (x) x.lp.frequency.setTargetAtTime(brightHz(), core.ctx().currentTime, .1); }); core.save(); };
+$('mins').onchange = () => { const was = SPAN(), v = +$('mins').value; change(() => { piece.mins = v; const k = SPAN() / was, S = SPAN() / 5; loops.forEach((l) => { l.in = clamp(Math.round(l.in * k), 0, S - 1); if (l.out) { l.out = clamp(Math.round(l.out * k), l.in + 1, S); if (l.out >= S) l.out = 0; } }); }); if (D.running() && T() && pos() > T() - 1) go(0); };
+$('start').onchange = () => { const n = $('start').value; $('start').value = ''; if (!PIECES[n]) return; mark(); piece = Object.assign({}, FIRST); loops = built(n); sel = -1; P.key = 0; P.setScale('pent'); if (D.running()) go(0); changed(true); say(n === 'Nothing' ? 'All eight circles are empty. Undo brings the last piece back.' : n + ' is in the circles. Undo brings the last piece back.'); };
+$('extra').onclick = () => { const h = $('halfRow').hidden; $('halfRow').hidden = !h; $('extra').setAttribute('aria-expanded', String(h)); }; $('half').onchange = () => { const v = $('half').checked ? 1 : 0; change(() => { piece.flags = v; }, true); };
+{ const rv = $('spRev'), lab = rv.parentNode; $('spaceRow').appendChild(rv); lab.hidden = true; $('spEcho').parentNode.hidden = true; $('bpmSlider').parentNode.hidden = true; document.querySelector('section[aria-label=Tempo]').hidden = !core.fromLink; }   // the piece keeps its own time, and has its own echo
+drawNotes(); setMode(0); if (!GUEST) fetchAll();   // a link's recordings: the settings were read before this page's own names existed
+</script>
+<script src="sonic-tape-synths.js"></script>
+<script src="sonic-shelf.js"></script>
+<script src="sonic-tape.js"></script>
+</body>
+</html>
