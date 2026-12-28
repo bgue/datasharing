@@ -344,7 +344,7 @@
         return window.SonicCard.ask('Short links need the code printed on your Sonic card. You only type it once on this phone.').then(function (ok) { return ok ? shorten(url) : 'no'; });
       }).then(function (u) {
         var got = u && u !== 'card' && u !== 'no'; if (got) url = u; show();
-        if (!got && HAS.test(url)) { $('short').hidden = false; $('short').textContent = 'Try again'; $('say').textContent = 'Your recordings didn’t get through, so this link plays without them.'; return; }
+        if (!got && HAS.test(url)) { var code = u === 'card' || u === 'no'; $('short').hidden = false; $('short').textContent = code ? 'Type my card code' : 'Try again'; $('say').textContent = code ? 'To send your recordings, type the code from your Sonic card. Without it, this link plays without them.' : 'Your recordings didn’t get through, so this link plays without them.'; return; }
         if (!got && ask && u !== 'no') $('say').textContent = 'That didn’t work this time. The long link is still fine.';
       });
     }
