@@ -130,7 +130,8 @@ const FACTORY = [
   return { name, n, g: B.write(B.tidy(g)) };
 });
 const pads = FACTORY.map((f) => Object.assign({}, f)), tapes = new Array(16).fill(null);   // tapes[i]: { name, by, id, rev, bpm, bars, loop, buf, src, t0 }
-let mine = B.read(FACTORY[4].g), mineName = FACTORY[4].name, lastNote = 0, from = null, notes = false, editing = false, tab = 'play', sel = 0, line = null, still = null, stillFor = '';
+const blank = () => { const G = { n: [B.make('w', 0, 0), B.make('e', 0, 0)], e: [] }; G.n[0].v[0] = 5; G.n[1].v = [2, 48, 22]; B.join(G, 0, 1); B.join(G, 1, -1); return B.write(B.tidy(G)); };   // one wave to draw, and something to start and stop it
+let mine = B.read(blank()), mineName = 'My wave', lastNote = 5, from = null, notes = false, editing = false, tab = 'play', sel = 0, line = null, still = null, stillFor = '';
 let view = 'mic', work = null, ear = null, held = null, rigs = {};
 const clean = (s) => String(s || '').replace(/[^\w &'.-]/g, '').trim().slice(0, 14);
 const dirty = () => pads.map((p, i) => p.g === FACTORY[i].g && p.name === FACTORY[i].name && p.n === FACTORY[i].n ? '' : [i, p.n, p.name, p.g].join(':')).filter(Boolean).join('!');
@@ -302,16 +303,20 @@ function changed(shape) { if (shape) fresh(); else if (work) work.tune(mine); co
 function pickBox(i) { sel = i; line = null; joining = null; fresh(); knobs(); }
 function at(p) {
   const s = speaker(); if (p.x > s.x - 12 && Math.abs(p.y - bh / 2) < SPK.h / 2 + 8) return { i: -1 };
-  for (let i = mine.n.length - 1; i >= 0; i--) { const q = place(mine.n[i]); if (p.x > q.x - 4 && p.x < q.x + BW + 14 && p.y > q.y - 4 && p.y < q.y + BH + 4) return { i, port: p.x > q.x + BW - 9 }; }
+  for (let i = mine.n.length - 1; i >= 0; i--) { const q = place(mine.n[i]); if (p.x > q.x - 4 && p.x < q.x + BW + 22 && p.y > q.y - 4 && p.y < q.y + BH + 4) return { i, port: p.x > q.x + BW - 12 }; }
   return null;
 }
 const bez = (a, b, t) => { const k = Math.max(18, Math.abs(b.x - a.x) / 2), u = 1 - t, X = [a.x, a.x + k, b.x - k, b.x], Y = [a.y, a.y, b.y, b.y], f = (v) => u * u * u * v[0] + 3 * u * u * t * v[1] + 3 * u * t * t * v[2] + t * t * t * v[3]; return { x: f(X), y: f(Y) }; };
 function lineAt(p) { let best = 18, hit = null; mine.e.forEach((e) => { const a = outOf(e[0]), b = intoOf(e[1]); for (let t = .1; t < .95; t += .08) { const q = bez(a, b, t), d = Math.hypot(q.x - p.x, q.y - p.y); if (d < best) { best = d; hit = e; } } }); return hit; }
+const fits = (a, i) => i !== a && (i < 0 || mine.n[i].k !== 'w') && !mine.e.some((e) => e[0] === a && e[1] === i) && !(i >= 0 && (function goes(x) { return x === a || mine.e.some((e) => e[0] === x && e[1] >= 0 && goes(e[1])); })(i));   // could this line be drawn?
+function near(p, a) {   // the box under a finger, or the closest one it could go to
+  const h = at(p); if (h && h.i !== a) return h; let best = 46, hit = null; for (let i = -1; i < mine.n.length; i++) { if (!fits(a, i)) continue; const q = intoOf(i), c = i < 0 ? 0 : BW / 2, d = Math.hypot(q.x + c - p.x, q.y - p.y); if (d < best) { best = d; hit = { i }; } } return hit;
+}
 function link(a, b) { const why = B.join(mine, a, b); joining = null; if (why) tell(why); else { tell(''); changed(true); } knobs(); }
 P.touch($('board'), {
-  down: (p) => { const h = at(p); if (joining != null) { if (h) link(joining, h.i); else { joining = null; tell(''); knobs(); } return null; } if (h && h.i >= 0) { const q = place(mine.n[h.i]); drag = { i: h.i, port: h.port, dx: p.x - q.x, dy: p.y - q.y, x: p.x, y: p.y }; if (sel !== h.i || line) pickBox(h.i); return drag; } const l = h ? null : lineAt(p); if (l) { line = l; sel = null; fresh(); knobs(); } else if (h) { line = null; sel = null; fresh(); knobs(); } return null; },
+  down: (p) => { const h = at(p); if (joining != null) { const j = near(p, joining); if (j) link(joining, j.i); else { joining = null; tell(''); knobs(); } return null; } if (h && h.i >= 0) { const q = place(mine.n[h.i]); drag = { i: h.i, port: h.port, dx: p.x - q.x, dy: p.y - q.y, x: p.x, y: p.y, x0: p.x, y0: p.y }; if (sel !== h.i || line) pickBox(h.i); return drag; } const l = h ? null : lineAt(p); if (l) { line = l; sel = null; fresh(); knobs(); } else if (h) { line = null; sel = null; fresh(); knobs(); } return null; },
   move: (p) => { const d = p.data; if (!d) return; d.x = p.x; d.y = p.y; if (d.port) return; const n = mine.n[d.i]; n.x = clamp(Math.round((p.x - d.dx - 6) / (bw - BW - EDGE - 24) * 63), 0, 63); n.y = clamp(Math.round((p.y - d.dy - 6) / (bh - BH - 12) * 63), 0, 63); },
-  up: (s) => { const d = drag; drag = null; if (!d) return; if (d.port) { const h = at({ x: d.x, y: d.y }); if (h && h.i !== d.i) link(d.i, h.i); } else core.save(); }
+  up: (s) => { const d = drag; drag = null; if (!d) return; if (d.port) { if (Math.hypot(d.x - d.x0, d.y - d.y0) < 8) { joining = d.i; tell('Now tap the box it should go into, or the speaker.'); knobs(); return; } const h = near({ x: d.x, y: d.y }, d.i); if (h) link(d.i, h.i); else tell('Pull the line onto another box, or the speaker.'); } else core.save(); }
 });
 function thumb(c, d, rate, x, y, w, h, env, col, hz) {   // one box's own picture
   if (!d) return; c.strokeStyle = col; c.fillStyle = col; let k; const mid = y + h / 2;
@@ -327,12 +332,14 @@ P.canvas($('board'), (c, w, h) => {
   if (tab !== 'build') return; bw = w; bh = h; c.clearRect(0, 0, w, h); c.fillStyle = '#1a2330'; for (let x = 12; x < w; x += 22) for (let y = 12; y < h; y += 22) c.fillRect(x, y, 1.5, 1.5);
   mine.e.forEach((e) => { const a = outOf(e[0]), b = intoOf(e[1]), k = Math.max(18, Math.abs(b.x - a.x) / 2), on = line && line[0] === e[0] && line[1] === e[1]; c.strokeStyle = on ? '#fff' : KINDS[mine.n[e[0]].k].c; c.globalAlpha = on ? 1 : .75; c.lineWidth = on ? 4 : 2.5; c.beginPath(); c.moveTo(a.x, a.y); c.bezierCurveTo(a.x + k, a.y, b.x - k, b.y, b.x, b.y); c.stroke(); c.globalAlpha = 1; });
   if (drag && drag.port) { const a = outOf(drag.i); c.strokeStyle = '#fff'; c.setLineDash([5, 5]); c.lineWidth = 2; c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(drag.x, drag.y); c.stroke(); c.setLineDash([]); }
+  const from2 = joining != null ? joining : drag && drag.port ? drag.i : null;   // a line is being drawn from here. The boxes it can go to get a dashed ring
   mine.n.forEach((n, i) => {
     const p = place(n), K = KINDS[n.k], on = i === sel; SonicPage.rr(c, p.x, p.y, BW, BH, 8); c.fillStyle = '#121a24'; c.fill(); c.strokeStyle = on ? '#fff' : K.c; c.lineWidth = on ? 2.5 : 1.5; c.stroke();
-    c.fillStyle = on ? '#fff' : K.c; c.font = '700 10px system-ui,sans-serif'; c.textAlign = 'center'; c.fillText(K.name, p.x + BW / 2, p.y + 13); if (still && still.ch.length === mine.n.length + 1) thumb(c, still.ch[i], still.rate, p.x + 6, p.y + 18, BW - 12, 22, /[etr]/.test(n.k), K.c, still.hz * (n.k === 'w' ? Math.pow(2, B.semis(n.v[1]) / 12) : 1));
-    c.fillStyle = K.c; c.beginPath(); c.arc(p.x + BW, p.y + BH / 2, 5, 0, 7); c.fill();
+    c.fillStyle = on ? '#fff' : K.c; c.font = '700 10px system-ui,sans-serif'; c.textAlign = 'center'; if (K.tag) c.font = '700 9px system-ui,sans-serif'; c.fillText(K.tag || K.name, p.x + BW / 2, p.y + 13); if (still && still.ch.length === mine.n.length + 1) thumb(c, still.ch[i], still.rate, p.x + 6, p.y + 18, BW - 12, 22, /[etr]/.test(n.k), K.c, still.hz * (n.k === 'w' ? Math.pow(2, B.semis(n.v[1]) / 12) : 1));
+    c.fillStyle = K.c; c.beginPath(); c.arc(p.x + BW, p.y + BH / 2, from2 === i ? 10 : 8, 0, 7); c.fill(); c.strokeStyle = '#0a0e13'; c.lineWidth = 2; c.beginPath(); c.moveTo(p.x + BW - 3, p.y + BH / 2 - 3.5); c.lineTo(p.x + BW + 1.5, p.y + BH / 2); c.lineTo(p.x + BW - 3, p.y + BH / 2 + 3.5); c.stroke();
+    if (from2 != null && fits(from2, i)) { SonicPage.rr(c, p.x - 4, p.y - 4, BW + 8, BH + 8, 11); c.strokeStyle = '#fff'; c.setLineDash([5, 4]); c.lineWidth = 2; c.stroke(); c.setLineDash([]); } else if (from2 != null && from2 !== i) { c.fillStyle = 'rgba(10,14,19,.6)'; c.fillRect(p.x - 2, p.y - 2, BW + 4, BH + 4); }
   });
-  const s = speaker(); c.fillStyle = '#e5e7eb'; c.beginPath(); c.moveTo(s.x + 4, s.y + 20); c.lineTo(s.x + 14, s.y + 20); c.lineTo(s.x + 28, s.y + 6); c.lineTo(s.x + 28, s.y + 52); c.lineTo(s.x + 14, s.y + 38); c.lineTo(s.x + 4, s.y + 38); c.closePath(); c.fill();
+  const s = speaker(); if (from2 != null && fits(from2, -1)) { SonicPage.rr(c, s.x - 2, s.y, SPK.w + 4, SPK.h, 10); c.strokeStyle = '#fff'; c.setLineDash([5, 4]); c.lineWidth = 2; c.stroke(); c.setLineDash([]); } c.fillStyle = '#e5e7eb'; c.beginPath(); c.moveTo(s.x + 4, s.y + 20); c.lineTo(s.x + 14, s.y + 20); c.lineTo(s.x + 28, s.y + 6); c.lineTo(s.x + 28, s.y + 52); c.lineTo(s.x + 14, s.y + 38); c.lineTo(s.x + 4, s.y + 38); c.closePath(); c.fill();
 });
 
 // ---------- the screen on top ----------
@@ -408,13 +415,13 @@ function addSheet() {
   }, KINDS[k].says]));
 }
 function openIn(i) { const was = mineNow(), lost = !same(was.g); setMine({ g: pads[i].g, name: pads[i].name, n: pads[i].n, from: i }); show('build'); tell(mineName + ' is open. Change it, then tap Put on a pad.', lost ? () => { setMine(was); tell(was.name + ' is back.'); } : null); }
-const same = (g) => FACTORY.concat(pads, saved()).some((x) => x.g === g);   // it's kept somewhere, so opening another one loses nothing
-function drawNew() {   // one wave to draw, and an envelope so it starts and stops nicely
-  const was = mineNow(), lost = !same(was.g), G = { n: [B.make('w', 0, 0), B.make('e', 0, 0)], e: [] }; G.n[0].v[0] = 5; G.n[1].v = [2, 48, 22]; B.join(G, 0, 1); B.join(G, 1, -1); B.tidy(G); setMine({ g: B.write(G), name: 'My wave', n: 5 }); show('build');
+const same = (g) => FACTORY.concat(pads, saved(), [{ g: blank() }]).some((x) => x.g === g);   // it's kept somewhere, so opening another one loses nothing
+function drawNew() {
+  const was = mineNow(), lost = !same(was.g); setMine({ g: blank(), name: 'My wave', n: 5 }); show('build');
   tell('Draw in the yellow box, then press Play.', lost ? () => { setMine(was); tell(was.name + ' is back.'); } : null); setTimeout(() => $('pen').scrollIntoView({ block: innerWidth < 700 ? 'center' : 'nearest' }), 60);
 }
 function show(t) { tab = t; editing = false; if (t === 'play') halt2(); fresh(); $('play').hidden = t !== 'play'; $('build').hidden = t === 'play'; (t === 'play' ? $('play') : $('go').parentNode).after(document.querySelector('.tellrow'));   // what it says, and Undo, go where you're looking
-  $('tabPlay').setAttribute('aria-selected', t === 'play'); $('tabBuild').setAttribute('aria-selected', t === 'build'); drawPads(); knobs(); picture(); tell(t === 'play' ? 'Tap or hold a pad. ' + (matchMedia('(pointer:fine)').matches ? 'The keys 1 to 4 and the rows below them work too.' : '') : 'The sound goes left to right, from the wave to the speaker. Tap a box to change it.' + (matchMedia('(pointer:fine)').matches ? ' The letter keys play it.' : '')); }
+  $('tabPlay').setAttribute('aria-selected', t === 'play'); $('tabBuild').setAttribute('aria-selected', t === 'build'); drawPads(); knobs(); picture(); tell(t === 'play' ? 'Tap or hold a pad. ' + (matchMedia('(pointer:fine)').matches ? 'The keys 1 to 4 and the rows below them work too.' : '') : 'The sound goes left to right, from the wave to the speaker. Tap a box to change it. Pull from an arrow to join it to another.' + (matchMedia('(pointer:fine)').matches ? ' The letter keys play it.' : '')); }
 $('tabPlay').onclick = () => show('play'); $('tabBuild').onclick = () => show('build'); $('add').onclick = addSheet; $('keep').onclick = whichPad;
 $('new').onclick = () => sheet('New sound', '', [['Draw a wave', drawNew, 'Start with your own shape.'], ['Start from a pad', () => sheet('Which one?', '', pads.map((p, i) => [p.name, () => openIn(i)])), 'Change a sound that’s already there.']]);
 
@@ -495,7 +502,7 @@ function look(v) {   // 'mic': the oscilloscope. 'design': the pads and the boxe
 }
 $('moreDesign').onclick = () => { look('design'); scrollTo(0, 0); }; $('drawOwn').onclick = () => { look('design'); drawNew(); }; $('back').onclick = () => look('mic');
 if (!GUEST) {
-  const own = core.fromLink && B.write(mine) !== FACTORY[4].g, set = core.fromLink && !!dirty(); if (own || set || /[?&]design\b/.test(location.search)) { tab = own && !set ? 'build' : 'play'; look('design'); } else { listen(); look('mic'); }
+  const own = core.fromLink && ![blank(), FACTORY[4].g].includes(B.write(mine)), set = core.fromLink && !!dirty(); if (own || set || /[?&]design\b/.test(location.search)) { tab = own && !set ? 'build' : 'play'; look('design'); } else { listen(); look('mic'); }
   addEventListener('load', () => { if (window.SonicTape && SonicTape.layers().length && view === 'mic') look('design'); tidy(); });   // a tape came along, so they're here to add to it
 }
 </script>

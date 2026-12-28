@@ -11,7 +11,7 @@
   // name, colour, what it does, then each slider: [name, starting value, choices if it isn't a slider]
   var KINDS = {
     w: { name: 'Wave', c: '#facc15', says: 'Where the sound starts.', p: [['Shape', 2, ['Smooth', 'Triangle', 'Saw', 'Square', 'Hiss', 'Draw it']], ['Tune', 32], ['Drop', 0], ['Loud', 45]] },
-    e: { name: 'Envelope', c: '#fb7185', says: 'How the note starts, holds and ends.', p: [['Start', 2], ['Hold', 40], ['Fade', 20]] },
+    e: { name: 'Start and stop', tag: 'Start, stop', c: '#fb7185', says: 'How fast the note starts, how loud it stays, and how long it takes to fade. People who make synths call this an envelope.', p: [['Start', 2], ['Hold', 40], ['Fade', 20]] },
     f: { name: 'Filter', c: '#22d3ee', says: 'Takes away the high part or the low part.', p: [['Keep', 0, ['Low part', 'High part', 'Middle']], ['Where', 36], ['Ring', 12]] },
     b: { name: 'Wobble', c: '#a3e635', says: 'Bends the note up and down.', p: [['Speed', 32], ['Amount', 24]] },
     c: { name: 'Crunch', c: '#fb923c', says: 'Squashes the tops flat, which adds overtones.', p: [['Amount', 28]] },

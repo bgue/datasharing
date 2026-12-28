@@ -1,4 +1,4 @@
-/* mix-notes.js: the liner notes for the Mix Room. mix_room.html opens them over the page. */
+/* mix-notes.js: the liner notes for the Mixer. mix_room.html opens them over the page. */
 (function () {
   'use strict';
   var INK = '#231a08', LO = '#c2410c', MD = '#a16207', HI = '#0e7490';
@@ -8,7 +8,7 @@
   function dot(x, y, c, name, side) { return '<circle cx="' + x + '" cy="' + y + '" r="9" fill="' + c + '"/><text x="' + (x + (side < 0 ? -14 : 14)) + '" y="' + (y + 4) + '" text-anchor="' + (side < 0 ? 'end' : 'start') + '">' + name + '</text>'; }
   var STAGE = '<svg viewBox="0 0 320 170" role="img" aria-label="Kick and bass in the middle, chords left, bells right, pad far away" font-family="system-ui,sans-serif" font-size="12" fill="' + INK + '"><ellipse cx="160" cy="90" rx="150" ry="74" fill="none" stroke="#b9a77c"/><path d="M152 98L160 82L168 98z"/>' + dot(152, 58, LO, 'Kick', -1) + dot(170, 58, LO, 'Bass', 1) + dot(86, 76, MD, 'Chords', -1) + dot(232, 76, HI, 'Bells', 1) + dot(160, 26, MD, 'Pad', 1) + '<text x="160" y="116" text-anchor="middle">you</text></svg>';
   window.MixNotes = [
-    ['h2', 'Mix Room'], ['small', 'How to layer tracks and make them fit together'],
+    ['h2', 'Mixer'], ['small', 'How to layer tracks and make them fit together'],
     ['h3', 'Where it came from'],
     ['p', 'Les Paul was a guitar player who liked taking machines apart. Around 1950 he and Mary Ford recorded at home by playing along with their own recordings. On “How High the Moon” there are only two people, but you hear a whole band of guitars and a group of singers.'],
     ['p', 'In Jamaica in the 1970s, King Tubby fixed radios and built his own mixing desk. He took finished songs, turned the singing off, left the drums and bass, and threw bits of guitar into a long echo. He did it live with his hands on the desk. That music is called dub.'],
