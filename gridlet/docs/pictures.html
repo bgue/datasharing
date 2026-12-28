@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Gridlet in pictures</title>
-<meta name="claude:search" content="Design review page for Gridlet, a proposed simple, embeddable spreadsheet. Shows mock-up screens for everyday tasks, scripts, phone and embedded use, then diagrams of the architecture, formula compiling, host security, extensions and roadmap. White page with grey planes and yellow highlights.">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600&display=swap">
+<meta name="claude:search" content="Design review page for Gridlet, a proposed simple, embeddable spreadsheet. Shows mock-up screens for everyday tasks, Excel-style formulas, CSS styling, offline forms, web service calls, scripts, phone and embedded use, then diagrams of the architecture, formula compiling, host security, extensions and roadmap. White page with grey planes and yellow highlights.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600&family=Fredoka:wght@400;600&family=Lora:wght@400;600&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#1a1a19);--ink:light-dark(#161615,#f3f3ef);--soft:light-dark(#5d5d58,#b0b0a8);--plane:light-dark(#d8d8d4,#30302d);--line:light-dark(#e6e6e2,#3b3b38);--paper:light-dark(#fff,#232321);--y:#ffe600;--tint:light-dark(#fffac2,#45410f);--bad:light-dark(#b3261e,#ff9a90)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -45,14 +45,52 @@ figure{margin:0}figcaption{margin-top:12px}
 .app .r{grid-template-columns:24px 1.3fr 1fr 1fr 1fr}.app .r>i{padding:0 6px;font-size:13px}
 .q{border-top:2px solid var(--ink);padding-top:14px}
 @media(max-width:600px){.app{grid-template-columns:1fr}.app nav{padding:8px 14px;line-height:1.5}.app nav br{display:none}.app nav{display:flex;gap:16px}}
+.three{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}.three h3{margin-bottom:12px}
+pre{margin:14px 0 0;background:#161615;color:#f3f3ef;border-radius:8px;padding:12px 14px;font:14px/1.55 ui-monospace,Menlo,Consolas,monospace;overflow-x:auto}
+.three .r{grid-template-columns:28px 1.4fr 1fr 1fr}.three .r>i:nth-child(4){display:none}
+.k1,.k2,.k3{color:var(--ink)}
+.k1 .m{--paper:#fff;--ink:#2b2140;--bg:#fff;--soft:#6d6285;--line:#e7defb;--tint:#f1ebff;--y:#d9c9ff;font:16px Fredoka,sans-serif;border-radius:18px;color:#2b2140}.k1 .do{background:#7b4dff}.k1 .s{box-shadow:inset 0 0 0 2px #7b4dff!important}
+.k2 .m{--paper:#fff;--ink:#2a211c;--bg:#fff;--soft:#75675c;--line:#d9cfbd;--tint:#f8f2e8;--y:#f0dfd9;font:15px Lora,Georgia,serif;border-radius:0;color:#2a211c}.k2 .do{background:#7a1f2b;border-radius:0}.k2 .s{box-shadow:inset 0 0 0 2px #7a1f2b!important}
+.k3 .m{--paper:#0d1420;--ink:#dbe7f5;--bg:#0d1420;--soft:#8fa3bb;--line:#22304a;--tint:#122a35;--y:#35d0ba;font-size:14px;border-radius:4px;color:#dbe7f5}.k3 .do{background:#35d0ba}
+.sty{padding:14px 16px;display:grid;gap:10px}.sty label{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding-top:10px}
+.ch{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.ch>*{border:1px solid var(--line);border-radius:7px;padding:5px 12px}.ch .on{background:var(--y);color:#161615;border-color:#161615}
+.sw{display:flex;gap:8px}.sw i{width:22px;height:22px;border-radius:50%;border:1px solid var(--line)}.sw i:nth-child(2){outline:2px solid var(--ink);outline-offset:2px}
+.fm{padding:16px;display:grid;gap:12px}.fm label{color:var(--soft);display:grid;gap:4px}.fm label span{border:1px solid var(--soft);border-radius:7px;padding:9px 12px;color:var(--ink);font-size:16px}.fm .x span{border:2px solid var(--bad)}.fm em{font-style:normal;color:var(--bad)}.fm div{display:flex;gap:10px;align-items:center}.fm .ol{border:1px solid var(--ink);border-radius:7px;padding:6px 14px;font-weight:600}
+.st{font-weight:600;border-radius:99px;padding:2px 11px;border:1px solid var(--ink)}.st.y{background:var(--y);color:#161615}
+small{font-size:12px;font-weight:400;color:var(--soft);margin-right:5px}.s small{color:#161615}
+.r>.L{justify-content:flex-start}
+@media(max-width:600px){.big .m{font-size:14px}small{margin-right:3px;font-size:11px}.r>i{padding:0 6px}}
 </style></head><body>
 <header class="p big"><h1>Gridlet in pictures</h1><p class="lead">A spreadsheet a child can use, that fits inside other apps. Mock-ups with sample data; nothing here works yet.</p><div data-m="main"></div></header>
 
+<section><h2>Familiar if you know Excel</h2><div class="two">
+<div><h3>Your usual formulas work</h3><p class="cap">Letters, SUM, IF, $ and filling down.</p><div data-m="xl"></div></div>
+<div><h3>Text and formulas mix freely</h3><p class="cap">SUM skips the text, as Excel does.</p><div data-m="mix"></div></div>
+</div></section>
+<section class="p"><h2>Styled with CSS, to match any app</h2><div class="two three">
+<div><h3>A school app</h3><div class="k1" data-m="css"></div><pre>grid-let {
+  --font: Fredoka;
+  --size: 16px;
+  --accent: #7b4dff;
+}</pre></div>
+<div><h3>A bookkeeper's app</h3><div class="k2" data-m="css"></div><pre>grid-let {
+  --font: Lora;
+  --lines: #d9cfbd;
+  --accent: #7a1f2b;
+}</pre></div>
+<div><h3>A control room</h3><div class="k3" data-m="css"></div><pre>grid-let {
+  --paper: #0d1420;
+  --ink: #dbe7f5;
+  --accent: #35d0ba;
+}</pre></div></div>
+<figure style="margin-top:40px"><div class="scroll" data-d="css"></div><figcaption>Later layers win. The app can lock its look, so people can't change it.</figcaption></figure>
+</section>
 <section><h2>What people will do</h2><div class="two">
-<div><h3>Name a column</h3><p class="cap">Tap the letter and type.</p><div data-m="name"></div></div>
-<div><h3>Write one formula for the whole column</h3><p class="cap">No filling down.</p><div data-m="rule"></div></div>
+<div><h3>Name a column</h3><p class="cap">Optional. The letter stays.</p><div data-m="name"></div></div>
+<div><h3>Use one formula for the whole column</h3><p class="cap">Offered after you write it. Or just fill down.</p><div data-m="rule"></div></div>
 <div><h3>Fix a mistake</h3><p class="cap">Errors are sentences.</p><div data-m="bad"></div></div>
 <div><h3>Find any action</h3><p class="cap">One button in place of menus.</p><div data-m="pal"></div></div>
+<div><h3>Change how it looks</h3><p class="cap">Pick a style, or set each part.</p><div class="m"><div class="bar"><b>Style</b><span>Cells B1 to B4</span><i class="do" style="font-style:normal">Done</i></div><div class="sty"><div class="ch"><b style="font-size:20px">Title</b><b>Heading</b><span class="on">Money</span><i>Note</i></div><label>Typeface<span>Lora</span></label><label>Size<span>16</span></label><label>Look<span><b>B</b>&ensp;<i>I</i>&ensp;<u>U</u></span></label><label>Colour<span class="sw"><i style="background:#161615"></i><i style="background:#1b7a3d"></i><i style="background:#c0392b"></i><i style="background:#2347d9"></i></span></label></div></div></div>
 <div><h3>Record a script</h3><p class="cap">Do it once, and it writes the steps.</p><div class="m"><div class="bar"><b>Script</b><span>Mark unpaid</span><i class="do" style="font-style:normal">Run</i></div><div class="code"><b>on click of</b> [Mark unpaid]
   <b>repeat for each</b> row <b>in</b> Orders
     <b>if</b> row.paid <b>is</b> no <b>then</b>
@@ -63,6 +101,20 @@ figure{margin:0}figcaption{margin-top:12px}
 <div><h3>Press the button</h3><p class="cap">One undo reverses it all.</p><div data-m="late"></div></div>
 </div></section>
 
+<section class="p"><h2>Forms that work without a connection</h2><div class="two three">
+<div><h3>Fill it in</h3><p class="cap">Problems show straight away.</p><div data-f="bad"></div></div>
+<div><h3>Submit while offline</h3><p class="cap">Saved on the device.</p><div data-f="off"></div></div>
+<div><h3>Back online</h3><p class="cap">Sent, and the reply fills in.</p><div data-f="ok"></div></div></div>
+<figure style="margin-top:40px"><div class="scroll" data-d="form"></div><figcaption>Nothing leaves the outbox until your service answers. Sending needs the page to be open.</figcaption></figure></section>
+<section><h2>Buttons can call your services</h2><div class="two">
+<div><h3>Ask now</h3><p class="cap">For lookups and server checks. Needs a connection.</p><div class="m"><div class="bar"><b>Script</b><span>Get price</span></div><div class="code"><b>on click of</b> [Get price]
+  <mark><b>call</b> stock.price <b>with</b> item: row.item <b>into</b> answer</mark>
+  <b>set</b> row.price <b>to</b> answer.data.price
+<b>end</b></div></div></div>
+<div><h3>Hand it in</h3><p class="cap">Sends now, or when the connection returns.</p><div class="m"><div class="bar"><b>Script</b><span>Submit</span></div><div class="code"><b>on click of</b> [Submit]
+  <mark><b>submit</b> row <b>to</b> orders.new</mark>
+  <b>tell</b> "Saved."
+<b>end</b></div></div></div></div></section>
 <section class="p"><h2>The same sheet, anywhere</h2><div class="two">
 <div><h3>Inside someone else's app</h3><p class="cap">The host chooses the colours and features.</p><div class="app"><nav>Home<br><b>Orders</b><br><span>Staff</span><br><span>Reports</span></nav><main><b>Today's orders</b><div data-m="host"></div></main></div></div>
 <div><h3>On a phone</h3><p class="cap">Bigger touch targets. Swipe for more columns.</p><div class="phone"><div data-m="phone"></div></div></div>
@@ -77,25 +129,31 @@ figure{margin:0}figcaption{margin-top:12px}
 <section class="p"><h2>Three choices we need from you</h2><div class="two" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))">
 <div class="q"><h3>Who comes first?</h3><div class="scroll" style="overflow:visible" data-d="q1"></div><p>Suggested: design for children, sell to developers.</p></div>
 <div class="q"><h3>One table per sheet?</h3><div data-d="q2"></div><p>Suggested: one, which keeps column names simple.</p></div>
-<div class="q"><h3>Editing together, later?</h3><div data-d="q3"></div><p>Suggested: not in version 1. Adding it later will cost more.</p></div>
+<div class="q"><h3>Editing together, later?</h3><div data-d="q3"></div><p>Suggested: not in version 1. Forms and shared rows still work.</p></div>
 </div></section>
 <script>{
 const D=[['Lemonade','1.50','12','18.00'],['Cookies','0.75','20','15.00'],['Muffins','2.00','8','16.00'],['Juice','1.25','6','7.50']];
 const H=['item','price','quantity','total'];
-const sheet=o=>{const cls=(r,c)=>[(c&&!o.txt)?'n':'',o.tint===c?'c':'',o.sel&&o.sel[0]===r&&o.sel[1]===c?'s':'',o.red?.includes(r)?'red':'',o.err&&o.err[0]===r&&o.err[1]===c?'e':''].join(' ');
+const sheet=o=>{const cls=(r,c)=>[(c&&!o.txt)?'n':'',o.tint===c?'c':'',o.sel&&o.sel[0]===r&&o.sel[1]===c?'s':'',o.red?.includes(r)?'red':'',o.err&&o.err[0]===r&&o.err[1]===c?'e':'',o.left?.some(p=>p[0]===r&&p[1]===c)?'L':''].join(' ');
 const h=o.h||H,d=o.d||D;return `<div class="m"><div class="bar"><b>${o.at}</b><span>${o.f}</span><i class="do" style="font-style:normal">Do…</i></div>
-<div class="r h"><i></i>${h.map((x,c)=>`<i class="${cls(-1,c)} ${x.length===1?'l':''}">${x}</i>`).join('')}</div>
+<div class="r h"><i></i>${h.map((x,c)=>`<i class="${cls(-1,c)} ${x.length===1?'l':''}">${x.length>1?`<small>${'ABCD'[c]}</small>`:''}${x}</i>`).join('')}</div>
 ${d.map((r,i)=>`<div class="r"><i>${i+1}</i>${r.map((x,c)=>`<i class="${cls(i,c)}">${x}</i>`).join('')}</div>`).join('')}
 ${o.tot?`<div class="r t"><i></i>${o.tot.map((x,c)=>`<i class="${c?'n':''}">${x}</i>`).join('')}</div>`:''}${o.extra||''}</div>`};
 const tot=['4 items','','46','56.50'];
-const M={main:{at:'total',f:'= price * quantity',tint:3,sel:[1,3],tot},
+const X=['A','B','C','D'];
+const M={xl:{at:'D5',f:'=SUM(D2:D4)',h:X,d:[['item','price','quantity','total'],...D.slice(0,3),['Total','','40','49.00']],sel:[4,3]},
+mix:{at:'D3',f:'free today',h:X,d:[['item','price','quantity','total'],D[0],['Cookies','0.75','20','free today'],D[2],['Total','','40','34.00']],sel:[2,3],left:[[2,3]]},
+css:{at:'total',f:'= price * quantity',tint:3,sel:[1,3],tot},main:{at:'total',f:'= price * quantity',tint:3,sel:[1,3],tot},
 name:{at:'B',f:'price',h:['item','price|','C','D'],d:D.map(r=>[r[0],r[1],r[2],'']),sel:[-1,1]},
-rule:{at:'total',f:'= price * quantity',tint:3,sel:[0,3],extra:'<div class="note">Used for the whole column. <u>Only this cell</u></div>'},
+rule:{at:'D1',f:'= price * quantity',d:D.map((r,i)=>i?[r[0],r[1],r[2],'']:r),sel:[0,3],extra:'<div class="note">Added to this cell. <u>Use for the whole column</u></div>'},
 bad:{at:'total',f:'= price * quantity',d:D.map((r,i)=>i===1?['Cookies','0.75','lots','Problem']:r),err:[1,3],sel:[1,2],extra:'<div class="note">Can\'t multiply by "lots", because it isn\'t a number. <u>Fix it</u></div>'},
 pal:{at:'item',f:'Lemonade',tot,extra:'<div class="pal"><div>sort|</div><div class="on">Sort by total, biggest first</div><div>Sort by item, A to Z</div><div>Find "sort" in this sheet</div></div>'},
 late:{at:'Orders',f:'<i class="btn" style="font-style:normal;padding:2px 12px">Mark unpaid</i>',txt:1,h:['name','due','amount','paid'],d:[['Ana','3 Dec','12.00','yes'],['Ben','5 Dec','8.50','no'],['Cy','9 Dec','20.00','yes'],['Dee','11 Dec','6.25','no']],red:[1,3],extra:'<div class="note">Changed 2 rows. <u>Undo</u></div>'},
 host:{at:'total',f:'= price * quantity',tot},phone:{at:'total',f:'= price * quantity',tint:3,sel:[1,3],tot}};
 document.querySelectorAll('[data-m]').forEach(e=>e.innerHTML=sheet(M[e.dataset.m]));
+
+const F={bad:['Online','200','<em>The most we can send is 100.</em>',''],off:['Offline','20','','<div class="note">Saved. 1 waiting to send. <u>Undo</u></div>'],ok:['Online','20','','<div class="note">Sent. Order 1042 accepted.</div>']};
+document.querySelectorAll('[data-f]').forEach(e=>{const [st,q,er,n]=F[e.dataset.f];e.innerHTML=`<div class="m"><div class="bar"><span><strong>New order</strong></span><i class="st ${st==='Offline'?'y':''}" style="font-style:normal">${st}</i></div><div class="fm"><label>Item<span>Cookies</span></label><label class="${er?'x':''}">Quantity<span>${q}</span>${er}</label><div><i class="ol" style="font-style:normal">Check</i><i class="btn" style="font-style:normal">Submit</i></div></div>${n}</div>`});
 
 const T=(x,y,s,o={})=>`<text x="${x}" y="${y}" font-size="${o.z||15}" font-weight="${o.w||400}" text-anchor="${o.a||'middle'}" fill="${o.f||'var(--ink)'}">${s}</text>`;
 const B=(x,y,w,h,a,b,k)=>{const y1=k==='y',f=y1?'#161615':'var(--ink)';return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6" fill="${y1?'#ffe600':k==='none'?'none':'var(--paper)'}" stroke="var(--ink)" stroke-width="1.5" ${k==='none'?'stroke-dasharray="5 5"':''}/>`+(a?T(x+w/2,y+h/2+(b?-4:5),a,{w:600,z:16,f}):'')+(b?T(x+w/2,y+h/2+17,b,{z:13.5,f}):'')};
@@ -105,6 +163,10 @@ document.body.insertAdjacentHTML('afterbegin','<svg width="0" height="0" style="
 const mid=(x,y)=>`<circle cx="${x}" cy="${y}" r="13" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.5"/><path d="M${x-22} ${y+42}a22 22 0 0 1 44 0z" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.5"/>`;
 const tab=(x,y,c,r,k)=>{let s='';for(let i=0;i<r;i++)for(let j=0;j<c;j++)s+=`<rect x="${x+j*28}" y="${y+i*18}" width="28" height="18" fill="${i?'var(--paper)':k?'#ffe600':'var(--plane)'}" stroke="var(--ink)"/>`;return s};
 const G={
+form:()=>S(960,260,'An entry is checked, saved in an outbox on the device, sent to your service, and the reply updates the row or marks problems',
+ B(5,90,160,80,'Form','one row of a sheet')+A(165,130,238,130,'submit')+B(240,90,150,80,'Check here','works offline')+A(390,130,468,130,'save')+B(470,90,180,80,'Outbox','on the device','y')+A(650,130,748,130,'send')+B(750,90,200,80,'Your service','any HTTPS API')
+ +`<path d="M600 90V40H520V88" fill="none" stroke="var(--ink)" stroke-width="1.8" marker-end="url(#ar)"/>`+T(560,28,'no connection: try again',{z:13.5})+`<path d="M850 170V225H85V172" fill="none" stroke="var(--ink)" stroke-width="1.8" marker-end="url(#ar)"/>`+T(467,215,'accepted, or what to fix',{z:13.5})),
+css:()=>S(960,150,'Styles apply in order: Gridlet defaults, the app CSS, named styles, then single cells',[['Our defaults','clean and plain'],['Your app\'s CSS','fonts, colours','y'],['Named styles','Title, Money'],['Single cells','just this one']].map(([a,b,k],i)=>B(5+i*243,30,195,86,a,b,k)+(i<3?A(200+i*243,73,246+i*243,73,'then'):'')).join('')),
 arch:()=>S(960,400,'The host app talks to the screen, which exchanges changes and results with a separate engine',
  B(10,150,140,90,'Host app','or a browser tab')+A(150,195,218,195,'API')
  +B(220,40,300,330,'','','none')+T(370,28,'Screen',{w:600,z:17})+B(250,65,240,75,'Grid and editor','shows typing at once')+B(250,265,240,75,'Journal','last save + changes since')+A(370,140,370,263,'records',0,34)
@@ -125,11 +187,11 @@ ext:()=>S(960,290,'Excel, Google Sheets and LibreOffice packs plug into the smal
  B(390,95,180,100,'Gridlet core','small and simple','y')
  +[['Excel','.xlsx, formulas',10],['Google Sheets','formulas, import',110],['LibreOffice','.ods, formulas',210]].map(([a,b,y])=>B(10,y,210,68,a,b,'none')+A(220,y+34,388,145+(y-110)/4)).join('')
  +A(570,145,698,145,'each import')+B(700,60,250,170,'','')+T(825,92,'Report',{w:600,z:17})+T(730,130,'Kept',{a:'start'})+T(920,130,'1,204',{a:'end',w:600})+T(730,164,'Changed',{a:'start'})+T(920,164,'12',{a:'end',w:600})+T(730,198,'Couldn\'t keep',{a:'start'})+T(920,198,'1',{a:'end',w:600})+T(825,254,'example numbers',{z:13.5})),
-road:()=>S(960,330,'Design review, thin slice, three parallel streams, version 1, then vendor packs after the everyday sheet',
- B(10,130,150,80,'Design review','4 rounds + tests','y')+A(160,170,208,170)+B(210,130,150,80,'Thin slice','type, add, see')
- +A(360,155,428,55)+A(360,170,428,170)+A(360,185,428,285)+B(430,15,180,74,'Everyday sheet','edit, name, sort')+B(430,133,180,74,'Embedding','API, iframe')+B(430,251,180,74,'Scripts','record, buttons')
- +A(610,65,718,150)+A(610,170,718,170)+A(610,285,718,192)+B(720,130,150,80,'Version 1','')
- +A(610,36,718,36)+B(720,8,105,58,'Excel','')+A(825,36,853,36)+B(855,8,100,58,'Others','')),
+road:()=>S(960,330,'Design review, thin slice, three parallel streams, forms and services, version 1, then vendor packs after the everyday sheet',
+ B(5,130,135,80,'Design review','4 rounds + tests','y')+A(140,170,173,170)+B(175,130,130,80,'Thin slice','type, add, see')
+ +A(305,155,353,60)+A(305,170,353,170)+A(305,185,353,280)+B(355,15,170,74,'Everyday sheet','edit, style, sort')+B(355,133,170,74,'Embedding','API, CSS')+B(355,251,170,74,'Scripts','record, buttons')
+ +A(525,68,588,150)+A(525,170,588,170)+A(525,285,588,192)+B(590,130,170,80,'Forms, services','offline, submit')+A(760,170,798,170)+B(800,130,150,80,'Version 1','')
+ +A(525,36,658,36)+B(660,8,110,58,'Excel files','')+A(770,36,808,36)+B(810,8,140,58,'Other vendors','')),
 q1:()=>S(300,120,'Children, office workers or developers',[50,150,250].map((x,i)=>mid(x,28)+T(x,96,['Children','Office','Developers'][i])).join('')),
 q2:()=>S(300,120,'One table, or several on one sheet',tab(10,4,4,5,1)+T(66,114,'One')+tab(168,4,2,3,1)+tab(238,4,2,2,1)+tab(238,58,2,2,1)+T(230,114,'Several')),
 q3:()=>S(300,120,'Two people editing one sheet',mid(40,34)+mid(260,34)+tab(94,20,4,4,1)+A(66,60,92,60)+A(234,60,208,60))};

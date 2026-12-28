@@ -1,12 +1,12 @@
 # Gridlet: design specification
 
-**Draft 1, for review round 1.** Nothing here is built. "Gridlet" (the product) and "Patter" (its language) are working names.
+**Draft 2, for review round 1.** Nothing here is built. Draft 2 makes everyday Excel habits work in the core (3.3) adds CSS styling (7.3), and adds forms, web services and offline working (section 8). "Gridlet" (the product) and "Patter" (its language) are working names.
 **Prefer pictures?** Open [pictures.html](pictures.html) for mock-ups and diagrams.
 Read with [LANGUAGE.md](LANGUAGE.md) and [ROADMAP.md](ROADMAP.md).
 
 ## 1. What we are making
 
-A spreadsheet that a child can use, that feels instant, and that other applications can embed. It works alone in a browser tab or inside a host app through an API. Compatibility with Excel, Google Sheets and others comes from optional extensions, so people who don't need it never see it.
+A spreadsheet that a child can use, that feels instant, and that other applications can embed. It works alone in a browser tab or inside a host app through an API. Everyday Excel habits work from the start. Vendor files and rarer vendor features come from optional extensions.
 
 **Principles, in priority order.** When two conflict, the higher one wins.
 
@@ -14,22 +14,24 @@ A spreadsheet that a child can use, that feels instant, and that other applicati
 2. **It never feels slow.** Response time is a requirement with tests, not a later task.
 3. **It never guesses or loses data silently.** It asks, or it says what it did and offers undo.
 4. **It is a good guest.** Small, isolated, and controlled by its host.
-5. **Old habits are supported at the edges.** Vendor behaviour lives in extensions, never in the core experience.
+5. **Familiar first, better when you want it.** What an Excel user types by habit works. Easier ways are offered, never forced.
 
-**Not in version 1:** live collaboration, charts, pivot tables, running VBA or Apps Script, a hosted backend, native mobile apps. The design leaves room for collaboration and charts (sections 6 and 11).
+**Not in version 1:** live collaboration, charts, pivot tables, running VBA or Apps Script, a hosted backend, native mobile apps. The design leaves room for collaboration and charts (section 6).
 
-## 2. Baggage we leave behind
+## 2. Easier ways, beside the familiar ones
 
-| Convention | What we do instead |
+The left column still works where marked ✓.
+
+| Convention | What we add or do instead |
 |---|---|
 | Ribbon and menus | A grid, one line above it, and one **Do…** button that searches every action |
-| Column letters only | Click a column's heading and type a name. Letters remain until you do |
-| Fill a formula down 10,000 rows | A **column rule**: one formula that covers the column, including new rows |
-| `$A$1` | Name the cell. `$` exists only in vendor dialects |
-| `VLOOKUP(x, A:D, 4, FALSE)` | `find(name, in Customers.name, give Customers.city)` |
+| ✓ Column letters | Click a letter to add a name beside it. The letter stays |
+| ✓ Fill a formula down 10,000 rows | A **column rule**: one formula that covers the column, including new rows. Offered, not automatic |
+| ✓ `$A$1` | Or name the cell |
+| ✓ `VLOOKUP(x, A:D, 4, FALSE)` | `find(name, in Customers.name, give Customers.city)` |
 | `#REF!`, `#VALUE!` | A sentence: "Can't add "apple", because it isn't a number", with a link to the cell |
-| Text silently turned into dates | Unclear input is kept as typed, with a one-tap offer to convert it |
-| Totals mixed in with the data | A pinned **total row** under each column |
+| Text such as `3/4` silently turned into dates | Unclear input is kept as typed, with a one-tap offer to convert it |
+| ✓ Totals typed under the data | A pinned **total row** under each column |
 | Macros in a separate programming tool | The same language as formulas, attached to things on the sheet |
 | Merged cells | Text flows over empty neighbours. Imported merges display but can't be created |
 
@@ -41,7 +43,7 @@ A spreadsheet that a child can use, that feels instant, and that other applicati
 ┌──────────────────────────────────────────────────────────┐
 │ total    = price * quantity                         Do…  │  one line: where you are, what's in it
 ├────┬───────────┬──────────┬──────────┬───────────────────┤
-│    │ item      │ price    │ quantity │ total             │  headings are names
+│    │ A item    │ B price  │ C quant. │ D total           │  letters, plus names if you want
 │  1 │ Apples    │    0.50  │       12 │     6.00          │
 │  2 │ Bread     │    2.20  │        1 │    ▐2.20▌         │
 │  3 │           │          │          │                   │
@@ -52,7 +54,7 @@ A spreadsheet that a child can use, that feels instant, and that other applicati
 
 - Sheet tabs appear only when there are two or more sheets. The total row appears only once used.
 - Selecting several cells shows their sum, average and count at the right of the line.
-- One typeface, one accent colour, hairline rules, light and dark. A host can override all of these.
+- By default: one typeface, one accent colour, hairline rules, light and dark. A host can restyle all of it with CSS (section 7.3).
 - Nothing moves or animates in response to typing or arrow keys.
 
 ### 3.2 Core interactions
@@ -60,8 +62,9 @@ A spreadsheet that a child can use, that feels instant, and that other applicati
 | Do this | Result |
 |---|---|
 | Type | Replaces the cell. Enter moves down, Tab moves right |
-| Type `=` | Starts a formula. Tapping a cell or heading inserts it; suggestions show plain-word help |
-| Use a heading name in a formula, such as `= price * quantity` | Becomes a column rule, with a notice: "Used for the whole column. *Only this cell*" |
+| Type `=` | Starts a formula in that cell only. Tapping a cell or heading inserts it; suggestions show plain-word help |
+| Finish a formula in a column of data | It stays in that cell, with an offer: "*Use for the whole column*". Accepting makes a column rule |
+| Type over a cell in a column with a rule | That cell keeps what you typed, with a small corner mark. The rest of the column is unaffected |
 | Drag the selection's corner | Continues a pattern (1, 2, 3 or Mon, Tue) or copies |
 | Tap **Do…** or press Ctrl/Cmd+K | Search actions, go to a cell or name, or find text |
 | Right-click or long-press | The five most relevant actions for what was touched |
@@ -69,7 +72,17 @@ A spreadsheet that a child can use, that feels instant, and that other applicati
 
 Every action is in **Do…**. Shortcuts are shown there and nowhere else. The usual keys work as people expect: arrows, Shift to extend, Ctrl/Cmd to jump, Ctrl/Cmd+C, X, V.
 
-### 3.3 Growing with the person
+### 3.3 What an Excel user can rely on
+
+- **Any cell holds anything.** Text, numbers, dates and formulas mix freely in one column. `sum` skips text in a range, as Excel does.
+- **Everyday formulas work as typed:** `=B2*C2`, `=SUM(B2:B9)`, `=IF(D2>10,"big","small")`, `=$A$1*B2`, `=B2&" boxes"`. The core accepts about 60 common Excel function names, listed in LANGUAGE.md section 3.
+- **Copying and filling** shift references the same way, including `$`.
+- **Headings typed in row 1 stay as cells.** We offer once to use them as column names.
+- **Text behaves:** long text flows over empty neighbours or wraps, Alt+Enter adds a line, and a leading `'` keeps input as text.
+- **The usual keys work:** F2, F4, Ctrl+D, Ctrl+R, Ctrl+;, Ctrl+B, Ctrl+I, Ctrl+arrows and Ctrl+Shift+arrows.
+- **Answers match Excel** wherever a formula is valid in both. The two deliberate differences: problems read as sentences (with Excel's code shown beneath), and unclear dates are asked about.
+
+### 3.4 Growing with the person
 
 There are no beginner and expert modes. Features appear when the content calls for them:
 
@@ -78,13 +91,13 @@ There are no beginner and expert modes. Features appear when the content calls f
 3. **Buttons and macros.** Discovered through "Record what I do" (see LANGUAGE.md).
 4. **Extensions.** Switched on by the user, or by the host.
 
-### 3.4 Words
+### 3.5 Words
 
 - Reading level: age 9 to 10. No term appears in the interface that isn't in the glossary (LANGUAGE.md section 7).
 - A problem message has three parts: what happened, why, and one thing to try.
 - Text is translatable. The language's keywords are English in version 1 (open question Q6).
 
-### 3.5 Touch and accessibility
+### 3.6 Touch and accessibility
 
 - WCAG 2.2 AA. Every action works by keyboard, touch and screen reader.
 - The canvas has a parallel DOM grid (`role="grid"`) covering the visible cells, plus live announcements of cell, value and problem.
@@ -128,7 +141,7 @@ There are no beginner and expert modes. Features appear when the content calls f
 ### 4.3 Recalculation
 
 1. An operation marks cells as changed.
-2. The graph finds what depends on them. A range is stored once however many formulas use it, and a column rule is one node, not one per row.
+2. The graph finds what depends on them. A range is stored once however many formulas use it, and a column rule is one node, not one per row. Cells typed over a rule are exceptions stored beside it.
 3. Affected nodes run in dependency order. Loops become a problem that names the cells involved.
 4. Changed cells inside the visible window are sent as a view.
 
@@ -203,7 +216,7 @@ type Transaction = { id: string; by: 'user' | 'api' | 'macro' | 'extension'; lab
 
 - A transaction applies fully or not at all, and is one undo step.
 - Operations are deterministic. Time and random numbers are inputs recorded in the transaction.
-- Sheets and columns have stable ids. Rows are addressed by position in version 1 (Q3).
+- Sheets, columns and rows have permanent ids. Row ids are stored as runs, so a million untouched rows cost almost nothing. Formulas still refer to rows by position.
 
 ## 7. Embedding
 
@@ -222,7 +235,11 @@ const g = await createGridlet(el, {
   book,                                   // saved book, CSV text, or rows
   features: { macros: false, tabs: false, line: true, extensions: ['excel'] },
   readOnly: false,
-  theme: { accent: '#2347d9', font: 'Inter', mode: 'auto' },
+  services: {                                                  // see section 8
+    orders: { url: 'https://api.example.com/orders', headers: async () => ({ /* sign-in token */ }) },
+  },
+  offline: 'queue',                       // or 'block': submitting needs a connection
+  css: '/* iframe mode only; see 7.3 */',
   functions: { convert: { args: ['number', 'text'], gives: 'number', run: async (n, to) => 0 } },
   actions:   [{ name: 'Send to payroll', run: g => {} }],      // appears in Do…
 });
@@ -232,7 +249,7 @@ await g.read('Orders.price');             // whole column
 await g.set('b2', 12);                    // a value; never parsed as typed text
 await g.type('b2', '= price * 2');        // exactly as if a person typed it
 await g.apply({ label: 'Import', ops });  // transaction
-const stop = g.on('change', tx => {});    // also: select, problem, ready, save
+const stop = g.on('change', tx => {});    // also: select, problem, ready, save, submit, reply, outbox
 await g.save();                           // book
 g.destroy();
 ```
@@ -243,7 +260,125 @@ g.destroy();
 - In iframe mode each side checks the exact origin of every message. Wildcards are refused.
 - The API follows semantic versioning from 1.0. The message protocol carries its own version.
 
-## 8. Extensions
+### 7.3 Appearance: styled with CSS
+
+An embedded sheet should look as if it belongs to the app around it. Hosts use the CSS they already know:
+
+```css
+grid-let {                                    /* simple: set a few values */
+  --font: "Inter"; --size: 15px;
+  --ink: #1b1b1b; --paper: #fff; --lines: #e6e6e2; --accent: #d9480f;
+  --row-height: 32px; --corner: 8px;
+}
+grid-let::part(heading) { font-weight: 600; text-transform: uppercase; }   /* precise: style a part */
+grid-let::part(money)   { color: darkgreen; font-variant-numeric: tabular-nums; }
+@media (prefers-color-scheme: dark) { grid-let { --paper: #1a1a19; --ink: #eee; } }
+```
+
+With nothing set, the sheet inherits the host's font and text colour.
+
+**Parts:** `cell`, `heading`, `row-number`, `total`, `selection`, `problem`, `line`, `button`, `menu`, and every named style in the book.
+
+**Who wins**, weakest first:
+
+1. Gridlet's defaults
+2. The host's CSS
+3. The book's named styles (Title, Heading, Money, Note, or the user's own)
+4. Column and row styles
+5. The cell's own style
+6. Styles set by a condition, such as "red when below 0"
+
+A host can lock appearance (`features: { styling: false }`), which ignores levels 3 to 6 except number formats. Selection and problem marks always stay visible.
+
+**What people can change** from **Do… → Style**: typeface, size, bold, italic, underline, colour, fill, alignment, wrapping, borders and number format. Changing a named style changes every cell using it.
+
+**How it reaches the canvas.** Canvas ignores CSS, so each distinct style has one hidden element inside the component. The browser applies all CSS rules to it, and we paint from the result. `spikes/css-to-canvas.mjs` confirms this in Chromium: host variables and `::part` rules arrived, later changes were noticed without polling, and reading 1,000 distinct styles took 6.5 ms. Firefox and Safari are to be tested in M0.
+
+**Limits and safety**
+
+- Supported properties: `font-*`, `color`, `background-color`, `text-align`, `vertical-align`, `text-decoration`, `text-transform`, `letter-spacing`, `border-*`, `padding`, `white-space`. Others, such as shadows and transforms, have no effect in cells. The line, buttons and menus are ordinary HTML and accept any CSS.
+- Web fonts are the host's to load. We repaint when they arrive, and list any missing font in the import report.
+- A page's CSS can't cross into an iframe, so iframe mode takes the same CSS as text through the `css` option, limited to the properties above.
+- Books store styles as checked data, never as raw CSS, so a file from a stranger can't restyle or load anything in the host.
+
+## 8. Forms, services and offline
+
+### 8.1 Forms
+
+A form is another view of a sheet: one row at a time, one field per column. There is no second data model, so anything true of the sheet is true of the form. **Do… → Make a form** creates one; a host can open straight into it and hide the grid.
+
+**Checks** belong to columns and run as people type, offline too: needed, number between, one of a list, date range, text pattern, or a script. A failed check marks the field with a sentence.
+
+**Buttons** run scripts. *Check* and *Submit* come ready-made, and both can be changed.
+
+### 8.2 Two ways to use a service
+
+| | `call` | `submit` |
+|---|---|---|
+| For | Looking something up, or a check only the server can do | Handing in an entry |
+| Online | Waits for the answer | Sends at once |
+| Offline | Fails with "You're offline", which the script can handle | Saved in the outbox and sent later |
+| Runs twice? | Never retried by us, unless it is a `GET` | May arrive twice; the server uses its id to ignore repeats |
+
+```
+        ┌─ problem ◄─ mark the field ◄──────────────┐
+        ▼                                           │ 422
+ Fill in ─► Check here ─► Outbox (on device) ─► Your service ─► Accepted: update the row
+                              ▲      │ no connection, or 5xx
+                              └──────┘ try again, waiting longer each time
+```
+
+### 8.3 Submitting
+
+```
+POST /orders/new          Idempotency-Key: 7f3c…
+{ "id": "7f3c…", "form": "Orders", "formVersion": 4, "savedAt": "2026-12-28T10:15:00Z",
+  "rows": [ { "id": "r81", "values": { "item": "Lemonade", "quantity": 12 } } ] }
+
+200  { "rows": [ { "id": "r81", "values": { "status": "accepted" } } ] }
+422  { "problems": [ { "row": "r81", "field": "quantity", "message": "Only 8 left." } ] }
+```
+
+| Reply | What happens |
+|---|---|
+| 2xx | Marked sent; returned values are written into the row |
+| 422 | Fields are marked; the person fixes and resubmits |
+| 409 | "Someone changed this first", showing both versions to choose from |
+| 401 or 403 | Queue pauses until the person signs in again |
+| 408, 429, 5xx or no connection | Tried again, honouring `Retry-After` |
+| Any other 4xx | Stops and shows the entry as needing help. Never dropped |
+
+- Entries leave in the order they were made. One that needs fixing doesn't hold up unrelated rows.
+- Each entry shows one state: *waiting*, *sending*, *sent* or *needs fixing*. The line shows "3 waiting to send".
+- Undo takes back an entry that is still waiting. After it has been sent, only the service can cancel it.
+- An entry keeps the form version it was made with, so the service can handle older ones.
+
+### 8.4 Working modes
+
+| Mode | Behaviour |
+|---|---|
+| **Store and forward** | The book is on the device. Entries wait in the outbox until there is a connection |
+| **Live** | Rows load from the service and each change is sent straight away, with the row's version. Updates from others arrive by server-sent events, or by checking at intervals |
+| **Live, then offline** | The last loaded rows stay usable and are marked with their age. Changes go to the outbox |
+
+Two people changing the same row gives the 409 case above. This is sharing by row, not editing the same cell together.
+
+### 8.5 Limits to plan for
+
+- **Sending needs the page open.** Only some browsers can send in the background, so a closed tab sends when next opened.
+- **Browser storage can be cleared** by the user or the browser. We ask for persistent storage and warn when it is refused. An iframe on another site may get none; then the host must hold the outbox through the API.
+- **Opening offline** works in standalone mode, which caches itself. An embedded sheet opens offline only if the host app does.
+- **Services must allow browser calls** (CORS) from the page's address. Otherwise requests go through the host, which can supply its own `send` function.
+- **Checks on the device are a convenience.** The service must check everything again.
+
+### 8.6 Safety
+
+- Sign-in details come from the host when needed. They are never stored in a book, visible to scripts, or written to the outbox.
+- A script can reach only services the host named, or web addresses the user allowed. Addresses must be written out in the script, so the permission question can list them.
+- HTTPS only, except on `localhost`.
+- The outbox is kept per signed-in user, and is cleared on `signOut()` after a warning if entries are waiting.
+
+## 9. Extensions
 
 An extension is a manifest plus a lazily loaded module. The core has none enabled by default, and the host can allow, force or forbid each one.
 
@@ -253,34 +388,34 @@ An extension is a manifest plus a lazily loaded module. The core has none enable
 | Functions | Typed signatures, implemented in Wasm or by the host |
 | A file format | `read(bytes) → book + report`, `write(book) → bytes + report` |
 | Actions and side panels | Entries in **Do…**; panels are sandboxed frames |
-| Themes | Tokens only |
+| Themes | CSS limited as in 7.3 |
 
 Extensions change data only through operations, and declare the permissions they need: `sheet`, `web:<host>`, `files`, `clipboard`.
 
-### 8.1 Vendor packs
+### 9.1 Vendor packs
 
 | Pack | Provides | Known limits |
 |---|---|---|
-| **Excel** | `.xlsx` in and out, Excel formula dialect, serial dates, dynamic arrays | VBA isn't run. It is kept in the file untouched if the book is saved as `.xlsm` |
+| **Excel** | `.xlsx` in and out, the full function list, exact edge-case behaviour, serial dates, dynamic arrays | VBA isn't run. It is kept in the file untouched if the book is saved as `.xlsm` |
 | **Google Sheets** | Sheets dialect and functions; import by link through the host's own sign-in | Apps Script isn't available. `QUERY` comes after the first release |
 | **LibreOffice** | `.ods` in and out, OpenFormula dialect | Basic macros aren't run |
 | **Apple Numbers** | Through files that Numbers exports as `.xlsx` or CSV | We don't read `.numbers`, which has no published specification |
 
 - With a pack on, the user picks which style formulas are shown in. The stored source keeps its dialect.
-- Dialect differences are explicit in the IR. For example, `-2^2` is −4 in Patter and 4 in Excel, and Excel's text-to-number coercion is an IR step that Patter never emits.
+- Dialect differences are explicit in the IR. Where vendors treat blanks, text or errors differently, each dialect names the exact step it wants.
 - Every import and export ends with a **report** in three groups: kept, changed, and couldn't keep. Nothing is lost without appearing there.
 - "Compatible" means a published pass rate on a fixed set of real files, comparing our results with the values the vendor saved in them. We publish the number and don't claim "full compatibility".
 
-## 9. Saving and safety
+## 10. Saving and safety
 
 - A book saves as one JSON document: sheets, columns, sources with dialect, last values, names, styles, scripts, extension data. It has a version, and unknown fields survive a round trip.
-- Standalone mode saves to the browser's IndexedDB after each pause in typing, and to files on request. Embedded mode saves nothing by itself; the host receives `save` events.
+- Standalone mode saves to the browser's IndexedDB after each pause in typing, and to files on request. Embedded mode saves nothing by itself, except the outbox when a host turns it on; the host receives `save` events.
 - Files from others are untrusted. Their macros stay off until the user allows them, seeing in plain words what they ask for.
 - Generated modules are given only their granted imports. A macro without web permission has no function it could call to reach the web.
 - Cell text is never inserted as HTML. CSV export offers to neutralise text that other spreadsheets would treat as a formula.
 - No telemetry unless the host provides a handler.
 
-## 10. Budgets
+## 11. Budgets
 
 **Targets, not results.** Reference machines: a mid-range laptop and a mid-range Android phone, to be named in M0. Each becomes an automated test, and a regression over 10% blocks merging.
 
@@ -294,19 +429,23 @@ Extensions change data only through operations, and declare the permissions they
 | Open a 1M-cell book | 1 s | 4 s |
 | Stop a running macro | 100 ms | 100 ms |
 
-## 11. Decisions and open questions
+## 12. Decisions and open questions
 
 **Proposed decisions**, to be confirmed or overturned in review:
 
 | | Decision | Main alternative | Why |
 |---|---|---|---|
 | D1 | One language for formulas and macros | Separate languages | Learn once; one compiler |
-| D2 | Headings live in the column header, not in row 1 | First row is the heading | Names always work; data starts at row 1 |
-| D3 | Names in formulas create column rules | Fill down | Fewer mistakes, far fewer nodes, fast kernels |
+| D2 | Names live in the column header beside the letter; headings typed in row 1 still work | First row is always the heading | Familiar, and names stay reliable |
+| D3 | A formula fills one cell; a column rule is offered | Rules are automatic | **Changed in draft 2:** matches what Excel users expect |
 | D4 | Core in Rust, shell in TypeScript | All TypeScript, or Zig / AssemblyScript | Mature Wasm tooling and memory safety for untrusted files |
 | D5 | Canvas grid with a parallel DOM for accessibility | DOM cells | Scrolling speed; costs extra accessibility work |
 | D6 | No interpreter, even as a fallback | Small interpreter for blocked hosts | One set of answers. Hosts that block Wasm use the iframe |
 | D7 | Vendor formulas stay in their own dialect | Convert everything to Patter | Lossless round trips |
+| D8 | The core accepts everyday Excel formulas and gives Excel's answers | Excel syntax only in a pack | **New in draft 2:** familiar from the first minute |
+| D9 | Hosts style the grid with real CSS, through parts and variables | Theme options in JavaScript | **New in draft 2:** designers already know it, and it follows the host live |
+| D10 | Two verbs for services: `call` needs a connection, `submit` is saved and sent when possible | One verb that behaves differently offline | **New in draft 2:** people can tell what will happen |
+| D11 | Rows have permanent ids | Rows by position only | **New in draft 2:** late replies must find their row after sorting |
 
 **Open questions**, each with our recommendation:
 
@@ -314,9 +453,11 @@ Extensions change data only through operations, and declare the permissions they
 |---|---|---|
 | Q1 | Who comes first: children, office users, or developers embedding it? | Design for children, sell to developers. This affects milestone order |
 | Q2 | Is 0.1 + 0.2 shown and compared as 0.3? | Yes: 64-bit floats, compared at 15 digits, which vendor packs need. True decimals would be cleaner but break compatibility |
-| Q3 | Should rows have stable ids now, for collaboration later? | Not in version 1. Adding them later is costly, so decide this deliberately |
+| Q3 | Will several people edit one sheet at the same moment? | Not in version 1. Live mode shares rows through your service (8.4), and permanent row ids keep the option open |
 | Q4 | Several tables on one sheet? | Named regions, import only at first. D2 makes one table per sheet the easy path |
 | Q5 | Pause macros with our own state machines, or the browser's JS Promise Integration? | Our own, unless M0 shows support on every browser we target |
 | Q6 | Translate the language's keywords? | Not in version 1, but keep keywords in a table so it stays possible |
 | Q7 | Licence, and is any part paid? | Yours to decide before M3, when the API becomes public |
 | Q8 | Which browsers and versions? | Current and previous two major versions of Chrome, Edge, Firefox and Safari |
+| Q9 | Do your services already exist, with their own request format? | Support both: our simple format (8.3) by default, and a mapping for existing ones. An example API would help |
+| Q10 | How long may unsent entries stay on a device, and may they hold personal data? | Yours to decide. It settles expiry and encryption |
