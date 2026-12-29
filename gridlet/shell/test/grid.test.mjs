@@ -1,16 +1,13 @@
 // The grid, the cell editor and the line, in a real browser against a pretend core.
 // GRID_SHOTS=folder keeps screenshots.
 import assert from 'node:assert/strict';
-import { execSync } from 'node:child_process';
-import { createRequire } from 'node:module';
 import { after, before, describe, test } from 'node:test';
 import { build } from 'esbuild';
 import { serve } from './grid-demo/build.mjs';
-const require = createRequire(import.meta.url);
-let pw; try { pw = require('playwright'); } catch { pw = require(execSync('npm root -g').toString().trim() + '/playwright'); }
+import { launch } from './browser.mjs';
 
 let browser, site;
-before(async () => { [browser, site] = await Promise.all([pw.chromium.launch(), serve()]); });
+before(async () => { [browser, site] = await Promise.all([launch(), serve()]); });
 after(async () => { await browser?.close(); site?.close(); });
 
 /** A page with a sheet on it, and short ways to drive it. Fails the test on any error in the page. */

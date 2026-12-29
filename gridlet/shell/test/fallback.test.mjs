@@ -2,18 +2,15 @@
 // Needs the built core: core/target/…/release/gridlet_core.wasm, or GRIDLET_CORE=path. The first run after a new core also
 // translates it, which takes about a minute. SEED=n makes other random modules.
 import assert from 'node:assert/strict';
-import { execFileSync, execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import http from 'node:http';
-import { createRequire } from 'node:module';
 import { after, before, mock, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { scripts } from '../build.mjs';
 import { translate, translated } from '../build-core-js.mjs';
 import { area, asJs, asWasm, at, book, Driver, formula, parts, sheet } from './fallback/drive.mjs';
 import { bits, D, get, I, int, L, leb, long, module, set, shell, tee, three } from './fallback/wasm.mjs';
-const require = createRequire(import.meta.url);
-let pw; try { pw = require('playwright'); } catch { pw = require(execSync('npm root -g').toString().trim() + '/playwright'); }
 
 const here = f => fileURLToPath(new URL(f, import.meta.url));
 const CORE = process.env.GRIDLET_CORE ?? here('../../core/target/wasm32-unknown-unknown/release/gridlet_core.wasm');
@@ -355,6 +352,7 @@ test('speed', async t => {
 let site, asked = [];
 const PAGE = `<!doctype html><title>t</title><body><script type=module>
 import { createGridlet } from '/gridlet/gridlet.js';
+import { launch } from './browser.mjs';
 globalThis.make = (base, more) => createGridlet(document.body, { assetBase: base, view: null, ...more });
 </script>`;
 async function open() {
@@ -380,7 +378,7 @@ after(() => { site?.close(); site?.closeAllConnections(); });
 
 /** Opens a book in a browser, works with it, and gives what it says and how long things took. */
 async function visit(t, base, options = {}) {
-  const browser = await pw.chromium.launch(); t.after(() => browser.close());
+  const browser = await launch(); t.after(() => browser.close());
   const p = await browser.newPage(), errors = [];
   if (base === '/without/') await p.addInitScript('delete globalThis.WebAssembly');
   p.on('pageerror', e => errors.push(String(e)));

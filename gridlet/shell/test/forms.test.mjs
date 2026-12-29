@@ -1,20 +1,17 @@
 // Forms, checks and the outbox, on the real core in a real browser, with a real service, under a strict page policy.
 // GRIDLET_CORE=path uses a core that is built already, else it is built first. FORM_SHOTS=folder keeps screenshots.
 import assert from 'node:assert/strict';
-import { execSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
 import { after, before, test } from 'node:test';
 import { serve } from '../demo/serve.mjs';
 import { buildCore } from './engine/core.mjs';
 import { makeService } from './forms/service.mjs';
-const require = createRequire(import.meta.url);
-let pw; try { pw = require('playwright'); } catch { pw = require(execSync('npm root -g').toString().trim() + '/playwright'); }
+import { launch } from './browser.mjs';
 
 let browser, site; const service = makeService();
 before(async () => {
   const page = '<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><title>t</title><script type=module src=/test.js></script><link rel=stylesheet href=/test.css><body>';
-  [browser, site] = await Promise.all([pw.chromium.launch(), readFile(new URL('join/page.js', import.meta.url)).then(js => serve({
+  [browser, site] = await Promise.all([launch(), readFile(new URL('join/page.js', import.meta.url)).then(js => serve({
     core: process.env.GRIDLET_CORE ?? buildCore(), service: (q, a) => service.handle(q, a),
     more: { '/test.html': page, '/test.js': String(js).replace('new GridView()', 'new GridView({ scripts: options.scripts })'), '/test.css': 'body{margin:8px;font-family:Arial}#a>grid-let{height:640px}' },
   }))]);

@@ -1,14 +1,13 @@
 // The gate of M6: entries handed in while everything goes wrong at random. Each one that was called saved must reach the service, and none twice.
 // Kills only the Chromium that it started, by pid. Killing a process is not the same as a power cut.
 // Run: node test/forms/crash.mjs [entries=1000] [seed=1]     GRIDLET_CORE=path uses a core that is built already.
-import { execSync, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
+import { pw } from '../browser.mjs';
 import { serve } from '../../demo/serve.mjs';
 import { buildCore } from '../engine/core.mjs';
 import { makeService } from './service.mjs';
-const require = createRequire(import.meta.url); let pw; try { pw = require('playwright'); } catch { pw = require(execSync('npm root -g').toString().trim() + '/playwright'); }
 const MANY = +(process.argv[2] ?? 1000), SEED = +(process.argv[3] ?? 1); let seed = SEED;
 const rnd = () => (seed = seed * 48271 % 2147483647) / 2147483647, sleep = ms => new Promise(r => setTimeout(r, ms)), tmp = mkdtempSync(tmpdir() + '/forms-');
 

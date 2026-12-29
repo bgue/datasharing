@@ -1,0 +1,112 @@
+# Everything Gridlet can test by itself, on every change to it. "Safari's engine" runs on a Mac, as Safari does.
+name: Gridlet
+
+on:
+  push:
+    paths: [gridlet/**, .github/workflows/gridlet.yml]
+  pull_request:
+    paths: [gridlet/**, .github/workflows/gridlet.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gridlet-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  RUST: "1.100.1"
+  PLAYWRIGHT: "1.63.0"
+  GRIDLET_CORE: ${{ github.workspace }}/gridlet/shell/dist/gridlet_core.wasm
+
+defaults:
+  run:
+    working-directory: gridlet/shell
+
+jobs:
+  core:
+    name: Core and contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: rustup toolchain install "$RUST" --profile minimal && rustup default "$RUST"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            gridlet/core/target
+          key: core-${{ env.RUST }}-${{ hashFiles('gridlet/core/Cargo.lock') }}
+      - name: Contracts agree
+        run: node ../contracts/check.mjs
+      - name: Generated files are up to date
+        run: |
+          node ../contracts/generate.mjs rust | diff - ../core/src/c1.rs
+          node ../contracts/generate.mjs ts | diff - src/c1.ts
+      - name: Core tests
+        run: cargo test --release --locked
+        working-directory: gridlet/core
+
+  build:
+    name: Build and size
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: gridlet/shell/package-lock.json }
+      - run: rustup toolchain install "$RUST" --profile minimal --target wasm32-unknown-unknown && rustup default "$RUST"
+      - run: npm ci
+      - run: npm run check
+      - name: Build
+        run: |
+          unset GRIDLET_CORE
+          node test/engine/core.mjs
+          node build.mjs
+      - name: Size
+        run: node budget.mjs
+      - uses: actions/upload-artifact@v4
+        with: { name: dist, path: gridlet/shell/dist, retention-days: 14 }
+
+  chrome:
+    name: Chrome's engine
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: gridlet/shell/package-lock.json }
+      - uses: actions/download-artifact@v4
+        with: { name: dist, path: gridlet/shell/dist }
+      - run: rustup toolchain install "$RUST" --profile minimal --target wasm32-unknown-unknown && rustup default "$RUST"
+      - run: npm ci
+      # Two tests build a small core of their own, without the network.
+      - run: for f in $(find test -name Cargo.toml -not -path '*/target/*'); do cargo fetch --manifest-path "$f"; done
+      - run: npm install --global "playwright@$PLAYWRIGHT" && playwright install --with-deps chromium
+      - run: npm test -- --test-concurrency=2
+
+  safari:
+    name: Safari's engine
+    needs: build
+    runs-on: macos-latest
+    timeout-minutes: 40
+    env: { GRIDLET_BROWSER: webkit }
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: gridlet/shell/package-lock.json }
+      - uses: actions/download-artifact@v4
+        with: { name: dist, path: gridlet/shell/dist }
+      - run: npm ci
+      - run: npm install --global "playwright@$PLAYWRIGHT" && playwright install webkit
+      - run: npm run test:pages -- --test-concurrency=2
+      - run: npm run test:fallback
+        if: always()

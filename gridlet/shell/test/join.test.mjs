@@ -1,18 +1,15 @@
 // The grid and the bridge joined, as they ship, in a real browser on pages with a strict security policy.
 // GRIDLET_CORE=path to gridlet_core.wasm runs everything on the real core instead of the pretend one. JOIN_SHOTS=folder keeps screenshots.
 import assert from 'node:assert/strict';
-import { execSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
 import { after, before, test } from 'node:test';
 import { serve } from '../demo/serve.mjs';
-const require = createRequire(import.meta.url);
-let pw; try { pw = require('playwright'); } catch { pw = require(execSync('npm root -g').toString().trim() + '/playwright'); }
+import { launch } from './browser.mjs';
 
 let browser, site;
 before(async () => {
   const page = '<!doctype html><meta charset=utf-8><title>t</title><script type=module src=/test.js></script><link rel=stylesheet href=/test.css><body><h1>Host</h1><input id=before>';
-  [browser, site] = await Promise.all([pw.chromium.launch(), readFile(new URL('join/page.js', import.meta.url)).then(js => serve({ more: { '/test.html': page, '/test.js': js, '/test.css': 'body{margin:8px;font-family:Arial}div{margin-bottom:12px}#a>grid-let,#b>grid-let{height:300px}' } }))]);
+  [browser, site] = await Promise.all([launch(), readFile(new URL('join/page.js', import.meta.url)).then(js => serve({ more: { '/test.html': page, '/test.js': js, '/test.css': 'body{margin:8px;font-family:Arial}div{margin-bottom:12px}#a>grid-let,#b>grid-let{height:300px}' } }))]);
 });
 after(async () => { await browser?.close(); site?.close(); });
 

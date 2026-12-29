@@ -1,16 +1,13 @@
 // The bridge in a real browser, with a pretend core. Run: node --test test/bridge.test.mjs [SEED=n in the environment]
 import assert from 'node:assert/strict';
-import { execSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
-import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import test, { after, before } from 'node:test';
 import { build } from 'esbuild';
 import { tinyCore } from './bridge/tiny-core.mjs';
-const require = createRequire(import.meta.url);
-let pw; try { pw = require('playwright'); } catch { pw = require(execSync('npm root -g').toString().trim() + '/playwright'); }
+import { launch, pw } from './browser.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const bundle = async entry => (await build({ entryPoints: [root + entry], bundle: true, format: 'esm', target: 'es2022', write: false, logLevel: 'error' })).outputFiles[0].text;
@@ -35,7 +32,7 @@ before(async () => {
   });
   await new Promise(r => web.listen(0, '127.0.0.1', r));
   home = `http://127.0.0.1:${web.address().port}`;
-  browser = await pw.chromium.launch();
+  browser = await launch();
   unit = await import('data:text/javascript,' + encodeURIComponent(parts));
 });
 after(async () => { await browser?.close(); web?.close(); });
