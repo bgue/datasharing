@@ -130,7 +130,7 @@ small{font-size:12px;font-weight:400;color:var(--soft);margin-right:5px}.s small
 <div class="q"><h3>Who comes first?</h3><div class="scroll" style="overflow:visible" data-d="q1"></div><p>Design for children, sell to developers.</p></div>
 <div class="q"><h3>Tables per sheet</h3><div data-d="q2"></div><p>One, which keeps column names simple.</p></div>
 <div class="q"><h3>Editing together</h3><div data-d="q3"></div><p>Later. It isn't in the first three releases, and neither is live mode.</p></div>
-</div><p><b>Release 1 is for children and developers.</b> Still to decide: should scripts come before opening Excel files?</p></section>
+</div><p><b>Release 1 is for children and developers.</b> Scripts come first, and opening Excel files comes in release 2.</p></section>
 <script>{
 const D=[['Lemonade','1.50','12','18.00'],['Cookies','0.75','20','15.00'],['Muffins','2.00','8','16.00'],['Juice','1.25','6','7.50']];
 const H=['item','price','quantity','total'];
@@ -187,10 +187,10 @@ ext:()=>S(960,290,'Excel, Google Sheets and LibreOffice packs plug into the smal
  B(390,95,180,100,'Gridlet core','small and simple','y')
  +[['Excel','.xlsx, formulas',10],['Google Sheets','formulas, import',110],['LibreOffice','.ods, formulas',210]].map(([a,b,y])=>B(10,y,210,68,a,b,'none')+A(220,y+34,388,145+(y-110)/4)).join('')
  +A(570,145,698,145,'each import')+B(700,60,250,170,'','')+T(825,92,'Report',{w:600,z:17})+T(730,130,'Kept',{a:'start'})+T(920,130,'1,204',{a:'end',w:600})+T(730,164,'Changed',{a:'start'})+T(920,164,'12',{a:'end',w:600})+T(730,198,'Couldn\'t keep',{a:'start'})+T(920,198,'1',{a:'end',w:600})+T(825,254,'example numbers',{z:13.5})),
-road:()=>S(960,330,'Design review, then a thin slice, then sheet, embedding and opening Excel files side by side for release 1, then scripts for release 2, then forms and offline for release 3',
+road:()=>S(960,330,'Design review, then a thin slice, then sheet, embedding and scripts side by side for release 1, then opening Excel files for release 2, then forms and offline for release 3',
  B(5,130,135,80,'Design review','4 rounds + tests','y')+A(140,170,168,170)+B(170,130,125,80,'Thin slice','type, add, see')
- +A(295,155,333,60)+A(295,170,333,170)+A(295,185,333,280)+B(335,15,165,74,'Everyday sheet','edit, style, filter')+B(335,133,165,74,'Embedding','API, CSS')+B(335,251,165,74,'Excel files','open them')
- +A(500,68,548,150)+A(500,170,548,170)+A(500,272,548,190)+B(550,130,120,80,'Release 1','the sheet')+A(670,170,693,170)+B(695,130,115,80,'Release 2','+ scripts')+A(810,170,833,170)+B(835,130,120,80,'Release 3','+ forms, offline')),
+ +A(295,155,333,60)+A(295,170,333,170)+A(295,185,333,280)+B(335,15,165,74,'Everyday sheet','edit, style, filter')+B(335,133,165,74,'Embedding','API, CSS')+B(335,251,165,74,'Scripts','buttons, dialogs')
+ +A(500,68,548,150)+A(500,170,548,170)+A(500,272,548,190)+B(550,130,120,80,'Release 1','sheet + scripts')+A(670,170,693,170)+B(695,130,115,80,'Release 2','+ Excel files')+A(810,170,833,170)+B(835,130,120,80,'Release 3','+ forms, offline')),
 q1:()=>S(300,120,'Children, office workers or developers',[50,150,250].map((x,i)=>mid(x,28)+T(x,96,['Children','Office','Developers'][i])).join('')),
 q2:()=>S(300,120,'One table, or several on one sheet',tab(10,4,4,5,1)+T(66,114,'One')+tab(168,4,2,3,1)+tab(238,4,2,2,1)+tab(238,58,2,2,1)+T(230,114,'Several')),
 q3:()=>S(300,120,'Two people editing one sheet',mid(40,34)+mid(260,34)+tab(94,20,4,4,1)+A(66,60,92,60)+A(234,60,208,60))};

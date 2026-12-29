@@ -10,19 +10,19 @@ flowchart LR
   M0[M0 Risk spikes] --> R
   M1 --> M2[M2 Everyday sheet]
   M1 --> M3[M3 Embedding]
-  M1 --> M4[M4 Open Excel files]
+  M1 --> M4[M4 Scripts]
   M2 --> R1((Release 1))
   M3 --> R1
   M4 --> R1
-  R1 --> M5[M5 Scripts] --> R2((Release 2))
+  R1 --> M5[M5 Open Excel files] --> R2((Release 2))
   R2 --> M6[M6 Forms and offline] --> R3((Release 3))
   R1 --> M7[M7 Excel saving, full pack] --> M8[M8 Sheets and ODS packs]
 ```
 
 | Release | Someone can | Worth releasing alone because |
 |---|---|---|
-| **1** | Use a fast, simple sheet, alone or inside an app, and start from an Excel file | It is the whole everyday product |
-| **2** | Automate it: buttons, functions, dialogs, `call` to web services | Turns a sheet into a small app |
+| **1** | Use a fast, simple sheet, alone or inside an app, and make it do things: buttons, functions, dialogs, `call` to web services | It is a small app-maker a child can use and a developer can embed |
+| **2** | Start from an Excel file | People can bring the work they already have |
 | **3** | Collect entries through forms, offline too | Adds the outbox once people already rely on the sheet |
 
 M2, M3 and M4 run side by side once M1 has fixed the contracts between them. M7 can start any time after release 1. M0 begins straight away, and rounds 2 and 3 need its results.
@@ -31,7 +31,7 @@ M2, M3 and M4 run side by side once M1 has fixed the contracts between them. M7 
 
 | Round | Looks at | Reviewers | Finished when |
 |---|---|---|---|
-| **1. Experience** | SPEC 1 to 3, including the day-one picture and Q0. [Live mock-up](mockup.html) with eight tasks | Product, UX, accessibility, 5 non-technical adults and 5 children (with guardian consent) | D2 and D3 confirmed by watching people use them |
+| **1. Experience** | SPEC 1 to 3, including the day-one picture. [Live mock-up](mockup.html) with eight tasks | Product, UX, accessibility, 5 non-technical adults and 5 children (with guardian consent) | D2 and D3 confirmed by watching people use them |
 | **2. Architecture** | SPEC 4 to 10, with M0 results | Engineering, security, one team that would embed it | Q2 and Q8 answered; D4 to D7 and D9 to D13 confirmed |
 | **3. Language and compatibility** | LANGUAGE, SPEC 9. People read and write scripts on paper | UX, compiler engineer, heavy Excel user | D1, D8, D19 and Q6 settled; the grammar parses 200 formulas taken from real files, as well as our own list; 100 example programs agreed |
 | **4. Buildability** | Contracts and M1 packets | Lead engineer, two cheap agents | Each agent does a sample packet with no questions that the spec should have answered |
@@ -54,7 +54,7 @@ Throwaway code that answers questions.
 | Worker round trip: **Chromium done** | Typing stays instant; slow devices scroll at about 30 frames a second (SPEC 4). Repeat with page-element cells on a real tablet | Put a small core on the main thread |
 | Grid of page elements: **Chromium done** | Chosen over canvas (D5). People still need to test NVDA, VoiceOver, TalkBack and Japanese input, and we need real tablet timing | Canvas with a parallel grid |
 | Device storage: **Chromium done** | None of 1,003 entries lost or doubled through crashes (SPEC 8.3). Repeat on Safari, Firefox and phones | The host holds the outbox |
-| Scripts: speed and pausing: **Chromium done** | Our own state machines (D21). Still to test: stepping line by line, undoing a failed script | Run scripts in their own worker |
+| Scripts: speed and pausing: **Chromium done** | Our own state machines (D21). Still to test **before M1**, now that scripts are in release 1: stepping line by line, undoing a failed script | Run scripts in their own worker |
 
 **Gate:** every spike has a written answer.
 
@@ -84,19 +84,21 @@ Public API, web component, iframe, headless mode, host functions and actions, CS
 
 **Gate:** a developer who hasn't seen it embeds it in an existing app from the documentation alone, and matches it to the app's look using only CSS. Same API tests pass in all three modes. Security review passed. Q7 (licence) answered.
 
-### M4. Open Excel files
+### M4. Scripts
+
+Full language including functions, lists and dialogs; buttons and events; `call`; script editor, dialog builder, recorder, step mode, permissions, Stop.
+
+Built in this order, so a late part can move to a 1.1 without holding up the rest: language, buttons and Stop; dialogs; `call` and permissions; recorder; dialog builder; step mode.
+
+**Gate:** 6 of 10 non-technical users, at least three of them children (with guardian consent), change a recorded script to do something new. All 100 example programs pass. Attempts to escape permissions fail.
+
+**Release 1 = M2 + M3 + M4.** Before it goes out: a legal check on children's data, and a test that the product makes no network requests of its own.
+
+### M5. Open Excel files
 
 Reading `.xlsx` as in SPEC 9.2, with the import report.
 
 **Gate:** on a fixed set of files we have the right to use, 90% of formula cells match Excel's saved answers, every mismatch is listed, and nothing is lost without appearing in the report. Damaged and hostile files fail safely.
-
-**Release 1 = M2 + M3 + M4.** Before it goes out: a legal check on children's data, and a test that the product makes no network requests of its own.
-
-### M5. Scripts
-
-Full language including functions, lists and dialogs; buttons and events; `call`; script editor, dialog builder, recorder, step mode, permissions, Stop.
-
-**Gate:** 6 of 10 non-technical users change a recorded script to do something new. All 100 example programs pass. Attempts to escape permissions fail.
 
 **Release 2.**
 
@@ -158,7 +160,7 @@ A sixth, **C6: service messages** (SPEC 8.3), is frozen before M6, with the samp
 | 1.0b | Failing tests for packets 1.1 to 1.9 | `tests/fixtures/` | 1.0 | Each packet's tests fail for the right reason, and a second agent agrees they match the contract | Strong |
 | 1.1 | Column store | `core/store/` | C1, C3 | Fixtures pass; 1M cells within the memory limit set in C3 | Cheap |
 | 1.2 | Operations and undo | `core/ops/` | C1, 1.1 | Random operations then undo restore the exact book | Cheap |
-| 1.3 | Tokenizer and expression parser (statements and dialogs come with M5, apart from the few that 1.11 needs) | `core/patter/` | C2, C5 | Fixtures pass; random input never crashes it | Cheap |
+| 1.3 | Tokenizer and expression parser (statements and dialogs come with M4, apart from the few that 1.11 needs) | `core/patter/` | C2, C5 | Fixtures pass; random input never crashes it | Cheap |
 | 1.4 | IR to Wasm | `core/codegen/` | C2, C3 | Output validates; fixtures match expected values | Strong |
 | 1.5 | Dependency graph and recalculation | `core/graph/` | C1, C2 | Matches a simple recalculate-everything model on random sheets | Strong |
 | 1.6 | Arithmetic and `sum` library | `core/lib/` | C3, C4 | C4 examples pass | Cheap |
@@ -170,7 +172,7 @@ A sixth, **C6: service messages** (SPEC 8.3), is frozen before M6, with the samp
 
 After 1.0 and 1.0b, packets 1.1, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8 and 1.9 can start together against fakes; 1.2 follows 1.1 and 1.10 comes last. Packets for M2 onwards are written at the M1 gate, from the revised contracts.
 
-M2's function library, M4's file reading and M7's functions split into many small table-driven packets, and are where parallel cheap agents will help most.
+M2's function library, M5's file reading and M7's functions split into many small table-driven packets, and are where parallel cheap agents will help most.
 
 ## 5. Main risks
 
@@ -180,6 +182,7 @@ M2's function library, M4's file reading and M7's functions split into many smal
 | Simplicity erodes as features arrive | Round 1 tasks take longer in later tests | Repeat the tasks at each gate; new controls need a removal or an extension |
 | Two ways to do things makes it feel complicated | New users ask which one to use | Show only the familiar way until names are used |
 | Patter reads well but is hard to write | Users can explain scripts but not change them | Strengthen recorder and suggestions before adding syntax |
+| Scripts hold up release 1 | The recorder or dialog builder is unfinished when M2 and M3 pass | Release without them as 1.0, add them in 1.1 |
 | Offline entries are lost or doubled | Any failure in the M6 random test | Stop the release; this one is not negotiable |
 | Hosts block WebAssembly | Embedding trials stall on policy | Lead with the iframe |
 | Excel compatibility expands without end | Pass rate stalls while effort grows | Rank failures by how many files they affect; publish the rate and stop at the target |

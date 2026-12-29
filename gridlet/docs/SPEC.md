@@ -16,14 +16,14 @@ A spreadsheet that a child can use, that feels instant, and that other applicati
 4. **It is a good guest.** Small, isolated, and controlled by its host.
 5. **Familiar first, better when you want it.** What an Excel user types by habit works. Easier ways are offered, never forced.
 
-**Releases** (ROADMAP section 1): **1** the sheet, embedding, and opening Excel files; **2** scripts; **3** forms and offline sending. This document describes all three.
+**Releases** (ROADMAP section 1): **1** the sheet, embedding and scripts; **2** opening Excel files; **3** forms and offline sending. This document describes all three.
 
 **Who release 1 is for: children and developers.** Our working picture of day one, to be checked in review round 1:
 
 | | Day one | So release 1 must |
 |---|---|---|
-| **Child** | Opens a page, makes a list with a total, colours it, comes back tomorrow and it's still there | Work with no account, no setup, and by touch |
-| **Developer** | Pastes a few lines, sees a working sheet in their app, loads their data and listens for changes | Have a small API, runnable examples, and look right with only CSS |
+| **Child** | Opens a page, makes a list with a total, colours it, adds a button that does something, comes back tomorrow and it's still there | Work with no account, no setup, and by touch; let a first script be recorded, not written |
+| **Developer** | Pastes a few lines, sees a working sheet in their app, loads their data, listens for changes, and adds a button that calls their service | Have a small API, runnable examples, and look right with only CSS |
 
 Because children use it, the product itself collects nothing about them: no tracking, no adverts, no accounts, and no network requests except those the host or a script asks for. Rules on children's data differ by country, so a legal check comes before release. Office habits still work, but don't decide priorities.
 
@@ -97,7 +97,7 @@ Every action is in **Do…**. Shortcuts are shown there and nowhere else. The us
 - **Copying and filling** shift references the same way, including `$`.
 - **Headings typed in row 1 stay as cells.** We offer once to use them as column names.
 - **Text behaves:** long text flows over empty neighbours or wraps, Alt+Enter adds a line, and a leading `'` keeps input as text.
-- **Their files open.** Release 1 reads `.xlsx` (section 9.2).
+- **Their files open.** Release 2 reads `.xlsx` (section 9.2). Until then, copy and paste from Excel, and CSV.
 - **The usual keys work:** F2, F4, Ctrl+D, Ctrl+R, Ctrl+;, Ctrl+B, Ctrl+I, Ctrl+arrows and Ctrl+Shift+arrows.
 - **Answers match Excel** wherever a formula is valid in both. A function name shared with Excel always means the same thing. The two deliberate differences: problems read as sentences (with Excel's code shown beneath), and unclear dates are asked about.
 
@@ -495,7 +495,7 @@ In live mode, two people changing the same row would give the 409 case above. Th
 ### 8.6 Safety
 
 - Sign-in details come from the host when needed. They are never stored in a book, visible to scripts, or written to the outbox.
-- A script can reach only services the host named, or web addresses the user allowed. Addresses must be written out in the script, so the permission question can list them.
+- A script can reach only services the host named, or web addresses the user allowed. Addresses must be written out in the script, so the permission question can list them. When embedded, only the host can turn on addresses beyond its own services, so a child is never asked to judge a web address.
 - HTTPS only, except on `localhost`.
 - The outbox isn't encrypted, so it is not suitable for sensitive personal data. The host documentation says so plainly.
 - The outbox is kept per signed-in user, and is cleared on `signOut()` after a warning if entries are waiting.
@@ -518,7 +518,7 @@ Extensions change data only through operations, and declare the permissions they
 
 | Pack | Provides | Known limits |
 |---|---|---|
-| **Excel** | Saving `.xlsx`, the full function list, exact edge-case behaviour, serial dates, array formulas in `{ }`. *Opening* `.xlsx` is in release 1 (9.2) | VBA isn't run. It is kept in the file untouched if the book is saved as `.xlsm` |
+| **Excel** | Saving `.xlsx`, the full function list, exact edge-case behaviour, serial dates, array formulas in `{ }`. *Opening* `.xlsx` is in release 2 (9.2) | VBA isn't run. It is kept in the file untouched if the book is saved as `.xlsm` |
 | **Google Sheets** | Sheets dialect and functions; import by link through the host's own sign-in | Apps Script isn't available. `QUERY` comes after the first release |
 | **LibreOffice** | `.ods` in and out, OpenFormula dialect | Basic macros aren't run |
 | **Apple Numbers** | Through files that Numbers exports as `.xlsx` or CSV | We don't read `.numbers`, which has no published specification |
@@ -528,7 +528,7 @@ Extensions change data only through operations, and declare the permissions they
 - Every import and export ends with a **report** in three groups: kept, changed, and couldn't keep. Nothing is lost without appearing there.
 - "Compatible" means a published pass rate on a fixed set of real files, comparing our results with the values the vendor saved in them. We publish the number and don't claim "full compatibility".
 
-### 9.2 Opening Excel files (release 1)
+### 9.2 Opening Excel files (release 2)
 
 A separately loaded part of the core product, so it costs nothing until someone opens a file.
 
@@ -592,7 +592,7 @@ A separately loaded part of the core product, so it costs nothing until someone 
 | D15 | **Settled:** no editing the same cells together, and no live mode, in the first three releases | Build them in now | No services exist yet. Permanent row ids keep both options open |
 | D16 | **Settled:** one table per sheet is the normal case | Several tables per sheet | Keeps names simple. Imported extra tables become named regions |
 | D17 | **Settled:** three releases | One large version 1 | Something useful ships early |
-| D18 | **Settled:** release 1 opens `.xlsx` | Wait for the Excel pack | Excel users can start with their own work |
+| D18 | **Settled:** scripts are in release 1; opening `.xlsx` is in release 2 | Excel files first | **Changed in draft 4:** buttons and small programs suit children and developers better |
 | D19 | A function name shared with Excel always means the same | Meaning depends on how it's used | No silent wrong answers. Gave us `seek` and `howmany` |
 | D21 | Scripts pause through our own state machines (was Q5) | The browser's built-in pausing | Same speed, works in older browsers, and paused state can be inspected |
 | D22 | Developers address rows by their own key | By position | Late answers can't hit the wrong row |
@@ -602,7 +602,6 @@ A separately loaded part of the core product, so it costs nothing until someone 
 
 | | Question | Recommendation |
 |---|---|---|
-| Q0 | Should scripts move into release 1 and opening Excel files into release 2? | Yes: buttons and small programs suit children and developers better than Excel files do. Until decided, D17 and D18 stand |
 | Q2 | Is 0.1 + 0.2 shown and compared as 0.3? | Yes: 64-bit floats, with both sides rounded to 15 digits and then compared, the same way in `is`, sort, filter and `unique`. Still needs checking against Excel's own answers. True decimals would be cleaner but break compatibility |
 | Q6 | Translate the language's keywords? | Not at first, but keep keywords in a table so it stays possible |
 | Q7 | Licence, and is any part paid? | Yours to decide before release 1, when the API becomes public |
