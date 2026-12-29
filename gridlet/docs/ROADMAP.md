@@ -1,34 +1,39 @@
 # Gridlet: roadmap
 
-**Draft 2.** Order and gates, without dates. Each milestone ends in something people can use, and can be the last one if priorities change.
+**Draft 3.** Order and gates, without dates. Each milestone ends in something people can use, and can be the last one if priorities change.
 
 ## 1. Sequence
 
 ```mermaid
 flowchart LR
-  R[Design review<br/>rounds 1 to 4] --> M1[M1 Thin slice]
+  R[Design review<br/>4 rounds] --> M1[M1 Thin slice]
   M0[M0 Risk spikes] --> R
   M1 --> M2[M2 Everyday sheet]
   M1 --> M3[M3 Embedding]
-  M1 --> M4[M4 Scripts]
-  M2 --> M5[M5 Forms and services]
-  M3 --> M5
-  M4 --> M5
-  M5 --> V1((Version 1))
-  M2 --> M6[M6 Excel pack]
-  M6 --> M7[M7 Sheets and ODS packs]
-  V1 --> L[Later: charts, collaboration]
+  M1 --> M4[M4 Open Excel files]
+  M2 --> R1((Release 1))
+  M3 --> R1
+  M4 --> R1
+  R1 --> M5[M5 Scripts] --> R2((Release 2))
+  R2 --> M6[M6 Forms and offline] --> R3((Release 3))
+  R1 --> M7[M7 Excel saving, full pack] --> M8[M8 Sheets and ODS packs]
 ```
 
-M2, M3 and M4 can run side by side once M1 has fixed the contracts between them. M5 joins them, because a form needs the sheet, the host's services and scripts. M6 needs M2's store and styles, but not version 1.
+| Release | Someone can | Worth releasing alone because |
+|---|---|---|
+| **1** | Use a fast, simple sheet, alone or inside an app, and start from an Excel file | It is the whole everyday product |
+| **2** | Automate it: buttons, functions, dialogs, `call` to web services | Turns a sheet into a small app |
+| **3** | Collect entries through forms, offline too | Adds the outbox once people already rely on the sheet |
+
+M2, M3 and M4 run side by side once M1 has fixed the contracts between them. M7 can start any time after release 1. M0 begins straight away, and rounds 2 and 3 need its results.
 
 ## 2. Design review
 
 | Round | Looks at | Reviewers | Finished when |
 |---|---|---|---|
-| **1. Experience** | SPEC 1 to 3. [Live mock-up](mockup.html) with eight tasks | Product, UX, accessibility, 5 non-technical adults and 5 children (with guardian consent) | D2 and D3 confirmed by watching people use them |
-| **2. Architecture** | SPEC 4 to 10, with M0 results | Engineering, security, one team that would embed it | Q2, Q5 and Q8 answered; D4 to D13 confirmed |
-| **3. Language and compatibility** | LANGUAGE, SPEC 9. People read and write scripts on paper | UX, compiler engineer, heavy Excel user | D1 and Q6 settled; grammar has no known gaps; 100 example programs agreed |
+| **1. Experience** | SPEC 1 to 3, including who release 1 is for (Q0). [Live mock-up](mockup.html) with eight tasks | Product, UX, accessibility, 5 non-technical adults and 5 children (with guardian consent) | D2 and D3 confirmed by watching people use them |
+| **2. Architecture** | SPEC 4 to 10, with M0 results | Engineering, security, one team that would embed it | Q2, Q5 and Q8 answered; D4 to D7 and D9 to D13 confirmed |
+| **3. Language and compatibility** | LANGUAGE, SPEC 9. People read and write scripts on paper | UX, compiler engineer, heavy Excel user | D1, D8, D19 and Q6 settled; the grammar parses 200 formulas taken from real files, as well as our own list; 100 example programs agreed |
 | **4. Buildability** | Contracts and M1 packets | Lead engineer, two cheap agents | Each agent does a sample packet with no questions that the spec should have answered |
 
 Each round produces a changed spec and a short record of what was decided and why. A round repeats if it overturns a decision that other sections depend on.
@@ -43,27 +48,34 @@ Throwaway code that answers questions.
 
 | Spike | Question | If the answer is bad |
 |---|---|---|
-| Compile cost: **Chromium done** | Can we compile on every edit? Yes there (SPEC 5.1). Repeat on Firefox, Safari and a phone | Batch edits, or reconsider D6 |
+| Formula speed: **Chromium done, twice** | About 2 times faster than a ready-made engine with mixed cells (SPEC 5.1). Repeat with text formulas, and on Firefox, Safari and a phone | Use the ready-made engine for release 1 |
 | Host policy: **Chromium done** | Where is Wasm blocked? (SPEC 5.2). Repeat on Firefox and Safari | Iframe becomes the default mode |
 | CSS to canvas: **Chromium done** | Does host CSS reach the grid? Yes there (SPEC 7.3). Repeat on Firefox and Safari | Variables only, without `::part` |
 | Worker round trip | Key press to pixels within 16 ms through a worker? | Put a small core on the main thread |
 | Canvas and screen readers | Does the parallel DOM grid work with NVDA, VoiceOver and TalkBack? | DOM cells, with lower scrolling targets |
 | Device storage | Does the outbox survive restarts, private windows and iframes in each browser? | The host holds the outbox |
-| Pausing scripts | State machine or JS Promise Integration? | Run scripts in their own worker |
+| Scripts: speed and pausing | State machine or JS Promise Integration, and what does pausing cost? | Run scripts in their own worker |
 
 **Gate:** every spike has a written answer.
 
 ### M1. Thin slice
 
-Type numbers, write `= a1 + a2`, see the answer, inside a host page. Plain, but through every real layer: shell, worker, operations, store, parser, IR, Wasm, view.
+Plain to look at, but through every real layer: shell, worker, operations, store, parser, IR, Wasm, view. It must include one of each hard thing, because the contracts are fixed on this evidence:
 
-**Gate:** contracts C1 to C5 in section 4 frozen at version 1. The key-to-pixels test runs automatically and passes on the laptop.
+- a sum over mixed cells, and a formula that produces text
+- a problem that spreads and shows its sentence
+- a column rule with one cell typed over it
+- a list that spills
+- a script that pauses to ask a question, then continues
+- a comma-decimal region
+
+**Gate:** the thin slice runs inside a host page. Contracts C1 to C5 are revised once from what it taught us, then frozen. The key-to-pixels test runs automatically and passes on the laptop; phone results are recorded.
 
 ### M2. Everyday sheet
 
-Selection, editing, undo, copy and paste, fill, sort, styles, headings, column rules, total row, starter functions and everyday Excel functions, named styles and the style panel, **Do…**, CSV, saving, touch, accessibility.
+Selection of several areas, editing, undo, copy and paste, fill, sort, filter, frozen rows, styles, headings, column rules, total row, starter functions and everyday Excel functions, named styles and the style panel, regional formats, **Do…**, CSV, saving, touch, accessibility.
 
-**Gate:** 8 of 10 first-time users finish the first four round 1 tasks unaided. 8 of 10 regular Excel users do ten everyday habits (mix text and formulas, fill down, `$`, `SUM`, `IF` and so on) without asking for help. All laptop budgets pass. Accessibility audit has no serious findings.
+**Gate:** 8 of 10 first-time users finish the first four round 1 tasks unaided. 8 of 10 regular Excel users do ten everyday habits (mix text and formulas, fill down, `$`, `SUM`, `IF`, filter and so on) without asking for help. All laptop **and phone** budgets pass. Accessibility audit has no serious findings.
 
 ### M3. Embedding
 
@@ -71,39 +83,49 @@ Public API, web component, iframe, headless mode, host functions and actions, CS
 
 **Gate:** a developer who hasn't seen it embeds it in an existing app from the documentation alone, and matches it to the app's look using only CSS. Same API tests pass in all three modes. Security review passed. Q7 (licence) answered.
 
-### M4. Scripts
+### M4. Open Excel files
 
-Full language including functions, lists and dialogs; buttons and events; script editor, dialog builder, recorder, step mode, permissions, Stop.
+Reading `.xlsx` as in SPEC 9.2, with the import report.
+
+**Gate:** on a fixed set of files we have the right to use, 90% of formula cells match Excel's saved answers, every mismatch is listed, and nothing is lost without appearing in the report. Damaged and hostile files fail safely.
+
+**Release 1 = M2 + M3 + M4.**
+
+### M5. Scripts
+
+Full language including functions, lists and dialogs; buttons and events; `call`; script editor, dialog builder, recorder, step mode, permissions, Stop.
 
 **Gate:** 6 of 10 non-technical users change a recorded script to do something new. All 100 example programs pass. Attempts to escape permissions fail.
 
-### M5. Forms and services
+**Release 2.**
 
-Form view, checks, `call` and `submit`, outbox, live mode, conflict choice, offline standalone app, and a small sample service for tests and documentation.
+### M6. Forms and offline
+
+Form view, checks, `submit`, outbox, conflict choice, offline standalone app, and a small sample service for tests and documentation.
 
 **Gate:** a test cuts the connection, closes the page and crashes the worker at random through 10,000 submissions; every one arrives and none is recorded twice. 8 of 10 people fill in a form offline and can say whether it was sent. Sign-in details appear in no book, outbox or log.
 
-**Version 1 = M2 + M3 + M4 + M5.** Forms are not the main use for the first customers, so the order stands: the everyday sheet comes first.
+**Release 3.**
 
-### M6. Excel pack
+### M7. Excel pack
 
-`.xlsx` in and out, formula dialect, dynamic arrays, conversion report.
+Saving `.xlsx`, the full function list, exact edge cases.
 
-**Gate:** pass rate published on a fixed set of files we have the right to use. Target: 95% of formula cells match Excel's saved values, and every mismatch is listed. No loss missing from the report.
+**Gate:** 95% of formula cells match on the fixed set, and the rate is published. A file opened, saved and reopened in Excel loses nothing that the report didn't mention.
 
-### M7. Google Sheets and LibreOffice packs
+### M8. Google Sheets and LibreOffice packs
 
-Reuses M6's reports and test method. **Gate:** as M6, for each vendor.
+Reuses M7's reports and test method. **Gate:** as M7, for each vendor.
 
 ### Later, in no order
 
-Charts, live collaboration, pivot-style summaries, translated keywords, extension directory.
+Live mode, charts, live collaboration, pivot-style summaries, translated keywords, right-to-left sheets, extension directory.
 
 ## 4. Building with parallel cheap agents
 
 Cheap agents do well on small tasks with exact inputs and automatic checks, and badly on ambiguity and cross-cutting change. So the expensive thinking goes into contracts and tests, written first by a stronger agent or a person.
 
-**Five contracts, frozen before parallel work starts**
+**Five contracts.** M1 is built on a first version. They are revised once at the M1 gate and frozen before the wide parallel work of M2 to M4. After that only the integrator changes them, with a version number.
 
 | | Contract | Form |
 |---|---|---|
@@ -113,7 +135,7 @@ Cheap agents do well on small tasks with exact inputs and automatic checks, and 
 | C4 | Library function signatures | Data table: name, types, blanks, problems, examples |
 | C5 | Test fixtures | JSON cases: input, expected value, expected message |
 
-A sixth, **C6: service messages** (SPEC 8.3), is frozen before M5, with the sample service as its reference.
+A sixth, **C6: service messages** (SPEC 8.3), is frozen before M6, with the sample service as its reference.
 
 **A work packet contains:** the goal in two sentences; the files it owns; the contract sections it needs, pasted in; tests that currently fail; what is out of scope. If an agent can't finish without changing a contract or another packet's file, it stops and reports.
 
@@ -130,29 +152,32 @@ A sixth, **C6: service messages** (SPEC 8.3), is frozen before M5, with the samp
 | | Packet | Owns | Needs | Done when | Agent |
 |---|---|---|---|---|---|
 | 1.0 | Contracts C1 to C5, repo skeleton, CI | `contracts/` | Rounds 2 to 4 | Two implementers read them the same way | Strong |
+| 1.0b | Failing tests for packets 1.1 to 1.9 | `tests/fixtures/` | 1.0 | Each packet's tests fail for the right reason, and a second agent agrees they match the contract | Strong |
 | 1.1 | Column store | `core/store/` | C1, C3 | Fixtures pass; 1M cells within the memory limit set in C3 | Cheap |
 | 1.2 | Operations and undo | `core/ops/` | C1, 1.1 | Random operations then undo restore the exact book | Cheap |
 | 1.3 | Tokenizer and expression parser | `core/patter/` | C2, C5 | Fixtures pass; random input never crashes it | Cheap |
 | 1.4 | IR to Wasm | `core/codegen/` | C2, C3 | Output validates; fixtures match expected values | Strong |
 | 1.5 | Dependency graph and recalculation | `core/graph/` | C1, C2 | Matches a simple recalculate-everything model on random sheets | Strong |
 | 1.6 | Arithmetic and `sum` library | `core/lib/` | C3, C4 | C4 examples pass | Cheap |
-| 1.7 | Worker host and journal | `shell/bridge/` | C1 | Killing the worker at random loses no committed change | Cheap |
+| 1.7 | Worker host and journal | `shell/bridge/` | C1 | Killing the worker at random loses no committed change | Strong |
 | 1.8 | Canvas grid, view only | `shell/grid/` | C1 | Reference screenshots match; scroll budget passes on fake views | Cheap |
-| 1.9 | Cell editor and the line | `shell/edit/` | C1 | Scripted typing tests pass, including input methods for Japanese | Cheap |
+| 1.9 | Cell editor and the line | `shell/edit/` | C1 | Scripted typing tests pass, including input methods for Japanese | Strong |
+| 1.11 | Paused script, end to end | `core/script/` | 1.4, scripts spike | Asks, waits, continues, and can be stopped | Strong |
 | 1.10 | Integration and budget tests | `tests/e2e/` | All | M1 gate | Strong |
 
-After 1.0, packets 1.1, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8 and 1.9 can start together against fakes; 1.2 follows 1.1 and 1.10 comes last. Packets for M2 onwards are written at the M1 gate, when we know what the contracts got wrong.
+After 1.0 and 1.0b, packets 1.1, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8 and 1.9 can start together against fakes; 1.2 follows 1.1 and 1.10 comes last. Packets for M2 onwards are written at the M1 gate, from the revised contracts.
 
-M2's function library, M6's file reading and M7's functions split into many small table-driven packets, and are where parallel cheap agents will help most.
+M2's function library, M4's file reading and M7's functions split into many small table-driven packets, and are where parallel cheap agents will help most.
 
 ## 5. Main risks
 
 | Risk | Early sign | Response |
 |---|---|---|
+| Writing the tests costs more than writing the code | 1.0b runs longer than the packets it feeds | Expected for M1; if it repeats in M2, use larger packets and fewer agents |
 | Simplicity erodes as features arrive | Round 1 tasks take longer in later tests | Repeat the tasks at each gate; new controls need a removal or an extension |
 | Two ways to do things makes it feel complicated | New users ask which one to use | Show only the familiar way until names are used |
 | Patter reads well but is hard to write | Users can explain scripts but not change them | Strengthen recorder and suggestions before adding syntax |
-| Offline entries are lost or doubled | Any failure in the M5 random test | Stop the release; this one is not negotiable |
+| Offline entries are lost or doubled | Any failure in the M6 random test | Stop the release; this one is not negotiable |
 | Hosts block WebAssembly | Embedding trials stall on policy | Lead with the iframe |
 | Excel compatibility expands without end | Pass rate stalls while effort grows | Rank failures by how many files they affect; publish the rate and stop at the target |
 | Cheap agents drift apart | Integration failures rise | Pause packets, fix the contract, restart |

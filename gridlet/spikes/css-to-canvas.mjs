@@ -19,7 +19,11 @@ console.log(await p.evaluate(async () => {
   document.getElementById('s').textContent += 'grid-let{--accent:rgb(9,9,9)} grid-let::part(cell){font-size:22px;color:red}';
   await new Promise(r => setTimeout(r, 100));
   out.changeNoticed = [...seen]; out.after = read(cell);
-  const many = Array.from({ length: 1000 }, () => probe('cell')), t = performance.now(); many.forEach(read); out.msToRead1000Styles = +(performance.now() - t).toFixed(1);
+  // A host's ::part rule beats a normal inline style inside the component, so our own layers must be marked !important.
+  const plain = probe('cell'); plain.style.cssText = 'color:rgb(1,1,1);transition:none'; out.ownStyleWins = getComputedStyle(plain).color === 'rgb(1, 1, 1)';
+  plain.style.cssText = 'color:rgb(1,1,1)!important;transition:none!important'; out.ownStyleWinsWithImportant = getComputedStyle(plain).color === 'rgb(1, 1, 1)';
+  const make = i => { const e = probe('cell'); e.style.cssText = `font-size:${10 + i % 30}px!important;color:rgb(${i % 256},${i >> 2},9)!important;font-weight:${100 + i % 9 * 100}!important;transition:none!important`; return e; };
+  const t = performance.now(), many = Array.from({ length: 1000 }, (_, i) => make(i)), seenStyles = new Set(many.map(read)); out.msToMakeAndRead1000 = +(performance.now() - t).toFixed(1); out.distinctStyles = seenStyles.size;
   return out;
 }));
 await b.close();

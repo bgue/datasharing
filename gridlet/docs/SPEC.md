@@ -1,6 +1,6 @@
 # Gridlet: design specification
 
-**Draft 2, for review round 1.** Nothing here is built. Draft 2 makes everyday Excel habits work in the core (3.3) adds CSS styling (7.3), and adds forms, web services and offline working (section 8). "Gridlet" (the product) and "Patter" (its language) are working names.
+**Draft 3, for review round 1.** The product itself isn't built. Draft 3 answers the first critique: staged releases, Excel files from the first one, harder speed tests, regional formats, filtering and frozen rows.
 **Prefer pictures?** Open [pictures.html](pictures.html) for mock-ups and diagrams. Open [mockup.html](mockup.html) to try it: throwaway code with sample data and pretend services.
 Read with [LANGUAGE.md](LANGUAGE.md) and [ROADMAP.md](ROADMAP.md).
 
@@ -12,11 +12,13 @@ A spreadsheet that a child can use, that feels instant, and that other applicati
 
 1. **A nine-year-old can use it.** Plain words, few controls, nothing breaks for good.
 2. **It never feels slow.** Response time is a requirement with tests, not a later task.
-3. **It never guesses or loses data silently.** It asks, or it says what it did and offers undo.
+3. **It never guesses or loses data silently.** It asks, or it says what it did and offers undo. Following a settled Excel habit, such as treating "12" in a text cell as a number, isn't guessing.
 4. **It is a good guest.** Small, isolated, and controlled by its host.
 5. **Familiar first, better when you want it.** What an Excel user types by habit works. Easier ways are offered, never forced.
 
-**Not in version 1:** live collaboration, charts, pivot tables, running VBA or Apps Script, a hosted backend, native mobile apps. The design leaves room for collaboration and charts (section 6).
+**Releases** (ROADMAP section 1): **1** the sheet, embedding, and opening Excel files; **2** scripts; **3** forms and offline sending. This document describes all three.
+
+**Not in any of the three:** live mode, live collaboration, charts, pivot tables, running VBA or Apps Script, a hosted backend, native mobile apps. The design leaves room for collaboration and charts (section 6).
 
 ## 2. Easier ways, beside the familiar ones
 
@@ -28,7 +30,7 @@ The left column still works where marked ✓.
 | ✓ Column letters | Click a letter to add a name beside it. The letter stays |
 | ✓ Fill a formula down 10,000 rows | A **column rule**: one formula that covers the column, including new rows. Offered, not automatic |
 | ✓ `$A$1` | Or name the cell |
-| ✓ `VLOOKUP(x, A:D, 4, FALSE)` | `find(name, in Customers.name, give Customers.city)` |
+| ✓ `VLOOKUP(x, A:D, 4, FALSE)` | `seek(name, in Customers.name, give Customers.city)` |
 | `#REF!`, `#VALUE!` | A sentence: "Can't add "apple", because it isn't a number", with a link to the cell |
 | Text such as `3/4` silently turned into dates | Unclear input is kept as typed, with a one-tap offer to convert it |
 | ✓ Totals typed under the data | A pinned **total row** under each column |
@@ -71,6 +73,8 @@ The left column still works where marked ✓.
 | Drag, Shift+click, or Ctrl/Cmd+click | Selects several cells, columns or rows, next to each other or not. On touch: **Do… → Select several cells** |
 | Style, clear or change with several selected | Applies to all of them, as one undo step |
 | Type with several selected | Enter changes one cell and offers "*Change all 6 selected*". Ctrl/Cmd+Enter changes all at once |
+| Tap the small arrow in a heading | Sort, or **filter**: tick values, or "more than 10", "contains", "is blank". Hidden rows leave a visible gap in the row numbers, and the line says "12 of 80 rows. *Show all*" |
+| **Do… → Keep rows above in view** | Freezes rows above and columns left of the selected cell |
 | Tap **Do…** or press Ctrl/Cmd+K | Search actions, go to a cell or name, or find text |
 | Right-click or long-press | The five most relevant actions for what was touched |
 | Ctrl/Cmd+Z | Undoes any single action, including a whole import or macro run |
@@ -84,8 +88,9 @@ Every action is in **Do…**. Shortcuts are shown there and nowhere else. The us
 - **Copying and filling** shift references the same way, including `$`.
 - **Headings typed in row 1 stay as cells.** We offer once to use them as column names.
 - **Text behaves:** long text flows over empty neighbours or wraps, Alt+Enter adds a line, and a leading `'` keeps input as text.
+- **Their files open.** Release 1 reads `.xlsx` (section 9.2).
 - **The usual keys work:** F2, F4, Ctrl+D, Ctrl+R, Ctrl+;, Ctrl+B, Ctrl+I, Ctrl+arrows and Ctrl+Shift+arrows.
-- **Answers match Excel** wherever a formula is valid in both. The two deliberate differences: problems read as sentences (with Excel's code shown beneath), and unclear dates are asked about.
+- **Answers match Excel** wherever a formula is valid in both. A function name shared with Excel always means the same thing. The two deliberate differences: problems read as sentences (with Excel's code shown beneath), and unclear dates are asked about.
 
 ### 3.4 Growing with the person
 
@@ -100,9 +105,23 @@ There are no beginner and expert modes. Features appear when the content calls f
 
 - Reading level: age 9 to 10. No term appears in the interface that isn't in the glossary (LANGUAGE.md section 7).
 - A problem message has three parts: what happened, why, and one thing to try.
-- Text is translatable. The language's keywords are English in version 1 (open question Q6).
+- Text is translatable. The language's keywords are English for now (open question Q6).
 
-### 3.6 Touch and accessibility
+### 3.6 Regional formats
+
+| | Rule |
+|---|---|
+| What sets it | The book's region, taken from the host or browser when it is made, and changeable |
+| Numbers | Typed and shown the local way: `1.234,56` or `1,234.56` |
+| Formulas | Where the decimal mark is a comma, inputs are separated by `;`, as Excel does: `=ROUND(B2;1,5)`. Function names are English for now |
+| Dates | Typed in the local order. `03/04/2026` follows the book's region. A date from another region's order is kept as text, with an offer |
+| Scripts, files and the API | Always the neutral form (`1234.56`, `,`, `2026-04-03`), so they work anywhere |
+| CSV | Decimal mark and separator are detected, shown in the import report and correctable |
+| Sorting text | The region's alphabet |
+
+Two people with different regions see the same book, each in their own format. Right-to-left text displays correctly; a mirrored right-to-left sheet comes later.
+
+### 3.7 Touch and accessibility
 
 - WCAG 2.2 AA. Every action works by keyboard, touch and screen reader.
 - The canvas has a parallel DOM grid (`role="grid"`) covering the visible cells, plus live announcements of cell, value and problem.
@@ -139,7 +158,7 @@ There are no beginner and expert modes. Features appear when the content calls f
 
 ### 4.2 Values
 
-`number` (64-bit float), `text`, `yes/no`, `date` (days, with fraction for time), `blank`, `problem` (code, plus the cell it started in), and `list` (used by lookups and vendor dynamic arrays; it spills into neighbouring cells).
+`number` (64-bit float), `text`, `yes/no`, `date` (days, with fraction for time), `blank`, `problem` (code, plus the cell it started in), `list` (spills into neighbouring blank cells, or gives a problem if they are in use), and `waiting` (a host function hasn't answered yet; it spreads like a problem and clears by itself).
 
 `date` is a real type. Vendor dialects convert it to and from serial numbers at their boundary.
 
@@ -167,7 +186,7 @@ Sheets ─┘   (one per dialect)     (shared by all)
 - **Batches.** One edit makes one small module. Opening a file compiles all its shapes into one module. After 1,000 small modules, live shapes are recompiled into one and the old ones released.
 - **Library functions** (`sum`, `find`, text functions) live in the core and are called through the shared function table. The compiler inlines arithmetic and simple column sums.
 - **Fuel.** Generated loops and recursive calls count down a budget, so runaway code always returns control.
-- **Suspension.** Macros that `ask`, `wait` or run out of fuel must pause without blocking the worker. The compiler turns such macros into state machines that save their position in memory. Formulas never suspend.
+- **Suspension.** Macros that `ask`, `wait` or run out of fuel must pause without blocking the worker. The compiler turns such macros into state machines that save their position in memory. Formulas never suspend: a cell using an asynchronous host function becomes `waiting`, and recalculates when the answer comes.
 
 ### 5.1 What we measured
 
@@ -181,7 +200,23 @@ Sheets ─┘   (one per dialect)     (shared by all)
 | `a * b + k` over 1M rows, compiled Wasm | 1.3 ms | 1.5 ms |
 | The same, JavaScript closure interpreter | 32 ms | 47.8 ms |
 
-So compiling on every edit is affordable, and the gain on column arithmetic is large (about 25 times here). These are best cases: simple numeric formulas and synthetic data. Text-heavy sheets will gain less. Firefox, Safari and phones are not measured yet (roadmap M0).
+Those are best cases: numbers only, no checks. `spikes/wasm-mixed.mjs` repeats the test with type tags, blanks as 0, problems that spread, and a runaway check every 1,024 rows. It adds a stronger rival: a **ready-made engine**, whose fixed Wasm loops do one operation at a time and need no compiling. All three gave identical answers. Milliseconds for 1M rows, Chromium:
+
+| Formula and data | Compiled | Ready-made engine | JavaScript closures |
+|---|---|---|---|
+| `a*b+7`, numbers | 1.6 | 3.1 | 28.7 |
+| `a*b+7`, mixed cells | 2.4 | 4.6 | 45.6 |
+| `if b>10 then a*b*0.9 else a*b`, numbers | 5.4 | 10.9 | 41.4 |
+| The same, mixed cells | 7.0 | 15.1 | 33.4 |
+
+Compiling 1,000 different formulas of this kind and calling every one took 9.3 ms the first time (227 KB of code). "Mixed" means 5% blank and 5% text in each column. Single runs vary by some tens of percent.
+
+**What this tells us**
+
+- Compiling formulas wins, by **about 2 times** over a good ready-made engine and 5 to 19 times over closures. The earlier "25 times" compared against a weak rival.
+- Both fast options are far inside our budgets, so for formulas the choice is not about survival. We keep compiling because it was asked for, it is fastest, and scripts need the same compiler.
+- **If code generation runs late, the ready-made engine is the fallback plan** for release 1. It is also WebAssembly, uses the same IR and memory layout, and could be replaced later. It would be a substitute, never a second engine shipped alongside (D6).
+- Not yet measured: text-heavy formulas, scripts and pausing them, Firefox, Safari and phones (roadmap M0).
 
 ### 5.2 The main constraint: host security policy
 
@@ -210,6 +245,8 @@ type Op =
   | { op: 'name';    target: Range | Id; name: string | null }
   | { op: 'insert' | 'delete'; sheet: Id; axis: 'row' | 'column'; at: number; count: number }
   | { op: 'move';    from: Range; to: CellRef }
+  | { op: 'filter';  sheet: Id; column: Id; keep: Condition | null }
+  | { op: 'freeze';  sheet: Id; rows: number; columns: number }
   | { op: 'sort';    at: Range; by: { column: Id; down?: boolean }[] }
   | { op: 'size';    sheet: Id; axis: 'row' | 'column'; at: number; count: number; px: number | null }
   | { op: 'sheet';   do: 'add' | 'remove' | 'rename' | 'reorder'; id: Id; name?: string; to?: number }
@@ -238,8 +275,9 @@ type Transaction = { id: string; by: 'user' | 'api' | 'macro' | 'extension'; lab
 ```ts
 const g = await createGridlet(el, {
   book,                                   // saved book, CSV text, or rows
-  features: { macros: false, tabs: false, line: true, buttons: true, extensions: ['excel'] },
+  features: { macros: false, tabs: false, line: true, buttons: true, filter: true, extensions: ['excel'] },
   readOnly: false,
+  region: 'de-DE',                        // default: the browser's
   services: {                                                  // see section 8
     orders: { url: 'https://api.example.com/orders', headers: async () => ({ /* sign-in token */ }) },
   },
@@ -280,9 +318,9 @@ grid-let::part(money)   { color: darkgreen; font-variant-numeric: tabular-nums; 
 @media (prefers-color-scheme: dark) { grid-let { --paper: #1a1a19; --ink: #eee; } }
 ```
 
-With nothing set, the sheet inherits the host's font and text colour.
+With nothing set, the sheet inherits the host's font. It does not inherit text colour, because light host text on our white paper would vanish. `--ink` and `--paper` are changed together, and we warn in the console when their contrast is too low.
 
-**Parts:** `cell`, `heading`, `row-number`, `total`, `selection`, `problem`, `line`, `button`, `menu`, `dialog`, `field`, and every named style in the book.
+**Parts:** `cell`, `heading`, `row-number`, `total`, `selection`, `problem`, `line`, `button`, `menu`, `dialog`, `field`, and `style-…` for every named style in the book. Names are made safe: "Unit price" becomes `style-unit-price`, so it can't clash with a built-in part.
 
 **Who wins**, weakest first:
 
@@ -297,7 +335,9 @@ A host can lock appearance (`features: { styling: false }`), which ignores level
 
 **What people can change** from **Do… → Style**: typeface, size, bold, italic, underline, colour, fill, alignment, wrapping, borders and number format. Changing a named style changes every cell using it.
 
-**How it reaches the canvas.** Canvas ignores CSS, so each distinct style has one hidden element inside the component. The browser applies all CSS rules to it, and we paint from the result. `spikes/css-to-canvas.mjs` confirms this in Chromium: host variables and `::part` rules arrived, later changes were noticed without polling, and reading 1,000 distinct styles took 6.5 ms. Firefox and Safari are to be tested in M0.
+**How it reaches the canvas.** Canvas ignores CSS, so each distinct style has one hidden element inside the component. The browser applies all CSS rules to it, and we paint from the result. `spikes/css-to-canvas.mjs` confirms this in Chromium: host variables and `::part` rules arrived, later changes were noticed without polling, and making and reading 1,000 different styles took about 19 ms.
+
+The spike also found a trap: **a host's `::part` rule normally beats a style set inside the component**, which would reverse the order above. Levels 3 to 6 must therefore be written with `!important` on the hidden elements; tested, and it works. Firefox and Safari are to be tested in M0.
 
 **Limits and safety**
 
@@ -360,13 +400,15 @@ POST /orders/new          Idempotency-Key: 7f3c…
 
 ### 8.4 Working modes
 
+Release 3 has **store and forward** only. The two live modes are a direction, not a design: loading rows, row versions, update messages and undoing a change that came from the server all need specifying first.
+
 | Mode | Behaviour |
 |---|---|
 | **Store and forward** | The book is on the device. Entries wait in the outbox until there is a connection |
 | **Live** | Rows load from the service and each change is sent straight away, with the row's version. Updates from others arrive by server-sent events, or by checking at intervals |
 | **Live, then offline** | The last loaded rows stay usable and are marked with their age. Changes go to the outbox |
 
-Two people changing the same row gives the 409 case above. This is sharing by row, not editing the same cell together.
+In live mode, two people changing the same row would give the 409 case above. This is sharing by row, not editing the same cell together.
 
 ### 8.5 Limits to plan for
 
@@ -381,7 +423,7 @@ Two people changing the same row gives the 409 case above. This is sharing by ro
 - Sign-in details come from the host when needed. They are never stored in a book, visible to scripts, or written to the outbox.
 - A script can reach only services the host named, or web addresses the user allowed. Addresses must be written out in the script, so the permission question can list them.
 - HTTPS only, except on `localhost`.
-- The outbox isn't encrypted, so version 1 is not suitable for sensitive personal data. The host documentation says so plainly.
+- The outbox isn't encrypted, so it is not suitable for sensitive personal data. The host documentation says so plainly.
 - The outbox is kept per signed-in user, and is cleared on `signOut()` after a warning if entries are waiting.
 
 ## 9. Extensions
@@ -402,7 +444,7 @@ Extensions change data only through operations, and declare the permissions they
 
 | Pack | Provides | Known limits |
 |---|---|---|
-| **Excel** | `.xlsx` in and out, the full function list, exact edge-case behaviour, serial dates, dynamic arrays | VBA isn't run. It is kept in the file untouched if the book is saved as `.xlsm` |
+| **Excel** | Saving `.xlsx`, the full function list, exact edge-case behaviour, serial dates, array formulas in `{ }`. *Opening* `.xlsx` is in release 1 (9.2) | VBA isn't run. It is kept in the file untouched if the book is saved as `.xlsm` |
 | **Google Sheets** | Sheets dialect and functions; import by link through the host's own sign-in | Apps Script isn't available. `QUERY` comes after the first release |
 | **LibreOffice** | `.ods` in and out, OpenFormula dialect | Basic macros aren't run |
 | **Apple Numbers** | Through files that Numbers exports as `.xlsx` or CSV | We don't read `.numbers`, which has no published specification |
@@ -411,6 +453,21 @@ Extensions change data only through operations, and declare the permissions they
 - Dialect differences are explicit in the IR. Where vendors treat blanks, text or errors differently, each dialect names the exact step it wants.
 - Every import and export ends with a **report** in three groups: kept, changed, and couldn't keep. Nothing is lost without appearing there.
 - "Compatible" means a published pass rate on a fixed set of real files, comparing our results with the values the vendor saved in them. We publish the number and don't claim "full compatibility".
+
+### 9.2 Opening Excel files (release 1)
+
+A separately loaded part of the core product, so it costs nothing until someone opens a file.
+
+| Comes in | Doesn't yet, and is listed in the report |
+|---|---|
+| Values, dates, formulas, sheets, named cells | Charts, pictures, pivot tables, VBA |
+| Typeface, size, bold, italic, colours, borders, alignment, number formats | Conditional formats beyond simple comparisons |
+| Column widths, frozen rows, merged cells (shown, not editable) | Data checks other than lists and number ranges |
+
+- A formula using a function we don't have keeps Excel's saved answer, marked as "not recalculating", with the formula preserved.
+- After opening, every formula is recalculated and compared with the answer saved in the file. Differences are listed.
+- The original file is never changed. Until saving to `.xlsx` arrives, work is saved in our format or as CSV, and the person is told so when they open the file.
+- Files are untrusted: size and unzip limits apply, and links to outside workbooks are never followed.
 
 ## 10. Saving and safety
 
@@ -446,24 +503,28 @@ Extensions change data only through operations, and declare the permissions they
 | D3 | A formula fills one cell; a column rule is offered | Rules are automatic | **Changed in draft 2:** matches what Excel users expect |
 | D4 | Core in Rust, shell in TypeScript | All TypeScript, or Zig / AssemblyScript | Mature Wasm tooling and memory safety for untrusted files |
 | D5 | Canvas grid with a parallel DOM for accessibility | DOM cells | Scrolling speed; costs extra accessibility work |
-| D6 | No interpreter, even as a fallback | Small interpreter for blocked hosts | One set of answers. Hosts that block Wasm use the iframe |
+| D6 | Formulas and scripts compile to Wasm; only one engine is ever shipped | Ready-made vectorised engine | Asked for, and about 2 times faster (5.1). The alternative is the fallback plan for formulas. For scripts, confirm after the pausing spike |
 | D7 | Vendor formulas stay in their own dialect | Convert everything to Patter | Lossless round trips |
 | D8 | The core accepts everyday Excel formulas and gives Excel's answers | Excel syntax only in a pack | **New in draft 2:** familiar from the first minute |
 | D9 | Hosts style the grid with real CSS, through parts and variables | Theme options in JavaScript | **New in draft 2:** designers already know it, and it follows the host live |
 | D10 | Two verbs for services: `call` needs a connection, `submit` is saved and sent when possible | One verb that behaves differently offline | **New in draft 2:** people can tell what will happen |
 | D11 | Rows have permanent ids | Rows by position only | **New in draft 2:** late replies must find their row after sorting |
-| D12 | **Settled:** our own message format (8.3) is the only one in version 1 | Mapping to existing services | No services exist yet, so new ones are built to it |
+| D12 | **Settled:** our own message format (8.3) is the only one at first | Mapping to existing services | No services exist yet, so new ones are built to it |
 | D13 | **Settled:** unsent entries are kept until sent, without encryption or expiry | Encrypt and expire | Forms won't hold sensitive data. Revisit before any that do |
 | D14 | **Settled:** design for children, sell to developers | Office workers first | Keeps it simple for everyone |
-| D15 | **Settled:** no editing the same cells together in version 1 | Build it in now | Live mode shares rows (8.4), and permanent row ids keep the option open |
+| D15 | **Settled:** no editing the same cells together, and no live mode, in the first three releases | Build them in now | No services exist yet. Permanent row ids keep both options open |
 | D16 | **Settled:** one table per sheet is the normal case | Several tables per sheet | Keeps names simple. Imported extra tables become named regions |
+| D17 | **Settled:** three releases | One large version 1 | Something useful ships early |
+| D18 | **Settled:** release 1 opens `.xlsx` | Wait for the Excel pack | Excel users can start with their own work |
+| D19 | A function name shared with Excel always means the same | Meaning depends on how it's used | No silent wrong answers. Gave us `seek` and `howmany` |
 
 **Open questions**, each with our recommendation:
 
 | | Question | Recommendation |
 |---|---|---|
+| Q0 | Which customer is release 1 for, and what will they do with it on day one? | Yours to name. Without it we can't tell a needed feature from a nice one |
 | Q2 | Is 0.1 + 0.2 shown and compared as 0.3? | Yes: 64-bit floats, compared at 15 digits, which vendor packs need. True decimals would be cleaner but break compatibility |
 | Q5 | Pause macros with our own state machines, or the browser's JS Promise Integration? | Our own, unless M0 shows support on every browser we target |
-| Q6 | Translate the language's keywords? | Not in version 1, but keep keywords in a table so it stays possible |
-| Q7 | Licence, and is any part paid? | Yours to decide before M3, when the API becomes public |
+| Q6 | Translate the language's keywords? | Not at first, but keep keywords in a table so it stays possible |
+| Q7 | Licence, and is any part paid? | Yours to decide before release 1, when the API becomes public |
 | Q8 | Which browsers and versions? | Current and previous two major versions of Chrome, Edge, Firefox and Safari |

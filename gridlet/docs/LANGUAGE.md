@@ -1,6 +1,6 @@
 # Patter: the language
 
-**Draft 3, for review round 1.** Draft 3 fills out functions, dialogs, lists and handling of problems. One language for formulas and macros.
+**Draft 4, for review round 1.** Draft 4 answers the first critique: one meaning per name, and a grammar checked by `spikes/grammar-check.mjs`, which parses every example here and a list of everyday Excel formulas.
 
 ## 1. Ideas
 
@@ -27,16 +27,16 @@ Everyday Excel formulas work as they are. Names and plain words are the easier w
 = price * quantity
 = sum(price)
 = if quantity > 10 then price * 0.9 else price
-= find(customer, in Customers.name, give Customers.city)
+= seek(customer, in Customers.name, give Customers.city)
 = "Hello " & name
 ```
 
 **Names**
 
-- `b2` is a cell and `b2:b9` is a range. They shift when copied, and `$b$2` stays fixed, as in Excel.
-- `price` is the column with that heading. `Orders.price` is a column on another sheet.
+- `b2` is a cell, `b2:b9` a range, `a:d` whole columns and `1:3` whole rows. They shift when copied, and `$b$2` stays fixed, as in Excel.
+- `price` is the column with that heading. `Orders.price` is a column on another sheet, and `Orders.b2` a cell on it. Excel's `Orders!B2` and `'My sheet'!B2` work too.
 - A name with spaces takes brackets: `[unit price]`. The editor adds them.
-- A name can't look like a cell address or be a keyword.
+- A name can't look like a cell address or be one of the 14 reserved words: `and or not is if then else otherwise yes no true false blank contains`. Function names are not reserved: a function is always followed by a bracket, so a column may be called `item` or `count`.
 
 **What a column name means.** On its own, `price` is the value *in this row*. Inside a function that summarises, it is *the whole column*, worked out row by row. So `sum(price * quantity)` multiplies each row and then adds up the results.
 
@@ -65,22 +65,22 @@ Everyday Excel formulas work as they are. Names and plain words are the easier w
 
 ## 3. Starter functions
 
-About 40 in the core, by plain name.
+**The rule: a name has one meaning.** Capitals never matter, so if Excel already has a function by that name, ours does the same thing. Where we want something different, it gets a different name.
 
-| Group | Functions |
+| Group | Plain names |
 |---|---|
-| Summarise | `sum` `average` `count` `smallest` `biggest` `middle`; each takes an optional `where`: `sum(price, where paid is no)` |
-| Numbers | `round` `round up` `round down` `whole` `remainder` `size` `root` `random` |
-| Text | `length` `upper` `lower` `trim` `first` `last` `part` `replace` `split` `join` |
-| Dates | `today` `now` `date` `year` `month` `day` `weekday` `days between` |
-| Look up | `find` `position` `item` `unique` `sorted` `where` |
-| Check | `is blank` `is number` `is text` `is date` `is problem` |
+| Summarise | `sum` `average` `count` (numbers) `howmany` (anything not blank) `smallest` `biggest` `middle`; each takes an optional `where`: `sum(price, where paid is no)` |
+| Numbers | `round` `roundup` `rounddown` `whole` `remainder` `abs` `root` `random` |
+| Text | `length` `upper` `lower` `trim` `first` `last` `part` `swap` `split` `join` |
+| Dates | `today` `now` `date` `year` `month` `day` `weekday` `days` |
+| Look up | `seek` `position` `item` `unique` `sorted` |
+| Check | `isblank` `isnumber` `istext` `isdate` `isproblem` |
 
-Two-word functions are single names in the grammar.
+**Excel names the core also accepts** (the rest come with the Excel pack): `SUM AVERAGE MIN MAX COUNT COUNTA COUNTBLANK MEDIAN PRODUCT STDEV SUMIF SUMIFS COUNTIF COUNTIFS AVERAGEIF · IF IFS SWITCH AND OR NOT IFERROR IFNA · ROUND ROUNDUP ROUNDDOWN INT MOD ABS SQRT POWER RAND RANDBETWEEN · VLOOKUP HLOOKUP XLOOKUP INDEX MATCH CHOOSE · LEFT RIGHT MID LEN TRIM UPPER LOWER PROPER SUBSTITUTE FIND SEARCH CONCAT TEXTJOIN TEXT VALUE · TODAY NOW DATE YEAR MONTH DAY WEEKDAY DAYS · ISBLANK ISNUMBER ISTEXT ISERROR`
 
-**Excel names the core also accepts** (the rest come with the Excel pack): `SUM AVERAGE MIN MAX COUNT COUNTA COUNTBLANK MEDIAN PRODUCT STDEV SUMIF SUMIFS COUNTIF COUNTIFS AVERAGEIF · IF IFS SWITCH AND OR NOT IFERROR IFNA · ROUND ROUNDUP ROUNDDOWN INT MOD ABS SQRT POWER RAND RANDBETWEEN · VLOOKUP HLOOKUP XLOOKUP INDEX MATCH CHOOSE · LEFT RIGHT MID LEN TRIM UPPER LOWER PROPER SUBSTITUTE FIND SEARCH CONCAT TEXTJOIN TEXT VALUE · TODAY NOW DATE YEAR MONTH DAY WEEKDAY · ISBLANK ISNUMBER ISTEXT ISERROR`
+When `count` is used on a column of words it gives 0, as in Excel, with an offer: "*Count the words too*", which changes it to `howmany`.
 
-Where a plain name and an Excel name clash (`find`), the form of the arguments decides: `find(…, in …, give …)` is ours, and `FIND("a", b2)` is Excel's. To be tested in round 3.
+**Totals inside the column they add up.** `=sum(amount)` typed under the amounts leaves out its own cell. `=SUM(B1:B9)` typed inside B1 to B9 is a problem ("goes round in a circle"), as in Excel. A total typed among the data is still counted by formulas elsewhere, so the total row is the safer place.
 
 ## 4. Macros
 
@@ -131,7 +131,8 @@ end
 
 - `give` returns a value and leaves the function. A function without `give` returns blank.
 - An input with a value after its colon can be left out.
-- Names inside a function are its own. It can't see or change the caller's variables, and `set price to 3` never touches a column called price.
+- **In every script, a bare name is a variable, never a column.** Columns are written `row.price` or `Orders.price`. So `set total to 5` always means the same thing.
+- Names inside a function are its own. It can't see or change the caller's variables.
 - Functions can call each other and themselves, up to 150 deep.
 - **In a cell, a function may only work things out.** It can't change the sheet, ask, wait or call a service. In a script it can do all of these.
 - Functions belong to the book and work on every sheet. A function can't take the name of a built-in one.
@@ -189,7 +190,7 @@ end
 - **Do… → Add a dialog** builds one by adding and dragging fields, and writes these lines. Both views stay in step.
 - Dialogs follow the host's CSS through the parts `dialog`, `field` and `button`. They trap keyboard focus, announce problems, and fill the screen on phones.
 - A host can replace them with its own by handling the `dialog` event.
-- Not in version 1: dialogs with several pages, pictures, tables inside dialogs, or panels that stay open beside the sheet.
+- Not planned yet: dialogs with several pages, pictures, tables inside dialogs, or panels that stay open beside the sheet.
 
 ### Lists, records and problems
 
@@ -204,7 +205,7 @@ set person.age to person.age + 1
 try
   call stock.price with item: "Tea" into answer
   set b2 to answer.data.price / 0
-if it fails
+otherwise
   tell "That didn't work: " & problem.message
 end
 ```
@@ -213,7 +214,7 @@ Items count from 1. Lists and records are copied when set, so changing one never
 
 ### Forms and web services
 
-`orders` and `stock` are services the host has named. `row` is the row on the form, or the selected row.
+`orders` and `stock` are services the host has named. `row` is the row on the form, or the selected row. In `on reply`, it is the row the reply is about.
 
 ```
 on check of Orders
@@ -237,15 +238,16 @@ on click of [Submit]
 end
 
 on reply from orders.new
-  set row.status to reply.data.status
+  tell "Order " & reply.data.number & " is in." quietly
 end
 ```
 
+- Values in a reply that match column names are written into the row for you. `on reply` is for anything more.
 - `call` waits for the answer and needs a connection. `submit` runs the checks, saves the entry, and sends it when it can (SPEC section 8).
 - An answer has `ok`, `status`, `message` and `data`. JSON becomes records and lists: `answer.data.items`.
 - A failed `call` doesn't stop the script. It gives an answer where `ok` is no.
 - Any web address works too, with permission: `call "https://api.example.com/rates" using "GET" with day: today() into answer`.
-- Calls stop after 30 seconds unless you say otherwise. **Stop** cancels one in progress.
+- Calls stop after 30 seconds, or as you say: `call stock.price within 60 seconds into answer`. **Stop** cancels one in progress.
 - **Undo can't unsend.** If a script fails, its sheet changes are reversed and its `submit` entries are never queued, but a `call` that already reached a service has happened.
 
 **Every statement**
@@ -263,14 +265,14 @@ end
 | `ask X into Y` | Asks one question, optionally with `as`, `from` and `start` |
 | `open D with a: 1 into X` | Opens a dialog |
 | `progress X of Y` | Shows how far along the script is |
-| `try … if it fails … end` | Carries on after a problem |
+| `try … otherwise … end` | Carries on after a problem |
 | `wait N seconds` | |
 | `insert row in S with a: 1, b: 2` | Adds a row at the end |
 | `delete X` | A row, column or sheet |
 | `sort S by C`, optionally `down` | |
 | `go to X` | Moves the selection |
 | `do f(x)` or `do "action name"` | Runs a function, or anything from **Do…** including host actions |
-| `call S with a: 1 into X` | Asks a service and waits. Optional `using "GET"`; the default is `POST` |
+| `call S with a: 1 into X` | Asks a service and waits. Optional `using "GET"` (the default is `POST`) and `within 60 seconds` |
 | `submit X to S` | Checks a row or rows, then saves them to be sent |
 | `check X` | Runs the checks. Stops the script if any fail |
 | `mark X with Y` | Shows a problem on a cell or field |
@@ -295,33 +297,34 @@ end
 ```
 script     = { handler | function | dialog } ;
 handler    = "on" event NL block "end" NL ;
-event      = ("click" | "change" | "select" | "check" ) "of" place | "reply" "from" service
+event      = ( "click" | "change" | "select" | "check" ) "of" place | "reply" "from" service
            | "open" | "online" | "offline" ;
-service    = NAME "." NAME | TEXT ;
-fields     = "with" NAME ":" expr { "," NAME ":" expr } ;
 function   = "to" NAME "(" [ input { "," input } ] ")" NL block "end" NL ;
 input      = NAME [ ":" expr ] ;
 dialog     = "dialog" NAME NL { part NL } "end" NL ;
 part       = "title" expr | "text" expr [ "when" expr ]
            | "field" NAME expr { option } | "buttons" TEXT { "," TEXT }
-           | "on" "check" NL block "end" | "on" "change" "of" NAME NL block "end" ;
+           | "on" ( "check" | "change" "of" NAME ) NL block "end" ;
 option     = "as" kind | "from" expr | "start" expr | "needed" | "when" expr ;
 kind       = "text" | "long" "text" | "number" | "date" | "yes" "no" | "several" ;
 block      = { statement NL } ;
 
 statement  = "set" place "to" expr
-           | "add" expr "to" place
+           | "add" expr "to" place | "remove" expr "from" place
            | "if" expr "then" NL block { "else" "if" expr "then" NL block } [ "else" NL block ] "end"
-           | "repeat" ( expr "times" | "for" "each" NAME "in" expr | "while" expr ) NL block "end"
-           | "stop" [ "repeating" ]
+           | "repeat" ( "for" "each" NAME "in" expr | "while" expr | expr "times" ) NL block "end"
+           | "try" NL block "otherwise" NL block "end"
+           | "stop" [ "repeating" ] | "undo" | "give" expr
            | "tell" expr [ "quietly" ] | "ask" expr { option } "into" place
            | "open" NAME [ fields ] [ "into" place ] | "progress" expr "of" expr
-           | "try" NL block "if" "it" "fails" NL block "end" | "remove" expr "from" place | "wait" expr "seconds"
-           | "insert" "row" "in" place [ fields ]
-           | "delete" place | "sort" place "by" place [ "down" ] | "go" "to" place
-           | "call" service [ "using" TEXT ] [ fields ] [ "into" place ]
+           | "wait" expr ( "second" | "seconds" )
+           | "insert" "row" "in" place [ fields ] | "delete" place
+           | "sort" place "by" place [ "down" ] | "go" "to" place
+           | "call" service [ "using" TEXT ] [ fields ] [ "within" expr "seconds" ] [ "into" place ]
            | "submit" expr "to" service | "check" place | "mark" place "with" expr
-           | "do" ( TEXT | call ) | "undo" | "give" expr ;
+           | "do" ( TEXT | call ) ;
+service    = NAME "." NAME | TEXT ;
+fields     = "with" NAME ":" expr { "," NAME ":" expr } ;
 
 expr       = choice [ "otherwise" choice ] ;
 choice     = "if" expr "then" expr "else" expr | or ;
@@ -333,25 +336,32 @@ joined     = sum { "&" sum } ;
 sum        = product { ( "+" | "-" ) product } ;
 product    = power { ( "*" | "/" ) power } ;
 power      = unary { "^" unary } ;
-unary      = "-" unary | postfix ;
-postfix    = primary [ "%" ] ;
-primary    = NUMBER | TEXT | "yes" | "no" | "blank" | call | place | "(" expr ")" ;
-call       = ( NAME | "if" | "and" | "or" | "not" ) "(" [ argument { "," argument } ] ")" ;
-argument   = [ "where" | "in" | "give" | NAME ":" ] expr ;
-CELL       = [ "$" ] column [ "$" ] row ;
-place      = ( CELL [ ":" CELL ] | NAME ) { "." NAME } ;
+unary      = ( "-" | "+" ) unary | postfix ;
+postfix    = primary { "%" } ;
+primary    = NUMBER | TEXT | "yes" | "no" | "true" | "false" | "blank"
+           | call | place | "(" expr ")" ;
+call       = ( NAME | "if" | "and" | "or" | "not" | "true" | "false" ) "(" [ argument { "," argument } ] ")" ;
+argument   = [ "where" | "in" | "give" | NAME ":" ] expr | (* nothing *) ;
+place      = [ SHEET ] ( CELL [ ":" CELL ] | COLUMNS | ROWS ) { "." NAME }
+           | NAME { "." ( NAME | CELL ) } ;
 
+CELL       = [ "$" ] column [ "$" ] row ;
+COLUMNS    = [ "$" ] column ":" [ "$" ] column ;      (* no spaces *)
+ROWS       = [ "$" ] row ":" [ "$" ] row ;            (* no spaces *)
+SHEET      = ( NAME | "'" { any except "'" } "'" ) "!" ;
 NAME       = letter { letter | digit | "_" } | "[" { any except "]" } "]" ;
 ```
 
 `#` starts a comment. `NL` is one or more line breaks.
 
-**Found while building the mock-up:**
+**Rules the grammar can't show**
 
-- `=sum(amount)` typed under the amounts would include itself. The mock-up skips the cell holding the formula. A total typed among the data is still counted by formulas elsewhere, so the total row stays the safer place.
-- Excel's `COUNT` counts only numbers, while people expect `count(item)` to count names. The mock-up counts anything when given a column name, and only numbers when given a range.
+1. `if (` starts the Excel function when its brackets hold a comma at the outer level. Otherwise it starts `if … then … else`.
+2. `or (` and `and (` between two values are operators. Where a value is expected, they are functions.
+3. A colon with no space makes a range (`a:d`). A colon followed by a space names an input (`a: d`).
+4. Statement and dialog words such as `text`, `from`, `start` and `row` are special only where the grammar expects them. They can be used as names.
 
-**Known gaps for review round 3:** telling `if(a, b, c)` from `if (a) then`, which needs one rule for looking ahead; two-word function names must be recognised by the tokenizer before keywords, which matters for `is blank(x)` after `is`; assigning to `a1:b2` in one statement is undefined.
+**Still open for round 3:** assigning a list to `a1:b2`; whether `select` events are useful; how scripts read when keywords are translated.
 
 ## 6. Writing it
 
