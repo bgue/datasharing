@@ -13,6 +13,7 @@ export const words = {
   setAsideRest: (n: number) => `The last ${n} changes could not be read back, so they were left out.`,
   requestDropped: 'That stopped Gridlet twice, so it was not done.',
   notRepeated: 'Gridlet stopped while doing this. It was not tried again.',
+  restarted: 'Gridlet stopped for a moment and has started again. Your finished changes are still here.',
   gone: 'Gridlet stopped and could not be started again.',
   stopped: 'Stopped.',
   tookOver: 'Editing moved to another tab before this was kept.',

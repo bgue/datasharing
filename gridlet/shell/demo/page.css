@@ -1,0 +1,5 @@
+:root { color-scheme: light dark; }
+html, body { height: 100%; margin: 0; }
+body { box-sizing: border-box; padding: 20px; background: light-dark(#d8d8d4, #30302d); font: 16px/1.45 "Hanken Grotesk", "Helvetica Neue", Arial, sans-serif; }
+grid-let { display: block; height: 100%; }
+@media (max-width: 860px) { body { padding: 0; } grid-let { --corner: 0; } }

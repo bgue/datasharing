@@ -32,6 +32,10 @@ button{cursor:pointer}
 .narrow .sum{flex:1;justify-content:space-between;gap:6px;overflow:hidden;font-size:13px}
 .narrow .summing:not(:focus-within) .fx{display:none}
 
+.banner{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;padding:8px 12px;border-bottom:1px solid var(--lines);background:var(--paper);font-size:14px}
+@supports (color:color-mix(in srgb,red,blue)){.banner{background:color-mix(in srgb,var(--ink) 7%,var(--paper))}}
+.banner button{border:0;background:none;padding:4px 0;font-weight:600;text-decoration:underline;text-align:left}
+@media (pointer:coarse){.banner button{min-height:44px}}
 .box{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overflow-anchor:none;touch-action:pan-x pan-y;scrollbar-color:var(--soft) transparent}
 .space{position:relative;min-width:100%}
 .grid{height:100%;display:flex;flex-direction:column;font-variant-numeric:tabular-nums}
@@ -69,6 +73,7 @@ button{cursor:pointer}
 .app:not(:focus-within) .frame{border-color:var(--soft)}
 .trace{border-style:dashed;z-index:2}
 .handle{position:absolute;left:0;top:0;z-index:2;width:14px;height:14px;background:var(--ink);border:3px solid var(--paper);cursor:crosshair;touch-action:none}
+.handle.off{display:none}
 .handle::before{content:"";position:absolute;inset:-8px}
 @media (pointer:coarse){.handle::before{inset:-18px}}
 .ed{position:absolute;left:0;top:0;z-index:3;margin:0;border:0;border-radius:0;padding:0 9px;background:var(--paper);color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink),0 6px 18px #0003;font-size:16px;line-height:22px;outline:0;resize:none;overflow:hidden;white-space:pre;user-select:text;-webkit-user-select:text}

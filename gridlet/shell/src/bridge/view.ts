@@ -1,4 +1,4 @@
-import type { Book, Range, Request } from '../c1';
+import type { Outline, Range, Reply, Request, Run } from '../c1';
 import type { Shown } from './shown';
 
 export { Flag, Shown } from './shown';
@@ -14,7 +14,17 @@ export interface Status {
   message: string;
 }
 export interface Finished { /** Left out if nothing changed. */ tx?: string; /** On this device. False when storage is off or failing. */ saved: boolean }
-export type News = { news: 'status'; status: Status } | { news: 'outline' } | { news: 'problem'; message: string }
+/** What a request brought back besides: `text`, `cell`, `summary`, `outline`, `values` or `book`, as C1 section 9 says. */
+export type Answered = Finished & Omit<Extract<Reply, { say: 'done' }>, 'say' | 'tx'>;
+/** What the outline leaves out about rows, by position. */
+export interface RowFacts { hidden: Run[]; /** Rows with a height of their own. */ heights: { row: number; px: number }[] }
+export type News = { news: 'status'; status: Status }
+  /** Something the outline tells may have changed. */
+  | { news: 'outline' }
+  /** `set_aside`: something was left out. `crashed`: Gridlet has stopped for good. */
+  | { news: 'problem'; code: 'set_aside' | 'crashed'; message: string }
+  /** The worker had to be replaced, and nothing was left out. */
+  | { news: 'restarted'; message: string }
   /** A script is asking something. Answer with the request `answer`. */
   | { news: 'pause'; pause: string; wants: unknown };
 
@@ -25,24 +35,29 @@ export interface Stage {
    * `GridletError`, whose message is a sentence to show. Ask for a `window` whenever the visible cells change; the last
    * one is asked for again by itself after a restart. Views come through `show`, not here.
    */
-  ask(request: Request): Promise<Finished>;
+  ask(request: Request): Promise<Answered>;
   /** Tells the host what is selected. */
   select(at: Range): void;
   /**
-   * The book with `cells` and `rows` left out: sheets, column names and widths, headings, frozen rows and hidden rows. Ask again
-   * after `outline` news. In a big book this is slow after structural changes, so don't wait for it before drawing.
+   * Sheets, column names and widths, headings, and how far the data goes. Quick for any size of book. Ask again after
+   * `outline` news, which comes with every change.
    */
-  outline(): Promise<Book>;
+  outline(): Promise<Outline>;
+  /** Hidden rows and row heights. Quick when there are none; otherwise the whole book is read once after a structural change. */
+  rows(sheet: string): Promise<RowFacts>;
   status(): Status;
   /** Moves editing here from another tab. */
   takeOver(): Promise<void>;
 }
 /** The part that people see. The bridge calls `mount` once, when the core is ready, and `destroy` once, last. */
 export interface View {
-  /** Build inside `root`. Page policies may forbid style attributes and elements: use `adoptedStyleSheets` and `.style`. */
-  mount(root: ShadowRoot, stage: Stage): void;
+  /** Build inside `root`. The grid counts as ready once this is done. Page policies may forbid style
+   *  attributes and elements: use `adoptedStyleSheets` and `.style`. */
+  mount(root: ShadowRoot, stage: Stage): void | Promise<void>;
   /** `shown` is only good until the next `show` returns. */
   show(shown: Shown): void;
   tell?(news: News): void;
+  /** The grid is about to be closed: send whatever is still being typed. */
+  finish?(): void;
   destroy(): void;
 }

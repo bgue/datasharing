@@ -4,6 +4,8 @@
   "type": "module",
   "scripts": {
     "check": "tsc --noEmit",
+    "build": "node build.mjs",
+    "demo": "node demo/serve.mjs",
     "test": "node --test \"test/**/*.test.mjs\""
   },
   "devDependencies": { "esbuild": "*", "typescript": "*" }

@@ -38,16 +38,18 @@ export interface Layout {
   rows: { row: number; px: number }[];
   /** Hidden rows as runs of positions, in order. */
   hidden: Run[];
-  /** One past the last row and column that hold anything. */
-  used: { rows: number; cols: number };
+  /** One past the last row and column that hold anything. With `more`, columns further right may too: nobody has looked. */
+  used: { rows: number; cols: number; more?: boolean };
 }
 
-export type Result = Extract<Reply, { say: 'done' | 'refused' }>;
+export type Result = Extract<Reply, { say: 'done' }> | { say: 'refused'; why: string; message: string };
 export type News =
   | { news: 'view'; view: View }
   | { news: 'layout'; layout: Layout }
   /** Something to tell the person, for example that a worker had to be restarted. */
-  | { news: 'note'; message: string };
+  | { news: 'note'; message: string; /** Until the person closes it. */ stays?: boolean }
+  /** Whether anything may be typed, and what to show above the cells for as long as it is so. */
+  | { news: 'state'; editable: boolean; banner: { message: string; action?: { label: string; run: () => void } } | null };
 
 export interface Port {
   layout(): Layout;
@@ -55,8 +57,6 @@ export interface Port {
   ask(request: Request): Promise<Result>;
   /** Views, layout changes and notes, until the returned function is called. */
   listen(hear: (news: News) => void): () => void;
-
-  // The five questions below have no request in C1 yet.
 
   /** The text to edit: a formula with its `=`, or the value, in the book's region. */
   source(at: CellRef): Promise<string>;

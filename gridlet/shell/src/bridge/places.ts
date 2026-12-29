@@ -1,4 +1,4 @@
-import type { Book, Range, Run, Sheet } from '../c1';
+import type { Outline, OutlineSheet, Range, Run } from '../c1';
 import { GridletError } from './errors';
 import { words } from './words';
 
@@ -7,9 +7,9 @@ export type Place =
   /** `row` is 0 when `rows` is null, and the same for columns. */
   | { is: 'cells'; at: Range; one: boolean }
   /** A named column: its data rows, from the first row under the headings. */
-  | { is: 'column'; sheet: Sheet; col: number };
+  | { is: 'column'; sheet: OutlineSheet; col: number };
 
-const ROWS = 1048576, COLS = 16384;
+export const ROWS = 1048576, COLS = 16384;
 
 export function letters(col: number): string {
   let s = '';
@@ -23,6 +23,27 @@ export function positionOf(order: readonly Run[], id: number): number {
   let at = 0;
   for (const r of order) { if (id >= r.from && id < r.from + r.count) return at + id - r.from; at += r.count; }
   return -1;
+}
+
+/** The same for many ids at once, without going through the whole order for each. */
+export function placer(order: readonly Run[]) {
+  let at = 0;
+  const known = order.map(r => { const k = { ...r, at }; at += r.count; return k; }).sort((a, b) => a.from - b.from);
+  /** The first run that ends after `id`. */
+  const find = (id: number) => { let lo = 0, hi = known.length; while (lo < hi) { const m = (lo + hi) >> 1; if (known[m]!.from + known[m]!.count <= id) lo = m + 1; else hi = m; } return lo; };
+  return {
+    one(id: number): number { const k = known[find(id)]; return k && id >= k.from ? k.at + id - k.from : -1; },
+    /** Runs of ids as runs of positions, in order and as long as possible. */
+    runs(ids: readonly Run[]): Run[] {
+      const found: Run[] = [], out: Run[] = [];
+      for (const r of ids) for (let i = find(r.from); i < known.length && known[i]!.from < r.from + r.count; i++) {
+        const k = known[i]!, from = Math.max(r.from, k.from), end = Math.min(r.from + r.count, k.from + k.count);
+        found.push({ from: k.at + from - k.from, count: end - from });
+      }
+      for (const r of found.sort((a, b) => a.from - b.from)) { const last = out.at(-1); if (last && last.from + last.count === r.from) last.count += r.count; else out.push(r); }
+      return out;
+    },
+  };
 }
 
 type Shape = Omit<Range, 'sheet'> & { one: boolean };
@@ -42,22 +63,19 @@ function address(text: string): Shape | null {
 }
 
 const same = (a: string | undefined, b: string) => a !== undefined && a.toLowerCase() === b.toLowerCase();
-export const findSheet = (book: Book, name: string): Sheet => {
+export const findSheet = (book: Outline, name: string): OutlineSheet => {
   const s = book.sheets.find(s => same(s.name, name));
   if (!s) throw new GridletError('unknown', words.noSheet(name));
   return s;
 };
 /** The position of a named column, or -1. */
-export function findColumn(sheet: Sheet, name: string): number {
-  const c = sheet.columns.find(c => same(c.name, name));
-  return c ? positionOf(sheet.colOrder, c.id) : -1;
-}
+export const findColumn = (sheet: OutlineSheet, name: string): number => sheet.columns.find(c => same(c.name, name))?.at ?? -1;
 
 /** One or two parts, joined by `.` or `!`. `[ ]` or `' '` around a part means that it is a name. */
 const PART = String.raw`\[([^\]]+)\]|'([^']+)'|([^.!\[\]']+)`;
 const WHOLE = new RegExp(`^(?:${PART})(?:[.!](?:${PART}))?$`);
 
-export function findPlace(book: Book, text: string): Place {
+export function findPlace(book: Outline, text: string): Place {
   const m = WHOLE.exec(text.trim());
   if (!m) throw new GridletError('bad_place', words.badPlace(text));
   const first = m[1] ?? m[2] ?? m[3]!, second = m[4] ?? m[5] ?? m[6];

@@ -171,6 +171,6 @@ export function pointer(g: Grid) {
 
   const resize = (col: number, px: number) => {
     const op: Op = { op: 'size', sheet: scene.layout.sheet, axis: 'column', at: col, count: 1, px: Math.max(4, Math.min(2000, Math.round(px))) };
-    g.apply(words.labels.size, [op]);
+    g.apply(words.labels.size, [op])?.then(r => { if (r.say === 'refused') g.settle(); });
   };
 }

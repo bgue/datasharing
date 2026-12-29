@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Order 2071 · Fern &amp; Field</title>
+<link rel="stylesheet" href="host.css">
+<script type="module" src="host.js"></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="host.html">Fern &amp; Field</a>
+  <nav><a href="host.html" aria-current="page">Orders</a> <a href="host.html">Suppliers</a> <a href="host.html">Deliveries</a></nav>
+</header>
+<main>
+  <div class="title">
+    <div><h1>Order 2071</h1><p>Willow Street Nursery, for delivery on Thursday 14 January</p></div>
+    <button id="send" class="main">Send order</button>
+  </div>
+  <div class="columns">
+    <section aria-labelledby="lines">
+      <h2 id="lines">Order lines</h2>
+      <div id="order"></div>
+    </section>
+    <aside>
+      <section class="card" aria-labelledby="sum">
+        <h2 id="sum">Order total</h2>
+        <p class="total"><output id="total">…</output></p>
+        <label for="pots">Trays of basil</label>
+        <div class="stepper"><button id="less" aria-label="One tray less">−</button><input id="pots" inputmode="numeric" value=""><button id="more" aria-label="One tray more">+</button></div>
+        <button id="undo">Undo last change</button>
+      </section>
+      <section class="card" aria-labelledby="log-title">
+        <h2 id="log-title">Changes</h2>
+        <ol id="log"><li class="none">Nothing has changed yet.</li></ol>
+      </section>
+    </aside>
+  </div>
+</main>
+</body>
+</html>

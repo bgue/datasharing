@@ -29,7 +29,8 @@ export function copyPaste(g: Grid) {
     const { shown, layout } = g.scene, from = g.sel.last;
     // The browser wants the text now, and the core is a message away. So take it from the view if it is all there.
     const rows: string[] = [], bottom = Math.min(from.bottom, layout.used.rows - 1), right = Math.min(from.right, Math.max(from.left, layout.used.cols - 1));
-    let whole = true;
+    // Beyond what has been looked at there may be more to copy, so then the core is asked.
+    let whole = !(layout.used.more && from.right > right && !g.rows.peek({ row: from.top, col: from.right }));
     for (let row = from.top; whole && row <= bottom; row++) {
       if (shown.isHidden(row)) continue;
       const cells: string[] = [];

@@ -1,0 +1,36 @@
+// Serves the demo pages. Run: node demo/serve.mjs [port]
+// With GRIDLET_CORE=path to gridlet_core.wasm in the environment they use the real core, otherwise the pretend one in test/.
+import { readFile } from 'node:fs/promises';
+import http from 'node:http';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
+import { scripts } from '../build.mjs';
+
+const here = f => fileURLToPath(new URL(f, import.meta.url));
+// As strict as a page can be and still use Gridlet: nothing inline, nothing from elsewhere, and no WebAssembly in the page.
+const POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; worker-src 'self'; connect-src 'self'";
+const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', wasm: 'application/wasm' };
+
+/** `more` adds files by path. */
+export async function serve({ port = 0, core = process.env.GRIDLET_CORE, more = {} } = {}) {
+  const made = await scripts(), files = { ...more };
+  for (const [name, bytes] of Object.entries(made)) files['/gridlet/' + name] = bytes;
+  if (core) files['/gridlet/gridlet_core.wasm'] = await readFile(core);
+  else files['/gridlet/gridlet-worker.js'] = (await build({ entryPoints: [here('../test/join/pretend-worker.ts')], bundle: true, format: 'esm', target: 'es2022', write: false })).outputFiles[0].contents;
+  for (const f of ['index.html', 'page.css', 'page.js', 'host.html', 'host.css', 'host.js']) files['/' + f] = () => readFile(here(f));
+  files['/'] = files['/index.html'];
+  const server = http.createServer(async (q, a) => {
+    const path = new URL(q.url, 'http://x').pathname, file = files[path];
+    if (!file) { a.writeHead(404); return a.end(); }
+    const type = TYPES[path === '/' ? 'html' : path.split('.').at(-1)];
+    // The worker's own answer carries no policy, because that is what decides whether it may use WebAssembly (SPEC 5.2).
+    a.writeHead(200, { 'content-type': type, ...(type === TYPES.html ? { 'content-security-policy': POLICY } : {}) });
+    a.end(typeof file === 'function' ? await file() : file);
+  });
+  await new Promise(r => server.listen(port, '127.0.0.1', r));
+  return { url: `http://127.0.0.1:${server.address().port}`, close: () => { server.close(); server.closeAllConnections(); } };
+}
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const { url } = await serve({ port: +(process.argv[2] ?? 8124) });
+  console.log(`${url}/           the sheet by itself\n${url}/host.html  a sheet inside a page`);
+}

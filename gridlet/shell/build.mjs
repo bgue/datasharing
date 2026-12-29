@@ -1,0 +1,30 @@
+// Makes dist/: what a host puts on its own site. Run: node build.mjs [GRIDLET_CORE=path to gridlet_core.wasm in the environment]
+import { copyFile, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { brotliCompressSync, constants } from 'node:zlib';
+import { build } from 'esbuild';
+
+const here = f => fileURLToPath(new URL(f, import.meta.url));
+
+/** The page script and the worker, minified, by name. */
+export async function scripts() {
+  const made = await build({
+    entryPoints: { gridlet: here('src/index.ts'), 'gridlet-worker': here('src/bridge/worker-main.ts') }, outdir: here('dist'),
+    bundle: true, minify: true, write: false, format: 'esm', target: 'es2022', legalComments: 'none', logLevel: 'warning',
+  });
+  return Object.fromEntries(made.outputFiles.map(f => [f.path.split(/[\\/]/).at(-1), Buffer.from(f.contents)]));
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const dist = here('dist/'), files = await scripts();
+  await rm(dist, { recursive: true, force: true });
+  await mkdir(dist, { recursive: true });
+  for (const [name, bytes] of Object.entries(files)) await writeFile(dist + name, bytes);
+  const given = process.env.GRIDLET_CORE, core = given ?? here('../core/target/wasm32-unknown-unknown/release/gridlet_core.wasm');
+  // A core that was named must be there; the usual one may not have been built yet.
+  if (given || await stat(core).catch(() => null)) { await copyFile(core, dist + 'gridlet_core.wasm'); files['gridlet_core.wasm'] = await readFile(core); }
+  const kb = n => (n / 1024).toFixed(1).padStart(8) + ' KB';
+  console.log('dist/'.padEnd(22) + '        raw     brotli');
+  for (const [name, bytes] of Object.entries(files)) console.log(name.padEnd(20) + kb(bytes.length) + kb(brotliCompressSync(bytes, { params: { [constants.BROTLI_PARAM_SIZE_HINT]: bytes.length } }).length));
+  if (!files['gridlet_core.wasm']) console.log(`gridlet_core.wasm   not built yet: put it in ${dist}, or name it in GRIDLET_CORE`);
+}

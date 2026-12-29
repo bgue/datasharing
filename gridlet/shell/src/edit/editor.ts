@@ -11,7 +11,11 @@ interface Open {
   typed: boolean;
   /** The text it had, or `undefined` while the core is still being asked. */
   was: string | undefined;
+  /** Letters of that text already rubbed out while waiting for it. */
+  eaten: number;
 }
+/** The old text with what was typed since, before it came. */
+const joined = (was: string, open: Open, typed: string) => was.slice(0, Math.max(0, was.length - open.eaten)) + typed;
 
 /**
  * One text box that always has focus and lies over the active cell, see-through until something is typed.
@@ -34,6 +38,7 @@ export class Editor {
     box.addEventListener('beforeinput', () => { if (!this.open) this.begin(); });
     for (const input of [box, fx]) {
       input.addEventListener('compositionstart', () => { this.composing = true; if (!this.open) input === box ? this.begin() : this.start('line'); });
+      input.addEventListener('keydown', e => { const o = this.open; if ((e as KeyboardEvent).key === 'Backspace' && o && !o.typed && o.was === undefined && !input.value) o.eaten++; });
       input.addEventListener('compositionend', () => { this.composing = false; });
       input.addEventListener('blur', e => {
         const to = (e as FocusEvent).relatedTarget;
@@ -58,7 +63,7 @@ export class Editor {
 
   private begin() {
     const { g } = this;
-    this.open = { at: g.sel.active, via: 'cell', typed: true, was: g.source };
+    this.open = { at: g.sel.active, via: 'cell', typed: true, was: g.source, eaten: 0 };
     this.opened();
   }
   private opened() {
@@ -73,7 +78,7 @@ export class Editor {
   /** Opens the active cell for editing what it holds, or `text` if given. */
   start(via: Open['via'], text?: string) {
     if (this.open) return;
-    const { g } = this, now = text ?? g.source, open: Open = this.open = { at: g.sel.active, via, typed: false, was: g.source };
+    const { g } = this, now = text ?? g.source, open: Open = this.open = { at: g.sel.active, via, typed: false, was: g.source, eaten: 0 };
     if (via === 'cell') {
       this.switching = true; this.quiet(false);
       if (g.root.activeElement === this.box && matchMedia('(pointer: coarse)').matches) this.box.blur(); // or the keyboard won't come up
@@ -85,7 +90,7 @@ export class Editor {
     if (open.was === undefined) this.load(open).then(was => {
       if (this.open !== open || text !== undefined) return;
       // Whatever was typed while waiting belongs after the text that was there.
-      const v = was + this.box.value; this.box.value = v; g.line.content(v);
+      const v = joined(was, open, this.box.value); this.box.value = v; g.line.content(v);
       this.input.setSelectionRange(v.length, v.length); this.fit();
     });
   }
@@ -119,7 +124,7 @@ export class Editor {
     const text = this.input.value;
     this.close();
     const send = (text: string) => everywhere ? g.typeEverywhere(open.at, text) : g.type(open.at, text);
-    if (!open.typed && open.was === undefined) { if (text) this.load(open).then(was => send(was + text)); } // Enter came before the old text did
+    if (!open.typed && open.was === undefined) { if (text || open.eaten) this.load(open).then(was => send(joined(was, open, text))); } // Enter came before the old text did
     else if (text !== open.was || everywhere) send(text);
     g.source = text === open.was ? text : undefined;
     g.line.content(text); g.look();

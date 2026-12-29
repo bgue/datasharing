@@ -1,11 +1,11 @@
-import type { Book, CellRef, Change, Content, JournalEntry, Op, Range, Request, Transaction } from '../c1';
+import type { Book, CellRef, Change, Content, JournalEntry, Op, Outline, Range, Request, Transaction } from '../c1';
 import { nearestRegion, toBook, type Rows } from './books';
 import { GridletError } from './errors';
 import { Journal, storageWords } from './journal';
-import { findColumn, findPlace, findSheet, letters, positionOf } from './places';
-import { Session, keyOf, tuning, type Result, type Tuning } from './session';
+import { COLS, findColumn, findPlace, findSheet, letters, positionOf } from './places';
+import { Session, keyOf, reads, tuning, type Result, type Tuning } from './session';
 import { localDays, newSeed, toContent, toPlain, type Plain, type Writable } from './values';
-import type { Finished, News, Stage, Status, View } from './view';
+import type { Answered, Finished, News, Stage, Status, View } from './view';
 import { words } from './words';
 
 export interface Options {
@@ -24,8 +24,8 @@ export interface Options {
   signal?: AbortSignal;
   /** Keep the book on this device under this name, and pick it up from there next time. Nothing is kept if left out. */
   keep?: string;
-  /** Makes what people see. Without it there is no grid, only the calls below. */
-  view?: () => View;
+  /** Makes what people see: the grid, if left out. With `null` there is nothing to see, only the calls below. */
+  view?: (() => View) | null;
 }
 export interface CellChange { sheet: string; /** The row's key, with `rowKey`. */ key?: string; /** Its name, or its letters. */ column: string; before: Plain; after: Plain }
 export interface ChangeEvent {
@@ -73,6 +73,9 @@ export interface Gridlet {
 }
 /** `destroy` works before the grid is ready too; the promise then rejects with `destroyed`. */
 export type Starting = Promise<Gridlet> & { destroy(): Promise<void> };
+
+/** The view used when the host names none. The package's entry sets it, so that the bridge doesn't depend on the grid. */
+export const defaults: { view?: () => View } = {};
 
 /** `grid-let` elements made here, which mustn't start themselves. */
 export const managed = new WeakSet<Element>();
@@ -127,7 +130,8 @@ class Grid implements Gridlet {
         shown: v => this.#view?.show(v),
         changed: (...a) => this.#changed(...a),
         outline: () => this.#tell({ news: 'outline' }),
-        problem: (code, message) => { this.#emit('problem', { code, message }); this.#tell({ news: 'problem', message }); },
+        restarted: () => this.#tell({ news: 'restarted', message: words.restarted }),
+        problem: (code, message) => { this.#emit('problem', { code, message }); this.#tell({ news: 'problem', code, message }); },
         pause: (pause, wants) => this.#tell({ news: 'pause', pause, wants }),
       }, options.rowKey, this.tune);
       const status = () => { this.#emit('status', this.status); this.#tell({ news: 'status', status: this.status }); };
@@ -135,7 +139,8 @@ class Grid implements Gridlet {
       journal.onlost = () => { status(); void session.reopen(() => journal.reread()); };
       await Promise.race([session.started, ended]);
       check();
-      this.#mount();
+      await Promise.race([this.#mount(), ended]);
+      check();
       this.#ready = true;
       this.#emit('ready', undefined);
       return this;
@@ -148,8 +153,9 @@ class Grid implements Gridlet {
     const base = new URL(this.options.assetBase ?? new URL('.', import.meta.url).href, document.baseURI).href;
     return base.endsWith('/') ? base : base + '/';
   }
-  #mount() {
-    if (!this.options.view) return;
+  async #mount() {
+    const make = this.options.view === undefined ? defaults.view : this.options.view;
+    if (!make) return;
     let el = this.element as HTMLElement;
     if (el.localName !== 'grid-let' || inUse.has(el)) { // so that a host's `grid-let { … }` CSS works in any element
       el = document.createElement('grid-let'); managed.add(el);
@@ -161,30 +167,33 @@ class Grid implements Gridlet {
     root.replaceChildren();
     const session = this.#session!;
     const stage: Stage = {
-      ask: async r => this.#finished(await (r.ask === 'load' ? this.#load(r.book, r.trusted) : this.#send(r, 'user'))),
+      ask: async r => this.#answered(await (r.ask === 'load' ? this.#load(r.book, r.trusted) : this.#send(r, 'user'))),
       select: at => this.#emit('select', at),
-      outline: async () => (await session.known()).outline,
+      outline: () => session.outline(),
+      rows: sheet => session.rows(sheet),
       status: () => this.status,
       takeOver: () => this.takeOver(),
     };
-    this.#view = this.options.view();
-    this.#view.mount(root, stage);
+    this.#view = make();
+    await this.#view.mount(root, stage);
   }
 
   // ---- asking
 
   #send(r: Request, by: 'user' | 'api', pass = false): Promise<Result> {
     if (this.#gone && !pass) return Promise.reject(new GridletError('destroyed', words.destroyed));
-    if (this.options.readOnly && !['window', 'read', 'save', 'stop'].includes(r.ask)) return Promise.reject(new GridletError('read_only', words.hostReadOnly));
+    if (this.options.readOnly && !reads.has(r.ask)) return Promise.reject(new GridletError('read_only', words.hostReadOnly));
     return this.#session!.ask(r, by, pass);
   }
   #finished = ({ done, saved }: Result): Finished => ({ ...(done.tx === undefined ? {} : { tx: done.tx }), saved });
 
+  #answered = ({ done, saved }: Result): Answered => { const { say, ...rest } = done; return { ...rest, saved }; };
+
   /** Finds a place and sends what `f` makes of it, with nothing in between. */
-  async #placed(f: (book: Book) => Request | Promise<Request>): Promise<Result> {
+  async #placed(f: (book: Outline) => Request | Promise<Request>): Promise<Result> {
     if (this.#gone) throw new GridletError('destroyed', words.destroyed);
     const { answer } = await this.#session!.exclusive(async () => {
-      const request = await f((await this.#session!.known()).outline);
+      const request = await f(await this.#session!.known());
       const answer = this.#send(request, 'api', true);
       answer.catch(() => {}); // reported below
       return { answer }; // wrapped, so that `exclusive` doesn't wait for it
@@ -225,7 +234,7 @@ class Grid implements Gridlet {
     }));
   }
   /** Reads the key column as it is now, because rows may have moved or been typed over. */
-  async #row(book: Book, { key, column, sheet: name }: RowPlace): Promise<Range> {
+  async #row(book: Outline, { key, column, sheet: name }: RowPlace): Promise<Range> {
     const rowKey = this.options.rowKey, none = () => new GridletError('no_key', words.noKeyColumn);
     if (rowKey === undefined) throw none();
     const sheet = name === undefined ? book.sheets.find(s => findColumn(s, rowKey) >= 0) : findSheet(book, name);
@@ -247,7 +256,7 @@ class Grid implements Gridlet {
   async type(place: string, text: string): Promise<Finished> {
     return this.#finished(await this.#placed(book => ({ ask: 'type', at: this.#cell(book, place), text })));
   }
-  #cell(book: Book, place: string): CellRef {
+  #cell(book: Outline, place: string): CellRef {
     const p = findPlace(book, place);
     if (p.is !== 'cells' || !p.one) throw new GridletError('bad_range', words.oneCell);
     return { sheet: p.at.sheet, row: p.at.row, col: p.at.col };
@@ -316,10 +325,14 @@ class Grid implements Gridlet {
       const event: ChangeEvent = { tx: undo ? entry.tx : entry.tx.id, label: source?.label ?? '', by };
       // Names may need a round trip. In a line, so that events keep the order of the changes.
       this.#events = this.#events.then(async () => {
-        const known = changes?.length ? await this.#session!.known().catch(() => null) : null;
+        const session = this.#session!, known = changes?.length ? await session.known().catch(() => null) : null;
+        const sheetOf = (c: Change) => known?.sheets.find(s => s.id === c.sheet);
+        /** Where a column is. The outline only lists columns with something to say; the rest have moved only if some were added. */
+        const place = (c: Change) => { const s = sheetOf(c); return s?.columns.find(x => x.id === c.col)?.at ?? (s?.nextCol === COLS ? c.col : -1); };
+        const more = known && (this.options.rowKey !== undefined || changes!.some(c => place(c) < 0)) ? await session.details().catch(() => null) : null;
         if (changes && (known || !changes.length)) event.cells = changes.map(c => {
-          const sheet = known!.outline.sheets.find(s => s.id === c.sheet), key = known!.keys.get(c.sheet)?.get(c.row);
-          const column = sheet?.columns.find(x => x.id === c.col)?.name ?? (sheet ? letters(positionOf(sheet.colOrder, c.col)) : '');
+          const sheet = sheetOf(c), key = more?.keys.get(c.sheet)?.get(c.row), at = place(c);
+          const column = sheet?.columns.find(x => x.id === c.col)?.name ?? (sheet ? letters(at < 0 ? positionOf(more?.colOrder.get(c.sheet) ?? [], c.col) : at) : '');
           return { sheet: sheet?.name ?? '', ...(key === undefined ? {} : { key }), column, before: toPlain(c.before), after: toPlain(c.after) };
         });
         this.#emit('change', event);
@@ -335,6 +348,7 @@ class Grid implements Gridlet {
   // ---- the end
 
   destroy(): Promise<void> {
+    if (!this.#gone && this.#ready) try { this.#view?.finish?.(); } catch (x) { reportError(x); }
     return this.#gone ??= (async () => {
       await null; // so that `#gone` is set before anything looks at it
       this.#ends.abort(new GridletError('destroyed', words.destroyed));

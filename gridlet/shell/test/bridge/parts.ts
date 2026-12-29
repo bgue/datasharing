@@ -7,7 +7,7 @@ import { fromLocalDays, localDays } from '../../src/bridge/values';
 
 export function run(assert: { equal(a: unknown, b: unknown, m?: string): void; deepEqual(a: unknown, b: unknown, m?: string): void; throws(f: () => unknown, e?: object): void }) {
   const book = blankBook('en-US'), one = book.sheets[0]!;
-  one.columns = [{ id: 5, name: 'price' }, { id: 1, name: 'unit cost' }]; one.colOrder = [{ from: 5, count: 1 }, { from: 0, count: 5 }, { from: 6, count: 16378 }];
+  one.columns = [{ at: 0, id: 5, name: 'price' }, { at: 2, id: 1, name: 'unit cost' }]; one.colOrder = [{ from: 5, count: 1 }, { from: 0, count: 5 }, { from: 6, count: 16378 }];
   book.sheets.push({ ...structuredClone(one), id: 's2', name: 'My Orders', headings: 1 }, { ...structuredClone(one), id: 's3', name: 'B2' });
   book.names = [{ name: 'Rates', at: { sheet: 's2', row: 1, col: 1, rows: 2, cols: 2 } }];
   const cells = (t: string) => { const p = findPlace(book, t); return p.is === 'cells' ? [p.at.sheet, p.at.row, p.at.col, p.at.rows, p.at.cols, p.one] : [p.sheet.id, p.col]; };

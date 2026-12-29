@@ -14,6 +14,7 @@ export class Shown {
   readonly rows: number; readonly cols: number;
   /** For each row shown: its position on the sheet, and its id. */
   readonly rowAt: Uint32Array; readonly rowId: Uint32Array;
+  get positions() { return this.rowAt; }
   /** For each cell: an index into `styles`, a C3 tag, and `Flag` bits. */
   readonly style: Uint16Array; readonly kind: Uint8Array; readonly flags: Uint8Array;
   readonly styles: Style[];

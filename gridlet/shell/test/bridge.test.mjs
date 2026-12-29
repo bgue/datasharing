@@ -123,7 +123,7 @@ inPage('views arrive decoded, buffers are used again, and the window returns aft
     const views = notes.views; T.kill();
     await g.set('a3', 'back'); await T.sleep(50);
     const picked = new Promise(r => g.on('select', r)); notes.stage.select({ sheet: 's1', row: 1, col: 1, rows: 1, cols: 1 });
-    const out = { before, sent, views, after: notes.texts, picked: (await picked).row, outline: (await notes.stage.outline()).sheets[0].cells.length, element: document.querySelectorAll('div > grid-let').length };
+    const out = { before, sent, views, after: notes.texts, picked: (await picked).row, outline: (await notes.stage.outline()).sheets[0].dataRows, element: document.querySelectorAll('div > grid-let').length };
     await g.destroy();
     return { ...out, ended: notes.ended, left: document.querySelectorAll('div > grid-let').length };
   });
@@ -131,7 +131,7 @@ inPage('views arrive decoded, buffers are used again, and the window returns aft
   assert.deepEqual(got.before[1], { row: 0, rowAt: [0, 1, 2], rowId: [0, 1, 2], kind: [0, 1, 1, 4, 0, 0, 0, 0, 0], flags: [0, 4, 0, 0, 0, 0, 0, 0, 0], bold: [false, false, false, true, false, false, false, false, false] });
   assert.ok(got.sent.length >= got.views - 1 && got.sent.every(n => n === 65536), 'every buffer but the last goes back');
   assert.deepEqual(got.after, ['', '42', '42', 'naïve 日本', '', '', 'back', '', '']);
-  assert.equal(got.picked, 1); assert.equal(got.outline, 0);
+  assert.equal(got.picked, 1); assert.equal(got.outline, 3);
   assert.deepEqual([got.element, got.ended, got.left], [1, 1, 0]);
 });
 

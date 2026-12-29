@@ -8,7 +8,7 @@ import { cellName, type Pos, type Rect, rectName, rectOf, Shown, toRange, toRef 
 import { Axis, Scroll } from './axis';
 import { contrast, css } from './look';
 import { pointer } from './pointer';
-import { COLS, KIND, type Layout, type Port, type Result, ROWS } from './port';
+import { COLS, KIND, type Layout, type News, type Port, type Result, ROWS } from './port';
 import { make, Rows, type Scene } from './rows';
 import { Selection } from './select';
 import { words } from './words';
@@ -39,6 +39,8 @@ export class Grid {
   readonly frame = make('div', 'frame', { part: 'selection' });
   readonly trace = make('div', 'trace');
   readonly handle = make('div', 'handle');
+  /** What is true for a while, such as that another tab is editing. */
+  private banner = make('div', 'banner', { role: 'status', part: 'banner' });
   private live = make('div', 'sr', { 'aria-live': 'polite' });
   private probe = make('div', 'probe');
 
@@ -66,7 +68,7 @@ export class Grid {
   private widest = 40;
 
   constructor(readonly host: HTMLElement, readonly port: Port, readonly options: GridOptions = {}) {
-    this.root = host.attachShadow({ mode: 'open' });
+    this.root = host.shadowRoot ?? host.attachShadow({ mode: 'open' }); // the bridge has made one already
     const layout = port.layout(), shown = new Shown(layout.hidden);
     this.scene = { layout, shown, rows: new Axis(1, 36, []), cols: new Axis(1, 120, []), sel: this.sel, view: null, echoes: new Map(), shift: 0, head: 36, side: 40, locked: !!options.lockStyles };
     this.rows = new Rows(this.scene);
@@ -80,7 +82,8 @@ export class Grid {
     this.space.append(this.table, this.frame, this.trace, this.handle, this.editor.box);
     this.box.append(this.space);
     this.line.el.hidden = options.line === false;
-    this.app.append(this.line.el, this.box, this.notes.el, this.live, this.probe, make('div', 'sr', { id: 'leave' }, words.leave));
+    this.banner.hidden = true;
+    this.app.append(this.line.el, this.banner, this.box, this.notes.el, this.live, this.probe, make('div', 'sr', { id: 'leave' }, words.leave));
     this.root.append(this.app);
 
     this.on(this.box, 'scroll', () => this.scrolled());
@@ -89,9 +92,11 @@ export class Grid {
     const sizes = new ResizeObserver(() => this.measure());
     sizes.observe(this.box); sizes.observe(this.probe);
     this.stop.push(() => sizes.disconnect(), port.listen(n => {
-      if (n.news === 'note') this.notes.show(n.message);
-      else if (n.news === 'layout') { this.scene.layout = n.layout; this.learn(); }
+      if (n.news === 'note') this.notes.show(n.message, n.stays ? { label: words.hide, run: () => {} } : undefined, n.stays);
+      else if (n.news === 'state') this.state(n);
+      else if (n.news === 'layout') this.relayout(n.layout);
       else if (n.view.sheet === this.scene.layout.sheet) { this.scene.view = n.view; this.settleEchoes(); this.rows.weigh(); this.render(true); if (JSON.stringify(this.rows.peek(this.sel.active)) !== this.known) this.know(); }
+      else this.scene.view = null; // the old view's buffer has gone back
     }));
     this.learn();
     this.look();
@@ -99,7 +104,7 @@ export class Grid {
     this.on(matchMedia('(prefers-color-scheme: dark)'), 'change', () => this.warn());
   }
 
-  destroy() { this.editor.commit(); for (const f of this.stop) f(); cancelAnimationFrame(this.frameNo); this.notes.hide(); this.root.replaceChildren(); }
+  destroy() { this.editor.commit(); for (const f of this.stop) f(); cancelAnimationFrame(this.frameNo); this.notes.hide(); this.root.replaceChildren(); this.root.adoptedStyleSheets = []; }
   on<T extends EventTarget>(target: T, type: string, f: (e: any) => void, options?: AddEventListenerOptions) {
     target.addEventListener(type, f, options); this.stop.push(() => target.removeEventListener(type, f, options));
   }
@@ -126,6 +131,33 @@ export class Grid {
     if (w === this.page.w && tall === this.page.h) return;
     this.page = { ...this.page, w, h: tall };
     this.resize(); this.render();
+  }
+  private relayout(layout: Layout) {
+    const other = layout.sheet !== this.scene.layout.sheet;
+    this.scene.layout = layout;
+    if (!other) return this.learn();
+    // Another sheet, because the one shown has gone. Nothing on the screen belongs to it.
+    this.scene.view = null; this.editor.cancel(); this.scene.echoes.clear(); this.source = undefined; this.wasActive = '';
+    this.asked = { row: -1, col: -1, rows: 0, cols: 0 };
+    this.sel.stopAdding(); this.sel.to({ row: 0, col: 0 });
+    this.learn(); this.look(this.sel.active);
+  }
+  /** Goes back to what the core knows, for example after a width was refused. */
+  settle() { this.scene.layout = this.port.layout(); this.learn(); }
+  private state({ editable, banner }: Extract<News, { news: 'state' }>) {
+    for (const input of [this.editor.box, this.line.input]) input.readOnly = !editable;
+    this.table.setAttribute('aria-readonly', String(!editable));
+    this.handle.classList.toggle('off', !editable);
+    this.banner.replaceChildren();
+    if (banner) {
+      this.banner.append(make('span', '', {}, banner.message));
+      if (banner.action) {
+        const b = make('button', '', { type: 'button', part: 'button' }, banner.action.label), { run } = banner.action;
+        b.addEventListener('click', () => { run(); this.focus(); });
+        this.banner.append(b);
+      }
+    }
+    this.banner.hidden = !banner;
   }
   /** Takes in a new layout. */
   private learn() {

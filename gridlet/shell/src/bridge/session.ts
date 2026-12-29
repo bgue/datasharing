@@ -1,18 +1,21 @@
-import type { Answer, Book, Change, JournalEntry, Op, Reply, Request, Transaction, Value } from '../c1';
+import type { Answer, Book, Change, JournalEntry, Op, Outline, Reply, Request, Run, Transaction, Value } from '../c1';
 import { GridletError } from './errors';
 import { foldable, type Journal, type Numbered, type Outcome } from './journal';
 import { Link } from './link';
+import { placer, ROWS } from './places';
 import { Shown } from './shown';
+import type { RowFacts } from './view';
 import { words } from './words';
 
 type Done = Extract<Reply, { say: 'done' }>;
 export interface Result { done: Done; saved: boolean }
-/** The book without cells and rows, and with `rowKey` each row id's key. */
-export interface Known { outline: Book; keys: Map<string, Map<number, string>> }
+/** What only the whole book tells, by sheet. With `rowKey`, `keys` holds each row id's key. */
+export interface Details { keys: Map<string, Map<number, string>>; colOrder: Map<string, Run[]>; rows: Map<string, RowFacts> }
 export interface Hooks {
   shown(v: Shown): void;
   changed(entry: JournalEntry, source: Transaction | undefined, changes: Change[] | undefined, asked: 'user' | 'api'): void;
   outline(): void;
+  restarted(): void;
   problem(code: 'set_aside' | 'crashed', message: string): void;
   pause(pause: string, wants: unknown): void;
 }
@@ -32,12 +35,14 @@ interface Waiting {
 }
 type Loaded = { link: Link } | { refused: string } | { crashed: string } | { error: GridletError };
 
-const reads = new Set<Request['ask']>(['window', 'read', 'save', 'stop']);
+/** Requests that change nothing in the book. */
+export const reads: ReadonlySet<Request['ask']> = new Set(['window', 'read', 'save', 'stop', 'outline', 'source', 'summary', 'edge', 'text_of']);
 const onceOnly = new Set<Request['ask']>(['run', 'answer', 'load']); // may already have done something outside the book
 const MOST_FALLS = 8;
 
 /** True if the operation can't change an outline. */
 const small = (op: Op) => op.op === 'set' || ((op.op === 'clear' || op.op === 'style') && op.at.rows !== null && op.at.cols !== null);
+const tall = (op: Op) => op.op === 'size' && op.axis === 'row';
 /** True if the request can change what a name or an address means. */
 const moves = (r: Request) => r.ask === 'apply' ? !r.tx.ops.every(small) : ['undo', 'redo', 'run', 'answer', 'load', 'sort_by'].includes(r.ask);
 
@@ -59,7 +64,12 @@ export class Session {
   #open = new Set<Promise<unknown>>();
   #window: { request: Request; tries: number } | null = null;
   #shown: Shown | null = null;
-  #known: Promise<Known> | null = null;
+  #known: Promise<Outline> | null = null;
+  #details: Promise<Details> | null = null;
+  /** Some row may have a height of its own. */
+  #tall = false;
+  /** The core crashed, and nobody has been told anything about it yet. */
+  #fell = false;
   #falls = 0;
   #run = 0;
   #stopping: ReturnType<typeof setTimeout> | undefined;
@@ -74,7 +84,6 @@ export class Session {
   constructor(private files: string, readonly journal: Journal, private hooks: Hooks, private rowKey: string | undefined, private tune: Tuning) {
     this.started = new Promise((ok, no) => { this.#up = { ok, no }; });
     this.started.catch(() => {});
-    if (!journal.entries.length) this.#known = Promise.resolve(this.#learn(journal.base!));
     void this.#start();
   }
 
@@ -135,16 +144,27 @@ export class Session {
     });
   }
 
-  /** There is no lighter request than `save` for this, so it is kept until something changes it. */
-  known(): Promise<Known> {
-    if (this.#known) return this.#known;
-    const k = this.ask({ ask: 'save' }, 'api').then(r => this.#learn(r.done.book!));
-    this.#known = k;
+  /** Asks for the outline as it is now. */
+  outline(): Promise<Outline> {
+    const k = this.#known = this.ask({ ask: 'outline' }, 'api').then(r => r.done.outline!);
     k.catch(() => { if (this.#known === k) this.#known = null; });
     return k;
   }
-  #learn(book: Book): Known {
-    const keys: Known['keys'] = new Map(), want = this.rowKey?.toLowerCase();
+  /** An outline whose names and addresses are right. How far the data goes may be out of date. */
+  known(): Promise<Outline> { return this.#known ?? this.outline(); }
+  /** There is no lighter request than `save` for these, so they are asked for only when needed, and kept until they change. */
+  details(): Promise<Details> {
+    if (this.#details) return this.#details;
+    const k = this.#details = this.ask({ ask: 'save' }, 'api').then(r => this.#learn(r.done.book!));
+    k.catch(() => { if (this.#details === k) this.#details = null; });
+    return k;
+  }
+  async rows(sheet: string): Promise<RowFacts> {
+    const shown = (await this.known()).sheets.find(s => s.id === sheet)?.shownRows ?? ROWS;
+    return (shown < ROWS || this.#tall ? (await this.details()).rows.get(sheet) : undefined) ?? { hidden: [], heights: [] };
+  }
+  #learn(book: Book): Details {
+    const keys: Details['keys'] = new Map(), want = this.rowKey?.toLowerCase();
     if (want !== undefined) for (const s of book.sheets) {
       const col = s.columns.find(c => c.name?.toLowerCase() === want)?.id;
       if (col === undefined) continue;
@@ -155,13 +175,17 @@ export class Session {
       }
       keys.set(s.id, m);
     }
-    return { outline: { ...book, sheets: book.sheets.map(s => ({ ...s, cells: [], rows: [] })) }, keys };
+    const rows: Details['rows'] = new Map(book.sheets.map(s => {
+      const place = placer(s.rowOrder), heights = s.rows.flatMap(r => r.px === undefined ? [] : [{ row: place.one(r.id), px: r.px }]);
+      return [s.id, { hidden: place.runs(s.hidden), heights: heights.sort((a, b) => a.row - b.row) }];
+    }));
+    return { keys, colOrder: new Map(book.sheets.map(s => [s.id, s.colOrder])), rows };
   }
   #remember(changes: Change[] | undefined) {
-    if (this.rowKey === undefined || !this.#known) return;
-    if (!changes) { this.#known = null; return; }
+    if (this.rowKey === undefined || !this.#details) return;
+    if (!changes) { this.#details = null; return; }
     const want = this.rowKey.toLowerCase();
-    this.#known.then(({ outline, keys }) => {
+    void Promise.all([this.known(), this.#details]).then(([outline, { keys }]) => {
       for (const s of outline.sheets) {
         const col = s.columns.find(c => c.name?.toLowerCase() === want)?.id, m = keys.get(s.id);
         if (m) for (const c of changes) if (c.sheet === s.id && c.col === col) {
@@ -189,8 +213,9 @@ export class Session {
         const { row, outcome } = this.journal.add(reply.entry), owner = w ?? [...this.#waiting.values()].find(x => !reads.has(x.request.ask));
         if (owner) { owner.row = row; owner.outcome = outcome; }
         const tx = this.#source(reply.entry);
-        if (!tx?.ops.every(small)) this.#renewed(null);
-        return;
+        if (!tx?.ops.every(small)) this.#forget();
+        if (tx?.ops.some(tall)) this.#tall = true;
+        return quietly(() => this.hooks.outline());
       }
       case 'pause': return this.hooks.pause(reply.pause, reply.wants);
       case 'refused':
@@ -203,13 +228,22 @@ export class Session {
         if (w.request.ask !== 'window') this.#falls = 0;
         if (w.request.ask === 'load') {
           w.outcome = this.journal.replace(w.request.book, w.request.trusted);
-          this.#renewed(Promise.resolve(this.#learn(w.request.book)));
+          this.#renewed();
+          // The new book has no window yet. If the sheet has gone, the screen will ask for another.
+          if (this.#window) this.ask(this.#window.request).catch(() => {});
         }
         this.#calm();
         return void this.#finish(w, reply);
     }
   }
-  #renewed(known: Promise<Known> | null) { this.#known = known; quietly(() => this.hooks.outline()); }
+  #forget() { this.#known = this.#details = null; }
+  /** The journal is another one now, or has lost something. */
+  #renewed() {
+    this.#forget();
+    this.#tall = this.journal.base!.sheets.some(s => s.rows?.some(r => r.px !== undefined)) || this.journal.entries.some(r => r.entry.j === 'do' && r.entry.tx.ops.some(tall));
+    quietly(() => this.hooks.outline());
+  }
+  #problem(code: 'set_aside' | 'crashed', message: string) { this.#fell = false; this.hooks.problem(code, message); }
   #source(e: JournalEntry): Transaction | undefined {
     if (e.j === 'do') return e.tx;
     const made = this.journal.entries.findLast(r => r.entry.j === 'do' && r.entry.tx.id === e.tx)?.entry;
@@ -237,6 +271,7 @@ export class Session {
 
   #crashed() {
     this.#link = null;
+    this.#fell = !this.#stopped;
     this.#calm();
     const waiting = [...this.#waiting.values()], again: Waiting[] = [];
     this.#waiting.clear();
@@ -261,7 +296,7 @@ export class Session {
     if (w.tries < 2) return false;
     if (this.#window?.request === w.request) this.#window = null;
     w.no(new GridletError('crashed', words.requestDropped));
-    this.hooks.problem('set_aside', words.requestDropped);
+    this.#problem('set_aside', words.requestDropped);
     return true;
   }
 
@@ -295,13 +330,14 @@ export class Session {
       crashes = 0;
       const tx = this.#source(bad[0]!.entry);
       void this.journal.setAside(bad);
-      this.#renewed(null);
-      this.hooks.problem('set_aside', bad.length > 1 ? words.setAsideRest(bad.length) : words.setAside(tx?.label ?? ''));
+      this.#renewed();
+      this.#problem('set_aside', bad.length > 1 ? words.setAsideRest(bad.length) : words.setAside(tx?.label ?? ''));
     }
   }
   #starts = 0;
   #adopt(link: Link) {
-    this.#link = link; this.#starts++;
+    this.#link = link;
+    if (!this.#starts++) this.#renewed();
     link.onanswer = (a, b) => this.#receive(a, b);
     link.oncrash = () => this.#crashed();
     if (this.#window && !this.#queue.some(w => w.request === this.#window!.request)) {
@@ -317,6 +353,7 @@ export class Session {
     }
     this.#drain();
     this.#up.ok();
+    if (this.#fell) { this.#fell = false; quietly(() => this.hooks.restarted()); }
   }
   async #load(base: Book, trusted: boolean, rows: readonly Numbered[]): Promise<Loaded> {
     let link: Link;
@@ -390,8 +427,8 @@ export class Session {
     }
     await change();
     if (run !== this.#run || this.#closing) return;
-    this.#renewed(null);
-    this.#dead = null;
+    this.#renewed();
+    this.#dead = null; this.#fell = false;
     await this.#start();
   }
 
@@ -403,7 +440,7 @@ export class Session {
     for (const w of [...this.#recovered, ...this.#waiting.values(), ...this.#queue]) w.no(e);
     this.#recovered = []; this.#waiting.clear(); this.#queue = [];
     this.#up.no(e);
-    if (this.#starts) this.hooks.problem('crashed', e.message);
+    if (this.#starts) this.#problem('crashed', e.message);
   }
   /** Waits for changes already asked for, but not for a calculation that never ends. */
   async close(last?: () => Promise<void>) {
