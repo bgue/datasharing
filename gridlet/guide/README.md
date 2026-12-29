@@ -135,5 +135,5 @@ Other parts are `cell`, `row-number`, `total`, `selection`, `line`, `button`, `m
 - **Security policy.** With a strict `Content-Security-Policy`, allow `script-src 'self'`, `style-src 'self'`, `worker-src 'self'` and `connect-src 'self'`. Don't send the policy with `gridlet-worker.js` itself, or add `'wasm-unsafe-eval'` there. If WebAssembly is blocked, it works all the same, only slower; `grid.engine` says which is running.
 - **Errors** have a fixed `code`, such as `unknown` or `read_only`, and a sentence you can show to people.
 - **When you are done** with it, call `grid.destroy()`. It finishes what is being saved first.
-- **Size:** about 355 KB if your server compresses with Brotli.
+- **Size:** about 300 KB if your server compresses with Brotli. Sheets with scripts fetch 63 KB more. Put **all** the files on your site: each is fetched only when it is needed.
 - **Not there yet:** several people editing at once, charts.

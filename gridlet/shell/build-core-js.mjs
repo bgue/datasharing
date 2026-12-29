@@ -11,6 +11,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { transform } from 'esbuild';
+import { split } from './split-core.mjs';
 
 const tools = join(dirname(createRequire(import.meta.url).resolve('binaryen')), 'bin');
 const start = (tool, ...args) => promisify(execFile)(process.execPath, [join(tools, tool), ...args], { maxBuffer: 1 << 26 });
@@ -18,14 +19,19 @@ const run = (tool, ...args) => start(tool, '--all-features', ...args);
 
 /** What the Rust compiler uses, and so what browsers must have already. The core must not come to need more. */
 const FEATURES = ['--mvp-features', ...['mutable-globals', 'sign-ext', 'nontrapping-float-to-int', 'bulk-memory', 'reference-types', 'multivalue'].map(f => `--enable-${f}`)];
-/** The same core, a tenth smaller. Nothing is moved into its callers, as that makes it larger to download. */
-export async function packed(wasm) {
+/** The same core, a tenth smaller: whole, and cut in two as split-core.mjs says. Nothing is moved into its callers, as that makes it larger to download. */
+async function pack(wasm) {
   const dir = await mkdtemp(join(tmpdir(), 'gridlet-'));
   try {
-    const from = join(dir, 'core.wasm'), to = join(dir, 'packed.wasm');
+    const file = n => join(dir, n), from = file('core.wasm'), to = file('packed.wasm'), as = async (name, wat) => {
+      await writeFile(file(name + '.wat'), wat); await start('wasm-as', ...FEATURES, file(name + '.wat'), '-o', file(name + '.wasm'));
+      await start('wasm-opt', ...FEATURES, '--remove-unused-module-elements', '--reorder-functions', '--strip-debug', file(name + '.wasm'), '-o', to); return readFile(to);
+    };
     await writeFile(from, wasm);
-    await start('wasm-opt', ...FEATURES, '-O2', '-s', '1', '-ocimfs', '0', '-aimfs', '0', '-fimfs', '0', from, '-o', to);
-    return await readFile(to);
+    await start('wasm-opt', ...FEATURES, '-O2', '-s', '1', '-ocimfs', '0', '-aimfs', '0', '-fimfs', '0', '-g', from, '-o', to);
+    await start('wasm-dis', ...FEATURES, to, '-o', file('all.wat'));
+    const all = await readFile(file('all.wat'), 'utf8'), { first, second } = split(all);
+    return { whole: await as('whole', all), core: await as('first', first), scripts: await as('second', second) };
   } finally { await rm(dir, { recursive: true, force: true }); }
 }
 
@@ -113,14 +119,21 @@ export async function translate(wasm, { level = '-O2', minify = true } = {}) {
   } finally { await rm(dir, { recursive: true, force: true }); }
 }
 
-/** As `translate`, but kept beside the installed packages, since a core takes about a minute. */
-export async function translated(wasm) {
-  const hash = createHash('sha256').update(wasm).update(await readFile(fileURLToPath(import.meta.url))).digest('hex').slice(0, 20);
-  const dir = fileURLToPath(new URL('node_modules/.cache/gridlet/', import.meta.url)), kept = `${dir}${hash}.js`;
-  try { return await readFile(kept, 'utf8'); } catch { /* not yet */ }
-  const js = await translate(wasm);
+/** Results are kept beside the installed packages, since a core takes about a minute. */
+async function kept(wasm, end, make) {
+  const hash = createHash('sha256').update(wasm); for (const f of ['build-core-js.mjs', 'split-core.mjs']) hash.update(await readFile(fileURLToPath(new URL(f, import.meta.url))));
+  const dir = fileURLToPath(new URL('node_modules/.cache/gridlet/', import.meta.url)), kept = `${dir}${hash.digest('hex').slice(0, 20)}${end}`;
+  try { return await readFile(kept); } catch { /* not yet */ }
+  const made = await make();
   await mkdir(dir, { recursive: true });
-  await writeFile(`${kept}.${process.pid}`, js);
+  await writeFile(`${kept}.${process.pid}`, made);
   await rename(`${kept}.${process.pid}`, kept); // two at once must not read half of it
-  return js;
+  return Buffer.from(made);
+}
+/** As `translate`, but kept. */
+export const translated = async wasm => String(await kept(wasm, '.js', () => translate(wasm)));
+/** What ships: `core` and `scripts`, and both in one as `whole`, for `translated`. */
+export async function shipped(wasm) {
+  let parts; const part = n => kept(wasm, `.${n}.wasm`, async () => (await (parts ??= pack(wasm)))[n]);
+  return { whole: await part('whole'), core: await part('core'), scripts: await part('scripts') };
 }

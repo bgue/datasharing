@@ -1,4 +1,4 @@
-import { CoreMissing, type Core, type CoreOut } from './core';
+import { CoreMissing, type Core, type CoreOut, type Scripts } from './core';
 import { localDays, newSeed } from './values';
 import { words } from './words';
 
@@ -19,6 +19,10 @@ import { words } from './words';
  *   library(place, index)                          puts the core's own function at table `index` at `place` in g.lib
  *   fuel() -> i32, set_fuel(i32)                   g.fuel, which Rust can't share as a global
  *   now() -> f64, seed() -> i32                    for transactions the core makes; C1 section 2
+ *   rest()                                         only in what ships: brings the part that only scripts need, before it returns
+ *
+ * What ships is cut in two by split-core.mjs. gridlet_scripts.wasm is told to be there by a global of the core, whose name is
+ * different for every build, so that files of two builds never mix.
  */
 const LIBRARY = 1024; // C4 functions first, then C3's helpers from 512
 interface Exports {
@@ -36,10 +40,18 @@ async function download(url: string): Promise<ArrayBuffer> {
   return got.arrayBuffer(); // not compileStreaming: many hosts serve .wasm with the wrong type
 }
 
-/** js-core.ts gives its own `WebAssembly` and `get`. */
-export async function loadWasmCore(out: CoreOut, url: string, WebAssembly = globalThis.WebAssembly, get = download): Promise<Core> {
+/** While the core is at work it can't wait for a promise. This is a worker, so nobody sees it wait. */
+function downloadNow(url: string): ArrayBuffer {
+  const got = new XMLHttpRequest(); got.open('GET', url, false); got.responseType = 'arraybuffer'; got.send();
+  if (got.status !== 200) throw Error(String(got.status));
+  return got.response as ArrayBuffer;
+}
+
+/** `scripts`: whether their part is needed at once, or is likely to be. js-core.ts gives its own `WebAssembly` and `get`. */
+export async function loadWasmCore(out: CoreOut, url: string, scripts?: Scripts, WebAssembly = globalThis.WebAssembly, get = download, rest = url.replace('gridlet_core', 'gridlet_scripts')): Promise<Core> {
   let bytes: ArrayBuffer;
-  try { bytes = await get(url); } catch { throw new CoreMissing('no_files', words.noFiles(url)); }
+  const missing = (what: string) => () => { throw new CoreMissing('no_files', words.noFiles(what)); }, second = scripts === 'now' ? get(rest) : null; second?.catch(() => {});
+  bytes = await get(url).catch(missing(url));
 
   const fuel = new WebAssembly.Global({ value: 'i32', mutable: true }, 0);
   const lib = new WebAssembly.Table({ element: 'anyfunc', initial: LIBRARY });
@@ -47,7 +59,10 @@ export async function loadWasmCore(out: CoreOut, url: string, WebAssembly = glob
   // Made afresh each time: the memory may have grown, which empties older arrays.
   const at = (address: number, length: number) => new Uint8Array(core.memory.buffer, address >>> 0, length >>> 0);
   const free = new Map<number, number[]>(); // released places in the table, by how many
+  const join = (b: ArrayBuffer) => { if (!joined) { new WebAssembly.Instance(new WebAssembly.Module(b), { core: core as unknown as WebAssembly.ModuleImports, host }); joined = true; } };
+  let joined = false;
   const host = {
+    rest() { try { join(downloadNow(rest)); } catch { missing(rest)(); } },
     answer: (a: number, n: number, view: number, viewLength: number) => out.answer(at(a, n), view ? at(view, viewLength) : undefined),
     compile(a: number, n: number, count: number) {
       const table = core.__indirect_function_table;
@@ -85,9 +100,17 @@ export async function loadWasmCore(out: CoreOut, url: string, WebAssembly = glob
   try { core = (await WebAssembly.instantiate(module, { host })).exports as unknown as Exports; }
   catch { throw new CoreMissing('bad_core', words.badCore); }
   if (!core.memory || !core.__indirect_function_table || !core.gridlet_alloc || !core.gridlet_ask) throw new CoreMissing('bad_core', words.badCore);
+  // The core from cargo, and the one in JavaScript, are in one piece.
+  if (!Object.keys(core).some(k => /^v\d/.test(k))) joined = true;
+  if (second) { const b = joined ? null : await second.catch(missing(rest)); if (b) try { join(b); } catch { throw new CoreMissing('bad_core', words.badCore); } }
+  let coming: Promise<void> | null = null;
+  const fetchScripts = () => joined ? null : coming ??= get(rest).then(join).catch(missing(rest)).finally(() => { coming = null; });
+  // If this fails, it is tried again when there is a script.
+  if (scripts) fetchScripts()?.catch(() => {});
   core.gridlet_start?.();
 
   return {
+    scripts: fetchScripts,
     ask(message) {
       const a = core.gridlet_alloc(message.length);
       at(a, message.length).set(message);

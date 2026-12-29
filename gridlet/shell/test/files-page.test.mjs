@@ -29,7 +29,7 @@ async function start(t, options = {}, device = 'desktop') {
   await p.evaluate(o => T.make({ book: [{ item: 'Tea', price: 2 }], scripts: true, extensions: ['files'], ...o }), options);
   const root = p.locator('#a'), dialog = root.getByRole('dialog'), press = name => dialog.getByRole('button', { name, exact: true }).click(), title = want => until(() => dialog.locator('h2').textContent(), want);
   const act = async name => { await root.getByRole('button', { name: 'Do…' }).click(); await press(name); };
-  return { p, root, dialog, press, act, title, note: root.locator('.note'), asked: () => asked.filter(a => /gridlet-files/.test(a)).length,
+  return { p, root, dialog, press, errors, act, title, note: root.locator('.note'), asked: () => asked.filter(a => /gridlet-files/.test(a)).length, got: r => asked.filter(a => r.test(a)).length,
     pick: async (name, text) => { const wait = p.waitForEvent('filechooser'); await act('Open a file…'); await (await wait).setFiles({ name, mimeType: 'text/plain', buffer: Buffer.from(text) }); },
     saves: async (name, then) => { const wait = p.waitForEvent('download'); await act(name); await then?.(); const d = await wait; return [d.suggestedFilename(), String(await readFile(await d.path()))]; },
     read: at => p.evaluate(at => T.g.read(at), at), shot: async n => { if (process.env.FILES_SHOTS) await p.screenshot({ path: `${process.env.FILES_SHOTS}/${n}.png` }); } };
@@ -87,4 +87,26 @@ test('a host gives CSV text as a book, and opens and saves files itself', async 
     const { csv, summary } = await T.g.openFile(new Blob(['a,b\n03/04/2026,x\n']), { csv: { dates: 'dmy' } }), day = (await T.g.get('a1')).getDate();
     await T.g.openFile(copy); return [text, risky, a, csv, summary, day, await T.g.get('b2'), await T.code(T.g.saveFile({ as: 'csv', sheet: 'None' })), await T.code(T.g.saveFile()), await T.code(T.g.load(''))];
   }), ['item,price\r\nTea,2\r\nCake,3.5\r\n', 0, 1.5, { separator: ',', decimal: '.', dates: 'dmy', names: true }, '1 row and 2 columns.', 3, 3.5, 'unknown', 'not_on', 'bad_file']);
+});
+test('the part that only scripts need comes with the first script, or beforehand where people may write some', async t => {
+  const s = await start(t, { scripts: false }), { p } = s, asked = () => p.evaluate(() => performance.now()).then(() => s.got(/gridlet_scripts/));
+  await p.evaluate(() => T.g.type('b2', '=b1*2')); await p.evaluate(() => T.g.undo()); assert.equal(await asked(), 0);
+  await p.evaluate(() => T.g.apply({ ops: [{ op: 'button', sheet: 's1', id: 'go', label: 'Go' }, { op: 'script', id: 'go', source: 'on click of [Go]\n  set a5 to 9\nend' }] }));
+  await s.root.getByRole('button', { name: 'Go' }).click(); await until(() => p.evaluate(() => T.g.get('a5')), 9); assert.equal(await asked(), 1);
+  const book = await p.evaluate(() => T.g.save()); await p.evaluate(b => T.make({ book: b }, 'b'), book); assert.equal(await asked(), 2); // at once, with the core
+  await p.evaluate(() => T.make({ scripts: true }, 'c')); await until(asked, 3);
+});
+test('without the part for scripts, or the script editor, the sheet goes on and says what is missing', async t => {
+  const s = await start(t), { p } = s; let gone = true;
+  await p.context().route(/gridlet[-_](scripts|writer)/, r => gone ? r.abort() : r.continue());
+  await p.evaluate(() => T.make({}, 'b')); await p.evaluate(() => T.g.set('a1', 4)); // no `scripts`, so nothing was asked for
+  const add = () => p.evaluate(() => T.g.apply({ ops: [{ op: 'script', id: 'go', source: 'on click of [Go]\n  set a5 to 9\nend' }] }).then(() => 'fine', e => `${e.code} ${e.message}`));
+  const said = await add(); assert.match(said, /^no_files .*gridlet_scripts/); assert.equal(await p.evaluate(() => T.g.get('a1')), 4);
+  const whole = await p.evaluate(() => T.g.save()).then(b => p.evaluate(b => T.g.load(b).then(() => 'fine', e => e.code), { ...b, scripts: [{ id: 'x', source: 'on open\nend' }] }));
+  assert.equal(whole, 'no_files'); assert.equal(await p.evaluate(() => T.g.get('a1')), 4);
+  gone = false; assert.equal(await add(), 'fine'); assert.equal(await p.evaluate(() => T.g.get('a1')), 4);
+  gone = true; await p.evaluate(() => T.make({ scripts: true }, 'c')); const c = p.locator('#c'), open = async () => { await c.getByRole('button', { name: 'Do…' }).click(); await c.getByRole('button', { name: 'Scripts…' }).click(); };
+  await open(); await c.getByText(/gridlet-writer\.js/).first().waitFor();
+  gone = false; await open(); await c.getByRole('textbox', { name: 'The script' }).waitFor();
+  for (let i = s.errors.length; i--;) if (s.errors[i] === 'Failed to load resource: net::ERR_FAILED') s.errors.splice(i, 1); // the browser's own
 });

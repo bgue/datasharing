@@ -1,48 +1,20 @@
-import { CoreMissing, type Core, type CoreOut, type MakeCore } from './core';
+import type { Core, CoreOut } from './core';
 import { Refused, read, type Read } from './js-read';
 import { Memory, functions } from './js-run';
 import { loadWasmCore } from './wasm-core';
-import { words } from './words';
 
 /*
  * Gridlet without WebAssembly: for browsers and pages that forbid it. There is no second engine. gridlet_core.js is the
  * same compiled core, translated when it is built (build-core-js.mjs), and what the core compiles is translated here.
+ * This is gridlet-fallback.js, which load.ts fetches only there.
  */
-
-/** `allowed`: WebAssembly works here. `forbidden`: it exists, but may not be used. `missing`: it doesn't exist. */
-function state(): 'allowed' | 'forbidden' | 'missing' {
-  if (typeof WebAssembly !== 'object' || typeof WebAssembly.Module !== 'function') return 'missing';
-  try { new WebAssembly.Instance(new WebAssembly.Module(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]))); return 'allowed'; }
-  catch { return 'forbidden'; }
-}
-
-/** The compiled core, or the same in JavaScript if that is asked for or nothing else works. */
-export const loadCore: MakeCore = async (out, url, only) => {
-  const wasm = state();
-  let why: unknown = new CoreMissing('no_wasm', words.noWasm);
-  if (only !== 'js' && wasm === 'allowed') {
-    // What a core says before it has started doesn't count, as another may follow.
-    let started = false;
-    try {
-      const core = await loadWasmCore({ answer: (...a) => { if (started) out.answer(...a); } }, url);
-      started = true;
-      return Object.assign(core, { engine: 'wasm' as const });
-    } catch (e) {
-      if (e instanceof CoreMissing && e.code === 'no_files') throw e;
-      why = e;
-    }
-  }
-  // A policy that forbids WebAssembly forbids `new Function` too, and would report the attempt.
-  try { return await loadJsCore(out, url.replace(/\.wasm(?=$|\?)/, '.js'), wasm !== 'forbidden'); }
-  catch (e) { console.warn('Gridlet:', e); throw why; }
-};
 
 let known: boolean | null = null;
 const canWrite = () => known ??= (() => { try { return new Function('return 1')() === 1; } catch { return false; } })();
 
 /** `source`: whether trying `new Function` is all right. */
 export async function loadJsCore(out: CoreOut, url: string, source = true, get: (url: string) => Promise<unknown> = url => import(url)): Promise<Core> {
-  const core = await loadWasmCore(out, url, imitation(source ? canWrite : () => false), async () => ((await get(url)) as { default: ArrayBuffer }).default);
+  const core = await loadWasmCore(out, url, undefined, imitation(source ? canWrite : () => false), async () => ((await get(url)) as { default: ArrayBuffer }).default);
   return Object.assign(core, { engine: 'js' as const });
 }
 

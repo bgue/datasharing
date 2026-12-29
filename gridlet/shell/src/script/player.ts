@@ -3,7 +3,7 @@ import type { Grid } from '../grid/grid';
 import type { Result } from '../grid/port';
 import { make } from '../grid/rows';
 import { call, type Reach } from './call';
-import { Writer } from './writer';
+import type { Writer } from './writer';
 import { css } from './look';
 import { button } from './parts';
 import { Filler } from './filler';
@@ -27,9 +27,11 @@ export interface Needs {
   /** What scripts may call. */
   reach: Reach;
   region(): string;
-  /** Whether people may write scripts. */
-  write: boolean;
+  /** Fetches the script editor, where people may write scripts. */
+  writer?(): Promise<typeof import('./writer')>;
 }
+/** What a run came back with. */
+export interface Wrong { script: string; handler: string; message: string }
 interface Start { script: string; handler: string; at?: CellRef; with?: string }
 const SETTLED = 150; // ms without moving, for `on select of …`
 const STOP_AFTER = 1000; // docs/LANGUAGE.md
@@ -62,7 +64,7 @@ export class Player {
   private allowed = new Set<string>();
   /** How far it says it is. */
   private far = '';
-  readonly writer: Writer | null;
+  private writer: Writer | null = null;
 
   constructor(private g: Grid, private needs: Needs) {
     try { const s = new CSSStyleSheet(); s.replaceSync(css); g.root.adoptedStyleSheets.push(s); } catch { g.root.append(make('style', '', {}, css)); }
@@ -76,11 +78,21 @@ export class Player {
       return null;
     }, () => this.stop(), needs.region);
     this.filler = new Filler(g.app, this.reply, () => this.stop(), needs.region);
-    this.writer = needs.write ? new Writer(g, needs, (script, handler, what) => this.run(script, handler, what)) : null;
     this.draw();
     addEventListener('online', this.online); addEventListener('offline', this.offline);
   }
   destroy() { this.gone = true; this.due = []; clearTimeout(this.moved); removeEventListener('online', this.online); removeEventListener('offline', this.offline); this.finished(); }
+
+  /** Opens the script editor, at a mistake if there is one. */
+  async write(wrong?: Wrong) {
+    const { g, needs } = this;
+    if (!this.writer) {
+      let made; try { made = await needs.writer!(); } catch (e) { if (!this.gone) g.notes.show((e as Error).message); return; }
+      if (this.gone) return;
+      this.writer ??= new made.Writer(g, needs, (script, handler, what) => this.run(script, handler, what)); // two taps
+    }
+    await this.writer.open(wrong);
+  }
 
   /** Runs every script that has a handler for this. */
   happened(event: 'open' | 'online' | 'offline') { for (const l of this.listens) if (l.handler === event) this.start(l); }
@@ -126,7 +138,7 @@ export class Player {
     // `Line 4: …` or `Line 4, in discount: …`, as core/src/engine/words.rs writes it. Mistakes come a line each; the first will do.
     const m = /^Line (\d+)(?:, in ([^:]+))?: (.*)/.exec(r.message);
     if (!m) return g.notes.show(r.message);
-    const show = this.writer && { label: words.showMe, run: () => { void this.writer!.open({ script, handler, message: r.message }); } };
+    const show = this.needs.writer && { label: words.showMe, run: () => { void this.write({ script, handler, message: r.message }); } };
     g.notes.show(words.failed(what, m[1]!, m[2] ?? '', m[3]!), show ?? { label: words.hide, run: () => {} }, true);
   }
   private reply = (pause: string, value: Value) => this.needs.ask({ ask: 'answer', pause, value });

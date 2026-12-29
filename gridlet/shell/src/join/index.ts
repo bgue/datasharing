@@ -52,14 +52,13 @@ export class GridView implements View {
     const kit = stage.forms?.();
     this.#player = new Player(this.#grid, {
       ...(kit ? { hold: (at: Range, service?: string) => kit.then(k => k.hold(at, service), e => (e as Error).message), settle: (kept: boolean) => { void this.#kit?.settle(kept); } } : {}),
-      ask: port.ask, sheet: () => this.#layout.sheet, reach: stage.reach, dialog: (d, acts) => stage.dialog?.(d, acts), go: at => { void this.#show(at); }, region: () => this.#region, write: !!this.options.scripts,
+      ask: port.ask, sheet: () => this.#layout.sheet, reach: stage.reach, dialog: (d, acts) => stage.dialog?.(d, acts), go: at => { void this.#show(at); }, region: () => this.#region, ...(this.options.scripts && stage.writer ? { writer: stage.writer } : {}),
       scripts: () => stage.ask({ ask: 'save' }).then(({ book }) => ({ scripts: book!.scripts, buttons: book!.sheets.flatMap(s => s.buttons.map(b => b.label)) })),
     });
-    const { writer } = this.#player;
     this.#menu = new Menu(this.#grid, {
       outline: () => this.#facts(),
       buttons: () => this.#buttons.map(({ label }) => ({ label, run: () => { void this.#player!.run('', `click of [${label}]`, label); } })),
-      ...(writer ? { scripts: () => { void writer.open(); } } : {}),
+      ...(this.options.scripts && stage.writer ? { scripts: () => { void this.#player!.write(); } } : {}),
     }, { ...(stage.files ? { files: stage.files } : {}), ...(stage.forms ? { forms: (...a) => this.#kit?.actions(...a) ?? [] } : {}), region: () => this.#region, turn: id => this.#turn(id) });
     this.#tellMenu();
     this.#player.buttons(this.#buttons);

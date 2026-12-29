@@ -1,6 +1,6 @@
 import type { Answer, Message } from '../c1';
 import { GridletError } from './errors';
-import type { Engine } from './core';
+import type { Engine, Scripts } from './core';
 import type { FromWorker, ToWorker } from './worker';
 import { words } from './words';
 
@@ -14,7 +14,7 @@ export class Link {
   #worker: Worker;
   #over = false;
 
-  constructor(files: string, only?: 'js') {
+  constructor(files: string, only?: 'js', scripts?: Scripts) {
     const url = files + 'gridlet-worker.js';
     let up = false, ok!: () => void, no!: (e: Error) => void;
     this.ready = new Promise((a, b) => { ok = a; no = b; });
@@ -38,7 +38,7 @@ export class Link {
       this.kill();
     };
     this.#stopWaiting = () => no(new GridletError('crashed', words.gone));
-    this.#post({ is: 'start', core: files + 'gridlet_core.wasm', ...(only ? { only } : {}) });
+    this.#post({ is: 'start', core: files + 'gridlet_core.wasm', ...(only ? { only } : {}), ...(scripts ? { scripts } : {}) });
   }
   #stopWaiting: () => void;
   #post(m: ToWorker, transfer: Transferable[] = []) { if (!this.#over) this.#worker.postMessage(m, transfer); }

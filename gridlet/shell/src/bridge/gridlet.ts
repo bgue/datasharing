@@ -6,6 +6,7 @@ import { GridletError } from './errors';
 import { type Files, loadFiles, refuse } from './files';
 import type { Host, More, Opening, Saving } from '../files/index';
 import { loadForms, passing } from './forms';
+import { part } from './parts';
 import type { HostActs, HostDialog } from '../script/turns';
 import type { Counts, Entry, FormOptions, Kit, Service, Submitted } from '../forms/index';
 import { Journal, storageWords } from './journal';
@@ -190,7 +191,7 @@ class Grid implements Gridlet {
         restarted: () => this.#tell({ news: 'restarted', message: words.restarted }),
         problem: (code, message) => { this.#emit('problem', { code, message }); this.#tell({ news: 'problem', code, message }); },
         pause: (pause, wants) => this.#tell({ news: 'pause', pause, wants }),
-      }, options.rowKey, { ...this.tune, only: options.engine });
+      }, options.rowKey, { ...this.tune, only: options.engine, scripts: options.scripts });
       const status = () => { this.#emit('status', this.status); this.#tell({ news: 'status', status: this.status }); };
       journal.onstatus = status;
       journal.onlost = () => { status(); void session.reopen(() => journal.reread()); };
@@ -234,6 +235,7 @@ class Grid implements Gridlet {
       dialog: (d, acts) => { let show: ((d: HostDialog | null) => void) | undefined; this.#emit('dialog', { ...d, take: f => { show = f; return acts; } }); return show; },
       takeOver: () => this.takeOver(),
       reach: { services: this.options.services ?? {}, sites: this.options.sites ?? [] },
+      ...(this.options.scripts ? { writer: () => part<typeof import('../script/writer')>(this.#files(), 'gridlet-writer.js') } : {}),
       ...(this.#has('files') || this.#has('excel') ? { files: {
         own: this.#has('files'), host: this.#filing(), load: () => this.#fileKit(),
         give: async (file: File) => { if (this.options.onFile) await this.options.onFile(file); else (await this.#fileKit()).download(file); },

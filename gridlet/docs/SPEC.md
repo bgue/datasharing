@@ -263,7 +263,7 @@ WebAssembly is blocked where a page's Content Security Policy has a `script-src`
 | In a worker whose own response has no such policy | Works |
 | In an iframe from another origin | Works |
 
-This supports running in a worker and offering an iframe mode. **If WebAssembly is missing or blocked, Gridlet runs as JavaScript.** It is the same engine, translated when we build, so the answers are the same; formulas run about 10 times slower. Browsers download `gridlet_core.js` only when they need it. `grid.engine` says which one is running.
+This supports running in a worker and offering an iframe mode. **If WebAssembly is missing or blocked, Gridlet runs as JavaScript.** It is the same engine, translated when we build, so the answers are the same; formulas run about 10 times slower. Browsers download `gridlet_core.js` and `gridlet-fallback.js` only when they need them. `grid.engine` says which one is running.
 
 ## 6. Operations
 
@@ -681,6 +681,8 @@ An add-on: `extensions: ['files']`. It puts *Open a file…*, *Save a copy* and 
 - No telemetry unless the host provides a handler.
 
 ## 11. Budgets
+
+**Now:** 297 KB for a sheet (compressed with Brotli; `shell/budget.mjs` checks it on every change). What not everybody needs is apart and comes when it is needed: the script engine (`gridlet_scripts.wasm`, 63 KB), the script editor (4 KB) and the add-ons. The script engine is cut out of the finished core by `shell/split-core.mjs`, so there is still one engine to write and test. If it can't be fetched, only what needs it is refused, and the sheet goes on.
 
 **Targets, not results.** Reference machines: a mid-range laptop and a mid-range Android phone, to be named in M0. Each becomes an automated test, and a regression over 10% blocks merging.
 

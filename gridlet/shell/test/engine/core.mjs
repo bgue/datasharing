@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
+import { shipped } from '../../build-core-js.mjs';
 
 const here = f => fileURLToPath(new URL(f, import.meta.url));
 /** The loader needs the core's table of functions, and to add to it. */
@@ -11,8 +12,11 @@ export function buildCore() {
   execFileSync('cargo', ['build', '-j2', '--release', '--quiet', '--target', 'wasm32-unknown-unknown'], { cwd: here('../../../core'), stdio: 'inherit', env: { ...process.env, RUSTFLAGS: FLAGS } });
   return here('../../../core/target/wasm32-unknown-unknown/release/gridlet_core.wasm');
 }
-export const bytes = readFileSync(process.env.GRIDLET_CORE ?? buildCore());
+// In two parts, as it ships. A test that never uses scripts can see that the second was never fetched.
+const { core: bytes, scripts } = await shipped(readFileSync(process.env.GRIDLET_CORE ?? buildCore()));
 const url = URL.createObjectURL(new Blob([bytes], { type: 'application/wasm' }));
+export const fetched = { scripts: 0 };
+globalThis.XMLHttpRequest = class { status = 200; open() {} send() { fetched.scripts++; this.response = scripts; } };
 
 const bundled = await build({
   stdin: { contents: "export { loadWasmCore } from './wasm-core'; export { Shown, Flag } from './shown';", resolveDir: here('../../src/bridge'), loader: 'ts' },

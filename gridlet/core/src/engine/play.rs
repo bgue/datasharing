@@ -236,7 +236,11 @@ impl<M: Machine> Engine<M> {
     pub(super) fn find_due(&mut self, tx: String, changes: Option<&[Change]>) {
         let Some(live) = self.live.as_ref().filter(|_| self.trusted) else { return };
         let scripts: Vec<Script> = live.scripts().iter().filter(|s| s.source.to_lowercase().contains("change")).cloned().collect();
-        if scripts.is_empty() { return }
+        if !scripts.is_empty() { self.seek_due(tx, changes, &scripts) }
+    }
+    #[inline(never)] // in the part that only scripts need, as is all else that shell/split-core.mjs names
+    fn seek_due(&mut self, tx: String, changes: Option<&[Change]>, scripts: &[Script]) {
+        let Some(live) = self.live.as_ref() else { return };
         // None: too many to list.
         let mut over = changes.is_none() && scripts.iter().any(|s| !script::on_change(&s.source).is_empty());
         let mut cells = vec![];
@@ -247,7 +251,7 @@ impl<M: Machine> Engine<M> {
             if !made { cells.push((s, row, col, c)) }
         }
         let mut found: Vec<(Due, String)> = vec![];
-        for s in &scripts {
+        for s in scripts {
             for (handler, place) in script::on_change(&s.source) {
                 let (mut seen, mut last) = (HashSet::default(), None);
                 for &(sheet, row, col, c) in &cells {

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { area, at, book, cell, Core, Flag, formula, sheet, short } from './engine/core.mjs';
+import { area, at, book, cell, Core, fetched, Flag, formula, sheet, short } from './engine/core.mjs';
 
 const read = f => JSON.parse(readFileSync(new URL(`../../contracts/${f}`, import.meta.url)));
 const named = names => Object.entries(names).map(([c, name]) => ({ id: at(`${c}1`).col, name }));
@@ -322,4 +322,12 @@ test('checks: which cells fail, and on which check', async () => {
   assert.deepEqual(c.ask({ ask: 'find_rows', sheet: 's1', ids: [2, 1048576, 1048575, 1] }).places, [3, 2, -1, 1]);
   assert.equal(c.say({ ask: 'check', at: { sheet: 's9', row: 0, col: 0, rows: 1, cols: 1 } }).why, 'unknown');
   assert.deepEqual(c.ask({ ask: 'outline' }).outline.sheets[0].columns[2].checks, columns[2].checks);
+});
+
+test('the part that only scripts need is fetched when the first script is there, and not before', async () => {
+  let was = fetched.scripts; const more = () => { const n = fetched.scripts - was; was += n; return n; }, c = await Core.open(book(sheet({ columns: named({ A: 'price' }) })));
+  c.type('A1', '2'); c.type('B1', '=price*2'); c.type('C1', '=if(b1>3,"many","few")'); c.ask({ ask: 'undo' }); c.ask({ ask: 'redo' }); c.ask({ ask: 'stop' }); c.ask({ ask: 'outline' });
+  c.apply({ op: 'button', sheet: 's1', id: 'go', label: 'Go' }); assert.equal(more(), 0);
+  c.apply({ op: 'script', id: 'go', source: 'on click of [Go]\n  set a1 to 5\nend' }); assert.deepEqual(c.ask({ ask: 'outline' }).outline.listens ?? [], []); assert.equal(more(), 1);
+  c.ask({ ask: 'run', script: 'go', handler: 'click of [Go]' }); assert.equal(c.show('B1'), 10); assert.equal(more(), 0);
 });

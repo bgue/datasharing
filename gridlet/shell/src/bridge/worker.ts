@@ -1,10 +1,10 @@
-import type { Answer, Message } from '../c1';
-import { CoreMissing, type Core, type Engine, type MakeCore } from './core';
+import type { Answer, Message, Refusal } from '../c1';
+import { bringsScripts, CoreMissing, type Core, type Engine, type MakeCore, type Scripts } from './core';
 import type { ErrorCode } from './errors';
 
 /** Page to worker. */
 export type ToWorker =
-  | { is: 'start'; core: string; only?: 'js' }
+  | { is: 'start'; core: string; only?: 'js'; scripts?: Scripts }
   | { is: 'ask'; message: Message }
   | { is: 'used'; buffer: ArrayBuffer };
 /** Worker to page. `buffer` comes with a view, and may be longer than the view. */
@@ -53,10 +53,22 @@ export function serve(make: MakeCore, port = self as unknown as Port) {
       port.postMessage({ is: 'answer', answer, buffer }, [buffer]);
     },
   };
+  const ask = (m: Message) => guard(() => { core!.ask(encoder.encode(JSON.stringify(m))); later(); });
+  /** What came while the part for scripts is on its way. */
+  let held: Message[] | null = null;
+  const take = (m: Message) => {
+    if (held) { held.push(m); return; }
+    // The core would wait for it too, but if it can't be had, only this request should fail and not the sheet.
+    const coming = bringsScripts(m.request) ? core!.scripts?.() : null;
+    if (!coming) return ask(m);
+    held = [];
+    void coming.then(() => ask(m), (e: CoreMissing) => port.postMessage({ is: 'answer', answer: { n: m.n, reply: { say: 'refused', why: e.code as Refusal, message: e.message } } }))
+      .then(() => { const all = held!; held = null; all.forEach(take); });
+  };
   port.onmessage = async ({ data }) => {
     if (data.is === 'used') return pool.give(data.buffer);
-    if (data.is === 'ask') return guard(() => { core!.ask(encoder.encode(JSON.stringify(data.message))); later(); });
-    try { core = await make(out, data.core, data.only); port.postMessage({ is: 'ready', engine: core.engine ?? 'wasm' }); }
+    if (data.is === 'ask') return take(data.message);
+    try { core = await make(out, data.core, data.only, data.scripts); port.postMessage({ is: 'ready', engine: core.engine ?? 'wasm' }); }
     catch (e) {
       const known = e instanceof CoreMissing;
       port.postMessage({ is: 'missing', code: known ? e.code : 'bad_core', message: known ? e.message : String(e) });

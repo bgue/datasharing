@@ -58,6 +58,8 @@ export interface Stage {
   dialog?(d: HostDialog, acts: HostActs): ((d: HostDialog | null) => void) | undefined;
   /** What scripts may call. */
   reach: Reach;
+  /** Fetches the script editor, with the `scripts` option only. */
+  writer?: () => Promise<typeof import('../script/writer')>;
   /** With the `forms` extension only. Fetched when first asked for. */
   forms?: () => Promise<Kit>;
   /** With the `files` or `excel` extension only. */

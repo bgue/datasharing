@@ -3,7 +3,7 @@ import { copyFile, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises
 import { fileURLToPath } from 'node:url';
 import { brotliCompressSync, constants } from 'node:zlib';
 import { build } from 'esbuild';
-import { packed, translated } from './build-core-js.mjs';
+import { shipped, translated } from './build-core-js.mjs';
 
 const here = f => fileURLToPath(new URL(f, import.meta.url));
 
@@ -11,7 +11,7 @@ const here = f => fileURLToPath(new URL(f, import.meta.url));
 export async function scripts() {
   const { functions } = JSON.parse(await readFile(here('../contracts/c4-functions.json'), 'utf8'));
   const made = await build({
-    entryPoints: { gridlet: here('src/index.ts'), 'gridlet-worker': here('src/bridge/worker-main.ts'), 'gridlet-excel': here('src/excel/worker.ts'), 'gridlet-files': here('src/files/index.ts'), 'gridlet-forms': here('src/forms/index.ts') }, outdir: here('dist'),
+    entryPoints: { gridlet: here('src/index.ts'), 'gridlet-worker': here('src/bridge/worker-main.ts'), 'gridlet-fallback': here('src/bridge/js-core.ts'), 'gridlet-writer': here('src/script/writer.ts'), 'gridlet-excel': here('src/excel/worker.ts'), 'gridlet-files': here('src/files/index.ts'), 'gridlet-forms': here('src/forms/index.ts') }, outdir: here('dist'),
     define: { FUNCTIONS: JSON.stringify(Object.fromEntries(functions.map(f => [f.name, f.takes ?? '']))) },
     bundle: true, minify: true, write: false, format: 'esm', target: 'es2022', legalComments: 'none', logLevel: 'warning',
   });
@@ -27,10 +27,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const given = process.env.GRIDLET_CORE, core = given ?? here('../core/target/wasm32-unknown-unknown/release/gridlet_core.wasm');
   // A core that was named must be there; the usual one may not have been built yet.
   if (given || await stat(core).catch(() => null)) {
-    files['gridlet_core.wasm'] = await packed(await readFile(core));
-    await writeFile(dist + 'gridlet_core.wasm', files['gridlet_core.wasm']);
+    const { whole, core: first, scripts: second } = await shipped(await readFile(core));
+    files['gridlet_core.wasm'] = first; files['gridlet_scripts.wasm'] = second;
+    for (const f of ['gridlet_core.wasm', 'gridlet_scripts.wasm']) await writeFile(dist + f, files[f]);
     // Downloaded only where WebAssembly can't be used. A new core takes about a minute to translate.
-    files['gridlet_core.js'] = Buffer.from(await translated(files['gridlet_core.wasm']));
+    files['gridlet_core.js'] = Buffer.from(await translated(whole));
     await writeFile(dist + 'gridlet_core.js', files['gridlet_core.js']);
   }
   const kb = n => (n / 1024).toFixed(1).padStart(8) + ' KB';

@@ -18,7 +18,8 @@ concurrency:
 env:
   RUST: "1.100.1"
   PLAYWRIGHT: "1.63.0"
-  GRIDLET_CORE: ${{ github.workspace }}/gridlet/shell/dist/gridlet_core.wasm
+  # The whole core, as compiled. What ships is cut in two (split-core.mjs).
+  GRIDLET_CORE: ${{ github.workspace }}/gridlet/core/target/wasm32-unknown-unknown/release/gridlet_core.wasm
 
 defaults:
   run:
@@ -72,6 +73,15 @@ jobs:
         run: node budget.mjs
       - uses: actions/upload-artifact@v4
         with: { name: dist, path: gridlet/shell/dist, retention-days: 14 }
+      # For the tests: the whole core, and what was made of it, which takes a minute.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: core
+          path: |
+            gridlet/core/target/wasm32-unknown-unknown/release/gridlet_core.wasm
+            gridlet/shell/node_modules/.cache/gridlet
+          include-hidden-files: true
+          retention-days: 14
       - run: node pack.mjs
       # What developers download: one folder with the files, types, guide and example.
       - uses: actions/upload-artifact@v4
@@ -91,6 +101,8 @@ jobs:
         with: { name: dist, path: gridlet/shell/dist }
       - run: rustup toolchain install "$RUST" --profile minimal --target wasm32-unknown-unknown && rustup default "$RUST"
       - run: npm ci
+      - uses: actions/download-artifact@v4
+        with: { name: core, path: gridlet }
       # Two tests build a small core of their own, without the network.
       - run: for f in $(find test -name Cargo.toml -not -path '*/target/*'); do cargo fetch --manifest-path "$f"; done
       - run: npm install --global "playwright@$PLAYWRIGHT" && playwright install --with-deps chromium
@@ -114,6 +126,8 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: dist, path: gridlet/shell/dist }
       - run: npm ci
+      - uses: actions/download-artifact@v4
+        with: { name: core, path: gridlet }
       - run: npm install --global "playwright@$PLAYWRIGHT" && playwright install --with-deps webkit
       # One file at a time, because all browsers on a Mac share its clipboard.
       - run: npm run test:pages -- --test-concurrency=1

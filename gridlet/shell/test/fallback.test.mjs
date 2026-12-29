@@ -362,6 +362,7 @@ async function open() {
   // Named by what is wrong: nothing, no WebAssembly, a policy, a core that is broken, or has nothing in it.
   for (const [base, policy, core] of [['good'], ['without'], ['barred', inner], ['broken', null, Buffer.from('not a module')], ['halfway', null, Buffer.concat([Buffer.from([0, 97, 115, 109, 1, 0, 0, 0])])]]) {
     files[`/${base}/gridlet-worker.js`] = ['text/javascript', worker, policy];
+    files[`/${base}/gridlet-fallback.js`] = ['text/javascript', made['gridlet-fallback.js']];
     files[`/${base}/gridlet_core.wasm`] = ['application/wasm', core ?? wasm]; files[`/${base}/gridlet_core.js`] = ['text/javascript', js];
   }
   files['/without/gridlet-worker.js'][1] = `delete globalThis.WebAssembly;${worker}`;
@@ -398,7 +399,7 @@ async function visit(t, base, options = {}) {
     return out;
   }, [base, options]);
   assert.deepEqual(errors, []);
-  return { ...got, js: asked.some(u => u.endsWith('gridlet_core.js')) };
+  return { ...got, js: asked.some(u => /gridlet_core\.js|fallback/.test(u)) };
 }
 const RIGHT = { values: [7, 'Ünï 7', '6'], undone: null, last: 14 * 2 + 9999 };
 const times = (t, name, g) => t.diagnostic(`${name}: starting ${g.start.toFixed(0)} ms, one cell ${g.cell.toFixed(2)} ms, 10,000 formulas ${g.many.toFixed(1)} ms`);

@@ -2,8 +2,9 @@ import type { Op, Script } from '../c1';
 import type { Grid } from '../grid/grid';
 import { make } from '../grid/rows';
 import { box, button, cross } from './parts';
-import type { Needs } from './player';
-import { words } from './words';
+import type { Needs, Wrong } from './player';
+import { css } from './writer-look';
+import { words } from './writer-words';
 
 interface Mistake { line: number; sentence: string }
 const LINE = 26, TOP = 10; // px, as in look.ts
@@ -20,7 +21,7 @@ function handlerAt(source: string, at: number) {
   return found;
 }
 
-/** A small script editor. Saving is an operation like any other, so Ctrl+Z on the sheet takes it back. */
+/** A small script editor, in a file of its own (gridlet-writer.js), fetched when it is first opened. Saving is an operation like any other, so Ctrl+Z on the sheet takes it back. */
 export class Writer {
   private dialog: HTMLDialogElement;
   private nav = make('nav', '', { 'aria-label': words.list });
@@ -40,6 +41,7 @@ export class Writer {
   private lost: string | null = null;
 
   constructor(private g: Grid, private needs: Needs, private play: (script: string, handler: string, what: string) => void) {
+    try { const s = new CSSStyleSheet(); s.replaceSync(css); g.root.adoptedStyleSheets.push(s); } catch { g.root.append(make('style', '', {}, css)); }
     this.dialog = box(g.app, 'write', () => { void this.close(); });
     this.dialog.setAttribute('aria-labelledby', 'scripts');
     this.dialog.append(
@@ -62,7 +64,7 @@ export class Writer {
   }
 
   /** `wrong` is what a run came back with: opens the script that it was in, at the line. */
-  async open(wrong?: { script: string; handler: string; message: string }) {
+  async open(wrong?: Wrong) {
     if (!await this.read()) return;
     const label = wrong && /^click of \[(.*)\]$/.exec(wrong.handler)?.[1]?.toLowerCase();
     const at = wrong && (this.list.find(s => s.id === wrong.script) ?? this.list.find(s => clicks(s.source).some(c => c.toLowerCase() === label)));
