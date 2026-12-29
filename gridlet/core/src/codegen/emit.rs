@@ -18,10 +18,10 @@ const CLOSE: u32 = 3;
 const ORDER: u32 = 4;
 const MATH: u32 = 5;
 const FINISH: u32 = 6;
-const OWN: u32 = 7;
+pub(crate) const OWN: u32 = 7;
 // Types: the first is a library function, then those above, then a kernel.
-const LIBRARY: u32 = 0;
-const KERNEL: u32 = OWN + 1;
+pub(crate) const LIBRARY: u32 = 0;
+pub(crate) const KERNEL: u32 = OWN + 1;
 const NUMBER: u32 = HELPERS;
 const YES_NO: u32 = HELPERS + 1;
 const TEXT: u32 = HELPERS + 2;
@@ -35,7 +35,7 @@ const TWICE: usize = 48;
 /// Two numbers further apart than this, times their sizes added, can't round to the same 15 digits.
 const APART: f64 = 1e-14;
 
-fn mem(offset: u32, align: u32) -> MemArg { MemArg { offset: offset as u64, align, target: MemArgTarget::Memory(0), ordering: None } }
+pub(crate) fn mem(offset: u32, align: u32) -> MemArg { MemArg { offset: offset as u64, align, target: MemArgTarget::Memory(0), ordering: None } }
 fn bits(b: u64) -> Ieee64 { Ieee64::new(b) }
 fn num(n: f64) -> Ieee64 { Ieee64::new(n.to_bits()) }
 
@@ -65,7 +65,7 @@ pub fn module<'a>(shapes: impl Iterator<Item = (&'a Steps, Use)>) -> Vec<u8> {
 }
 
 /// `slots` is the address of the answer's slot; the inputs follow it. `tag, payload` is also what most of these give.
-fn own() -> [Function; OWN as usize] {
+pub(crate) fn own() -> [Function; OWN as usize] {
     let at = |i: u32| 16 + 16 * i;
     // one(slots, place, tag, payload). A date read from text and used as a number is a number.
     let mut one = Function::new([(1, I32)]);
@@ -167,23 +167,23 @@ fn work(f: &mut InstructionSink, how: Math) {
 }
 
 /// A set of tags, one bit each.
-type Tags = u16;
-const fn is(t: u8) -> Tags { 1 << t }
+pub(crate) type Tags = u16;
+pub(crate) const fn is(t: u8) -> Tags { 1 << t }
 const BLANKS: Tags = is(tag::BLANK);
 const NUMBERS: Tags = is(tag::NUMBER);
-const BOOLS: Tags = is(tag::YES_NO);
+pub(crate) const BOOLS: Tags = is(tag::YES_NO);
 const DATES: Tags = is(tag::DATE);
-const COUNTS: Tags = BLANKS | NUMBERS | BOOLS | DATES;
+pub(crate) const COUNTS: Tags = BLANKS | NUMBERS | BOOLS | DATES;
 const TEXTS: Tags = is(tag::TEXT) | is(tag::LOOSE);
 const PROBLEMS: Tags = is(tag::PROBLEM);
 const WAITS: Tags = is(tag::WAITING);
-const STUCK: Tags = PROBLEMS | WAITS;
-const ANY: Tags = COUNTS | TEXTS | STUCK | is(tag::LIST);
+pub(crate) const STUCK: Tags = PROBLEMS | WAITS;
+pub(crate) const ANY: Tags = COUNTS | TEXTS | STUCK | is(tag::LIST);
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum Tag { Known(u8), Local(u32) }
+pub(crate) enum Tag { Known(u8), Local(u32) }
 #[derive(Clone, Copy, Debug)]
-enum Pay {
+pub(crate) enum Pay {
     /// Any payload in an f64 local, whose bits WebAssembly never changes on the way.
     F(u32),
     /// Yes or no in an i32 local. Only with the tag known.
@@ -194,10 +194,10 @@ enum Pay {
 }
 /// Whether it was a date before it became a number. `Num` gives a number, but adding must still know (C2 section 4).
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum Dated { No, Yes, /** If this tag local is 3. */ If(u32) }
+pub(crate) enum Dated { No, Yes, /** If this tag local is 3. */ If(u32) }
 #[derive(Clone, Copy, Debug)]
-struct Val {
-    tags: Tags,
+pub(crate) struct Val {
+    pub(crate) tags: Tags,
     tag: Tag,
     /// Tags below 4 in the local stand for this one.
     seen: Option<u8>,
@@ -213,26 +213,26 @@ impl Val {
         let dated = match tag { _ if tags & DATES == 0 => Dated::No, Tag::Known(_) => Dated::Yes, Tag::Local(l) => Dated::If(l) };
         Val { tags, tag, seen: None, pay, dated, loose: false }
     }
-    fn only(&self, tags: Tags) -> bool { self.tags & !tags == 0 }
+    pub(crate) fn only(&self, tags: Tags) -> bool { self.tags & !tags == 0 }
 }
 
-struct Gen<'a> {
-    code: Vec<u8>,
-    locals: Vec<ValType>,
+pub(crate) struct Gen<'a> {
+    pub(crate) code: Vec<u8>,
+    pub(crate) locals: Vec<ValType>,
     /// Locals of each type, used again once a branch is over.
-    ints: Vec<u32>,
-    floats: Vec<u32>,
-    next: (usize, usize),
-    shape: &'a Lowered,
+    pub(crate) ints: Vec<u32>,
+    pub(crate) floats: Vec<u32>,
+    pub(crate) next: (usize, usize),
+    pub(crate) shape: &'a Lowered,
     /// Tags each input can have in the version being written.
-    tags: Vec<Tags>,
+    pub(crate) tags: Vec<Tags>,
     /// Locals already holding an input's tag.
-    read: Vec<Option<u32>>,
+    pub(crate) read: Vec<Option<u32>>,
     /// Locals with the addresses of an input's first tag and payload.
-    at: Vec<(u32, u32)>,
-    strings: u32,
-    slots: u32,
-    what: Use,
+    pub(crate) at: Vec<(u32, u32)>,
+    pub(crate) strings: u32,
+    pub(crate) slots: u32,
+    pub(crate) what: Use,
 }
 // Parameters, then the locals every kernel has.
 const FRAME: u32 = 0;
@@ -287,9 +287,9 @@ fn kernel(shape: &Lowered, what: Use) -> Function {
 }
 
 impl Gen<'_> {
-    fn s(&mut self) -> InstructionSink<'_> { InstructionSink::new(&mut self.code) }
+    pub(crate) fn s(&mut self) -> InstructionSink<'_> { InstructionSink::new(&mut self.code) }
     fn fresh(&mut self, t: ValType) -> u32 { self.locals.push(t); self.locals.len() as u32 + 1 }
-    fn int(&mut self) -> u32 {
+    pub(crate) fn int(&mut self) -> u32 {
         if self.next.0 == self.ints.len() { let l = self.fresh(I32); self.ints.push(l) }
         self.next.0 += 1;
         self.ints[self.next.0 - 1]
@@ -312,7 +312,7 @@ impl Gen<'_> {
         l
     }
     /// The tag as others see it.
-    fn tag(&mut self, v: Val) {
+    pub(crate) fn tag(&mut self, v: Val) {
         match (v.tag, v.seen) {
             (Tag::Known(k), _) => { self.s().i32_const(k as i32); }
             (Tag::Local(l), None) => { self.s().local_get(l); }
@@ -321,7 +321,7 @@ impl Gen<'_> {
     }
     /// The tag as it is, which is enough to tell numbers from the rest.
     fn raw(&mut self, v: Val) { self.tag(Val { seen: None, ..v }) }
-    fn pay(&mut self, v: Val) {
+    pub(crate) fn pay(&mut self, v: Val) {
         match v.pay {
             Pay::F(l) => { self.s().local_get(l); }
             Pay::B(l) => { self.s().local_get(l).f64_convert_i32_u(); }
@@ -335,7 +335,7 @@ impl Gen<'_> {
         }
     }
     /// For a value whose tag is yes or no.
-    fn truth(&mut self, v: Val) {
+    pub(crate) fn truth(&mut self, v: Val) {
         if let Pay::B(l) = v.pay { self.s().local_get(l); return }
         self.pay(v);
         self.s().f64_const(num(0.0)).f64_ne();
@@ -372,7 +372,7 @@ impl Gen<'_> {
         (r, p)
     }
     /// Turns a number nobody has checked into a number or a problem.
-    fn settle(&mut self, v: Val) -> Val {
+    pub(crate) fn settle(&mut self, v: Val) -> Val {
         if !v.loose { return v }
         let (r, p) = self.locals(v);
         self.finite(p);
@@ -396,7 +396,7 @@ impl Gen<'_> {
         self.s().end();
         Val { tags: tags | PROBLEMS, tag: Tag::Local(r), seen: Some(tag::NUMBER), pay: Pay::F(p), dated: v.dated, loose: false }
     }
-    fn yes_no(&mut self, v: Val) -> Val {
+    pub(crate) fn yes_no(&mut self, v: Val) -> Val {
         let v = self.settle(v);
         if v.only(BOOLS) || v.only(STUCK) { return v }
         let truth = |g: &mut Self| {
@@ -684,7 +684,7 @@ impl Gen<'_> {
     }
 
     /// Writes nodes and gives the answer of the last.
-    fn list(&mut self, nodes: &Nodes) -> Val {
+    pub(crate) fn list(&mut self, nodes: &Nodes) -> Val {
         let live = live(nodes);
         let mut vals: Vec<Option<Val>> = vec![None; nodes.len()];
         let mut last = Val::new(BLANKS, Tag::Known(tag::BLANK), Pay::K(0));

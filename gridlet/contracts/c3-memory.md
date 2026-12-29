@@ -105,6 +105,8 @@ A library function is `(args: i32, count: i32, out: i32) -> ()`. `args` points a
 | 517 | compare | a, b, number: `How` in the order Same, Differs, Less, More, AtMost, AtLeast, Contains |
 | 518 | power | a, b, already numbers |
 
+Places 640 to 653 are the script helpers in `core/src/script/`.
+
 Kernels do the quick cases themselves: numbers with numbers, and folded string ids for *Same* and *Differs*. A `Lib` step with `only` passes it as one extra last slot, and adds 65,536 to `count`, which doesn't include it. An input left empty is a slot with tag 255.
 
 A **list header** is u32 kind, u32 rows, u32 columns, u32 address. Kind 0: the address is of `rows × columns` slots, row by row. Kind 1: it is of a list of `columns` u32 addresses of chunk lists, followed by u32 first row. Lists live until the current recalculation ends.

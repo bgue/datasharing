@@ -1,8 +1,8 @@
 //! Packet A. Contracts: LANGUAGE section 5, C2 sections 1 and 2, C1 section 8 (references).
 use crate::c1;
 
-mod lex;
-mod names;
+pub(crate) mod lex;
+pub(crate) mod names;
 mod parse;
 mod rewrite;
 mod typed;

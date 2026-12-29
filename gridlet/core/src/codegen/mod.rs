@@ -6,8 +6,8 @@
 //!
 //! **After the inputs, a frame also holds** (C3 leaves this open): the address of `Store::strings_home`, u32, then u32 0,
 //! then slots for calling library functions, the answer first. `frame` gives the size and `Frame::fill` writes it.
-mod emit;
-mod lower;
+pub(crate) mod emit;
+pub(crate) mod lower;
 
 use crate::ir::Steps;
 use crate::store::{Place, Store};

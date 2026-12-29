@@ -218,3 +218,11 @@ A called function's frame follows its caller's.
 | `give v` / `stop` | |
 
 **Two builds.** The normal one keeps loops that can't pause as plain loops. The other, made when someone opens the script editor's *Step*, can stop at every line. Both number their states alike, so a paused script can move from the first to the second.
+
+**Smaller rules**
+
+- A problem used as a value fails the script at that line, unless a `try` or `otherwise` catches it. `f(x) otherwise y` also undoes what `f` changed.
+- Using a variable that is never set anywhere is a mistake shown before the script runs. One not set yet is blank.
+- `repeat for each` goes over the rows of a sheet, and over the values of a column, range or list. Blank gives no turns. `repeat N times` works out `N` once.
+- `ask` without a kind gives text. An answer that doesn't fit is asked for again.
+- `stop` inside a function ends the whole script and keeps its changes.

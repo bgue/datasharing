@@ -9,3 +9,4 @@ pub mod values; // packet C: how values combine, functions
 pub mod store; // packet D: memory layout
 pub mod codegen; // packet D: steps to WebAssembly
 pub mod engine; // packet E: names, dependencies, recalculation, requests
+pub mod script; // packet S: scripts that can pause, fail and be undone
