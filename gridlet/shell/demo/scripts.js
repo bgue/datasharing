@@ -34,3 +34,41 @@ on click of [Big order]
   tell many & " " & what & " cost " & text(total, "0.00") & "."
 end
 `;
+export const ASK = `# Asks a web service for today's prices. The one here is pretend.
+on click of [Ask the shop]
+  call shop.prices with day: today() into answer
+  if answer.ok then
+    repeat for each new in answer.data.prices
+      repeat for each row in Stall
+        if row.item is new.item then
+          set row.price to new.price
+        end
+      end
+    end
+    tell "Got prices for " & howmany(answer.data.prices) & " things." quietly
+  else
+    tell "That didn't work. " & answer.message
+  end
+end
+`;
+export const TIDY = `# Takes out what has nearly run out, and puts the cheapest first.
+on click of [Tidy up]
+  ask "Take out everything with fewer than how many?" as number start 10 into least
+  if isblank(least) then
+    stop
+  end
+  set gone to list()
+  repeat for each row in Stall
+    if row.quantity < least then
+      add row.item to gone
+      delete row
+    end
+  end
+  sort Stall by price
+  if howmany(gone) = 0 then
+    tell "Nothing to take out. Cheapest first now."
+  else
+    tell "Taken out: " & join(gone, ", ") & ". Undo brings it back."
+  end
+end
+`;

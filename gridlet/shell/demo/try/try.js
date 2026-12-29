@@ -1,4 +1,4 @@
-import { ORDER, PRICES } from './scripts.js';
+import { ASK, ORDER, PRICES, TIDY } from './scripts.js';
 const $ = id => document.getElementById(id), element = document.querySelector('grid-let');
 const tabs = ['sheet', 'form', 'page'];
 const open = name => {
@@ -47,7 +47,13 @@ const fail = e => {
   p.textContent = `The sheet couldn't start on this device. ${e?.message ?? e} (${e?.code ?? 'unknown'}${e?.cause ? ': ' + (e.cause.message ?? e.cause) : ''})`;
   element.replaceWith(p); $('state').textContent = 'Not working.';
 };
-element.options = { book: [
+/** Prices from the same pretend shop, a little different each time. */
+const priced = async () => {
+  await new Promise(r => setTimeout(r, 700)); if ($('offline').checked) throw Error('no connection');
+  const near = p => Math.round(p * (0.8 + Math.random() * 0.4) * 20) / 20;
+  return { status: 200, body: JSON.stringify({ prices: [['Lemonade', 1.5], ['Cookies', 0.75], ['Muffins', 2], ['Juice', 1.25]].map(([item, p]) => ({ item, price: near(p) })) }) };
+};
+element.options = { services: { shop: { url: 'https://shop.example', send: priced } }, book: [
   { item: 'Lemonade', price: 1.5, quantity: 12 },
   { item: 'Cookies', price: 0.75, quantity: 20 },
   { item: 'Muffins', price: 2, quantity: 9 },
@@ -71,11 +77,15 @@ element.addEventListener('ready', async ({ detail: grid }) => {
       ...['b1:b4', 'd1:d4'].map(at => ({ op: 'style', at, style: { format: '0.00' } })),
     ] });
     // Sheets kept from before there were scripts get them too, with everything typed in them left as it is.
-    if (!scripts.length && !localStorage.getItem('tryout-scripts')) await grid.apply({ label: 'Add scripts', ops: [
+    const had = localStorage.getItem('tryout-scripts');
+    if (!scripts.length && !had) await grid.apply({ label: 'Add scripts', ops: [
       { op: 'name', target: { target: 'sheet', sheet: 's1' }, to: 'Stall' },
       ...[['prices', 'Change prices', PRICES], ['order', 'Big order', ORDER]].flatMap(([id, label, source]) => [{ op: 'button', sheet: 's1', id, label }, { op: 'script', id, source }]),
     ] });
-    localStorage.setItem('tryout-scripts', '1');
+    // The second pair came later. They look for a sheet called Stall.
+    const { sheets, scripts: now } = await grid.save(), stall = sheets.find(s => s.name === 'Stall');
+    if (had !== '2' && stall && !now.some(s => s.id === 'ask')) await grid.apply({ label: 'Add scripts', ops: [['ask', 'Ask the shop', ASK], ['tidy', 'Tidy up', TIDY]].flatMap(([id, label, source]) => [{ op: 'button', sheet: stall.id, id, label }, { op: 'script', id, source }]) });
+    localStorage.setItem('tryout-scripts', '2');
     if (fresh) await grid.load(await grid.save()); // a loaded book has no history, so nobody can undo the setting up
   } catch (e) { fail(e); }
 });
