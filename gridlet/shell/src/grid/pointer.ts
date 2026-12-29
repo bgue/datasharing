@@ -65,7 +65,11 @@ export function pointer(g: Grid) {
     if (target === editor.box || e.button) return;
     if (target === g.handle) {
       if (!editor.commit()) return;
-      const r = sel.last; return start({ do: 'fill', from: r, to: r }, e);
+      const r = sel.last;
+      if (e.pointerType === 'mouse') return start({ do: 'fill', from: r, to: r }, e);
+      // A finger can't drag over cells, because that scrolls. So the corner selects, and filling is in the menu.
+      if (sel.many) { sel.set(r); g.look(); }
+      return start({ do: 'select' }, e);
     }
     const p = under(e.clientX, e.clientY);
     if (target.className === 'more' && g.options.onMenu) return; // its click opens the menu

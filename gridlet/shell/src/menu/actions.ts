@@ -64,6 +64,14 @@ export async function actions(g: Grid, around: Around): Promise<Action[]> {
     const from = toRef(sheet, at);
     await g.send({ ask: 'type_all', at: g.scene.shown.blocks({ top: at.row + 1, bottom: s.dataRows - 1, left: col, right: col }).map(b => toRange(sheet, b)), from, text: await port.source(from) });
   }, ['cell']);
+  if (one && place === 'cell' && sel.many) act(words.fillRest, () => {
+    // What is there at the start is the pattern: `1, 2` goes on with 3. With no blanks after it, the first row or column is.
+    const { rows } = g, tall = r.bottom > r.top, end = tall ? r.bottom : r.right, begin = tall ? r.top : r.left;
+    const blank = (i: number) => { for (let j = tall ? r.left : r.top; j <= (tall ? r.right : r.bottom); j++) { const c = rows.peek(tall ? { row: i, col: j } : { row: j, col: i }); if (c && c.kind !== KIND.blank) return false; } return true; };
+    let last = begin; while (last < end && !blank(last + 1)) last++;
+    if (last === end) last = begin;
+    return g.send({ ask: 'fill', from: toRange(sheet, tall ? { ...r, bottom: last } : { ...r, right: last }), to: toRange(sheet, r) });
+  }, ['cell']);
   const added = (axis: 'row' | 'column', where: number, count: number): Op => ({ op: 'insert', sheet, axis, at: where, count, ids: [{ from: axis === 'row' ? s.nextRow : s.nextCol, count }] });
   const gone = (axis: 'row' | 'column', where: number, count: number): Op => ({ ...added(axis, where, count), op: 'delete' } as Op);
   if (one && (place === 'cell' || place === 'row')) {

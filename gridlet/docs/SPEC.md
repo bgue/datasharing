@@ -78,7 +78,7 @@ The left column still works where marked ✓.
 | Type `=` | Starts a formula in that cell only. Tapping a cell or heading inserts it; suggestions show plain-word help |
 | Finish a formula in a column of data | It stays in that cell, with an offer: "*Use for the whole column*". Accepting makes a column rule |
 | Type over a cell in a column with a rule | That cell keeps what you typed, with a small corner mark. The rest of the column is unaffected |
-| Drag the selection's corner | Continues a pattern (1, 2, 3 or Mon, Tue) or copies |
+| Drag the selection's corner | With a mouse: continues a pattern (1, 2, 3 or Mon, Tue) or copies. On touch: selects more cells; **Fill the rest from the start** is in the menu |
 | Drag, Shift+click, or Ctrl/Cmd+click; by keyboard, Shift+arrows, then Shift+F8 to add another area | Selects several cells, columns or rows, next to each other or not. On touch: **Do… → Select several cells** |
 | Style, clear or change with several selected | Applies to all of them, as one undo step |
 | Type with several selected | Enter changes one cell and offers "*Change all 6 selected*". Ctrl/Cmd+Enter changes all at once |

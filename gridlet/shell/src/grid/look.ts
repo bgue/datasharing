@@ -79,7 +79,7 @@ button{cursor:pointer}
 .handle{position:absolute;left:0;top:0;z-index:2;width:14px;height:14px;background:var(--ink);border:3px solid var(--paper);cursor:crosshair;touch-action:none}
 .handle.off{display:none}
 .handle::before{content:"";position:absolute;inset:-8px}
-@media (pointer:coarse){.handle::before{inset:-18px}}
+@media (pointer:coarse){.handle{width:18px;height:18px;border-radius:50%}.handle::before{inset:-16px}}
 .ed{position:absolute;left:0;top:0;z-index:3;margin:0;border:0;border-radius:0;padding:0 9px;background:var(--paper);color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink),0 6px 18px #0003;font-size:16px;line-height:22px;outline:0;resize:none;overflow:hidden;white-space:pre;user-select:text;-webkit-user-select:text}
 .ed.wraps{white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto}
 .ed.idle{opacity:0;pointer-events:none}

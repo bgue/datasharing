@@ -22,6 +22,7 @@ after(async () => { await browser?.close(); site?.close(); });
 const DEVICES = { desktop: { viewport: { width: 1100, height: 760 } }, tablet: { viewport: { width: 820, height: 1100 }, hasTouch: true, isMobile: true }, phone: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true } };
 async function open(t, path = '/test.html', device = 'desktop', ignore = /^$/) {
   const ctx = await browser.newContext(DEVICES[device]), p = await ctx.newPage(), errors = [];
+  p.setDefaultTimeout(8000);
   p.on('pageerror', e => errors.push(String(e.stack))); p.on('console', m => { if ((m.type() === 'error' || m.type() === 'warning') && !ignore.test(m.text())) errors.push(m.text()); });
   await p.goto(site.url + path);
   if (path === '/test.html') await p.waitForFunction(() => !!globalThis.T);
@@ -177,7 +178,19 @@ for (const device of ['tablet', 'phone']) test(`press and hold on a ${device}`, 
   };
   await hold(s.cell(2, 1)); await shot(p, `${device}-cell`);
   for (const b of await s.menu.getByRole('menuitem').all()) { const r = await b.boundingBox(), v = p.viewportSize(); assert.ok(r.height >= 43.5 && r.x >= 0 && r.x + r.width <= v.width && r.y + r.height <= v.height, JSON.stringify(r)); }
-  await s.item('Delete this row').tap(); await s.have([TOP, TEA, ICE, NONE]);
+  await s.key('Escape');
+  // The corner stretches the selection, up and down again, and changes nothing until asked to.
+  await s.cell(4, 0).tap(); await p.keyboard.type('1'); await s.key('Enter'); await p.keyboard.type('2'); await s.key('Enter'); await until(() => s.all('a5:a6'), [[1], [2]]); await new Promise(r => setTimeout(r, 700)); await s.cell(4, 0).tap(); await s.root.locator('.handle').waitFor();
+  const drag = async (r, c) => {
+    const a = await s.root.locator('.handle').boundingBox(), b = await s.cell(r, c).boundingBox(); let x = a.x + a.width / 2, y = a.y + a.height / 2; const to = { x: b.x + 20, y: b.y + b.height / 2 };
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    for (let i = 1; i <= 6; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + (to.x - x) * i / 6, y: y + (to.y - y) * i / 6 }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  }, at = () => s.root.locator('.at').textContent();
+  await drag(6, 0); await until(at, 'A5:A7'); await shot(p, `${device}-select`); await drag(5, 0); await until(at, 'A5:A6'); await drag(6, 0); await until(at, 'A5:A7'); assert.deepEqual(await s.all('a5:a7'), [[1], [2], [null]]);
+  await hold(s.cell(5, 0)); await s.item('Fill the rest from the start').tap(); await until(() => s.all('a5:a7'), [[1], [2], [3]]);
+  for (let i = 0; i < 3; i++) await s.key('Control+z'); await until(() => s.all('a5:a7'), [[null], [null], [null]]);
+  await hold(s.cell(2, 1)); await s.item('Delete this row').tap(); await s.have([TOP, TEA, ICE, NONE]);
   await hold(s.head(1)); await s.item('Sort by column B, biggest first').tap(); await s.have([TOP, TEA, ICE, NONE]);
   await hold(s.cell(1, 1)); await s.item('Style…').tap(); await s.dialog.getByRole('button', { name: 'Yellow' }).tap(); await shot(p, `${device}-style`); await s.dialog.getByRole('button', { name: 'OK' }).tap();
   await s.act('Add a sheet'); await s.root.getByRole('tab', { name: 'Sheet 2' }).waitFor(); await s.root.getByRole('tab').first().tap(); await until(() => s.cell(0, 0).textContent(), 'Item'); await s.head(1).tap(); await s.head(1).locator('.more').tap(); await s.item('Show only some column B…').tap(); await shot(p, `${device}-filter`); await s.dialog.getByLabel('2.5').tap(); await s.dialog.getByRole('button', { name: 'OK' }).tap(); await s.root.locator('.strip').waitFor(); await shot(p, `${device}-tabs`);
