@@ -36,7 +36,7 @@ flowchart LR
 | 4 | All tests run by themselves on every change, in Safari's engine too | |
 | 5 | A short guide for developers, with one working example and a package to download | |
 | 6 | CSV; saving and opening files | |
-| 7 | About six people try it on an iPad, children among them. The licence is chosen | |
+| 7 | About six people try it on an iPad, children among them | |
 
 M2, M3 and M4 run side by side once M1 has fixed the contracts between them. M7 can start any time after release 1. M0 begins straight away, and rounds 2 and 3 need its results.
 

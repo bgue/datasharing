@@ -713,6 +713,6 @@ Nothing was changed: everything this run had done was taken back.
 |---|---|---|
 | Q2 | Is 0.1 + 0.2 shown and compared as 0.3? | Yes: 64-bit floats, with both sides rounded to 15 digits and then compared, the same way in `is`, sort, filter and `unique`. Still needs checking against Excel's own answers. True decimals would be cleaner but break compatibility |
 | Q6 | Translate the language's keywords? | Not at first, but keep keywords in a table so it stays possible |
-| Q7 | Licence, and is any part paid? | Yours to decide before release 1, when the API becomes public |
+| Q7 | Licence, and is any part paid? | **Decided:** open source, all of it, under the MIT licence. Parts by others that ship with it are in `THIRD-PARTY.txt` |
 | Q9 | Do we run a sharing and forms server for others, or only provide one to run? | Only provide one at first. It serves developers, and leaves children's data and abuse handling with someone who knows the users |
 | Q8 | Which browsers and versions? | Name the features we need, and support every version that has them, including iPadOS and Firefox's long-term release. "The last two versions" would cut off school devices. Needs a list of what target schools use |

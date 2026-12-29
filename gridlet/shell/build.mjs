@@ -1,5 +1,5 @@
 // Makes dist/: what a host puts on its own site. Run: node build.mjs [GRIDLET_CORE=path to gridlet_core.wasm in the environment]
-import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { brotliCompressSync, constants } from 'node:zlib';
 import { build } from 'esbuild';
@@ -23,6 +23,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   await rm(dist, { recursive: true, force: true });
   await mkdir(dist, { recursive: true });
   for (const [name, bytes] of Object.entries(files)) await writeFile(dist + name, bytes);
+  for (const f of ['LICENSE', 'THIRD-PARTY.txt']) await copyFile(here('../' + f), dist + f);
   const given = process.env.GRIDLET_CORE, core = given ?? here('../core/target/wasm32-unknown-unknown/release/gridlet_core.wasm');
   // A core that was named must be there; the usual one may not have been built yet.
   if (given || await stat(core).catch(() => null)) {

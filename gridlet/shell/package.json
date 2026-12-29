@@ -1,6 +1,7 @@
 {
   "name": "gridlet-shell",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "check": "tsc --noEmit",
