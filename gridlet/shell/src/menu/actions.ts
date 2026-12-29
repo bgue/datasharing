@@ -1,0 +1,132 @@
+import type { ColId, Op, OutlineSheet } from '../c1';
+import { cellName, letters, type Pos, type Rect, rectName, toRange, toRef, wholeCols, wholeRows } from '../grid/address';
+import type { Grid } from '../grid/grid';
+import { COLS, FLAG, KIND, ROWS } from '../grid/port';
+import { readTabs } from '../edit/clipboard';
+import { words } from './words';
+
+/** What was pressed. */
+export type Place = 'cell' | 'column' | 'row' | 'all';
+export interface Action { label: string; run: () => unknown; key?: string; /** Where it is among the few in the small menu. */ near?: Place[]; /** Also when nothing may be changed. */ safe?: boolean }
+
+export interface Around {
+  outline(): Promise<{ sheet: OutlineSheet; /** The id of the column at a position. */ id(col: number): Promise<ColId> }>;
+  scripts?: () => void;
+  buttons(): { label: string; run: () => void }[];
+  style(): void;
+  name(col: number, was: string): void;
+}
+const MAC = /Mac|iP(hone|ad)/.test(navigator.platform), ctrl = (k: string) => MAC ? `⌘${k}` : `Ctrl ${k}`;
+const AT_ONCE = 5000; // rows looked through at a time
+
+export function placeOf(g: Grid): Place {
+  const r = g.sel.last;
+  return wholeCols(r) ? wholeRows(r) ? 'all' : 'column' : wholeRows(r) ? 'row' : 'cell';
+}
+
+/** Everything that can be done now, the likeliest first. */
+export async function actions(g: Grid, around: Around): Promise<Action[]> {
+  const { sheet: s, id } = await around.outline(), { sel, port } = g, { sheet } = g.scene.layout, r = sel.last, at = sel.active, col = at.col, place = placeOf(g), one = sel.single;
+  const facts = s.columns.find(c => c.at === col), named = facts?.name, name = named ?? words.column(letters(col));
+  const undo = { label: words.undo, run: () => { void g.send({ ask: 'undo' }); } };
+  const seen = g.rows.peek(at), out: Action[] = [];
+  const act = (label: string, run: () => unknown, near: Place[] = [], key?: string) => { out.push({ label, run, near, ...(key ? { key } : {}) }); };
+  const change = (label: string, ...ops: Op[]) => g.apply(label, ops);
+
+  if (!g.scene.locked) act(words.style, () => around.style(), ['cell', 'column', 'row', 'all']);
+  if (one && place !== 'row' && place !== 'all' && r.left === r.right) {
+    // The first cell with something in it below the first row says what kind of column it is.
+    let text = false;
+    for (let row = Math.max(1, s.headings); row < Math.min(s.dataRows, 60); row++) { const c = g.rows.peek({ row, col }); if (c && c.kind !== KIND.blank) { text = c.kind === KIND.text; break; } }
+    const first = topIsHeadings(g, s);
+    const sort = async (down: boolean) => {
+      const by = [{ column: await id(col), down }];
+      if (first && (await change(words.labels.headings, { op: 'headings', sheet, rows: 1 }))?.say === 'refused') return;
+      if ((await g.send({ ask: 'sort_by', sheet, by })).say === 'done') g.notes.show(first ? words.keptTop : words.sorted, { label: words.undo, run: async () => { await g.send({ ask: 'undo' }); if (first) await g.send({ ask: 'undo' }); } });
+    };
+    act((text ? words.aToZ : words.smallest)(name), () => sort(false), ['cell', 'column']);
+    act((text ? words.zToA : words.biggest)(name), () => sort(true), ['column']);
+    const total = (src: string | null) => async () => {
+      const r = await change(words.labels.total, { op: 'total', sheet, column: await id(col), src: src === null ? null : { text: src, dialect: 'patter' } });
+      if (src !== null && r?.say === 'done') g.notes.show(words.totalled, undo);
+    };
+    if (facts?.total) act(words.noTotal(name), total(null), ['column']); else act(words.addUp(name), total(`sum(${letters(col)}:${letters(col)})`), ['column', ...(text ? [] : ['cell' as const])]);
+    act((named ? words.rename : words.name)(name), () => around.name(col, named ?? ''), ['column']);
+    if (named) act(words.unname(named), async () => change(words.labels.name, { op: 'name', target: { target: 'column', sheet, column: await id(col) }, to: null }));
+  }
+  if (!sel.many && seen && seen.flags & FLAG.formula && at.row < s.dataRows - 1) act(words.down, async () => {
+    const from = toRef(sheet, at);
+    await g.send({ ask: 'type_all', at: g.scene.shown.blocks({ top: at.row + 1, bottom: s.dataRows - 1, left: col, right: col }).map(b => toRange(sheet, b)), from, text: await port.source(from) });
+  }, ['cell']);
+  const added = (axis: 'row' | 'column', where: number, count: number): Op => ({ op: 'insert', sheet, axis, at: where, count, ids: [{ from: axis === 'row' ? s.nextRow : s.nextCol, count }] });
+  const gone = (axis: 'row' | 'column', where: number, count: number): Op => ({ ...added(axis, where, count), op: 'delete' } as Op);
+  if (one && (place === 'cell' || place === 'row')) {
+    const n = r.bottom - r.top + 1;
+    act(words.above(n), () => change(words.labels.rows, added('row', r.top, n)), ['cell', 'row']);
+    if (r.bottom + 1 < ROWS) act(words.below(n), () => change(words.labels.rows, added('row', r.bottom + 1, n)), ['row']);
+    act(words.removeRows(n), () => change(words.labels.removeRows, gone('row', r.top, n)), ['cell', 'row']);
+  }
+  if (one && (place === 'cell' || place === 'column')) {
+    const n = r.right - r.left + 1;
+    act(words.left(n), () => change(words.labels.columns, added('column', r.left, n)), ['column']);
+    if (r.right + 1 < COLS) act(words.right(n), () => change(words.labels.columns, added('column', r.right + 1, n)));
+    act(words.removeColumns(n, name), () => change(words.labels.removeColumns, gone('column', r.left, n)), ['column']);
+    const px = g.rows.fitting(col);
+    if (px) act(words.fit, () => change(words.labels.width, { op: 'size', sheet, axis: 'column', at: col, count: 1, px: Math.max(24, Math.min(2000, Math.round(px))) }));
+  }
+  act(s.headings ? words.noHeadings : words.headings, () => change(words.labels.headings, { op: 'headings', sheet, rows: s.headings ? 0 : 1 }));
+  act(words.clear, () => g.keys.clear(), ['row', 'column', 'all'], MAC ? '⌫' : 'Delete');
+  act(words.cut, () => g.clip.copy(true), [], ctrl('X'));
+  out.push({ label: words.copy, run: () => g.clip.copy(false), key: ctrl('C'), safe: true });
+  act(words.paste, () => g.clip.paste(), [], ctrl('V'));
+  act(words.undo, () => g.send({ ask: 'undo' }), [], ctrl('Z')); act(words.redo, () => g.send({ ask: 'redo' }), [], ctrl('Y'));
+  out.push({ label: words.several, run: () => g.selectSeveral(), safe: true });
+  for (const b of around.buttons()) act(words.run(b.label), b.run);
+  if (around.scripts) act(words.scripts, around.scripts);
+  const { el } = g.line;
+  out.push({ label: el.hidden ? words.showLine : words.hideLine, safe: true, run: () => { el.hidden = !el.hidden; if (el.hidden) g.notes.show(words.hidden, { label: words.undo, run: () => { el.hidden = false; } }); } });
+  return g.editor.box.readOnly ? out.filter(a => a.safe) : out;
+}
+
+/** Whether row 1 holds only words, above a column that holds something else. */
+function topIsHeadings(g: Grid, s: OutlineSheet): boolean {
+  if (s.headings || s.dataRows < 2) return false;
+  let other = false;
+  for (let col = 0; col < Math.min(s.usedCols, 50); col++) {
+    const top = g.rows.peek({ row: 0, col }), next = g.rows.peek({ row: 1, col });
+    if (top && top.kind !== KIND.blank && top.kind !== KIND.text) return false;
+    if (top?.kind === KIND.text && next && next.kind !== KIND.blank && next.kind !== KIND.text) other = true;
+  }
+  return other;
+}
+
+/** What is typed in the search box may also be a place to go to, or something to look for. */
+export function elsewhere(g: Grid, typed: string): Action[] {
+  const text = typed.trim(), out: Action[] = [];
+  if (!text) return out;
+  const m = /^\$?([a-z]{1,3})\$?([1-9]\d{0,6})$/i.exec(text);
+  if (m) {
+    const p: Pos = { row: Number(m[2]) - 1, col: [...m[1]!.toUpperCase()].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0) - 1 };
+    if (p.row < ROWS && p.col < COLS) out.push({ label: words.goTo(cellName(p)), run: () => g.go(p), safe: true });
+  }
+  out.push({ label: words.search(text), run: () => find(g, text), safe: true });
+  return out;
+}
+/** The next cell that shows the text, after the active one, and round again from the top. */
+async function find(g: Grid, text: string) {
+  const { shown, layout: { sheet, used } } = g.scene, want = text.toLowerCase(), from = g.sel.active;
+  const last = shown.place(used.rows), start = Math.min(shown.place(from.row), Math.max(0, last - 1));
+  const look = async (a: number, b: number, good: (p: Pos) => boolean): Promise<Pos | null> => {
+    for (let top = a; top < b; top += AT_ONCE) {
+      const bottom = Math.min(b, top + AT_ONCE), area: Rect = { top: shown.row(top), bottom: shown.row(bottom - 1), left: 0, right: Math.max(0, used.cols - 1) };
+      const lines = readTabs(await g.port.textOf(toRange(sheet, area)));
+      for (let i = 0; i < lines.length; i++) for (let col = 0; col < lines[i]!.length; col++) if (lines[i]![col]!.toLowerCase().includes(want)) { const p = { row: shown.row(top + i), col }; if (good(p)) return p; }
+    }
+    return null;
+  };
+  try {
+    const p = await look(start, last, p => p.row > from.row || p.col > from.col) ?? await look(0, Math.min(last, start + 1), () => true);
+    if (p) g.go(p); else g.notes.show(words.notFound(text));
+  } catch { g.notes.show(words.notFound(text)); }
+}
+export const area = (g: Grid) => rectName(g.sel.last);

@@ -47,6 +47,8 @@ async function stall(p, scripts, options = {}) {
   const all = () => p.evaluate(() => T.g.read('a1:e3'));
   return { root, button, all, dialog: root.getByRole('dialog'), note: root.locator('.note'), stop: root.locator('.key.stop'), prices: want => until(async () => (await all()).map(r => r[1]), want, 'prices:'), cell: (r, c) => root.locator(`.body [aria-rowindex="${r + 2}"] > [aria-colindex="${c + 2}"]`) };
 }
+/** Do…, then Scripts…. */
+const scripts = async button => { await button('Do…').click(); await button('Scripts…').click(); };
 const START = [['Tea', 2, 3, 6, 20], ['Milk', 1, 4, 4, 40], ['Jam', 5, 2, 10, null]];
 
 test('a button runs its script, as one step to undo, and it is all there after a reload', async t => {
@@ -136,7 +138,7 @@ test('the worker dies while a question is open: the question goes, the changes t
 
 test('the editor: write, see mistakes at their line, run, add a button, undo, delete', async t => {
   const p = await open(t, '/test.html'), s = await stall(p, { One: 'set b1 to 3' }, { scripts: true });
-  await s.button('Do…').click(); const { dialog } = s, area = dialog.getByRole('textbox', { name: 'The script' });
+  await scripts(s.button); const { dialog } = s, area = dialog.getByRole('textbox', { name: 'The script' });
   await until(() => area.inputValue(), 'on click of [One]\nset b1 to 3\nend\n');
   await dialog.getByRole('button', { name: '+ New script' }).click(); assert.match(await area.inputValue(), /My button/);
   await area.press('Control+a'); await p.keyboard.type('on click of [Two]'); await p.keyboard.press('Enter'); await p.keyboard.type('sett b2 to 4'); await p.keyboard.press('Enter'); await p.keyboard.type('set b3 to\nend');
@@ -150,17 +152,17 @@ test('the editor: write, see mistakes at their line, run, add a button, undo, de
   await s.cell(0, 0).click(); await p.keyboard.press('Control+z'); await s.prices([2, 1, 5]);
   await s.button('Two').click(); await s.prices([2, 4, 5]);
   // A failure leads back to its line.
-  await s.button('Do…').click(); await dialog.locator('nav').getByRole('button', { name: 'Two' }).click(); await area.fill('on click of [Two]\nset b2 to 1 / 0\nset b3 to b2 + 1\nend'); await p.keyboard.press('Escape'); await until(() => dialog.count(), 0);
+  await scripts(s.button); await dialog.locator('nav').getByRole('button', { name: 'Two' }).click(); await area.fill('on click of [Two]\nset b2 to 1 / 0\nset b3 to b2 + 1\nend'); await p.keyboard.press('Escape'); await until(() => dialog.count(), 0);
   await s.button('Two').click(); await s.button('Show me').click(); await dialog.locator('.oops').waitFor(); await until(() => dialog.locator('.side .bad').count(), 1);
   await dialog.getByRole('button', { name: 'Delete' }).click(); await until(() => dialog.count(), 0);
   assert.equal(await p.evaluate(() => T.g.save().then(b => b.scripts.length)), 1);
   await s.button('Undo').last().click(); await until(() => p.evaluate(() => T.g.save().then(b => b.scripts.length)), 2);
   // Even when nothing can be saved, there is a way out.
   await p.evaluate(() => T.g.apply({ label: 'x', ops: [{ op: 'script', id: 's0', source: 'on click of [One]\nwait 60 seconds\nend' }] })); await s.button('One').click(); await s.stop.waitFor();
-  await s.button('Do…').click(); await area.fill('on open\nend'); await p.keyboard.press('Escape'); await until(async () => /or press Stop\. Close again/.test(await dialog.locator('.say').textContent()), true);
+  await scripts(s.button); await area.fill('on open\nend'); await p.keyboard.press('Escape'); await until(async () => /or press Stop\. Close again/.test(await dialog.locator('.say').textContent()), true);
   await p.keyboard.press('Escape'); await until(() => dialog.count(), 0); await s.stop.click(); await s.button('One').waitFor();
   // Without the option there is no way in.
-  await p.evaluate(() => T.make({}, 'b')); assert.equal(await p.locator('#b').getByRole('button', { name: 'Do…' }).count(), 0);
+  await p.evaluate(() => T.make({}, 'b')); const b = p.locator('#b'); await b.getByRole('button', { name: 'Do…' }).click(); await b.getByRole('button', { name: 'Add up column A' }).waitFor(); assert.equal(await b.getByRole('button', { name: 'Scripts…' }).count(), 0);
 });
 
 for (const device of Object.keys(DEVICES)) test(`the lemonade stand on a ${device}`, async t => {
@@ -175,7 +177,7 @@ for (const device of Object.keys(DEVICES)) test(`the lemonade stand on a ${devic
   await button('Big order').click(); await dialog.getByRole('button', { name: 'Cookies' }).waitFor(); await shot(p, `${device}-choose`);
   await dialog.getByRole('button', { name: 'Cookies' }).click(); await dialog.getByText('How many?').waitFor(); await dialog.getByRole('button', { name: 'OK' }).click();
   await until(() => dialog.locator('h2').textContent(), '12 Cookies cost 10.80.'); await shot(p, `${device}-tell`); await dialog.getByRole('button', { name: 'OK' }).click(); await until(() => dialog.count(), 0);
-  await button('Do…').click(); await dialog.locator('nav button').first().waitFor(); await inside(dialog.getByRole('button', { name: 'Run', exact: true })); await shot(p, `${device}-editor`);
+  await scripts(button); await dialog.locator('nav button').first().waitFor(); await inside(dialog.getByRole('button', { name: 'Run', exact: true })); await shot(p, `${device}-editor`);
 });
 
 test('speed', async () => {

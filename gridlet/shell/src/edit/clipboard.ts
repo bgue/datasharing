@@ -18,9 +18,12 @@ export function readTabs(text: string): string[][] {
 }
 const same = (a: string, b: string) => a.replace(/\r\n?/g, '\n').trimEnd() === b.replace(/\r\n?/g, '\n').trimEnd();
 
-export function copyPaste(g: Grid) {
+/** The same from a menu, where the browser gives no clipboard event. */
+export interface Clip { copy(cut: boolean): Promise<void>; paste(): Promise<void> }
+
+export function copyPaste(g: Grid): Clip {
   /** What was copied here last. If the clipboard still holds the same text, pasting copies the cells and not just the text. */
-  let mine: { from: Rect; text: string; cut: boolean } | null = null;
+  let mine: { from: Rect; text: string; cut: boolean; /** The browser refused, so only we have it. */ only?: boolean } | null = null;
 
   const copy = async (e: ClipboardEvent, cut: boolean) => {
     if (g.editor.open) return;
@@ -50,7 +53,10 @@ export function copyPaste(g: Grid) {
   g.on(g.editor.box, 'paste', async (e: ClipboardEvent) => {
     if (g.editor.open) return;
     e.preventDefault();
-    const text = e.clipboardData?.getData('text/plain') ?? '', { layout: { sheet } } = g.scene, { sel } = g;
+    await paste(e.clipboardData?.getData('text/plain') ?? '');
+  });
+  const paste = async (text: string) => {
+    const { layout: { sheet } } = g.scene, { sel } = g;
     const at = { row: sel.last.top, col: sel.last.left }, to = toRef(sheet, at);
     const land = (rows: number, cols: number) => { if (rows > 1 || cols > 1) { sel.set({ top: at.row, left: at.col, bottom: Math.min(ROWS, at.row + rows) - 1, right: Math.min(COLS, at.col + cols) - 1 }); g.look(); } };
     if (mine && same(mine.text, text)) {
@@ -66,5 +72,24 @@ export function copyPaste(g: Grid) {
     if (cells.length === 1 && cells[0]!.length === 1) { if (sel.many) g.typeEverywhere(at, cells[0]![0]!); else g.type(at, cells[0]![0]!); return; }
     const r = await g.port.paste(to, cells);
     if (r.say === 'refused') g.notes.show(r.message); else land(cells.length, Math.max(...cells.map(c => c.length)));
-  });
+  };
+
+  return {
+    async copy(cut) {
+      if (!g.sel.single) return g.notes.show(words.oneArea);
+      const from = g.sel.last, kept: NonNullable<typeof mine> = mine = { from, text: '', cut }, n = g.sel.count(g.scene.shown);
+      const text = g.port.textOf(toRange(g.scene.layout.sheet, from));
+      // Safari wants this in the same breath as the press, so the text follows as a promise.
+      const given = (async () => navigator.clipboard.write([new ClipboardItem({ 'text/plain': text.then(t => new Blob([t], { type: 'text/plain' })) })]))().catch(() => { kept.only = true; });
+      try { kept.text = await text; } catch { mine = null; return g.notes.show(words.copyFailed); }
+      await given;
+      g.notes.show(words.copied(n) + (cut ? ' ' + words.cutReady : ''));
+    },
+    async paste() {
+      if (mine?.only) return paste(mine.text);
+      let text: string;
+      try { text = await navigator.clipboard.readText(); } catch { if (!mine) return g.notes.show(words.pasteFailed); text = mine.text; }
+      return paste(text);
+    },
+  };
 }

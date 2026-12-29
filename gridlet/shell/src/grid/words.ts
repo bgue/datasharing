@@ -29,6 +29,7 @@ export const words = {
   copied: (n: number) => `Copied ${n === 1 ? '1 cell' : `${n.toLocaleString()} cells`}.`,
   cutReady: 'Now choose where to move it, and paste.',
   copyFailed: "The browser didn't let us copy. Try again with fewer cells.",
+  pasteFailed: "The browser didn't let us paste. Tap a cell twice and paste there, or press Ctrl+V.",
   oneArea: 'Select cells that are next to each other to copy them.',
   takeOver: 'Edit here instead',
   hide: 'Hide',

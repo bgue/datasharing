@@ -1,0 +1,26 @@
+// Every text a person can see or hear in the menus.
+export const words = {
+  menu: 'Actions', find: 'Find an action, a cell or some text', all: 'What would you like to do?', none: 'Nothing matches that.', close: 'Close',
+  more: 'More…', cut: 'Cut', copy: 'Copy', paste: 'Paste', clear: 'Clear', style: 'Style…',
+  column: (letters: string) => `column ${letters}`,
+  smallest: (n: string) => `Sort by ${n}, smallest first`, biggest: (n: string) => `Sort by ${n}, biggest first`,
+  aToZ: (n: string) => `Sort by ${n}, A to Z`, zToA: (n: string) => `Sort by ${n}, Z to A`,
+  sorted: 'Sorted.', keptTop: 'Sorted. Row 1 looks like headings, so it stayed on top.',
+  addUp: (n: string) => `Add up ${n}`, noTotal: (n: string) => `Remove the total of ${n}`, totalled: 'The total is at the bottom.',
+  name: (n: string) => `Name ${n}…`, rename: (n: string) => `Rename ${n}…`, unname: (n: string) => `Remove the name ${n}`,
+  nameAsk: (n: string) => `What should ${n} be called?`, nameHint: 'You can use the name in formulas, such as =sum(price).',
+  down: 'Copy this formula down', above: (n: number) => n === 1 ? 'Add a row above' : `Add ${n} rows above`, below: (n: number) => n === 1 ? 'Add a row below' : `Add ${n} rows below`,
+  removeRows: (n: number) => n === 1 ? 'Delete this row' : `Delete ${n} rows`,
+  left: (n: number) => n === 1 ? 'Add a column before' : `Add ${n} columns before`, right: (n: number) => n === 1 ? 'Add a column after' : `Add ${n} columns after`,
+  removeColumns: (n: number, name: string) => n === 1 ? `Delete ${name}` : `Delete ${n} columns`,
+  fit: 'Fit the width to the text', headings: 'Keep row 1 on top as headings', noHeadings: 'Treat row 1 as an ordinary row',
+  several: 'Select several cells', undo: 'Undo', redo: 'Redo', scripts: 'Scripts…', run: (n: string) => `Run "${n}"`,
+  hideLine: 'Hide the top line', showLine: 'Show the top line', hidden: 'Hidden. Press and hold a cell, or right-click it, for actions.',
+  goTo: (n: string) => `Go to ${n}`, search: (t: string) => `Find "${t}"`, notFound: (t: string) => `"${t}" isn't on this sheet.`, done: 'Done.',
+  ok: 'OK', cancel: 'Cancel',
+  styleTitle: 'Style', bold: 'Bold', italic: 'Italic', underline: 'Underline', alignLeft: 'Left', alignCentre: 'Centre', alignRight: 'Right',
+  fill: 'Background', ink: 'Text colour', numbers: 'Numbers', letters: 'Text', place: 'Position', plain: 'Plain', reset: 'Remove all styling', noColour: 'No colour',
+  colours: { yellow: 'Yellow', green: 'Green', blue: 'Blue', pink: 'Pink', grey: 'Grey', red: 'Red', purple: 'Purple' },
+  // Names of steps in the undo list.
+  labels: { rows: 'Add rows', columns: 'Add columns', removeRows: 'Delete rows', removeColumns: 'Delete columns', name: 'Name column', total: 'Total', headings: 'Headings', width: 'Change width', style: 'Style' },
+};

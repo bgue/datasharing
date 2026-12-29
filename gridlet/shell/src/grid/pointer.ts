@@ -115,11 +115,17 @@ export function pointer(g: Grid) {
 
   const menu = (x: number, y: number) => {
     const p = under(x, y); if (p.row === -2 || !editor.commit()) return;
-    if (!sel.has(Math.max(0, p.row), Math.max(0, p.col))) select(p, {});
+    // A heading stands for its whole column, and one selected cell in it isn't that.
+    const whole = p.row < 0 ? p.col < 0 ? 'all' : 'columns' : p.col < 0 ? 'rows' : null;
+    if (!sel.has(Math.max(0, p.row), Math.max(0, p.col)) || whole && whole !== sel.whole) select(p, {});
     g.options.onMenu?.({ x, y });
   };
   g.on(space, 'contextmenu', (e: MouseEvent) => {
-    if (e.composedPath()[0] === editor.box) return;
+    if (e.composedPath()[0] === editor.box) { // while typing the browser's own menu is of more use
+      if (editor.open) return;
+      e.preventDefault(); const b = editor.box.getBoundingClientRect();
+      return g.options.onMenu?.({ x: b.left + 12, y: b.bottom }); // the menu key
+    }
     e.preventDefault(); clearTimeout(hold);
     if (!held) { held = last !== 'mouse'; menu(e.clientX, e.clientY); }
   });

@@ -1,18 +1,20 @@
 import { type Answered, GridletError, type News, type RowFacts, type Shown, type Stage, type View } from '../bridge/index';
 import type { Button, Outline, Request } from '../c1';
-import { rectName, toRange } from '../grid/address';
+import { letters, rectName, toRange } from '../grid/address';
 import { Grid, type GridOptions } from '../grid/grid';
-import type { Layout, News as Heard, Port, Result } from '../grid/port';
+import { COLS, KIND, type Layout, type News as Heard, type Port, type Result } from '../grid/port';
 import { words } from '../grid/words';
+import { Menu } from '../menu/menu';
 import { Player } from '../script/player';
 
-export interface ViewOptions extends Omit<GridOptions, 'onSelect'> { /** People may write scripts, behind Do…. Running them from a button needs nothing. */ scripts?: boolean }
+export interface ViewOptions extends Omit<GridOptions, 'onSelect'> { /** People may write scripts: Scripts… is in the list behind Do…. Running them from a button needs nothing. */ scripts?: boolean }
 
 /** The grid, as the bridge's view. It turns the bridge's `Stage` into the `Port` that the grid asks. */
 export class GridView implements View {
   #stage!: Stage;
   #grid: Grid | null = null;
   #player: Player | null = null;
+  #menu: Menu | null = null;
   #buttons: Button[] = [];
   #region = 'en-US';
   #hear: (news: Heard) => void = () => {};
@@ -35,7 +37,7 @@ export class GridView implements View {
     this.#sent = JSON.stringify(this.#layout);
     const port = this.#port();
     this.#grid = new Grid(root.host as HTMLElement, port, {
-      ...(this.options.scripts ? { onDo: () => { void this.#player!.writer!.open(); } } : {}), ...this.options,
+      onDo: () => { void this.#menu?.everything(); }, onMenu: ({ x, y }) => { void this.#menu?.near(x, y); }, ...this.options,
       onSelect: areas => {
         const last = areas.at(-1)!, name = this.#layout.sheet + rectName(last);
         if (name !== this.#selected) { this.#selected = name; stage.select(toRange(this.#layout.sheet, last)); }
@@ -44,6 +46,12 @@ export class GridView implements View {
     this.#player = new Player(this.#grid, {
       ask: port.ask, sheet: () => this.#layout.sheet, region: () => this.#region, write: !!this.options.scripts,
       scripts: () => stage.ask({ ask: 'save' }).then(({ book }) => ({ scripts: book!.scripts, buttons: book!.sheets.flatMap(s => s.buttons.map(b => b.label)) })),
+    });
+    const { writer } = this.#player;
+    this.#menu = new Menu(this.#grid, {
+      outline: () => this.#facts(),
+      buttons: () => this.#buttons.map(({ label }) => ({ label, run: () => { void this.#player!.run('', `click of [${label}]`, label); } })),
+      ...(writer ? { scripts: () => { void writer.open(); } } : {}),
     });
     this.#player.buttons(this.#buttons);
     this.#state();
@@ -101,7 +109,33 @@ export class GridView implements View {
     const outline = await this.#stage.outline(), now: Layout | undefined = this.#layout;
     const sheet = outline.sheets.find(s => s.id === now?.sheet) ?? outline.sheets[0]!;
     this.#region = outline.region; this.#buttons = sheet.buttons;
-    return layoutOf(sheet, await this.#stage.rows(sheet.id), now?.sheet === sheet.id ? now.used.cols : 0);
+    return layoutOf(sheet, await this.#totals(sheet), await this.#stage.rows(sheet.id), now?.sheet === sheet.id ? now.used.cols : 0);
+  }
+  async #facts() {
+    const sheet = (await this.#stage.outline()).sheets.find(s => s.id === this.#layout.sheet)!;
+    return { sheet, id: async (col: number) => {
+      const known = sheet.columns.find(c => c.at === col); if (known) return known.id;
+      if (sheet.nextCol === COLS) return col; // no column has come or gone, so each still has the number it began with
+      let at = col;
+      for (const r of (await this.#stage.ask({ ask: 'save' })).book!.sheets.find(s => s.id === sheet.id)!.colOrder) { if (at < r.count) return r.from + at; at -= r.count; }
+      return col;
+    } };
+  }
+  /** C1 can't say yet what a total comes to, so only the kind that the menu makes is shown: a sum of its own column. */
+  async #totals(sheet: Outline['sheets'][number]) {
+    const out = new Map<number, string>(), mark = new Intl.NumberFormat(this.#region).format(1.5)[1]!;
+    await Promise.all(sheet.columns.map(async c => {
+      const inside = /^\s*=?\s*sum\(\s*(.*?)\s*\)\s*$/i.exec(c.total?.text ?? '')?.[1]?.toLowerCase(), l = letters(c.at).toLowerCase();
+      if (inside !== `${l}:${l}` && (!c.name || inside !== c.name.toLowerCase() && inside !== `[${c.name.toLowerCase()}]`)) return;
+      const { summary } = await this.#stage.ask({ ask: 'summary', at: [{ sheet: sheet.id, row: 0, col: c.at, rows: null, cols: 1 }] }).catch(() => ({ summary: undefined }));
+      let sum = summary?.sum ?? '0';
+      // As many decimals as the column shows.
+      const places = (t: string) => { const i = t.lastIndexOf(mark); return i < 0 ? 0 : /^\d*/.exec(t.slice(i + 1))![0].length; };
+      const cell = this.#grid?.rows.peek({ row: sheet.headings, col: c.at }), want = cell?.kind === KIND.number ? places(cell.text) : 0, has = places(sum);
+      if (/^-?[\d.,\s\u00a0\u202f'’]+$/.test(sum) && want > has) sum += (has ? '' : mark) + '0'.repeat(want - has);
+      out.set(c.at, sum);
+    }));
+    return out;
   }
   /** One question at a time: while it is out, only the last wish counts. */
   #refresh() {
@@ -126,11 +160,10 @@ export class GridView implements View {
   }
 }
 
-function layoutOf(s: Outline['sheets'][number], { hidden, heights }: RowFacts, seen: number): Layout {
+function layoutOf(s: Outline['sheets'][number], totals: Map<number, string>, { hidden, heights }: RowFacts, seen: number): Layout {
   return {
     sheet: s.id, name: s.name, hidden, rows: heights,
-    // C1 has no request for what a total comes to, so there is no total row yet.
-    columns: s.columns.map(({ at, name, px }) => ({ col: at, name, px })),
+    columns: s.columns.map(({ at, name, px }) => ({ col: at, name, px, ...(totals.has(at) ? { total: { text: totals.get(at)!, kind: KIND.number } } : {}) })),
     used: { rows: s.dataRows, cols: Math.max(seen, s.usedCols, ...s.columns.map(c => c.at + 1)), more: true },
   };
 }

@@ -1,5 +1,5 @@
 import type { Op, Request, Transaction } from '../c1';
-import { copyPaste } from '../edit/clipboard';
+import { type Clip, copyPaste } from '../edit/clipboard';
 import { Editor } from '../edit/editor';
 import { Keys } from '../edit/keys';
 import { Line } from '../edit/line';
@@ -51,6 +51,7 @@ export class Grid {
   readonly editor: Editor;
   readonly notes: Notes;
   readonly keys: Keys;
+  readonly clip: Clip;
   /** The text to edit in the active cell, once it is known. */
   source: string | undefined;
 
@@ -88,7 +89,7 @@ export class Grid {
 
     this.on(this.box, 'scroll', () => this.scrolled());
     this.on(this.coarse, 'change', () => this.learn());
-    pointer(this); copyPaste(this);
+    pointer(this); this.clip = copyPaste(this);
     const sizes = new ResizeObserver(() => this.measure());
     sizes.observe(this.box); sizes.observe(this.probe);
     this.stop.push(() => sizes.disconnect(), port.listen(n => {
@@ -361,12 +362,9 @@ export class Grid {
     else { this.know(); if (this.sel.many) this.sumUp(); }
     return r;
   }
-  apply(label: string, ops: Op[]) {
-    const id = Array.from(crypto.getRandomValues(new Uint32Array(3)), n => n.toString(36)).join('-'), d = new Date();
-    const now = (Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds()) - Date.UTC(1899, 11, 30)) / 864e5;
-    const tx: Transaction = { id, by: 'user', label, ops, now, seed: crypto.getRandomValues(new Uint32Array(1))[0]! };
-    return ops.length ? this.send({ ask: 'apply', tx }) : null;
-  }
+  apply(label: string, ops: Op[]) { return ops.length ? this.send({ ask: 'apply', tx: transaction(label, ops) }) : null; }
+  /** The same, but the caller says what went wrong. */
+  async attempt(label: string, ops: Op[]) { const r = await this.port.ask({ ask: 'apply', tx: transaction(label, ops) }); if (r.say === 'done') this.know(); return r; }
   /** Every selected block you can see: hidden rows are left alone (SPEC 3.2). */
   ranges() { const { shown, layout } = this.scene; return this.sel.rects.flatMap(r => shown.blocks(r)).map(r => toRange(layout.sheet, r)); }
 
@@ -424,4 +422,9 @@ export class Grid {
     this.sel.startAdding();
     this.notes.show(words.tapSeveral, { label: words.done, run: () => { this.sel.stopAdding(); this.focus(); } }, true);
   }
+}
+function transaction(label: string, ops: Op[]): Transaction {
+  const id = Array.from(crypto.getRandomValues(new Uint32Array(3)), n => n.toString(36)).join('-'), d = new Date();
+  const now = (Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds()) - Date.UTC(1899, 11, 30)) / 864e5;
+  return { id, by: 'user', label, ops, now, seed: crypto.getRandomValues(new Uint32Array(1))[0]! };
 }
