@@ -2,62 +2,42 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Tune Weaver — Sonic Suite</title>
   <script src="sonic-unlock.js"></script>
-  <link rel="stylesheet" href="vendor/fonts.css">
-  <style>
-    body { font-family: 'Inter', sans-serif; background: #0a0d16; color: #f1f5f9; }
-    .mono { font-family: 'JetBrains Mono', monospace; }
-    input[type="range"] { accent-color: #34d399; cursor: pointer; }
-  </style>
-  <style id="sonic-suite-theme-tokens">
-    :root {
-      --synth-bg: #080c14;
-      --synth-panel: #101624;
-      --synth-panel-alt: #0c111c;
-      --synth-border: rgba(148, 163, 184, 0.18);
-      --synth-accent: #38bdf8;
-      --synth-accent-2: #a78bfa;
-      --synth-text: #f1f5f9;
-      --synth-muted: #94a3b8;
-      --synth-radius: 14px;
-      --font-ui: 'Inter', system-ui, -apple-system, sans-serif;
-      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
-    }
-  </style>
   <link rel="stylesheet" href="vendor/suite.css">
-<link rel="stylesheet" href="sonic-layout.css">
+  <link rel="stylesheet" href="sonic-page.css">
+  <style>
+    body { --accent: #34d399; --bg: #0a0d16; --panel: #0f1524; --panel2: #1b2438; }
+    .now { display: flex; justify-content: space-between; gap: 8px; margin: 0 2px 8px; font-size: 14px; color: var(--dim); } .now b { color: var(--accent); }
+    #loomGrid { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; } .col { display: flex; flex-direction: column; gap: 5px; padding: 3px; border-radius: 12px; border: 2px solid transparent; } .col.now-on { border-color: var(--accent); }
+    .col button { min-height: 58px; border: 0; border-radius: 9px; font: 800 18px system-ui, sans-serif; cursor: pointer; touch-action: manipulation; } .col .hi { background: #155e75; color: #cffafe; } .col .lo { background: #854d0e; color: #fef3c7; }
+    .even button.b { padding: 6px 4px; } h2 { margin: 12px 2px 0; font-size: 14px; font-weight: 700; }
+    button.b[aria-pressed=true] { border-color: var(--accent); color: var(--accent); }
+  </style>
+  <link rel="stylesheet" href="sonic-layout.css">
 </head>
-<body class="min-h-screen flex flex-col bg-[#0a0d16] text-slate-100">
+<body>
 <script src="sonic-family.js"></script>
-  <header class="border-b border-slate-800 bg-[#0f1524] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
-    <div class="flex items-center gap-3">
-      <div class="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/50 flex items-center justify-center mono text-xs font-bold text-emerald-300">
-        #17
-      </div>
-      <div>
-        <h1 class="text-sm sm:text-base font-bold tracking-tight text-white">Tune Weaver <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span></h1>
-        <p class="text-[11px] text-slate-400">Two tunes at once. Change one and hear them fit together.</p>
-      </div>
-    </div>
-
-    <div class="flex flex-wrap items-center gap-2">
-      <button id="playBtn" class="px-3.5 py-1.5 rounded-lg font-semibold text-xs bg-emerald-400 hover:bg-emerald-300 text-slate-950 transition shadow-lg shadow-emerald-500/20">
-        ▶ Play both tunes
-      </button>
-      <div class="flex items-center gap-1.5 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1">
-        <span class="text-[10px] uppercase text-slate-400">BPM</span>
-        <input id="bpmSlider" type="range" min="20" max="160" value="108" class="w-16" />
-        <span id="bpmVal" class="mono text-xs text-emerald-400 font-semibold w-7 text-right">108</span>
-      </div>
-      <select id="rootSelect" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-amber-200">
-        <option value="65.41">Key: C</option>
-        <option value="73.42" selected>Key: D</option>
-        <option value="82.41">Key: E</option>
-        <option value="98.00">Key: G</option>
-      </select>
-      <select id="modeSelect" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-cyan-300">
+<main class="wrap two">
+  <header><h1>Tune Weaver <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Two tunes at once. Change one and hear them fit together.</small></h1><div class="row"><span class="badge">#17</span><a class="home" href="index.html">← All synths</a></div></header>
+  <section class="panel">
+    <div class="now"><span id="romanReadout">Press play</span><span>Distance apart: <b id="intervalBadge">fifth</b></span></div>
+    <div id="loomGrid"></div>
+    <p class="hint">Tap a square to change its note. The top tune is blue, the low tune is brown.</p>
+    <button class="go-big" id="playBtn" type="button">▶ Play both tunes</button>
+    <div class="even"><button class="b" id="invertBtn" type="button" aria-pressed="false">Flip the top tune</button><button class="b" id="retroBtn" type="button" aria-pressed="false">Play it backwards</button><button class="b" id="speciesBtn" type="button" aria-pressed="false">Top tune twice as fast</button></div>
+    <h2>Tunes to start from</h2>
+    <div class="even"><button class="b hook-btn" data-hook="pop" type="button">Pop anthem</button><button class="b hook-btn" data-hook="boss" type="button">Game boss</button><button class="b hook-btn" data-hook="bach" type="button">Old and fancy</button></div>
+  </section>
+  <section class="panel row">
+    <label class="t">Key <select id="rootSelect">
+        <option value="65.41">C</option>
+        <option value="73.42" selected>D</option>
+        <option value="82.41">E</option>
+        <option value="98.00">G</option>
+      </select></label>
+    <label class="t wide">Notes <select id="modeSelect">
         <optgroup label="Simple">
           <option value="openfifths">Fifths (open &amp; strong)</option>
           <option value="majchord">One happy chord (major)</option>
@@ -79,93 +59,20 @@
           <option value="wholetone">Floating (whole tone)</option>
           <option value="hungarian">Mysterious (Hungarian minor)</option>
         </optgroup>
-      </select>
-    </div>
-  </header>
-
-  <main style="align-content:start" class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3 p-3 max-w-7xl w-full mx-auto">
-    <section class="lg:col-span-8 flex flex-col gap-3">
-      <!-- Live Theory & Roman Numeral Readout -->
-      <div class="rounded-xl border border-slate-800 bg-[#0f1524] p-3 flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-2">
-          <span class="text-xs text-slate-400">Now playing:</span>
-          <span id="romanReadout" class="mono text-sm font-bold text-amber-300">Press play</span>
-        </div>
-        <div class="flex items-center gap-2">
-          <span class="text-xs text-slate-400">Distance apart:</span>
-          <span id="intervalBadge" class="mono text-xs px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-semibold">fifth</span>
-        </div>
-      </div>
-
-      <!-- 8-Step Cantus Firmus & Counterpoint Matrix -->
-      <div class="rounded-2xl border border-slate-800 bg-[#0b101c] p-3.5 flex flex-col gap-3 shadow-2xl">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <span class="text-xs font-semibold text-cyan-300">Tap a square to change its note. Top tune above, low tune below.</span>
-          <div class="flex flex-wrap gap-1.5">
-            <button id="invertBtn" class="px-2.5 py-1 rounded text-xs font-medium bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-300">⇅ Flip the top tune</button>
-            <button id="retroBtn" class="px-2.5 py-1 rounded text-xs font-medium bg-slate-800 hover:bg-slate-700 border border-slate-700 text-purple-300">⇄ Play it backwards</button>
-            <button id="speciesBtn" class="px-2.5 py-1 rounded text-xs font-medium bg-emerald-500/20 border border-emerald-500/40 text-emerald-300">Top tune: Same speed</button>
-          </div>
-        </div>
-
-        <div id="loomGrid" class="grid grid-cols-8 gap-1.5"></div>
-
-        <!-- Quick Chord Hook Presets (Great for 12yo instant songs!) -->
-        <div class="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-800/80">
-          <span class="text-xs text-slate-400">Tunes to start from:</span>
-          <button data-hook="pop" class="hook-btn px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs text-emerald-300 font-medium">Pop anthem</button>
-          <button data-hook="boss" class="hook-btn px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs text-rose-300 font-medium">Game boss</button>
-          <button data-hook="bach" class="hook-btn px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs text-amber-300 font-medium">Old and fancy</button>
-        </div>
-      </div>
-
-      <!-- 4-Macro Telemetry HUD -->
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-        <div class="bg-[#0f1524] border border-slate-800 rounded-lg px-2.5 py-1.5">
-          <div class="flex justify-between text-[10px] uppercase text-slate-400"><span>Energy</span><span id="mEnergy" class="mono text-emerald-400">0.55</span></div>
-          <div class="w-full h-1 bg-slate-800 rounded mt-1"><div id="bEnergy" class="h-full bg-emerald-400 w-1/2"></div></div>
-        </div>
-        <div class="bg-[#0f1524] border border-slate-800 rounded-lg px-2.5 py-1.5">
-          <div class="flex justify-between text-[10px] uppercase text-slate-400"><span>Brightness</span><span id="mTension" class="mono text-amber-400">0.45</span></div>
-          <div class="w-full h-1 bg-slate-800 rounded mt-1"><div id="bTension" class="h-full bg-amber-400 w-2/5"></div></div>
-        </div>
-        <div class="bg-[#0f1524] border border-slate-800 rounded-lg px-2.5 py-1.5">
-          <div class="flex justify-between text-[10px] uppercase text-slate-400"><span>Height</span><span id="mRegister" class="mono text-cyan-400">1.00x</span></div>
-          <div class="w-full h-1 bg-slate-800 rounded mt-1"><div id="bRegister" class="h-full bg-cyan-400 w-1/2"></div></div>
-        </div>
-        <div class="bg-[#0f1524] border border-slate-800 rounded-lg px-2.5 py-1.5">
-          <div class="flex justify-between text-[10px] uppercase text-slate-400"><span>Balance</span><span id="mBalance" class="mono text-purple-400">0.00</span></div>
-          <div class="w-full h-1 bg-slate-800 rounded mt-1"><div id="bBalance" class="h-full bg-purple-400 w-1/2"></div></div>
-        </div>
-      </div>
-    </section>
-
-    <section class="lg:col-span-4 flex flex-col gap-3">
-      <div class="rounded-xl border border-slate-800 bg-[#0f1524] p-3.5 flex flex-col gap-2.5">
-        <h2 class="text-xs font-bold uppercase tracking-wider text-emerald-400 border-b border-slate-800 pb-1.5">1 · Sound</h2>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-slate-300"><span>Soft to bright</span><span id="brightVal" class="mono text-amber-400">45%</span></span>
-          <input id="brightSlider" type="range" min="0.1" max="1" step="0.02" value="0.45" />
-        </label>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-slate-300"><span>How high the top tune is</span><span id="spreadVal" class="mono text-cyan-400">1.00x</span></span>
-          <input id="spreadSlider" type="range" min="0.5" max="2" step="0.25" value="1.0" />
-        </label>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-slate-300"><span>Low tune / top tune</span><span id="mixVal" class="mono text-purple-400">50/50</span></span>
-          <input id="mixSlider" type="range" min="0" max="1" step="0.02" value="0.50" />
-        </label>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-slate-300"><span>Echo</span><span id="revVal" class="mono text-emerald-400">42%</span></span>
-          <input id="revSlider" type="range" min="0" max="0.8" step="0.02" value="0.42" />
-        </label>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-slate-300"><span>Volume</span><span id="volVal" class="mono text-white">80%</span></span>
-          <input id="volSlider" type="range" min="0" max="1" step="0.01" value="0.80" />
-        </label>
-      </div>
-    </section>
-  </main>
+      </select></label>
+  </section>
+  <section class="panel">
+      <label class="slide"><span>BPM</span><input id="bpmSlider" type="range" min="20" max="160" step="1" value="108" /><b id="bpmVal">108</b></label>
+      <label class="slide"><span>Soft to bright</span><input id="brightSlider" type="range" min="0.1" max="1" step="0.02" value="0.45" /><b id="brightVal">45%</b></label>
+      <label class="slide"><span>Top tune height</span><input id="spreadSlider" type="range" min="0.5" max="2" step="0.25" value="1.0" /><b id="spreadVal">1.00x</b></label>
+    <details class="adv"><summary>More</summary>
+      <label class="slide"><span>Low or top tune</span><input id="mixSlider" type="range" min="0" max="1" step="0.02" value="0.50" /><b id="mixVal">50%</b></label>
+      <label class="slide"><span>Echo</span><input id="revSlider" type="range" min="0" max="0.8" step="0.02" value="0.42" /><b id="revVal">42%</b></label>
+      <label class="slide"><span>Volume</span><input id="volSlider" type="range" min="0" max="1" step="0.01" value="0.80" /><b id="volVal">80%</b></label>
+    </details>
+  </section>
+  <div hidden><i id="mEnergy"></i><i id="bEnergy"></i><i id="mTension"></i><i id="bTension"></i><i id="mRegister"></i><i id="bRegister"></i><i id="mBalance"></i><i id="bBalance"></i></div>
+</main>
 
   <script>
     const SCALES = {
@@ -279,15 +186,15 @@
       for (let s = 0; s < 8; s++) {
         const col = document.createElement('div');
         const activeCol = isPlaying && ((retrograde ? (7 - ((curStep + 7) % 8)) : ((curStep + 7) % 8)) === s);
-        col.className = `flex flex-col gap-1.5 p-1.5 rounded-lg border ${activeCol ? 'border-emerald-400 bg-emerald-500/10' : 'border-slate-800 bg-slate-900/60'}`;
+        col.className = 'col' + (activeCol ? ' now-on' : '');
 
         const cpBtn = document.createElement('button');
-        cpBtn.className = 'py-2 rounded bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-xs mono font-semibold text-cyan-200';
+        cpBtn.type = 'button'; cpBtn.className = 'hi'; cpBtn.setAttribute('aria-label', 'Top tune, step ' + (s + 1) + ', note ' + (counter[s] % 8 + 1));
         cpBtn.textContent = String(counter[s] % 8 + 1);
         cpBtn.addEventListener('click', () => { counter[s] = (counter[s] + 1) % 8; renderGrid(); });
 
         const cfBtn = document.createElement('button');
-        cfBtn.className = 'py-2 rounded bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-xs mono font-semibold text-amber-200';
+        cfBtn.type = 'button'; cfBtn.className = 'lo'; cfBtn.setAttribute('aria-label', 'Low tune, step ' + (s + 1) + ', note ' + (cantus[s] % 8 + 1));
         cfBtn.textContent = String(cantus[s] % 8 + 1);
         cfBtn.addEventListener('click', () => { cantus[s] = (cantus[s] + 1) % 8; renderGrid(); });
 
@@ -306,11 +213,11 @@
     document.getElementById('rootSelect').addEventListener('change', (e) => { rootHz = Number(e.target.value); });
     document.getElementById('modeSelect').addEventListener('change', (e) => { currentMode = e.target.value; });
 
-    document.getElementById('invertBtn').addEventListener('click', (e) => { inverted = !inverted; e.target.classList.toggle('bg-amber-500/30', inverted); });
-    document.getElementById('retroBtn').addEventListener('click', (e) => { retrograde = !retrograde; e.target.classList.toggle('bg-purple-500/30', retrograde); });
+    document.getElementById('invertBtn').addEventListener('click', (e) => { inverted = !inverted; e.target.setAttribute('aria-pressed', inverted); });
+    document.getElementById('retroBtn').addEventListener('click', (e) => { retrograde = !retrograde; e.target.setAttribute('aria-pressed', retrograde); });
     document.getElementById('speciesBtn').addEventListener('click', (e) => {
       speciesMode = speciesMode === 1 ? 2 : 1;
-      e.target.textContent = speciesMode === 1 ? 'Top tune: Same speed' : 'Top tune: Twice as fast';
+      e.target.setAttribute('aria-pressed', speciesMode === 2);
     });
 
     document.querySelectorAll('.hook-btn').forEach(btn => {
@@ -417,6 +324,7 @@
       }
       let bc = null; try { if (window.BroadcastChannel) { bc = new BroadcastChannel('sonic_suite_collab_bus'); bc.onmessage = (ev) => { const msg = ev.data; if (roomSyncEnabled && msg && msg.room === roomName && msg.sender !== SYNTH_ID && msg.type === 'PATCH_STATE') applyEnvelope(msg.envelope, true); }; } } catch (_) {}
       function broadcastState() { if (roomSyncEnabled && bc) try { bc.postMessage({ type: 'PATCH_STATE', room: roomName, sender: SYNTH_ID, envelope: buildEnvelope() }); } catch (_) {} }
+      document.getElementById('interopRoomInput').addEventListener('change', (e) => { roomName = e.target.value.trim() || 'studio-alpha'; });
       document.getElementById('interopSyncToggleBtn').addEventListener('click', (e) => { roomSyncEnabled = !roomSyncEnabled; e.target.textContent = roomSyncEnabled ? '🌐 Match my other tabs: ON' : '🌐 Match my other tabs: OFF'; });
       document.getElementById('interopGhostBtn').addEventListener('click', (e) => {
         ghostActive = !ghostActive; e.target.textContent = ghostActive ? '👻 Ghost hands: ON' : '👻 Ghost hands: OFF';

@@ -2,69 +2,34 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Thumb Piano — Sonic Suite</title>
   <script src="sonic-unlock.js"></script>
   <script src="sonic-space.js"></script>
-  <style id="sonic-suite-theme-tokens">
-    :root {
-      --synth-bg: #140d08;
-      --synth-panel: #21150d;
-      --synth-border: #4d3220;
-      --synth-accent: #fbbf24;
-      --synth-accent-2: #d97706;
-      --synth-text: #fef3c7;
-      --synth-muted: #b89b7a;
-      --synth-radius: 14px;
-    }
-    html, body {
-      margin: 0;
-      padding: 0;
-      background: radial-gradient(circle at 50% 0%, #2b1a0f 0%, #0e0805 100%);
-      color: var(--synth-text);
-      font-family: Inter, system-ui, -apple-system, sans-serif;
-      overscroll-behavior: none;
-    }
-    #mbiraCanvas {
-      display: block;
-      width: 100%;
-      height: 100%;
-      touch-action: none;
-      user-select: none;
-      -webkit-user-select: none;
-    }
-  </style>
   <link rel="stylesheet" href="vendor/suite.css">
-<link rel="stylesheet" href="sonic-layout.css">
+  <link rel="stylesheet" href="sonic-page.css">
+  <style>
+    body { --accent: #fbbf24; --bg: #0d0906; --panel: #1b130d; --panel2: #2d2016; --line: rgba(251,191,36,.2); --text: #fef3c7; --dim: #cbb795; }
+    .stage.box { height: clamp(430px, 58vh, 620px); }
+    .even button.b { min-height: 54px; font-size: 15px; }
+    button.b[aria-pressed=true] { border-color: var(--accent); color: var(--accent); }
+    #space label { flex: 1 1 130px; min-width: 0; min-height: 44px; } #space input { flex: 1; min-width: 0; accent-color: var(--accent) !important; }
+  </style>
+  <link rel="stylesheet" href="sonic-layout.css">
 </head>
-<body class="min-h-screen flex flex-col">
+<body>
 <script src="sonic-family.js"></script>
-  <header class="px-4 py-2.5 flex items-center justify-between border-b border-amber-500/20 bg-black/40 backdrop-blur-sm">
-    <div class="flex items-center gap-2.5">
-      <span class="w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_10px_#fbbf24]"></span>
-      <div>
-        <h1 class="text-sm sm:text-base font-bold tracking-wide text-amber-100">Thumb Piano <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span></h1>
-        <p class="text-[11px] text-amber-200/60">Flick the metal keys with your thumbs. Cover the hole for a wah.</p>
-      </div>
-    </div>
-    <div class="flex items-center gap-2">
-      <button id="tuningBtn" type="button" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-amber-500/20 text-amber-200 border border-amber-400/30 hover:bg-amber-500/30 transition">
-        Notes: Traditional
-      </button>
-      <button id="buzzBtn" type="button" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-emerald-500/20 text-emerald-200 border border-emerald-400/30 hover:bg-emerald-500/30 transition">
-        Bottle Caps: ON
-      </button>
-    </div>
-  </header>
-
-  <main class="flex-1 flex flex-col items-center justify-center p-2 sm:p-4">
-    <div class="w-full max-w-4xl rounded-2xl overflow-hidden shadow-[0_24px_70px_rgba(0,0,0,0.75)] border border-amber-900/60 bg-stone-950" style="aspect-ratio: 16 / 10; min-height: 430px; max-height: 76vh;">
-      <canvas id="mbiraCanvas"></canvas>
-    </div>
-  </main>
+<main class="wrap two">
+  <header><h1>Thumb Piano <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Flick the metal keys with your thumbs. Cover the hole for a wah.</small></h1><div class="row"><span class="badge">#21</span><a class="home" href="index.html">← All synths</a></div></header>
+  <section class="panel">
+    <div class="stage box"><canvas id="mbiraCanvas" aria-label="A wooden thumb piano with thirteen metal keys"></canvas></div>
+    <div class="even"><button class="b" id="tuningBtn" type="button">Notes: Traditional</button><button class="b" id="buzzBtn" type="button" aria-pressed="true">Bottle caps: on</button></div>
+  </section>
+  <section class="panel row" id="space"></section>
+</main>
 
   <script>
-    const space = SonicSpace({ mount: SonicSpace.row(), rev: 0, echo: 0 });
+    const space = SonicSpace({ mount: document.getElementById('space'), rev: 0, echo: 0 });
     let audioCtx = null;
     let masterGain = null;
     let gourdFilter = null;
@@ -247,7 +212,7 @@
     window.addEventListener('resize', resize);
 
     function getLayout() {
-      const boardW = Math.min(W * 0.86, 680);
+      const small = W < 500, boardW = small ? W - 8 : Math.min(W * 0.86, 680);
       const boardH = H * 0.88;
       const boardX = (W - boardW) / 2;
       const boardY = (H - boardH) / 2;
@@ -255,7 +220,7 @@
       const hole = { x: W / 2, y: boardY + boardH * 0.63, r: Math.min(boardW * 0.13, boardH * 0.16, 62) };
       const capBar = { x: boardX + boardW * 0.16, y: boardY + boardH * 0.83, w: boardW * 0.68, h: boardH * 0.11 };
 
-      const tineSpan = boardW * 0.82;
+      const tineSpan = boardW * (small ? 0.93 : 0.82);
       const startX = boardX + (boardW - tineSpan) / 2;
       const tineRects = tines.map((t, i) => {
         const x = startX + (i + 0.5) * (tineSpan / tines.length);
@@ -323,10 +288,10 @@
         ctx.fillStyle = `rgba(251, 191, 36, ${0.22 * state.gourdCup})`;
         ctx.fill();
       }
-      ctx.font = '700 9px ui-monospace, monospace';
-      ctx.fillStyle = 'rgba(254,243,199,0.5)';
+      ctx.font = '700 13px system-ui, sans-serif';
+      ctx.fillStyle = 'rgba(254,243,199,0.85)';
       ctx.textAlign = 'center';
-      ctx.fillText(state.gourdCup > 0.05 ? `WAH ${Math.round(state.gourdCup * 100)}%` : 'COVER FOR WAH', L.hole.x, L.hole.y + L.hole.r + 16);
+      ctx.fillText(state.gourdCup > 0.05 ? `Wah ${Math.round(state.gourdCup * 100)}%` : 'Cover for a wah', L.hole.x, L.hole.y + L.hole.r + 16);
 
       // Forged Iron Bridge Bar + Bolts
       ctx.fillStyle = '#27272a';
@@ -375,7 +340,7 @@
         ctx.stroke();
 
         // Stamped note label on tine tip
-        ctx.font = '800 10px ui-monospace, monospace';
+        ctx.font = '800 12px system-ui, sans-serif';
         ctx.fillStyle = '#18181b';
         ctx.textAlign = 'center';
         ctx.fillText(sc.labels[t.noteIdx], tipX, tipY - 12);
@@ -441,7 +406,7 @@
       // Bottle cap bar toggle on tap
       if (p.x >= L.capBar.x && p.x <= L.capBar.x + L.capBar.w && p.y >= L.capBar.y && p.y <= L.capBar.y + L.capBar.h) {
         state.buzzOn = !state.buzzOn;
-        document.getElementById('buzzBtn').textContent = 'Bottle Caps: ' + (state.buzzOn ? 'ON' : 'OFF');
+        document.getElementById('buzzBtn').textContent = 'Bottle caps: ' + (state.buzzOn ? 'on' : 'off'); document.getElementById('buzzBtn').setAttribute('aria-pressed', state.buzzOn);
         state.capJiggle = 1.0;
         return;
       }
@@ -519,7 +484,7 @@
     });
     document.getElementById('buzzBtn').addEventListener('click', () => {
       state.buzzOn = !state.buzzOn;
-      document.getElementById('buzzBtn').textContent = 'Bottle Caps: ' + (state.buzzOn ? 'ON' : 'OFF');
+      document.getElementById('buzzBtn').textContent = 'Bottle caps: ' + (state.buzzOn ? 'on' : 'off'); document.getElementById('buzzBtn').setAttribute('aria-pressed', state.buzzOn);
       state.capJiggle = 0.9;
     });
 

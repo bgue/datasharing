@@ -669,7 +669,8 @@
         el.classList.remove('hidden');
         setTimeout(() => el.classList.add('hidden'), 2400);
       }
-      function getRangeSliders() { return Array.from(document.querySelectorAll('input[type="range"]')); }
+      // The order sound links were made with. Keep it, wherever the sliders sit on the page.
+      function getRangeSliders() { return ['driveSlider', 'toneSlider', 'decaySlider', 'revSlider', 'masterSlider', 'bpmSlider'].map(id => document.getElementById(id)); }
       function buildEnvelope() {
         const sliders = getRangeSliders();
         const norm = sliders.map(s => {
@@ -753,6 +754,7 @@
         try { bc.postMessage({ type: 'PATCH_STATE', room: roomName, sender: SYNTH_ID, envelope: buildEnvelope() }); } catch (_) {}
       }
 
+      document.getElementById('interopRoomInput').addEventListener('change', (e) => { roomName = e.target.value.trim() || 'studio-alpha'; });
       document.getElementById('interopSyncToggleBtn').addEventListener('click', (e) => {
         roomSyncEnabled = !roomSyncEnabled;
         e.target.textContent = roomSyncEnabled ? '🌐 Match my other tabs: ON' : '🌐 Match my other tabs: OFF';

@@ -2,69 +2,34 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Ooh &amp; Aah — Sonic Suite</title>
   <script src="sonic-unlock.js"></script>
   <script src="sonic-space.js"></script>
-  <style id="sonic-suite-theme-tokens">
-    :root {
-      --synth-bg: #120d16;
-      --synth-panel: #1e1526;
-      --synth-border: #4c2d63;
-      --synth-accent: #e879f9;
-      --synth-accent-2: #38bdf8;
-      --synth-text: #fdf4ff;
-      --synth-muted: #c4b5fd;
-      --synth-radius: 14px;
-    }
-    html, body {
-      margin: 0;
-      padding: 0;
-      background: radial-gradient(circle at 50% 0%, #271636 0%, #0d0911 100%);
-      color: var(--synth-text);
-      font-family: Inter, system-ui, -apple-system, sans-serif;
-      overscroll-behavior: none;
-    }
-    #talkCanvas {
-      display: block;
-      width: 100%;
-      height: 100%;
-      touch-action: none;
-      user-select: none;
-      -webkit-user-select: none;
-    }
-  </style>
   <link rel="stylesheet" href="vendor/suite.css">
-<link rel="stylesheet" href="sonic-layout.css">
+  <link rel="stylesheet" href="sonic-page.css">
+  <style>
+    body { --accent: #e879f9; --bg: #0d0812; --panel: #1a1122; --panel2: #2a1c37; --line: rgba(232,121,249,.22); --dim: #c4b0d0; }
+    .stage.box { height: clamp(430px, 56vh, 600px); }
+    .even button.b { min-height: 54px; font-size: 15px; }
+    button.b[aria-pressed=true] { border-color: var(--accent); color: var(--accent); }
+    #space label { flex: 1 1 130px; min-width: 0; min-height: 44px; } #space input { flex: 1; min-width: 0; accent-color: var(--accent) !important; }
+  </style>
+  <link rel="stylesheet" href="sonic-layout.css">
 </head>
-<body class="min-h-screen flex flex-col">
+<body>
 <script src="sonic-family.js"></script>
-  <header class="px-4 py-2.5 flex items-center justify-between border-b border-fuchsia-500/20 bg-black/40 backdrop-blur-sm">
-    <div class="flex items-center gap-2.5">
-      <span class="w-2.5 h-2.5 rounded-full bg-fuchsia-400 shadow-[0_0_10px_#e879f9]"></span>
-      <div>
-        <h1 class="text-sm sm:text-base font-bold tracking-wide text-fuchsia-100">Ooh &amp; Aah <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span></h1>
-        <p class="text-[11px] text-fuchsia-200/60">Drag the glowing dot to shape the mouth. Slide the strip below to sing.</p>
-      </div>
-    </div>
-    <div class="flex items-center gap-2">
-      <button id="srcBtn" type="button" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-fuchsia-500/20 text-fuchsia-200 border border-fuchsia-400/30 hover:bg-fuchsia-500/30 transition">
-        Voice: Robot singer
-      </button>
-      <button id="holdBtn" type="button" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-sky-500/20 text-sky-200 border border-sky-400/30 hover:bg-sky-500/30 transition">
-        Hold note: OFF
-      </button>
-    </div>
-  </header>
-
-  <main class="flex-1 flex flex-col items-center justify-center p-2 sm:p-4">
-    <div class="w-full max-w-4xl rounded-2xl overflow-hidden shadow-[0_24px_70px_rgba(0,0,0,0.75)] border border-fuchsia-900/60 bg-slate-950" style="aspect-ratio: 16 / 10; min-height: 430px; max-height: 76vh;">
-      <canvas id="talkCanvas"></canvas>
-    </div>
-  </main>
+<main class="wrap two">
+  <header><h1>Ooh &amp; Aah <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Drag the glowing dot to shape the mouth. Slide the strip below to sing.</small></h1><div class="row"><span class="badge">#19</span><a class="home" href="index.html">← All synths</a></div></header>
+  <section class="panel">
+    <div class="stage box"><canvas id="talkCanvas" aria-label="A mouth to shape, and a strip to sing on"></canvas></div>
+    <div class="even"><button class="b" id="srcBtn" type="button">Voice: Robot singer</button><button class="b" id="holdBtn" type="button" aria-pressed="false">Hold note: off</button></div>
+  </section>
+  <section class="panel row" id="space"></section>
+</main>
 
   <script>
-    const space = SonicSpace({ mount: SonicSpace.row(), rev: 0, echo: 0 });
+    const space = SonicSpace({ mount: document.getElementById('space'), rev: 0, echo: 0 });
     let audioCtx = null;
     let masterGain = null;
     let osc1 = null, osc2 = null, osc3 = null, noiseSrc = null, noiseGain = null;
@@ -192,7 +157,7 @@
     function getLayout() {
       const horn = { x: W * 0.14, y: H * 0.36, r: Math.min(W * 0.075, H * 0.13, 52) };
       const chamber = { x: W * 0.32, y: H * 0.10, w: W * 0.60, h: H * 0.52 };
-      const ribbon = { x: W * 0.06, y: H * 0.72, w: W * 0.88, h: H * 0.21 };
+      const side = W < 500 ? 6 : W * 0.06, ribbon = { x: side, y: H * 0.70, w: W - side * 2, h: H * 0.21 };
       return { horn, chamber, ribbon };
     }
 
@@ -248,10 +213,10 @@
       ctx.arc(L.horn.x, L.horn.y, vibR, 0, Math.PI * 2);
       ctx.fillStyle = activeNow ? '#f0abfc' : '#3f3f46';
       ctx.fill();
-      ctx.font = '700 10px ui-monospace, monospace';
+      ctx.font = '700 13px system-ui, sans-serif';
       ctx.fillStyle = '#c4b5fd';
       ctx.textAlign = 'center';
-      ctx.fillText('VOICE', L.horn.x, L.horn.y + L.horn.r + 18);
+      ctx.fillText('Voice', L.horn.x, L.horn.y + L.horn.r + 18);
       ctx.restore();
 
       // ===== Right: Interactive Sculptable Vocal Tract Cavity =====
@@ -266,8 +231,8 @@
       ctx.stroke();
 
       // Corner vowel landmarks
-      ctx.font = '800 13px ui-monospace, monospace';
-      ctx.fillStyle = 'rgba(232, 121, 249, 0.45)';
+      ctx.font = '800 15px system-ui, sans-serif';
+      ctx.fillStyle = 'rgba(240, 171, 252, 0.85)';
       ctx.textAlign = 'left';
       ctx.fillText('OO', ch.x + 16, ch.y + 26);
       ctx.fillText('OH', ch.x + 16, ch.y + ch.h - 14);
@@ -305,18 +270,18 @@
 
       // Luminous Tongue/Mouth Puck
       ctx.beginPath();
-      ctx.arc(puckX, puckY, 20, 0, Math.PI * 2);
+      ctx.arc(puckX, puckY, 25, 0, Math.PI * 2);
       ctx.fillStyle = activeNow ? 'rgba(232, 121, 249, 0.32)' : 'rgba(232, 121, 249, 0.16)';
       ctx.fill();
       ctx.beginPath();
-      ctx.arc(puckX, puckY, 12, 0, Math.PI * 2);
+      ctx.arc(puckX, puckY, 15, 0, Math.PI * 2);
       ctx.fillStyle = '#f5d0fe';
       ctx.fill();
       ctx.strokeStyle = '#a21caf';
       ctx.lineWidth = 2.5;
       ctx.stroke();
 
-      ctx.font = '800 11px ui-monospace, monospace';
+      ctx.font = '800 12px system-ui, sans-serif';
       ctx.fillStyle = '#3b0764';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -324,9 +289,9 @@
 
       // Live Formant Readout at top center of chamber
       ctx.textBaseline = 'alphabetic';
-      ctx.font = '700 10px ui-monospace, monospace';
+      ctx.font = '700 13px system-ui, sans-serif';
       ctx.fillStyle = '#38bdf8';
-      ctx.fillText(`SINGING "${vowel}"`, ch.x + ch.w / 2, ch.y + 22);
+      ctx.fillText(`Singing ${vowel}`, ch.x + ch.w / 2, ch.y + 22);
       ctx.restore();
 
       // ===== Bottom: Continuous Brass-Fretted Talkbox Pitch Ribbon =====
@@ -353,7 +318,7 @@
           ctx.stroke();
         }
         const near = Math.abs(state.pitchMidi - rn.midi) < 0.7;
-        ctx.font = '700 11px ui-monospace, monospace';
+        ctx.font = (W < 500 ? '700 12px' : '700 13px') + ' system-ui, sans-serif';
         ctx.fillStyle = near && activeNow ? '#f0abfc' : '#a78bfa';
         ctx.textAlign = 'center';
         ctx.fillText(rn.name, fx + segW / 2, rb.y + rb.h - 12);
@@ -365,10 +330,10 @@
       ctx.fillStyle = activeNow ? '#e879f9' : 'rgba(232, 121, 249, 0.35)';
       ctx.fillRect(curX - 3, rb.y + 4, 6, rb.h - 8);
 
-      ctx.font = '700 10px Inter, sans-serif';
-      ctx.fillStyle = 'rgba(253,244,255,0.48)';
+      ctx.font = '600 13px system-ui, sans-serif';
+      ctx.fillStyle = 'rgba(253,244,255,0.8)';
       ctx.textAlign = 'center';
-      ctx.fillText('SLIDE HERE TO SING, AND SHAPE THE MOUTH WITH YOUR OTHER HAND', W / 2, H - 10);
+      ctx.fillText('Slide here to sing. Shape the mouth with your other hand.', W / 2, H - 11, W - 16);
       ctx.restore();
 
       requestAnimationFrame(render);
@@ -445,7 +410,7 @@
     document.getElementById('holdBtn').addEventListener('click', () => {
       initAudio();
       state.drone = !state.drone;
-      document.getElementById('holdBtn').textContent = 'Hold note: ' + (state.drone ? 'ON' : 'OFF');
+      document.getElementById('holdBtn').textContent = 'Hold note: ' + (state.drone ? 'on' : 'off'); document.getElementById('holdBtn').setAttribute('aria-pressed', state.drone);
       syncTalkbox();
     });
 

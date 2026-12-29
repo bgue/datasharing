@@ -2,60 +2,38 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Light Harp — Sonic Suite</title>
   <script src="sonic-unlock.js"></script>
-  <style id="sonic-suite-theme-tokens">
-    :root {
-      --synth-bg: #080c14;
-      --synth-panel: #101624;
-      --synth-panel-alt: #0c111c;
-      --synth-border: rgba(148, 163, 184, 0.18);
-      --synth-accent: #38bdf8;
-      --synth-accent-2: #a78bfa;
-      --synth-text: #f1f5f9;
-      --synth-muted: #94a3b8;
-      --synth-radius: 14px;
-      --font-ui: 'Inter', system-ui, -apple-system, sans-serif;
-      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
-    }
-    body {
-      font-family: var(--font-ui);
-      background: var(--synth-bg);
-      color: var(--synth-text);
-    }
-    .synth-panel {
-      background: var(--synth-panel);
-      border: 1px solid var(--synth-border);
-      border-radius: var(--synth-radius);
-    }
-    .mono { font-family: var(--font-mono); }
-  </style>
   <link rel="stylesheet" href="vendor/suite.css">
-<link rel="stylesheet" href="sonic-layout.css">
+  <link rel="stylesheet" href="sonic-page.css">
+  <style>
+    body { --accent: #38bdf8; --bg: #080c14; --panel: #101624; --panel2: #1a2338; }
+    .count { position: absolute; right: 10px; top: 10px; padding: 4px 10px; border-radius: 10px; background: rgba(8,11,20,.78); font-size: 13px; font-weight: 700; pointer-events: none; }
+    .stage.box { height: clamp(360px, 48vh, 560px); }
+  </style>
+  <link rel="stylesheet" href="sonic-layout.css">
 </head>
-<body class="min-h-screen flex flex-col antialiased">
+<body>
 <script src="sonic-family.js"></script>
-  <!-- Header -->
-  <header class="border-b border-slate-800/90 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3" style="background: var(--synth-panel-alt);">
-    <div class="flex items-center gap-2.5">
-      <span class="mono text-xs font-bold px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-400/30">#02</span>
-      <div>
-        <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-white">Light Harp <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span></h1>
-        <p class="text-[11px] text-slate-400">Swipe across the light beams to strum</p>
-      </div>
-    </div>
-
-    <div class="flex flex-wrap items-center gap-2">
-      <select id="rootSelect" class="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs font-semibold text-white">
-        <option value="130.81">Key: C</option>
-        <option value="146.83" selected>Key: D</option>
-        <option value="164.81">Key: E</option>
-        <option value="174.61">Key: F</option>
-        <option value="196.00">Key: G</option>
-        <option value="220.00">Key: A</option>
-      </select>
-      <select id="scaleSelect" class="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs font-semibold text-white">
+<main class="wrap two">
+  <header><h1>Light Harp <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Swipe across the light beams to strum</small></h1><div class="row"><span class="badge">#02</span><a class="home" href="index.html">← All synths</a></div></header>
+  <section class="panel">
+    <div class="stage box"><video id="camVideo" playsinline autoplay muted class="hidden absolute inset-0 w-full h-full object-cover opacity-25 scale-x-[-1] pointer-events-none"></video><canvas id="harpCanvas" aria-label="A row of light beams"></canvas><span class="count" id="lastNoteReadout">Ready</span></div>
+    <button class="go-big" id="arpeggioBtn" type="button">▶ Play by itself</button>
+    <div class="even"><button class="b" id="cameraBtn" type="button">📷 Wave to strum</button></div>
+    <p class="hint">Swipe slowly for long rolls. Higher up sounds brighter. Wave to strum uses the camera, so you can play with your hands in the air.</p>
+  </section>
+  <section class="panel row">
+    <label class="t">Key <select id="rootSelect">
+        <option value="130.81">C</option>
+        <option value="146.83" selected>D</option>
+        <option value="164.81">E</option>
+        <option value="174.61">F</option>
+        <option value="196.00">G</option>
+        <option value="220.00">A</option>
+      </select></label>
+    <label class="t wide">Notes <select id="scaleSelect">
         <optgroup label="Simple">
           <option value="octaves">Octaves (easiest)</option>
           <option value="fifths">Fifths (open &amp; strong)</option>
@@ -80,67 +58,18 @@
           <option value="wholetone">Floating (whole tone)</option>
           <option value="hungarian">Mysterious (Hungarian minor)</option>
         </optgroup>
-      </select>
-      <button id="arpeggioBtn" type="button" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-xs font-bold text-white transition">
-        ▶ Play by itself
-      </button>
-      <button id="cameraBtn" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition">
-        📷 Wave to strum
-      </button>
-    </div>
-  </header>
-
-  <!-- Main Workspace -->
-  <main class="flex-1 max-w-6xl w-full mx-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-    <!-- Interactive Light-Beam Stage -->
-    <section class="lg:col-span-9 synth-panel p-3 flex flex-col gap-2">
-      <div class="flex items-center justify-between text-xs text-slate-400 px-1">
-        <span>Drag across the beams. Higher up sounds brighter.</span>
-        <span id="lastNoteReadout" class="mono text-sky-300 font-bold">Ready</span>
-      </div>
-      <div class="relative flex-1 min-h-[340px] rounded-xl overflow-hidden bg-slate-950 border border-slate-800">
-        <video id="camVideo" playsinline autoplay muted class="hidden absolute inset-0 w-full h-full object-cover opacity-25 scale-x-[-1] pointer-events-none"></video>
-        <canvas id="harpCanvas" class="w-full h-full block touch-none cursor-crosshair"></canvas>
-      </div>
-    </section>
-
-    <!-- Controls Sidebar -->
-    <aside class="lg:col-span-3 synth-panel p-4 flex flex-col justify-between gap-4">
-      <div class="space-y-3.5">
-        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">Harp sound</h2>
-
-        <div>
-          <div class="flex justify-between text-xs mb-1"><span class="text-slate-300">How many beams</span><span id="valBeams" class="mono text-sky-300">10</span></div>
-          <input id="beamsSlider" type="range" min="6" max="14" value="10" class="w-full accent-sky-400" />
-        </div>
-
-        <div>
-          <div class="flex justify-between text-xs mb-1"><span class="text-slate-300">How long notes ring</span><span id="valDecay" class="mono text-sky-300">2.4s</span></div>
-          <input id="decaySlider" type="range" min="0.4" max="5.0" step="0.1" value="2.4" class="w-full accent-sky-400" />
-        </div>
-
-        <div>
-          <div class="flex justify-between text-xs mb-1"><span class="text-slate-300">Sparkle echo</span><span id="valShimmer" class="mono text-violet-300">45%</span></div>
-          <input id="shimmerSlider" type="range" min="0" max="100" value="45" class="w-full accent-violet-400" />
-        </div>
-
-        <div>
-          <div class="flex justify-between text-xs mb-1"><span class="text-slate-300">Warm to bright</span><span id="valWarmth" class="mono text-emerald-300">68%</span></div>
-          <input id="warmthSlider" type="range" min="10" max="100" value="68" class="w-full accent-emerald-400" />
-        </div>
-
-        <div>
-          <div class="flex justify-between text-xs mb-1"><span class="text-slate-300">Speed (when it plays by itself)</span><span id="valBpm" class="mono text-amber-300">108</span></div>
-          <input id="bpmSlider" type="range" min="20" max="160" value="108" class="w-full accent-amber-400" />
-        </div>
-      </div>
-
-      <div class="rounded-xl bg-slate-950/70 border border-slate-800 p-3 text-[11px] text-slate-400 space-y-1">
-        <div class="font-bold text-slate-200">Tips</div>
-        <p>Swipe slowly for dreamy harp rolls, or tap <strong>Wave to strum</strong> and play it with your hands in the air.</p>
-      </div>
-    </aside>
-  </main>
+      </select></label>
+  </section>
+  <section class="panel">
+      <label class="slide"><span>Beams</span><input id="beamsSlider" type="range" min="6" max="14" step="1" value="10" /><b id="valBeams">10</b></label>
+      <label class="slide"><span>Ring</span><input id="decaySlider" type="range" min="0.4" max="5" step="0.1" value="2.4" /><b id="valDecay">2.4s</b></label>
+      <label class="slide"><span>BPM</span><input id="bpmSlider" type="range" min="20" max="160" step="1" value="108" /><b id="valBpm">108</b></label>
+    <details class="adv"><summary>More</summary>
+      <label class="slide"><span>Sparkle echo</span><input id="shimmerSlider" type="range" min="0" max="100" step="1" value="45" /><b id="valShimmer">45%</b></label>
+      <label class="slide"><span>Warm to bright</span><input id="warmthSlider" type="range" min="10" max="100" step="1" value="68" /><b id="valWarmth">68%</b></label>
+    </details>
+  </section>
+</main>
 
   <!-- Unified #synthInteropDock -->
   <footer id="synthInteropDock" class="border-t border-slate-800/90 px-4 py-2 text-xs flex flex-wrap items-center justify-between gap-2" style="background: var(--synth-panel-alt);">
@@ -274,20 +203,22 @@
 
       const noteNames = ['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'];
       const label = noteNames[b.midi % 12] + (Math.floor(b.midi / 12) - 1);
-      document.getElementById('lastNoteReadout').textContent = `${label} (${Math.round(b.hz)} Hz)`;
+      document.getElementById('lastNoteReadout').textContent = label;
 
       recentMidiNotes.push({ midi: b.midi, t: performance.now() });
       if (recentMidiNotes.length > 32) recentMidiNotes.shift();
     }
 
+    let W = 300, H = 300;
     function resize() {
       const rect = canvas.parentElement.getBoundingClientRect();
-      canvas.width = Math.max(300, Math.floor(rect.width));
-      canvas.height = Math.max(260, Math.floor(rect.height));
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = Math.max(260, rect.width); H = Math.max(260, rect.height);
+      canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
 
     function drawFrame() {
-      const w = canvas.width, h = canvas.height;
+      const w = W, h = H;
       ctx.clearRect(0, 0, w, h);
 
       // Subtle radial backdrop
@@ -297,7 +228,7 @@
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, w, h);
 
-      const pad = 34;
+      const pad = 22;
       const step = beams.length > 1 ? (w - pad * 2) / (beams.length - 1) : 0;
 
       beams.forEach((b, i) => {
@@ -366,7 +297,7 @@
       const rect = canvas.getBoundingClientRect();
       const x = e.clientX - rect.left;
       const yNorm = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
-      const pad = 34;
+      const pad = 22;
       const step = beams.length > 1 ? (rect.width - pad * 2) / (beams.length - 1) : 1;
       const idx = Math.round((x - pad) / step);
       if (idx >= 0 && idx < beams.length && idx !== lastBeamIdx) {
@@ -435,7 +366,7 @@
         state.autoSweep = !state.autoSweep;
         clearInterval(sweepTimer);
         if (state.autoSweep) {
-          e.target.textContent = '⏹ Stop Sweep';
+          e.target.textContent = '❚❚ Stop';
           const ms = Math.round((60000 / state.bpm) / 2);
           sweepTimer = setInterval(() => {
             pluckBeam(sweepIdx % beams.length, 0.35);
@@ -454,9 +385,9 @@
             vid.srcObject = camStream;
             vid.classList.remove('hidden');
             state.cameraOn = true;
-            e.target.textContent = '⏹ Stop Camera';
+            e.target.textContent = 'Stop the camera';
           } catch {
-            document.getElementById('lastNoteReadout').textContent = 'Camera unavailable — use touch/mouse';
+            document.getElementById('lastNoteReadout').textContent = 'No camera. Use your finger.';
           }
         } else {
           if (camStream) camStream.getTracks().forEach(t => t.stop());

@@ -2,69 +2,33 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Tape Keys — Sonic Suite</title>
-  <script src="sonic-unlock.js"></script><script>window.sonicFullRate = true;</script>
+  <script src="sonic-unlock.js"></script>
   <script src="sonic-space.js"></script>
-  <style id="sonic-suite-theme-tokens">
-    :root {
-      --synth-bg: #121314;
-      --synth-panel: #1c1e21;
-      --synth-border: #383c42;
-      --synth-accent: #a3e635;
-      --synth-accent-2: #f59e0b;
-      --synth-text: #f4f4f5;
-      --synth-muted: #9ca3af;
-      --synth-radius: 14px;
-    }
-    html, body {
-      margin: 0;
-      padding: 0;
-      background: radial-gradient(circle at 50% 0%, #23262a 0%, #0d0e10 100%);
-      color: var(--synth-text);
-      font-family: Inter, system-ui, -apple-system, sans-serif;
-      overscroll-behavior: none;
-    }
-    #deckCanvas {
-      display: block;
-      width: 100%;
-      height: 100%;
-      touch-action: none;
-      user-select: none;
-      -webkit-user-select: none;
-    }
-  </style>
   <link rel="stylesheet" href="vendor/suite.css">
-<link rel="stylesheet" href="sonic-layout.css">
+  <link rel="stylesheet" href="sonic-page.css">
+  <style>
+    body { --accent: #a3e635; --bg: #0c0d0b; --panel: #171a14; --panel2: #262b20; --line: rgba(163,230,53,.2); --dim: #b3b8a8; }
+    .stage.box { height: clamp(430px, 58vh, 620px); }
+    .even button.b { min-height: 54px; font-size: 15px; }
+    #space label { flex: 1 1 130px; min-width: 0; min-height: 44px; } #space input { flex: 1; min-width: 0; accent-color: var(--accent) !important; }
+  </style>
+  <link rel="stylesheet" href="sonic-layout.css">
 </head>
-<body class="min-h-screen flex flex-col">
+<body>
 <script src="sonic-family.js"></script>
-  <header class="px-4 py-2.5 flex items-center justify-between border-b border-lime-500/20 bg-black/40 backdrop-blur-sm">
-    <div class="flex items-center gap-2.5">
-      <span class="w-2.5 h-2.5 rounded-full bg-lime-400 shadow-[0_0_10px_#a3e635]"></span>
-      <div>
-        <h1 class="text-sm sm:text-base font-bold tracking-wide text-stone-100">Tape Keys <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span></h1>
-        <p class="text-[11px] text-stone-400">Hold the keys. Press a thumb on the spinning reels to bend the sound.</p>
-      </div>
-    </div>
-    <div class="flex items-center gap-2">
-      <button id="cartBtn" type="button" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-lime-500/20 text-lime-200 border border-lime-400/30 hover:bg-lime-500/30 transition">
-        Sound: Choir
-      </button>
-      <button id="ageBtn" type="button" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-amber-500/20 text-amber-200 border border-amber-400/30 hover:bg-amber-500/30 transition">
-        Tape: Old and wobbly
-      </button>
-    </div>
-  </header>
-
-  <main class="flex-1 flex flex-col items-center justify-center p-2 sm:p-4">
-    <div class="w-full max-w-4xl rounded-2xl overflow-hidden shadow-[0_24px_70px_rgba(0,0,0,0.75)] border border-stone-700/70 bg-stone-950" style="aspect-ratio: 16 / 10; min-height: 430px; max-height: 76vh;">
-      <canvas id="deckCanvas"></canvas>
-    </div>
-  </main>
+<main class="wrap two">
+  <header><h1>Tape Keys <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Hold the keys. Press a thumb on the spinning reels to bend the sound.</small></h1><div class="row"><span class="badge">#22</span><a class="home" href="index.html">← All synths</a></div></header>
+  <section class="panel">
+    <div class="stage box"><canvas id="deckCanvas" aria-label="Two tape reels above ten keys"></canvas></div>
+    <div class="even"><button class="b" id="cartBtn" type="button">Sound: Choir</button><button class="b" id="ageBtn" type="button">Tape: old and wobbly</button></div>
+  </section>
+  <section class="panel row" id="space"></section>
+</main>
 
   <script>
-    const space = SonicSpace({ mount: SonicSpace.row(), rev: 0, echo: 0 });
+    const space = SonicSpace({ mount: document.getElementById('space'), rev: 0, echo: 0 });
     let audioCtx = null;
     let masterGain = null;
     let tapeBus = null, tapeLp = null, hissGain = null;
@@ -230,16 +194,17 @@
 
     function getLayout() {
       const woodW = Math.max(12, W * 0.026);
-      const reelR = Math.min(W * 0.155, H * 0.23, 108);
-      const reelY = H * 0.295;
+      const small = W < 500;   // on a phone the meter sits above bigger reels
+      const reelR = small ? Math.min(W * 0.21, H * 0.17) : Math.min(W * 0.155, H * 0.23, 108);
+      const reelY = H * (small ? 0.36 : 0.295);
       const leftReel = { x: W * 0.28, y: reelY, r: reelR };
       const rightReel = { x: W * 0.72, y: reelY, r: reelR };
-      const vu = { x: W * 0.50, y: reelY - 12, w: Math.min(130, W * 0.18), h: 66 };
+      const vu = { x: W * 0.50, y: small ? H * 0.1 : reelY - 12, w: Math.max(small ? 110 : 72, Math.min(130, W * 0.18)), h: 66 };
       const headY = H * 0.575;
       const headBlock = { x: W * 0.50, y: headY, w: 224, h: 34 };
 
-      const keyAreaX = woodW + 18;
-      const keyAreaW = W - (woodW + 18) * 2;
+      const gap = W < 500 ? 4 : 18, keyAreaX = woodW + gap;
+      const keyAreaW = W - (woodW + gap) * 2;
       const keyY = H * 0.67;
       const keyH = H * 0.29;
       const keyW = keyAreaW / KEYS.length;
@@ -376,10 +341,10 @@
       ctx.lineWidth = 2;
       ctx.stroke();
 
-      ctx.font = '700 9px ui-monospace, monospace';
+      ctx.font = '700 12px system-ui, sans-serif';
       ctx.fillStyle = '#451a03';
       ctx.textAlign = 'center';
-      ctx.fillText(`VU  ${Math.round(state.tapeSpeed * 100)}%`, L.vu.x, vy + 14);
+      ctx.fillText(`VU  ${Math.round(state.tapeSpeed * 100)}%`, L.vu.x, vy + 16);
       ctx.restore();
 
       // Chrome Tape Head Block & Brass Guide Rollers
@@ -390,10 +355,10 @@
       ctx.roundRect(L.headBlock.x - L.headBlock.w / 2, L.headBlock.y - L.headBlock.h / 2, L.headBlock.w, L.headBlock.h, 6);
       ctx.fill();
       ctx.stroke();
-      ctx.font = '700 9px ui-monospace, monospace';
+      ctx.font = '700 12px system-ui, sans-serif';
       ctx.fillStyle = voices.size > 0 ? '#a3e635' : '#9ca3af';
       ctx.textAlign = 'center';
-      ctx.fillText(state.brakingReel ? 'THUMB BRAKE!' : 'TOUCH THE REELS TO BEND IT', L.headBlock.x, L.headBlock.y + 4);
+      ctx.fillText(state.brakingReel ? 'Bending the tape' : 'Touch the reels to bend it', L.headBlock.x, L.headBlock.y + 4);
 
       // 10 Vintage Ivory Mellotron Tape Keys
       L.keys.forEach(k => {
@@ -407,7 +372,7 @@
         ctx.fill();
         ctx.stroke();
 
-        ctx.font = '800 11px ui-monospace, monospace';
+        ctx.font = (W < 500 ? '800 12px' : '800 14px') + ' system-ui, sans-serif';
         ctx.fillStyle = '#18181b';
         ctx.textAlign = 'center';
         ctx.fillText(k.label, k.x + k.w / 2, k.y + k.h - 14);
@@ -508,7 +473,7 @@
     });
     document.getElementById('ageBtn').addEventListener('click', () => {
       state.vintageAge = !state.vintageAge;
-      document.getElementById('ageBtn').textContent = 'Tape: ' + (state.vintageAge ? 'Old and wobbly' : 'New and clean');
+      document.getElementById('ageBtn').textContent = 'Tape: ' + (state.vintageAge ? 'old and wobbly' : 'new and clean');
     });
 
     window.addEventListener('load', () => {

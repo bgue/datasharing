@@ -458,6 +458,7 @@
       }
       let bc = null; try { if (window.BroadcastChannel) { bc = new BroadcastChannel('sonic_suite_collab_bus'); bc.onmessage = (ev) => { const msg = ev.data; if (roomSyncEnabled && msg && msg.room === roomName && msg.sender !== SYNTH_ID && msg.type === 'PATCH_STATE') applyEnvelope(msg.envelope, true); }; } } catch (_) {}
       function broadcastState() { if (roomSyncEnabled && bc) try { bc.postMessage({ type: 'PATCH_STATE', room: roomName, sender: SYNTH_ID, envelope: buildEnvelope() }); } catch (_) {} }
+      document.getElementById('interopRoomInput').addEventListener('change', (e) => { roomName = e.target.value.trim() || 'studio-alpha'; });
       document.getElementById('interopSyncToggleBtn').addEventListener('click', (e) => { roomSyncEnabled = !roomSyncEnabled; e.target.textContent = roomSyncEnabled ? '🌐 Match my other tabs: ON' : '🌐 Match my other tabs: OFF'; });
       document.getElementById('interopGhostBtn').addEventListener('click', (e) => {
         ghostActive = !ghostActive; e.target.textContent = ghostActive ? '👻 Ghost hands: ON' : '👻 Ghost hands: OFF';

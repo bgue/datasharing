@@ -189,7 +189,7 @@
     ['#exportJsonBtn', 'sound', 'Save this clay shape', 'A small file with the shape and the steps.'],
     ['#importJsonInput', 'sound', 'Load a clay shape', 'Open a .clay.json file.']
   ];
-  var parts = { loop: [], sound: [] }, hasNotes = false;
+  var parts = { loop: [], sound: [] }, hasNotes = false, tabs = false;
   function hide(e) { e.style.setProperty('display', 'none', 'important'); }
   function more(tape, kind) {
     var b = [], k = hasNotes ? 'midi' : kind;
@@ -197,6 +197,12 @@
     if (loops.length) b = b.concat([['This loop']], loops);
     if (tape && tape.length) b = b.concat([['This tape']], tape);
     if (parts.sound.length) b = b.concat([['This sound']], parts.sound);
+    if (tabs) {
+      var sync = document.getElementById('interopSyncToggleBtn'), ghost = document.getElementById('interopGhostBtn'), room = document.getElementById('interopRoomInput'), on = function (e) { return /: ON/.test(e.textContent) ? '✓ ' : ''; };
+      b.push(['Extras'], [on(ghost) + 'Ghost hands', function () { ghost.click(); }, on(ghost) ? 'On. The sliders are moving by themselves. Tap to stop.' : 'The sliders move by themselves.'],
+        [on(sync) + 'Match my other tabs', function () { sync.click(); }, on(sync) ? 'On. Load a sound here and your other open synths change to match. Tap to turn it off.' : 'Off. Tap to let your other open synths follow this one.'],
+        ['Tab group', function () { var n = window.prompt('Only tabs with the same group name match each other.', room.value); if (n === null) return; room.value = n.trim() || 'studio-alpha'; room.dispatchEvent(new Event('input', { bubbles: true })); room.dispatchEvent(new Event('change', { bubbles: true })); }, 'Now: ' + room.value + '. Only tabs with the same group name match each other.']);
+    }
     var smooth = window.sonicSmooth && window.sonicSmooth(); if (window.sonicSmooth) b.push(['Screen'], [smooth ? 'Save battery' : 'Smoother screen', function () { window.sonicSmooth(!smooth); }, smooth ? 'It’s on smooth now. This draws 24 times a second on every synth.' : 'Draws as fast as your screen can, on every synth. Uses more battery.']);
     b.push(['Help']); if (k) b.push(['How to open files in GarageBand', function () { help(k); }]);
     b.push(['Get a fix from Brian', function () { script('sonic-fix.js', function () { return window.SonicFix; }).then(function () { if (window.SonicFix) window.SonicFix.ask(); }); }, 'Say what went wrong. It goes on the fix list on the main page.']);
@@ -219,6 +225,10 @@
         while (p && p !== document.body && !/^(MAIN|FOOTER|SECTION)$/.test(p.tagName) && Array.prototype.every.call(p.children, function (k) { return k.style.display === 'none' || /^H[1-6]$/.test(k.tagName); })) { hide(p); p = p.parentNode; }
       });
     });
+    // the row under the synth: only Send link stays on the page, and the row goes when it has no Send link
+    var dock = document.getElementById('synthInteropDock'), sync = document.getElementById('interopSyncToggleBtn');
+    if (dock && sync && document.getElementById('tdExportBtn') && document.getElementById('interopGhostBtn') && document.getElementById('interopRoomInput')) { tabs = true; hide(sync.parentNode); }
+    if (dock && !document.getElementById('interopShareUrlBtn')) hide(dock);
     Array.prototype.forEach.call(document.querySelectorAll('#tdShareBtn,.sc-share,#shareBtn,#share,#interopShareUrlBtn'), function (b) { var t = document.createElement('span'); t.className = 'sx-tag'; t.textContent = 'QR'; b.appendChild(t); });
   }
   // ---------- the "Send" sheet ----------

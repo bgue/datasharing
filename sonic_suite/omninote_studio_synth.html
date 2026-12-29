@@ -2,108 +2,48 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Chord Board — Sonic Suite</title>
   <script src="sonic-unlock.js"></script>
   <script src="sonic-space.js"></script>
-  <style id="sonic-suite-theme-tokens">
-    :root {
-      --synth-bg: #0a0c12;
-      --synth-panel: #141720;
-      --synth-panel-alt: #0e1118;
-      --synth-border: rgba(148, 163, 184, 0.2);
-      --synth-accent: #f59e0b;
-      --synth-accent-2: #38bdf8;
-      --synth-text: #f8fafc;
-      --synth-muted: #94a3b8;
-      --synth-radius: 14px;
-      --font-ui: 'Inter', system-ui, -apple-system, sans-serif;
-      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
-    }
-    body {
-      font-family: var(--font-ui);
-      background: var(--synth-bg);
-      color: var(--synth-text);
-    }
-    .synth-panel {
-      background: var(--synth-panel);
-      border: 1px solid var(--synth-border);
-      border-radius: var(--synth-radius);
-    }
-    .mono { font-family: var(--font-mono); }
-  </style>
   <link rel="stylesheet" href="vendor/suite.css">
-<link rel="stylesheet" href="sonic-layout.css">
-<style>@media (max-width:1023px){main>section:nth-of-type(2){order:-1}}</style>
+  <link rel="stylesheet" href="sonic-page.css">
+  <style>
+    body { --accent: #fbbf24; --bg: #0a0c12; --panel: #141720; --panel2: #222736; --sc-accent: #fbbf24; }
+    .now { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0 2px 2px; } .now b { font-size: 18px; font-weight: 800; color: var(--accent); } .now span { font-size: 13px; color: var(--dim); }
+    .feel { font-size: 13px; font-weight: 600; color: var(--dim); margin: 8px 2px 5px; } select.feel { background: #0f0d15; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 5px 6px; min-height: 38px; font-size: 16px; margin: 10px 0 6px; }
+    .seven { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; } .seven button.b { min-height: 46px; padding: 0; font-size: 14px; } .seven button.b.on { background: var(--accent); color: #14101c; outline: 0; }
+    #strumplate { display: flex; flex-direction: column; gap: 3px; height: 320px; margin-top: 10px; padding: 6px; border-radius: 14px; background: #0b0a10; touch-action: none; user-select: none; -webkit-user-select: none; cursor: ns-resize; }
+    .zone { flex: 1; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; border-radius: 6px; background: var(--panel2); font-size: 13px; font-weight: 600; color: var(--dim); } .zone i { width: 56px; height: 2px; border-radius: 2px; background: rgba(251,191,36,.45); } .zone.lit { background: #a16207; color: #fff; }
+    h2 { margin: 0 0 8px; font-size: 15px; font-weight: 700; } h2 small { font-size: 13px; font-weight: 500; color: var(--dim); }
+    button.b[aria-pressed=true] { border-color: var(--accent); color: var(--accent); }
+    #space label { flex: 1 1 130px; min-width: 0; min-height: 44px; } #space input { flex: 1; min-width: 0; accent-color: var(--accent) !important; }
+  </style>
+  <link rel="stylesheet" href="sonic-layout.css">
 </head>
-<body class="min-h-screen flex flex-col antialiased">
+<body>
 <script src="sonic-family.js"></script>
-  <header class="border-b border-slate-800/90 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3" style="background: var(--synth-panel-alt);">
-    <div class="flex items-center gap-2.5">
-      <span class="mono text-xs font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/30">#03</span>
-      <div>
-        <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-white">Chord Board <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span></h1>
-        <p class="text-[11px] text-slate-400">Pick a chord, then swipe the strum strip</p>
-      </div>
-    </div>
-
-    <div class="flex flex-wrap items-center gap-2">
-      <span id="activeChordBadge" class="mono text-xs font-extrabold px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-400/40">
-        C Major
-      </span>
-      <button id="rhythmBtn" type="button" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-xs font-bold text-white transition">
-        ▶ Add a bass line
-      </button>
-      <button id="chordHoldBtn" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition">
-        Background chord: ON
-      </button>
-    </div>
-  </header>
-
-  <main class="flex-1 max-w-6xl w-full mx-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-    <!-- Chord Matrix -->
-    <section class="lg:col-span-7 synth-panel p-4 flex flex-col justify-between gap-4">
-      <div>
-        <div class="flex items-center justify-between mb-3">
-          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">Pick a chord</h2>
-          <span class="text-[11px] text-slate-400">Neighbours sound good together</span>
-        </div>
-        <div id="chordGrid" class="space-y-2"></div>
-      </div>
-
-      <div style="border-top:1px solid rgba(148,163,184,.18);padding-top:12px">
-        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">Or let a band pick the chords</h2>
-        <div id="bandMount" style="margin-top:8px;--sc-accent:#fbbf24"></div>
-        <button id="bandBtn" type="button" style="margin-top:10px;font:700 14px system-ui,sans-serif;padding:11px 16px;border-radius:12px;border:0;background:#059669;color:#fff;cursor:pointer">▶ Start the band</button>
-        <span style="font:12px system-ui,sans-serif;color:#94a3b8;margin-left:8px">The strum strip follows along.</span>
-      </div>
-
-      <!-- Controls Row -->
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-slate-800">
-        <div>
-          <div class="flex justify-between text-xs mb-1"><span class="text-slate-300">BPM</span><span id="valBpm" class="mono text-amber-300">104</span></div>
-          <input id="bpmSlider" type="range" min="20" max="150" value="104" class="w-full accent-amber-400" />
-        </div>
-        <div>
-          <div class="flex justify-between text-xs mb-1"><span class="text-slate-300">Background chord</span><span id="valPad" class="mono text-sky-300">55%</span></div>
-          <input id="padSlider" type="range" min="0" max="100" value="55" class="w-full accent-sky-400" />
-        </div>
-        <div>
-          <div class="flex justify-between text-xs mb-1"><span class="text-slate-300">How long notes ring</span><span id="valRel" class="mono text-emerald-300">1.6s</span></div>
-          <input id="relSlider" type="range" min="0.3" max="3.5" step="0.1" value="1.6" class="w-full accent-emerald-400" />
-        </div>
-      </div>
-    </section>
-
-    <!-- Capacitive Strumplate Ribbon -->
-    <section class="lg:col-span-5 synth-panel p-4 flex flex-col gap-3">
-      <div class="flex items-center justify-between">
-        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">Strum strip</h2>
-        <span id="strumReadout" class="mono text-xs text-sky-300 font-bold">Swipe across</span>
-      </div>
-      <div id="strumplate" class="flex-1 min-h-[280px] rounded-xl bg-slate-950 border border-slate-800 p-2 flex flex-col justify-between gap-1 touch-none select-none cursor-ns-resize"></div>
-    </section>
-  </main>
+<main class="wrap two">
+  <header><h1>Chord Board <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Pick a chord, then swipe the strum strip</small></h1><div class="row"><span class="badge">#03</span><a class="home" href="index.html">← All synths</a></div></header>
+  <section class="panel">
+    <div class="now"><b id="activeChordBadge">C Major</b><span id="strumReadout">Swipe the strip</span></div>
+    <div id="chordGrid"></div>
+    <div id="strumplate" aria-label="Strum strip"></div>
+    <button class="go-big" id="rhythmBtn" type="button">▶ Add a bass line</button>
+    <div class="even"><button class="b" id="chordHoldBtn" type="button" aria-pressed="true">Background chord: on</button></div>
+  </section>
+  <section class="panel">
+    <h2>Band <small>It picks the chords, and the strip follows along</small></h2>
+    <div id="bandMount"></div>
+    <div class="even"><button class="b" id="bandBtn" type="button">▶ Start the band</button></div>
+  </section>
+  <section class="panel">
+      <label class="slide"><span>BPM</span><input id="bpmSlider" type="range" min="20" max="150" step="1" value="104" /><b id="valBpm">104</b></label>
+      <label class="slide"><span>Background</span><input id="padSlider" type="range" min="0" max="100" step="1" value="55" /><b id="valPad">55%</b></label>
+      <label class="slide"><span>Ring</span><input id="relSlider" type="range" min="0.3" max="3.5" step="0.1" value="1.6" /><b id="valRel">1.6s</b></label>
+  </section>
+  <section class="panel row" id="space"></section>
+</main>
 
   <footer id="synthInteropDock" class="border-t border-slate-800/90 px-4 py-2 text-xs flex flex-wrap items-center justify-between gap-2" style="background: var(--synth-panel-alt);">
     <div class="flex items-center gap-2">
@@ -144,7 +84,7 @@
     };
 
     const recordedChords = [];
-    const space = SonicSpace({ mount: SonicSpace.row(), rev: 0, echo: 0 });
+    const space = SonicSpace({ mount: document.getElementById('space'), rev: 0, echo: 0 });
     let audioCtx = null, masterGain = null, padOscs = [], padGain = null, padOut = null;
     let grooveTimer = null, grooveStep = 0, strumDown = false, lastZone = -1;
 
@@ -222,8 +162,8 @@
       const names = ['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'];
       document.getElementById('strumReadout').textContent = names[midi % 12] + (Math.floor(midi / 12) - 1);
       if (zoneEl) {
-        zoneEl.classList.add('bg-amber-400/40', 'border-amber-300');
-        setTimeout(() => zoneEl.classList.remove('bg-amber-400/40', 'border-amber-300'), 180);
+        zoneEl.classList.add('lit');
+        setTimeout(() => zoneEl.classList.remove('lit'), 180);
       }
     }
 
@@ -246,7 +186,7 @@
         if (bandT < audioCtx.currentTime - 0.25) { const miss = Math.ceil((audioCtx.currentTime - bandT) / bandCore.stepDur()); bandAbs += miss; bandT += miss * bandCore.stepDur(); }
         while (bandT < audioCtx.currentTime + 0.12) { bandStep(bandAbs++, bandT); bandT += bandCore.stepDur(); }
       }, 25);
-      document.getElementById('bandBtn').textContent = '■ Stop the band';
+      document.getElementById('bandBtn').textContent = '❚❚ Stop the band';
     }
     function stopBand() {
       if (!bandTimer) return;
@@ -283,18 +223,16 @@
           feel.id = 'feelSelect'; feel.setAttribute('aria-label', 'Chord feel');
           extras.forEach(x => feel.add(new Option(x.feel, x.id, false, x.id === q.id)));
           feel.addEventListener('change', () => { extraFeel = feel.value; selectChord(state.rootIdx, extraFeel); });
-        } else feel.textContent = q.feel; feel.style.cssText = 'font-size:11px;font-weight:600;color:#94a3b8;margin:6px 0 -4px 2px' + (isExtra ? ';background:#0f172a;border:1px solid #334155;border-radius:8px;padding:5px 8px;color:#fcd34d;margin:8px 0 0' : '');
+        } else feel.textContent = q.feel; feel.className = 'feel';
         grid.appendChild(feel);
         const row = document.createElement('div');
-        row.className = 'grid grid-cols-7 gap-1.5';
+        row.className = 'seven';
         ROOTS.forEach((r, idx) => {
           const active = !state.follow && state.rootIdx === idx && state.qualId === q.id;
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.textContent = r.name + q.suffix;
-          btn.className = active
-            ? 'py-2 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs shadow transition'
-            : 'py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-bold text-xs transition';
+          btn.className = 'b' + (active ? ' on' : '');
           btn.addEventListener('click', () => selectChord(idx, q.id));
           row.appendChild(btn);
         });
@@ -311,8 +249,8 @@
         const div = document.createElement('div');
         div.dataset.zone = String(revIdx);
         div.dataset.midi = String(midi);
-        div.className = 'flex-1 rounded-md bg-slate-900/90 border border-slate-800 px-3 flex items-center justify-between text-[10px] mono text-slate-400 transition-colors';
-        div.innerHTML = `<span>${names[midi % 12]}${Math.floor(midi / 12) - 1}</span><span class="w-12 h-0.5 rounded bg-amber-400/30"></span>`;
+        div.className = 'zone';
+        div.innerHTML = `<span>${names[midi % 12]}${Math.floor(midi / 12) - 1}</span><i></i>`;
         plate.appendChild(div);
       });
     }
@@ -400,7 +338,7 @@
 
       document.getElementById('chordHoldBtn').addEventListener('click', e => {
         state.holdPad = !state.holdPad;
-        e.target.textContent = state.holdPad ? 'Background chord: ON' : 'Background chord: OFF';
+        e.target.textContent = state.holdPad ? 'Background chord: on' : 'Background chord: off'; e.target.setAttribute('aria-pressed', state.holdPad);
         updatePad();
       });
 
@@ -410,7 +348,7 @@
         state.grooveOn = !state.grooveOn;
         clearInterval(grooveTimer);
         if (state.grooveOn) {
-          e.target.textContent = '⏹ Stop bass line';
+          e.target.textContent = '❚❚ Stop the bass line';
           grooveTimer = setInterval(tickGroove, Math.round(60000 / state.bpm / 2));
         } else {
           e.target.textContent = '▶ Add a bass line';
