@@ -1,6 +1,6 @@
 # Patter: the language
 
-**Draft 2, for review round 1.** One language for formulas and macros.
+**Draft 3, for review round 1.** Draft 3 fills out functions, dialogs, lists and handling of problems. One language for formulas and macros.
 
 ## 1. Ideas
 
@@ -105,15 +105,111 @@ on change of Orders.quantity
   end
 end
 
-to discount(price, quantity)
+```
+
+### Functions
+
+```
+to discount(price, quantity, rate: 0.1)
   if quantity > 10 then
-    give price * 0.9
+    give price * (1 - rate)
   end
   give price
 end
+
+to tidy(r)
+  set r.colour to "none"
+  set r.name to upper(r.name)
+end
 ```
 
-Functions made with `to` work in cells: `= discount(price, quantity)`. When used in a cell they may calculate only, not change anything or ask questions.
+| Use it | How |
+|---|---|
+| In a cell | `= discount(price, quantity)` |
+| In a script, for its answer | `set total to discount(20, 12, rate: 0.2)` |
+| In a script, to do something | `do tidy(row)` |
+
+- `give` returns a value and leaves the function. A function without `give` returns blank.
+- An input with a value after its colon can be left out.
+- Names inside a function are its own. It can't see or change the caller's variables, and `set price to 3` never touches a column called price.
+- Functions can call each other and themselves, up to 150 deep.
+- **In a cell, a function may only work things out.** It can't change the sheet, ask, wait or call a service. In a script it can do all of these.
+- Functions belong to the book and work on every sheet. A function can't take the name of a built-in one.
+- The editor suggests your functions beside the built-in ones. A comment on the line above becomes the help text.
+- Sharing a set of functions between books is done with an extension (SPEC section 9).
+
+### Messages and questions
+
+| Write | Get |
+|---|---|
+| `tell "Done"` | A message that waits for OK |
+| `tell "Saved" quietly` | A notice that goes away by itself |
+| `ask "How many?" as number start 1 into n` | One question. Kinds: `text`, `long text`, `number`, `date`, `yes no` |
+| `ask "Which size?" from list("Small", "Large") into size` | A button for each choice, or a list when there are more than five |
+| `ask "Which ones?" from Stall.item as several into picks` | Tick boxes; gives a list |
+| `progress 3 of 10` | A progress bar with Stop |
+
+An answer is `blank` if the person closes the question.
+
+### Dialogs
+
+A dialog asks several things at once. It is described once and opened from any script.
+
+```
+dialog [New order form]
+  title "New order"
+  field name "Who is it for?" needed
+  field item "What would they like?" from Stall.item
+  field quantity "How many?" as number start 1
+  field gift "Is it a present?" as yes no
+  field message "Message on the card" as long text when dialog.gift
+  text "Cost: " & cost(dialog.item, dialog.quantity)
+  buttons "Add order", "Cancel"
+
+  on check
+    if dialog.quantity > 100 then
+      mark dialog.quantity with "The most we can send is 100."
+    end
+  end
+end
+
+on click of [New order]
+  open [New order form] with name: row.name into answer
+  if answer.button is "Add order" then
+    insert row in Orders with name: answer.name, item: answer.item
+  end
+end
+```
+
+- `text` lines and `when` are worked out again as the person types, so the cost above is live.
+- `needed`, the field's kind and `on check` are tested when the first button is pressed. Other buttons skip them.
+- `on change of item` inside a dialog can fill in other fields: `set dialog.price to …`.
+- `with` fills fields in beforehand.
+- The answer is a record holding every field, plus `button`: the one pressed, or `blank` if the dialog was closed.
+- **Do… → Add a dialog** builds one by adding and dragging fields, and writes these lines. Both views stay in step.
+- Dialogs follow the host's CSS through the parts `dialog`, `field` and `button`. They trap keyboard focus, announce problems, and fill the screen on phones.
+- A host can replace them with its own by handling the `dialog` event.
+- Not in version 1: dialogs with several pages, pictures, tables inside dialogs, or panels that stay open beside the sheet.
+
+### Lists, records and problems
+
+```
+set names to list("Ana", "Ben")
+add "Cy" to names
+remove "Ana" from names
+set first to item(names, 1)
+set person to record(name: "Ana", age: 9)
+set person.age to person.age + 1
+
+try
+  call stock.price with item: "Tea" into answer
+  set b2 to answer.data.price / 0
+if it fails
+  tell "That didn't work: " & problem.message
+end
+```
+
+Items count from 1. Lists and records are copied when set, so changing one never changes another. After a failed `try`, changes made inside it are reversed.
 
 ### Forms and web services
 
@@ -157,20 +253,23 @@ end
 | Statement | Does |
 |---|---|
 | `set X to Y` | Changes a variable, a cell, or a property such as `b2.colour`, `price.font`, `b2.size` or `b2.style` |
-| `add Y to X` | Adds to a number, or appends to a list |
+| `add Y to X`, `remove Y from X` | Adds to a number or list; removes from a list |
 | `if … then … else if … then … else … end` | Chooses |
 | `repeat N times … end` | |
 | `repeat for each X in Y … end` | Y is a sheet (its rows), column, range or list, fixed at the start |
 | `repeat while … end` | |
 | `stop repeating` | Leaves the loop |
-| `tell X` | Shows a message |
-| `ask X into Y` | Asks for an answer. Y is `blank` if cancelled |
+| `tell X`, optionally `quietly` | Shows a message |
+| `ask X into Y` | Asks one question, optionally with `as`, `from` and `start` |
+| `open D with a: 1 into X` | Opens a dialog |
+| `progress X of Y` | Shows how far along the script is |
+| `try … if it fails … end` | Carries on after a problem |
 | `wait N seconds` | |
 | `insert row in S with a: 1, b: 2` | Adds a row at the end |
 | `delete X` | A row, column or sheet |
 | `sort S by C`, optionally `down` | |
 | `go to X` | Moves the selection |
-| `do "action name"` | Runs anything from **Do…**, including host actions |
+| `do f(x)` or `do "action name"` | Runs a function, or anything from **Do…** including host actions |
 | `call S with a: 1 into X` | Asks a service and waits. Optional `using "GET"`; the default is `POST` |
 | `submit X to S` | Checks a row or rows, then saves them to be sent |
 | `check X` | Runs the checks. Stops the script if any fail |
@@ -194,13 +293,20 @@ end
 ## 5. Grammar
 
 ```
-script     = { handler | function } ;
+script     = { handler | function | dialog } ;
 handler    = "on" event NL block "end" NL ;
 event      = ("click" | "change" | "select" | "check" ) "of" place | "reply" "from" service
            | "open" | "online" | "offline" ;
 service    = NAME "." NAME | TEXT ;
 fields     = "with" NAME ":" expr { "," NAME ":" expr } ;
-function   = "to" NAME "(" [ NAME { "," NAME } ] ")" NL block "end" NL ;
+function   = "to" NAME "(" [ input { "," input } ] ")" NL block "end" NL ;
+input      = NAME [ ":" expr ] ;
+dialog     = "dialog" NAME NL { part NL } "end" NL ;
+part       = "title" expr | "text" expr [ "when" expr ]
+           | "field" NAME expr { option } | "buttons" TEXT { "," TEXT }
+           | "on" "check" NL block "end" | "on" "change" "of" NAME NL block "end" ;
+option     = "as" kind | "from" expr | "start" expr | "needed" | "when" expr ;
+kind       = "text" | "long" "text" | "number" | "date" | "yes" "no" | "several" ;
 block      = { statement NL } ;
 
 statement  = "set" place "to" expr
@@ -208,12 +314,14 @@ statement  = "set" place "to" expr
            | "if" expr "then" NL block { "else" "if" expr "then" NL block } [ "else" NL block ] "end"
            | "repeat" ( expr "times" | "for" "each" NAME "in" expr | "while" expr ) NL block "end"
            | "stop" [ "repeating" ]
-           | "tell" expr | "ask" expr "into" place | "wait" expr "seconds"
+           | "tell" expr [ "quietly" ] | "ask" expr { option } "into" place
+           | "open" NAME [ fields ] [ "into" place ] | "progress" expr "of" expr
+           | "try" NL block "if" "it" "fails" NL block "end" | "remove" expr "from" place | "wait" expr "seconds"
            | "insert" "row" "in" place [ fields ]
            | "delete" place | "sort" place "by" place [ "down" ] | "go" "to" place
            | "call" service [ "using" TEXT ] [ fields ] [ "into" place ]
            | "submit" expr "to" service | "check" place | "mark" place "with" expr
-           | "do" TEXT | "undo" | "give" expr ;
+           | "do" ( TEXT | call ) | "undo" | "give" expr ;
 
 expr       = choice [ "otherwise" choice ] ;
 choice     = "if" expr "then" expr "else" expr | or ;
@@ -229,7 +337,7 @@ unary      = "-" unary | postfix ;
 postfix    = primary [ "%" ] ;
 primary    = NUMBER | TEXT | "yes" | "no" | "blank" | call | place | "(" expr ")" ;
 call       = ( NAME | "if" | "and" | "or" | "not" ) "(" [ argument { "," argument } ] ")" ;
-argument   = [ "where" | "in" | "give" ] expr ;
+argument   = [ "where" | "in" | "give" | NAME ":" ] expr ;
 CELL       = [ "$" ] column [ "$" ] row ;
 place      = ( CELL [ ":" CELL ] | NAME ) { "." NAME } ;
 
@@ -243,15 +351,16 @@ NAME       = letter { letter | digit | "_" } | "[" { any except "]" } "]" ;
 - `=sum(amount)` typed under the amounts would include itself. The mock-up skips the cell holding the formula. A total typed among the data is still counted by formulas elsewhere, so the total row stays the safer place.
 - Excel's `COUNT` counts only numbers, while people expect `count(item)` to count names. The mock-up counts anything when given a column name, and only numbers when given a range.
 
-**Known gaps for review round 3:** telling `if(a, b, c)` from `if (a) then`, which needs one rule for looking ahead; two-word function names must be recognised by the tokenizer before keywords, which matters for `is blank(x)` after `is`; assigning to `a1:b2` in one statement is undefined; list literals are missing.
+**Known gaps for review round 3:** telling `if(a, b, c)` from `if (a) then`, which needs one rule for looking ahead; two-word function names must be recognised by the tokenizer before keywords, which matters for `is blank(x)` after `is`; assigning to `a1:b2` in one statement is undefined.
 
 ## 6. Writing it
 
 - **Record what I do** turns actions into readable steps, using names rather than addresses where they exist, and `do "…"` for the rest.
 - **The editor** suggests the next valid words, closes blocks, and shows problems in the margin in plain words.
+- **Add a function** and **Add a dialog** in **Do…** write a working starter to change.
 - **Step** runs one line at a time, highlighting the cells it touches and the current variable values.
 - Buttons are placed on the sheet from **Do… → Add a button**.
 
 ## 7. Glossary
 
-The only technical words the interface may use: *sheet, row, column, cell, heading, formula, rule, total, name, list, script, button, form, check, submit, service, extension, problem.* Not used: function argument, range, array, boolean, null, exception, syntax, macro (users see "script").
+The only technical words the interface may use: *sheet, row, column, cell, heading, formula, rule, total, name, list, script, button, dialog, function, form, check, submit, service, extension, problem.* Not used: function argument, range, array, boolean, null, exception, syntax, macro (users see "script").

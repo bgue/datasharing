@@ -249,7 +249,7 @@ await g.read('Orders.price');             // whole column
 await g.set('b2', 12);                    // a value; never parsed as typed text
 await g.type('b2', '= price * 2');        // exactly as if a person typed it
 await g.apply({ label: 'Import', ops });  // transaction
-const stop = g.on('change', tx => {});    // also: select, problem, ready, save, submit, reply, outbox
+const stop = g.on('change', tx => {});    // also: select, problem, ready, save, submit, reply, outbox, dialog
 await g.save();                           // book
 g.destroy();
 ```
@@ -277,7 +277,7 @@ grid-let::part(money)   { color: darkgreen; font-variant-numeric: tabular-nums; 
 
 With nothing set, the sheet inherits the host's font and text colour.
 
-**Parts:** `cell`, `heading`, `row-number`, `total`, `selection`, `problem`, `line`, `button`, `menu`, and every named style in the book.
+**Parts:** `cell`, `heading`, `row-number`, `total`, `selection`, `problem`, `line`, `button`, `menu`, `dialog`, `field`, and every named style in the book.
 
 **Who wins**, weakest first:
 

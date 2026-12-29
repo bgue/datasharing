@@ -26,14 +26,14 @@ M2, M3 and M4 can run side by side once M1 has fixed the contracts between them.
 
 | Round | Looks at | Reviewers | Finished when |
 |---|---|---|---|
-| **1. Experience** | SPEC 1 to 3. [Live mock-up](mockup.html) with six tasks | Product, UX, accessibility, 5 non-technical adults and 5 children (with guardian consent) | D2 and D3 confirmed by watching people use them |
+| **1. Experience** | SPEC 1 to 3. [Live mock-up](mockup.html) with eight tasks | Product, UX, accessibility, 5 non-technical adults and 5 children (with guardian consent) | D2 and D3 confirmed by watching people use them |
 | **2. Architecture** | SPEC 4 to 10, with M0 results | Engineering, security, one team that would embed it | Q2, Q5 and Q8 answered; D4 to D13 confirmed |
 | **3. Language and compatibility** | LANGUAGE, SPEC 9. People read and write scripts on paper | UX, compiler engineer, heavy Excel user | D1 and Q6 settled; grammar has no known gaps; 100 example programs agreed |
 | **4. Buildability** | Contracts and M1 packets | Lead engineer, two cheap agents | Each agent does a sample packet with no questions that the spec should have answered |
 
 Each round produces a changed spec and a short record of what was decided and why. A round repeats if it overturns a decision that other sections depend on.
 
-**The six tasks for round 1**, built into the mock-up: add up pocket money; name a column and fill it with a formula; fix a mistake after a problem message; sort a list; change what a script does; submit a form while offline.
+**The eight tasks for round 1**, built into the mock-up: add up pocket money; name a column and fill it with a formula; fix a mistake after a problem message; sort a list; change what a script does; submit a form while offline; add a question to a dialog; make a function and use it in a cell.
 
 ## 3. Milestones
 
@@ -73,7 +73,7 @@ Public API, web component, iframe, headless mode, host functions and actions, CS
 
 ### M4. Scripts
 
-Full language, buttons and events, script editor, recorder, step mode, permissions, Stop.
+Full language including functions, lists and dialogs; buttons and events; script editor, dialog builder, recorder, step mode, permissions, Stop.
 
 **Gate:** 6 of 10 non-technical users change a recorded script to do something new. All 100 example programs pass. Attempts to escape permissions fail.
 
