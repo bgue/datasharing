@@ -1,5 +1,6 @@
 import type { Value } from '../c1';
 import { make } from '../grid/rows';
+import { Still } from '../edit/still';
 import { box, button, cross } from './parts';
 import { FEW, text, typed } from './say';
 import { type Answers, type Dialog, type Field, Turns } from './turns';
@@ -23,6 +24,7 @@ export class Filler {
   private dirty = new Set<string>();
   private typing = 0;
   private closing = 0;
+  private still: Still;
   constructor(within: Element, send: (pause: string, v: Value) => Promise<unknown>, stop: () => void, private region: () => string) {
     this.turns = new Turns(send);
     const leave = () => { clearTimeout(this.typing); this.turns.add({ do: 'close', values: () => ({}) }); };
@@ -31,19 +33,20 @@ export class Filler {
     this.stop = button('quiet', words.stopScript, stop);
     const form = make('form', 'ask', { novalidate: '' }, make('header', '', {}, this.title, cross(words.closeDialog, leave)), this.body, this.wrong, this.foot);
     form.addEventListener('submit', e => { e.preventDefault(); this.press(0); });
-    this.dialog.append(form);
+    this.dialog.append(form); this.still = new Still(form);
   }
   get open() { return this.dialog.open; }
   mayStop(yes: boolean) { this.stop.hidden = !yes; }
   close(soon = false) {
     clearTimeout(this.closing); clearTimeout(this.typing);
-    this.turns.clear();
+    this.turns.clear(); this.still.forget();
     if (soon) this.closing = window.setTimeout(() => this.close(), 60);
     else if (this.dialog.open) this.dialog.close();
   }
 
   show(pause: string, d: Dialog) {
     clearTimeout(this.closing);
+    if (this.still.busy(() => this.show(pause, d))) return;
     const fresh = d.fresh || !this.dialog.open;
     if (fresh) this.begin(d);
     this.title.textContent = d.title; this.title.hidden = !d.title;

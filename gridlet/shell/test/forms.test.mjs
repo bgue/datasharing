@@ -89,6 +89,14 @@ test('what the service may say', async t => {
   await s.press('New entry'); await s.fill('Tea', '1'); await s.press('Submit'); await until(s.state, /can't read/); await s.press('Try again'); await until(s.state, 'Sent.'); assert.equal(service.taken.size, 1 + 1);
 });
 
+test('a button pressed slowly still counts, though what was typed just before changes the form meanwhile', async t => {
+  const s = await start(t), { form, field } = s, slowly = name => form.getByRole('button', { name, exact: true }).click({ delay: 400 }); await s.open();
+  await s.fill('Tea', '99'); await slowly('Submit'); await until(s.state, /needs? fixing/); // the message about 99 would push the button away
+  await field('quantity').fill('3'); await slowly('Submit'); await until(s.state, 'Sent.');
+  await slowly('New entry'); await until(() => form.locator('.where').textContent(), 'New'); await until(() => form.locator('.fields').evaluate(e => e.inert), false);
+  await s.fill('Juice', '4'); await slowly('Submit'); await until(() => service.taken.size, 2);
+});
+
 test('their version can be kept instead, and a reply can\'t reach other rows or rules', async t => {
   let first = true; const s = await start(t, {}, { behave: () => first ? (first = false, [409, { rows: [{ id: 'r1', values: { quantity: 7, total: 99 } }, { id: 'r9', values: { item: 'Tea' } }] }]) : undefined }), { form } = s;
   await s.open(2); await s.press('Submit'); await until(s.state, /Which one is right/); await s.press('Use theirs');

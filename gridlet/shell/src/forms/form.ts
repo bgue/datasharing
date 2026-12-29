@@ -1,5 +1,6 @@
 import type { Id, RowId, Value } from '../c1';
 import type { Grid } from '../grid/grid';
+import { Still } from '../edit/still';
 import { make } from '../grid/rows';
 import { button, cross } from '../script/parts';
 import type { Field, FormOptions, Kit } from './index';
@@ -35,6 +36,7 @@ export class Form {
   private work: Promise<unknown> = Promise.resolve();
   private asked = false;
   private gone = false;
+  private still = new Still(this.el);
 
   constructor(private kit: Kit, private g: Grid, private sheet: Id, private options: FormOptions, private closed: () => void) {
     const form = make('form', '', { novalidate: '' });
@@ -114,7 +116,7 @@ export class Form {
     const { host } = this.kit, width = Math.max(1, ...this.fields.map(f => f.col + 1)), at = { sheet: this.sheet, row: this.row, col: 0, rows: 1, cols: width }, here = this.fields, row = this.row;
     const [{ failed, rows }, { values }, ...texts] = await Promise.all([host.ask({ ask: 'check', at }), host.ask({ ask: 'read', at }), ...here.map(f => host.ask({ ask: 'source', at: { sheet: this.sheet, row, col: f.col } }))]);
     const shown = await Promise.all(here.map((f, i) => !f.input || texts[i]!.text![0] === '=' ? host.ask({ ask: 'text_of', at: { ...at, col: f.col, cols: 1 } }).then(r => r.text ?? '') : null));
-    if (this.gone || this.fields !== here || this.row !== row) return;
+    if (this.gone || this.fields !== here || this.row !== row || this.still.busy(() => this.refresh())) return;
     const id = rows![0]!.from; if (this.id !== id) { this.id = id; await this.find(); }
     here.forEach((f, i) => {
       const v = values![0]![f.col]!, text = shown[i]; f.out.hidden = text === null;
@@ -165,6 +167,7 @@ export class Form {
   // ---- what stands under the fields
 
   private draw() {
+    if (this.still.busy(() => this.refresh())) return;
     const { entry: e, kit: { outbox } } = this, fresh = this.row >= this.first + this.rows && !this.edited;
     this.rows = Math.max(this.rows, this.edited ? this.row - this.first + 1 : 0);
     this.where.textContent = fresh ? words.newRow : words.row(this.row - this.first + 1, this.rows);

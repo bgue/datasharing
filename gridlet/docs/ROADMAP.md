@@ -162,6 +162,16 @@ The full function list, exact edge cases.
 
 Reuses M7's reports and test method. **Gate:** as M7, for each vendor.
 
+### Big sheets
+
+Measured on a computer: 1,000,000 numbers add up in 10 ms; 100,000 rows of ten mixed columns open in 1.4 s, 250,000 in 3.6 s. Working things out is quick. Opening and saving aren't, as 250,000 such rows are 150 MB of JSON.
+
+| Rows | What | When |
+|---|---|---|
+| Up to about 100,000 | As it is, timed on a real tablet | Release 1 |
+| Up to about 1,000,000 | A compact file, column by column, that shows the first screen before the rest is read | After release 1 |
+| More | The rows stay in their database. The sheet is a window onto it, and asks it to sort, filter and add up | With the SQL add-on |
+
 ### Later, in no order
 
 SQL and Python add-ons (SPEC 9.3), live mode, charts, live collaboration, pivot-style summaries, translated keywords, right-to-left sheets, extension directory.

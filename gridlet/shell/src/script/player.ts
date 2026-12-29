@@ -146,7 +146,9 @@ export class Player {
     this.calls.abort(); this.calls = new AbortController(); this.own?.(false); this.far = '';
     this.question.close(); this.filler.close(); this.shut();
     if (!this.busy) return;
-    const { timer, from } = this.busy, had = this.keys.contains(this.g.root.activeElement), id = from?.getAttribute('data-id');
+    const { timer, from } = this.busy, id = from?.getAttribute('data-id');
+    // The button may have made way for Stop meanwhile. Then a question that closes has nowhere to give the focus back to.
+    const now = this.g.root.activeElement, lost = id && !from!.isConnected && (now ? now.closest('dialog:not([open])') : (document.activeElement ?? document.body) === document.body), had = lost || this.keys.contains(now);
     clearTimeout(timer);
     this.busy = null;
     this.draw();

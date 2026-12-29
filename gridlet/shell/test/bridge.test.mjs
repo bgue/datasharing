@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import test, { after, before } from 'node:test';
 import { build } from 'esbuild';
 import { tinyCore } from './bridge/tiny-core.mjs';
-import { launch, pw } from './browser.mjs';
+import { launch, notWebkit, pw } from './browser.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const bundle = async entry => (await build({ entryPoints: [root + entry], bundle: true, format: 'esm', target: 'es2022', write: false, logLevel: 'error' })).outputFiles[0].text;
@@ -44,7 +44,7 @@ const open = async (ctx, path = '/') => {
   return p;
 };
 /** A test with its own storage. No test may leave an unhandled error behind. */
-const inPage = (name, f) => test(name, async t => {
+const inPage = (name, f, options = {}) => test(name, options, async t => {
   errors.length = 0;
   const ctx = await browser.newContext();
   try { await f(await open(ctx), ctx, t); assert.deepEqual(errors, []); } finally { await ctx.close(); }
@@ -167,7 +167,7 @@ inPage('worker killed and page reloaded at random during 600 changes: nothing fi
       for (const ms of kill) setTimeout(T.kill, ms);
       await Promise.all(Array.from({ length: count }, async (_, i) => {
         await T.sleep(i * 2);
-        const n = from + i, code = await T.code(g.set(`a${n + 1}`, n));
+        const n = from + i, code = await g.set(`a${n + 1}`, n).then(r => r.saved ? 'fine' : 'unsaved', e => e.code);
         await told(n, code);
       }));
     }, { from, count, kill }).catch(() => {});
@@ -183,8 +183,10 @@ inPage('worker killed and page reloaded at random during 600 changes: nothing fi
     return { cells: cells.map(r => r[0]), undone };
   });
   const missing = done.filter(([n, code]) => code === 'fine' && cells[n] !== n), odd = cells.filter((v, n) => v !== null && v !== n);
-  const undead = done.filter(([n, code]) => code !== 'fine' && cells[n] != null);
-  t.diagnostic(`${done.length} answered, ${uncertain.length} cut off, ${kills} kills, ${reloads} reloads, ${done.filter(d => d[1] !== 'fine').length} refused, ${length} entries left`);
+  const undead = done.filter(([n, code]) => !['fine', 'unsaved'].includes(code) && cells[n] != null);
+  // A browser may stop writing as soon as the page is told to go. Then it was never called saved.
+  const unsaved = done.filter(d => d[1] === 'unsaved').length; assert.ok(!unsaved || reloads, 'unsaved without a reason');
+  t.diagnostic(`${done.length} answered, ${uncertain.length} cut off, ${kills} kills, ${reloads} reloads, ${done.filter(d => !['fine', 'unsaved'].includes(d[1])).length} refused, ${unsaved} said to be unsaved, ${length} entries left`);
   assert.deepEqual(missing, []); assert.deepEqual(odd, []); assert.deepEqual(undead, []);
   assert.ok(length < 500, 'the base moved forward');
   assert.equal(undone, 200, 'the undo history survives moving the base');
@@ -241,15 +243,20 @@ inPage('two tabs: one edits, the other can take over, and nothing is lost or mix
   });
   assert.deepEqual([second.status.editing, second.status.why, second.a1, second.set, second.undo], [false, 'other_tab', 'one', 'read_only', 'read_only']);
   // Take over in the middle of a burst.
-  const burst = a.evaluate(() => { globalThis.lost = new Promise(r => g.on('status', r)); return Promise.all(Array.from({ length: 80 }, async (_, i) => { await T.sleep(i * 2); return T.code(g.set(`b${i + 1}`, i)); })); });
-  await new Promise(r => setTimeout(r, 80));
-  const taken = await b.evaluate(async () => { await g.takeOver(); const r = await g.set('a2', 'two'); return { status: g.status, saved: r.saved, cells: (await g.read('b1:b80')).map(r => r[0]) }; });
-  const codes = await burst;
+  const burst = a.evaluate(async () => {
+    let gone = 0; globalThis.lost = new Promise(r => g.on('status', s => { gone = 10; r(s); })); globalThis.some = 0;
+    // On until ten after it was taken over, however long that takes here.
+    const all = []; for (let i = 0; gone !== 1 && i < 3000; i++) { if (gone) gone--; all.push(T.code(g.set(`b${i + 1}`, i)).then(c => { some++; return c; })); await T.sleep(2); }
+    return Promise.all(all);
+  });
+  await a.waitForFunction(() => globalThis.some > 5);
+  const taken = await b.evaluate(async () => { await g.takeOver(); const r = await g.set('a2', 'two'); return { status: g.status, saved: r.saved, cells: (await g.read('b1:b3000')).map(r => r[0]) }; });
+  const codes = await burst; taken.cells.length = codes.length;
   assert.deepEqual([taken.status.editing, taken.status.storage, taken.saved], [true, 'kept', true]);
   assert.ok(codes.includes('fine') && codes.includes('read_only'), 'the burst was cut in the middle');
   assert.deepEqual(taken.cells.map((v, i) => v === i ? 'fine' : 'read_only'), codes);
-  const first = await a.evaluate(async () => ({ status: await lost, cells: (await g.read('b1:b80')).map(r => r[0]), set: await T.code(g.set('a1', 'no')) }));
-  assert.deepEqual([first.status.editing, first.set], [false, 'read_only']);
+  const first = await a.evaluate(async () => ({ status: await lost, cells: (await g.read('b1:b3000')).map(r => r[0]), set: await T.code(g.set('a1', 'no')) }));
+  first.cells.length = codes.length; assert.deepEqual([first.status.editing, first.set], [false, 'read_only']);
   assert.deepEqual(first.cells, taken.cells);
   assert.equal(await a.evaluate(async () => { await g.takeOver(); return g.get('a2'); }), 'two');
   // Closing the tab that edits frees the book.
@@ -260,7 +267,7 @@ inPage('two tabs: one edits, the other can take over, and nothing is lost or mix
   }), true);
 });
 
-test('storage blocked by the browser is reported, and never called saved', async () => {
+test('storage blocked by the browser is reported, and never called saved', notWebkit('Safari has no such setting to start with'), async () => {
   const dir = mkdtempSync(tmpdir() + '/bridge-');
   mkdirSync(dir + '/Default', { recursive: true });
   writeFileSync(dir + '/Default/Preferences', JSON.stringify({ profile: { default_content_setting_values: { cookies: 2 } } }));
@@ -294,7 +301,7 @@ inPage('full storage is reported, and what was missed is kept once there is room
   });
   assert.deepEqual(room?.seen, ['full', 'kept']);
   assert.equal((await stored(p)).length, full.n + room.n + 1);
-});
+}, notWebkit('only Chrome can be given less room'));
 
 inPage('destroy and cancel at any moment', async p => {
   const got = await p.evaluate(async () => {

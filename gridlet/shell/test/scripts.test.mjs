@@ -11,7 +11,7 @@ let browser, site;
 before(async () => {
   const page = '<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><title>t</title><script type=module src=/test.js></script><link rel=stylesheet href=/test.css><body><input id=before>';
   [browser, site] = await Promise.all([launch(), readFile(new URL('join/page.js', import.meta.url)).then(js => serve({
-    core: process.env.GRIDLET_CORE ?? buildCore(), connect: 'https://shop.example https://out.example https://api.example', more: { '/test.html': page, '/test.js': String(js).replace('new GridView()', 'new GridView({ scripts: options.scripts })'), '/test.css': 'body{margin:8px;font-family:Arial}#a>grid-let{height:420px}' },
+    core: process.env.GRIDLET_CORE ?? buildCore(), service: (q, a) => { a.writeHead(302, { Location: 'https://other.example/' }); a.end(); }, connect: 'https://shop.example https://out.example https://api.example', more: { '/test.html': page, '/test.js': String(js).replace('new GridView()', 'new GridView({ scripts: options.scripts })'), '/test.css': 'body{margin:8px;font-family:Arial}#a>grid-let{height:420px}' },
   }))]);
 });
 after(async () => { await browser?.close(); site?.close(); });
@@ -82,7 +82,7 @@ test('asking: each kind of question, by keyboard, with the focus going in and ba
   await asks('Which ones?'); await dialog.getByLabel('Tea').check(); await dialog.getByLabel('Jam').check(); await dialog.getByRole('button', { name: 'OK' }).click();
   await asks('Many?'); assert.equal(await dialog.locator('.many button').count(), 7); await dialog.getByRole('button', { name: '6' }).click();
   await asks('Closed?'); await p.keyboard.press('Escape');
-  await asks('Got 2.5Ana'); assert.equal(await focus(), 'button OK'); await p.keyboard.press('Enter');
+  await asks('Got 2.5Ana'); assert.equal(await focus(), 'button OK'); await p.waitForTimeout(1200); await p.keyboard.press('Enter'); // by now Stop has taken the button's place
   await until(() => dialog.count(), 0); await until(focus, 'button Ask', 'back to the button:');
   const a = await p.evaluate(() => T.g.read('a1:c3'));
   assert.deepEqual([a[0][0], a[1][0], a[2][0], a[1][1], a[2][1], a[0][2], a[1][2]], [2.5, 'Ana', false, 'Milk', 2, 6, true]);
@@ -147,7 +147,7 @@ test('the editor: write, see mistakes at their line, run, add a button, undo, de
   await scripts(s.button); const { dialog } = s, area = dialog.getByRole('textbox', { name: 'The script' });
   await until(() => area.inputValue(), 'on click of [One]\nset b1 to 3\nend\n');
   await dialog.getByRole('button', { name: '+ New script' }).click(); assert.match(await area.inputValue(), /My button/);
-  await area.press('Control+a'); await p.keyboard.type('on click of [Two]'); await p.keyboard.press('Enter'); await p.keyboard.type('sett b2 to 4'); await p.keyboard.press('Enter'); await p.keyboard.type('set b3 to\nend');
+  await area.press('ControlOrMeta+a'); await p.keyboard.type('on click of [Two]'); await p.keyboard.press('Enter'); await p.keyboard.type('sett b2 to 4'); await p.keyboard.press('Enter'); await p.keyboard.type('set b3 to\nend');
   await dialog.getByRole('button', { name: 'Run' }).click();
   await until(() => dialog.locator('.say').textContent(), '2 things to fix'); await until(async () => (await dialog.locator('.oops').textContent()).startsWith('Line 2: I don\'t know the word "sett".'), true);
   assert.deepEqual(await dialog.locator('.side .bad').allTextContents(), ['2', '3']); await shot(p, 'mistakes');
@@ -218,22 +218,22 @@ const SHOP = { shop: { url: 'https://shop.example/api/', credentials: 'omit' } }
 
 test('call: what is sent, what comes back, and no sheet change is lost or kept by mistake', async t => {
   const p = await open(t, undefined, undefined, /Failed to load resource/);
-  const asked = await web(p, url => url.includes('/price') ? { json: { price: 7.5, items: [{ n: 1 }, { n: 2 }], message: 'Fresh' } } : url.includes('/text') ? { body: 'just words' } : url.includes('/moved') ? { status: 302, headers: { Location: 'https://other.example/' } } : url.includes('/none') ? { status: 404, json: { message: 'No such thing.' } } : { status: 500, body: 'oops' });
+  const asked = await web(p, url => url.includes('/price') ? { json: { price: 7.5, items: [{ n: 1 }, { n: 2 }], message: 'Fresh' } } : url.includes('/text') ? { body: 'just words' } : url.includes('/none') ? { status: 404, json: { message: 'No such thing.' } } : { status: 500, body: 'oops' });
   const s = await stall(p, {
     Price: 'call shop.price with item: a1, when: date(2027, 1, 5), much: b1 / 4, sure: yes, none: blank into answer\nset b1 to answer.data.price\nset n to 0\nrepeat for each x in answer.data.items\nadd x.n to n\nend\ntell answer.ok & answer.status & answer.message & n',
     Find: 'call shop.text using "get" with q: "a&b", tags: list(1, 2), gone: blank into a\ntell a.data & a.ok',
     None: 'call shop.none into a\ntell a.ok & a.status & a.message',
     Broken: 'call shop.broken into a\ntell a.ok & a.status & a.message',
-    Moved: 'call shop.moved into a\ntell a.ok & a.status & a.message',
+    Moved: 'call here.moved into a\ntell a.ok & a.status & a.message',
     Nobody: 'call bank.money into a\ntell a.message',
     Fails: 'set b2 to 100\ncall shop.price into a\nset b3 to 1 / 0',
-  }, { services: SHOP });
+  }, { services: { ...SHOP, here: { url: '/service/' } } });
   const says = async (name, want) => { await s.button(name).click(); await until(() => s.dialog.locator('h2').textContent().catch(() => ''), want, name); await p.keyboard.press('Enter'); await s.button(name).waitFor(); };
   await says('Price', 'TRUE200Fresh3'); await s.prices([7.5, 1, 5]);
   const first = asked.shift(); assert.match(first.key, /^[0-9a-f]{32}$/); assert.deepEqual([first.method, first.url, JSON.parse(first.body)], ['POST', 'https://shop.example/api/price', { item: 'Tea', when: '2027-01-05', much: .5, sure: true, none: null }]);
   await says('Find', 'just wordsTRUE'); assert.deepEqual(asked.shift(), { method: 'GET', url: 'https://shop.example/api/text?q=a%26b&tags=1&tags=2', body: null, key: undefined, token: undefined });
   await says('None', 'FALSE404No such thing.'); await says('Broken', 'FALSE500shop.broken said no (500).');
-  await says('Moved', "FALSE0shop.moved sent this somewhere else, which isn't allowed."); assert.ok(!asked.some(a => a.url.includes('other')));
+  await says('Moved', "FALSE0here.moved sent this somewhere else, which isn't allowed."); assert.ok(!asked.some(a => a.url.includes('other')));
   await says('Nobody', 'There is no service called bank.money here.');
   await s.button('Fails').click(); await until(() => s.note.textContent().then(t => t.includes('line 4')), true); await s.prices([7.5, 1, 5]);
 });

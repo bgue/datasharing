@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import { build } from 'esbuild';
 import { serve } from './grid-demo/build.mjs';
-import { launch } from './browser.mjs';
+import { clipboard, finger, launch, mayCopy, notWebkit, webkit } from './browser.mjs';
 
 let browser, site;
 before(async () => { [browser, site] = await Promise.all([launch(), serve()]); });
@@ -164,18 +164,18 @@ describe('several cells', () => {
     await g.click(11, 0); await g.press('Control+;'); await g.calm(); assert.match(await g.cell(11, 0), /^\d\d\/\d\d\/\d{4}$/);
   });
   test('copy, cut and paste: inside, shifting formulas, and from elsewhere', async t => {
-    const g = await sheet(t, 'stall', { permissions: ['clipboard-read', 'clipboard-write'] });
-    await g.click(0, 3); await g.type('=B1*C1'); await g.press('Control+Enter'); await g.calm(); await g.press('Control+c'); await g.press('ArrowDown', 'Control+v'); await g.calm();
+    const g = await sheet(t, 'stall', mayCopy);
+    await g.click(0, 3); await g.type('=B1*C1'); await g.press('Control+Enter'); await g.calm(); await g.press('ControlOrMeta+c'); await g.press('ArrowDown', 'ControlOrMeta+v'); await g.calm();
     assert.deepEqual([await g.text(1, 3), await g.cell(1, 3)], ['=B2*C2', '15.00']);
-    await g.drag(await g.spot(0, 0), await g.spot(1, 1)); await g.press('Control+x'); assert.equal(await g.run(() => navigator.clipboard.readText()), 'Lemonade\t1.50\nCookies\t0.75');
-    await g.click(6, 0); await g.press('Control+v'); await g.calm(); assert.deepEqual([await g.cell(0, 0), await g.cell(7, 0), (await g.state()).areas], ['', 'Cookies', [[6, 0, 7, 1]]]);
-    await g.run(() => navigator.clipboard.writeText('a\t"x ""y"""\r\n=1+1\t5\r\n')); await g.click(9, 0); await g.press('Control+v'); await g.calm();
+    await g.drag(await g.spot(0, 0), await g.spot(1, 1)); await g.press('ControlOrMeta+x'); assert.equal(await clipboard(g.p).read(), 'Lemonade\t1.50\nCookies\t0.75');
+    await g.click(6, 0); await g.press('ControlOrMeta+v'); await g.calm(); assert.deepEqual([await g.cell(0, 0), await g.cell(7, 0), (await g.state()).areas], ['', 'Cookies', [[6, 0, 7, 1]]]);
+    await clipboard(g.p).write('a\t"x ""y"""\r\n=1+1\t5\r\n'); await g.click(9, 0); await g.press('ControlOrMeta+v'); await g.calm();
     assert.deepEqual([await g.cell(9, 0), await g.cell(9, 1), await g.cell(10, 0), await g.cell(10, 1), (await g.state()).areas], ['a', 'x "y"', '2', '5.00', [[9, 0, 10, 1]]]);
   });
   test('copying more than the screen holds asks the core', async t => {
-    const g = await sheet(t, 'million', { permissions: ['clipboard-read', 'clipboard-write'], setup: { rows: 3000 } });
-    await g.click(0, 0); await g.press('Control+Shift+ArrowDown'); await g.calm(); await g.press('Control+c'); await g.p.waitForTimeout(150);
-    const text = await g.run(() => navigator.clipboard.readText()); assert.equal(text.split('\n').length, 3000); assert.ok(text.endsWith('Item 3000'));
+    const g = await sheet(t, 'million', { ...mayCopy, setup: { rows: 3000 } });
+    await g.click(0, 0); await g.press('Control+Shift+ArrowDown'); await g.calm(); await g.press('ControlOrMeta+c'); await g.p.waitForTimeout(150);
+    const text = await clipboard(g.p).read(); assert.equal(text.split('\n').length, 3000); assert.ok(text.endsWith('Item 3000'));
   });
   test('hidden rows are skipped by arrows, counts and clearing', async t => {
     const g = await sheet(t, 'stall', { setup: { hidden: [{ from: 1, count: 2 }] } });
@@ -228,7 +228,7 @@ describe('scrolling and sizes', () => {
 });
 
 describe('input methods', () => {
-  test('Japanese starts straight from a cell, keeps its keys, and lands in the right cell', async t => {
+  test('Japanese starts straight from a cell, keeps its keys, and lands in the right cell', notWebkit('typing Japanese needs Chrome\'s debugging tools'), async t => {
     const g = await sheet(t), cdp = await g.cdp(); await g.click(5, 0);
     const compose = text => cdp.send('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length }), imeKey = key => cdp.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key, windowsVirtualKeyCode: 229 });
     await compose('に'); await compose('にほん'); await g.shot('japanese'); let s = await g.state(); assert.deepEqual([s.box, s.open, s.active], ['にほん', true, [5, 0]]);
@@ -292,10 +292,10 @@ describe('touch', () => {
     await tap(5, 1); await g.type('='); await tap(0, 1); await g.type('+'); await tap(1, 1); assert.equal((await g.state()).box, '=B1+B2'); await g.press('Enter'); await g.calm(); assert.equal(await g.cell(5, 1), '2.25');
     await g.run(() => grid.selectSeveral()); await tap(0, 0); await tap(2, 0); await tap(3, 1); await g.calm(); assert.equal((await g.state()).areas.length, 4); await g.shot('phone-several');
     await g.p.getByRole('button', { name: 'Done' }).tap(); await tap(0, 0); assert.equal((await g.state()).areas.length, 1);
-    const cdp = await g.cdp(), [x, y] = await g.spot(3, 0); await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await g.p.waitForTimeout(650); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    const f = await finger(g.p); await f.down(...await g.spot(3, 0)); await g.p.waitForTimeout(650); await f.up();
     assert.deepEqual([(await g.state()).active, await g.run(() => done)], [[3, 0], ['menu']]);
   });
-  test('a finger scrolls and does not select', async t => {
+  test('a finger scrolls and does not select', notWebkit('real swipes need Chrome\'s debugging tools'), async t => {
     const g = await sheet(t, 'million', phone), cdp = await g.cdp(); const touch = (type, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: 200, y }] });
     await touch('touchStart', 600); for (let y = 580; y >= 180; y -= 20) await touch('touchMove', y); await touch('touchEnd'); await g.p.waitForTimeout(100);
     assert.ok(await g.run(() => grid.seen().top) >= 8); assert.deepEqual((await g.state()).active, [0, 0]);
@@ -303,7 +303,7 @@ describe('touch', () => {
 });
 
 describe('screen readers and keyboard', () => {
-  test('the accessibility tree has the grid, true positions, and the active cell as what has focus', async t => {
+  test('the accessibility tree has the grid, true positions, and the active cell as what has focus', notWebkit('reading the tree needs Chrome\'s debugging tools'), async t => {
     const g = await sheet(t, 'million'), cdp = await g.cdp(); await g.click(1, 1); await g.press('ArrowDown'); await g.calm();
     const { nodes } = await cdp.send('Accessibility.getFullAXTree'), prop = (n, k) => n.properties?.find(x => x.name === k)?.value, live = nodes.filter(n => !n.ignored);
     const focused = live.find(n => prop(n, 'focused')?.value && n.role.value !== 'RootWebArea'), target = prop(focused, 'activedescendant')?.relatedNodes?.[0]?.backendDOMNodeId, cell = live.find(n => n.backendDOMNodeId === target);
@@ -314,7 +314,7 @@ describe('screen readers and keyboard', () => {
     await g.press('Shift+ArrowDown'); assert.match((await g.state()).live, /2 cells selected, B4:B5/); await g.type('5'); assert.equal(await id(), null, 'while typing the box speaks for itself');
   });
   test('Escape then Tab leaves the sheet, by way of any offer; losing focus finishes the edit', async t => {
-    const g = await sheet(t); await g.click(0, 0); await g.press('Shift+ArrowDown'); await g.type('x'); await g.press('Enter'); await g.press('Escape', 'Tab');
+    const g = await sheet(t); await g.click(0, 0); await g.press('Shift+ArrowDown'); await g.type('x'); await g.press('Enter'); await g.press('Escape', webkit ? 'Alt+Tab' : 'Tab'); // on a Mac, Tab alone passes buttons by
     assert.equal(await g.run(() => grid.root.activeElement.textContent), 'Change all 2 selected'); await g.press('Enter'); await g.calm(); assert.deepEqual([await g.cell(1, 0), (await g.state()).focused], ['x', true]);
     await g.click(5, 0); await g.type('kept'); await g.run(() => { const b = document.createElement('button'); document.body.append(b); b.focus(); }); await g.calm(); assert.equal(await g.cell(5, 0), 'kept');
   });
@@ -337,7 +337,7 @@ test('pure parts: sizes, scaled scrolling, letters, reading copied text', async 
 });
 
 describe('speed', () => {
-  for (const slow of [1, 4]) test(`work per key press and per scroll step${slow > 1 ? `, processor slowed ${slow} times` : ''}`, async t => {
+  for (const slow of [1, 4]) test(`work per key press and per scroll step${slow > 1 ? `, processor slowed ${slow} times` : ''}`, notWebkit('measuring needs Chrome\'s debugging tools'), async t => {
     const g = await sheet(t, 'million', { viewport: { width: 1280, height: 800 } }), cdp = await g.cdp(); await cdp.send('Emulation.setCPUThrottlingRate', { rate: slow }); await cdp.send('Performance.enable');
     // From the key arriving to all style and layout done: what the browser must wait for before it can paint.
     await g.run(() => { window.took = []; let from = 0; const stop = () => { if (from) { grid.app.offsetHeight; grid.root.querySelector('.cell').getBoundingClientRect(); took.push(performance.now() - from); from = 0; } }; addEventListener('keydown', () => { from = performance.now(); }, true); addEventListener('input', stop); addEventListener('keydown', e => { if (e.key.length > 1) stop(); }); });

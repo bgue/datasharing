@@ -107,6 +107,7 @@ jobs:
         with: { name: dist, path: gridlet/shell/dist }
       - run: npm ci
       - run: npm install --global "playwright@$PLAYWRIGHT" && playwright install webkit
-      - run: npm run test:pages -- --test-concurrency=2
+      # One file at a time, because all browsers on a Mac share its clipboard.
+      - run: npm run test:pages -- --test-concurrency=1
       - run: npm run test:fallback
         if: always()

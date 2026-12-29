@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { after, before, test } from 'node:test';
 import { serve } from '../demo/serve.mjs';
-import { launch } from './browser.mjs';
+import { clipboard, launch, mayCopy, webkit } from './browser.mjs';
 
 let browser, site;
 before(async () => {
@@ -72,18 +72,18 @@ test('fill by dragging the corner, and Ctrl+D', async t => {
 });
 
 test('copy and paste: inside, out, and in from elsewhere', async t => {
-  const { p } = await open(t, '/test.html', { permissions: ['clipboard-read', 'clipboard-write'] }); await make(p); const h = hands(p);
+  const { p } = await open(t, '/test.html', mayCopy); await make(p); const h = hands(p);
   await h.fill([1, 2]); await h.click(0, 1); await h.type('=a1+1'); await h.press('Enter'); await h.shows(0, 1, '2');
-  await h.click(0, 1); await h.press('Control+c'); assert.equal(await p.evaluate(() => navigator.clipboard.readText()), '2');
-  await h.click(1, 1); await h.press('Control+v'); await h.shows(1, 1, '3'); await h.click(1, 1); await h.until(async () => (await h.root.locator('.fx').inputValue()).toLowerCase(), '=a2+1');
-  await p.evaluate(() => navigator.clipboard.writeText('Ann\t7\n"two\nlines"\t=a1+a2\n'));
-  await h.click(3, 0); await h.press('Control+v'); await h.shows(3, 0, 'Ann'); await h.shows(3, 1, '7'); await h.shows(4, 0, 'two\nlines'); await h.shows(4, 1, '3');
+  await h.click(0, 1); await h.press('ControlOrMeta+c'); assert.equal(await clipboard(p).read(), '2');
+  await h.click(1, 1); await h.press('ControlOrMeta+v'); await h.shows(1, 1, '3'); await h.click(1, 1); await h.until(async () => (await h.root.locator('.fx').inputValue()).toLowerCase(), '=a2+1');
+  await clipboard(p).write('Ann\t7\n"two\nlines"\t=a1+a2\n');
+  await h.click(3, 0); await h.press('ControlOrMeta+v'); await h.shows(3, 0, 'Ann'); await h.shows(3, 1, '7'); await h.shows(4, 0, 'two\nlines'); await h.shows(4, 1, '3');
   await h.press('Control+z'); await h.shows(3, 0, ''); await h.shows(4, 1, '');
   // A column that nobody has looked at is copied too: the core is asked for what the screen doesn't know.
   await p.evaluate(() => T.g.set('z1', 'far'));
-  await h.click(0, 0); await h.press('Shift+Space', 'Control+c');
-  await h.until(() => p.evaluate(() => navigator.clipboard.readText()), ['1', '2', ...Array(23).fill(''), 'far'].join('\t'));
-  await h.click(0, 0); await h.press('Control+x'); await h.click(5, 0); await h.press('Control+v'); await h.shows(5, 0, '1'); await h.shows(0, 0, '');
+  await h.click(0, 0); await h.press('Shift+Space', 'ControlOrMeta+c');
+  await h.until(() => clipboard(p).read(), ['1', '2', ...Array(23).fill(''), 'far'].join('\t'));
+  await h.click(0, 0); await h.press('ControlOrMeta+x'); await h.click(5, 0); await h.press('ControlOrMeta+v'); await h.shows(5, 0, '1'); await h.shows(0, 0, '');
 });
 
 test('sort a column of numbers, and take it back', async t => {
@@ -166,6 +166,7 @@ test('storage that is blocked or full is told above the cells, until closed or p
   await h.fill(['typed anyway']); await h.shows(0, 0, 'typed anyway');
   await h.banner.getByRole('button', { name: 'Hide' }).click(); assert.equal(await h.banner.isVisible(), false);
   await p.evaluate(async () => { await T.g.destroy(); T.el.remove(); globalThis.barred = false; });
+  if (webkit) return t.diagnostic('full storage not tested: only Chrome can be given less');
   const cdp = await ctx.newCDPSession(p); await cdp.send('Storage.overrideQuotaForOrigin', { origin: site.url, quotaSize: 3e6 });
   await make(p, { keep: 'full' }); assert.equal(await h.banner.isVisible(), false);
   await p.evaluate(async () => { const noise = () => Array.from(crypto.getRandomValues(new Uint8Array(16000)), x => x.toString(36)).join(''); for (let i = 0; i < 80 && (await T.g.set('b1:b3', [[noise()], [noise()], [noise()]])).saved; i++); });
@@ -175,9 +176,9 @@ test('storage that is blocked or full is told above the cells, until closed or p
 });
 
 test('read-only by the host: no typing, no banner, and copying still works', async t => {
-  const { p } = await open(t, '/test.html', { permissions: ['clipboard-read', 'clipboard-write'] }); await make(p, { readOnly: true, book: [['look', 1]] }); const h = hands(p);
+  const { p } = await open(t, '/test.html', mayCopy); await make(p, { readOnly: true, book: [['look', 1]] }); const h = hands(p);
   await h.click(0, 0); await h.type('no'); await h.press('Enter'); await h.shows(0, 0, 'look'); assert.equal(await h.banner.isVisible(), false);
-  await h.click(0, 0); await h.press('Shift+ArrowRight', 'Control+c'); await h.until(() => p.evaluate(() => navigator.clipboard.readText()), 'look\t1');
+  await h.click(0, 0); await h.press('Shift+ArrowRight', 'ControlOrMeta+c'); await h.until(() => clipboard(p).read(), 'look\t1');
   assert.equal(await h.root.locator('[role=grid]').getAttribute('aria-readonly'), 'true');
 });
 

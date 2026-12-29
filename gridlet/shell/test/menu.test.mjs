@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { after, before, test } from 'node:test';
 import { serve } from '../demo/serve.mjs';
 import { buildCore, book, formula, sheet } from './engine/core.mjs';
-import { launch } from './browser.mjs';
+import { finger, launch, notWebkit, webkit } from './browser.mjs';
 
 let browser, site;
 before(async () => {
@@ -60,8 +60,8 @@ test('right-click on a cell: the menu fits the place, and its actions work', asy
   await s.right(s.cell(2, 0), 'Delete this row'); await s.have([TOP, TEA, ICE, NONE], 'deleted'); await s.key('Control+z'); await s.have(START);
   // A press beside the menu closes it and does nothing else.
   await s.cell(2, 0).click({ button: 'right' }); await s.menu.waitFor(); await p.mouse.click(600, 330); await until(() => s.dialog.count(), 0); await s.have(START);
-  // The menu key, and a corner of the window, where it must still be in view.
-  await s.key('ContextMenu'); await s.menu.waitFor(); await s.key('Escape');
+  // The menu key, which Macs don't have, and a corner of the window, where it must still be in view.
+  if (!webkit) await s.key('ContextMenu'); else await s.cell(2, 0).click({ button: 'right' }); await s.menu.waitFor(); await s.key('Escape');
   await s.cell(8, 6).click({ button: 'right' }); const b = await s.menu.boundingBox(), v = p.viewportSize(); assert.ok(b.x + b.width <= v.width && b.y + b.height <= v.height, JSON.stringify(b));
 });
 
@@ -107,11 +107,11 @@ test('style: every press shows at once, on all that is selected', async t => {
   await s.cell(1, 1).click(); await s.cell(3, 1).click({ modifiers: ['Shift'] }); await s.cell(2, 1).click({ button: 'right' }); await s.item('Style…').click();
   const press = name => s.dialog.getByRole('button', { name, exact: true }).first().click();
   await press('Bold'); await press('$1.00'); await press('Green'); await until(() => s.cell(3, 1).textContent(), '$1.00'); await shot(p, 'style');
-  assert.deepEqual(await s.cell(3, 1).evaluate(e => { const c = getComputedStyle(e); return [c.fontWeight, c.backgroundColor, c.color]; }), ['600', 'rgb(205, 236, 203)', 'rgb(22, 22, 21)']);
+  await until(() => s.cell(3, 1).evaluate(e => { const c = getComputedStyle(e); return [c.fontWeight, c.backgroundColor, c.color]; }), ['600', 'rgb(205, 236, 203)', 'rgb(22, 22, 21)']);
   await press('Remove all styling'); await until(() => s.cell(3, 1).textContent(), '1'); await press('OK'); await until(() => s.dialog.count(), 0); await s.have(START);
 });
 
-for (const allowed of [true, false]) test(`cut, copy and paste from the menu, ${allowed ? 'with' : 'without'} the clipboard`, async t => {
+for (const allowed of [true, false]) test(`cut, copy and paste from the menu, ${allowed ? 'with' : 'without'} the clipboard`, notWebkit(allowed && 'Safari asks each time, with a button of its own'), async t => {
   const p = await open(t, '/test.html', 'desktop', /clipboard|Clipboard/);
   if (allowed) await p.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   else await p.evaluate(() => { for (const f of ['read', 'write', 'readText', 'writeText']) navigator.clipboard[f] = () => Promise.reject(new DOMException('no', 'NotAllowedError')); });
@@ -167,10 +167,10 @@ test('filters: by ticking, by number, by text; the strip shows all again', async
 });
 
 for (const device of ['tablet', 'phone']) test(`press and hold on a ${device}`, async t => {
-  const p = await open(t, '/test.html', device), s = await stall(p), cdp = await p.context().newCDPSession(p);
+  const p = await open(t, '/test.html', device), s = await stall(p), f = await finger(p);
   const hold = async l => {
-    const b = await l.boundingBox(), touchPoints = [{ x: b.x + b.width / 2, y: b.y + b.height / 2 }];
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints }); await s.menu.waitFor(); await new Promise(r => setTimeout(r, 250)); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    const b = await l.boundingBox();
+    await f.down(b.x + b.width / 2, b.y + b.height / 2); await s.menu.waitFor(); await new Promise(r => setTimeout(r, 250)); await f.up();
     await new Promise(r => setTimeout(r, 150)); assert.equal(await s.menu.count(), 1, 'lifting the finger keeps it open');
   };
   await hold(s.cell(2, 1)); await shot(p, `${device}-cell`);
@@ -180,9 +180,9 @@ for (const device of ['tablet', 'phone']) test(`press and hold on a ${device}`, 
   await s.cell(4, 0).tap(); await p.keyboard.type('1'); await s.key('Enter'); await p.keyboard.type('2'); await s.key('Enter'); await until(() => s.all('a5:a6'), [[1], [2]]); await new Promise(r => setTimeout(r, 700)); await s.cell(4, 0).tap(); await s.root.locator('.handle').waitFor();
   const drag = async (r, c) => {
     const a = await s.root.locator('.handle').boundingBox(), b = await s.cell(r, c).boundingBox(); let x = a.x + a.width / 2, y = a.y + a.height / 2; const to = { x: b.x + 20, y: b.y + b.height / 2 };
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
-    for (let i = 1; i <= 6; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + (to.x - x) * i / 6, y: y + (to.y - y) * i / 6 }] });
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await f.down(x, y);
+    for (let i = 1; i <= 6; i++) await f.move(x + (to.x - x) * i / 6, y + (to.y - y) * i / 6);
+    await f.up();
   }, at = () => s.root.locator('.at').textContent();
   await drag(6, 0); await until(at, 'A5:A7'); await shot(p, `${device}-select`); await drag(5, 0); await until(at, 'A5:A6'); await drag(6, 0); await until(at, 'A5:A7'); assert.deepEqual(await s.all('a5:a7'), [[1], [2], [null]]);
   await hold(s.cell(5, 0)); await s.item('Fill the rest from the start').tap(); await until(() => s.all('a5:a7'), [[1], [2], [3]]);
