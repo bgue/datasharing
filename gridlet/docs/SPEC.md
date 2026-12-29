@@ -269,37 +269,14 @@ This supports running in a worker and offering an iframe mode. If WebAssembly is
 
 Every change, from the interface, the API, a macro or an extension, is one of these. This gives one path for undo, events, permissions, the journal and later collaboration.
 
-```ts
-type Op =                                // at a Range: sheet id, then 0-based first row, first column, rows, columns
-  | { op: 'set';     at: Range; cells: Input[][] }
-  | { op: 'clear';   at: Range; what: 'content' | 'style' | 'all' }
-  | { op: 'style';   at: Range; style: Partial<Style> }
-  | { op: 'rule';    sheet: Id; column: Id; source: Source | null }
-  | { op: 'total';   sheet: Id; column: Id; source: Source | null }
-  | { op: 'name';    target: Range | Id; name: string | null }
-  | { op: 'insert' | 'delete'; sheet: Id; axis: 'row' | 'column'; at: number; count: number }
-  | { op: 'move';    from: Range; to: CellRef }
-  | { op: 'filter';  sheet: Id; column: Id; keep: Condition | null }
-  | { op: 'freeze';  sheet: Id; rows: number; columns: number }
-  | { op: 'sort';    sheet: Id; by: { column: Id; down?: boolean }[]; order: Id[] }   // order: the result, recorded
-  | { op: 'looks';   name: string; style: Style | null }                             // a named style
-  | { op: 'when';    id: Id; at: Range; test: Condition; style: Style | null }       // conditional style
-  | { op: 'check';   sheet: Id; column: Id; checks: Check[] }
-  | { op: 'button';  sheet: Id; id: Id; label: string | null }
-  | { op: 'setting'; key: 'region' | 'name'; value: string }
-  | { op: 'size';    sheet: Id; axis: 'row' | 'column'; at: number; count: number; px: number | null }
-  | { op: 'sheet';   do: 'add' | 'remove' | 'rename' | 'reorder'; id: Id; name?: string; to?: number }
-  | { op: 'script';  id: Id; source: string | null };
+There are 21: `set` `clear` `style` `rule` `total` `name` `insert` `delete` `move` `sort` `filter` `freeze` `headings` `size` `sheet` `looks` (named styles) `when` (conditional styles) `check` `button` `script` `setting`.
 
-type Source = { text: string; dialect: string };      // what the person wrote, kept exactly
-type Transaction = { id: string; by: 'user' | 'api' | 'macro' | 'extension' | 'undo' | 'redo';
-                     label: string; ops: Op[]; newIds: Id[]; now: number; seed: number };
-```
+**Their exact types and effects are in [contracts/c1-operations.md](../contracts/c1-operations.md)**, along with the messages between the screen and the core. The contracts are the detail; this page is the reasoning.
 
 - A transaction applies fully or not at all, and is one undo step.
 - **Every saved field of a book is changed by some operation.** A test walks the saved format and fails if one isn't.
 - Operations are deterministic. New ids, the time, the random seed and the resulting order of a sort are recorded in the transaction, never worked out again on replay.
-- Sheets, columns and rows have permanent ids. Row ids are stored as runs, so a million untouched rows cost almost nothing. Formulas still refer to rows by position.
+- Sheets, columns and rows have permanent ids, never reused. Row ids are stored as runs, so a million untouched rows cost almost nothing. Formulas still refer to rows by position.
 - `Source.text` is kept as typed, except that a structural change rewrites the references inside it, and nothing else. It is stored in the neutral form (3.6).
 
 ### 6.1 What happens to references and rules
@@ -308,9 +285,9 @@ type Transaction = { id: string; by: 'user' | 'api' | 'macro' | 'extension' | 'u
 |---|---|---|
 | Insert rows or columns | Shift to follow their cells; a range grows if the insertion is inside it | New rows get the rule |
 | Delete | Shift; a range shrinks; a reference to a deleted cell becomes a problem | Exceptions in deleted rows go too |
-| Move cells | References to the moved cells follow them. Cells overwritten by the move become blank first | The moved content becomes an exception |
+| Move cells | References to the moved cells follow them. References to overwritten cells see the new content | The moved content becomes an exception |
 | Copy, fill | Relative parts shift, `$` parts don't | Copied content becomes an exception |
-| Sort | Whole table rows move with their ids. Formulas pointing within their own row still do; others keep their positions, as in Excel | Exceptions travel with their row |
+| Sort | Whole table rows move with their ids. A formula's references to its own row go with it; all others keep their positions | Exceptions travel with their row |
 | Filter, freeze | None | None |
 | Undo | Exactly as before, including ids | Exactly as before |
 

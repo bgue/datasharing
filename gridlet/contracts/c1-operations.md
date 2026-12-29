@@ -1,0 +1,158 @@
+# C1: operations and messages
+
+Types are in [c1-types.json](c1-types.json). This page says what they mean.
+
+## 1. Books
+
+- Every sheet always has **1,048,576 rows and 16,384 columns**. Only those with something in them take space.
+- `rowOrder` lists row ids from top to bottom as runs, and always covers every row. A new sheet has one run, `{from: 0, count: 1048576}`, and `nextRow` is 1048576. Columns work the same way with 16384.
+- **Ids are never reused.** New ones come from `nextRow` and `nextCol`, which only go up, even after undo.
+- `Id` strings for sheets, buttons, scripts and conditional styles are chosen by whoever creates them, up to 40 letters, digits, `-` and `_`.
+- In `cells`, a cell is found by row id and column id, not position.
+- **Used rows** run from the first row to the last row holding any `content`. An empty sheet has none. **Data rows** are used rows after the first `headings` rows.
+- `Style` in a book never holds `null`; in an operation `null` means "remove this". In a named style's own definition, `look` isn't allowed.
+
+**Canonical form**, for saving and comparing: columns, rows and cells that say nothing are left out; `columns`, `rows` and `cells` are in order of position, cells by row then column; runs are as long as possible, so two neighbours that could be one run are one; names and looks are sorted by name ignoring capitals; other lists keep their order.
+
+**The exact same book** means equal canonical forms, leaving out `last`, `nextRow` and `nextCol`.
+
+## 2. Transactions
+
+- Operations apply in order. If one is refused, the whole transaction is refused and the book is exactly as before.
+- An applied transaction is one undo step and clears the redo list. The last 200 steps are kept.
+- `now` is days since 1899-12-30, local to the book's user, with the time as a fraction. `seed` starts the random numbers. Both are used for every recalculation this transaction causes.
+- Undo restores the exact same book, and recalculates.
+- The journal holds every `do`, `undo` and `redo`. Replaying it on the saved book gives the exact same book.
+- **Nothing is worked out again on replay.** `ids`, `order` and `hidden` in an operation are results. The core fills them in from a *request* before writing the journal. A host that sends operations itself must fill them in, and they are checked.
+
+## 3. Addresses
+
+- `rows: null` means all rows, and `row` must then be 0. `cols: null` means all columns, and `col` must be 0.
+- A range must fit inside the sheet and have at least one row and column. Otherwise: `bad_range`.
+- An id that doesn't exist: `unknown`.
+
+## 4. What each operation does
+
+| Operation | Effect | Refused when |
+|---|---|---|
+| `set` | Replaces content, keeps style. `cells` has one list per row. See section 5 for `blank` | `shape`: `cells` doesn't match the range. `limit`: more than 1,000,000 cells, or `null` rows or columns |
+| `clear` | `content`: removes content **and** exceptions, so a rule fills the cell again. `style`: removes styles stored in the range. `all`: both. Never changes column rules or names | |
+| `style` | Merges the given fields. See section 6 | `bad_value`: unknown look, font size outside 1 to 400, colour not `#rrggbb` |
+| `rule` | Sets or removes a column's rule. Typed content stays. Removing it leaves its cells blank | |
+| `total` | Sets or removes a column's total | |
+| `name` | Names or renames; `null` removes the name. See section 7 | `bad_name`, `name_taken`; a sheet's name can't be removed: `bad_name` |
+| `insert` | New blank rows or columns before `at`. The same number fall off the end | `not_blank`: those falling off hold content, style or a name. `bad_value`: `ids` aren't exactly the next `count` ids |
+| `delete` | Removes them with all they hold. New blank ones, with `ids`, join the end | as `insert` for `ids` |
+| `move` | Content and cell styles go to the same shape at `to`; the source becomes blank. The two may overlap | `bad_range`: it doesn't fit. `limit`: as `set` |
+| `sort` | Puts **data rows** in the given order. `order` lists exactly the ids of the data rows | `bad_value`: `order` isn't those ids |
+| `filter` | Stores or removes the column's condition, and replaces the sheet's whole `hidden` list | `bad_value`: a hidden id isn't a data row |
+| `freeze` | Keeps the first rows and columns in view | `bad_range`: more than 1,000 |
+| `headings` | How many rows at the top are headings typed in cells | `bad_range`: more than 100 |
+| `size` | Height or width, 4 to 2,000 px. `null` returns to normal | `bad_value` |
+| `sheet` | `add` puts a blank sheet at `to`, or last. `remove`. `reorder` moves it to `to`, counted after taking it out | `add` without a good name: `bad_name`, `name_taken`. Id in use: `bad_value`. Removing the last sheet, or more than 256 sheets: `limit` |
+| `looks` | Creates, changes (merges) or removes a named style. Removing one also removes `look` fields using it | |
+| `when` | Creates or replaces a conditional style; `style: null` removes it. Later ones win | `bad_value`: `at` or `test` missing when creating |
+| `check` | Replaces the column's checks | `bad_value`: the pattern isn't a valid expression |
+| `button` | Creates, renames, moves (`to`) or removes a button | |
+| `script` | Creates, replaces or removes a script. It is stored even if it doesn't parse | `limit`: over 1,000,000 characters |
+| `setting` | Book name or region | `bad_value`: unknown region |
+
+Formula text that doesn't parse **is stored**, and the cell shows a `parse` problem. It is never refused, because people must not lose what they typed. A cell's text is at most 32,767 characters and a formula 8,192: otherwise `limit`.
+
+## 5. Column rules and typed-over cells
+
+- A rule fills every **data row** whose cell in that column has no content of its own.
+- A cell with content in a column with a rule is an *exception*, and shows a corner mark.
+- `set` with `{"t": "blank"}` in a column with a rule stores that blank, as an exception that stays empty. In a column without a rule it removes the content.
+- When a rule is removed, stored blanks are removed too. When a rule is added, no stored blanks exist, so empty cells are filled.
+- Cells filled by a rule don't count as content for *used rows*. Stored blanks do.
+
+## 6. Styles
+
+- Cell ranges store on cells. `rows: null` stores on the columns, `cols: null` on the rows; both `null` stores on all columns.
+- Storing on a column removes the same fields from its cells. Where a row already sets one of those fields, the crossing cell gets the new value, so the latest change always shows. Storing on a row does the same with the two swapped.
+- Weakest to strongest: host CSS, column, row, cell, then conditional styles in order. `look` is resolved at the level where it is set, and is weaker than other fields of that level.
+- **When a cell's own style becomes empty it is left out.**
+
+## 7. Names
+
+- A name has 1 to 100 characters, with no `[ ] " ! '` or line break, and no space at either end.
+- It can't be one of the 14 reserved words, or look like a cell, columns or rows (`a1`, `a:b`, `1:2`), or start with a digit. A name with other characters, such as a space, is written `[unit price]`. **Sheet names** may be anything else in this list, such as `2026`.
+- Capitals are kept but don't count when comparing.
+- Unique: column names within a sheet; sheets and named ranges together across the book. Otherwise `name_taken`.
+- **Renaming rewrites the name in every formula, rule, total and condition.** Scripts aren't rewritten. The new name gets brackets only if it needs them.
+- Removing a name turns formulas using it into a `name` problem. Their text stays.
+
+## 8. What happens to references
+
+Only formulas, rules, totals, conditions, named ranges and conditional styles are rewritten, and **only the reference itself**: spaces, capitals and brackets stay as typed. `$` makes no difference here.
+
+**Insert** `n` at `p`, for a cell, or the ends `a` and `b` of a range (`a` first):
+
+| | Becomes |
+|---|---|
+| Cell at `x ≥ p` | `x + n` |
+| Range, `p ≤ a` | both ends `+ n` |
+| Range, `a < p ≤ b` | only `b + n`: it grows |
+| Range, `p > b` | unchanged |
+| Pushed off the sheet | `#REF!`; for a range, `b` stops at the last row or column |
+
+**Delete** rows or columns `p` to `q`:
+
+| | Becomes |
+|---|---|
+| Cell inside | `#REF!` |
+| Cell after | moves back |
+| Range wholly inside | `#REF!` |
+| Range partly inside | shrinks to what is left |
+| A name of a deleted column | `#REF!`, including any `Sheet.` in front |
+
+`a:d` follows columns and `1:3` follows rows. A reference to a removed sheet becomes `#REF!`, including its sheet name. A named range that is wholly deleted is removed, and formulas using it have a `name` problem.
+
+**Move.** A cell reference into the source follows it. A range follows only if it is wholly inside the source. References inside moved formulas are otherwise unchanged. References to cells that were overwritten stay where they are and see the new content.
+
+**Copy and fill.** Parts without `$` shift by the distance copied. Off the sheet: `#REF!`. Names don't change.
+
+**Sort.** In a formula on a row that moves, a reference on the same sheet, without `$` on its row, that points to *that same row* follows the row; a range does only if both its ends do. Everything else, on any row, stays as it is.
+
+**When a formula changes sheet** by copying, references without a sheet mean the new sheet. When it changes sheet by moving, the old sheet's name is added to them.
+
+## 9. Requests
+
+A request is what a person or host asks for; the core turns it into operations.
+
+- `type`: reads the text as C2 section 1 says, then `set`. In the cell editor, an unchanged text sends nothing.
+- `type_all`: the text is for `from`, and is copied to every other cell, shifting references. Hidden rows are skipped.
+- `fill`: `to` contains `from` and extends it in one direction. Each line of cells along that direction is handled alone:
+  - two or more plain numbers, or dates, with equal steps continue that step; one number is copied, one date continues by days
+  - text ending in a whole number counts up: `Item 1`, `Item 2`
+  - day and month names, short or full, in the book's language, continue
+  - anything else repeats, with formulas shifted. Styles repeat.
+- `copy`: hidden rows are left out of the source.
+- `sort_by`: compares calculated values, by C2 section 4. Keys are used in turn. Blanks are always last, even when `down`. Problems come just before blanks. Equal rows keep their order. If a key cell is `waiting`: refused with `waiting`. With no data rows, nothing happens.
+- `filter_by`: works out `hidden` from every column's condition together. A row shows if all hold.
+- `window`: from now on, send views of this window whenever it changes. Rows are counted **without hidden rows**.
+
+With hidden rows, a host or the screen sends one operation per visible block for style, clear, set and delete.
+
+## 10. Messages
+
+- The screen sends `Message` with a rising `n`. The core sends exactly one `done` or `refused` with that `n`. Messages with `n: null` are news.
+- **A `journal` message goes out before the `done` it belongs to**, so nothing is reported as finished that can't be recovered.
+- `done.changes` lists changed values, up to 10,000; beyond that it is left out and the host reads what it needs.
+- `view` comes with one buffer that is transferred, in this order, all little-endian. `R` rows × `C` columns, row by row. The screen returns the buffer when finished so that it can be reused.
+
+| Part | Type | Holds |
+|---|---|---|
+| Row positions | u32 × R | Position on the sheet, for the row number |
+| Row ids | u32 × R | |
+| Text ends | u32 × (R·C) | End of each cell's text in the text part |
+| Style | u16 × (R·C) | Index into the style list |
+| Kind | u8 × (R·C) | C3 tag numbers |
+| Flags | u8 × (R·C) | 1 exception, 2 stale, 4 has a formula, 8 spilled, 16 failed a check |
+| Zeros | 0 to 3 bytes | Up to a multiple of 4 |
+| Style list length | u32 | Bytes of the next part |
+| Style list | UTF-8 JSON | `Style[]`, already combined |
+| Text | UTF-8 | What each cell displays; for a problem, its sentence |
+
+Every refusal comes with a sentence. Beyond those in section 4: `locked` means the host has switched the feature off, and `read_only` that nothing in this book may change now.

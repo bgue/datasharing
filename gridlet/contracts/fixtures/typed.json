@@ -1,0 +1,41 @@
+{
+ "notes": [
+   "What a person typed, and the content it becomes. The year of now is 2026. format is given when the style gains one."
+ ],
+ "cases": [
+  {"text": "", "region": "en-US", "gives": {"t": "blank"}},
+  {"text": "  ", "region": "en-US", "gives": {"t": "blank"}},
+  {"text": "'5", "region": "en-US", "gives": {"t": "text", "v": "5"}},
+  {"text": " hi ", "region": "en-US", "gives": {"t": "text", "v": " hi "}},
+  {"text": "=A1+1", "region": "en-US", "gives": {"t": "formula", "src": {"text": "A1+1", "dialect": "patter"}}},
+  {"text": "=", "region": "en-US", "gives": {"t": "text", "v": "="}},
+  {"text": "TRUE", "region": "en-US", "gives": {"t": "bool", "v": true}},
+  {"text": "yes", "region": "en-US", "gives": {"t": "text", "v": "yes"}},
+  {"text": " 12 ", "region": "en-US", "gives": {"t": "number", "v": 12}},
+  {"text": "-1.5", "region": "en-US", "gives": {"t": "number", "v": -1.5}},
+  {"text": "1,234.5", "region": "en-US", "gives": {"t": "number", "v": 1234.5}},
+  {"text": "1,23", "region": "en-US", "gives": {"t": "text", "v": "1,23"}},
+  {"text": "1e3", "region": "en-US", "gives": {"t": "number", "v": 1000}},
+  {"text": "50%", "region": "en-US", "gives": {"t": "number", "v": 0.5}, "format": "0%"},
+  {"text": "(5)", "region": "en-US", "gives": {"t": "text", "v": "(5)"}},
+  {"text": "1234567890123456", "region": "en-US", "gives": {"t": "text", "v": "1234567890123456"}},
+  {"text": "007", "region": "en-US", "gives": {"t": "number", "v": 7}},
+  {"text": "1.234,5", "region": "de-DE", "gives": {"t": "number", "v": 1234.5}},
+  {"text": "1,5", "region": "de-DE", "gives": {"t": "number", "v": 1.5}},
+  {"text": "1.5", "region": "de-DE", "gives": {"t": "date", "v": 46143}},
+  {"text": "2026-12-28", "region": "en-US", "gives": {"t": "date", "v": 46384}},
+  {"text": "3/4/2026", "region": "en-US", "gives": {"t": "date", "v": 46085}},
+  {"text": "3/4/2026", "region": "en-GB", "gives": {"t": "date", "v": 46115}},
+  {"text": "28.12.2026", "region": "de-DE", "gives": {"t": "date", "v": 46384}},
+  {"text": "13/13/2026", "region": "en-US", "gives": {"t": "text", "v": "13/13/2026"}},
+  {"text": "2/30/2026", "region": "en-US", "gives": {"t": "text", "v": "2/30/2026"}},
+  {"text": "3/4/29", "region": "en-US", "gives": {"t": "date", "v": 47181}},
+  {"text": "3/4/30", "region": "en-US", "gives": {"t": "date", "v": 11021}},
+  {"text": "28 Dec", "region": "en-US", "gives": {"t": "date", "v": 46384}},
+  {"text": "6:00", "region": "en-US", "gives": {"t": "date", "v": 0.25}},
+  {"text": "2026-12-28 12:00", "region": "en-US", "gives": {"t": "date", "v": 46384.5}},
+  {"text": "=ROUND(B2;1,5)", "region": "de-DE", "gives": {"t": "formula", "src": {"text": "ROUND(B2,1.5)", "dialect": "patter"}}},
+  {"text": "=[a;b]&\"1,5;\"", "region": "de-DE", "gives": {"t": "formula", "src": {"text": "[a;b]&\"1,5;\"", "dialect": "patter"}}},
+  {"text": "=SUM(1,2)", "region": "de-DE", "gives": {"t": "formula", "src": {"text": "SUM(1.2)", "dialect": "patter"}}}
+ ]
+}

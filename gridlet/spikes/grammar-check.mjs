@@ -6,7 +6,7 @@ const T = [
   ['ws', /[ \t]+|#(?!REF!)[^\n]*/y], ['nl', /\n/y], ['text', /"(?:""|[^"\n])*"/y],
   ['sheet', /(?:'(?:[^'\n]|'')+'|[\p{L}_][\p{L}\p{N}_]*)!/uy],
   ['cell', /\$?[A-Za-z]{1,3}\$?\d{1,7}(?![\w(])/y], ['columns', /\$?[A-Za-z]{1,3}:\$?[A-Za-z]{1,3}(?![\w(])/y], ['rows', /\$?\d+:\$?\d+/y],
-  ['number', /(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/y], ['name', /[\p{L}_][\p{L}\p{N}_]*/uy], ['quoted', /\[[^\]\n]+\]/y], ['op', /<=|>=|<>|[-+*\/^&=<>%(),:.]/y],
+  ['number', /(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/y], ['name', /[\p{L}_][\p{L}\p{N}_]*/uy], ['quoted', /\[[^\]\n]+\]/y], ['op', /#REF!|<=|>=|<>|[-+*\/^&=<>%(),:.]/y],
 ];
 function lex(s) {
   const out = []; let i = 0, line = 1;
@@ -47,6 +47,7 @@ class P {
     if (this.eat('(')) { this.expr(); return this.need(')'); }
     if (x.t === 'name' && this.w('(', 1) && (!RESERVED.has(x.v) || ['if', 'and', 'or', 'not', 'true', 'false'].includes(x.v))) return this.call();
     if (['yes', 'no', 'true', 'false', 'blank'].includes(x.v) && x.t === 'name') return void this.i++;
+    if (this.eat('#REF!')) return;
     this.place();
   }
   call() { this.i++; this.need('('); if (this.eat(')')) return; do this.argument(); while (this.eat(',')); this.need(')'); }
@@ -54,7 +55,8 @@ class P {
   place() {
     const sheet = this.x?.t === 'sheet'; if (sheet) this.i++; const t = this.x?.t;
     if (t === 'cell') { this.i++; if (this.w(':') && this.k[this.i + 1]?.t === 'cell') { if (this.k[this.i - 1].spaced || this.x.spaced) this.fail('a range without spaces'); this.i += 2; } } else if (t === 'columns' || t === 'rows') this.i++; else this.name();
-    while (this.eat('.')) if (this.x?.t === 'cell') this.i++; else this.name();
+    const plain = !sheet && t === 'name' || t === 'quoted'; let first = true;
+    while (this.eat('.')) { if (first && plain && ['cell', 'columns', 'rows'].includes(this.x?.t)) { const c = this.k[this.i++]; if (c.t === 'cell' && this.w(':') && !c.spaced && !this.x.spaced && this.k[this.i + 1]?.t === 'cell') this.i += 2; } else if (this.x?.t === 'name' || this.x?.t === 'quoted') this.i++; else this.fail('a name'); first = false; }
   }
   // statements
   block(...ends) { while (!ends.some(e => this.w(e))) { if (!this.x) this.fail('end'); this.statement(); this.nl(); } }

@@ -342,8 +342,8 @@ primary    = NUMBER | TEXT | "yes" | "no" | "true" | "false" | "blank"
            | call | place | "(" expr ")" ;
 call       = ( NAME | "if" | "and" | "or" | "not" | "true" | "false" ) "(" [ argument { "," argument } ] ")" ;
 argument   = [ "where" | "in" | "give" | NAME ":" ] expr | (* nothing *) ;
-place      = [ SHEET ] ( CELL [ ":" CELL ] | COLUMNS | ROWS ) { "." NAME }
-           | [ SHEET ] NAME { "." ( NAME | CELL ) } ;
+place      = [ SHEET | NAME "." ] ( CELL [ ":" CELL ] | COLUMNS | ROWS ) { "." NAME }
+           | [ SHEET ] NAME { "." NAME } | "#REF!" ;
 
 CELL       = [ "$" ] column [ "$" ] row ;
 COLUMNS    = [ "$" ] column ":" [ "$" ] column ;      (* no spaces *)
@@ -352,7 +352,7 @@ SHEET      = ( NAME | "'" { any except "'" | "''" } "'" ) "!" ;
 NAME       = letter { letter | digit | "_" } | "[" { any except "]" } "]" ;
 ```
 
-`#` starts a comment. `NL` is one or more line breaks.
+`#` starts a comment, except in `#REF!`, which marks a deleted cell. Exact rules for building a parser, with test cases, are in [contracts](../contracts/c2-formulas.md). `NL` is one or more line breaks.
 
 **Rules the grammar can't show**
 
@@ -362,12 +362,13 @@ NAME       = letter { letter | digit | "_" } | "[" { any except "]" } "]" ;
 4. **Before a bracket, a word is a function**, even if it looks like a cell: `LOG10(100)`. Otherwise anything that fits inside the sheet's limits (`A1` to `XFD1048576`) is a cell, and the rest are names: `tax2026` is a name.
 5. `not (` where a value is expected is the function, so `not (a) = b` means `(not a) = b`. Write `not (a = b)` for the other.
 6. `where`, `in` and `give` introduce an input unless an operator, comma or closing bracket follows them.
-7. Ranges have no spaces: `a1:b2`, never `a1 : b2`.
-8. An `otherwise` after `if … then … else …` covers the whole `if`.
-9. Numbers are written `12`, `1.5`, `.5` or `1.5e3`. Text uses straight quotes, doubled inside: `"say ""hi"""`. Curly quotes from pasted text are changed to straight ones, with a note.
-10. Letters of any alphabet can be used in names. In a cell, a line break counts as a space.
-11. A formula can hold 8,192 characters and 64 levels of brackets. Beyond that is a problem with a sentence, never a crash.
-12. Statement and dialog words such as `text`, `from`, `start` and `row` are special only where the grammar expects them. They can be used as names.
+7. After a dot, any word is a name, even a reserved one. Comparisons don't chain: `1 < 2 < 3` is an error.
+8. Ranges have no spaces: `a1:b2`, never `a1 : b2`.
+9. An `otherwise` after `if … then … else …` covers the whole `if`.
+10. Numbers are written `12`, `1.5`, `.5` or `1.5e3`. Text uses straight quotes, doubled inside: `"say ""hi"""`. Curly quotes from pasted text are changed to straight ones, with a note.
+11. Letters of any alphabet can be used in names. In a cell, a line break counts as a space.
+12. A formula can hold 8,192 characters and 64 levels of brackets. Beyond that is a problem with a sentence, never a crash.
+13. Statement and dialog words such as `text`, `from`, `start` and `row` are special only where the grammar expects them. They can be used as names.
 
 **Still open for round 3:** assigning a list to `a1:b2`; whether `select` events are useful; how scripts read when keywords are translated.
 
