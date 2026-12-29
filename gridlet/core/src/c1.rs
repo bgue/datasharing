@@ -155,6 +155,11 @@ pub enum Request {
   #[serde(rename = "read")] Read { at: Range },
   #[serde(rename = "save")] Save {  },
   #[serde(rename = "outline")] Outline {  },
+  #[serde(rename = "source")] Source { at: CellRef },
+  #[serde(rename = "summary")] Summary { at: Vec<Range> },
+  #[serde(rename = "edge")] Edge { from: CellRef, down: i32, right: i32 },
+  #[serde(rename = "text_of")] TextOf { at: Range },
+  #[serde(rename = "paste")] Paste { at: CellRef, cells: Vec<Vec<String>> },
   #[serde(rename = "run")] Run { script: Id, handler: String },
   #[serde(rename = "answer")] Answer { pause: String, value: Value },
   #[serde(rename = "stop")] Stop {  },
@@ -168,9 +173,11 @@ pub struct OutlineSheet { pub id: Id, pub name: String, pub headings: u32, pub f
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Outline { pub name: String, pub region: String, pub sheets: Vec<OutlineSheet>, pub names: Vec<NamedRange>, pub looks: Vec<String>, pub canUndo: bool, pub canRedo: bool }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Summary { pub count: u32, pub numbers: u32, #[serde(default, skip_serializing_if = "Option::is_none")] pub sum: Option<String>, #[serde(default, skip_serializing_if = "Option::is_none")] pub average: Option<String> }
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "say")]
 pub enum Reply {
-  #[serde(rename = "done")] Done { #[serde(default, skip_serializing_if = "Option::is_none")] tx: Option<String>, #[serde(default, skip_serializing_if = "Option::is_none")] changes: Option<Vec<Change>>, #[serde(default, skip_serializing_if = "Option::is_none")] book: Option<Book>, #[serde(default, skip_serializing_if = "Option::is_none")] outline: Option<Outline>, #[serde(default, skip_serializing_if = "Option::is_none")] values: Option<Vec<Vec<Value>>> },
+  #[serde(rename = "done")] Done { #[serde(default, skip_serializing_if = "Option::is_none")] tx: Option<String>, #[serde(default, skip_serializing_if = "Option::is_none")] changes: Option<Vec<Change>>, #[serde(default, skip_serializing_if = "Option::is_none")] book: Option<Book>, #[serde(default, skip_serializing_if = "Option::is_none")] outline: Option<Outline>, #[serde(default, skip_serializing_if = "Option::is_none")] values: Option<Vec<Vec<Value>>>, #[serde(default, skip_serializing_if = "Option::is_none")] text: Option<String>, #[serde(default, skip_serializing_if = "Option::is_none")] summary: Option<Summary>, #[serde(default, skip_serializing_if = "Option::is_none")] cell: Option<CellRef> },
   #[serde(rename = "refused")] Refused { why: Refusal, #[serde(default, skip_serializing_if = "Option::is_none")] op: Option<u32>, message: String },
   #[serde(rename = "journal")] Journal { entry: JournalEntry },
   #[serde(rename = "pause")] Pause { pause: String, wants: serde_json::Value },

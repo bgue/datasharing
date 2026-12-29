@@ -1,0 +1,69 @@
+import type { Op } from '../c1';
+import { type Rect, toRange, toRef } from '../grid/address';
+import type { Grid } from '../grid/grid';
+import { COLS, ROWS } from '../grid/port';
+import { words } from '../grid/words';
+
+/** Tab-separated text as spreadsheets write it: a cell holding a tab, a line break or a quote is quoted. */
+export function readTabs(text: string): string[][] {
+  const rows: string[][] = [[]];
+  const part = /("(?:[^"]|"")*"(?=[\t\r\n]|$)|[^\t\r\n]*)(\t|\r\n|\r|\n|$)/y;
+  while (part.lastIndex < text.length) {
+    const m = part.exec(text)!, v = m[1]!;
+    rows.at(-1)!.push(v.length > 1 && v[0] === '"' && v.endsWith('"') ? v.slice(1, -1).replace(/""/g, '"') : v);
+    if (m[2] === '\t') { if (part.lastIndex === text.length) rows.at(-1)!.push(''); }
+    else if (m[2] && part.lastIndex < text.length) rows.push([]);
+  }
+  return rows;
+}
+const same = (a: string, b: string) => a.replace(/\r\n?/g, '\n').trimEnd() === b.replace(/\r\n?/g, '\n').trimEnd();
+
+export function copyPaste(g: Grid) {
+  /** What was copied here last. If the clipboard still holds the same text, pasting copies the cells and not just the text. */
+  let mine: { from: Rect; text: string; cut: boolean } | null = null;
+
+  const copy = async (e: ClipboardEvent, cut: boolean) => {
+    if (g.editor.open) return;
+    e.preventDefault();
+    if (!g.sel.single) return g.notes.show(words.oneArea);
+    const { shown, layout } = g.scene, from = g.sel.last;
+    // The browser wants the text now, and the core is a message away. So take it from the view if it is all there.
+    const rows: string[] = [], bottom = Math.min(from.bottom, layout.used.rows - 1), right = Math.min(from.right, Math.max(from.left, layout.used.cols - 1));
+    let whole = true;
+    for (let row = from.top; whole && row <= bottom; row++) {
+      if (shown.isHidden(row)) continue;
+      const cells: string[] = [];
+      for (let col = from.left; col <= right; col++) { const c = g.rows.peek({ row, col }); if (!c) { whole = false; break; } cells.push(/[\t\r\n"]/.test(c.text) ? `"${c.text.replace(/"/g, '""')}"` : c.text); }
+      rows.push(cells.join('\t'));
+    }
+    const kept = mine = { from, text: rows.join('\n'), cut };
+    if (whole) e.clipboardData!.setData('text/plain', mine.text);
+    else try {
+      const text = g.port.textOf(toRange(layout.sheet, from));
+      await navigator.clipboard.write([new ClipboardItem({ 'text/plain': text.then(t => { kept.text = t; return new Blob([t], { type: 'text/plain' }); }) })]);
+    } catch { mine = null; return g.notes.show(words.copyFailed); }
+    g.announce(words.copied(g.sel.count(shown)) + (cut ? ' ' + words.cutReady : ''));
+  };
+  g.on(g.editor.box, 'copy', (e: ClipboardEvent) => { copy(e, false); });
+  g.on(g.editor.box, 'cut', (e: ClipboardEvent) => { copy(e, true); });
+  g.on(g.editor.box, 'paste', async (e: ClipboardEvent) => {
+    if (g.editor.open) return;
+    e.preventDefault();
+    const text = e.clipboardData?.getData('text/plain') ?? '', { layout: { sheet } } = g.scene, { sel } = g;
+    const at = { row: sel.last.top, col: sel.last.left }, to = toRef(sheet, at);
+    const land = (rows: number, cols: number) => { if (rows > 1 || cols > 1) { sel.set({ top: at.row, left: at.col, bottom: Math.min(ROWS, at.row + rows) - 1, right: Math.min(COLS, at.col + cols) - 1 }); g.look(); } };
+    if (mine && same(mine.text, text)) {
+      const { from, cut } = mine, one = from.top === from.bottom && from.left === from.right;
+      const r = toRange(sheet, from), size = [from.bottom - from.top + 1, from.right - from.left + 1] as const;
+      if (cut) { mine = null; const op: Op = { op: 'move', from: r, to }; if ((await g.apply(words.labels.move, [op]))?.say === 'done') land(...size); }
+      else if (one && sel.many) g.send({ ask: 'type_all', at: g.ranges(), from: toRef(sheet, { row: from.top, col: from.left }), text: await g.port.source(toRef(sheet, { row: from.top, col: from.left })) });
+      else if ((await g.send({ ask: 'copy', from: r, to, what: 'all' })).say === 'done') land(...size);
+      return;
+    }
+    if (!text) return;
+    const cells = readTabs(text);
+    if (cells.length === 1 && cells[0]!.length === 1) { if (sel.many) g.typeEverywhere(at, cells[0]![0]!); else g.type(at, cells[0]![0]!); return; }
+    const r = await g.port.paste(to, cells);
+    if (r.say === 'refused') g.notes.show(r.message); else land(cells.length, Math.max(...cells.map(c => c.length)));
+  });
+}

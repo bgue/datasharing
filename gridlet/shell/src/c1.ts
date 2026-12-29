@@ -105,6 +105,11 @@ export type Request =
   | { ask: 'read'; at: Range }
   | { ask: 'save' }
   | { ask: 'outline' }
+  | { ask: 'source'; at: CellRef }
+  | { ask: 'summary'; at: Range[] }
+  | { ask: 'edge'; from: CellRef; down: i32; right: i32 }
+  | { ask: 'text_of'; at: Range }
+  | { ask: 'paste'; at: CellRef; cells: string[][] }
   | { ask: 'run'; script: Id; handler: string }
   | { ask: 'answer'; pause: string; value: Value }
   | { ask: 'stop' };
@@ -112,8 +117,9 @@ export interface Change { sheet: Id; row: RowId; col: ColId; before: Value; afte
 export interface OutlineColumn { at: number; id: ColId; name?: string; px?: number; rule?: Source; total?: Source; keep?: Condition }
 export interface OutlineSheet { id: Id; name: string; headings: number; frozenRows: number; frozenCols: number; dataRows: number; shownRows: number; nextRow: number; nextCol: number; columns: OutlineColumn[]; buttons: Button[] }
 export interface Outline { name: string; region: string; sheets: OutlineSheet[]; names: NamedRange[]; looks: string[]; canUndo: boolean; canRedo: boolean }
+export interface Summary { count: number; numbers: number; sum?: string; average?: string }
 export type Reply =
-  | { say: 'done'; tx?: string; changes?: Change[]; book?: Book; outline?: Outline; values?: Value[][] }
+  | { say: 'done'; tx?: string; changes?: Change[]; book?: Book; outline?: Outline; values?: Value[][]; text?: string; summary?: Summary; cell?: CellRef }
   | { say: 'refused'; why: Refusal; op?: number; message: string }
   | { say: 'journal'; entry: JournalEntry }
   | { say: 'pause'; pause: string; wants: unknown }
