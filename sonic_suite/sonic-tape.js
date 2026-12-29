@@ -96,7 +96,7 @@
   // ---------- guest: this page is one layer, inside someone's tape deck ----------
   // Called by sonic-unlock.js in the frame, before the synth's own script runs.
   function prepareGuest(win) {
-    var host = busFor[win.name], g = win.__sonicGuest = { time: null, bus: host.bus, pre: host.ctx.createGain() }, fns = {};
+    var host = busFor[win.name], g = win.__sonicGuest = { time: null, bus: host.bus, pre: host.ctx.createGain(), ctx: host.ctx }, fns = {};
     g.pre.connect(host.bus); var proxy = new Proxy(host.ctx, {
       get: function (c, k) {
         if (k === 'currentTime') return g.time == null ? c.currentTime : g.time;
@@ -138,8 +138,9 @@
       // back to how the synth was set when the recording started
       rewind: function (t) {
         Object.keys(L.s).forEach(function (id) { if (els[id]) at(t, function () { write(els[id], L.s[id]); }); });
-        at(t, function () { apply(L.v); }); api.tempo(tempo, t);
+        api.rest(t); at(t, function () { apply(L.v); }); api.tempo(tempo, t);
       },
+      rest: function (t) { if (spec.rest) at(t, function () { spec.rest(t == null ? audioCtx.currentTime : t); }); },   // every key up, and nothing booked ahead
       parts: function () { return stage() && stage().parts.map(function (p) { return { name: p.name, color: p.color, a: p.a, pin: p.pin }; }); },
       stage: function (st) { at(null, function () { apply({ st: st }); }); },
       tempo: function (bpm, t) { tempo = G.bpm = bpm; if (els.bpmSlider) at(t, function () { write(els.bpmSlider, bpm); }); },
@@ -345,7 +346,7 @@
   function run(t0, bar) { playing = true; if (mixing) { M.stop(); remix(); } began = t0 - (bar || 0) * barSec(); layers.forEach(function (L) { cue(L, t0); }); clearInterval(timer); timer = setInterval(feed, 50); feed(); render(); draw(); }
   function stop() {
     playing = false; clearInterval(timer); timer = null; if (mixing) M.stop();
-    layers.forEach(function (L) { L.now = null; L.at = null; if (L.src) { try { L.src.stop(); } catch (e) {} L.src = null; } if (L.g) { L.g.bus.gain.cancelScheduledValues(0); L.g.bus.gain.setTargetAtTime(0, ctx.currentTime, 0.02); setTimeout(function () { if (!playing && L.g) off(L); }, 200); } });
+    layers.forEach(function (L) { L.now = null; L.at = null; if (L.src) { try { L.src.stop(); } catch (e) {} L.src = null; } if (L.g) { if (L.g.api && L.g.api.rest) L.g.api.rest(ctx.currentTime); L.g.bus.gain.cancelScheduledValues(0); L.g.bus.gain.setTargetAtTime(0, ctx.currentTime, 0.02); setTimeout(function () { if (!playing && L.g) off(L); }, 200); } });
     render();
   }
   // Where the tape is, in bars from the start. Paused, that is the cursor.
@@ -419,6 +420,7 @@
       var ms = tapeMs(t, true), i = rec.f.indexOf(name), self = this, args = arguments;
       if (ms < 0 || ms >= rec.ms - 12) { inside++; try { return real.apply(self, args); } finally { inside--; } }
       if (hand && !(typeof c.free === 'function' ? c.free() : c.free)) ms = snap(ms);
+      if (c.after) ms = Math.min(Math.max(ms, (rec.ends[c.after + ':' + a[0]] || 0) + 20), Math.round(rec.ms) - 13); rec.ends[name + ':' + a[0]] = ms;   // a key-up never lands before its own key-down, wherever Snap put that
       if (i < 0) i = rec.f.push(name) - 1;
       var e = [ms, i].concat(a), n0 = rec.n.length; put(e);
       jot(c, a, ms, i); latest = { e: e, n: rec.n.slice(n0) };
@@ -460,7 +462,7 @@
     if (x < 0) return;
     if (!rec.v) {
       rec.v = rec.last = state(); rec.s = {}; controls().forEach(function (e) { rec.s[e.id] = read(e); });
-      if (spec.first) spec.first().forEach(function (c) { var i = rec.f.indexOf(c[0]); if (i < 0) i = rec.f.push(c[0]) - 1; put([0, i].concat(c.slice(1).map(round))); });
+      if (spec.first) { var n0 = rec.e.length; spec.first().forEach(function (c) { var i = rec.f.indexOf(c[0]); if (i < 0) i = rec.f.push(c[0]) - 1; put([0, i].concat(c.slice(1).map(round))); }); if (spec.firstFirst) rec.e = rec.e.splice(n0).concat(rec.e); }
       tones(0); return;
     }
     var ms = Math.max(0, tapeMs(ctx.currentTime - lag(), true)), s = state(), d = {}, any = false;
@@ -541,7 +543,7 @@
       else t0 = t + 0.15 + (now ? (go ? lead : 0) : 4 * beat);
       fit(); hush(false); latest = null;
       var free = now && !layers.length && !go;   // nothing to keep time with, so nothing is moved onto a beat
-      rec = { t0: t0, bar: bar, go: go, next: next, was: was, only: only, top: top, at: 0, beats: beats, snap: !free && snapOn() && snaps(), ms: lenOf(next) * 1000, e: [], n: [], f: [], held: {}, hits: [], moved: {}, v: null, guest: r[0], clicks: [], timers: [] };
+      rec = { t0: t0, bar: bar, go: go, next: next, was: was, only: only, top: top, at: 0, beats: beats, snap: !free && snapOn() && snaps(), ms: lenOf(next) * 1000, e: [], n: [], f: [], held: {}, hits: [], moved: {}, ends: {}, v: null, guest: r[0], clicks: [], timers: [] };
       var room = function () { rec.at = clear(next, bar, only, top); };
       if (roll) { if (!top) mine().forEach(function (L) { L.until = t0; if (L.now) L.now.end = Math.min(L.now.end, t0); }); rec.timers.push(setTimeout(function () { room(); render(); }, (t0 - t) * 1000)); } else room();
       if (!now) {

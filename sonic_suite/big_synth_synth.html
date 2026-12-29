@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>Big Synth Moog — Sonic Suite</title>
+  <script src="sonic-unlock.js"></script>
+<link rel="stylesheet" href="sonic-page.css" />
+<style>
+  :root { --bg: #0f0c08; --panel: #1a1510; --panel2: #2a2219; --accent: #f59e0b; }
+</style>
+<link rel="stylesheet" href="sonic-layout.css">
+</head>
+<body>
+<script src="sonic-family.js"></script>
+<div class="wrap two">
+  <header>
+    <h1>Big Synth Moog <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Big basses and leads. Move a slider while you hold a note.</small></h1>
+    <div class="row"><span class="badge">#60</span><a class="home" href="index.html">← All synths</a></div>
+  </header>
+  <section class="panel" id="main"></section>
+</div>
+
+<script src="sonic-export.js"></script>
+<script src="sonic-space.js"></script>
+<script src="sonic-core.js"></script>
+<script src="sonic-page.js"></script>
+<script src="sonic-stage.js"></script>
+<script src="sonic-classic.js"></script>
+<script src="sonic-classic-page.js"></script>
+<script>
+/* ============================================================
+   Big Synth Moog — Sonic Suite #60
+   Modelled on the Minimoog Model D: three oscillators, noise and its own output into one filter, one note at a time.
+   The sound itself is in sonic-classic.js, the page round it in sonic-classic-page.js. Link: p= the settings, 33 letters.
+   ============================================================ */
+const SC = window.SonicClassic, B = {}; SC.SW.forEach((n, i) => { B[n] = i; });
+const set = (code) => { const p = SC.read('moog', code); delete p.pw; return p; }, on = (p, ...names) => { names.forEach((n) => { p.sw |= 1 << B[n]; }); return p; };
+const sec = (x) => x < 1 ? Math.round(x * 1000) + ' ms' : x.toFixed(1) + ' s', hz = (x) => x < 1000 ? Math.round(x) + ' Hz' : (x / 1000).toFixed(1) + ' kHz', pct = (x, v) => Math.round(v / 63 * 100) + '%', semi = (x) => (x > 0 ? '+' : '') + x.toFixed(2);
+const FEET = ['LO', '32′', '16′', '8′', '4′', '2′'], W1 = ['Triangle', 'Tri-saw', 'Saw', 'Square', 'Wide pulse', 'Narrow pulse'], W3 = ['Triangle', 'Reverse saw', 'Saw', 'Square', 'Wide pulse', 'Narrow pulse'];
+// Both wheels and the three sliders have to do something you can hear in every sound, so a sound sets the switches they need
+const buzzy = on(set('agAUAUUOgXfjhLHssgAAoTTenLjcIj2pA'), 'om'), whistle = on(set('agAcAOOOgAgAx5IyAADAbf__AAkAZi_mA'), 'fm'), wob = (p) => { p.o3 = p.o3 % 6; p.sw &= ~(1 << B.k3 | 1 << B.on3); p.sw |= 1 << B.om; p.d3 = 2048 + 200; return p; };
+wob(whistle); whistle.sw |= 1 << B.fm;
+const SOUNDS = [
+  { name: 'Buzzy lead', set: buzzy, open: 'Oscillators', say: 'Three oscillators, each a tiny bit out of tune with the others.' },
+  { name: 'Smooth lead', set: wob(set('agAhASYOgGgAh7D5TAAAuJIWQXosXl5jA')), open: 'Controllers', say: 'A triangle wave that slides from note to note.' },
+  { name: 'Big bass', set: on(set('agAUAOPGgSgAhJHsmsAAdLN6pImWFm5jA'), 'om'), open: 'Mixer', say: 'Low oscillators with a bit of buzz on top.' },
+  { name: 'Short bass', set: Object.assign(wob(set('agAUAOQOf0gAgJD5yAAAYVem0AaAAeA8A')), { vo: 63 }), open: 'Contours', say: 'The filter opens and shuts in a fifth of a second.' },
+  { name: 'Horn', set: wob(set('agAUAUUOgMgAhLDsmAAAcoMhpfimcg2sA')), open: 'Contours', say: 'It takes a moment to open up, like someone blowing.' },
+  { name: 'Whistle', set: whistle, open: 'Filter', say: 'No oscillators at all. The filter is whistling.' },
+  { name: 'Drum', set: wob(set('agAUAMOOgAgAhBJ_AAZASgvTyAWAAcA_A')), open: 'Contours', say: 'Play the low keys.' },
+  { name: 'Wind', set: set('agAUMOOAgAlehMoyAAyAjxt6AAkgut__o'), open: 'Oscillators', say: 'Noise, with a slow oscillator moving the filter.' }
+];
+const oscRows = (k, n, w) => [{ head: 'Oscillator ' + n }, { name: 'Octave', opts: FEET, get: () => K.patch[k] / 6 | 0, set: (i) => K.set(k, i * 6 + K.patch[k] % 6) }, { name: 'Wave', opts: w, menu: true, get: () => K.patch[k] % 6, set: (i) => K.set(k, (K.patch[k] / 6 | 0) * 6 + i) }];
+const TUNE = [[0, 0, 1.6], [2, 0, 1.6], [4, 12, .7], [6, 10, 1.6], [8, 7, 3.2], [12, 5, 1.6], [14, 7, 1.6], [16, 0, 1.6], [18, 0, 1.6], [20, 15, .7], [22, 12, 1.6], [24, 10, 3.2], [28, 7, 1.6], [30, 3, 1.6]], ROOT = [57, 57, 45, 45, 57, 60, 45, 57]; let root = 57, scale = -1, tuneBtn;
+const K = SonicClassicPage({
+  id: 'bigsynth', kind: 'moog', accent: '#f59e0b', name: 'Big Synth Moog', sounds: SOUNDS, bpm: 104, tempo: true, low: 48, from: 41, to: 84, hello: 'Tap Record, then hold a key and move Bright.',
+  macros: [['co', 'Bright', 900, 4095], ['em', 'Ring', 0, 3380], ['ca', 'Pluck']], wheels: [['pw', 'Bend', true], ['mw', 'Mod']],
+  shareText: () => 'I made this sound on Big Synth Moog. Hold a key.',
+  onSound(i) { root = ROOT[i]; },
+  onStep(abs, t) { TUNE.forEach((x) => { if (x[0] === abs % 32) scStep(root + x[1], 0, x[2] >= 1 ? x[2] / 2.2 : x[2], t); }); },
+  onPlaying(x) { tuneBtn.textContent = x ? '■ Stop' : '▶ Play a tune'; tuneBtn.classList.toggle('on', x); },
+  top(K, at) { const d = K.el('div', 'row kb', null, at); tuneBtn = K.el('button', 'b', '▶ Play a tune', d); tuneBtn.onclick = () => { K.core.initAudio(); scInit(); K.P.wake(); if (K.core.isPlaying()) K.core.stop(); else { K.core.play(); K.say('Move the sliders while it plays. The original had no tune in it.'); } }; },
+  boxes: [
+    { name: 'Controllers', tip: 'Glide is how long the pitch takes to slide between keys. The mod wheel can move the pitch, the filter or both.', rows: [{ k: 'tu', name: 'Tune', f: semi }, { k: 'gl', name: 'Glide time', f: sec }, { bits: [[B.gs, 'Glide'], [B.om, 'Wheel moves pitch']] }, { k: 'mx', name: 'Wheel mix', f: (x) => x < .5 ? 'Osc 3 ' + Math.round(100 - x * 100) + '%' : 'Noise ' + Math.round(x * 100) + '%' }] },
+    { name: 'Oscillators', tip: 'The three things that make a note. A smaller number of feet is higher, as on a pipe organ.', rows: [...oscRows('o1', 1, W1), ...oscRows('o2', 2, W1), { k: 'd2', name: 'Detune', f: semi }, ...oscRows('o3', 3, W3), { k: 'd3', name: 'Detune', f: semi }, { bits: [[B.k3, 'Oscillator 3 follows the keys']] }] },
+    { name: 'Mixer', tip: 'How much of each one goes to the filter. Feedback sends the output round again and makes it rougher.', rows: [['l1', 'Oscillator 1'], ['l2', 'Oscillator 2'], ['l3', 'Oscillator 3'], ['ln', 'Noise'], ['lf', 'Feedback']].map((x) => ({ k: x[0], name: x[1], f: pct })).concat([{ bits: [[B.on1, 'Osc 1 on'], [B.on2, 'Osc 2 on'], [B.on3, 'Osc 3 on'], [B.onN, 'Noise on'], [B.onF, 'Feedback on'], [B.pink, 'Pink noise']] }]) },
+    { name: 'Filter', tip: 'It takes the top off the sound. Turn Emphasis nearly all the way up and it starts to whistle.', rows: [{ k: 'co', name: 'Cutoff', f: hz }, { k: 'em', name: 'Emphasis', f: (x, v) => Math.round(v / 40.95) + '%' }, { k: 'ca', name: 'Contour', f: (x) => x.toFixed(1) + ' oct' }, { bits: [[B.kc1, 'Follow keys 1/3'], [B.kc2, 'Follow keys 2/3'], [B.fm, 'Wheel moves filter']] }] },
+    { name: 'Contours', tip: 'How the filter and the volume move each time you press a key.', rows: [{ head: 'Filter' }, { k: 'fa', name: 'Attack', f: sec }, { k: 'fd', name: 'Decay', f: sec }, { k: 'fs', name: 'Sustain', f: pct }, { head: 'Loudness' }, { k: 'la', name: 'Attack', f: sec }, { k: 'ld', name: 'Decay', f: sec }, { k: 'ls', name: 'Sustain', f: pct }, { bits: [[B.ds, 'Fade out after you let go']] }] },
+    { name: 'Output', rows: [{ k: 'vo', name: 'Volume', f: pct }, { bits: [[B.out, 'Sound on'], [B.a440, 'Tuning note (A)']] }] },
+    { name: '⋯', tip: 'These are not on the original.', rows: [{ bits: [[B.last, 'Newest key plays, not the lowest'], [B.multi, 'New attack on every key'], [B.true, 'Perfect tuning']] }, { name: 'Only keys in', opts: ['All of them'].concat(SonicPage.SCALES.map((s) => 'C ' + s.name)), menu: true, get: () => scale + 1, set: (i) => { scale = i - 1; K.keyOk = scale < 0 ? null : (n) => SonicPage.SCALES[scale].s.indexOf(n % 12) >= 0; K.drawKeys(); } }] }
+  ]
+});
+if (!K.guest && !K.core.fromLink) K.say('Hold a key and move Bright.');
+</script>
+<script src="sonic-tape-synths.js"></script>
+<script src="sonic-shelf.js"></script>
+<script src="sonic-tape.js"></script>
+</body>
+</html>

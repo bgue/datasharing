@@ -63,7 +63,26 @@
     });
   }
 
+  // The four classics (sonic-classic-page.js). A finger is scDown and scUp, the arpeggiator scArp and the 303's pattern scStep. Lengths are in 16ths.
+  function classic(label, color, program) {
+    var run = core12('', '', 0).run;
+    return {
+      label: label, color: color, program: program, long: 200, snaps: true, init: function () { return scInit(); },
+      calls: {
+        scDown: { time: 1, hand: true, notes: function () { return []; } }, scUp: { time: 1, hand: true, free: true, after: 'scDown', notes: function () { return []; } }, scAllUp: { time: 0, auto: true, notes: function () { return []; } },
+        scArp: { time: 3, auto: true, notes: function (a) { return [{ n: a[0] + scOct(), v: a[1], len: a[2] * core.stepDur() }]; } },
+        scStep: { time: 3, auto: true, notes: function (a) { return [{ n: a[0], v: a[1] & 1 ? 1 : 0.7, len: a[2] * core.stepDur() }]; } }
+      },
+      first: function () { return [['scAllUp']]; }, firstFirst: true, get: function () { return scGet(); }, set: function (s) { scSet(s); }, tones: function () { return scTones(); }, rest: function (t) { scRest(t); },
+      run: { on: run.on, start: run.start, stop: run.stop, lead: run.lead, auto: function () { return core.isPlaying(); } }
+    };
+  }
+
   window.SonicTapeSynths = {
+    big_synth_synth: classic('Big Synth Moog', '#f59e0b', 81),
+    squelch_bass_synth: classic('Squelch Bass 303', '#a3e635', 38),
+    warm_synth_synth: classic('Warm Synth Juno', '#38bdf8', 89),
+    bell_piano_synth: classic('Bell Piano DX7', '#2dd4bf', 5),
     air_drum_kit_synth: core12('Air Drums', '#f97316', 0, { lefty: 0 }),
     beatbox_machine_synth: core12('Beatbox', '#e879f9', 0),
     knock_kit_synth: core12('Knock Kit', '#d97706', 0),
