@@ -115,7 +115,8 @@ export type Request =
   | { ask: 'stop' };
 export interface Change { sheet: Id; row: RowId; col: ColId; before: Value; after: Value }
 export interface OutlineColumn { at: number; id: ColId; name?: string; px?: number; rule?: Source; total?: Source; keep?: Condition }
-export interface OutlineSheet { id: Id; name: string; headings: number; frozenRows: number; frozenCols: number; dataRows: number; shownRows: number; nextRow: number; nextCol: number; columns: OutlineColumn[]; buttons: Button[] }
+export interface RowHeight { at: number; px: number }
+export interface OutlineSheet { id: Id; name: string; headings: number; frozenRows: number; frozenCols: number; dataRows: number; shownRows: number; nextRow: number; nextCol: number; hidden: Run[]; heights: RowHeight[]; usedRows: number; usedCols: number; columns: OutlineColumn[]; buttons: Button[] }
 export interface Outline { name: string; region: string; sheets: OutlineSheet[]; names: NamedRange[]; looks: string[]; canUndo: boolean; canRedo: boolean }
 export interface Summary { count: number; numbers: number; sum?: string; average?: string }
 export type Reply =

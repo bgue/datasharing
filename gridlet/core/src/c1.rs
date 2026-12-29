@@ -169,7 +169,9 @@ pub struct Change { pub sheet: Id, pub row: RowId, pub col: ColId, pub before: V
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct OutlineColumn { pub at: u32, pub id: ColId, #[serde(default, skip_serializing_if = "Option::is_none")] pub name: Option<String>, #[serde(default, skip_serializing_if = "Option::is_none")] pub px: Option<u32>, #[serde(default, skip_serializing_if = "Option::is_none")] pub rule: Option<Source>, #[serde(default, skip_serializing_if = "Option::is_none")] pub total: Option<Source>, #[serde(default, skip_serializing_if = "Option::is_none")] pub keep: Option<Condition> }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct OutlineSheet { pub id: Id, pub name: String, pub headings: u32, pub frozenRows: u32, pub frozenCols: u32, pub dataRows: u32, pub shownRows: u32, pub nextRow: u32, pub nextCol: u32, pub columns: Vec<OutlineColumn>, pub buttons: Vec<Button> }
+pub struct RowHeight { pub at: u32, pub px: u32 }
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct OutlineSheet { pub id: Id, pub name: String, pub headings: u32, pub frozenRows: u32, pub frozenCols: u32, pub dataRows: u32, pub shownRows: u32, pub nextRow: u32, pub nextCol: u32, pub hidden: Vec<Run>, pub heights: Vec<RowHeight>, pub usedRows: u32, pub usedCols: u32, pub columns: Vec<OutlineColumn>, pub buttons: Vec<Button> }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Outline { pub name: String, pub region: String, pub sheets: Vec<OutlineSheet>, pub names: Vec<NamedRange>, pub looks: Vec<String>, pub canUndo: bool, pub canRedo: bool }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
