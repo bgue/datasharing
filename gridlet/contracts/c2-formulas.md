@@ -91,7 +91,7 @@ Done after parsing, knowing the sheet and cell the formula is in. Capitals don't
 
 ## 4. Combining values
 
-**Checked first, in this order:** a `problem` input gives that problem, the leftmost first; then a `waiting` input gives `waiting`. Only `otherwise`, `IFERROR`, `IFNA` and the functions starting with `IS` look at a problem instead of passing it on.
+**Checked first, in this order,** after each input has been turned into the type it is used as: a `problem` input gives that problem, the leftmost first; then a `waiting` input gives `waiting`. Only `otherwise`, `IFERROR`, `IFNA` and the functions starting with `IS` look at a problem instead of passing it on.
 
 | Used as | blank | number | bool | date | text |
 |---|---|---|---|---|---|

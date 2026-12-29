@@ -75,6 +75,8 @@ It works out `n` rows, 1 to 1,024. The caller splits the work so that every inpu
 
 Inputs come in the order their steps first appear. **An input that is the same for all rows**, such as `$B$1` or a constant, has bit 0 of its *payload* address set to 1; the real address is without it, and the kernel reads that same place each time. A module is told at compile time which inputs are constant, so it needn't test the bit; it is there for checking.
 
+After the inputs come the address of the string table and room for library slots; `codegen::frame` gives the exact size. Kernels for row-by-row lists are compiled separately: they keep blanks and leave problems marked "here".
+
 Rules for kernels:
 
 - Write the payload before the tag, and every row's output, whatever the inputs.
@@ -103,6 +105,6 @@ A library function is `(args: i32, count: i32, out: i32) -> ()`. `args` points a
 | 517 | compare | a, b, number: `How` in the order Same, Differs, Less, More, AtMost, AtLeast, Contains |
 | 518 | power | a, b, already numbers |
 
-Kernels do the quick cases themselves: numbers with numbers, and folded string ids for *Same* and *Differs*. A `Lib` step with `only` passes it as one extra last slot, and adds 65,536 to `count`. An input left empty is a slot with tag 255.
+Kernels do the quick cases themselves: numbers with numbers, and folded string ids for *Same* and *Differs*. A `Lib` step with `only` passes it as one extra last slot, and adds 65,536 to `count`, which doesn't include it. An input left empty is a slot with tag 255.
 
 A **list header** is u32 kind, u32 rows, u32 columns, u32 address. Kind 0: the address is of `rows × columns` slots, row by row. Kind 1: it is of a list of `columns` u32 addresses of chunk lists, followed by u32 first row. Lists live until the current recalculation ends.
