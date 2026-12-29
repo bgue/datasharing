@@ -18,6 +18,15 @@ A spreadsheet that a child can use, that feels instant, and that other applicati
 
 **Releases** (ROADMAP section 1): **1** the sheet, embedding, and opening Excel files; **2** scripts; **3** forms and offline sending. This document describes all three.
 
+**Who release 1 is for: children and developers.** Our working picture of day one, to be checked in review round 1:
+
+| | Day one | So release 1 must |
+|---|---|---|
+| **Child** | Opens a page, makes a list with a total, colours it, comes back tomorrow and it's still there | Work with no account, no setup, and by touch |
+| **Developer** | Pastes a few lines, sees a working sheet in their app, loads their data and listens for changes | Have a small API, runnable examples, and look right with only CSS |
+
+Because children use it, the product itself collects nothing about them: no tracking, no adverts, no accounts, and no network requests except those the host or a script asks for. Rules on children's data differ by country, so a legal check comes before release. Office habits still work, but don't decide priorities.
+
 **Not in any of the three:** live mode, live collaboration, charts, pivot tables, running VBA or Apps Script, a hosted backend, native mobile apps. The design leaves room for collaboration and charts (section 6).
 
 ## 2. Easier ways, beside the familiar ones
@@ -517,12 +526,13 @@ A separately loaded part of the core product, so it costs nothing until someone 
 | D17 | **Settled:** three releases | One large version 1 | Something useful ships early |
 | D18 | **Settled:** release 1 opens `.xlsx` | Wait for the Excel pack | Excel users can start with their own work |
 | D19 | A function name shared with Excel always means the same | Meaning depends on how it's used | No silent wrong answers. Gave us `seek` and `howmany` |
+| D20 | **Settled:** release 1 is for children and developers | Office workers first | Decides which features matter most (section 1) |
 
 **Open questions**, each with our recommendation:
 
 | | Question | Recommendation |
 |---|---|---|
-| Q0 | Which customer is release 1 for, and what will they do with it on day one? | Yours to name. Without it we can't tell a needed feature from a nice one |
+| Q0 | Should scripts move into release 1 and opening Excel files into release 2? | Yes: buttons and small programs suit children and developers better than Excel files do. Until decided, D17 and D18 stand |
 | Q2 | Is 0.1 + 0.2 shown and compared as 0.3? | Yes: 64-bit floats, compared at 15 digits, which vendor packs need. True decimals would be cleaner but break compatibility |
 | Q5 | Pause macros with our own state machines, or the browser's JS Promise Integration? | Our own, unless M0 shows support on every browser we target |
 | Q6 | Translate the language's keywords? | Not at first, but keep keywords in a table so it stays possible |

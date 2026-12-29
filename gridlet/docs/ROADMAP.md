@@ -31,7 +31,7 @@ M2, M3 and M4 run side by side once M1 has fixed the contracts between them. M7 
 
 | Round | Looks at | Reviewers | Finished when |
 |---|---|---|---|
-| **1. Experience** | SPEC 1 to 3, including who release 1 is for (Q0). [Live mock-up](mockup.html) with eight tasks | Product, UX, accessibility, 5 non-technical adults and 5 children (with guardian consent) | D2 and D3 confirmed by watching people use them |
+| **1. Experience** | SPEC 1 to 3, including the day-one picture and Q0. [Live mock-up](mockup.html) with eight tasks | Product, UX, accessibility, 5 non-technical adults and 5 children (with guardian consent) | D2 and D3 confirmed by watching people use them |
 | **2. Architecture** | SPEC 4 to 10, with M0 results | Engineering, security, one team that would embed it | Q2, Q5 and Q8 answered; D4 to D7 and D9 to D13 confirmed |
 | **3. Language and compatibility** | LANGUAGE, SPEC 9. People read and write scripts on paper | UX, compiler engineer, heavy Excel user | D1, D8, D19 and Q6 settled; the grammar parses 200 formulas taken from real files, as well as our own list; 100 example programs agreed |
 | **4. Buildability** | Contracts and M1 packets | Lead engineer, two cheap agents | Each agent does a sample packet with no questions that the spec should have answered |
@@ -75,7 +75,7 @@ Plain to look at, but through every real layer: shell, worker, operations, store
 
 Selection of several areas, editing, undo, copy and paste, fill, sort, filter, frozen rows, styles, headings, column rules, total row, starter functions and everyday Excel functions, named styles and the style panel, regional formats, **Do…**, CSV, saving, touch, accessibility.
 
-**Gate:** 8 of 10 first-time users finish the first four round 1 tasks unaided. 8 of 10 regular Excel users do ten everyday habits (mix text and formulas, fill down, `$`, `SUM`, `IF`, filter and so on) without asking for help. All laptop **and phone** budgets pass. Accessibility audit has no serious findings.
+**Gate:** 8 of 10 first-time users, at least half of them children (with guardian consent), finish the first four round 1 tasks unaided. 8 of 10 regular Excel users do ten everyday habits (mix text and formulas, fill down, `$`, `SUM`, `IF`, filter and so on) without asking for help. All laptop **and phone** budgets pass. Accessibility audit has no serious findings.
 
 ### M3. Embedding
 
@@ -89,7 +89,7 @@ Reading `.xlsx` as in SPEC 9.2, with the import report.
 
 **Gate:** on a fixed set of files we have the right to use, 90% of formula cells match Excel's saved answers, every mismatch is listed, and nothing is lost without appearing in the report. Damaged and hostile files fail safely.
 
-**Release 1 = M2 + M3 + M4.**
+**Release 1 = M2 + M3 + M4.** Before it goes out: a legal check on children's data, and a test that the product makes no network requests of its own.
 
 ### M5. Scripts
 
