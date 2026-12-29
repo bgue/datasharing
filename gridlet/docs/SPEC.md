@@ -1,6 +1,6 @@
 # Gridlet: design specification
 
-**Draft 3, for review round 1.** The product itself isn't built. Draft 3 answers the first critique: staged releases, Excel files from the first one, harder speed tests, regional formats, filtering and frozen rows.
+**Draft 4, for review round 1.** The product itself isn't built. Draft 4 takes in five more risk tests, an architecture review and a trial build by an agent that could ask no questions.
 **Prefer pictures?** Open [pictures.html](pictures.html) for mock-ups and diagrams. Open [mockup.html](mockup.html) to try it: throwaway code with sample data and pretend services.
 Read with [LANGUAGE.md](LANGUAGE.md) and [ROADMAP.md](ROADMAP.md).
 
@@ -79,10 +79,10 @@ The left column still works where marked ✓.
 | Finish a formula in a column of data | It stays in that cell, with an offer: "*Use for the whole column*". Accepting makes a column rule |
 | Type over a cell in a column with a rule | That cell keeps what you typed, with a small corner mark. The rest of the column is unaffected |
 | Drag the selection's corner | Continues a pattern (1, 2, 3 or Mon, Tue) or copies |
-| Drag, Shift+click, or Ctrl/Cmd+click | Selects several cells, columns or rows, next to each other or not. On touch: **Do… → Select several cells** |
+| Drag, Shift+click, or Ctrl/Cmd+click; by keyboard, Shift+arrows, then Shift+F8 to add another area | Selects several cells, columns or rows, next to each other or not. On touch: **Do… → Select several cells** |
 | Style, clear or change with several selected | Applies to all of them, as one undo step |
 | Type with several selected | Enter changes one cell and offers "*Change all 6 selected*". Ctrl/Cmd+Enter changes all at once |
-| Tap the small arrow in a heading | Sort, or **filter**: tick values, or "more than 10", "contains", "is blank". Hidden rows leave a visible gap in the row numbers, and the line says "12 of 80 rows. *Show all*" |
+| Tap the small arrow in a heading | Sort, or **filter**: tick values, or "more than 10", "contains", "is blank". Hidden rows leave a visible gap in the row numbers, and the line says "12 of 80 rows. *Show all*". Style, clear, fill, paste and delete then touch **only the rows you can see**. Formulas such as `sum` still count hidden rows, as in Excel. The filter is applied again when asked, not while typing |
 | **Do… → Keep rows above in view** | Freezes rows above and columns left of the selected cell |
 | Tap **Do…** or press Ctrl/Cmd+K | Search actions, go to a cell or name, or find text |
 | Right-click or long-press | The five most relevant actions for what was touched |
@@ -133,8 +133,11 @@ Two people with different regions see the same book, each in their own format. R
 ### 3.7 Touch and accessibility
 
 - WCAG 2.2 AA. Every action works by keyboard, touch and screen reader.
-- The canvas has a parallel DOM grid (`role="grid"`) covering the visible cells, plus live announcements of cell, value and problem.
-- Touch targets are at least 44 px. Colour is never the only signal. Honours reduced motion and browser zoom.
+- The grid is made of real page elements (`role="grid"`) for the cells in view, with their true row and column numbers, plus announcements of selection, edits and problems.
+- **Keyboard focus stays in one text box** placed over the active cell, which names that cell with `aria-activedescendant`. This is what lets Japanese, Chinese and Korean input start straight from a cell. Clicking elsewhere mid-word finishes the word in its own cell.
+- The active cell's element is never reused for another row while scrolling, or screen readers rename it.
+- A correct accessibility tree isn't proof. People test with NVDA, VoiceOver and TalkBack (roadmap M0).
+- Touch targets are at least 44 px: on touch screens rows are never shorter than that, whatever `--row-height` says. Colour is never the only signal. Honours reduced motion and browser zoom.
 
 ## 4. Architecture
 
@@ -142,8 +145,8 @@ Two people with different regions see the same book, each in their own format. R
  Host app ── API ──┐
                    │ main thread (TypeScript)            │ worker
  ┌─────────────────▼───────────────────┐  ops ───────►  ┌▼──────────────────────────────┐
- │ Shell: grid canvas, line, Do…,      │                │ Core (Rust → Wasm)            │
- │ editor, a11y DOM                    │  ◄── views     │  store · graph · undo         │
+ │ Shell: grid, line, Do…,             │                │ Core (Rust → Wasm)            │
+ │ cell editor                         │  ◄── views     │  store · graph · undo         │
  │ Journal: snapshot + ops since       │  ◄── events    │  parser → IR → Wasm codegen   │
  └─────────────────────────────────────┘                │ Generated modules             │
                                                         │ Extensions (Wasm)             │
@@ -156,12 +159,24 @@ Two people with different regions see the same book, each in their own format. R
 
 **Typing is echoed locally.** The shell shows typed text at once and replaces it when the core answers.
 
-**The journal** is the last snapshot plus the operations since. If the worker crashes or must be killed, a new one is started from the journal, so no committed work is lost.
+**The journal** is the last snapshot, including undo history, plus every operation, undo and redo since. If the worker crashes or must be killed, a new one is started from the journal, so no committed work is lost. If the same operation crashes it twice, that operation is set aside and the person is told what was left out.
+
+**Cells are page elements, not a canvas** (D5). Only the visible cells plus a margin exist, and they are reused while scrolling. A tall sheet exceeds the browser's maximum height, so the scrollbar is scaled. While scrolling fast, row numbers and placeholders appear at once and contents follow.
+
+`spikes/worker-roundtrip.mjs` tested the worker split with a canvas grid; the split itself is what matters here. Median ms of work, headless Chromium:
+
+| | Laptop | Slowed 4 times, sharp screen |
+|---|---|---|
+| Echo a typed letter | 0.6 | 2.2 |
+| Commit, recalculate a simple 100,000-row column, redraw | 5 to 7 | 34 |
+| Scroll 20 rows | 3 to 5 | 26, about 30 frames a second |
+
+A busy worker did not delay typing. The slow case, typical of school tablets, needs work: fewer cells in the margin while moving, and styles applied after scrolling stops.
 
 ### 4.1 Data store
 
 - A sheet is a set of columns. A column is a list of 1,024-row chunks, allocated only when used.
-- A cell is a 1-byte type tag and an 8-byte payload, in separate arrays. Text is interned, with the payload holding its id.
+- A cell is a 1-byte type tag and an 8-byte payload, in separate arrays. Typed and loaded text is interned, with the payload holding its id. Each string also has a second id that ignores capitals, for comparing. **Computed text is not interned until something needs to compare it**: interning made joining names about 8 times slower.
 - Styles are interned ids at cell, row and column level. Column rules are stored once per column.
 - Limits: 1,048,576 rows and 16,384 columns, matching Excel.
 
@@ -222,10 +237,20 @@ Compiling 1,000 different formulas of this kind and calling every one took 9.3 m
 
 **What this tells us**
 
-- Compiling formulas wins, by **about 2 times** over a good ready-made engine and 5 to 19 times over closures. The earlier "25 times" compared against a weak rival.
+- With numbers, compiling formulas wins by **about 2 times** over a good ready-made engine and 5 to 19 times over closures. The earlier "25 times" compared against a weak rival.
 - Both fast options are far inside our budgets, so for formulas the choice is not about survival. We keep compiling because it was asked for, it is fastest, and scripts need the same compiler.
 - **If code generation runs late, the ready-made engine is the fallback plan** for release 1. It is also WebAssembly, uses the same IR and memory layout, and could be replaced later. It would be a substitute, never a second engine shipped alongside (D6).
-- Not yet measured: text-heavy formulas, scripts and pausing them, Firefox, Safari and phones (roadmap M0).
+- Not yet measured: Firefox, Safari and phones (roadmap M0).
+
+**Text** (`spikes/wasm-text.mjs`, 1M rows, ms). Here compiling helps less, and not at all for lookups:
+
+| | Compiled | Ready-made engine | JavaScript |
+|---|---|---|---|
+| Join first and last name | 17 | 24 | 144 |
+| `if status = "paid" then price else 0` | 7.6 | 13 | 11 to 14 |
+| Exact lookup in 10,000 rows | 4 to 7 | 5 | 24 to 40 |
+
+**Pausing scripts** (`spikes/script-pausing.mjs`, 100,000 rows, ms). Our own state machines ran in 0.7, the browser's built-in pausing in 0.7, and a small JavaScript interpreter in 8.5. A pause and resume costs well under a thousandth of a millisecond. Runaway scripts stopped at the 100 ms limit, and cancelling while paused left nothing stuck. Stepping line by line and undoing a failed script are still to be tested. Scripts must give way to the worker's message queue when they pause, or **Stop** never arrives.
 
 ### 5.2 The main constraint: host security policy
 
@@ -245,7 +270,7 @@ This supports running in a worker and offering an iframe mode. If WebAssembly is
 Every change, from the interface, the API, a macro or an extension, is one of these. This gives one path for undo, events, permissions, the journal and later collaboration.
 
 ```ts
-type Op =
+type Op =                                // at a Range: sheet id, then 0-based first row, first column, rows, columns
   | { op: 'set';     at: Range; cells: Input[][] }
   | { op: 'clear';   at: Range; what: 'content' | 'style' | 'all' }
   | { op: 'style';   at: Range; style: Partial<Style> }
@@ -256,18 +281,42 @@ type Op =
   | { op: 'move';    from: Range; to: CellRef }
   | { op: 'filter';  sheet: Id; column: Id; keep: Condition | null }
   | { op: 'freeze';  sheet: Id; rows: number; columns: number }
-  | { op: 'sort';    at: Range; by: { column: Id; down?: boolean }[] }
+  | { op: 'sort';    sheet: Id; by: { column: Id; down?: boolean }[]; order: Id[] }   // order: the result, recorded
+  | { op: 'looks';   name: string; style: Style | null }                             // a named style
+  | { op: 'when';    id: Id; at: Range; test: Condition; style: Style | null }       // conditional style
+  | { op: 'check';   sheet: Id; column: Id; checks: Check[] }
+  | { op: 'button';  sheet: Id; id: Id; label: string | null }
+  | { op: 'setting'; key: 'region' | 'name'; value: string }
   | { op: 'size';    sheet: Id; axis: 'row' | 'column'; at: number; count: number; px: number | null }
   | { op: 'sheet';   do: 'add' | 'remove' | 'rename' | 'reorder'; id: Id; name?: string; to?: number }
   | { op: 'script';  id: Id; source: string | null };
 
 type Source = { text: string; dialect: string };      // what the person wrote, kept exactly
-type Transaction = { id: string; by: 'user' | 'api' | 'macro' | 'extension'; label: string; ops: Op[] };
+type Transaction = { id: string; by: 'user' | 'api' | 'macro' | 'extension' | 'undo' | 'redo';
+                     label: string; ops: Op[]; newIds: Id[]; now: number; seed: number };
 ```
 
 - A transaction applies fully or not at all, and is one undo step.
-- Operations are deterministic. Time and random numbers are inputs recorded in the transaction.
+- **Every saved field of a book is changed by some operation.** A test walks the saved format and fails if one isn't.
+- Operations are deterministic. New ids, the time, the random seed and the resulting order of a sort are recorded in the transaction, never worked out again on replay.
 - Sheets, columns and rows have permanent ids. Row ids are stored as runs, so a million untouched rows cost almost nothing. Formulas still refer to rows by position.
+- `Source.text` is kept as typed, except that a structural change rewrites the references inside it, and nothing else. It is stored in the neutral form (3.6).
+
+### 6.1 What happens to references and rules
+
+| Action | References in formulas | Column rules and typed-over cells |
+|---|---|---|
+| Insert rows or columns | Shift to follow their cells; a range grows if the insertion is inside it | New rows get the rule |
+| Delete | Shift; a range shrinks; a reference to a deleted cell becomes a problem | Exceptions in deleted rows go too |
+| Move cells | References to the moved cells follow them. Cells overwritten by the move become blank first | The moved content becomes an exception |
+| Copy, fill | Relative parts shift, `$` parts don't | Copied content becomes an exception |
+| Sort | Whole table rows move with their ids. Formulas pointing within their own row still do; others keep their positions, as in Excel | Exceptions travel with their row |
+| Filter, freeze | None | None |
+| Undo | Exactly as before, including ids | Exactly as before |
+
+- **Sorting always moves whole rows**, never part of one. Headings and the total row stay. Values are compared after calculation, blanks go last, equal rows keep their order. Sorting is refused with a sentence while a sorted column is waiting for an answer.
+- Typing over a rule cell, or emptying it by typing, makes an exception. **Clear** removes the exception and the rule fills the cell again. A new rule never erases what people typed.
+- Scripts hold addresses as text, so inserting rows doesn't rewrite them. The editor suggests column names instead.
 
 ## 7. Embedding
 
@@ -287,6 +336,9 @@ const g = await createGridlet(el, {
   features: { macros: false, tabs: false, line: true, buttons: true, filter: true, extensions: ['excel'] },
   readOnly: false,
   region: 'de-DE',                        // default: the browser's
+  rowKey: 'orderId',                      // your own id for each row; see below
+  assetBase: '/gridlet/',                 // where you host our files
+  signal,                                 // AbortSignal: cancels loading
   services: {                                                  // see section 8
     orders: { url: 'https://api.example.com/orders', headers: async () => ({ /* sign-in token */ }) },
   },
@@ -299,17 +351,24 @@ const g = await createGridlet(el, {
 await g.get('b2');                        // value
 await g.read('Orders.price');             // whole column
 await g.set('b2', 12);                    // a value; never parsed as typed text
+await g.set({ key: 'A-1042', column: 'price' }, 12);   // the same row, wherever it is now
 await g.type('b2', '= price * 2');        // exactly as if a person typed it
 await g.apply({ label: 'Import', ops });  // transaction
 const stop = g.on('change', tx => {});    // also: select, problem, ready, save, submit, reply, outbox, dialog
+await g.load(book);                       // replaces the book
 await g.save();                           // book
-g.destroy();
+await g.destroy();                        // finishes pending changes, then frees everything
 ```
 
+- **Match changes to your records by key, not position.** With `rowKey`, `change` carries `cells: [{ key, column, before, after }]` and `by`, which says whether it was the user, your own code, a script or an undo. Positions can be stale by the time an answer comes back.
+- `save` fires after each committed change, at most once a second, with a function that returns the book.
+- Errors have fixed codes as well as sentences. `destroy()` is safe to call before creation has finished.
+- **You host our files** beside your own, as browsers refuse workers from another site. Nothing is ever fetched from us, including the Excel reader.
 - All calls are asynchronous and behave the same in all three modes.
 - `set` stores data and `type` parses it, so host data can never turn into a formula by accident.
 - Host functions may be asynchronous. Their cells show as waiting, and calls are batched.
-- In iframe mode each side checks the exact origin of every message. Wildcards are refused.
+- **A book marked untrusted** (anything opened from a file, or loaded with `trusted: false`) can't call host functions or actions until they are allowed. Scripts can run a host action only if it is declared with `scripts: true`.
+- In iframe mode the two sides check exact origins once, then talk over a private `MessageChannel`. Wildcards are refused, and sandboxed frames without an origin must be given a one-time token.
 - The API follows semantic versioning from 1.0. The message protocol carries its own version.
 
 ### 7.3 Appearance: styled with CSS
@@ -344,14 +403,14 @@ A host can lock appearance (`features: { styling: false }`), which ignores level
 
 **What people can change** from **Do… → Style**: typeface, size, bold, italic, underline, colour, fill, alignment, wrapping, borders and number format. Changing a named style changes every cell using it.
 
-**How it reaches the canvas.** Canvas ignores CSS, so each distinct style has one hidden element inside the component. The browser applies all CSS rules to it, and we paint from the result. `spikes/css-to-canvas.mjs` confirms this in Chromium: host variables and `::part` rules arrived, later changes were noticed without polling, and making and reading 1,000 different styles took about 19 ms.
+**How it reaches the cells.** Cells are ordinary elements inside the component, so variables and `::part` rules apply directly and update live. No copying of styles is needed.
 
-The spike also found a trap: **a host's `::part` rule normally beats a style set inside the component**, which would reverse the order above. Levels 3 to 6 must therefore be written with `!important` on the hidden elements; tested, and it works. Firefox and Safari are to be tested in M0.
+`spikes/css-to-canvas.mjs` found a trap that still applies: **a host's `::part` rule normally beats a style set inside the component**, which would reverse the order above. Levels 3 to 6 are therefore written with `!important`; tested in Chromium, and it works. High-contrast mode works because the browser recolours the cells itself.
 
 **Limits and safety**
 
-- Supported properties: `font-*`, `color`, `background-color`, `text-align`, `vertical-align`, `text-decoration`, `text-transform`, `letter-spacing`, `border-*`, `padding`, `white-space`. Others, such as shadows and transforms, have no effect in cells. The line, buttons and menus are ordinary HTML and accept any CSS.
-- Web fonts are the host's to load. We repaint when they arrive, and list any missing font in the import report.
+- Supported properties: `font-*`, `color`, `background-color`, `text-align`, `vertical-align`, `text-decoration`, `text-transform`, `letter-spacing`, `border-*`, `padding`, `white-space`. Others, such as shadows and transforms, are unsupported in cells and may break scrolling. The line, buttons and menus are ordinary HTML and accept any CSS.
+- Web fonts are the host's to load. The browser redraws when they arrive, and we list any missing font in the import report.
 - A page's CSS can't cross into an iframe, so iframe mode takes the same CSS as text through the `css` option, limited to the properties above.
 - Books store styles as checked data, never as raw CSS, so a file from a stranger can't restyle or load anything in the host.
 
@@ -372,7 +431,7 @@ A form is another view of a sheet: one row at a time, one field per column. Ther
 | For | Looking something up, or a check only the server can do | Handing in an entry |
 | Online | Waits for the answer | Sends at once |
 | Offline | Fails with "You're offline", which the script can handle | Saved in the outbox and sent later |
-| Runs twice? | Never retried by us, unless it is a `GET` | May arrive twice; the server uses its id to ignore repeats |
+| Runs twice? | Never retried by us, unless it is a `GET`, but **browsers can resend a request themselves**. So every `call` also carries an `Idempotency-Key` | May arrive twice; the server uses its id to ignore repeats |
 
 ```
         ┌─ problem ◄─ mark the field ◄──────────────┐
@@ -404,7 +463,13 @@ POST /orders/new          Idempotency-Key: 7f3c…
 
 - Entries leave in the order they were made. One that needs fixing doesn't hold up unrelated rows.
 - Each entry shows one state: *waiting*, *sending*, *sent* or *needs fixing*. The line shows "3 waiting to send".
-- Undo takes back an entry that is still waiting. After it has been sent, only the service can cancel it.
+- **Undo takes back an entry only before the first attempt to send it.** After that the service may already have it, even if no reply came, so only the service can cancel it.
+- "Saved" appears only when the device confirms the write is complete. If storage is full, blocked or missing, it never appears, and the person is told.
+- The key is stored before sending and reused on every attempt. A corrected entry gets a new key.
+- Only one tab sends at a time. After a restart, entries left as *sending* go back to *waiting*.
+- **The service must** store the key and the result together, and keep keys longer than an entry could wait.
+
+`spikes/outbox-crash.mjs` tested this in Chromium with random disconnections, lost replies, closed pages and killed browsers: of 1,003 entries, none was lost and none took effect twice. A real power cut, other browsers and phones are untested.
 - An entry keeps the form version it was made with, so the service can handle older ones.
 
 ### 8.4 Working modes
@@ -422,7 +487,7 @@ In live mode, two people changing the same row would give the 409 case above. Th
 ### 8.5 Limits to plan for
 
 - **Sending needs the page open.** Only some browsers can send in the background, so a closed tab sends when next opened.
-- **Browser storage can be cleared** by the user or the browser. We ask for persistent storage and warn when it is refused. An iframe on another site may get none; then the host must hold the outbox through the API.
+- **Browser storage can be cleared** by the user or the browser. We ask for persistent storage and warn when it is refused. Entries made in a private window vanish when it closes. An iframe on another site gets a separate outbox, or none; then the host must hold the outbox through the API.
 - **Opening offline** works in standalone mode, which caches itself. An embedded sheet opens offline only if the host app does.
 - **Services must allow browser calls** (CORS) from the page's address. Otherwise requests go through the host, which can supply its own `send` function.
 - **Checks on the device are a convenience.** The service must check everything again.
@@ -473,7 +538,7 @@ A separately loaded part of the core product, so it costs nothing until someone 
 | Typeface, size, bold, italic, colours, borders, alignment, number formats | Conditional formats beyond simple comparisons |
 | Column widths, frozen rows, merged cells (shown, not editable) | Data checks other than lists and number ranges |
 
-- A formula using a function we don't have keeps Excel's saved answer, marked as "not recalculating", with the formula preserved.
+- A formula using a function we don't have keeps Excel's saved answer, marked as "not recalculating", with the formula preserved. If something it depends on changes, it and everything built on it are marked out of date rather than left looking right.
 - After opening, every formula is recalculated and compared with the answer saved in the file. Differences are listed.
 - The original file is never changed. Until saving to `.xlsx` arrives, work is saved in our format or as CSV, and the person is told so when they open the file.
 - Files are untrusted: size and unzip limits apply, and links to outside workbooks are never followed.
@@ -481,7 +546,9 @@ A separately loaded part of the core product, so it costs nothing until someone 
 ## 10. Saving and safety
 
 - A book saves as one JSON document: sheets, columns, sources with dialect, last values, names, styles, scripts, extension data. It has a version, and unknown fields survive a round trip.
-- Standalone mode saves to the browser's IndexedDB after each pause in typing, and to files on request. Embedded mode saves nothing by itself, except the outbox when a host turns it on; the host receives `save` events.
+- Standalone mode adds each operation to the browser's IndexedDB as it happens, and to files on request. **Only one tab can edit a book**; a second opens it read-only, with "*Edit here instead*".
+- The line says "Kept only on this device", with an offer to save a copy to a file. Some browsers delete a site's storage after a period without visits.
+- Embedded mode saves nothing by itself, except the outbox when a host turns it on; the host receives `save` events.
 - Files from others are untrusted. Their macros stay off until the user allows them, seeing in plain words what they ask for.
 - Generated modules are given only their granted imports. A macro without web permission has no function it could call to reach the web.
 - Cell text is never inserted as HTML. CSV export offers to neutralise text that other spreadsheets would treat as a formula.
@@ -495,8 +562,9 @@ A separately loaded part of the core product, so it costs nothing until someone 
 |---|---|---|
 | Core download, compressed, no extensions | 300 KB | 300 KB |
 | Load to first keystroke, cached | 300 ms | 800 ms |
-| Key press to pixels, 95th percentile | 16 ms | 33 ms |
-| Scrolling 1M filled rows | 60 fps | 60 fps |
+| Typed letter: our work before the browser paints, 95th percentile | 4 ms | 8 ms |
+| Commit to redraw, simple 100,000-row column, 95th percentile | 16 ms | 50 ms |
+| Scrolling 1M filled rows | 60 fps | 60 fps, never below 30 |
 | Edit that recalculates 100,000 chained cells | 50 ms | 200 ms |
 | Open a 1M-cell book | 1 s | 4 s |
 | Stop a running macro | 100 ms | 100 ms |
@@ -511,8 +579,8 @@ A separately loaded part of the core product, so it costs nothing until someone 
 | D2 | Names live in the column header beside the letter; headings typed in row 1 still work | First row is always the heading | Familiar, and names stay reliable |
 | D3 | A formula fills one cell; a column rule is offered | Rules are automatic | **Changed in draft 2:** matches what Excel users expect |
 | D4 | Core in Rust, shell in TypeScript | All TypeScript, or Zig / AssemblyScript | Mature Wasm tooling and memory safety for untrusted files |
-| D5 | Canvas grid with a parallel DOM for accessibility | DOM cells | Scrolling speed; costs extra accessibility work |
-| D6 | Formulas and scripts compile to Wasm; only one engine is ever shipped | Ready-made vectorised engine | Asked for, and about 2 times faster (5.1). The alternative is the fallback plan for formulas. For scripts, confirm after the pausing spike |
+| D5 | Cells are page elements | Canvas with a parallel hidden grid | **Changed in draft 4:** no slower in our Chromium test (`spikes/canvas-a11y.mjs`), and CSS, high contrast and screen readers work directly. Final after timing on a real tablet |
+| D6 | Formulas and scripts compile to Wasm; only one engine is ever shipped | Ready-made vectorised engine | Asked for, and up to 2 times faster (5.1). The alternative is the fallback plan for formulas. Pausing scripts tested well |
 | D7 | Vendor formulas stay in their own dialect | Convert everything to Patter | Lossless round trips |
 | D8 | The core accepts everyday Excel formulas and gives Excel's answers | Excel syntax only in a pack | **New in draft 2:** familiar from the first minute |
 | D9 | Hosts style the grid with real CSS, through parts and variables | Theme options in JavaScript | **New in draft 2:** designers already know it, and it follows the host live |
@@ -526,6 +594,8 @@ A separately loaded part of the core product, so it costs nothing until someone 
 | D17 | **Settled:** three releases | One large version 1 | Something useful ships early |
 | D18 | **Settled:** release 1 opens `.xlsx` | Wait for the Excel pack | Excel users can start with their own work |
 | D19 | A function name shared with Excel always means the same | Meaning depends on how it's used | No silent wrong answers. Gave us `seek` and `howmany` |
+| D21 | Scripts pause through our own state machines (was Q5) | The browser's built-in pausing | Same speed, works in older browsers, and paused state can be inspected |
+| D22 | Developers address rows by their own key | By position | Late answers can't hit the wrong row |
 | D20 | **Settled:** release 1 is for children and developers | Office workers first | Decides which features matter most (section 1) |
 
 **Open questions**, each with our recommendation:
@@ -533,8 +603,7 @@ A separately loaded part of the core product, so it costs nothing until someone 
 | | Question | Recommendation |
 |---|---|---|
 | Q0 | Should scripts move into release 1 and opening Excel files into release 2? | Yes: buttons and small programs suit children and developers better than Excel files do. Until decided, D17 and D18 stand |
-| Q2 | Is 0.1 + 0.2 shown and compared as 0.3? | Yes: 64-bit floats, compared at 15 digits, which vendor packs need. True decimals would be cleaner but break compatibility |
-| Q5 | Pause macros with our own state machines, or the browser's JS Promise Integration? | Our own, unless M0 shows support on every browser we target |
+| Q2 | Is 0.1 + 0.2 shown and compared as 0.3? | Yes: 64-bit floats, with both sides rounded to 15 digits and then compared, the same way in `is`, sort, filter and `unique`. Still needs checking against Excel's own answers. True decimals would be cleaner but break compatibility |
 | Q6 | Translate the language's keywords? | Not at first, but keep keywords in a table so it stays possible |
 | Q7 | Licence, and is any part paid? | Yours to decide before release 1, when the API becomes public |
-| Q8 | Which browsers and versions? | Current and previous two major versions of Chrome, Edge, Firefox and Safari |
+| Q8 | Which browsers and versions? | Name the features we need, and support every version that has them, including iPadOS and Firefox's long-term release. "The last two versions" would cut off school devices. Needs a list of what target schools use |

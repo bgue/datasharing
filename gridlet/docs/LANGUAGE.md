@@ -327,7 +327,7 @@ service    = NAME "." NAME | TEXT ;
 fields     = "with" NAME ":" expr { "," NAME ":" expr } ;
 
 expr       = choice [ "otherwise" choice ] ;
-choice     = "if" expr "then" expr "else" expr | or ;
+choice     = "if" expr "then" expr "else" choice | or ;
 or         = and { "or" and } ;
 and        = not { "and" not } ;
 not        = [ "not" ] compare ;
@@ -343,12 +343,12 @@ primary    = NUMBER | TEXT | "yes" | "no" | "true" | "false" | "blank"
 call       = ( NAME | "if" | "and" | "or" | "not" | "true" | "false" ) "(" [ argument { "," argument } ] ")" ;
 argument   = [ "where" | "in" | "give" | NAME ":" ] expr | (* nothing *) ;
 place      = [ SHEET ] ( CELL [ ":" CELL ] | COLUMNS | ROWS ) { "." NAME }
-           | NAME { "." ( NAME | CELL ) } ;
+           | [ SHEET ] NAME { "." ( NAME | CELL ) } ;
 
 CELL       = [ "$" ] column [ "$" ] row ;
 COLUMNS    = [ "$" ] column ":" [ "$" ] column ;      (* no spaces *)
 ROWS       = [ "$" ] row ":" [ "$" ] row ;            (* no spaces *)
-SHEET      = ( NAME | "'" { any except "'" } "'" ) "!" ;
+SHEET      = ( NAME | "'" { any except "'" | "''" } "'" ) "!" ;
 NAME       = letter { letter | digit | "_" } | "[" { any except "]" } "]" ;
 ```
 
@@ -359,7 +359,15 @@ NAME       = letter { letter | digit | "_" } | "[" { any except "]" } "]" ;
 1. `if (` starts the Excel function when its brackets hold a comma at the outer level. Otherwise it starts `if … then … else`.
 2. `or (` and `and (` between two values are operators. Where a value is expected, they are functions.
 3. A colon with no space makes a range (`a:d`). A colon followed by a space names an input (`a: d`).
-4. Statement and dialog words such as `text`, `from`, `start` and `row` are special only where the grammar expects them. They can be used as names.
+4. **Before a bracket, a word is a function**, even if it looks like a cell: `LOG10(100)`. Otherwise anything that fits inside the sheet's limits (`A1` to `XFD1048576`) is a cell, and the rest are names: `tax2026` is a name.
+5. `not (` where a value is expected is the function, so `not (a) = b` means `(not a) = b`. Write `not (a = b)` for the other.
+6. `where`, `in` and `give` introduce an input unless an operator, comma or closing bracket follows them.
+7. Ranges have no spaces: `a1:b2`, never `a1 : b2`.
+8. An `otherwise` after `if … then … else …` covers the whole `if`.
+9. Numbers are written `12`, `1.5`, `.5` or `1.5e3`. Text uses straight quotes, doubled inside: `"say ""hi"""`. Curly quotes from pasted text are changed to straight ones, with a note.
+10. Letters of any alphabet can be used in names. In a cell, a line break counts as a space.
+11. A formula can hold 8,192 characters and 64 levels of brackets. Beyond that is a problem with a sentence, never a crash.
+12. Statement and dialog words such as `text`, `from`, `start` and `row` are special only where the grammar expects them. They can be used as names.
 
 **Still open for round 3:** assigning a list to `a1:b2`; whether `select` events are useful; how scripts read when keywords are translated.
 

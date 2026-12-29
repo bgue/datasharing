@@ -1,6 +1,6 @@
 # Gridlet: roadmap
 
-**Draft 3.** Order and gates, without dates. Each milestone ends in something people can use, and can be the last one if priorities change.
+**Draft 4.** Order and gates, without dates. Each milestone ends in something people can use, and can be the last one if priorities change.
 
 ## 1. Sequence
 
@@ -32,7 +32,7 @@ M2, M3 and M4 run side by side once M1 has fixed the contracts between them. M7 
 | Round | Looks at | Reviewers | Finished when |
 |---|---|---|---|
 | **1. Experience** | SPEC 1 to 3, including the day-one picture and Q0. [Live mock-up](mockup.html) with eight tasks | Product, UX, accessibility, 5 non-technical adults and 5 children (with guardian consent) | D2 and D3 confirmed by watching people use them |
-| **2. Architecture** | SPEC 4 to 10, with M0 results | Engineering, security, one team that would embed it | Q2, Q5 and Q8 answered; D4 to D7 and D9 to D13 confirmed |
+| **2. Architecture** | SPEC 4 to 10, with M0 results | Engineering, security, one team that would embed it | Q2 and Q8 answered; D4 to D7 and D9 to D13 confirmed |
 | **3. Language and compatibility** | LANGUAGE, SPEC 9. People read and write scripts on paper | UX, compiler engineer, heavy Excel user | D1, D8, D19 and Q6 settled; the grammar parses 200 formulas taken from real files, as well as our own list; 100 example programs agreed |
 | **4. Buildability** | Contracts and M1 packets | Lead engineer, two cheap agents | Each agent does a sample packet with no questions that the spec should have answered |
 
@@ -48,13 +48,13 @@ Throwaway code that answers questions.
 
 | Spike | Question | If the answer is bad |
 |---|---|---|
-| Formula speed: **Chromium done, twice** | About 2 times faster than a ready-made engine with mixed cells (SPEC 5.1). Repeat with text formulas, and on Firefox, Safari and a phone | Use the ready-made engine for release 1 |
+| Formula speed: **Chromium done, three times** | Up to 2 times faster than a ready-made engine with numbers, less with text (SPEC 5.1). Repeat on Firefox, Safari and a phone | Use the ready-made engine for release 1 |
 | Host policy: **Chromium done** | Where is Wasm blocked? (SPEC 5.2). Repeat on Firefox and Safari | Iframe becomes the default mode |
-| CSS to canvas: **Chromium done** | Does host CSS reach the grid? Yes there (SPEC 7.3). Repeat on Firefox and Safari | Variables only, without `::part` |
-| Worker round trip | Key press to pixels within 16 ms through a worker? | Put a small core on the main thread |
-| Canvas and screen readers | Does the parallel DOM grid work with NVDA, VoiceOver and TalkBack? | DOM cells, with lower scrolling targets |
-| Device storage | Does the outbox survive restarts, private windows and iframes in each browser? | The host holds the outbox |
-| Scripts: speed and pausing | State machine or JS Promise Integration, and what does pausing cost? | Run scripts in their own worker |
+| Host CSS: **Chromium done** | Does it reach the cells, in the right order? Yes there (SPEC 7.3). Repeat on Firefox and Safari | Variables only, without `::part` |
+| Worker round trip: **Chromium done** | Typing stays instant; slow devices scroll at about 30 frames a second (SPEC 4). Repeat with page-element cells on a real tablet | Put a small core on the main thread |
+| Grid of page elements: **Chromium done** | Chosen over canvas (D5). People still need to test NVDA, VoiceOver, TalkBack and Japanese input, and we need real tablet timing | Canvas with a parallel grid |
+| Device storage: **Chromium done** | None of 1,003 entries lost or doubled through crashes (SPEC 8.3). Repeat on Safari, Firefox and phones | The host holds the outbox |
+| Scripts: speed and pausing: **Chromium done** | Our own state machines (D21). Still to test: stepping line by line, undoing a failed script | Run scripts in their own worker |
 
 **Gate:** every spike has a written answer.
 
@@ -68,6 +68,7 @@ Plain to look at, but through every real layer: shell, worker, operations, store
 - a list that spills
 - a script that pauses to ask a question, then continues
 - a comma-decimal region
+- a sort, an insert and an undo, replayed from the journal after a crash, giving an identical book
 
 **Gate:** the thin slice runs inside a host page. Contracts C1 to C5 are revised once from what it taught us, then frozen. The key-to-pixels test runs automatically and passes on the laptop; phone results are recorded.
 
@@ -137,6 +138,8 @@ Cheap agents do well on small tasks with exact inputs and automatic checks, and 
 
 A sixth, **C6: service messages** (SPEC 8.3), is frozen before M6, with the sample service as its reference.
 
+**C1 to C5 must also settle** what a trial build in review found missing: exact shapes for ranges, cell addresses, inputs, styles, conditions and ids; the store's interface; the parser's output tree and its errors; what counts as "the exact book" after undo. The trial agent had to guess at 15 rules; most are now in SPEC 6 and LANGUAGE 5. The trial is repeated with a fresh agent after 1.0.
+
 **A work packet contains:** the goal in two sentences; the files it owns; the contract sections it needs, pasted in; tests that currently fail; what is out of scope. If an agent can't finish without changing a contract or another packet's file, it stops and reports.
 
 **Rules**
@@ -155,12 +158,12 @@ A sixth, **C6: service messages** (SPEC 8.3), is frozen before M6, with the samp
 | 1.0b | Failing tests for packets 1.1 to 1.9 | `tests/fixtures/` | 1.0 | Each packet's tests fail for the right reason, and a second agent agrees they match the contract | Strong |
 | 1.1 | Column store | `core/store/` | C1, C3 | Fixtures pass; 1M cells within the memory limit set in C3 | Cheap |
 | 1.2 | Operations and undo | `core/ops/` | C1, 1.1 | Random operations then undo restore the exact book | Cheap |
-| 1.3 | Tokenizer and expression parser | `core/patter/` | C2, C5 | Fixtures pass; random input never crashes it | Cheap |
+| 1.3 | Tokenizer and expression parser (statements and dialogs come with M5, apart from the few that 1.11 needs) | `core/patter/` | C2, C5 | Fixtures pass; random input never crashes it | Cheap |
 | 1.4 | IR to Wasm | `core/codegen/` | C2, C3 | Output validates; fixtures match expected values | Strong |
 | 1.5 | Dependency graph and recalculation | `core/graph/` | C1, C2 | Matches a simple recalculate-everything model on random sheets | Strong |
 | 1.6 | Arithmetic and `sum` library | `core/lib/` | C3, C4 | C4 examples pass | Cheap |
 | 1.7 | Worker host and journal | `shell/bridge/` | C1 | Killing the worker at random loses no committed change | Strong |
-| 1.8 | Canvas grid, view only | `shell/grid/` | C1 | Reference screenshots match; scroll budget passes on fake views | Cheap |
+| 1.8 | Grid, view only | `shell/grid/` | C1 | Reference screenshots match; scroll budget passes on fake views | Cheap |
 | 1.9 | Cell editor and the line | `shell/edit/` | C1 | Scripted typing tests pass, including input methods for Japanese | Strong |
 | 1.11 | Paused script, end to end | `core/script/` | 1.4, scripts spike | Asks, waits, continues, and can be stopped | Strong |
 | 1.10 | Integration and budget tests | `tests/e2e/` | All | M1 gate | Strong |
