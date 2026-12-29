@@ -1,3 +1,4 @@
+import { trace } from './trace';
 import type { Book, CellRef, Change, Content, JournalEntry, Op, Outline, Range, Request, Transaction } from '../c1';
 import { nearestRegion, toBook, type Rows } from './books';
 import type { Engine } from './core';
@@ -190,7 +191,14 @@ class Grid implements Gridlet {
   #send(r: Request, by: 'user' | 'api', pass = false): Promise<Result> {
     if (this.#gone && !pass) return Promise.reject(new GridletError('destroyed', words.destroyed));
     if (this.options.readOnly && !reads.has(r.ask)) return Promise.reject(new GridletError('read_only', words.hostReadOnly));
-    return this.#session!.ask(r, by, pass);
+    const answer = this.#session!.ask(r, by, pass);
+    // An empty handler only looks for mistakes, and whoever asked is told of them.
+    if (r.ask === 'run' && r.handler) answer.catch(async e => {
+      if (!(e instanceof GridletError) || !/^Line \d/m.test(e.message)) return;
+      const book = await this.#session!.ask({ ask: 'save' }, 'api').then(x => x.done.book, () => null), text = trace(e, book?.scripts ?? [], r.script, r.handler);
+      if (text) console.error(text);
+    });
+    return answer;
   }
   #finished = ({ done, saved }: Result): Finished => ({ ...(done.tx === undefined ? {} : { tx: done.tx }), saved });
 

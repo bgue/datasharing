@@ -21,8 +21,8 @@ after(async () => { await browser?.close(); site?.close(); });
 
 const DEVICES = { desktop: { viewport: { width: 1100, height: 760 } }, tablet: { viewport: { width: 820, height: 1100 }, hasTouch: true, isMobile: true }, phone: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true } };
 async function open(t, path = '/test.html', device = 'desktop', ignore = /^$/) {
-  const ctx = await browser.newContext(DEVICES[device]), p = await ctx.newPage(), errors = [];
-  p.on('pageerror', e => errors.push(String(e.stack))); p.on('console', m => { if ((m.type() === 'error' || m.type() === 'warning') && !ignore.test(m.text())) errors.push(m.text()); });
+  const ctx = await browser.newContext(DEVICES[device]), p = await ctx.newPage(), errors = []; p.traces = [];
+  p.on('pageerror', e => errors.push(String(e.stack))); p.on('console', m => { if (/^Gridlet script error/.test(m.text())) p.traces.push(m.text()); else if ((m.type() === 'error' || m.type() === 'warning') && !ignore.test(m.text())) errors.push(m.text()); });
   await p.goto(site.url + path);
   if (path === '/test.html') await p.waitForFunction(() => !!globalThis.T);
   t.after(async () => { await ctx.close(); assert.deepEqual(errors, []); });
@@ -134,6 +134,15 @@ test('the worker dies while a question is open: the question goes, the changes t
   await s.button('Go').click(); await s.dialog.waitFor(); await p.keyboard.press('Escape'); await s.prices([77, 78, 5]);
   // Taking the sheet away while it asks doesn't keep the page waiting.
   await s.button('Go').click(); await s.dialog.waitFor(); const begun = Date.now(); await p.evaluate(() => T.g.destroy()); assert.ok(Date.now() - begun < 2000);
+});
+
+test('a failing script leaves a trace in the console that a tool can read', async t => {
+  const p = await open(t), s = await stall(p, {});
+  await p.evaluate(() => T.g.apply({ label: 'x', ops: [{ op: 'button', sheet: 's1', id: 'q', label: 'Bad' }, { op: 'script', id: 'half', source: 'to share(n)\n  give 10 / n\nend\n\non click of [Bad]\n  set b1 to 99\n  set b2 to share(0)\nend' }] }));
+  await s.button('Bad').click(); await until(() => p.traces.length, 1); const text = p.traces[0], data = JSON.parse(text.split('\n').at(-1));
+  if (process.env.SCRIPT_SHOTS) console.log(text);
+  assert.match(text, /^> +2 \|   give 10 \/ n$/m); assert.deepEqual([data.gridlet, data.script, data.handler, data.errors.length, data.errors[0].line, data.errors[0].function, data.errors[0].source], ['script_error', 'half', 'click of [Bad]', 1, 2, 'share', 'give 10 / n']);
+  await s.prices([2, 1, 5]);
 });
 
 test('the editor: write, see mistakes at their line, run, add a button, undo, delete', async t => {

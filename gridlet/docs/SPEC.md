@@ -536,6 +536,48 @@ A separately loaded part of the core product, so it costs nothing until someone 
 - The original file is never changed. Until saving to `.xlsx` arrives, work is saved in our format or as CSV, and the person is told so when they open the file.
 - Files are untrusted: size and unzip limits apply, and links to outside workbooks are never followed.
 
+### 9.3 JavaScript scripts
+
+Patter stays the language people meet first. JavaScript is a choice in the script editor, **off unless the host switches it on** (`features: { javascript: true }`).
+
+```js
+on('click', 'Change prices', async sheet => {
+  const more = await sheet.ask('How much more?', { as: 'number' });
+  for (const row of sheet.rows('Stall')) row.price += more;
+});
+```
+
+| | Rule |
+|---|---|
+| Same abilities | `ask`, `tell`, `call`, `submit`, rows and cells, with the same names as in Patter. Nothing exists in one language only |
+| Same promises | One undo step, nothing kept if it fails, Stop always works, and only the script changes the sheet while it runs |
+| Speed | The browser compiles JavaScript itself, so it isn't turned into WebAssembly. Reading and writing cells goes through the core in blocks |
+| Isolation | It runs in a worker of its own inside a sandboxed frame without an origin: no page, no cookies, no storage, no network except through `call`. Stop ends the worker |
+| Trust | Scripts in a book from someone else never run until allowed, whichever language they use |
+| Where it can't run | Pages whose policy forbids both sandboxed frames and `eval`. There the editor says so, and Patter still works |
+
+**To prove first:** that the sandbox holds in Safari and Firefox, and what a round trip to the core costs for 10,000 rows. If it fails, JavaScript stays with the host (`actions`), which already has it.
+
+### 9.4 Errors that tools and agents can read
+
+People see one sentence. The console gets the whole story, as text and then as one line of JSON:
+
+```
+Gridlet script error: Can't divide by zero.
+    in share, line 2
+    started by "on click of [Bad]" (script half)
+  1 | to share(n)
+> 2 |   give 10 / n
+  3 | end
+Nothing was changed: everything this run had done was taken back.
+{"gridlet":"script_error","code":"bad_value","script":"half","handler":"click of [Bad]","errors":[{"line":2,"function":"share",…}]}
+```
+
+- **Built:** the above, for Patter scripts.
+- **Next:** every call on the way down, the values of the variables at each, and what to try. Values come from people's cells, so they are shown only with `debug: true`.
+- **Next:** the same for formulas, failed `call` and `submit` requests, and refused API calls; `g.problems()` lists every problem in the book; `g.run(…)` runs a script and gives back its trace.
+- Codes are fixed and wording isn't, so tools should read the JSON.
+
 ## 10. Saving and safety
 
 - A book saves as one JSON document: sheets, columns, sources with dialect, last values, names, styles, scripts, extension data. It has a version, and unknown fields survive a round trip.
@@ -590,6 +632,7 @@ A separately loaded part of the core product, so it costs nothing until someone 
 | D23 | An optional professional style for embedded sheets | One style for everyone, or two products | Embedded use is mostly at work. Same engine and files, so little to maintain |
 | D21 | Scripts pause through our own state machines (was Q5) | The browser's built-in pausing | Same speed, works in older browsers, and paused state can be inspected |
 | D22 | Developers address rows by their own key | By position | Late answers can't hit the wrong row |
+| D24 | JavaScript as a second scripting language, after Patter, for developers and agents (section 9.3) | Patter only | Asked for. Professionals and agents already know it; children never see it unless it is switched on |
 | D20 | **Settled:** release 1 is for children and developers | Office workers first | Decides which features matter most (section 1) |
 
 **Open questions**, each with our recommendation:

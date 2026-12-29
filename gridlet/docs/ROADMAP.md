@@ -96,6 +96,8 @@ Built in this order, so a late part can move to a 1.1 without holding up the res
 
 **Release 1 = M2 + M3 + M4.** Before it goes out: a legal check on children's data, and a test that the product makes no network requests of its own.
 
+**After the gate, in 1.1:** JavaScript scripts (SPEC 9.3) and fuller traces for tools and agents (SPEC 9.4). **Gate:** the 100 example programs give the same books in both languages; attempts to leave the sandbox fail in all three browsers; an agent given only the console output repairs 9 of 10 broken scripts.
+
 ### M5. Open Excel files
 
 Reading `.xlsx` as in SPEC 9.2, with the import report.
