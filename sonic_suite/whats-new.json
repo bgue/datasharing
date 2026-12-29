@@ -9,5 +9,5 @@
   { "from": "2026-12-28", "title": "Record any sound and play it on a pad.", "words": "Open Wave Bench and tap Record. Clap, sing or tap a glass, then put it on a pad. When you send a link or a tape, your recording goes with it.", "label": "Open Wave Bench", "link": "wave_bench_synth.html" },
   { "from": "2026-12-29", "title": "Four classic synths.", "words": "Big Synth Moog, Squelch Bass 303, Warm Synth Juno and Bell Piano DX7. Tap Liner notes on each one to read about the real machine.", "label": "Open Big Synth Moog", "link": "big_synth_synth.html" },
   { "from": "2026-12-29", "title": "Make a slow piece.", "words": "Ambient Eno plays loops of different lengths, so they keep landing together in new places.", "label": "Open Ambient Eno", "link": "ambient_eno_synth.html" },
-  { "from": "2026-12-29", "title": "Music History.", "words": "A timeline of synths, turntables, styles and people, starting in 1877. Tap one to read about it and hear it.", "label": "Open Music History", "link": "music_history.html" }
+  { "from": "2026-12-29", "title": "Music History.", "words": "Pick synths, turntables, drum machines or tape, and see who used them and the records they made. Tap one to read about it and hear it.", "label": "Open Music History", "link": "music_history.html" }
 ]

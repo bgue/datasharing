@@ -9,35 +9,43 @@
 <script src="sonic-unlock.js"></script>
 <link rel="stylesheet" href="sonic-page.css" />
 <style>
-  :root { color-scheme: dark; --bg: #0e1116; --panel: #171c24; --panel2: #212834; --line: rgba(203,213,225,.18); --text: #f3f5f8; --dim: #aeb8c6; --accent: #fbbf24; --s: #fbbf24; --t: #5eead4; --m: #c4b5fd; --p: #fda4af; }
-  .wrap { max-width: 940px; gap: 12px; } .intro { margin: 0; font-size: 16px; line-height: 1.45; color: var(--dim); } a.home { display: flex; align-items: center; min-height: 40px; }
-  .bar { position: sticky; top: 0; z-index: 5; margin: 0 -12px; padding: 8px 12px; background: var(--bg); border-bottom: 1px solid var(--line); }
-  .kinds { display: grid; grid-template-columns: 1fr 1.4fr 1fr 1fr; gap: 6px; } .kinds button { min-height: 44px; padding: 4px; border-radius: 12px; border: 1.5px solid var(--c); background: none; color: var(--dim); font: 700 13px/1.1 system-ui, sans-serif; display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; } .kinds button[aria-pressed=true] { color: var(--text); background: var(--panel2); } .kinds button[aria-pressed=false] { border-color: var(--line); } .kinds button[aria-pressed=false] svg { opacity: .4; }
-  .kinds svg, .it svg { width: 18px; height: 18px; flex: none; }
-  .tens { display: flex; gap: 2px; margin-top: 6px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; } .tens::-webkit-scrollbar { display: none; } .tens button { flex: 1 0 auto; min-height: 40px; padding: 0 10px; border: 0; border-radius: 10px; background: none; color: var(--dim); font: 700 14px system-ui, sans-serif; font-variant-numeric: tabular-nums; cursor: pointer; } .tens button.on { background: var(--text); color: #0e1116; }
+  :root { color-scheme: dark; --bg: #0e1116; --panel: #171c24; --panel2: #212834; --line: rgba(203,213,225,.18); --text: #f3f5f8; --dim: #aeb8c6; --accent: #fbbf24; --sy: #fbbf24; --tt: #5eead4; --be: #fda4af; --ta: #c4b5fd; --all: #f3f5f8; }
+  .wrap { max-width: 940px; gap: 12px; } a.home { display: flex; align-items: center; min-height: 40px; }
+  .intro { margin: 0; font-size: 16px; line-height: 1.45; color: var(--dim); }
+  .bar { position: sticky; top: 0; z-index: 5; margin: 0 -12px; padding: 8px 12px; background: var(--bg); border-bottom: 1px solid var(--line); display: grid; gap: 8px; }
+  .bar button { min-height: 44px; border-radius: 12px; font: 700 14px/1.1 system-ui, sans-serif; cursor: pointer; }
+  #topics { display: flex; gap: 5px; } #topics button { flex: 1 1 auto; padding: 0 8px; border: 0; background: var(--panel2); color: var(--text); } #topics button[aria-pressed=true] { background: var(--c); color: #14110a; }
+  .row2 { display: flex; gap: 8px; } #views { flex: 1; display: flex; border: 1.5px solid var(--line); border-radius: 13px; padding: 2px; } #views button { flex: 1; min-height: 40px; padding: 0 4px; border: 0; background: none; color: var(--dim); font-size: 13px; } #views button[aria-pressed=true] { background: var(--panel2); color: var(--text); }
+  #less { flex: none; padding: 0 11px; background: none; border: 1.5px dashed #64748b; color: var(--dim); font-size: 13px; } #less[aria-pressed=true] { border-style: solid; border-color: var(--text); color: var(--text); }
   .heads, .yr { display: grid; grid-template-columns: minmax(0, 1fr) 50px minmax(0, 1fr); } .heads h2 { margin: 6px 0 0; font-size: 17px; line-height: 1.2; } .heads h2:first-child { text-align: right; } .heads h2:last-child { grid-column: 3; }
   #line { position: relative; padding-bottom: 20px; } #line::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #3a4556; }
-  .yr { position: relative; padding: 5px 0; align-items: center; } .yr.first { margin-top: 12px; }
-  .yr time { grid-column: 2; grid-row: 1; justify-self: center; padding: 3px 0; background: var(--bg); font: 800 14px system-ui, sans-serif; font-variant-numeric: tabular-nums; } .yr i { grid-column: 2; grid-row: 1; justify-self: center; width: 8px; height: 8px; border-radius: 50%; background: #3a4556; }
-  .it { grid-row: 1; min-height: 56px; padding: 9px 11px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--panel); color: var(--text); font: 700 15px/1.2 system-ui, sans-serif; text-align: left; display: flex; align-items: center; gap: 9px; cursor: pointer; overflow-wrap: anywhere; hyphens: auto; -webkit-hyphens: auto; }
-  .it svg { color: var(--c); } .it.L { grid-column: 1; flex-direction: row-reverse; text-align: right; } .it.R { grid-column: 3; } .it span { flex: 1; min-width: 0; }
-  .it[aria-expanded=true] { background: var(--c); color: #14110a; border-color: var(--c); } .it[aria-expanded=true] svg { color: #14110a; } .it.rel { border-color: var(--c); box-shadow: 0 0 0 1.5px var(--c); }
-  .more { grid-column: 1 / -1; grid-row: 2; position: relative; margin-top: 8px; padding: 14px 16px; border-radius: 16px; background: var(--panel2); border: 1.5px solid var(--c); } .more h3 { margin: 0; font-size: 20px; line-height: 1.2; } .more .who { margin: 3px 0 0; color: var(--dim); font-size: 15px; } .more p { margin: 9px 0 0; font-size: 16px; line-height: 1.5; max-width: 62ch; } .more b.l { font-weight: 700; }
-  .acts, .to { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 13px; } .acts button, .acts a { min-height: 46px; padding: 0 16px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--panel); color: var(--text); font: 700 15px/1.15 system-ui, sans-serif; text-decoration: none; display: inline-flex; align-items: center; cursor: pointer; } .acts .hear { background: var(--accent); color: #1c1402; border-color: var(--accent); min-width: 104px; justify-content: center; }
-  .to small { width: 100%; font-size: 14px; color: var(--dim); } .to button { min-height: 44px; padding: 4px 12px; border-radius: 12px; border: 1.5px solid var(--c); background: none; color: var(--text); font: 600 14px/1.15 system-ui, sans-serif; cursor: pointer; }
+  .ten { position: relative; margin: 26px 0 8px; text-align: center; font: 800 22px/1.2 system-ui, sans-serif; font-variant-numeric: tabular-nums; } .ten:first-child { margin-top: 10px; } .ten span { background: var(--bg); padding: 2px 12px; }
+  .yr { position: relative; padding: 5px 0; align-items: center; }
+  .yr time { grid-column: 2; grid-row: 1; justify-self: center; padding: 3px 0; background: var(--bg); color: var(--dim); font: 700 14px system-ui, sans-serif; font-variant-numeric: tabular-nums; } .yr i { grid-column: 2; grid-row: 1; justify-self: center; width: 8px; height: 8px; border-radius: 50%; background: #3a4556; }
+  .it { grid-row: 1; min-height: 58px; padding: 9px 11px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--panel); color: var(--text); font: 700 15px/1.2 system-ui, sans-serif; text-align: left; display: flex; align-items: center; gap: 9px; cursor: pointer; overflow-wrap: break-word; }
+  .it svg { width: 19px; height: 19px; flex: none; color: var(--c); } .it span { flex: 1; min-width: 0; } .it small { display: block; margin-top: 3px; font-weight: 500; font-size: 13px; line-height: 1.25; color: var(--dim); }
+  .it.L { grid-column: 1; flex-direction: row-reverse; text-align: right; } .it.R { grid-column: 3; }
+  .it[aria-expanded=true] { background: var(--c); color: #14110a; border-color: var(--c); } .it[aria-expanded=true] svg, .it[aria-expanded=true] small { color: #14110a; } .it.rel { border-color: var(--c); box-shadow: 0 0 0 1.5px var(--c); }
+  .solo #line::before { left: 24px; } .solo .heads { display: none; } .solo .ten { text-align: left; } .solo .ten span { padding-left: 0; } .solo .yr { grid-template-columns: 50px minmax(0, 1fr); } .solo .yr time, .solo .yr i { grid-column: 1; } .solo .it.R { grid-column: 2; } .solo .it { font-size: 16px; } .solo .it small { font-size: 14px; }
+  .more { grid-column: 1 / -1; grid-row: 2; position: relative; margin-top: 8px; padding: 15px 16px 16px; border-radius: 16px; background: var(--panel2); border: 1.5px solid var(--c); } .more h3 { margin: 0; font-size: 21px; line-height: 1.2; } .more .st { margin: 4px 0 0; color: var(--dim); font-size: 15px; } .more p { margin: 10px 0 0; font-size: 16px; line-height: 1.5; max-width: 62ch; }
+  .more h4 { margin: 18px 0 0; font-size: 15px; }
+  .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; } .acts button, .acts a { min-height: 46px; padding: 0 16px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--panel); color: var(--text); font: 700 15px/1.15 system-ui, sans-serif; text-decoration: none; display: inline-flex; align-items: center; cursor: pointer; } .acts .hear { background: var(--accent); color: #1c1402; border-color: var(--accent); min-width: 104px; justify-content: center; }
+  .use { display: block; width: 100%; margin-top: 8px; padding: 10px 12px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--panel); color: var(--text); text-align: left; font: 400 15px/1.4 system-ui, sans-serif; cursor: pointer; } .use b { display: block; font-weight: 700; } .use b span { font-weight: 500; color: var(--dim); }
+  @media (min-width: 700px) { .uses { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; } .uses .use { margin: 0; } }
   button:focus-visible, a:focus-visible { outline: 3px solid #60a5fa; outline-offset: 2px; }
   .foot { margin: 0; color: var(--dim); font-size: 14px; line-height: 1.45; }
-  @media (max-width: 480px) { .heads, .yr { grid-template-columns: minmax(0, 1fr) 42px minmax(0, 1fr); } .kinds button { font-size: 12.5px; gap: 4px; } .it { font-size: 14px; padding: 8px 9px; gap: 7px; } .yr time { font-size: 13px; } }
-  @media (max-width: 350px) { .kinds svg { display: none; } .it svg { width: 15px; height: 15px; } .it { font-size: 13px; padding: 8px 7px; } }
+  @media (max-width: 480px) { .heads, .yr { grid-template-columns: minmax(0, 1fr) 42px minmax(0, 1fr); } .it { font-size: 14px; padding: 8px 9px; gap: 7px; } .yr time { font-size: 13px; } }
+  @media (max-width: 350px) { #topics button { padding: 0 4px; font-size: 13px; } #views button, #less { font-size: 12px; } #less { padding: 0 6px; } .it svg { display: none; } .it { font-size: 13px; padding: 8px; } }
 </style>
 </head>
 <body>
 <script src="sonic-family.js"></script>
-<div class="wrap">
+<div class="wrap" id="wrap">
   <header><h1>Music History</h1><div class="row"><a class="home" href="index.html">← All synths</a></div></header>
-  <p class="intro">Machines are on the left. The music, and the people who made it, are on the right. Tap anything to read about it and hear what it sounds like.</p>
-  <div class="bar"><div class="kinds" id="kinds" role="group" aria-label="What to show"></div><div class="tens" id="tens" role="group" aria-label="Jump to"></div></div>
-  <div class="heads"><h2>Synths and turntables</h2><h2>Styles and people</h2></div>
+  <p class="intro">Who used what, and the records they made with it. Pick a topic, then tap anything to read about it and hear it.</p>
+  <div class="bar"><div id="topics" role="group" aria-label="Topic"></div>
+    <div class="row2"><div id="views" role="group" aria-label="What to show"><button type="button" data-v="both">Gear and people</button><button type="button" data-v="who">People and albums</button></div><button type="button" id="less">Lesser known</button></div></div>
+  <div class="heads"><h2>Gear and tricks</h2><h2>People and albums</h2></div>
   <div id="line"></div>
   <p class="foot">The sounds were made for this page. They aren’t clips of the records. Some of these dates are argued about, so a year may be off by one or two.</p>
 </div>
@@ -47,49 +55,52 @@
 'use strict';
 (() => {
 const $ = (id) => document.getElementById(id), mk = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
-const ICON = { s: '<path d="M2 5h16v10H2z M6 5v6 M10 5v6 M14 5v6"/>', t: '<circle cx="10" cy="10" r="8"/><circle cx="10" cy="10" r="2.5"/>', m: '<path d="M7 15V4l9-2v11"/><circle cx="4.8" cy="15" r="2.2"/><circle cx="13.8" cy="13" r="2.2"/>', p: '<circle cx="10" cy="6.5" r="3.7"/><path d="M3 18c.6-4.600 3.500-6.200 7-6.200s6.400 1.600 7 6.200"/>' };
-const KINDS = [['s', 'Synths'], ['t', 'Turntables'], ['m', 'Styles'], ['p', 'People']], icon = (k) => `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${ICON[k]}</svg>`;
-const by = {}; HISTORY.forEach((h) => { by[h.id] = h; });
-const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, GO = window.HISTORY_GO;
-let show = { s: 1, t: 1, m: 1, p: 1 }, open = null, tile = {};
-const rel = (h) => new Set(h.to.concat(HISTORY.filter((x) => x.to.includes(h.id)).map((x) => x.id)));
+const ICON = { sy: '<path d="M2 5h16v10H2z M6 5v6 M10 5v6 M14 5v6"/>', tt: '<circle cx="10" cy="10" r="8"/><circle cx="10" cy="10" r="2.5"/>', be: '<path d="M3 3h5.500v5.500H3z M11.500 3H17v5.500h-5.500z M3 11.500h5.500V17H3z M11.500 11.500H17V17h-5.500z"/>', ta: '<circle cx="5.500" cy="8" r="3.500"/><circle cx="14.500" cy="8" r="3.500"/><path d="M5.500 11.500 8 16h4l2.500-4.500"/>' };
+const TOPICS = [['all', 'All'], ['sy', 'Synths'], ['tt', 'Turntables'], ['be', 'Drums'], ['ta', 'Tape']];
+const ALL = GEAR.map((g) => Object.assign(g, { gear: 1 })).concat(WHO), by = {}; ALL.forEach((h) => { by[h.id] = h; });
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let topic = 'all', view = 'both', less = false, open = null, tile = {};
+const hue = (h) => `var(--${topic !== 'all' ? topic : h.in[0]})`, users = (g) => WHO.filter((w) => w.uses[g.id]).sort((a, b) => a.y - b.y);
+const seen = (h) => (topic === 'all' || h.in.includes(topic)) && (less || !h.less) && (view === 'both' || !h.gear);
 
-KINDS.forEach(([k, w]) => { const b = mk('button'); b.type = 'button'; b.style.setProperty('--c', `var(--${k})`); b.innerHTML = icon(k); b.firstChild.style.color = `var(--${k})`; b.append(w); b.onclick = () => { const n = Object.assign({}, show, { [k]: !show[k] }); show = KINDS.some(([x]) => n[x]) ? n : { s: 1, t: 1, m: 1, p: 1 }; if (open && !show[by[open].k]) shut(); draw(); }; b.dataset.k = k; $('kinds').append(b); });
-const tens = [...new Set(HISTORY.map((h) => Math.floor(h.y / 10) * 10))];
-tens.forEach((d) => { const b = mk('button', '', d); b.type = 'button'; b.dataset.d = d; b.onclick = () => { const r = [...document.querySelectorAll('.yr')].find((e) => +e.dataset.y >= d); if (r) to(r, 'start'); }; $('tens').append(b); });
-
-function to(e, where) {   // scroll so it sits under the bar
-  const top = document.querySelector('.bar').getBoundingClientRect().height + 14, r = e.getBoundingClientRect(); window.scrollTo({ top: Math.max(0, scrollY + r.top - top - (where === 'start' ? 0 : 60)), behavior: calm ? 'auto' : 'smooth' });
+TOPICS.forEach(([k, w]) => { const b = mk('button', '', w); b.type = 'button'; b.dataset.k = k; b.style.setProperty('--c', `var(--${k})`); b.onclick = () => { topic = k; again(); }; $('topics').append(b); });
+$('views').querySelectorAll('button').forEach((b) => { b.onclick = () => { view = b.dataset.v; again(); }; });
+$('less').onclick = () => { less = !less; again(); };
+function again() {   // after a change: back to the top of the list, or stay with what is open
+  if (open && !seen(by[open])) shut(); draw(); const bar = document.querySelector('.bar'), top = bar.parentNode.offsetTop + bar.previousElementSibling.offsetTop + bar.previousElementSibling.offsetHeight;
+  if (open) to(tile[open].parentNode, 'auto'); else if (scrollY > top) scrollTo(0, top);
 }
+function to(e, how) { const h = document.querySelector('.bar').getBoundingClientRect().height + 14; window.scrollTo({ top: Math.max(0, scrollY + e.getBoundingClientRect().top - h), behavior: how || (calm ? 'auto' : 'smooth') }); }
 function draw() {
-  const line = $('line'); line.textContent = ''; tile = {}; document.querySelectorAll('#kinds button').forEach((b) => b.setAttribute('aria-pressed', !!show[b.dataset.k]));
-  const years = {}; HISTORY.filter((h) => show[h.k]).forEach((h) => { (years[h.y] = years[h.y] || [[], []])['st'.includes(h.k) ? 0 : 1].push(h); });
-  Object.keys(years).map(Number).sort((a, b) => a - b).forEach((y) => { const [L, R] = years[y]; for (let i = 0; i < Math.max(L.length, R.length); i++) {
-    const row = mk('div', 'yr' + (i ? '' : ' first')); row.dataset.y = y; row.append(i ? mk('i') : mk('time', '', y));
-    [L[i], R[i]].forEach((h, side) => { if (!h) return; const b = mk('button', 'it ' + (side ? 'R' : 'L')); b.type = 'button'; b.lang = 'en'; b.style.setProperty('--c', `var(--${h.k})`); b.innerHTML = icon(h.k); b.append(mk('span', '', h.name)); b.onclick = () => (open === h.id ? shut() : pick(h.id)); b.setAttribute('aria-expanded', 'false'); tile[h.id] = b; if (side) row.append(b); else row.prepend(b); });
-    line.append(row);
-  } });
-  if (open) pick(open, true); spy();
+  const line = $('line'); line.textContent = ''; tile = {}; $('wrap').classList.toggle('solo', view === 'who');
+  $('topics').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.k === topic)); $('views').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === view)); $('less').setAttribute('aria-pressed', less);
+  const years = {}; ALL.filter(seen).forEach((h) => { (years[h.y] = years[h.y] || [[], []])[h.gear ? 0 : 1].push(h); });
+  let ten = 0; Object.keys(years).map(Number).sort((a, b) => a - b).forEach((y) => { const [L, R] = years[y], d = Math.floor(y / 10) * 10;
+    if (d !== ten) { ten = d; const h = mk('div', 'ten'); h.append(mk('span', '', d + 's')); line.append(h); }
+    for (let i = 0; i < Math.max(L.length, R.length); i++) { const row = mk('div', 'yr'); row.append(i ? mk('i') : mk('time', '', y));
+      [L[i], R[i]].forEach((h, side) => { if (!h) return; const b = mk('button', 'it ' + (side ? 'R' : 'L')), s = mk('span', '', h.name); b.type = 'button'; b.style.setProperty('--c', hue(h)); b.innerHTML = `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${ICON[topic !== 'all' ? topic : h.in[0]]}</svg>`;
+        const kit = view === 'who' ? Object.keys(h.uses).map((g) => by[g]).filter((g) => topic === 'all' || g.in.includes(topic)).map((g) => g.name).join(', ') : ''; if (h.gear ? h.trick : h.rec || h.style) s.append(mk('small', '', h.gear ? 'Trick' : h.rec || h.style)); if (kit) s.append(mk('small', '', 'Used: ' + kit));
+        b.append(s); b.onclick = () => (open === h.id ? shut() : pick(h.id)); b.setAttribute('aria-expanded', 'false'); tile[h.id] = b; if (side) row.append(b); else row.prepend(b); });
+      line.append(row); } });
+  if (open) pick(open, true);
 }
 function shut() { HistorySounds.stop(); const m = document.querySelector('.more'); if (m) m.remove(); Object.values(tile).forEach((b) => { b.classList.remove('rel'); b.setAttribute('aria-expanded', 'false'); }); open = null; }
+function jump(id) {   // to something that may be filtered out just now
+  const h = by[id]; shut(); if (topic !== 'all' && !h.in.includes(topic)) topic = h.in[0]; if (h.less) less = true; if (h.gear) view = 'both'; draw(); pick(id); to(tile[id].parentNode); tile[id].focus({ preventScroll: true });
+}
 function pick(id, still) {
-  const h = by[id]; if (!show[h.k]) { show[h.k] = 1; open = null; draw(); }
-  if (!still) shut(); open = id; const b = tile[id], more = mk('div', 'more'); more.style.setProperty('--c', `var(--${h.k})`); b.setAttribute('aria-expanded', 'true');
-  const kin = rel(h); kin.forEach((x) => { if (tile[x]) tile[x].classList.add('rel'); });
-  more.append(mk('h3', '', h.name)); if (h.who) more.append(mk('p', 'who', h.who)); h.text.forEach((t) => more.append(mk('p', '', t)));
-  if (h.listen) { const p = mk('p'); p.append(mk('b', 'l', 'Listen to: '), h.listen[0] + ', ' + h.listen[1]); more.append(p); }
+  const h = by[id]; if (!still) shut(); open = id; const b = tile[id], more = mk('div', 'more'); more.style.setProperty('--c', hue(h)); b.setAttribute('aria-expanded', 'true');
+  const links = h.gear ? users(h).map((w) => [w, w.uses[id]]) : Object.keys(h.uses).map((g) => [by[g], h.uses[g]]); links.forEach(([x]) => { if (tile[x.id]) tile[x.id].classList.add('rel'); });
+  more.append(mk('h3', '', h.name)); if (!h.gear) more.append(mk('p', 'st', h.style + (h.rec ? '. Listen to: ' + h.rec : ''))); h.text.forEach((t) => more.append(mk('p', '', t))); if (h.listen) more.append(mk('p', '', 'Listen to: ' + h.listen + '.'));
   if (h.hear || h.go) { const a = mk('div', 'acts');
     if (h.hear) { const s = mk('button', 'hear', 'Hear it'); s.type = 'button'; let on = false; s.onclick = () => { if (on) return HistorySounds.stop(); on = true; s.textContent = 'Stop'; HistorySounds.play(h.hear, () => { on = false; s.textContent = 'Hear it'; }); }; a.append(s); }
-    if (h.go) { const l = mk('a', '', h.gotext || 'Play ' + GO[h.go]); l.href = h.go; a.append(l); } more.append(a); }
-  const t = mk('div', 'to'); t.append(mk('small', '', 'Goes with')); [...kin].map((x) => by[x]).sort((a, c) => a.y - c.y).forEach((x) => { const c = mk('button', '', x.name + ', ' + x.y); c.type = 'button'; c.style.setProperty('--c', `var(--${x.k})`); c.onclick = () => { pick(x.id); to(tile[x.id].parentNode); tile[x.id].focus({ preventScroll: true }); }; t.append(c); }); more.append(t);
-  b.parentNode.append(more); if (!still) { try { history.replaceState(null, '', '#' + id); } catch (e) {} const r = more.getBoundingClientRect(); if (r.bottom > innerHeight) to(b.parentNode); }
+    if (h.go) { const l = mk('a', '', 'Try ' + GO[h.go]); l.href = h.go; a.append(l); } more.append(a); }
+  if (links.length) { more.append(mk('h4', '', h.gear ? 'Who used it, and how' : 'What they used, and how')); const u = mk('div', 'uses');
+    links.forEach(([x, how]) => { const r = mk('button', 'use'), n = mk('b', '', x.name); r.type = 'button'; if (x.rec) n.append(mk('span', '', ', ' + x.y)); r.append(n, how); r.onclick = () => jump(x.id); u.append(r); }); more.append(u); }
+  b.parentNode.append(more); if (!still) { try { history.replaceState(null, '', '#' + id); } catch (e) {} if (more.getBoundingClientRect().bottom > innerHeight) to(b.parentNode); }
 }
-let due = 0;
-function spy() { due = 0; const top = document.querySelector('.bar').getBoundingClientRect().bottom + 90; let y = tens[0]; for (const r of document.querySelectorAll('.yr')) { if (r.getBoundingClientRect().top > top) break; y = +r.dataset.y; }
-  const d = Math.floor(y / 10) * 10; document.querySelectorAll('#tens button').forEach((b) => { const on = +b.dataset.d === d; if (on && !b.classList.contains('on')) { const s = $('tens'); s.scrollLeft = b.offsetLeft - s.offsetLeft - s.clientWidth / 2 + b.offsetWidth / 2; } b.classList.toggle('on', on); on ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current'); }); }
-addEventListener('scroll', () => { if (!due) due = requestAnimationFrame(spy); }, { passive: true });
 document.addEventListener('visibilitychange', () => { if (document.hidden) HistorySounds.stop(); });
-draw(); const id = location.hash.slice(1); if (by[id]) { pick(id); to(tile[id].parentNode); }
+draw(); const id = location.hash.slice(1); if (TOPICS.some(([k]) => k === id)) { topic = id; draw(); } else if (by[id]) jump(id);
 })();
 </script>
 <script src="sonic-log.js"></script>
