@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import test, { after, before } from 'node:test';
 import { build } from 'esbuild';
 import { tinyCore } from './bridge/tiny-core.mjs';
-import { launch, notWebkit, pw } from './browser.mjs';
+import { launch, notWebkit, pw, webkit } from './browser.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const bundle = async entry => (await build({ entryPoints: [root + entry], bundle: true, format: 'esm', target: 'es2022', write: false, logLevel: 'error' })).outputFiles[0].text;
@@ -39,7 +39,7 @@ after(async () => { await browser?.close(); web?.close(); });
 
 const open = async (ctx, path = '/') => {
   const p = await ctx.newPage();
-  p.on('pageerror', e => errors.push(String(e)));
+  p.on('pageerror', e => { if (!(p.reloads && webkit && /^(Error: )?Cannot load .*gridlet-worker\.js due to access control checks/.test(String(e)))) errors.push(String(e)); }); // how Safari's engine says that a reload cut it off
   await p.goto(home + path); await p.waitForFunction(() => !!globalThis.T);
   return p;
 };
@@ -171,7 +171,7 @@ inPage('worker killed and page reloaded at random during 600 changes: nothing fi
         await told(n, code);
       }));
     }, { from, count, kill }).catch(() => {});
-    if (cut >= 0) { await new Promise(r => setTimeout(r, cut)); reloads++; await p.reload(); await p.waitForFunction(() => !!globalThis.T); }
+    if (cut >= 0) { await new Promise(r => setTimeout(r, cut)); reloads++; p.reloads = true; await p.reload(); await p.waitForFunction(() => !!globalThis.T); }
     await work;
     for (let n = from; n < next; n++) if (!done.some(d => d[0] === n)) uncertain.push(n);
   }
