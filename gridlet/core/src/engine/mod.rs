@@ -88,6 +88,8 @@ pub struct Engine<M: Machine> {
     owed: Vec<(u32, Option<String>, Option<Refused>)>,
     /// The script that is running or waiting, if any. Then nothing else changes the sheet.
     play: Option<play::Play>,
+    /// The script that waits while a check of its rows runs.
+    under: Option<play::Play>,
     /// The last change was typed by a person, so scripts may want to know. Its id.
     typed: Option<String>,
     /// Scripts that a change should start, not begun yet.
@@ -118,7 +120,7 @@ impl<M: Machine> Engine<M> {
         Engine {
             machine, env: Box::new(library::Env::new(store)), seed: 0, live: None, sheets: vec![], world: World::default(), forms: Forms::default(), graph: Graph::new(),
             blank, gone, scratch, spills: Map::default(), loops: Default::default(), job: calc::Job::default(), seeds: vec![], dirty: vec![], changes: calc::Changes::default(),
-            undos: Default::default(), redos: vec![], made: 0, owed: vec![], play: None, typed: None, due: Default::default(), latest: String::new(), desk: Default::default(), trusted: true, queue: Default::default(), cells: vec![], reading: None, later: Default::default(), opening: None, window: None, said: vec![],
+            undos: Default::default(), redos: vec![], made: 0, owed: vec![], play: None, under: None, typed: None, due: Default::default(), latest: String::new(), desk: Default::default(), trusted: true, queue: Default::default(), cells: vec![], reading: None, later: Default::default(), opening: None, window: None, said: vec![],
             slice: 8.0 / 86_400_000.0,
         }
     }

@@ -397,7 +397,7 @@ pub enum Request {
   Edge { from: CellRef, down: i32, right: i32 },
   TextOf { at: Range },
   Paste { at: CellRef, cells: Vec<Vec<String>> },
-  Run { script: Id, handler: String },
+  Run { script: Id, handler: String, at: Option<CellRef>, with: Option<String> },
   Answer { pause: String, value: Value },
   Stop {  },
   Check { at: Range },
@@ -424,7 +424,7 @@ impl Json for Request {
     16 => { let f = t.fields(n, ["from", "down", "right"]); Request::Edge { from: t.get(f[0]), down: t.get(f[1]), right: t.get(f[2]) } }
     17 => { let f = t.fields(n, ["at"]); Request::TextOf { at: t.get(f[0]) } }
     18 => { let f = t.fields(n, ["at", "cells"]); Request::Paste { at: t.get(f[0]), cells: t.get(f[1]) } }
-    19 => { let f = t.fields(n, ["script", "handler"]); Request::Run { script: t.get(f[0]), handler: t.get(f[1]) } }
+    19 => { let f = t.fields(n, ["script", "handler", "at", "with"]); Request::Run { script: t.get(f[0]), handler: t.get(f[1]), at: t.get(f[2]), with: t.get(f[3]) } }
     20 => { let f = t.fields(n, ["pause", "value"]); Request::Answer { pause: t.get(f[0]), value: t.get(f[1]) } }
     21 => { Request::Stop {  } }
     22 => { let f = t.fields(n, ["at"]); Request::Check { at: t.get(f[0]) } }
@@ -450,12 +450,18 @@ impl Json for Request {
     Request::Edge { from, down, right } => { w.open("ask", "edge"); w.put("from", from); w.put("down", down); w.put("right", right); }
     Request::TextOf { at } => { w.open("ask", "text_of"); w.put("at", at); }
     Request::Paste { at, cells } => { w.open("ask", "paste"); w.put("at", at); w.put("cells", cells); }
-    Request::Run { script, handler } => { w.open("ask", "run"); w.put("script", script); w.put("handler", handler); }
+    Request::Run { script, handler, at, with } => { w.open("ask", "run"); w.put("script", script); w.put("handler", handler); w.maybe("at", at); w.maybe("with", with); }
     Request::Answer { pause, value } => { w.open("ask", "answer"); w.put("pause", pause); w.put("value", value); }
     Request::Stop {  } => { w.open("ask", "stop"); }
     Request::Check { at } => { w.open("ask", "check"); w.put("at", at); }
     Request::FindRows { sheet, ids } => { w.open("ask", "find_rows"); w.put("sheet", sheet); w.put("ids", ids); }
   } w.close() }
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct Mark { pub row: u32, pub col: Option<u32>, pub text: String }
+impl Json for Mark {
+  fn read(t: &Tape, n: u32) -> Self { let f = t.fields(n, ["row", "col", "text"]); Mark { row: t.get(f[0]), col: t.get(f[1]), text: t.get(f[2]) } }
+  fn write(&self, w: &mut Writer) { w.open("", ""); w.put("row", &self.row); w.maybe("col", &self.col); w.put("text", &self.text); w.close() }
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct Failed { pub row: u32, pub col: u32, pub check: Check }
@@ -488,10 +494,16 @@ impl Json for OutlineSheet {
   fn write(&self, w: &mut Writer) { w.open("", ""); w.put("id", &self.id); w.put("name", &self.name); w.put("headings", &self.headings); w.put("frozenRows", &self.frozenRows); w.put("frozenCols", &self.frozenCols); w.put("dataRows", &self.dataRows); w.put("shownRows", &self.shownRows); w.put("nextRow", &self.nextRow); w.put("nextCol", &self.nextCol); w.put("hidden", &self.hidden); w.put("heights", &self.heights); w.put("usedRows", &self.usedRows); w.put("usedCols", &self.usedCols); w.put("columns", &self.columns); w.put("buttons", &self.buttons); w.close() }
 }
 #[derive(Clone, Debug, PartialEq)]
-pub struct Outline { pub name: String, pub region: String, pub sheets: Vec<OutlineSheet>, pub names: Vec<NamedRange>, pub looks: Vec<String>, pub canUndo: bool, pub canRedo: bool }
+pub struct Outline { pub name: String, pub region: String, pub sheets: Vec<OutlineSheet>, pub names: Vec<NamedRange>, pub looks: Vec<String>, pub canUndo: bool, pub canRedo: bool, pub listens: Option<Vec<Listen>> }
 impl Json for Outline {
-  fn read(t: &Tape, n: u32) -> Self { let f = t.fields(n, ["name", "region", "sheets", "names", "looks", "canUndo", "canRedo"]); Outline { name: t.get(f[0]), region: t.get(f[1]), sheets: t.get(f[2]), names: t.get(f[3]), looks: t.get(f[4]), canUndo: t.get(f[5]), canRedo: t.get(f[6]) } }
-  fn write(&self, w: &mut Writer) { w.open("", ""); w.put("name", &self.name); w.put("region", &self.region); w.put("sheets", &self.sheets); w.put("names", &self.names); w.put("looks", &self.looks); w.put("canUndo", &self.canUndo); w.put("canRedo", &self.canRedo); w.close() }
+  fn read(t: &Tape, n: u32) -> Self { let f = t.fields(n, ["name", "region", "sheets", "names", "looks", "canUndo", "canRedo", "listens"]); Outline { name: t.get(f[0]), region: t.get(f[1]), sheets: t.get(f[2]), names: t.get(f[3]), looks: t.get(f[4]), canUndo: t.get(f[5]), canRedo: t.get(f[6]), listens: t.get(f[7]) } }
+  fn write(&self, w: &mut Writer) { w.open("", ""); w.put("name", &self.name); w.put("region", &self.region); w.put("sheets", &self.sheets); w.put("names", &self.names); w.put("looks", &self.looks); w.put("canUndo", &self.canUndo); w.put("canRedo", &self.canRedo); w.maybe("listens", &self.listens); w.close() }
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct Listen { pub script: Id, pub handler: String }
+impl Json for Listen {
+  fn read(t: &Tape, n: u32) -> Self { let f = t.fields(n, ["script", "handler"]); Listen { script: t.get(f[0]), handler: t.get(f[1]) } }
+  fn write(&self, w: &mut Writer) { w.open("", ""); w.put("script", &self.script); w.put("handler", &self.handler); w.close() }
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct Summary { pub count: u32, pub numbers: u32, pub sum: Option<String>, pub average: Option<String> }
@@ -501,7 +513,7 @@ impl Json for Summary {
 }
 #[derive(Clone, Debug, PartialEq)]
 pub enum Reply {
-  Done { tx: Option<String>, changes: Option<Vec<Change>>, book: Option<Book>, outline: Option<Outline>, values: Option<Vec<Vec<Value>>>, text: Option<String>, summary: Option<Summary>, cell: Option<CellRef>, failed: Option<Vec<Failed>>, rows: Option<Vec<Run>>, places: Option<Vec<i32>> },
+  Done { tx: Option<String>, changes: Option<Vec<Change>>, book: Option<Book>, outline: Option<Outline>, values: Option<Vec<Vec<Value>>>, text: Option<String>, summary: Option<Summary>, cell: Option<CellRef>, failed: Option<Vec<Failed>>, rows: Option<Vec<Run>>, places: Option<Vec<i32>>, marks: Option<Vec<Mark>> },
   Refused { why: Refusal, op: Option<u32>, message: String },
   Journal { entry: JournalEntry },
   Pause { pause: String, wants: Any },
@@ -510,7 +522,7 @@ pub enum Reply {
 }
 impl Json for Reply {
   fn read(t: &Tape, n: u32) -> Self { match t.tag(n, "say", &["done", "refused", "journal", "pause", "view", "crashed"]) {
-    0 => { let f = t.fields(n, ["tx", "changes", "book", "outline", "values", "text", "summary", "cell", "failed", "rows", "places"]); Reply::Done { tx: t.get(f[0]), changes: t.get(f[1]), book: t.get(f[2]), outline: t.get(f[3]), values: t.get(f[4]), text: t.get(f[5]), summary: t.get(f[6]), cell: t.get(f[7]), failed: t.get(f[8]), rows: t.get(f[9]), places: t.get(f[10]) } }
+    0 => { let f = t.fields(n, ["tx", "changes", "book", "outline", "values", "text", "summary", "cell", "failed", "rows", "places", "marks"]); Reply::Done { tx: t.get(f[0]), changes: t.get(f[1]), book: t.get(f[2]), outline: t.get(f[3]), values: t.get(f[4]), text: t.get(f[5]), summary: t.get(f[6]), cell: t.get(f[7]), failed: t.get(f[8]), rows: t.get(f[9]), places: t.get(f[10]), marks: t.get(f[11]) } }
     1 => { let f = t.fields(n, ["why", "op", "message"]); Reply::Refused { why: t.get(f[0]), op: t.get(f[1]), message: t.get(f[2]) } }
     2 => { let f = t.fields(n, ["entry"]); Reply::Journal { entry: t.get(f[0]) } }
     3 => { let f = t.fields(n, ["pause", "wants"]); Reply::Pause { pause: t.get(f[0]), wants: t.get(f[1]) } }
@@ -518,7 +530,7 @@ impl Json for Reply {
     _ => { let f = t.fields(n, ["message"]); Reply::Crashed { message: t.get(f[0]) } }
   } }
   fn write(&self, w: &mut Writer) { match self {
-    Reply::Done { tx, changes, book, outline, values, text, summary, cell, failed, rows, places } => { w.open("say", "done"); w.maybe("tx", tx); w.maybe("changes", changes); w.maybe("book", book); w.maybe("outline", outline); w.maybe("values", values); w.maybe("text", text); w.maybe("summary", summary); w.maybe("cell", cell); w.maybe("failed", failed); w.maybe("rows", rows); w.maybe("places", places); }
+    Reply::Done { tx, changes, book, outline, values, text, summary, cell, failed, rows, places, marks } => { w.open("say", "done"); w.maybe("tx", tx); w.maybe("changes", changes); w.maybe("book", book); w.maybe("outline", outline); w.maybe("values", values); w.maybe("text", text); w.maybe("summary", summary); w.maybe("cell", cell); w.maybe("failed", failed); w.maybe("rows", rows); w.maybe("places", places); w.maybe("marks", marks); }
     Reply::Refused { why, op, message } => { w.open("say", "refused"); w.put("why", why); w.maybe("op", op); w.put("message", message); }
     Reply::Journal { entry } => { w.open("say", "journal"); w.put("entry", entry); }
     Reply::Pause { pause, wants } => { w.open("say", "pause"); w.put("pause", pause); w.put("wants", wants); }
@@ -623,4 +635,4 @@ impl Json for RequestCopyWhat {
   fn write(&self, w: &mut Writer) { w.text(Self::WORDS[*self as usize]) }
 }
 #[cfg(not(target_arch = "wasm32"))]
-crate::json::for_tests!(Run Range CellRef SourceDialect Source Content Value ProblemCode EdgeWidth Edge StyleAlign StyleValign Style Condition Check SortKey Target OpClearWhat OpInsertAxis OpDeleteAxis OpSizeAxis OpSheetDo OpSettingKey Op By Transaction JournalEntry Cell Column Row When Button Sheet NamedRange NamedStyle Script BookGridlet Book Refusal RequestCopyWhat Request Failed Change OutlineColumn RowHeight OutlineSheet Outline Summary Reply Message Answer);
+crate::json::for_tests!(Run Range CellRef SourceDialect Source Content Value ProblemCode EdgeWidth Edge StyleAlign StyleValign Style Condition Check SortKey Target OpClearWhat OpInsertAxis OpDeleteAxis OpSizeAxis OpSheetDo OpSettingKey Op By Transaction JournalEntry Cell Column Row When Button Sheet NamedRange NamedStyle Script BookGridlet Book Refusal RequestCopyWhat Request Mark Failed Change OutlineColumn RowHeight OutlineSheet Outline Listen Summary Reply Message Answer);

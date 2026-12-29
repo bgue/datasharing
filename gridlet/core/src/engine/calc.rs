@@ -285,7 +285,7 @@ impl<M: Machine> Engine<M> {
         self.env.store.end();
         if self.env.store.untidy() && !self.desk_in_use() {
             let mut slots = script::Book::slots(self);
-            if let Some(p) = &self.play { slots.extend(p.run.slots(&self.env.store)) }
+            for p in self.play.iter().chain(&self.under) { slots.extend(p.run.slots(&self.env.store)) }
             self.env.store.tidy(&slots);
         }
     }

@@ -46,10 +46,12 @@ export class GridView implements View {
       onDo: () => { void this.#menu?.everything(); }, onMenu: ({ x, y }) => { void this.#menu?.near(x, y); }, ...this.options,
       onSelect: areas => {
         const last = areas.at(-1)!, name = this.#layout.sheet + rectName(last);
-        if (name !== this.#selected) { this.#selected = name; stage.select(toRange(this.#layout.sheet, last)); }
+        if (name !== this.#selected) { this.#selected = name; stage.select(toRange(this.#layout.sheet, last)); this.#player?.selected({ sheet: this.#layout.sheet, ...this.#grid!.sel.active }); }
       },
     });
+    const kit = stage.forms?.();
     this.#player = new Player(this.#grid, {
+      ...(kit ? { hold: (at: Range, service?: string) => kit.then(k => k.hold(at, service), e => (e as Error).message), settle: (kept: boolean) => { void this.#kit?.settle(kept); } } : {}),
       ask: port.ask, sheet: () => this.#layout.sheet, reach: stage.reach, go: at => { void this.#show(at); }, region: () => this.#region, write: !!this.options.scripts,
       scripts: () => stage.ask({ ask: 'save' }).then(({ book }) => ({ scripts: book!.scripts, buttons: book!.sheets.flatMap(s => s.buttons.map(b => b.label)) })),
     });
@@ -62,10 +64,11 @@ export class GridView implements View {
     this.#tellMenu();
     this.#player.buttons(this.#buttons);
     this.#state();
-    if (stage.status().editing) void this.#player.happened('open');
+    this.#player.hears(this.#outline.listens ?? []);
+    if (stage.status().editing) this.#player.happened('open');
     this.#refresh(); // for whatever changed while the grid was being made
     // Not waited for: the sheet can be used meanwhile, and the bridge tells the host if it fails.
-    stage.forms?.().then(kit => { if (!this.#gone && this.#grid) { this.#kit = kit; kit.attach(this.#grid, id => this.#turn(id)); } }, () => {});
+    kit?.then(kit => { if (!this.#gone && this.#grid) { this.#kit = kit; kit.attach(this.#grid, id => this.#turn(id), (script, handler, at, reply) => this.#player?.start({ script, handler, at, with: reply })); } }, () => {});
   }
   show(shown: Shown) {
     // The outline may be a moment behind what is on the screen.
@@ -183,7 +186,7 @@ export class GridView implements View {
         this.#again = false;
         const layout = await this.#learn().catch(() => null); if (!layout || this.#gone) continue;
         if (this.#next === layout.sheet) this.#next = '';
-        this.#player?.buttons(this.#buttons);
+        this.#player?.buttons(this.#buttons); this.#player?.hears(this.#outline.listens ?? []);
         const text = JSON.stringify(layout), other = text !== this.#sent;
         this.#layout = layout; this.#sent = text;
         this.#tellMenu();

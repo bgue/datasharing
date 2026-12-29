@@ -223,7 +223,11 @@ A called function's frame follows its caller's.
 
 **Rows.** `delete` blanks the row at once and leaves it in place; `repeat` passes over it; writing to it fails. `sort` moves whole rows with their formulas and rules, and rows deleted before it go then. All of it is one transaction in the end: for each `sort`, the cells set before it, the rows deleted before it, and the sort itself.
 
-**What a script asks of the page,** as `wants` in a `pause`: `ask`, `tell`, `wait` and `call` wait for an answer. `note`, `go` and `progress` don't.
+**What a script asks of the page,** as `wants` in a `pause`: `ask`, `tell`, `wait`, `call` and `submit` wait for an answer. `note`, `go`, `progress`, `run` and `forget` don't.
+
+**Submitting.** `submit` gives rows and perhaps a service. The page checks them and answers with blank, or with a sentence that becomes the problem. Meanwhile, and only then, a second script may run: an `on check of …`, whose `marks` come with its `done`. The page holds entries until the script's own `done`, and drops them if it is refused or after `forget`.
+
+**Scripts that start by themselves.** The outline's `listens` names the handlers that the page starts. After a person's change, `run` names one for each row that `on change of …` is waiting for; the page asks for each to run in turn.
 
 **Smaller rules**
 

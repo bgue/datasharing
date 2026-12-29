@@ -9,6 +9,10 @@ export type Wants =
   | { want: 'tell'; text: string }
   | { want: 'note'; text: string }
   | { want: 'run'; script: string; handler: string }
+  /** Rows to check and, if there is a service, to send once the script is done. */
+  | { want: 'submit'; service?: string; at: Range }
+  /** What it has submitted isn't to be sent after all. */
+  | { want: 'forget' }
   | { want: 'go'; at: Range }
   | { want: 'progress'; at: number; of: number }
   | Calling

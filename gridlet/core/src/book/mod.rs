@@ -171,7 +171,7 @@ impl Live {
         crate::sort::by_name(&mut looks, |n| n);
         Outline {
             name: self.name.clone(), region: self.region.clone(), sheets: self.pages.iter().map(sheet).collect(), names: self.names(), looks,
-            canUndo: !self.undos.is_empty(), canRedo: !self.redos.is_empty(),
+            canUndo: !self.undos.is_empty(), canRedo: !self.redos.is_empty(), listens: None,
         }
     }
     /// Puts a conditional style on top of one from `style`.

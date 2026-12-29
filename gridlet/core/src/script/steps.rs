@@ -85,6 +85,8 @@ pub struct Do { pub op: Op, pub line: u32, pub caught: Option<Catch> }
 pub enum Request {
     Tell(Var), Wait(Var), Ask { text: Var, kind: Asked, several: bool, from: Option<Var>, start: Option<Var> },
     /// A service by its name, or an address.
+    /// The rows that `help::FIT` was given.
+    Send(Option<String>),
     Call { to: Result<String, Var>, using: Option<String>, with: Var, within: Option<Var> },
 }
 #[derive(Clone, Debug)]
@@ -117,7 +119,7 @@ pub fn plan(script: &Script, book: &dyn Book) -> Result<Plan, Vec<Mistake>> {
     }
     let mut plan = Plan::default();
     for f in &script.functions { let f = Maker::new(book, &sigs, &mut plan, &mut m, Some(f), script).func(&f.name, f.line, &f.inputs, &f.body); plan.funcs.push(f) }
-    for h in &script.handlers { let f = Maker::new(book, &sigs, &mut plan, &mut m, None, script).func("", h.line, &[], &h.body); plan.funcs.push(f) }
+    for h in &script.handlers { let f = Maker::new(book, &sigs, &mut plan, &mut m, None, script).func("", h.line, &if let super::read::Event::Reply(_) = h.event { vec![("reply".to_string(), None)] } else { vec![] }, &h.body); plan.funcs.push(f) }
     if m.is_empty() { Ok(plan) } else {
         super::in_order(&mut m);
         // `add` looks at its place twice.
@@ -186,9 +188,9 @@ impl<'a> Maker<'a> {
         self.line = line;
         let (mut set, mut each) = (vec![], vec![]);
         names(body, &mut set, &mut each);
-        for (i, _) in inputs { self.declare(i, Rowy::Maybe) }
-        // Variable 0 of a handler is the row the runner was given.
+        // Variable 0 of a handler is the row the runner was given. Then comes a reply, if it is about one.
         if !self.function { self.declare("row", Rowy::Maybe) }
+        for (i, _) in inputs { self.declare(i, Rowy::Maybe) }
         for n in set { self.declare(n, Rowy::Never) }
         for n in each { self.declare(n, Rowy::Maybe); let v = self.vars[&n.to_lowercase()]; self.rowy[v as usize] = Rowy::Maybe; self.items.insert(v); }
         self.next = self.rowy.len() as Var;
@@ -342,6 +344,45 @@ impl<'a> Maker<'a> {
                 let Some(on) = self.on(sheet, *at, *end) else { return };
                 match self.book.column(on, by) { Some(col) => self.help(help::SORT, [H::Num(on.into()), H::Num(col), H::Num((*down).into())]), None => self.wrong_line(&words::no_column(by)) }
             }
+            What::Submit(x, to) => {
+                let e = Ex::new(x, self.sigs);
+                let n = x.root();
+                let rows = |sheet, rows| Area { sheet, col: 0, cols: 1, rows };
+                let args = match e.kind(n) {
+                    Kind::Name(name) => match (self.vars.get(&name.to_lowercase()), self.book.sheet(name)) {
+                        (Some(&v), _) if self.rowy[v as usize] != Rowy::Never => [H::Var(v), H::Num(0), H::No],
+                        (None, Some(sheet)) => { let a = self.area(rows(sheet, None)); [H::Num(a), H::Num(1), H::No] }
+                        _ => { self.wrong::<()>(&e, n, words::ROWS_WHAT); return }
+                    },
+                    Kind::Cell(_) | Kind::On(..) | Kind::Range(..) | Kind::Rows(..) => match self.named(&e, n) {
+                        Some(Named::Area(a)) => { let a = self.area(rows(a.sheet, a.rows)); [H::Num(a), H::Num(1), H::No] }
+                        Some(Named::Place(Place::Cell(c))) => { let at = super::unpack(c); let a = self.area(rows(at.sheet, Some((at.row, 1)))); [H::Num(a), H::Num(1), H::No] }
+                        Some(_) => { self.wrong::<()>(&e, n, words::ROWS_WHAT); return }
+                        None => return,
+                    },
+                    _ => { self.wrong::<()>(&e, n, words::ROWS_WHAT); return }
+                };
+                self.help(help::FIT, args);
+                self.pause(Request::Send(to.clone()), None);
+                self.help(help::SENT, [H::No, H::No, H::No]);
+            }
+            What::Mark(x, text) => {
+                let said = self.temp();
+                self.convert(text, said, Step::Text);
+                let e = Ex::new(x, self.sigs);
+                let n = x.root();
+                let (row, path) = match e.kind(n) {
+                    Kind::Name(name) => match self.vars.get(&name.to_lowercase()) { Some(&v) if self.rowy[v as usize] != Rowy::Never => (v, help::ALL), _ => { self.wrong::<()>(&e, n, words::MARK_WHAT); return } },
+                    Kind::Dot(_, name) => match self.named(&e, n) {
+                        Some(Named::Place(Place::Column { row, .. })) => { let p = self.path(vec![name.clone()]); (row, p) }
+                        Some(Named::Path(row, path)) => (row, path),
+                        Some(_) => { self.wrong::<()>(&e, n, words::MARK_WHAT); return }
+                        None => return,
+                    },
+                    _ => { self.wrong::<()>(&e, n, words::MARK_WHAT); return }
+                };
+                self.help(help::FAULT, [H::Var(row), H::Var(said), H::Num(path)]);
+            }
             What::Go(x) => self.go(x),
             What::Progress(x, y) => {
                 let (a, b) = (self.temp(), self.temp());
@@ -408,6 +449,7 @@ impl<'a> Maker<'a> {
         self.help(help::RECORD, [H::Num(path), H::Num(count), H::Var(to)]);
     }
     fn pause(&mut self, ask: Request, to: Option<Var>) {
+        self.help(help::MAY, [H::No, H::No, H::No]);
         self.plan.requests.push(ask);
         let (ask, resume) = (self.plan.requests.len() as u32 - 1, self.label());
         self.op(Op::Pause { ask, to, resume });

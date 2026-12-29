@@ -409,7 +409,7 @@ Embedded sheets will mostly be used at work. A host can set `style: 'professiona
 
 ## 8. Forms, services and offline
 
-**Built, as the add-on `gridlet-forms.js` (12 KB), off unless the host switches it on:** the form (8.1), checks, the outbox (8.3), and the host's calls. `call` in scripts is built and needs no add-on. **Not built yet:** `submit`, `check` and `mark` in scripts; script checks; the live modes; a standalone app that opens offline.
+**Built, as the add-on `gridlet-forms.js` (12 KB), off unless the host switches it on:** the form (8.1), checks, the outbox (8.3), and the host's calls. `submit`, `check` and `mark` in scripts, `on check of …` and `on reply from …` are built too. `call` in scripts needs no add-on. **Not built yet:** the live modes; a standalone app that opens offline.
 
 ```js
 createGridlet(element, {
@@ -426,7 +426,7 @@ A form is another view of a sheet: one row at a time, one field per column. Ther
 
 **Checks** belong to columns and run as people type, offline too: needed, number between, one of a list, date range, text pattern, or a script. A failed check marks the field with a sentence.
 
-**Submit** checks everything and saves the entry. The host says which service a sheet's entries go to. Changing what Submit does, by script, comes with `submit` in scripts.
+**Submit** checks everything and saves the entry. The host says which service a sheet's entries go to. A script can add checks of its own with `on check of …`, or submit rows itself, to that service or another.
 
 ### 8.2 Two ways to use a service
 

@@ -1,5 +1,5 @@
 import type { Id, RowId } from '../c1';
-import { type Json, key, type Service } from './plain';
+import { below, type Json, key, type Service } from './plain';
 export { key, safe, type Json, type Service } from './plain';
 
 /**
@@ -15,13 +15,15 @@ export interface Entry {
   id: string;
   /** The book on this device that it came from. One that isn't kept begins with `~`. */
   home: string;
-  user: string; service: string; form: string; sheet: Id; rows: RowId[];
+  user: string; service: string; /** Below the service's address, as `/new`. */ path?: string; form: string; sheet: Id; rows: RowId[];
   /** Exactly what is sent. Gone once it has arrived. */
   body: string;
   state: State; tries: number; savedAt: string;
   /** Not before this time, ms. `told`: the service asked for that. */
   after?: number; told?: boolean;
   problems?: Problem[]; reply?: RowValues[]; message?: string;
+  /** All that the service said, for `on reply from …`. Gone once that has run. */
+  data?: string;
 }
 export interface Counts { waiting: number; /** Need a person. */ attention: number; /** Waiting until someone signs in again. */ signIn: boolean }
 export interface Hooks {
@@ -29,10 +31,12 @@ export interface Hooks {
   home: string; user: string;
   /** Puts a service's answer in the sheet. False: not now. */
   write(e: Entry): Promise<boolean>;
+  /** Once for each entry that has arrived. */
+  replied(e: Entry): void;
   changed(): void;
 }
 
-const TIMEOUT = 30_000, FIRST = 2000, LONGEST = 300_000, DAY = 864e5, KEEP_SENT = 500, OUTSIDE = 1e15;
+const TIMEOUT = 30_000, FIRST = 2000, LONGEST = 300_000, DAY = 864e5, KEEP_SENT = 500, OUTSIDE = 1e15, MOST_DATA = 1e6;
 const UNSENT: State[] = ['waiting', 'sending'], ATTENTION: State[] = ['fix', 'clash', 'help'];
 const unsent = (e: Entry) => UNSENT.includes(e.state);
 
@@ -118,7 +122,7 @@ class Store {
 
 // ---- what services say
 
-type Told = { to: 'accepted'; reply: RowValues[] } | { to: 'fix'; problems: Problem[]; message?: string } | { to: 'clash'; reply: RowValues[]; message?: string }
+type Told = { to: 'accepted'; reply: RowValues[]; data?: string } | { to: 'fix'; problems: Problem[]; message?: string } | { to: 'clash'; reply: RowValues[]; message?: string }
   | { to: 'help'; message: string } | { to: 'signIn' } | { to: 'again'; after?: number };
 const plain = (v: unknown): v is Json => v === null || ['string', 'number', 'boolean'].includes(typeof v);
 const text = (v: unknown) => typeof v === 'string' ? v.slice(0, 500) : undefined;
@@ -135,7 +139,7 @@ export function understood(status: number, body = '', retryAfter?: number): Told
   if (status >= 200 && status < 300) {
     // A sign-in page or a hotel's Wi-Fi page also says 200. Asking again is safe, because the key is the same.
     if (body.trim() && !said) return { to: 'help', message: 'unreadable' };
-    return { to: 'accepted', reply: rowsOf(said?.rows) };
+    return { to: 'accepted', reply: rowsOf(said?.rows), ...(said && body.length <= MOST_DATA ? { data: body } : {}) };
   }
   if (status === 401 || status === 403) return { to: 'signIn' };
   if (status === 408 || status === 429 || status >= 500) return { to: 'again', ...(retryAfter === undefined ? {} : { after: retryAfter }) };
@@ -183,9 +187,9 @@ export class Outbox {
 
   named() { return this.#store.named(this.hooks.home); }
   /** Whether it is on this device. Entries for the same rows that are of no use any more go at the same time. */
-  async add(e: Pick<Entry, 'id' | 'service' | 'form' | 'sheet' | 'rows' | 'body' | 'savedAt'>): Promise<boolean> {
+  async add(e: Pick<Entry, 'id' | 'service' | 'path' | 'form' | 'sheet' | 'rows' | 'body' | 'savedAt'>): Promise<boolean> {
     const { home, user } = this.hooks;
-    const kept = await this.#store.add({ ...e, home, user, state: 'waiting', tries: 0 }, old => !(old.state === 'sending' || old.state === 'accepted' || old.state === 'waiting' && old.tries > 0));
+    const kept = await this.#store.add({ ...e, home, user, state: 'waiting', tries: 0 }, old => old.path === e.path && !(old.state === 'sending' || old.state === 'accepted' || old.state === 'waiting' && old.tries > 0));
     // Browsers clear what isn't persistent when they need room. Some ask the person, so once is enough.
     if (!this.#asked) { this.#asked = true; void navigator.storage?.persist?.().catch(() => {}); }
     this.#tell(); void this.#flush();
@@ -230,8 +234,9 @@ export class Outbox {
         at = e.seq;
         // Doing it twice after a crash changes nothing.
         if (e.reply?.length && !await this.hooks.write(e)) { setTimeout(() => { if (!this.#closed) void this.settle(); }, 1000); return; }
-        await this.#store.change(e.id, ({ reply, ...e }) => e.state === 'accepted' ? { ...e, state: 'sent' } : undefined);
-        this.#tell();
+        // Of several tabs, the one that makes this step tells the scripts.
+        const mine = await this.#store.change(e.id, ({ reply, data, ...e }) => e.state === 'accepted' ? { ...e, state: 'sent' } : undefined);
+        this.#tell(); if (mine) this.hooks.replied(e);
       }
     })().catch(() => {}).finally(() => { this.#settling = null; });
   }
@@ -291,7 +296,7 @@ export class Outbox {
     for (let e = await this.#store.next(0, ['accepted'], lost); e; e = await this.#store.next(e.seq, ['accepted'], lost)) await this.#store.change(e.id, () => null);
   }
   async #post(e: Entry): Promise<Told> {
-    const s = this.hooks.services[e.service]!, url = new URL(s.url, document.baseURI).href;
+    const s = this.hooks.services[e.service]!, url = below(s.url, e.path);
     let headers: Record<string, string>;
     try { headers = { ...await s.headers?.(), 'Content-Type': 'application/json', 'Idempotency-Key': e.id }; } catch { return { to: 'signIn' }; }
     const end = new AbortController(), timer = setTimeout(() => end.abort(), TIMEOUT), stop = () => end.abort(); this.#stop.signal.addEventListener('abort', stop);

@@ -110,20 +110,22 @@ export type Request =
   | { ask: 'edge'; from: CellRef; down: number; right: number }
   | { ask: 'text_of'; at: Range }
   | { ask: 'paste'; at: CellRef; cells: string[][] }
-  | { ask: 'run'; script: Id; handler: string }
+  | { ask: 'run'; script: Id; handler: string; at?: CellRef; with?: string }
   | { ask: 'answer'; pause: string; value: Value }
   | { ask: 'stop' }
   | { ask: 'check'; at: Range }
   | { ask: 'find_rows'; sheet: Id; ids: RowId[] };
+export interface Mark { row: number; col?: number; text: string }
 export interface Failed { row: number; col: number; check: Check }
 export interface Change { sheet: Id; row: RowId; col: ColId; before: Value; after: Value }
 export interface OutlineColumn { at: number; id: ColId; name?: string; px?: number; rule?: Source; total?: Source; checks?: Check[]; keep?: Condition }
 export interface RowHeight { at: number; px: number }
 export interface OutlineSheet { id: Id; name: string; headings: number; frozenRows: number; frozenCols: number; dataRows: number; shownRows: number; nextRow: number; nextCol: number; hidden: Run[]; heights: RowHeight[]; usedRows: number; usedCols: number; columns: OutlineColumn[]; buttons: Button[] }
-export interface Outline { name: string; region: string; sheets: OutlineSheet[]; names: NamedRange[]; looks: string[]; canUndo: boolean; canRedo: boolean }
+export interface Outline { name: string; region: string; sheets: OutlineSheet[]; names: NamedRange[]; looks: string[]; canUndo: boolean; canRedo: boolean; listens?: Listen[] }
+export interface Listen { script: Id; handler: string }
 export interface Summary { count: number; numbers: number; sum?: string; average?: string }
 export type Reply =
-  | { say: 'done'; tx?: string; changes?: Change[]; book?: Book; outline?: Outline; values?: Value[][]; text?: string; summary?: Summary; cell?: CellRef; failed?: Failed[]; rows?: Run[]; places?: number[] }
+  | { say: 'done'; tx?: string; changes?: Change[]; book?: Book; outline?: Outline; values?: Value[][]; text?: string; summary?: Summary; cell?: CellRef; failed?: Failed[]; rows?: Run[]; places?: number[]; marks?: Mark[] }
   | { say: 'refused'; why: Refusal; op?: number; message: string }
   | { say: 'journal'; entry: JournalEntry }
   | { say: 'pause'; pause: string; wants: unknown }

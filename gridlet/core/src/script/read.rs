@@ -26,6 +26,8 @@ pub enum What {
     Insert { sheet: String, at: u32, end: u32, with: Vec<(String, Expr)> },
     Delete(Expr), Sort { sheet: String, by: String, at: u32, end: u32, down: bool },
     Go(Expr), Progress(Expr, Expr),
+    /// Rows, and the service they go to; without one they are only checked.
+    Submit(Expr, Option<String>), Mark(Expr, Expr),
     Call { to: Result<String, Expr>, using: Option<String>, with: Vec<(String, Expr)>, within: Option<Expr>, into: Option<Expr> },
 }
 /// What kind of answer a question wants.
@@ -33,7 +35,7 @@ pub enum What {
 pub enum Kind { Text, LongText, Number, Date, YesNo }
 /// When a handler runs. Places are as typed, a button's name without its brackets.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Event { Click(String), Change(String), Open, Online, Offline }
+pub enum Event { Click(String), Change(String), Select(String), Check(String), Reply(String), Open, Online, Offline }
 impl Event {
     pub fn same(&self, other: &Event) -> bool { format!("{self:?}").to_lowercase() == format!("{other:?}").to_lowercase() }
 }
@@ -59,7 +61,7 @@ pub fn read(text: &str) -> (Script, Vec<Mistake>) {
     let mut script = Script::default();
     for l in &lines {
         let l = Cursor::new(*l);
-        script.records |= l.is("call") || l.toks.windows(2).any(|t| t[1].t == T::Open && l.slice(t[0]).eq_ignore_ascii_case("record"));
+        script.records |= l.is("call") || l.toks.windows(2).any(|t| l.slice(t[0]).eq_ignore_ascii_case("on") && l.slice(t[1]).eq_ignore_ascii_case("reply")) || l.toks.windows(2).any(|t| t[1].t == T::Open && l.slice(t[0]).eq_ignore_ascii_case("record"));
         script.deletes |= l.is("delete");
     }
     while let Some(mut l) = r.next() {
@@ -168,8 +170,9 @@ fn event(l: &mut Cursor) -> Res<Event> {
     let event = match l.word().to_lowercase().as_str() {
         "click" => Event::Click(place(l, "of")?),
         "change" => Event::Change(place(l, "of")?),
-        // These would never run yet, so nobody should be left waiting for them.
-        "select" | "check" | "reply" => return Err(l.wrong(words::later(&format!("on {}", l.word().to_lowercase())))),
+        "select" => Event::Select(place(l, "of")?),
+        "check" => Event::Check(place(l, "of")?),
+        "reply" => Event::Reply(place(l, "from")?),
         "open" => { l.p += 1; Event::Open }
         "online" => { l.p += 1; Event::Online }
         "offline" => { l.p += 1; Event::Offline }
@@ -371,7 +374,10 @@ fn simple(word: &str, l: &mut Cursor) -> Res<What> {
         "progress" => { let x = l.expr()?; l.need("of", words::PROGRESS_OF)?; What::Progress(x, l.expr()?) }
         "call" => call(l)?,
         "undo" => What::Undo,
-        "open" | "submit" | "check" | "mark" => {
+        "submit" => { let x = l.expr()?; l.need("to", words::SUBMIT_TO)?; What::Submit(x, Some(service(l)?)) }
+        "check" => What::Submit(l.expr()?, None),
+        "mark" => { let x = l.expr()?; l.need("with", words::MARK_WITH)?; What::Mark(x, l.expr()?) }
+        "open" => {
             l.p -= 1;
             return Err(l.wrong(words::later(word)));
         }
@@ -394,12 +400,14 @@ fn fields(l: &mut Cursor) -> Res<Vec<(String, Expr)>> {
         if !l.take_mark(T::Comma) { return Ok(out) }
     }
 }
+/// `orders.new`
+fn service(l: &mut Cursor) -> Res<String> {
+    let mut name = l.label(words::CALL_WHAT)?.0;
+    while l.take_mark(T::Dot) { name = format!("{name}.{}", l.label(words::CALL_WHAT)?.0) }
+    Ok(name)
+}
 fn call(l: &mut Cursor) -> Res<What> {
-    let to = if l.peek().t == T::Text { Err(l.expr()?) } else {
-        let mut name = l.label(words::CALL_WHAT)?.0;
-        while l.take_mark(T::Dot) { name = format!("{name}.{}", l.label(words::CALL_WHAT)?.0) }
-        Ok(name)
-    };
+    let to = if l.peek().t == T::Text { Err(l.expr()?) } else { Ok(service(l)?) };
     let (mut using, mut with, mut within, mut into) = (None, None, None, None);
     loop {
         let twice = l.wrong(words::TWICE.into());

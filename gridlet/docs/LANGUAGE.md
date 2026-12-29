@@ -275,9 +275,9 @@ end
 | `go to X` | Moves the selection |
 | `do f(x)` or `do "action name"` | Runs a function, or anything from **Do…** including host actions |
 | `call S with a: 1 into X` | Asks a service and waits. Optional `using "GET"` (the default is `POST`) and `within 60 seconds` |
-| `submit X to S` | Checks a row or rows, then saves them to be sent |
-| `check X` | Runs the checks. Stops the script if any fail |
-| `mark X with Y` | Shows a problem on a cell or field |
+| `submit X to S` | Checks a row or rows, as they are at that moment, and sends them once the script is done. `X` is `row`, a sheet, or rows such as `2:5`, up to 1,000. Not after `sort` in the same script |
+| `check X` | Runs the checks. If any fail, that is a problem like any other: it ends the script, or `try` catches it |
+| `mark X with Y` | In `on check`: says what is wrong with a column of the row, such as `row.quantity`, or with all of `row` |
 | `undo` | Only in `on change of …`: takes back that change and all that the script did, and ends it |
 | `give X` | Returns a value from a `to` function and leaves it |
 | `stop` | Ends the script and keeps its changes |
@@ -288,7 +288,10 @@ end
 - `price` alone is that column on the sheet that changed; `Orders.price` is on that sheet only.
 - `on open` runs when the sheet appears on the page and can be edited. `on online` and `on offline` run when the connection comes and goes.
 - Typing goes on while such a script runs, for up to a second.
-- *Later:* `select of`, `check of` and `reply from`.
+- `on select of` runs once the person has stayed on a cell for a moment. `row` is its row.
+- `on check of` runs for each row when it is submitted, from a form, a script or the host, after the column's own checks. It only looks and marks: it can't change cells, ask or call.
+- `on reply from` runs once for each entry the service has taken, after its values are in the row.
+- In `on click of`, `row` is the row the person is on.
 
 **Rules that make it safe to experiment**
 

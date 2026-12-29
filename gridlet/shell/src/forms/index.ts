@@ -1,6 +1,6 @@
-import { iso } from './plain';
+import { find, iso } from './plain';
 import type { Answered } from '../bridge/view';
-import type { Check, ColId, Content, Id, Op, Outline, OutlineSheet, Request, Value } from '../c1';
+import type { CellRef, Check, ColId, Content, Id, Listen, Op, Outline, OutlineSheet, Range, Request, Value } from '../c1';
 import { readTabs } from '../edit/clipboard';
 import { letters } from '../grid/address';
 import type { Grid } from '../grid/grid';
@@ -32,6 +32,7 @@ export interface Host {
   home: string; user: string; services: Record<string, Service>;
   /** By sheet name. */
   forms: Record<string, FormOptions>;
+  /** A check by a script goes ahead inside `still`. */
   ask(request: Request): Promise<Answered>;
   /** Nothing in the book moves while `f` runs. */
   still<T>(f: () => Promise<T>): Promise<T>;
@@ -68,19 +69,22 @@ export class Kit {
   private out = button('out', '', () => { void this.queue(); });
   private book: Promise<string> | null = null;
   private counting = 0;
+  /** What a script has submitted, until its changes are kept. */
+  private held: Parameters<Outbox['add']>[0][] = [];
+  private start: (script: Id, handler: string, at: CellRef, reply: string) => void = () => {};
   /** Redraws the window that lists the outbox, while it is open. */
   redraw: (() => void) | null = null;
 
   constructor(readonly host: Host) {
     for (const [name, s] of Object.entries(host.services)) if (!safe(s.url)) throw host.refuse('bad_value', words.badUrl(name));
-    this.outbox = new Outbox({ services: host.services, home: host.home, user: host.user, write: e => this.write(e), changed: () => { void this.count(); } });
+    this.outbox = new Outbox({ services: host.services, home: host.home, user: host.user, write: e => this.write(e), replied: e => { void this.replied(e); }, changed: () => { void this.count(); } });
   }
   async destroy() { this.form?.close(); this.g = null; await this.outbox.close(); }
 
   // ---- in the sheet
 
-  attach(g: Grid, turn: (id: Id) => Promise<void>) {
-    this.g = g; this.turn = turn;
+  attach(g: Grid, turn: (id: Id) => Promise<void>, start: Kit['start']) {
+    this.g = g; this.turn = turn; this.start = start;
     try { const s = new CSSStyleSheet(); s.replaceSync(css); g.root.adoptedStyleSheets.push(s); } catch { g.root.append(make('style', '', {}, css)); }
     this.out.hidden = true; g.line.el.insertBefore(this.out, g.line.el.querySelector('.do'));
     void this.count();
@@ -145,24 +149,53 @@ export class Kit {
   /** Checks rows and saves them in the outbox as one entry. `instead`: it takes the place of what someone else wrote. */
   submit(id: Id, row: number, count: number, instead = false): Promise<Submitted> {
     return this.host.still(async () => {
-      const { host } = this, { outline, sheet, fields } = await this.fields(id), { service, version } = this.options(sheet.name);
-      if (!service) throw host.refuse('unknown', words.noTarget(sheet.name));
-      if (!host.services[service]) throw host.refuse('unknown', words.noService(service));
-      const width = Math.max(1, ...fields.map(f => f.col + 1)), at = { sheet: id, row, col: 0, rows: count, cols: width };
-      const [{ failed, rows }, { values }] = await Promise.all([host.ask({ ask: 'check', at }), host.ask({ ask: 'read', at })]), problems: Fault[] = [], out: RowValues[] = [];
-      const ids = rows!.flatMap(r => Array.from({ length: r.count }, (_, i) => r.from + i)), label = (col: number) => fields.find(f => f.col === col)?.label;
-      values!.forEach((line, i) => {
-        const r = row + i, given: Record<string, Json> = {};
-        if (fields.every(f => f.fixed || f.given || line[f.col]!.t === 'blank') && !failed!.some(f => f.row === r)) problems.push({ row: r, message: words.blankRow });
-        for (const f of fields) { const v = line[f.col]!, j = toJson(v); if (j === undefined) problems.push({ row: r, field: f.label, message: v.t === 'waiting' ? words.notReady : words.problem }); else given[f.label] = j; }
-        out.push({ id: `r${ids[i]}`, values: given });
-      });
-      for (const f of failed!) if (!problems.some(p => p.row === f.row && p.field === label(f.col))) problems.push({ row: f.row, ...(label(f.col) ? { field: label(f.col)! } : {}), message: this.say(f.check, outline.region) });
-      if (problems.length) return { problems };
-      const entry = { id: key(), savedAt: new Date().toISOString(), form: sheet.name, service, sheet: id, rows: ids };
-      const body = JSON.stringify({ id: entry.id, book: await (this.book ??= this.outbox.named()), form: entry.form, ...(version === undefined ? {} : { formVersion: version }), savedAt: entry.savedAt, ...(instead ? { replace: true } : {}), rows: out });
-      return { id: entry.id, saved: await this.outbox.add({ ...entry, body }) };
+      const r = await this.prepare(id, row, count, null, instead);
+      return 'problems' in r ? r : { id: r.id, saved: await this.outbox.add(r) };
     });
+  }
+  /** A script's `submit` or, without a service, `check`: what is wrong, or nothing. Entries wait for `settle`. */
+  async hold(at: Range, service?: string): Promise<string> {
+    try {
+      const r = await this.prepare(at.sheet, at.row, at.rows ?? 1, service ?? '', false);
+      if (!('problems' in r)) { if (service !== undefined) this.held.push(r); return ''; }
+      const p = r.problems[0]!, more = r.problems.length - 1;
+      return words.wrongRow(p.row + 1, p.field, p.message) + (more ? ' ' + words.andMore(more) : '');
+    } catch (e) { return (e as Error).message; }
+  }
+  /** The script is over. Its entries go to the outbox only if its changes were kept. */
+  async settle(kept: boolean) { const all = this.held; this.held = []; if (kept) for (const e of all) await this.outbox.add(e); }
+  private listens(outline: Outline, event: string): Listen[] { return (outline.listens ?? []).filter(l => l.handler.startsWith(event + ' ')); }
+  private async replied(e: Entry) {
+    const outline = (await this.host.ask({ ask: 'outline' }).catch(() => null))?.outline; if (!outline || !this.host.editing()) return;
+    const heard = this.listens(outline, 'reply').filter(l => { const f = find(this.host.services, l.handler.slice(11).replace(/^\[|\]$/g, '')); return f?.name === e.service && f.path === (e.path ?? ''); }); if (!heard.length) return;
+    const { places } = await this.host.ask({ ask: 'find_rows', sheet: e.sheet, ids: e.rows.slice(0, 1) }).catch(() => ({ places: undefined })), row = places?.[0] ?? -1; if (row < 0) return;
+    for (const l of heard) this.start(l.script, l.handler, { sheet: e.sheet, row, col: 0 }, `{"data":${e.data ?? 'null'}}`);
+  }
+  /** Checks rows and makes the entry. `to`: a service, '' for none, or null for the one that the host gave the sheet. */
+  private async prepare(id: Id, row: number, count: number, to: string | null, instead: boolean): Promise<Parameters<Outbox['add']>[0] | { problems: Fault[] }> {
+    const { host } = this, { outline, sheet, fields } = await this.fields(id), { service: own, version } = this.options(sheet.name), name = to ?? own;
+    if (name === undefined) throw host.refuse('unknown', words.noTarget(sheet.name));
+    const target = name ? find(host.services, name) : null, service = target?.name ?? '', path = target?.path;
+    if (name && !target) throw host.refuse('unknown', words.noService(name));
+    const width = Math.max(1, ...fields.map(f => f.col + 1)), at = { sheet: id, row, col: 0, rows: count, cols: width };
+    const [{ failed, rows }, { values }] = await Promise.all([host.ask({ ask: 'check', at }), host.ask({ ask: 'read', at })]), problems: Fault[] = [], out: RowValues[] = [];
+    const ids = rows!.flatMap(r => Array.from({ length: r.count }, (_, i) => r.from + i)), label = (col: number) => fields.find(f => f.col === col)?.label;
+    values!.forEach((line, i) => {
+      const r = row + i, given: Record<string, Json> = {};
+      if (fields.every(f => f.fixed || f.given || line[f.col]!.t === 'blank') && !failed!.some(f => f.row === r)) problems.push({ row: r, message: words.blankRow });
+      for (const f of fields) { const v = line[f.col]!, j = toJson(v); if (j === undefined) problems.push({ row: r, field: f.label, message: v.t === 'waiting' ? words.notReady : words.problem }); else given[f.label] = j; }
+      out.push({ id: `r${ids[i]}`, values: given });
+    });
+    for (const f of failed!) if (!problems.some(p => p.row === f.row && p.field === label(f.col))) problems.push({ row: f.row, ...(label(f.col) ? { field: label(f.col)! } : {}), message: this.say(f.check, outline.region) });
+    // Scripts may know more. One row at a time, as they are written for one.
+    for (const l of this.listens(outline, 'check')) for (let r = row; r < row + count; r++) {
+      const { marks = [] } = await host.ask({ ask: 'run', script: l.script, handler: l.handler, at: { sheet: id, row: r, col: 0 } });
+      for (const m of marks) { const field = m.col === undefined ? undefined : label(m.col); if (!problems.some(p => p.row === m.row && p.field === field)) problems.push({ row: m.row, ...(field === undefined ? {} : { field }), message: m.text }); }
+    }
+    if (problems.length) return { problems: problems.sort((a, b) => a.row - b.row) };
+    const entry = { id: key(), savedAt: new Date().toISOString(), form: sheet.name, service, ...(path ? { path } : {}), sheet: id, rows: ids };
+    const body = JSON.stringify({ id: entry.id, book: await (this.book ??= this.outbox.named()), form: entry.form, ...(version === undefined ? {} : { formVersion: version }), savedAt: entry.savedAt, ...(instead ? { replace: true } : {}), rows: out });
+    return { ...entry, body };
   }
   /** A service's answer, into the rows it is about. */
   async write(e: Entry, label = words.answer): Promise<boolean> {

@@ -1,4 +1,4 @@
-import { ASK, ORDER, PRICES, TIDY } from './scripts.js';
+import { ASK, GUARD, ORDER, PRICES, TIDY } from './scripts.js';
 const $ = id => document.getElementById(id), element = document.querySelector('grid-let');
 const tabs = ['sheet', 'form', 'page'];
 const open = name => {
@@ -84,8 +84,9 @@ element.addEventListener('ready', async ({ detail: grid }) => {
     ] });
     // The second pair came later. They look for a sheet called Stall.
     const { sheets, scripts: now } = await grid.save(), stall = sheets.find(s => s.name === 'Stall');
-    if (had !== '2' && stall && !now.some(s => s.id === 'ask')) await grid.apply({ label: 'Add scripts', ops: [['ask', 'Ask the shop', ASK], ['tidy', 'Tidy up', TIDY]].flatMap(([id, label, source]) => [{ op: 'button', sheet: stall.id, id, label }, { op: 'script', id, source }]) });
-    localStorage.setItem('tryout-scripts', '2');
+    if (stall && !now.some(s => s.id === 'guard') && (!had || had < '3')) await grid.apply({ label: 'Add scripts', ops: [{ op: 'script', id: 'guard', source: GUARD }] });
+    if ((!had || had < '2') && stall && !now.some(s => s.id === 'ask')) await grid.apply({ label: 'Add scripts', ops: [['ask', 'Ask the shop', ASK], ['tidy', 'Tidy up', TIDY]].flatMap(([id, label, source]) => [{ op: 'button', sheet: stall.id, id, label }, { op: 'script', id, source }]) });
+    localStorage.setItem('tryout-scripts', '3');
     if (fresh) await grid.load(await grid.save()); // a loaded book has no history, so nobody can undo the setting up
   } catch (e) { fail(e); }
 });

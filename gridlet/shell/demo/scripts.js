@@ -72,3 +72,12 @@ on click of [Tidy up]
   end
 end
 `;
+
+export const GUARD = `# Starts by itself when a price is changed, and takes back what can't be right.
+on change of Stall.price
+  if row.price > 20 then
+    tell row.price & " for " & row.item & "? Nobody will pay that. It stays as it was."
+    undo
+  end
+end
+`;

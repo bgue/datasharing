@@ -370,7 +370,7 @@ class Grid implements Gridlet {
     const { keep, user = '', services = {}, forms = {} } = this.options, session = this.#session!;
     return this.#kit ??= loadForms(this.#files(), {
       home: keep === undefined ? passing() : 'k:' + keep, user, services, forms: Object.fromEntries(Object.entries(forms).map(([n, f]) => [n, typeof f === 'string' ? { service: f } : f])),
-      ask: async r => this.#answered(await this.#send(r, 'user')),
+      ask: async r => this.#answered(await this.#send(r, 'user', r.ask === 'run')),
       still: f => session.exclusive(f),
       change: async (label, f) => {
         await this.#placed(async book => { const ops = await f(book); return ops ? this.#tx(ops, label) : { ask: 'outline' }; }); // that changes nothing

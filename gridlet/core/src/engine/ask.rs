@@ -24,7 +24,7 @@ pub(super) const HISTORY: usize = 200;
 
 type R<T> = Result<T, Refused>;
 fn no<T>(why: Refusal, message: &str) -> R<T> { Err(Refused { why, op: 0, message: message.into() }) }
-pub(super) fn done() -> Reply { Reply::Done { tx: None, changes: None, book: None, outline: None, values: None, text: None, summary: None, cell: None, failed: None, rows: None, places: None } }
+pub(super) fn done() -> Reply { Reply::Done { tx: None, changes: None, book: None, outline: None, values: None, text: None, summary: None, cell: None, failed: None, rows: None, places: None, marks: None } }
 fn one(at: &CellRef) -> Range { Range { sheet: at.sheet.clone(), row: at.row, col: at.col, rows: Some(1), cols: Some(1) } }
 /// Sorted ids as runs, joined where they can be.
 pub(super) fn runs(ids: impl Iterator<Item = u32>) -> Vec<Run> {
@@ -95,7 +95,7 @@ impl<M: Machine> Engine<M> {
         use Request as Q;
         if self.play.is_some() {
             if matches!(request, Q::Load { .. }) { self.stop_script() }
-            if matches!(request, Q::Apply { .. } | Q::Type { .. } | Q::TypeAll { .. } | Q::Fill { .. } | Q::Copy { .. } | Q::Paste { .. } | Q::SortBy { .. } | Q::FilterBy { .. } | Q::Undo {} | Q::Redo {} | Q::Run { .. }) { return no(Refusal::Locked, words::IN_USE) }
+            if matches!(request, Q::Apply { .. } | Q::Type { .. } | Q::TypeAll { .. } | Q::Fill { .. } | Q::Copy { .. } | Q::Paste { .. } | Q::SortBy { .. } | Q::FilterBy { .. } | Q::Undo {} | Q::Redo {} | Q::Run { .. }) && !self.may_check(&request) { return no(Refusal::Locked, words::IN_USE) }
         }
         match request {
             Request::Load { book, journal, trusted } => { self.load(n, book, journal, trusted); Ok(None) }
@@ -141,7 +141,7 @@ impl<M: Machine> Engine<M> {
             Request::Summary { at } => { let s = self.summary(&at)?; Ok(Some(with(|r| if let Reply::Done { summary, .. } = r { *summary = Some(s) }))) }
             Request::Edge { from, down, right } => { let c = self.edge(&from, down, right)?; Ok(Some(with(|r| if let Reply::Done { cell, .. } = r { *cell = Some(c) }))) }
             Request::TextOf { at } => { let t = self.text_of(&at)?; Ok(Some(with(|r| if let Reply::Done { text, .. } = r { *text = Some(t) }))) }
-            Request::Run { script, handler } => self.begin_script(n, &script, &handler),
+            Request::Run { script, handler, at, with } => self.begin_script(n, &script, &handler, at, with),
             Request::Answer { pause, value } => self.answer_script(&pause, value),
             Request::Stop {} => Ok(Some(done())),
             Request::Check { at } => { let (l, ids) = self.failing(&at)?; Ok(Some(with(|r| if let Reply::Done { failed, rows, .. } = r { (*failed, *rows) = (Some(l), Some(ids)) }))) }
@@ -297,7 +297,13 @@ impl<M: Machine> Engine<M> {
 
     fn outline(&self) -> R<Outline> {
         let cols = |id: &str| self.sheets.iter().find(|s| s.id == id).and_then(|s| s.cols.iter().rposition(|c| c.as_ref().is_some_and(|c| c.filled.any()))).map_or(0, |c| c as u32 + 1);
-        Ok(self.live()?.outline(&cols))
+        let live = self.live()?;
+        let mut o = live.outline(&cols);
+        if self.trusted {
+            let all: Vec<Listen> = live.scripts().iter().flat_map(|s| crate::script::listens(&s.source).into_iter().map(|handler| Listen { script: s.id.clone(), handler })).collect();
+            if !all.is_empty() { o.listens = Some(all) }
+        }
+        Ok(o)
     }
 
     /// The sheet of a cell that is there.

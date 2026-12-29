@@ -31,8 +31,8 @@ flowchart LR
 | | To finish release 1 | State |
 |---|---|---|
 | 1 | Scripts: records and lists; adding, deleting and sorting rows; `go to`, `progress`, `call` | Built |
-| 2 | Scripts: `submit`, `check`, `mark`, `undo`; scripts that start by themselves | Next |
-| 3 | Scripts: dialogs | |
+| 2 | Scripts: `submit`, `check`, `mark`, `undo`; scripts that start by themselves | Built |
+| 3 | Scripts: dialogs | Next |
 | 4 | All tests run by themselves on every change, in Safari's engine too | |
 | 5 | A short guide for developers, with one working example and a package to download | |
 | 6 | CSV; saving and opening files | |

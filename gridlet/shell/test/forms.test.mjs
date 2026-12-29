@@ -31,7 +31,7 @@ const shot = async (p, name) => { if (process.env.FORM_SHOTS) await p.screenshot
 async function start(t, options = {}, { device = 'desktop', ctx, behave, init } = {}) {
   if (behave !== undefined || !ctx) { service.behave = behave ?? (() => undefined); service.requests.length = 0; service.taken.clear(); }
   const own = !ctx; ctx ??= await browser.newContext(DEVICES[device]); if (init) await ctx.addInitScript(init); const p = await ctx.newPage(), errors = []; p.setDefaultTimeout(7000);
-  p.on('pageerror', e => errors.push(String(e.stack))); p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });
+  p.on('pageerror', e => errors.push(String(e.stack))); p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|^Gridlet script error/.test(m.text())) errors.push(m.text()); });
   await p.goto(site.url + '/test.html'); await p.waitForFunction(() => !!globalThis.T);
   if (own) t.after(async () => { await ctx.close(); assert.deepEqual(errors, []); });
   await p.evaluate(async o => {
@@ -131,4 +131,50 @@ test('only the form, on a phone, with storage switched off', async t => {
   await until(() => form.locator('.label:visible').count(), 4); await shot(p, 'form-phone'); await s.fill('Tea', '2'); await s.press('Submit'); await until(s.state, /couldn't be saved on this device/); await shot(p, 'form-loose');
   service.behave = () => undefined; await until(async () => { await p.evaluate(() => T.g.outbox.send()); return s.state(); }, 'Sent.'); assert.equal(service.taken.size, 1);
   await until(() => form.locator('output:visible').allTextContents(), ['3.00', 'accepted']);
+});
+
+/** The order sheet, with scripts and buttons for those that start with a click. */
+async function scripted(t, scripts, options = {}, how = {}) {
+  const ctx = await browser.newContext(DEVICES.desktop); await ctx.addInitScript(scripts => {
+    let real; Object.defineProperty(globalThis, 'T', { configurable: true, get: () => real, set: v => { const make = v.make; v.make = o => { o.book.scripts = scripts.map((source, i) => ({ id: `x${i}`, source })); o.book.sheets[0].buttons = scripts.flatMap((s, i) => [...s.matchAll(/^on click of \[(.+)\]/gm)].map(m => ({ id: `b${i}`, label: m[1] }))); return make(o); }; real = v; } });
+  }, scripts);
+  t.after(() => ctx.close());
+  service.behave = how.behave ?? (() => undefined); service.requests.length = 0; service.taken.clear();
+  const s = await start(t, options, { ctx }); t.after(() => assert.deepEqual(s.errors, []));
+  const root = s.p.locator('#a'), cell = (r, c) => root.locator(`.body [aria-rowindex="${r + 2}"] > [aria-colindex="${c + 2}"]`);
+  return { ...s, root, cell, note: () => root.locator('.note').textContent().catch(() => ''), click: n => root.getByRole('button', { name: n, exact: true }).click(), said: () => root.getByRole('dialog').locator('h2').textContent().catch(() => '') };
+}
+const CHECK = 'on check of Orders\nif row.quantity > 10 and row.item is "Tea" then\nmark row.quantity with "No more than 10 of " & row.item & "."\nend\nend';
+
+test('a script submits rows once its changes are kept, and hears what came of it', async t => {
+  const s = await scripted(t, ['on click of [Send]\nset row.code to "0042"\nsubmit row to orders.new\ntell "Saved."\nend\non click of [Fail]\nsubmit row to orders\nset row.item to 1 / 0\nend\non reply from orders.new\nset row.code to "0043"\ntell "Order " & reply.data.number & " is in." quietly\nend'], {}, { behave: () => [200, { number: 77 }] });
+  await s.cell(1, 0).click(); await s.click('Send'); await until(s.said, 'Saved.'); assert.deepEqual(service.requests, []); assert.deepEqual(await s.list(), []);
+  await s.p.keyboard.press('Enter'); await until(s.list, ['sent']);
+  assert.deepEqual(service.requests.map(r => [r.url ?? '/service/orders/new', r.entry.rows]), [['/service/orders/new', [{ id: 'r1', values: { item: 'Tea', quantity: 2, total: 3, day: null, code: '0042', status: null } }]]]);
+  await until(s.note, 'Order 77 is in.'); await until(() => s.read('e2'), [['0043']]);
+  // A script that fails sends nothing.
+  await s.click('Fail'); await until(s.note, /Nothing was changed/); assert.deepEqual(await s.list(), ['sent']); assert.equal(service.requests.length, 1);
+});
+
+test('scripts check rows too: in the form, before a script submits, and for the host', async t => {
+  const s = await scripted(t, [CHECK, 'on click of [Send]\nsubmit row to orders\nend\non click of [Look]\ntry\ncheck Orders\ntell "Good."\notherwise\ntell problem.message\nend\nend\non click of [Lost]\nsubmit row to nowhere\nend']);
+  await s.cell(1, 0).click(); await s.click('Look'); await until(s.said, 'Good.'); await s.p.keyboard.press('Enter');
+  await s.p.evaluate(() => T.g.set('b2', 12)); await s.click('Send'); await until(s.note, /Row 2, quantity: No more than 10 of Tea\. Nothing was changed/);
+  await s.click('Look'); await until(s.said, 'Row 2, quantity: No more than 10 of Tea.'); await s.p.keyboard.press('Enter'); await until(s.said, '');
+  assert.deepEqual(await s.p.evaluate(() => T.g.submit('Orders!2:2')), { problems: [{ row: 2, field: 'quantity', message: 'No more than 10 of Tea.' }] });
+  await s.click('Lost'); await until(s.note, /no service called "nowhere"/);
+  await s.open(2); await s.press('Submit'); await until(() => s.form.locator('.wrong:visible').allTextContents(), ['No more than 10 of Tea.']);
+  await s.field('quantity').fill('9'); await s.press('Submit'); await until(s.list, ['sent']); assert.equal(service.requests.length, 1);
+});
+
+test('where the person is can start a script', async t => {
+  const s = await scripted(t, ['on select of quantity\nset h1 to row.item & cell_count()\nend\nto cell_count()\ngive count(Orders.quantity)\nend']);
+  await s.cell(1, 0).click(); await s.cell(1, 1).click(); await until(() => s.read('h1'), [['Tea1']]); await s.cell(0, 1).click();
+});
+
+test('what a script takes back, it doesn\'t send', async t => {
+  const s = await scripted(t, ['on change of quantity\nsubmit row to orders\nif row.quantity is 7 then\nundo\nend\nend']);
+  const type = async n => { await s.cell(1, 1).click(); await s.p.keyboard.type(n); await s.p.keyboard.press('Enter'); };
+  await type('7'); await until(() => s.read('b2'), [[2]]); assert.deepEqual(await s.list(), []);
+  await type('8'); await until(s.list, ['sent']); assert.deepEqual(service.requests.map(r => r.entry.rows[0].values.quantity), [8]);
 });

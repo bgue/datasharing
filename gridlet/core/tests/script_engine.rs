@@ -440,3 +440,77 @@ fn typing_waits_for_a_script_that_nobody_asked_for() {
     assert_eq!((&reply(&said, 800)["say"], &reply(&said, 801)["say"]), (&json!("done"), &json!("done")));
     assert_eq!((t.show("K1"), t.show("B3")), ("3000".into(), "8".into()));
 }
+
+/// Goes on until the script wants something, and gives that.
+fn wants(t: &mut T) -> (String, Json) {
+    let mut all: Vec<Json> = t.news.drain(..).map(|r| serde_json::to_value(r).unwrap()).collect();
+    all.extend(work(t, 200).into_iter().map(|a| a["reply"].clone()));
+    all.iter().rev().find(|r| r["say"] == "pause").map(|r| (r["pause"].as_str().unwrap().to_string(), r["wants"].clone())).unwrap_or_else(|| panic!("{all:?}"))
+}
+#[test]
+fn rows_are_submitted_and_checked() {
+    let at = |row: u32| json!({"sheet": "s1", "row": row, "col": 1});
+    let mut t = shop(&(click("set row.price to 50\nsubmit row to orders.new\nset k1 to \"on\"\ntry\ncheck Shop\notherwise\nset k2 to problem.message\nend\ndelete row\nsubmit 3:3 to orders")
+        + "\non check of Shop\nif row.price > 40 then\nmark row.price with \"Dear: \" & row.item\nmark row with \"Both\"\nend\nend\non check of quantity\nset k9 to 1\nend\non check of nothing\ntell 1\nend\non reply from orders.new\nset k3 to reply.data.number & row.item\nend\non select of price\nset k4 to row.item\nend"));
+    let before = all(&mut t);
+    send(&mut t, 900, json!({"ask": "run", "script": "x1", "handler": "click of Go", "at": at(1)}));
+    let (p, w) = wants(&mut t);
+    assert_eq!((&w["want"], &w["service"], &w["at"]["row"], &w["at"]["rows"]), (&json!("submit"), &json!("orders.new"), &json!(1), &json!(1)));
+    // Meanwhile its rows can be read, and checked by scripts, but nothing else runs.
+    let run = |t: &mut T, h: &str, row| serde_json::to_value(t.say(json!({"ask": "run", "script": "x1", "handler": h, "at": at(row)}))).unwrap();
+    assert_eq!(run(&mut t, "check of Shop", 1)["marks"], json!([{"row": 1, "col": 1, "text": "Dear: Tea"}, {"row": 1, "text": "Both"}]));
+    assert_eq!(run(&mut t, "check of Shop", 2)["marks"], json!([]));
+    assert!(message(&run(&mut t, "check of quantity", 1)).contains("only looks"));
+    assert_eq!(run(&mut t, "check of nothing", 1)["say"], "done");
+    assert_eq!(run(&mut t, "select of price", 1)["why"], "locked");
+    t.ask(json!({"ask": "answer", "pause": p, "value": {"t": "blank"}}));
+    let (p, w) = wants(&mut t);
+    assert_eq!((w.get("service"), &w["at"]["row"], &w["at"]["rows"]), (None, &json!(1), &json!(4)));
+    t.ask(json!({"ask": "answer", "pause": p, "value": {"t": "text", "v": "Row 2 is wrong."}}));
+    let (p, _) = wants(&mut t);
+    // Not caught, a problem ends the script and all is as it was.
+    send(&mut t, 901, json!({"ask": "answer", "pause": p, "value": {"t": "text", "v": "Not good."}}));
+    let said = work(&mut t, 200);
+    assert!(message(&reply(&said, 900)).contains("Not good."));
+    same(&before, &all(&mut t));
+    as_new(&mut t);
+    // What came back, and where the person is.
+    t.ask(json!({"ask": "run", "script": "x1", "handler": "reply from Orders.new", "at": at(2), "with": "{\"data\": {\"number\": 7}}"}));
+    run(&mut t, "select of price", 3);
+    assert_eq!(t.show("K4"), t.show("A4"));
+    assert_eq!(t.show("K3"), format!("\"7{}", &t.show("A3")[1..]));
+    // Stop, while a check is under way, ends both.
+    send(&mut t, 910, json!({"ask": "run", "script": "x1", "handler": "click of Go", "at": at(1)}));
+    work(&mut t, 200);
+    send(&mut t, 911, json!({"ask": "run", "script": "x1", "handler": "check of Shop", "at": at(1)}));
+    send(&mut t, 912, json!({"ask": "stop"}));
+    let said = work(&mut t, 200);
+    assert_eq!(reply(&said, 910)["why"], "locked");
+    as_new(&mut t);
+}
+#[test]
+fn rows_that_can_not_be_submitted() {
+    for (lines, says) in [("sort Shop by price\nsubmit 2:2 to x", "before sort"), ("submit row to x", "no row here"), ("repeat for each row in Shop\ndelete row\nsubmit row to x\nend", "deleted"), ("submit 1:2000 to x", "1,000"), ("repeat for each row in Shop\nmark row with \"no\"\nend", "only for on check")] {
+        let mut t = shop(&click(lines));
+        let r = go(&mut t);
+        assert!(message(&r).contains(says), "{lines}: {r}");
+        as_new(&mut t);
+    }
+}
+
+#[test]
+fn a_check_inside_a_script() {
+    let mut t = shop(&(click("try\ncheck Shop\ntell \"Good.\"\notherwise\ntell problem.message\nend") + "\non check of Shop\nif row.price > 1 and row.item is \"Milk\" then\nmark row.price with \"No more than 10 of \" & row.item & \".\"\nend\nend"));
+    for _ in 0..3 {
+        send(&mut t, 900, json!({"ask": "run", "script": "x1", "handler": "click of Go"}));
+        let (p, w) = wants(&mut t);
+        let n = w["at"]["rows"].as_u64().unwrap();
+        for row in 1..=n { t.say(json!({"ask": "run", "script": "x1", "handler": "check of Shop", "at": {"sheet": "s1", "row": row, "col": 0}})); }
+        t.ask(json!({"ask": "answer", "pause": p, "value": {"t": "text", "v": "Bad."}}));
+        let (p, w) = wants(&mut t);
+        assert_eq!(w["text"], "Bad.");
+        send(&mut t, 901, json!({"ask": "answer", "pause": p, "value": {"t": "blank"}}));
+        assert_eq!(reply(&work(&mut t, 200), 900)["say"], "done");
+        as_new(&mut t);
+    }
+}

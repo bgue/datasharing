@@ -44,6 +44,8 @@ pub enum Note {
     /// Select this.
     Go(Area),
     Progress { at: f64, of: f64 },
+    /// Something wrong with a row, or with one cell of it.
+    Mark { sheet: u16, row: u32, col: Option<u32>, text: String },
 }
 /// What a script wants next.
 #[derive(Clone, Debug, PartialEq)]
@@ -56,6 +58,8 @@ pub enum Want {
     Ask(Question),
     /// `reply`, then `go`.
     Call(Asking),
+    /// `sent`, then `go`: check these rows, and if there is a service, have them sent once the script's changes are kept.
+    Send { to: Option<String>, sheet: u16, row: u32, rows: u32 },
     /// `go` after this long.
     Wait { seconds: f64 },
     /// It has finished. These cells were changed, each named once, since the last `sort` if there was one, and these rows
@@ -76,6 +80,8 @@ const MOST_CHANGES: usize = 8_000_000;
 const MOST_ITEMS: u64 = 1 << 20;
 /// Notices wait here until someone looks. They go away by themselves, so old ones may be lost.
 const MOST_NOTES: usize = 100;
+/// Of one `submit` or `check`.
+const MOST_ROWS: u32 = 1000;
 /// Bytes of new lists before it is worth looking for old ones.
 const HEAVY: usize = 32 << 20;
 /// The kind of an entry that isn't about a cell. No `Book` uses it.
@@ -102,6 +108,9 @@ struct State {
     did: Vec<Did>,
     /// Whether a change started this, and whether that is to be undone.
     by_change: bool, undone: bool,
+    /// It may only look and mark.
+    looks: bool,
+    sending: (u16, u32, u32), refused: Option<String>,
     /// Rows that are deleted. The cells they had are blank until the end.
     gone: Vec<(u16, u32)>,
 }
@@ -123,7 +132,7 @@ impl Run {
         store.write_u32(stack.0 + 12, 1);
         store.write_u32(stack.0 + main.layout.strings, store.strings_home());
         if let Some((sheet, row)) = row { write_raw(store, stack.0 + main.layout.var(0), ROW, pack(At { sheet, row, col: 0 })) }
-        let state = State { program, base, log: vec![], failure: None, said: String::new(), want: None, notes: vec![], lists: HashMap::default(), heavy: 0, records: HashMap::default(), next: 0, items: vec![], did: vec![], by_change: false, undone: false, gone: vec![] };
+        let state = State { program, base, log: vec![], failure: None, said: String::new(), want: None, notes: vec![], lists: HashMap::default(), heavy: 0, records: HashMap::default(), next: 0, items: vec![], did: vec![], by_change: false, undone: false, looks: false, sending: (0, 0, 0), refused: None, gone: vec![] };
         Run { state: Box::new(state), entry: entry as u32, stack, kept: 0, over: None }
     }
 
@@ -131,7 +140,7 @@ impl Run {
     /// question is all it gives.
     pub fn go(&mut self, book: &mut dyn Book, call: &mut dyn FnMut(u32, u32, u32) -> i32) -> Want {
         if let Some(over) = &self.over { return over.clone() }
-        if let Some(w @ (Want::Ask(_) | Want::Call(_))) = &self.state.want { return w.clone() }
+        if let Some(w @ (Want::Ask(_) | Want::Call(_) | Want::Send { .. })) = &self.state.want { return w.clone() }
         let state: *mut State = &mut *self.state;
         // SAFETY: only the lifetime is changed, and `CURRENT` is emptied before this function returns.
         let there = unsafe { std::mem::transmute::<*mut (dyn Book + '_), *mut (dyn Book + 'static)>(&mut *book as *mut dyn Book) };
@@ -146,7 +155,7 @@ impl Run {
             status::PAUSED => {
                 self.tidy(book);
                 match self.state.want.clone() {
-                    Some(w @ (Want::Ask(_) | Want::Call(_))) => w,
+                    Some(w @ (Want::Ask(_) | Want::Call(_) | Want::Send { .. })) => w,
                     Some(w) => { self.state.want = None; w }
                     None => self.undo(book, crashed()),
                 }
@@ -168,6 +177,16 @@ impl Run {
     }
     /// A change started this, so it can be undone.
     pub fn by_change(&mut self) { self.state.by_change = true }
+    /// This is a check: it changes nothing, and only then may it mark.
+    pub fn only_looks(&mut self) { self.state.looks = true }
+    /// The `reply` of an `on reply from …`, before the first `go`.
+    pub fn give(&mut self, book: &mut dyn Book, v: &Item) {
+        let store = book.store();
+        let at = self.stack.0 + self.state.program.funcs[self.entry as usize].layout.var(1);
+        self.state.put(store, at, v);
+    }
+    /// What came of `Want::Send`: what is wrong with the rows, if something is.
+    pub fn sent(&mut self, wrong: Option<String>) { if let Some(Want::Send { .. }) = &self.state.want { (self.state.refused, self.state.want) = (wrong, None) } }
     /// What came of the call `go` gave: a record.
     pub fn reply(&mut self, book: &mut dyn Book, v: Record) {
         let Some(Want::Call(_)) = &self.state.want else { return };
@@ -430,6 +449,7 @@ impl State {
                 let frame = &self.program.funcs[book.store().read_u32(out) as usize].layout;
                 let slot = |v: u32| out + frame.var(v);
                 let request = &self.program.requests[args as usize];
+                if let Request::Send(to) = request { let (sheet, row, rows) = self.sending; self.want = Some(Want::Send { to: to.clone(), sheet, row, rows }); return }
                 let Request::Call { to, using, with, within } = request else { self.want = Some(asked(request, |v| book.store().value(Place::slot(slot(v))))); return };
                 let store = book.store();
                 let with = match self.item(store, slot(*with)) { Item::Record(r) => r, _ => Rc::default() };
@@ -508,6 +528,7 @@ impl State {
                 book.store().write_u32(self.base + base::FLAG, gone.into());
             }
             places::SORT => {
+                if self.looks { return self.wrong(book.store(), words::LOOKING.into()) }
                 if self.log.len() >= MOST_CHANGES { return self.wrong(book.store(), words::TOO_MANY_CHANGES.into()) }
                 let cells = book.sort(self.changed(), &self.gone, args as u16, count, out != 0);
                 self.cost(book.store(), cells / 8);
@@ -521,6 +542,31 @@ impl State {
                 if t != ROW { return self.wrong(book.store(), words::NO_ROW.into()) }
                 let to = if count == places::ALL { Ok(unpack(row)) } else { Self::column(book, row, &self.program.paths[count as usize]) };
                 match to { Ok(at) => self.note(Note::Go(Area { sheet: at.sheet, col: at.col, cols: 1, rows: Some((at.row, 1)) })), Err(s) => self.wrong(book.store(), s) }
+            }
+            places::MAY => if self.looks { self.wrong(book.store(), words::LOOKING.into()) },
+            places::FIT => {
+                let (sheet, row, rows) = if count == 1 {
+                    let a = self.program.areas[args as usize];
+                    let (row, rows) = a.rows.unwrap_or_else(|| { let (first, end) = book.data(a.sheet); (first, end.saturating_sub(first)) });
+                    (a.sheet, row, rows)
+                } else {
+                    let (t, row) = read_raw(book.store(), args);
+                    if t != ROW { return self.wrong(book.store(), words::NO_ROW.into()) }
+                    let at = unpack(row);
+                    (at.sheet, at.row, 1)
+                };
+                let wrong = if self.did.iter().any(|d| matches!(d, Did::Sorted(_))) { words::AFTER_SORT } else if rows > MOST_ROWS { words::TOO_MANY_ROWS }
+                    else if self.gone.iter().any(|g| g.0 == sheet && g.1 >= row && g.1 - row < rows) { words::ROW_GONE } else { self.sending = (sheet, row, rows); return };
+                self.wrong(book.store(), wrong.into())
+            }
+            places::SENT => if let Some(s) = self.refused.take() { self.wrong(book.store(), s) },
+            places::FAULT => {
+                if !self.looks { return self.wrong(book.store(), words::MARK_WHERE.into()) }
+                let (t, row) = read_raw(book.store(), args);
+                if t != ROW { return self.wrong(book.store(), words::NO_ROW.into()) }
+                let text = if let Out::Text(s) = book.store().value(Place::slot(count)) { s } else { String::new() };
+                let at = if out == places::ALL { Ok((unpack(row), None)) } else { Self::column(book, row, &self.program.paths[out as usize]).map(|at| (at, Some(at.col))) };
+                match at { Ok((at, col)) => self.note(Note::Mark { sheet: at.sheet, row: at.row, col, text }), Err(s) => self.wrong(book.store(), s) }
             }
             places::UNDO => if self.by_change { self.undone = true } else { self.wrong(book.store(), words::UNDO.into()) },
             places::PROGRESS => {
@@ -548,6 +594,7 @@ impl State {
         self.set(book, at, v)
     }
     fn set(&mut self, book: &mut dyn Book, at: At, v: &Out) -> Result<(), String> {
+        if self.looks { return Err(words::LOOKING.into()) }
         if self.log.len() >= MOST_CHANGES { return Err(words::TOO_MANY_CHANGES.into()) }
         let old = book.write(at, v)?;
         self.log.push((pack(at) | (old.kind as u64) << 56, old.payload));
@@ -633,7 +680,7 @@ fn asked(r: &Request, mut value: impl FnMut(u32) -> Out) -> Want {
     let text = |v: Out| if let Out::Text(s) = v { s } else { String::new() };
     match r {
         Request::Tell(v) => Want::Tell { text: text(value(*v)) },
-        Request::Call { .. } => Want::More,
+        Request::Call { .. } | Request::Send(_) => Want::More,
         Request::Wait(v) => Want::Wait { seconds: match value(*v) { Out::Number(n) => n.max(0.0), _ => 0.0 } },
         Request::Ask { text: t, kind, several, from, start } => Want::Ask(Question {
             text: text(value(*t)), kind: *kind, several: *several,

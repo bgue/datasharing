@@ -1,4 +1,4 @@
-import { iso, key, type Json, safe, type Service } from '../forms/plain';
+import { below, find, iso, key, type Json, safe, type Service } from '../forms/plain';
 import type { Value } from '../c1';
 import { words } from './words';
 
@@ -24,20 +24,6 @@ function plain(v: Told): Any {
     default: return v.v;
   }
 }
-/** `stock.price` is a service of that name, or else `price` at the service `stock`. */
-function find(services: Record<string, Service>, name: string): { service: Service; url: string } | null {
-  const has = (n: string) => Object.keys(services).find(k => k.toLowerCase() === n.toLowerCase());
-  for (let n = name, rest = ''; ;) {
-    const known = has(n);
-    if (known !== undefined) {
-      const service = services[known]!, url = new URL(service.url, document.baseURI);
-      if (rest) url.pathname = url.pathname.replace(/\/$/, '') + rest;
-      return { service, url: url.href };
-    }
-    const dot = n.lastIndexOf('.'); if (dot < 0) return null;
-    rest = '/' + encodeURIComponent(n.slice(dot + 1)) + rest; n = n.slice(0, dot);
-  }
-}
 const depth = (v: unknown, left = DEEP): boolean => left > 0 && (v === null || typeof v !== 'object' || Object.values(v).every(x => depth(x, left - 1)));
 /** Reads no more than it takes, whatever the other side sends. */
 async function read(r: Response): Promise<string | null> {
@@ -57,7 +43,7 @@ export async function call(c: Calling, reach: Reach, allow: (site: string) => Pr
     let url: string, service: Service | null = null, who: string;
     if (c.service !== undefined) {
       const found = find(reach.services, c.service); if (!found) return no(words.noService(c.service));
-      ({ url, service } = found); who = c.service;
+      ({ service } = found); url = below(service.url, found.path); who = c.service;
       if (!safe(url)) return no(words.unsafe);
     } else {
       if (!/^https?:\/\//i.test(c.url ?? '') || !safe(c.url!)) return no(words.unsafe);

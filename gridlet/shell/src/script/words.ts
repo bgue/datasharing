@@ -20,6 +20,7 @@ export const words = {
   refused: (who: string, status: number) => `${who} said no (${status}).`,
   signIn: 'You need to sign in first.',
   noService: (name: string) => `There is no service called ${name} here.`,
+  noForms: "Rows can't be checked or sent here. The page has forms switched off.",
   unsafe: 'A web address has to begin with https://.',
   notAllowed: (site: string) => `Scripts here may not use ${site}.`,
   mayUse: (site: string) => `This script wants to use ${site}. It can send what is in this sheet there. Is that all right?`,

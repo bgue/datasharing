@@ -79,7 +79,14 @@ pub(super) struct Play {
     shown: f64,
     /// For one that a change started: when it began, and that change.
     due: Option<(f64, String)>,
+    /// It waits for rows to be checked, and a script that checks may run meanwhile.
+    sends: bool,
+    /// It is such a script, and this is what it found.
+    marks: Option<Vec<Mark>>,
 }
+/// What a script begins with.
+#[derive(Default)]
+struct Start { row: Option<(u16, u32)>, /** What started it. */ change: Option<String>, looks: bool, reply: Option<Item> }
 /// A script that a change should start, for one row of it.
 pub(super) struct Due { script: Id, handler: usize, sheet: Id, row: RowId, tx: String }
 /// A change of more rows than this starts nothing, but says so.
@@ -138,7 +145,7 @@ fn calling(c: &Asking) -> Any {
 
 impl<M: Machine> Engine<M> {
     /// Begins a script, or with no handler only looks for mistakes. Without an id, whichever script has the handler.
-    pub(super) fn begin_script(&mut self, n: u32, id: &str, handler: &str) -> R<Option<Reply>> {
+    pub(super) fn begin_script(&mut self, n: u32, id: &str, handler: &str, at: Option<CellRef>, with: Option<String>) -> R<Option<Reply>> {
         if !self.trusted { return no(Refusal::Locked, words::NOT_TRUSTED) }
         let event = script::event(handler);
         if let Some(Event::Change(_)) = event { return self.begin_due(n, id) }
@@ -157,6 +164,19 @@ impl<M: Machine> Engine<M> {
         let Some(event) = event else { return no(Refusal::Unknown, words::no_handler(handler)) };
         let Some((source, place)) = sources.iter().find_map(|s| Some((s, script::handler(s, &event)?))) else { return no(Refusal::Unknown, words::no_handler(handler)) };
         let mut label = words::SCRIPT.to_string();
+        // The row it is about, if that is one with data.
+        let spot = at.and_then(|c| Some((self.sheet_at(&c.sheet)?, c.row, c.col)));
+        let row = spot.filter(|s| s.1 >= self.sheets[s.0 as usize].data().0).map(|s| (s.0, s.1));
+        if let Event::Check(p) | Event::Select(p) = &event {
+            let Some((sheet, row, col)) = spot else { return Ok(Some(super::ask::done())) };
+            self.desk.home = sheet;
+            let whole = matches!(event, Event::Check(_));
+            // A check is for all of a row, whichever column it names.
+            let inside = script::area(p, self).is_some_and(|a| a.sheet == sheet && (whole || col >= a.col && col - a.col < a.cols && a.rows.is_none_or(|(from, n)| row >= from && row - from < n)));
+            if !inside { return Ok(Some(super::ask::done())) }
+        }
+        if let Event::Reply(_) = event { if let Some(s) = spot { self.desk.home = s.0 } }
+        let start = Start { row, change: None, looks: matches!(event, Event::Check(_)), reply: with.and_then(|t| script::parsed(&t)) };
         if let Event::Click(name) = &event {
             // The one on the sheet that is shown, if there are more.
             let has = |i: &usize| sheets[*i].buttons.iter().find(|b| b.label.to_lowercase() == name.to_lowercase());
@@ -164,7 +184,7 @@ impl<M: Machine> Engine<M> {
             if let Some(i) = found { self.desk.home = i as u16; label = has(&i).map_or(label, |b| b.label.clone()) }
         }
         let source = source.clone();
-        self.set_off(n, &source, place, label, None, None)
+        self.set_off(n, &source, place, label, start)
     }
     /// What a person's change should start. The page is told of each, and asks for it to run.
     pub(super) fn find_due(&mut self, tx: String, changes: Option<&[Change]>) {
@@ -209,23 +229,33 @@ impl<M: Machine> Engine<M> {
         // The script, sheet or row may have gone meanwhile.
         let (Some(source), Some(sheet), Some(row)) = (source, self.sheet_at(&d.sheet), live.row_at(&d.sheet, d.row)) else { return Ok(Some(super::ask::done())) };
         self.desk.home = sheet;
-        self.set_off(n, &source, d.handler, words::SCRIPT.into(), Some((sheet, row)), Some(d.tx))
+        self.set_off(n, &source, d.handler, words::SCRIPT.into(), Start { row: Some((sheet, row)), change: Some(d.tx), ..Default::default() })
+    }
+    /// Whether this is a check of the rows that a script waits to send.
+    pub(super) fn may_check(&self, r: &Request) -> bool {
+        self.under.is_none() && self.play.as_ref().is_some_and(|p| p.sends && p.asked.is_some()) && matches!(r, Request::Run { handler, .. } if matches!(script::event(handler), Some(Event::Check(_))))
     }
     /// Whether requests wait until a script is done that nobody asked for.
     pub(super) fn keeps_waiting(&self) -> bool {
         let now = self.machine.now();
         self.play.as_ref().is_some_and(|p| p.asked.is_none() && p.due.as_ref().is_some_and(|d| (0.0..PATIENCE).contains(&(now - d.0))))
     }
-    fn set_off(&mut self, n: u32, source: &str, place: usize, label: String, row: Option<(u16, u32)>, change: Option<String>) -> R<Option<Reply>> {
+    fn set_off(&mut self, n: u32, source: &str, place: usize, label: String, start: Start) -> R<Option<Reply>> {
         let program = match script::compile(source, self) { Ok(p) => Rc::new(p), Err(m) => return no(Refusal::BadValue, words::mistakes(&m)) };
         let Some(first) = self.machine.compile(&program.bytes, program.functions) else { return no(Refusal::Limit, words::TOO_BIG) };
-        self.open_desk();
-        self.changes = calc::Changes { kept: true, ..Default::default() };
+        // A check of rows that a script sends shares that script's desk.
+        self.under = self.play.take();
+        if self.under.is_none() {
+            self.open_desk();
+            self.changes = calc::Changes { kept: true, ..Default::default() };
+        }
         let kernels = (first, program.functions);
-        let mut run = Run::start(program, place, row, self);
-        if change.is_some() { run.by_change() }
-        let due = change.map(|tx| (self.machine.now(), tx));
-        self.play = Some(Play { n, run, kernels, label, asked: None, calls: false, shown: self.machine.now(), due });
+        let mut run = Run::start(program, place, start.row, self);
+        if start.change.is_some() { run.by_change() }
+        if start.looks { run.only_looks() }
+        if let Some(v) = &start.reply { run.give(self, v) }
+        let due = start.change.map(|tx| (self.machine.now(), tx));
+        self.play = Some(Play { n, run, kernels, label, asked: None, calls: false, shown: self.machine.now(), due, sends: false, marks: start.looks.then(Vec::new) });
         Ok(None)
     }
     fn open_desk(&mut self) {
@@ -269,6 +299,12 @@ impl<M: Machine> Engine<M> {
                 Want::Wait { seconds } => return self.pause(wanted("wait", |w| w.put("seconds", &seconds)), None),
                 Want::Ask(q) => return self.pause(question(&q), Some(q.kind)),
                 Want::Call(c) => { self.pause(calling(&c), None); if let Some(p) = &mut self.play { p.calls = true } return }
+                Want::Send { to, sheet, row, rows } => {
+                    let at = Range { sheet: self.sheets[sheet as usize].id.clone(), row, col: 0, rows: Some(rows), cols: None };
+                    self.pause(wanted("submit", |w| { w.maybe("service", &to); w.put("at", &at) }), None);
+                    if let Some(p) = &mut self.play { p.sends = true }
+                    return;
+                }
                 over => return self.end_script(over),
             }
             if self.late() { break }
@@ -310,6 +346,7 @@ impl<M: Machine> Engine<M> {
                     let all = a.cols >= super::bind::COLS;
                     wanted("go", |w| w.put("at", &Range { sheet: sheet.id.clone(), row: a.rows.map_or(0, |r| r.0), col: a.col, rows: a.rows.map(|r| r.1).filter(|&n| n < super::bind::ROWS), cols: (!all).then_some(a.cols) }))
                 }
+                Note::Mark { row, col, text, .. } => { if let Some(m) = &mut play.marks { m.push(Mark { row, col, text }) } continue }
                 Note::Progress { at, of } => wanted("progress", |w| { w.put("at", &at); w.put("of", &of) }),
             };
             self.wants(id, wants)
@@ -321,7 +358,7 @@ impl<M: Machine> Engine<M> {
     fn wants(&mut self, pause: String, wants: Any) { self.said.push((Answer { n: None, reply: Reply::Pause { pause, wants } }, None)) }
     fn pause(&mut self, wants: Any, kind: Option<Kind>) {
         let id = self.pause_id();
-        if let Some(p) = &mut self.play { p.asked = Some((id.clone(), kind)); p.calls = false }
+        if let Some(p) = &mut self.play { p.asked = Some((id.clone(), kind)); (p.calls, p.sends) = (false, false) }
         self.wants(id, wants);
         self.serve();
         // While it waits, everything can be worked out.
@@ -336,6 +373,12 @@ impl<M: Machine> Engine<M> {
         if let (Some(Item::Record(r)), true) = (come, play.calls) {
             play.run.reply(self, (*r).clone());
             play.asked = None;
+            self.play = Some(play);
+            return Ok(Some(super::ask::done()));
+        }
+        if play.sends {
+            play.run.sent(if let Value::Text { v } = v { Some(v) } else { None });
+            (play.asked, play.sends) = (None, false);
             self.play = Some(play);
             return Ok(Some(super::ask::done()));
         }
@@ -368,12 +411,26 @@ impl<M: Machine> Engine<M> {
         let over = play.run.stop(self);
         self.play = Some(play);
         self.end_script(over);
+        if self.play.is_some() { self.stop_script() }
     }
 
     fn end_script(&mut self, over: Want) {
         let Some(play) = self.play.take() else { return };
         self.machine.release(play.kernels.0, play.kernels.1);
+        if let Some(marks) = play.marks {
+            let reply = match over {
+                Want::Failed { line, function, sentence, .. } => Reply::Refused { why: Refusal::BadValue, op: None, message: words::failed(line, &function, &sentence) },
+                Want::Stopped => Reply::Refused { why: Refusal::Locked, op: None, message: words::STOPPED.into() },
+                _ => { let mut r = super::ask::done(); if let Reply::Done { marks: m, .. } = &mut r { *m = Some(marks) } r }
+            };
+            self.said.push((Answer { n: Some(play.n), reply }, None));
+            self.play = self.under.take();
+            return self.serve();
+        }
         if let (Want::Undone, Some((_, tx))) = (&over, &play.due) {
+            // Rows it submitted aren't to be sent.
+            let id = self.pause_id();
+            self.said.push((Answer { n: None, reply: Reply::Pause { pause: id, wants: wanted("forget", |_| {}) } }, None));
             // Someone may have changed more since.
             if self.latest == *tx { if self.back(play.n, true).is_none() { return } }
             self.owed.push((play.n, None, Some(Refused { why: Refusal::Locked, op: 0, message: words::CHANGED_SINCE.into() })));

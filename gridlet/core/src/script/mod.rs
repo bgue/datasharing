@@ -28,7 +28,7 @@ pub use steps::Area;
 
 /// Where the helpers of compiled scripts start in `g.lib`, and how many there are. Same signature as library functions.
 pub const HELP: u32 = 640;
-pub const HELPS: u32 = 27;
+pub const HELPS: u32 = 31;
 /// A good slice: turns of loops and calls before a script lets others have a go.
 pub const FUEL: i32 = 20_000;
 
@@ -141,6 +141,14 @@ mod places {
     pub const PROGRESS: u32 = HELP + 25;
     /// The change that started the script is to be undone, with all that the script did. It stops right after.
     pub const UNDO: u32 = HELP + 26;
+    /// Before every pause: a check of `on check of …` can't make one.
+    pub const MAY: u32 = HELP + 27;
+    /// (variable with a row, or the number of an area; which of them, 1 for an area; 0): the rows for the `Request::Send` that follows
+    pub const FIT: u32 = HELP + 28;
+    /// Whether they were right, once the page has answered.
+    pub const SENT: u32 = HELP + 29;
+    /// (variable with a row, text, number of a path or `ALL`)
+    pub const FAULT: u32 = HELP + 30;
 }
 /// Problems of scripts alone, as the payload of a slot with tag 255.
 mod own {
@@ -164,6 +172,19 @@ pub fn area(place: &str, book: &dyn Book) -> Option<Area> {
 /// The handlers of a script that wait for changes in cells that aren't there.
 pub fn nowhere(text: &str, book: &dyn Book) -> Vec<Mistake> {
     read::read(text).0.handlers.iter().filter_map(|h| match &h.event { Event::Change(place) if area(place, book).is_none() => Some(Mistake { line: h.line, at: 0, end: 0, sentence: words::nowhere(place) }), _ => None }).collect()
+}
+/// The handlers that the page starts by itself, written as it should ask for them.
+pub fn listens(text: &str) -> Vec<String> {
+    read::read(text).0.handlers.into_iter().filter_map(|h| Some(match &h.event {
+        Event::Open => "open".into(), Event::Online => "online".into(), Event::Offline => "offline".into(),
+        Event::Select(p) | Event::Check(p) | Event::Reply(p) => {
+            let before = match h.event { Event::Select(_) => "select of", Event::Check(_) => "check of", _ => "reply from" };
+            let plain = format!("{before} {p}");
+            // A name of several words needs its brackets again.
+            if event(&plain).is_some_and(|e| e.same(&h.event)) { plain } else { format!("{before} [{p}]") }
+        }
+        _ => return None,
+    })).collect()
 }
 /// The places in `on change of …`, each with its number.
 pub fn on_change(text: &str) -> Vec<(usize, String)> { read::read(text).0.handlers.into_iter().enumerate().filter_map(|(i, h)| if let Event::Change(place) = h.event { Some((i, place)) } else { None }).collect() }

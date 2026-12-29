@@ -1,4 +1,4 @@
-import type { Button, Range, Request, Script, Value } from '../c1';
+import type { Button, CellRef, Listen, Range, Request, Script, Value } from '../c1';
 import type { Grid } from '../grid/grid';
 import type { Result } from '../grid/port';
 import { make } from '../grid/rows';
@@ -16,12 +16,18 @@ export interface Needs {
   sheet(): string;
   /** Shows these cells and selects them, on another sheet too. */
   go(at: Range): void;
+  /** Checks rows, and holds them to be sent if there is a service. What is wrong, or nothing. */
+  hold?(at: Range, service?: string): Promise<string>;
+  /** The script is over, and its changes were kept or not. */
+  settle?(kept: boolean): void;
   /** What scripts may call. */
   reach: Reach;
   region(): string;
   /** Whether people may write scripts. */
   write: boolean;
 }
+interface Start { script: string; handler: string; at?: CellRef; with?: string }
+const SETTLED = 150; // ms without moving, for `on select of …`
 const STOP_AFTER = 1000; // docs/LANGUAGE.md
 const LONGEST = 2 ** 31 - 1; // of a timer, ms
 
@@ -32,10 +38,15 @@ export class Player {
   private busy: { what: string; timer: number; from: Element | null } | null = null;
   private waiting = 0;
   /** Those that start by themselves and wait for their turn. */
-  private due: { script: string; handler: string }[] = [];
+  private due: Start[] = [];
+  /** The handlers that start by themselves. */
+  private listens: Listen[] = [];
+  private moved = 0;
+  /** The script took back what started it, and with it what it submitted. */
+  private forgotten = false;
   private gone = false;
-  private online = () => { void this.happened('online'); };
-  private offline = () => { void this.happened('offline'); };
+  private online = () => { this.happened('online'); };
+  private offline = () => { this.happened('offline'); };
   private question: Question;
   /** Calls end with the script. */
   private calls = new AbortController();
@@ -61,17 +72,21 @@ export class Player {
     this.draw();
     addEventListener('online', this.online); addEventListener('offline', this.offline);
   }
-  destroy() { this.gone = true; this.due = []; removeEventListener('online', this.online); removeEventListener('offline', this.offline); this.finished(); }
+  destroy() { this.gone = true; this.due = []; clearTimeout(this.moved); removeEventListener('online', this.online); removeEventListener('offline', this.offline); this.finished(); }
 
   /** Runs every script that has a handler for this. */
-  async happened(event: 'open' | 'online' | 'offline') {
-    const { scripts } = await this.needs.scripts().catch(() => ({ scripts: [] as Script[] })), has = RegExp(`^\\s*on\\s+${event}\\s*(#.*)?$`, 'im');
-    for (const s of scripts) if (has.test(s.source)) this.start(s.id, event);
+  happened(event: 'open' | 'online' | 'offline') { for (const l of this.listens) if (l.handler === event) this.start(l); }
+  hears(list: Listen[]) { this.listens = list; }
+  /** The person is somewhere else. Only where they stay counts. */
+  selected(at: CellRef) {
+    clearTimeout(this.moved);
+    const all = this.listens.filter(l => l.handler.startsWith('select ')); if (!all.length) return;
+    this.moved = window.setTimeout(() => { this.due = this.due.filter(d => !d.handler.startsWith('select ')); for (const { script, handler } of all) this.start({ script, handler, at }); }, SETTLED);
   }
-  private start(script: string, handler: string) { this.due.push({ script, handler }); this.next(); }
+  start(s: Start) { this.due.push(s); this.next(); }
   private next() {
     if (this.busy || this.gone) return;
-    const d = this.due.shift(); if (d) void this.run(d.script, d.handler, '', true);
+    const d = this.due.shift(); if (d) void this.run(d.script, d.handler, '', d);
   }
 
   buttons(list: Button[]) {
@@ -85,14 +100,17 @@ export class Player {
   }
 
   /** `alone`: nobody asked for it, so what the person is doing goes on. */
-  async run(script: string, handler: string, what: string, alone = false) {
+  async run(script: string, handler: string, what: string, alone?: Start) {
     if (this.busy) return;
     const { g } = this;
     if (!alone) { g.editor.commit(); g.notes.hide(); }
     this.busy = { what, from: g.root.activeElement, timer: window.setTimeout(() => this.offerStop(), STOP_AFTER) };
     if (!alone) for (const b of this.keys.children) b.setAttribute('aria-disabled', 'true');
     this.question.mayStop(false);
-    const r = await this.needs.ask({ ask: 'run', script, handler });
+    this.forgotten = false;
+    const { row, col } = g.sel.active, at = alone ? alone.at : { sheet: this.needs.sheet(), row, col };
+    const r = await this.needs.ask({ ask: 'run', script, handler, ...(at ? { at } : {}), ...(alone?.with === undefined ? {} : { with: alone.with }) });
+    this.needs.settle?.(r.say === 'done' && !this.forgotten);
     this.finished();
     setTimeout(() => this.next());
     if (this.gone) return;
@@ -140,7 +158,13 @@ export class Player {
   pause(pause: string, wants: unknown) {
     const w = wants as Wants;
     if (w.want === 'note') this.g.notes.show(w.text);
-    else if (w.want === 'run') this.start(w.script, w.handler);
+    else if (w.want === 'run') this.start({ script: w.script, handler: w.handler });
+    else if (w.want === 'forget') this.forgotten = true;
+    else if (w.want === 'submit') {
+      this.question.close(true);
+      const { signal } = this.calls;
+      void (this.needs.hold?.(w.at, w.service) ?? Promise.resolve(words.noForms)).then(v => { if (!signal.aborted) void this.needs.ask({ ask: 'answer', pause, value: v ? { t: 'text', v } : { t: 'blank' } }); });
+    }
     else if (w.want === 'go') this.needs.go(w.at);
     else if (w.want === 'progress') {
       const show = (n: number) => new Intl.NumberFormat(this.needs.region(), { maximumFractionDigits: 1 }).format(n);
