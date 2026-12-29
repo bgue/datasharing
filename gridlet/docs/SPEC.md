@@ -250,7 +250,7 @@ Compiling 1,000 different formulas of this kind and calling every one took 9.3 m
 | `if status = "paid" then price else 0` | 7.6 | 13 | 11 to 14 |
 | Exact lookup in 10,000 rows | 4 to 7 | 5 | 24 to 40 |
 
-**Pausing scripts** (`spikes/script-pausing.mjs`, 100,000 rows, ms). Our own state machines ran in 0.7, the browser's built-in pausing in 0.7, and a small JavaScript interpreter in 8.5. A pause and resume costs well under a thousandth of a millisecond. Runaway scripts stopped at the 100 ms limit, and cancelling while paused left nothing stuck. Stepping line by line and undoing a failed script are still to be tested. Scripts must give way to the worker's message queue when they pause, or **Stop** never arrives.
+**Pausing scripts** (`spikes/script-pausing.mjs`, 100,000 rows, ms). Our own state machines ran in 0.7, the browser's built-in pausing in 0.7, and a small JavaScript interpreter in 8.5. A pause and resume costs well under a thousandth of a millisecond. Runaway scripts stopped at the 100 ms limit, and cancelling while paused left nothing stuck. Running line by line, and undoing a failed script even after a pause, also work (`spikes/script-stepping.mjs`). **While a script runs or waits, only it changes the sheet**, so undoing it can't erase what someone typed. Scripts must give way to the worker's message queue when they pause, or **Stop** never arrives.
 
 ### 5.2 The main constraint: host security policy
 

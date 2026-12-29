@@ -1,6 +1,6 @@
 {
  "notes": [
-   "start and end are sketches of a book with one sheet, id s1, called Shop, region en-US. cells are typed as by a person; blanks are stored blanks; rules, columns (names), colStyles and keep go by column letter, rowStyles by row number from 1; hidden lists row ids. Anything not listed is as in a new sheet.",
+   "start and end are sketches of a book with one sheet, id s1, called Shop, region en-US. cells are typed as by a person; blanks are stored blanks; rules, columns (names), colStyles and keep go by column letter, rowStyles by row number from 1; sheetStyle for the sheet; names are named ranges; hidden lists row ids. Anything not listed is as in a new sheet.",
    "Apply ops as one transaction. 'refused' means the book must be exactly unchanged; 'op' is which one, 0 if not given. 'rowIds' are the first row ids from the top.",
    "After each accepted case: undo must give exactly start, redo exactly end, and replaying the journal from start the same."
  ],
@@ -28,6 +28,10 @@
   {"name": "two columns with one name", "start": {"columns": {"A": "price"}, "cells": {}}, "ops": [{"op": "name", "target": {"target": "column", "sheet": "s1", "column": 1}, "to": "PRICE"}], "refused": "name_taken"},
   {"name": "a name like a cell", "start": {"cells": {}}, "ops": [{"op": "name", "target": {"target": "column", "sheet": "s1", "column": 1}, "to": "b2"}], "refused": "bad_name"},
   {"name": "the last sheet stays", "start": {"cells": {"A1": "b", "A2": "a", "A3": "c", "B1": "1", "B2": "2", "B3": "=B1+B2"}}, "ops": [{"op": "sheet", "do": "remove", "id": "s1"}], "refused": "limit"},
+  {"name": "styling everything", "start": {"cells": {"A1": "x"}, "styles": {"A1": {"bold": true, "italic": true}}, "colStyles": {"B": {"bold": false}}}, "ops": [{"op": "style", "at": {"sheet": "s1", "row": 0, "col": 0, "rows": null, "cols": null}, "style": {"bold": true}}], "end": {"cells": {"A1": "x"}, "styles": {"A1": {"italic": true}}, "sheetStyle": {"bold": true}}},
+  {"name": "name and rename a range", "start": {"cells": {"A1": "1", "B1": "2"}}, "ops": [{"op": "name", "target": {"target": "range", "name": "", "at": {"sheet": "s1", "row": 0, "col": 0, "rows": 1, "cols": 1}}, "to": "tax"}, {"op": "set", "at": {"sheet": "s1", "row": 0, "col": 2, "rows": 1, "cols": 1}, "cells": [[{"t": "formula", "src": {"text": "tax * 2", "dialect": "patter"}}]]}, {"op": "name", "target": {"target": "range", "name": "tax"}, "to": "my tax"}], "end": {"cells": {"A1": "1", "B1": "2", "C1": "=[my tax] * 2"}, "names": {"my tax": "A1"}}},
+  {"name": "data rows skip gaps and headings", "start": {"headings": 1, "cells": {"A1": "h", "A3": "b", "A4": "a"}}, "ops": [{"op": "sort", "sheet": "s1", "by": [{"column": 0}], "order": [{"from": 3, "count": 1}, {"from": 2, "count": 1}, {"from": 1, "count": 1}]}], "end": {"headings": 1, "cells": {"A1": "h", "A2": "a", "A3": "b"}}, "rowIds": [0, 3, 2, 1]},
+  {"name": "headings shift a rule", "start": {"rules": {"B": "A1+A$1"}, "cells": {"A1": "1"}}, "ops": [{"op": "headings", "sheet": "s1", "rows": 1}], "end": {"headings": 1, "rules": {"B": "A2+A$1"}, "cells": {"A1": "1"}}},
   {"name": "filter stores its result", "start": {"cells": {"A1": "b", "A2": "a", "A3": "c", "B1": "1", "B2": "2", "B3": "=B1+B2"}}, "ops": [{"op": "filter", "sheet": "s1", "column": 0, "keep": {"is": "equal", "to": {"t": "text", "v": "a"}}, "hidden": [{"from": 0, "count": 1}, {"from": 2, "count": 1}]}], "end": {"cells": {"A1": "b", "A2": "a", "A3": "c", "B1": "1", "B2": "2", "B3": "=B1+B2"}, "keep": {"A": {"is": "equal", "to": {"t": "text", "v": "a"}}}, "hidden": [0, 2]}}
  ]
 }

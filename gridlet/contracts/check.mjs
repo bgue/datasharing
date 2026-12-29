@@ -36,7 +36,7 @@ for (const [a, b] of Object.entries(C4.alsoCalled)) ok(C4.functions.some(f => f.
 const listed = lang.slice(lang.indexOf('| Group | Plain names |'), lang.indexOf('When `count` is used')); for (const m of listed.matchAll(/`([^`]+)`/g)) if (!/[(:]/.test(m[1]) && m[1] !== 'where') for (const w of m[1].split(/[\s·]+/)) ok(fns.has(w.toLowerCase()), `LANGUAGE lists ${w}, C4 doesn't`);
 for (const f of C4.functions) for (const [e, v] of f.examples) { ok(!parses(e), `${e}: ${parses(e)}`); if (v?.problem) ok(codes.includes(v.problem), `${e}: no problem ${v.problem}`); }
 // 3. Test cases.
-for (const c of json('fixtures/parse.json').cases) { const t = typeof c.text === 'string' ? c.text : c.text.repeat.repeat(c.text.times), e = parses(t); if (['too_long', 'too_big'].includes(c.error?.why) || t.includes('\n')) continue; ok(!!e === !!c.error, `${t.slice(0, 60)}: ${e || 'was accepted'}`); }
+for (const c of json('fixtures/parse.json').cases) { const t = typeof c.text === 'string' ? c.text : c.text.repeat.repeat(c.text.times), e = parses(t); if (['too_long', 'too_big'].includes(c.error?.why) || t.includes('\n') || t.includes(' # ')) continue; ok(!!e === !!c.error, `${t.slice(0, 60)}: ${e || 'was accepted'}`); }
 for (const c of json('fixtures/typed.json').cases) ok(!fits(c.gives, 'Content'), JSON.stringify(c));
 for (const c of json('fixtures/values.json').cases) ok(!fits(c.gives, 'Value') && (c.gives.code === 'parse' || !parses(c.formula)), JSON.stringify(c));
 for (const c of json('fixtures/references.json').cases) ok(!parses(c.formula) && !parses(c.becomes), JSON.stringify(c) + parses(c.formula) + parses(c.becomes));

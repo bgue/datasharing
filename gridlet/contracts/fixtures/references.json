@@ -23,7 +23,7 @@
   {"at": "C5", "formula": "sum(B2:B9)", "do": {"delete": "row", "at": 1, "count": 3}, "becomes": "sum(B1:B6)"},
   {"at": "C5", "formula": "sum(B2:B9)", "do": {"delete": "row", "at": 9, "count": 5}, "becomes": "sum(B2:B8)"},
   {"at": "C5", "formula": "sum(B2:B9)", "do": {"delete": "row", "at": 4, "count": 1}, "becomes": "sum(B2:B8)"},
-  {"at": "C5", "formula": "sum(B2:B9)", "do": {"delete": "row", "at": 2, "count": 8}, "becomes": "sum(#REF!)"},
+  {"at": "C12", "formula": "sum(B2:B9)", "do": {"delete": "row", "at": 2, "count": 8}, "becomes": "sum(#REF!)"},
   {"at": "D5", "formula": "price * 2", "do": {"delete": "column", "named": "price"}, "becomes": "#REF! * 2"},
   {"at": "C5", "formula": "B2 + $B$2", "do": {"move": "B2", "to": "D4"}, "becomes": "D4 + $D$4"},
   {"at": "C5", "formula": "sum(B2:B4)", "do": {"move": "A1:B9", "to": "F1"}, "becomes": "sum(G2:G4)"},

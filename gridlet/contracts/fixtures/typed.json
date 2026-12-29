@@ -1,6 +1,6 @@
 {
  "notes": [
-   "What a person typed, and the content it becomes. The year of now is 2026. format is given when the style gains one."
+   "What a person typed, and the content it becomes. The year of now is 2026. gives is a C1 Content. format is given when the style gains one."
  ],
  "cases": [
   {"text": "", "region": "en-US", "gives": {"t": "blank"}},
@@ -17,6 +17,10 @@
   {"text": "1,23", "region": "en-US", "gives": {"t": "text", "v": "1,23"}},
   {"text": "1e3", "region": "en-US", "gives": {"t": "number", "v": 1000}},
   {"text": "50%", "region": "en-US", "gives": {"t": "number", "v": 0.5}, "format": "0%"},
+  {"text": "$5", "region": "en-US", "gives": {"t": "number", "v": 5}, "format": "$#,##0.00"},
+  {"text": "-5 €", "region": "en-US", "gives": {"t": "number", "v": -5}, "format": "#,##0.00 €"},
+  {"text": "Dec 28 2026", "region": "en-US", "gives": {"t": "date", "v": 46384}},
+  {"text": "=SUM(A1,B1)", "region": "de-DE", "gives": {"t": "formula", "src": {"text": "SUM(A1,B1)", "dialect": "patter"}}},
   {"text": "(5)", "region": "en-US", "gives": {"t": "text", "v": "(5)"}},
   {"text": "1234567890123456", "region": "en-US", "gives": {"t": "text", "v": "1234567890123456"}},
   {"text": "007", "region": "en-US", "gives": {"t": "number", "v": 7}},

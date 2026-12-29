@@ -1,0 +1,10 @@
+{
+  "name": "gridlet-shell",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "tsc --noEmit",
+    "test": "node --test test/"
+  },
+  "devDependencies": { "esbuild": "*", "typescript": "*" }
+}

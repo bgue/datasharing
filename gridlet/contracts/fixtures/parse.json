@@ -1,6 +1,6 @@
 {
  "notes": [
-   "text is the formula without '=', in neutral form. tree is the written form in C2 section 2."
+   "text is the formula without '=', in neutral form. Where text is {repeat, times}, it means that text written that many times. tree is the written form in C2 section 2."
  ],
  "cases": [
   {"text": "1 + 2 * 3", "tree": "(+ 1 (* 2 3))"},
@@ -33,7 +33,11 @@
   {"text": "a1.colour", "tree": "(dot A1 \"colour\")"},
   {"text": "row.is", "tree": "(dot (name \"row\") \"is\")"},
   {"text": "Café + Δ", "tree": "(+ (name \"Café\") (name \"Δ\"))"},
-  {"text": "tax2026", "tree": "(name \"tax2026\")"},
+  {"text": "budget2026", "tree": "(name \"budget2026\")"},
+  {"text": "tax2026", "tree": "TAX2026"},
+  {"text": "A01", "tree": "(name \"A01\")"},
+  {"text": "a otherwise b otherwise 1", "tree": "(otherwise (otherwise (name \"a\") (name \"b\")) 1)"},
+  {"text": "sum (1)", "tree": "(call \"sum\" 1)"},
   {"text": "XFD1048576", "tree": "XFD1048576"},
   {"text": "XFE1", "tree": "(name \"XFE1\")"},
   {"text": "A1048577", "tree": "(name \"A1048577\")"},
@@ -80,6 +84,11 @@
   {"text": "a1 : b2", "error": {"at": 3, "end": 4, "why": "unexpected"}},
   {"text": "if a then 1", "error": {"at": 11, "end": 11, "why": "ended"}},
   {"text": "then", "error": {"at": 0, "end": 4, "why": "unexpected"}},
+  {"text": "f(rate:1)", "error": {"at": 6, "end": 7, "why": "unexpected"}},
+  {"text": "[abc", "error": {"at": 0, "end": 4, "why": "character"}},
+  {"text": "row .x", "error": {"at": 4, "end": 5, "why": "unexpected"}},
+  {"text": "1 # 2", "error": {"at": 2, "end": 3, "why": "character"}},
+  {"text": "1 + if(a)", "error": {"at": 4, "end": 6, "why": "unexpected"}},
   {"text": "1e999", "error": {"at": 0, "end": 5, "why": "too_big"}},
   {"text": {"repeat": "(", "times": 65}, "error": {"at": 64, "end": 65, "why": "too_deep"}},
   {"text": {"repeat": "1", "times": 8193}, "error": {"at": 0, "end": 8193, "why": "too_long"}}

@@ -54,7 +54,7 @@ Throwaway code that answers questions.
 | Worker round trip: **Chromium done** | Typing stays instant; slow devices scroll at about 30 frames a second (SPEC 4). Repeat with page-element cells on a real tablet | Put a small core on the main thread |
 | Grid of page elements: **Chromium done** | Chosen over canvas (D5). People still need to test NVDA, VoiceOver, TalkBack and Japanese input, and we need real tablet timing | Canvas with a parallel grid |
 | Device storage: **Chromium done** | None of 1,003 entries lost or doubled through crashes (SPEC 8.3). Repeat on Safari, Firefox and phones | The host holds the outbox |
-| Scripts: speed and pausing: **Chromium done** | Our own state machines (D21). Still to test **before M1**, now that scripts are in release 1: stepping line by line, undoing a failed script | Run scripts in their own worker |
+| Scripts: speed and pausing: **Chromium done** | Our own state machines (D21). Stepping and undoing a failed script also work | Run scripts in their own worker |
 
 **Gate:** every spike has a written answer.
 

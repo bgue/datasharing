@@ -13,7 +13,7 @@ function typescript() {
 }
 const R = { u32: 'u32', u16: 'u16', number: 'f64', string: 'String', boolean: 'bool', any: 'serde_json::Value' };
 function rust() {
-  let s = '// Generated from contracts/c1-types.json. Do not edit.\n#![allow(non_snake_case)]\nuse serde::{Deserialize, Serialize};\nuse std::collections::BTreeMap;\n\n// A field that may be left out, null, or set.\nfn twice<\'de, T: Deserialize<\'de>, D: serde::Deserializer<\'de>>(d: D) -> Result<Option<Option<T>>, D::Error> { Option::<T>::deserialize(d).map(Some) }\n\n', extra = '';
+  let s = '// Generated from contracts/c1-types.json. Do not edit.\nuse serde::{Deserialize, Serialize};\nuse std::collections::BTreeMap;\n\n// A field that may be left out, null, or set.\nfn twice<\'de, T: Deserialize<\'de>, D: serde::Deserializer<\'de>>(d: D) -> Result<Option<Option<T>>, D::Error> { Option::<T>::deserialize(d).map(Some) }\n\n', extra = '';
   const DER = '#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]\n';
   const en = (n, ws) => `${DER.replace('Clone', 'Clone, Copy')}pub enum ${n} { ${ws.map(w => `#[serde(rename = "${w}")] ${pascal(w).replace(/[^A-Za-z0-9]/g, '_').replace(/^(\d)/, 'V$1')}`).join(', ')} }\n`;
   const rs = (t, hint) => { const nul = t.endsWith('|null'); if (nul) t = t.slice(0, -5); let r; const ws = words(t); if (ws) { extra += en(hint, ws); r = hint; } else if (t.endsWith('[]')) r = `Vec<${rs(t.slice(0, -2), hint)}>`; else if (/^map</.test(t)) r = `BTreeMap<String, ${rs(t.slice(4, -1), hint)}>`; else r = R[t] ?? t; return nul ? `Option<${r}>` : r; };

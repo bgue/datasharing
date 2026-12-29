@@ -27,7 +27,7 @@
  "Check": {"$tag": "check",
   "needed": {}, "number": {"min?": "number", "max?": "number", "whole?": "boolean"}, "date": {"min?": "number", "max?": "number"}, "list": {"values": "string[]"}, "pattern": {"regex": "string"}, "script": {"event": "string"}},
  "SortKey": {"column": "ColId", "down?": "boolean"},
- "Target": {"$tag": "target", "sheet": {"sheet": "Id"}, "column": {"sheet": "Id", "column": "ColId"}, "range": {"at": "Range", "name": "string"}},
+ "Target": {"$tag": "target", "sheet": {"sheet": "Id"}, "column": {"sheet": "Id", "column": "ColId"}, "range": {"name": "string", "at?": "Range"}},
 
  "Op": {"$tag": "op",
   "set": {"at": "Range", "cells": "Content[][]"},
@@ -61,7 +61,7 @@
  "Row": {"id": "RowId", "px?": "u32", "style?": "Style"},
  "When": {"id": "Id", "at": "Range", "test": "Condition", "style": "Style"},
  "Button": {"id": "Id", "label": "string"},
- "Sheet": {"id": "Id", "name": "string", "rowOrder": "Run[]", "colOrder": "Run[]", "nextRow": "u32", "nextCol": "u32", "headings": "u32", "frozenRows": "u32", "frozenCols": "u32",
+ "Sheet": {"id": "Id", "name": "string", "rowOrder": "Run[]", "colOrder": "Run[]", "nextRow": "u32", "nextCol": "u32", "headings": "u32", "frozenRows": "u32", "frozenCols": "u32", "style?": "Style",
   "columns": "Column[]", "rows": "Row[]", "hidden": "Run[]", "cells": "Cell[]", "whens": "When[]", "buttons": "Button[]"},
  "NamedRange": {"name": "string", "at": "Range"},
  "NamedStyle": {"name": "string", "style": "Style"},

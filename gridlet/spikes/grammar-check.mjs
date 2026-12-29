@@ -29,7 +29,7 @@ class P {
   name() { if (this.x?.t === 'quoted' || (this.x?.t === 'name' && !RESERVED.has(this.x.v))) return this.k[this.i++]; this.fail('a name'); }
   // expressions
   expr() { if ((this.deep = (this.deep || 0) + 1) > 64) this.fail('fewer brackets'); this.expr1(); this.deep--; }
-  expr1() { this.choice(); if (this.w('otherwise') && this.k[this.i + 1]?.t !== 'nl') { this.i++; this.choice(); } }
+  expr1() { this.choice(); while (this.w('otherwise') && this.k[this.i + 1]?.t !== 'nl') { this.i++; this.choice(); } }
   excelIf() { let d = 0; for (let j = this.i + 1; j < this.k.length; j++) { const x = this.k[j]; if (x.t !== 'op') continue; if (x.v === '(') d++; if (x.v === ')' && !--d) return false; if (x.v === ',' && d === 1) return true; } return false; }
   choice() { if (this.w('if') && !(this.w('(', 1) && this.excelIf())) { this.i++; this.expr(); this.need('then'); this.expr(); this.need('else'); this.choice(); } else this.or(); }
   or() { this.and(); while (this.eat('or')) this.and(); }
@@ -45,6 +45,7 @@ class P {
     const x = this.x; if (!x) this.fail('a value');
     if (x.t === 'number' || x.t === 'text') return void this.i++;
     if (this.eat('(')) { this.expr(); return this.need(')'); }
+    if (this.w('if') && this.w('(', 1) && !this.excelIf()) this.fail('a value');
     if (x.t === 'name' && this.w('(', 1) && (!RESERVED.has(x.v) || ['if', 'and', 'or', 'not', 'true', 'false'].includes(x.v))) return this.call();
     if (['yes', 'no', 'true', 'false', 'blank'].includes(x.v) && x.t === 'name') return void this.i++;
     if (this.eat('#REF!')) return;
@@ -56,7 +57,7 @@ class P {
     const sheet = this.x?.t === 'sheet'; if (sheet) this.i++; const t = this.x?.t;
     if (t === 'cell') { this.i++; if (this.w(':') && this.k[this.i + 1]?.t === 'cell') { if (this.k[this.i - 1].spaced || this.x.spaced) this.fail('a range without spaces'); this.i += 2; } } else if (t === 'columns' || t === 'rows') this.i++; else this.name();
     const plain = !sheet && t === 'name' || t === 'quoted'; let first = true;
-    while (this.eat('.')) { if (first && plain && ['cell', 'columns', 'rows'].includes(this.x?.t)) { const c = this.k[this.i++]; if (c.t === 'cell' && this.w(':') && !c.spaced && !this.x.spaced && this.k[this.i + 1]?.t === 'cell') this.i += 2; } else if (this.x?.t === 'name' || this.x?.t === 'quoted') this.i++; else this.fail('a name'); first = false; }
+    while (this.w('.')) { if (this.k[this.i - 1].spaced || this.x.spaced) this.fail('no space beside a dot'); this.i++; if (first && plain && ['cell', 'columns', 'rows'].includes(this.x?.t)) { const c = this.k[this.i++]; if (c.t === 'cell' && this.w(':') && !c.spaced && !this.x.spaced && this.k[this.i + 1]?.t === 'cell') this.i += 2; } else if (this.x?.t === 'name' || this.x?.t === 'quoted') this.i++; else this.fail('a name'); first = false; }
   }
   // statements
   block(...ends) { while (!ends.some(e => this.w(e))) { if (!this.x) this.fail('end'); this.statement(); this.nl(); } }
@@ -112,7 +113,7 @@ for (const m of doc.replace(/```[\s\S]*?```/g, '').matchAll(/`([^`\n]+)`/g)) { c
 const XL = `SUM(B2:B9)|SUM(A:A)|SUM(A:D)|SUM(1:3)|SUM($A$1:$B$10,D4)|AVERAGE(Sheet2!A1:A10)|'My Sheet'!B2*2|Orders!B2+Orders!C2|SUM('2026 plan'!B:B)|-2^2|2^-1|A1%|50%*B2|A1*(1+$B$1)|(A1+B1)/2|A1&" "&B1|"He said ""hi"""|IF(A1>10,"big","small")|IF(A1="","",A1*2)|IF(AND(A1>0,B1<5),1,0)|IF(OR(A1="x",A1="y"),TRUE,FALSE)|IF(NOT(ISBLANK(A1)),A1,0)|IF(A1,,2)|IFERROR(VLOOKUP(A2,Data!$A$2:$D$100,4,FALSE),"")|VLOOKUP(x,A:D,4,FALSE)|INDEX(B:B,MATCH(A1,A:A,0))|INDEX($A$1:$D$9,MATCH(F1,$A$1:$A$9,0),3)|XLOOKUP(A1,B:B,C:C,"none")|SUMIF(A:A,"paid",B:B)|SUMIF(A1:A9,">="&D1)|SUMIFS(C:C,A:A,"x",B:B,">5")|COUNTIF(A1:A9,"*pple*")|COUNTIFS(A:A,D1,B:B,"<>")|ROUND(A1/3,2)|ROUNDUP(A1,-2)|MOD(ROW(),2)=0|LEFT(A1,FIND(" ",A1)-1)|MID(A1,FIND("-",A1)+1,LEN(A1))|TRIM(UPPER(A1))|SUBSTITUTE(A1," ","")|TEXTJOIN(", ",TRUE,A1:A9)|TEXT(A1,"yyyy-mm-dd")|DATE(2026,1,31)|TODAY()-A1|YEAR(TODAY())-YEAR(A1)|DATE(YEAR(A1),MONTH(A1)+1,1)|MAX(A1:A9)-MIN(A1:A9)|A1<>B1|A1<=B1|(A1>0)*(B1>0)|LOG10(100)|TRUE|FALSE()|1.5e3+.5|IF(A1>0,IF(B1>0,"both","a"),IF(B1>0,"b","none"))|PMT(B1/12,B2*12,-B3)|CHOOSE(WEEKDAY(A1),"Sun","Mon","Tue")|IFS(A1>89,"A",A1>79,"B",TRUE,"C")|SWITCH(A1,1,"one",2,"two","other")|--(A1>3)|+A1|A1:B2.colour`.split('|');
 for (const f of XL) check('Excel formulas', f, p => p.formula());
 // 3. tricky plain ones
-for (const f of ['if (a1 > 1) and (b1 > 2) then 1 else 2', 'if (a1 > 1) then sum(a1, b1) else 2', 'item * count + size', 'sum(price, where paid is no and (item is "Tea" or item is "Jam"))', 'price / quantity otherwise 0', 'record(name: "Ana", age: 9)', 'discount(20, 12, rate: 0.2)', 'not paid and price > 3', 'Orders.b2 + [unit price]', 'name is not blank', 'a or (b and c)', 'howmany(Orders.item) otherwise 0', 'Sheet1!price', '1+Sheet1!price', "'It''s'!A1", 'Café + 1', 'tax2026 * 2', 'if a then 1 else 1/0 otherwise 3', 'not (a) = b', 'LOG10(1) + 5e3']) check('plain formulas', f, p => p.formula());
+for (const f of ['if (a1 > 1) and (b1 > 2) then 1 else 2', 'if (a1 > 1) then sum(a1, b1) else 2', 'item * count + size', 'sum(price, where paid is no and (item is "Tea" or item is "Jam"))', 'price / quantity otherwise 0', 'record(name: "Ana", age: 9)', 'discount(20, 12, rate: 0.2)', 'not paid and price > 3', 'Orders.b2 + [unit price]', 'name is not blank', 'a or (b and c)', 'howmany(Orders.item) otherwise 0', 'Sheet1!price', '1+Sheet1!price', "'It''s'!A1", 'Café + 1', 'budget2026 * 2', 'if a then 1 else 1/0 otherwise 3', 'not (a) = b', 'LOG10(1) + 5e3']) check('plain formulas', f, p => p.formula());
 // 4. must be refused
 for (const f of ['', '1 +', 'sum(1', 'if a1 > 1 then 2', '1 2', 'then + 1', 'a1 b1', '"open', 'a1 : b2', 'A1: B2', '('.repeat(1e5)]) check('refused formulas', f, p => p.formula(), false);
 for (const f of ['set 5 to 3', 'if a then\n tell "x"', 'try\n stop\nend', 'frobnicate x', 'tell "a" loudly', 'call orders into x']) check('refused statements', f, p => p.statements(), false);

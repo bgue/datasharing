@@ -8,15 +8,15 @@ In this order, for text typed into a cell. Spaces at the ends are ignored for th
 
 1. Nothing, or only spaces: `blank`.
 2. Starts with `'`: text, without the `'`.
-3. Starts with `=` and has more after it: a formula. The stored text leaves out the `=` and is in neutral form.
+3. Starts with `=` and has more after it: a formula. The stored text is everything after the `=`, spaces included, in neutral form.
 4. `true` or `false`, any capitals: `bool`. **`yes` and `no` stay text**, as in Excel.
-5. A number in the book's region: optional sign, digits with optional group marks (first group 1 to 3 digits, the rest exactly 3), decimals, `e` exponent, `%` after it (divides by 100), or a currency sign before or after it. `(5)` is text. The style gets `format` `0%` or the currency if the cell has none.
-6. A date: `2026-12-28` in any region; two or three numbers separated by `/`, `.` or `-` in the region's order; day and month name with an optional year. No year means the year of `now`. Two-digit years: 00 to 29 are 2000s, 30 to 99 are 1900s. The date must exist. **A two-number form with `.` is not a date** if `.` is the region's decimal mark. A time `H:MM` or `H:MM:SS` may follow, or stand alone as a fraction of a day.
+5. A number in the book's region: optional sign, digits with optional group marks (first group 1 to 3 digits, the rest exactly 3), decimals, `e` exponent, `%` after it (divides by 100), or one of `$ € £ ¥` before or after it, with or without a space; a minus sign comes first. `.5` and `5.` count. `(5)` is text. The style gets a `format` if the cell has none: `0%`, or `$#,##0.00` with the sign where it was typed (`#,##0.00 €` if after).
+6. A date: `2026-12-28` in any region; two or three numbers separated by `/`, `.` or `-` in the region's order; day and month name, in either order, with an optional year; names in English or the region's language, full or three letters. Years have two or four digits. No year means the year of `now`. Two-digit years: 00 to 29 are 2000s, 30 to 99 are 1900s. The date must exist. **A two-number form with `.` is not a date** if `.` is the region's decimal mark. A time `H:MM` or `H:MM:SS` may follow, or stand alone as a fraction of a day.
 7. Anything else: text.
 
-A number has at most 15 digits kept; **whole numbers of 16 or more digits are text**, so card and account numbers survive.
+A number has at most 15 digits kept; **whole numbers of 16 or more digits, leading zeros included, are text**, so card and account numbers survive.
 
-**Neutral form.** If the region's decimal mark is a comma, then before parsing, outside quotes and brackets `[ ]`: `;` becomes `,` and a comma directly between two digits becomes `.`. Any other comma is a `parse` problem. The editor shows the local form again.
+**Neutral form.** If the region's decimal mark is a comma, then before parsing, outside quotes and brackets `[ ]`: `;` becomes `,` and a comma directly between two digits becomes `.`. Any other comma stays, and so also separates inputs. The editor shows the local form again.
 
 ## 2. The tree
 
@@ -44,7 +44,15 @@ A parser gives a tree, or one error. In code a node is an object of any shape th
 | `(if A B C)` | From `if … then … else`. The function is `(call "if" …)` |
 | `(otherwise A B)` | |
 
-- Brackets add no node. Operators in a chain group to the left.
+- Brackets add no node. Operators in a chain group to the left, `otherwise` included.
+- `not (a)` is `(call "not" (name "a"))`, never the operator.
+- The reserved words are `and or not is if then else otherwise yes no true false blank contains`, in any capitals.
+- No spaces around `.` `!` or inside a range: a space there makes the next token `unexpected`. Spaces before a function's `(` are fine.
+- `rate:0.2` without a space is `unexpected` at the `:`.
+- Leading zeros make a name: `A01`. So does anything beyond XFD1048576. `TAX2026` *is* a cell.
+- Curly quotes open and close text like straight ones. Inside straight quotes they are ordinary letters.
+- `#` begins a comment only in scripts. In a cell it is `character`, except in `#REF!`.
+- `if (` without a comma directly inside its brackets starts `if … then`. Where only a value fits, as in `1 + if(a)`, it is `unexpected`.
 - **Comparisons don't chain:** `1 < 2 < 3` is an error.
 - `Orders.b2:b9` gives `(on "Orders" (range B2 B9))`.
 - `f()` has no inputs. `f(,)` has two empty ones.
@@ -57,12 +65,14 @@ A parser gives a tree, or one error. In code a node is an object of any shape th
 |---|---|
 | `ended` | The text stops too soon. `at` and `end` are its length |
 | `unexpected` | A token doesn't fit |
-| `character` | A character that starts no token, or text without a closing quote (`at` is the opening one) |
+| `character` | A character that starts no token, or an opening `"`, `[` or `'` without its partner (`at` is the opening one, `end` just after it is found missing: the end of the text) |
 | `too_long` | Over 8,192 characters. `at` 0 |
-| `too_deep` | More than 64 levels. Every `(`, function call, `if … then`, and unary sign directly on another sign counts one. `at` is the token that goes too far |
+| `too_deep` | More than 64 levels. Every `(`, function call, `if … then`, every unary sign directly on another, and every `%` directly after another count one while they last; a function call counts once, for its `(`. `at` is the token that goes too far |
 | `too_big` | A number that doesn't fit |
 
 If several apply, `too_long` comes first, then the one starting furthest left.
+
+A chain such as `1+1+1…` isn't deep by this count but makes a tree thousands of levels tall. **Walk trees without recursion**, or flatten chains.
 
 ## 3. Finding names
 
@@ -70,23 +80,25 @@ Done after parsing, knowing the sheet and cell the formula is in. Capitals don't
 
 - `(name x)`: a column of this sheet, else a named range, else a `name` problem. `row`, `cell`, `problem` and dialogs exist only in scripts.
 - `(dot (name s) x)`: a column of sheet `s`.
-- **What a column means depends on where it stands.** Where C4 says an input is a `list`, it is the whole column: its data rows, without the cell the formula is in. Everywhere else it is the cell on the formula's row, and in a total or on another sheet that is a `group` problem.
+- **What a column means depends on where it stands.** Where C4 says an input is a `list`, it is the whole column: its data rows. **The formula's own cell counts as blank there**, so paired lists stay lined up. Everywhere else it is the cell on the formula's row, and in a total or on another sheet that is a `group` problem.
 - Within a list input, `price * quantity` is worked out row by row over the data rows. All columns in it must be from one sheet: otherwise `group`.
 - `where` is worked out row by row over the same sheet as the input it filters, and keeps rows where it is yes.
 - In a list input, an address such as `b2:b9` is itself. It can't be combined with operators: `sum(b2:b9 * 2)` is a `group` problem in version 0.1.
 - A range or list where one value is needed: `group`. A formula that is only a range, a list or a function giving one spills.
 - `A:A` typed in column A is a `loop`; a column's *name* leaves out its own cell.
+- **A loop** is a formula whose references lead back to itself, whether or not they are used this time: `if yes then 1 else F1` in F1 is a loop. Every cell in the loop shows it. `{0}` lists them from the first by sheet, row and column, then in the order they refer, five at most, then `…`: `A1, B1`.
+- **In a column rule, a row without `$` counts from the first data row.** `A1*2` in a sheet without headings, and `A2*2` in one with a heading row, both mean "column A, this row".
 
 ## 4. Combining values
 
-**Checked first, in this order:** a `problem` input gives that problem, the leftmost first; then a `waiting` input gives `waiting`.
+**Checked first, in this order:** a `problem` input gives that problem, the leftmost first; then a `waiting` input gives `waiting`. Only `otherwise`, `IFERROR`, `IFNA` and the functions starting with `IS` look at a problem instead of passing it on.
 
 | Used as | blank | number | bool | date | text |
 |---|---|---|---|---|---|
-| Number | 0 | itself | 1 or 0 | its number | if section 1 rule 5 reads it as a number in neutral form, that; else `not_number` |
+| Number | 0 | itself | 1 or 0 | its number | if rule 5 reads it as a number with en-US marks, or it is a date or time written `2026-12-28`, `12:30` or both, that; else `not_number` |
 | Yes or no | no | 0 is no, others yes | itself | yes | `yes` `true` `no` `false`, any capitals; else `not_yes_no` |
 | Text | `""` | see below | `TRUE` `FALSE` | in the region's short form | itself |
-| Date | 0 | itself | `not_date` | itself | if rule 6 reads it as a date; else `not_date` |
+| Date | 0 | itself | `not_date` | itself | as for a number; else `not_date` |
 
 - **Arithmetic** gives a number, except: date ± number is a date, number + date is a date. Date − date is a number. An answer too big, or not a number, is a `number` problem. Dividing by zero, 0/0 included, is `div0`. `0^0` is `number`. A minus zero becomes zero.
 - **Number to text:** rounded to 15 significant digits, shortest form; `1E+20` style from 1e21 up and below 1e-9.
@@ -96,6 +108,8 @@ Done after parsing, knowing the sheet and cell the formula is in. Capitals don't
 - `contains`: both as text, capitals ignored. If the left side is a list, whether any item is equal.
 - `and`, `or`, `if` and `otherwise` work out only what they need, left to right. `and` stops at the first no.
 - `otherwise` catches problems, but not `waiting`. `(if A B C)` with a problem in A gives that problem.
+- **A formula whose whole answer is blank gives 0**, as in Excel.
+- An input left empty, as in `f(a,,b)`, is blank, even if it has a default: `VLOOKUP(x, t, 2, )` is an exact lookup, as in Excel.
 - Dates are days since 1899-12-30. 1900-01-01 is 2. Before 1900-03-01 this differs from Excel by one, on purpose; packs convert.
 
 ## 5. Problems
@@ -120,6 +134,23 @@ Done after parsing, knowing the sheet and cell the formula is in. Capitals don't
 | `stale` | This can't be worked out again here, so it may be out of date. | `#N/A` |
 
 `from` is the cell the problem started in. `parts` are cut to 40 characters. For `parse`, `{0}` is the token at the error, or the last one if the text ended.
+
+### 5.1 Different from Excel on purpose
+
+| | Ours | Excel |
+|---|---|---|
+| Joining a date to text | `Due 12/28/2026` | `Due 46384` |
+| `"no" is no`, with the literal words | yes | no |
+| Dates before March 1900 | One day different | Counts a day that never existed |
+| Whole numbers of 16 digits or more | Kept, as text | Last digits become 0 |
+| A loop in a branch that isn't used | Still a problem | Not always noticed |
+| `B1:B3 * 2` | A problem, for now | A list |
+
+Any other difference from Excel in a formula valid in both is a mistake to report.
+
+### 5.2 Number formats
+
+`format` and `TEXT` use Excel's codes, limited to: `0` `#` `,` `.` `%` `"text"` `\x`, the signs `$ € £ ¥ - + ( )` and space as themselves; `yyyy yy mmmm mmm mm m dddd ddd dd d hh h ss AM/PM`, where `m` beside `h` or `s` is minutes; `@` for the text itself; and up to three parts split by `;` for above zero, below zero, zero. Codes are neutral, results use the region. An unknown code is an `input` problem.
 
 ## 6. What the compiler receives
 
@@ -148,6 +179,42 @@ After names are found, a tree becomes a list of steps. Each step has one answer,
 - `now()`, `random()` and the like read the transaction, never the clock.
 - **Script steps are in section 7.**
 
-## 7. Scripts (written after the stepping test)
+## 7. Scripts
 
-To be added before packet 1.11 starts. No other M1 packet depends on it.
+From `spikes/script-stepping.mjs`, which tested all of this. Provisional until packet 1.11 is built.
+
+**What happens to changes**
+
+- **While a script runs or waits, only it changes the sheet.** Typing waits with a note, "*A script is using this sheet*", and a Stop button. Host edits by key are held until it ends; those by position are refused with `locked`.
+- A script that finishes, or reaches `stop`, keeps its changes as one undo step.
+- A script that fails, or is ended with the Stop button, leaves the sheet exactly as it was, and says so.
+- In `try`, a problem undoes only the **sheet changes** made since that `try` began, including those in functions it called. Variables keep their values. Then the `otherwise` part runs.
+- Calls and submissions already sent can't be undone.
+
+**How they run.** Each function becomes a state machine. Its variables live in a frame in memory, so it can pause anywhere and go on later. Changes go into an undo log, 16 bytes for each write.
+
+| Frame, at | Holds |
+|---|---|
+| 0 | i32 function |
+| 4 | i32 state: where to go on |
+| 8 | i32 line |
+| 12 | i32 depth |
+| 16 | `T` try marks of 8 bytes: place in the undo log, spare |
+| 16 + 8T | `L` variables, a 16-byte slot each (C3 section 6) |
+
+A called function's frame follows its caller's.
+
+| Step | Meaning |
+|---|---|
+| `line n` | A new line starts. Steps and breakpoints stop here |
+| `set v, steps` | A variable becomes the answer of section 6 steps, which may also read variables |
+| `write place, v` / `clear place` | Changes a cell, logging the old content first |
+| `label` `jump` `unless v` | Loops and `if` |
+| `fuel` | At each loop turn and function call |
+| `ask` | Pauses with a request to the outside, then goes on with the answer. Also `call`, `wait`, `tell`, `open` |
+| `call f` | Calls a function. Always a step of its own, never inside an expression |
+| `mark` `keep` | Enter and leave a `try` |
+| `fail` | Undoes to the nearest mark and goes to its `otherwise`, or fails the caller, or ends the script |
+| `give v` / `stop` | |
+
+**Two builds.** The normal one keeps loops that can't pause as plain loops. The other, made when someone opens the script editor's *Step*, can stop at every line. Both number their states alike, so a paused script can move from the first to the second.
