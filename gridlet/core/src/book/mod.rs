@@ -198,6 +198,13 @@ impl Live {
         for (at, _, _, d) in self.page(sheet).map(in_order).unwrap_or_default() { if let Some(content) = &d.content { f((at >> 32) as u32, at as u32, content) } }
     }
     pub fn row_id(&self, sheet: &str, row: u32) -> Option<RowId> { self.page(sheet).filter(|_| row < ROWS).map(|p| p.rows.id_at(row)) }
+    /// Where a sheet's formulas are.
+    pub fn formulas(&self, sheet: &str) -> Vec<(u32, u32)> {
+        let Some(p) = self.page(sheet) else { return vec![] };
+        p.formulas().filter_map(|(r, c)| Some((p.rows.pos_of(r)?, p.cols.pos_of(c)?))).collect()
+    }
+    /// The id that the next new row will have.
+    pub fn new_row(&self, sheet: &str) -> RowId { self.page(sheet).map_or(0, |p| p.next_row) }
     pub fn row_at(&self, sheet: &str, id: RowId) -> Option<u32> { self.page(sheet)?.rows.pos_of(id) }
     pub fn col_id(&self, sheet: &str, col: u32) -> Option<ColId> { self.page(sheet).filter(|_| col < COLS).map(|p| p.cols.id_at(col)) }
     pub fn col_at(&self, sheet: &str, id: ColId) -> Option<u32> { self.page(sheet)?.cols.pos_of(id) }

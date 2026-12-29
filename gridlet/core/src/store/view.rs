@@ -3,6 +3,8 @@ use super::{problem, tag, Place, Store, CHUNK_ROWS};
 use crate::values::{Cells, Trouble, V};
 use std::cell::RefCell;
 
+static RECORD: Trouble = Trouble { code: crate::c1::ProblemCode::Group, parts: vec![], from: None };
+
 /// Keeps things at a fixed address until it goes itself, so that a view can lend them out.
 struct Shelf<T>(RefCell<Vec<*mut T>>);
 impl<T> Shelf<T> {
@@ -27,6 +29,8 @@ impl<'s> Reader<'s> {
     pub fn view(&self, t: u8, payload: u64) -> V<'_> {
         match t {
             tag::PROBLEM => V::Problem(self.troubles.put(self.store.trouble(payload))),
+            // Functions can't work with a whole record.
+            tag::RECORD => V::Problem(&RECORD),
             tag::LIST => V::List(self.lists.put(List::new(self.store, payload as u32))),
             _ => self.store.plain(t, payload),
         }
@@ -57,6 +61,7 @@ impl<'s> List<'s> {
         match t {
             tag::NUMBER => f(V::Number(f64::from_bits(payload))),
             tag::PROBLEM => f(V::Problem(&self.reader.store.trouble(payload))),
+            tag::RECORD => f(V::Problem(&RECORD)),
             tag::LIST => f(V::List(&List::new(self.reader.store, payload as u32))),
             _ => f(self.reader.store.plain(t, payload)),
         }

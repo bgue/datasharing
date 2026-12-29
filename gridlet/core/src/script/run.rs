@@ -1,6 +1,7 @@
 //! Running a compiled script: its memory, its undo log, and what it wants from outside.
 use super::code::{base, status, Layout};
 use super::read::{Event, Kind, Script};
+use super::item::{self, Item, Record};
 use super::steps::{Area, Op, Plan, Request};
 use super::{own, pack, places, unpack, words, At, Book, Old, ROW};
 use crate::c1::{ProblemCode, Value};
@@ -18,7 +19,7 @@ pub struct Program {
     pub functions: u32,
     /// When each handler runs, and its line.
     pub handlers: Vec<(Event, u32)>,
-    funcs: Vec<Meta>, consts: Vec<Value>, requests: Vec<Request>, areas: Vec<Area>,
+    funcs: Vec<Meta>, consts: Vec<Value>, requests: Vec<Request>, areas: Vec<Area>, paths: Vec<Vec<String>>,
 }
 struct Meta { name: String, layout: Layout, vars: u32, /** States that mean "in a call". */ calls: HashSet<u32> }
 impl Program {
@@ -27,12 +28,23 @@ impl Program {
             let calls = f.ops.iter().filter_map(|d| if let Op::Call { resume, .. } = d.op { Some(f.states[resume as usize]) } else { None }).collect();
             Meta { name: f.name, layout, vars: f.vars, calls }
         }).collect();
-        Program { bytes, functions: funcs.len() as u32, handlers: script.handlers.iter().map(|h| (h.event.clone(), h.line)).collect(), funcs, consts: plan.consts, requests: plan.requests, areas: plan.areas }
+        Program { bytes, functions: funcs.len() as u32, handlers: script.handlers.iter().map(|h| (h.event.clone(), h.line)).collect(), funcs, consts: plan.consts, requests: plan.requests, areas: plan.areas, paths: plan.paths }
     }
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Question { pub text: String, pub kind: Kind, /** Blanks left out. */ pub choices: Option<Vec<Out>>, /** Any number of the choices. */ pub several: bool, pub start: Option<Out> }
+/// A web call, with what to send.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Asking { /** A name that the host has given a service, or an address. */ pub to: Result<String, String>, pub using: Option<String>, pub with: Rc<Record>, pub within: Option<f64> }
+/// Something to show that nobody waits for.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Note {
+    Say(String),
+    /// Select this.
+    Go(Area),
+    Progress { at: f64, of: f64 },
+}
 /// What a script wants next.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Want {
@@ -42,10 +54,13 @@ pub enum Want {
     Tell { text: String },
     /// `answer`, then `go`.
     Ask(Question),
+    /// `reply`, then `go`.
+    Call(Asking),
     /// `go` after this long.
     Wait { seconds: f64 },
-    /// It has finished. These cells were changed, each named once: one step to undo.
-    Kept { changed: Vec<At> },
+    /// It has finished. These cells were changed, each named once, since the last `sort` if there was one, and these rows
+    /// deleted: one step to undo.
+    Kept { changed: Vec<At>, gone: Vec<(u16, u32)> },
     /// It failed, and every cell is as it was. `function` is empty in a handler.
     Failed { line: u32, function: String, sentence: String, code: Option<ProblemCode> },
     /// Someone pressed Stop, and every cell is as it was.
@@ -59,6 +74,12 @@ const MOST_CHANGES: usize = 8_000_000;
 const MOST_ITEMS: u64 = 1 << 20;
 /// Notices wait here until someone looks. They go away by themselves, so old ones may be lost.
 const MOST_NOTES: usize = 100;
+/// Bytes of new lists before it is worth looking for old ones.
+const HEAVY: usize = 32 << 20;
+/// The kind of an entry that isn't about a cell. No `Book` uses it.
+const EVENT: u8 = 255;
+/// What else can be undone.
+enum Did { Deleted, /** With the rows that were gone then. */ Sorted(Vec<(u16, u32)>) }
 
 /// A list's header, and what belongs to it.
 struct Held { at: u32, size: u32, /** Slots of its own, else the sheet's cells. */ items: Option<u32> }
@@ -69,12 +90,19 @@ struct State {
     failure: Option<Want>,
     said: String,
     want: Option<Want>,
-    notes: Vec<String>,
+    notes: Vec<Note>,
     lists: HashMap<u32, Held>,
-    items: Vec<Out>,
+    /// Bytes of lists made since the last sweep.
+    heavy: usize,
+    records: HashMap<u32, Rc<Record>>,
+    next: u32,
+    items: Vec<Item>,
+    did: Vec<Did>,
+    /// Rows that are deleted. The cells they had are blank until the end.
+    gone: Vec<(u16, u32)>,
 }
 
-pub struct Run { state: Box<State>, entry: u32, stack: (u32, u32), /** Lists left after the last sweep. */ kept: usize, over: Option<Want> }
+pub struct Run { state: Box<State>, entry: u32, stack: (u32, u32), /** Lists and records left after the last sweep. */ kept: usize, over: Option<Want> }
 
 impl Run {
     /// Begins handler number `handler`. `row`: the row it is about, if any, by sheet and position.
@@ -91,7 +119,7 @@ impl Run {
         store.write_u32(stack.0 + 12, 1);
         store.write_u32(stack.0 + main.layout.strings, store.strings_home());
         if let Some((sheet, row)) = row { write_raw(store, stack.0 + main.layout.var(0), ROW, pack(At { sheet, row, col: 0 })) }
-        let state = State { program, base, log: vec![], failure: None, said: String::new(), want: None, notes: vec![], lists: HashMap::default(), items: vec![] };
+        let state = State { program, base, log: vec![], failure: None, said: String::new(), want: None, notes: vec![], lists: HashMap::default(), heavy: 0, records: HashMap::default(), next: 0, items: vec![], did: vec![], gone: vec![] };
         Run { state: Box::new(state), entry: entry as u32, stack, kept: 0, over: None }
     }
 
@@ -99,7 +127,7 @@ impl Run {
     /// question is all it gives.
     pub fn go(&mut self, book: &mut dyn Book, call: &mut dyn FnMut(u32, u32, u32) -> i32) -> Want {
         if let Some(over) = &self.over { return over.clone() }
-        if let Some(Want::Ask(q)) = &self.state.want { return Want::Ask(q.clone()) }
+        if let Some(w @ (Want::Ask(_) | Want::Call(_))) = &self.state.want { return w.clone() }
         let state: *mut State = &mut *self.state;
         // SAFETY: only the lifetime is changed, and `CURRENT` is emptied before this function returns.
         let there = unsafe { std::mem::transmute::<*mut (dyn Book + '_), *mut (dyn Book + 'static)>(&mut *book as *mut dyn Book) };
@@ -114,7 +142,7 @@ impl Run {
             status::PAUSED => {
                 self.tidy(book);
                 match self.state.want.clone() {
-                    Some(w @ Want::Ask(_)) => w,
+                    Some(w @ (Want::Ask(_) | Want::Call(_))) => w,
                     Some(w) => { self.state.want = None; w }
                     None => self.undo(book, crashed()),
                 }
@@ -134,10 +162,17 @@ impl Run {
         self.state.want = None;
         Ok(())
     }
+    /// What came of the call `go` gave: a record.
+    pub fn reply(&mut self, book: &mut dyn Book, v: Record) {
+        let Some(Want::Call(_)) = &self.state.want else { return };
+        let at = self.state.base + base::ANSWER;
+        self.state.put(book.store(), at, &Item::Record(Rc::new(v)));
+        self.state.want = None;
+    }
     /// The Stop button. It works at any moment between two calls of `go`.
     pub fn stop(&mut self, book: &mut dyn Book) -> Want { match &self.over { Some(w) => w.clone(), None => self.undo(book, Want::Stopped) } }
-    /// Notices since the last time, from `tell … quietly`.
-    pub fn notes(&mut self) -> Vec<String> { std::mem::take(&mut self.state.notes) }
+    /// Notices since the last time, from `tell … quietly`, `go to` and `progress`.
+    pub fn notes(&mut self) -> Vec<Note> { std::mem::take(&mut self.state.notes) }
     /// Cells changed so far, counted each time.
     pub fn changes(&self) -> usize { self.state.log.len() }
 
@@ -164,13 +199,17 @@ impl Run {
     fn tidy(&mut self, book: &mut dyn Book) {
         let store = book.store();
         let untidy = store.untidy();
-        if !untidy && self.state.lists.len() < 2 * self.kept + 256 { return }
-        let mut used = HashSet::default();
-        let mut look = |at: u32| if store.read_u32(at) == tag::LIST as u32 { used.insert(store.read_u32(at + 8)); };
+        if !untidy && self.state.heavy < HEAVY && self.state.lists.len() + self.state.records.len() < 2 * self.kept + 256 { return }
+        let (mut used, mut records) = (HashSet::default(), HashSet::default());
+        let mut look = |at: u32| match store.read_u32(at) as u8 { tag::LIST => { used.insert(store.read_u32(at + 8)); } tag::RECORD => { records.insert(store.read_u32(at + 8)); } _ => {} };
         look(self.state.base + base::ANSWER);
         self.variables(store, &mut look);
         for (h, l) in std::mem::take(&mut self.state.lists) { if used.contains(&h) { self.state.lists.insert(h, l); } else { l.free(h, store) } }
-        self.kept = self.state.lists.len();
+        // Lists may hold records, but not the other way: what is in a record is its own.
+        for l in self.state.lists.values() { if let Some(at) = l.items { for i in 0..l.size / 16 { if store.read_u32(at + 16 * i) as u8 == tag::RECORD { records.insert(store.read_u32(at + 16 * i + 8)); } } } }
+        for (id, r) in std::mem::take(&mut self.state.records) { if records.contains(&id) { self.state.records.insert(id, r); } }
+        self.kept = self.state.lists.len() + self.state.records.len();
+        self.state.heavy = 0;
         if untidy {
             let mut slots = self.slots(store);
             slots.extend(book.slots());
@@ -179,14 +218,9 @@ impl Run {
     }
 
     fn keep(&mut self, book: &mut dyn Book) -> Want {
-        let mut seen = HashSet::default();
-        let mut changed = vec![];
-        for (cell, payload) in std::mem::take(&mut self.state.log) {
-            let (at, old) = entry(cell, payload);
-            if seen.insert(at) { changed.push(at) }
-            book.forget(at, old);
-        }
-        self.end(book, Want::Kept { changed })
+        let (changed, gone) = (self.state.changed(), std::mem::take(&mut self.state.gone));
+        for (cell, payload) in std::mem::take(&mut self.state.log) { let (at, old) = entry(cell, payload); if old.kind != EVENT { book.forget(at, old) } }
+        self.end(book, Want::Kept { changed, gone })
     }
     fn undo(&mut self, book: &mut dyn Book, why: Want) -> Want { self.state.undo(book, 0); self.end(book, why) }
     fn end(&mut self, book: &mut dyn Book, why: Want) -> Want {
@@ -270,6 +304,7 @@ pub fn help(place: u32, args: u32, count: u32, out: u32) {
 
 impl State {
     fn help(&mut self, book: &mut dyn Book, place: u32, args: u32, count: u32, out: u32) {
+        self.cost(book.store(), 0);
         match place {
             places::READ => {
                 let at = unpack(read_raw(book.store(), args).1);
@@ -281,19 +316,28 @@ impl State {
                 let at = unpack(read_raw(book.store(), args).1);
                 let v = match book.store().value(Place::slot(count)) { Out::List { .. } => Out::Problem(group()), v => v };
                 if let Out::Problem(_) = v { return book.store().answer(out, &v) }
-                if self.log.len() >= MOST_CHANGES { return write_raw(book.store(), out, tag::EMPTY, own::TOO_MANY_CHANGES) }
-                match book.write(at, &v) {
-                    Ok(old) => { self.log.push((pack(at) | (old.kind as u64) << 56, old.payload)); write_raw(book.store(), out, tag::BLANK, 0) }
-                    Err(sentence) => self.say(book, sentence, out),
-                }
+                match self.write(book, at, &v) { Ok(()) => write_raw(book.store(), out, tag::BLANK, 0), Err(sentence) => self.say(book, sentence, out) }
             }
             places::FIND => {
-                let (t, row) = read_raw(book.store(), args);
-                if t != ROW { return write_raw(book.store(), out, tag::EMPTY, own::NO_ROW) }
-                let Out::Text(name) = book.store().value(Place::slot(count)) else { return };
-                match book.column(unpack(row).sheet, &name) {
-                    Some(col) => write_raw(book.store(), out, tag::NUMBER, row | col as u64),
-                    None => self.say(book, words::no_column(&name), out),
+                let program = self.program.clone();
+                let path = &program.paths[count as usize];
+                let (t, payload) = read_raw(book.store(), args);
+                if t == ROW {
+                    return match Self::column(book, payload, path) {
+                        Ok(at) => { let v = book.read(at); self.cost(book.store(), if let Out::Text(s) = &v { s.len() >> 8 } else { 0 }); book.store().answer(out, &v) }
+                        Err(sentence) => self.wrong(book.store(), sentence),
+                    };
+                }
+                let Some(r) = self.records.get(&(payload as u32)).filter(|_| t == tag::RECORD) else {
+                    let blank = matches!(t, tag::BLANK | tag::EMPTY) && self.records.is_empty();
+                    return self.wrong(book.store(), if blank { words::NO_ROW } else { words::NO_PARTS }.into());
+                };
+                let mut v = Ok(Item::Record(r.clone()));
+                for name in path { v = v.and_then(|v| if let Item::Record(r) = v { item::find(&r, name).cloned().ok_or(name) } else { Err(name) }) }
+                match v {
+                    Ok(v) => self.put(book.store(), out, &v),
+                    // Not a failure yet, as `otherwise` may follow.
+                    Err(name) => book.store().answer(out, &Out::Problem(Trouble { code: ProblemCode::Name, parts: vec![name.clone()], from: None })),
                 }
             }
             places::FAIL => {
@@ -304,6 +348,7 @@ impl State {
                     (tag::EMPTY, own::TOO_DEEP) => (words::TOO_DEEP.into(), None),
                     (tag::EMPTY, own::WHOLE_ROW) => (words::WHOLE_ROW.into(), None),
                     (tag::EMPTY, own::TOO_LONG) => (words::TOO_MANY_ITEMS.into(), None),
+                    (tag::EMPTY, own::WHOLE_RECORD) => (words::WHOLE_RECORD.into(), None),
                     (tag::EMPTY, own::NO_ROW) => (words::NO_ROW.into(), None),
                     (tag::EMPTY, _) => (words::TOO_MANY_CHANGES.into(), None),
                     (tag::PROBLEM, _) => match store.value(Place::slot(args)) { Out::Problem(t) => (values::sentence(&t), Some(t.code)), _ => (words::CRASHED.into(), None) },
@@ -348,11 +393,11 @@ impl State {
                 // As kernels do, one for each 1,024 rows, and for making the list.
                 self.cost(store, (rows as usize / 1024 + 1) * n as usize + 16);
             }
-            places::ITEM => { if count == 0 { self.items.clear() } let v = book.store().value(Place::slot(args)); self.items.push(v) }
+            places::ITEM => { if count == 0 { self.items.clear() } let v = self.item(book.store(), args); self.items.push(v) }
             places::LIST => {
                 let items = std::mem::take(&mut self.items);
                 let store = book.store();
-                let h = self.list(store, &items[..count as usize]);
+                let h = self.items(store, &items[..count as usize]);
                 store.write_list(out, h);
                 self.cost(store, items.len() / 64 + 16);
             }
@@ -372,18 +417,164 @@ impl State {
                 Self::turns(store, out, count, 0, n);
             }
             places::NOTE => {
-                if self.notes.len() == MOST_NOTES { self.notes.remove(0); }
-                if let Out::Text(s) = book.store().value(Place::slot(args)) { self.notes.push(s) }
+                if let Out::Text(s) = book.store().value(Place::slot(args)) { self.note(Note::Say(s)) }
             }
             places::ASK => {
                 let frame = &self.program.funcs[book.store().read_u32(out) as usize].layout;
-                let value = |v: u32| book.store().value(Place::slot(out + frame.var(v)));
-                self.want = Some(asked(&self.program.requests[args as usize], value));
+                let slot = |v: u32| out + frame.var(v);
+                let request = &self.program.requests[args as usize];
+                let Request::Call { to, using, with, within } = request else { self.want = Some(asked(request, |v| book.store().value(Place::slot(slot(v))))); return };
+                let store = book.store();
+                let with = match self.item(store, slot(*with)) { Item::Record(r) => r, _ => Rc::default() };
+                let to = match to { Ok(name) => Ok(name.clone()), Err(v) => Err(if let Out::Text(s) = store.value(Place::slot(slot(*v))) { s } else { String::new() }) };
+                let within = within.and_then(|v| if let Out::Number(n) = store.value(Place::slot(slot(v))) { Some(n) } else { None });
+                self.want = Some(Want::Call(Asking { to, using: using.clone(), with, within }));
+            }
+            places::PUT => {
+                let program = self.program.clone();
+                let path = &program.paths[out as usize];
+                let (t, payload) = read_raw(book.store(), args);
+                if t == ROW {
+                    let v = match book.store().value(Place::slot(count)) { Out::List { .. } => Out::Problem(group()), v => v };
+                    let done = if let Out::Problem(t) = &v { Err(values::sentence(t)) } else { Self::column(book, payload, path).and_then(|at| self.write(book, at, &v)) };
+                    if let Err(sentence) = done { self.wrong(book.store(), sentence) }
+                    return;
+                }
+                let v = self.item(book.store(), count);
+                let new = self.records.get(&(payload as u32)).filter(|_| t == tag::RECORD).and_then(|r| item::with(r, path, v));
+                match new {
+                    Some(r) => self.put(book.store(), args, &Item::Record(Rc::new(r))),
+                    None => { let none = matches!(t, tag::BLANK | tag::EMPTY) && self.records.is_empty(); self.wrong(book.store(), if none { words::NO_ROW } else { words::NOT_A_RECORD }.into()) }
+                }
+            }
+            places::RECORD => {
+                let items = std::mem::take(&mut self.items);
+                let r: Record = self.program.paths[args as usize].iter().cloned().zip(items.into_iter().take(count as usize)).collect();
+                self.cost(book.store(), r.len() / 8);
+                self.put(book.store(), out, &Item::Record(Rc::new(r)));
+            }
+            places::PICK => {
+                let store = book.store();
+                let (Out::Number(n), tag::LIST) = (store.value(Place::slot(count)), store.read_u32(args) as u8) else { return self.wrong(store, words::NOT_A_LIST.into()) };
+                let h = store.read_u32(args + 8);
+                let size = store.read_u32(h + 4) * store.read_u32(h + 8);
+                if n < 1.0 || n >= size as f64 + 1.0 { return self.wrong(store, words::not_there(n, size)) }
+                let v = self.item(store, store.read_u32(h + 12) + 16 * (n as u32 - 1));
+                self.put(store, out, &v);
+            }
+            places::APPEND | places::REMOVE => {
+                let store = book.store();
+                if store.read_u32(args) as u8 != tag::LIST { return self.wrong(store, words::NOT_A_LIST.into()) }
+                let mut slots = self.slots(store, args);
+                if place == places::APPEND {
+                    // Adding a list adds what is in it.
+                    if store.read_u32(count) as u8 == tag::LIST { slots.extend(self.slots(store, count)) } else { slots.push(count) }
+                    if slots.len() as u64 > MOST_ITEMS { return self.wrong(store, words::TOO_MANY_ITEMS.into()) }
+                } else {
+                    let what = self.item(store, count);
+                    slots.retain(|&s| match (&what, self.item(store, s)) {
+                        (Item::One(a), Item::One(b)) => values::compare(How::Same, view(a), view(&b), "en-US") != Out::YesNo(true),
+                        (a, b) => *a != b,
+                    });
+                }
+                let h = self.raw_list(store, &slots);
+                store.write_list(out, h);
+                self.cost(store, slots.len() / 64 + 16);
+            }
+            places::INSERT => {
+                let sheet = args as u16;
+                let row = self.gone.iter().filter(|g| g.0 == sheet).map(|g| g.1 + 1).fold(book.data(sheet).1, u32::max);
+                if row >> 20 != 0 { return self.wrong(book.store(), words::FULL.into()) }
+                write_raw(book.store(), out, ROW, pack(At { sheet, row, col: 0 }));
+            }
+            places::DELETE => {
+                let (t, row) = read_raw(book.store(), args);
+                if t != ROW { return self.wrong(book.store(), words::NO_ROW.into()) }
+                let At { sheet, row, .. } = unpack(row);
+                if self.gone.contains(&(sheet, row)) { return }
+                for col in 0..book.width(sheet) { if let Err(s) = self.write(book, At { sheet, row, col }, &Out::Blank) { return self.wrong(book.store(), s) } }
+                self.gone.push((sheet, row));
+                self.did(Did::Deleted);
+            }
+            places::GONE => {
+                let gone = match read_raw(book.store(), args) { (ROW, p) => { let at = unpack(p); self.gone.contains(&(at.sheet, at.row)) } _ => false };
+                book.store().write_u32(self.base + base::FLAG, gone.into());
+            }
+            places::SORT => {
+                if self.log.len() >= MOST_CHANGES { return self.wrong(book.store(), words::TOO_MANY_CHANGES.into()) }
+                let cells = book.sort(self.changed(), &self.gone, args as u16, count, out != 0);
+                self.cost(book.store(), cells / 8);
+                let before = self.gone.clone();
+                self.gone.retain(|g| g.0 != args as u16);
+                self.did(Did::Sorted(before));
+            }
+            places::GO => { let a = self.program.areas[args as usize]; self.note(Note::Go(a)) }
+            places::GO_ROW => {
+                let (t, row) = read_raw(book.store(), args);
+                if t != ROW { return self.wrong(book.store(), words::NO_ROW.into()) }
+                let to = if count == places::ALL { Ok(unpack(row)) } else { Self::column(book, row, &self.program.paths[count as usize]) };
+                match to { Ok(at) => self.note(Note::Go(Area { sheet: at.sheet, col: at.col, cols: 1, rows: Some((at.row, 1)) })), Err(s) => self.wrong(book.store(), s) }
+            }
+            places::PROGRESS => {
+                let mut number = |at: u32| if let Out::Number(n) = book.store().value(Place::slot(at)) { n } else { 0.0 };
+                let new = Note::Progress { at: number(args), of: number(count) };
+                // Only the last one is of any use.
+                if let Some(Note::Progress { .. }) = self.notes.last() { self.notes.pop(); }
+                self.note(new);
             }
             _ => {}
         }
     }
     fn cost(&self, store: &Store, n: usize) { store.write_u32(self.base + base::COST, n as u32) }
+    fn wrong(&mut self, store: &Store, sentence: String) { self.said = sentence; store.write_u32(self.base + base::WRONG, 1) }
+    fn note(&mut self, n: Note) { if self.notes.len() == MOST_NOTES { self.notes.remove(0); } self.notes.push(n) }
+    fn did(&mut self, d: Did) { self.did.push(d); self.log.push(((EVENT as u64) << 56, 0)) }
+    /// The cell of a row that a path names.
+    fn column(book: &dyn Book, row: u64, path: &[String]) -> Result<At, String> {
+        let [name] = path else { return Err(words::NO_PARTS.into()) };
+        let at = unpack(row);
+        book.column(at.sheet, name).map(|col| At { col, ..at }).ok_or_else(|| words::no_column(name))
+    }
+    fn write(&mut self, book: &mut dyn Book, at: At, v: &Out) -> Result<(), String> {
+        if !self.gone.is_empty() && self.gone.contains(&(at.sheet, at.row)) { return Err(words::ROW_GONE.into()) }
+        self.set(book, at, v)
+    }
+    fn set(&mut self, book: &mut dyn Book, at: At, v: &Out) -> Result<(), String> {
+        if self.log.len() >= MOST_CHANGES { return Err(words::TOO_MANY_CHANGES.into()) }
+        let old = book.write(at, v)?;
+        self.log.push((pack(at) | (old.kind as u64) << 56, old.payload));
+        Ok(())
+    }
+    /// Cells written since the last `sort`, each once, but for those in rows that are gone.
+    fn changed(&self) -> Vec<At> {
+        let mut left = self.did.len();
+        let last = self.log.iter().rposition(|e| (e.0 >> 56) as u8 == EVENT && { left -= 1; matches!(self.did[left], Did::Sorted(_)) });
+        let from = last.map_or(0, |i| i + 1);
+        let gone: HashSet<(u16, u32)> = self.gone.iter().copied().collect();
+        let mut seen = HashSet::default();
+        self.log[from..].iter().map(|&(cell, payload)| entry(cell, payload)).filter(|(at, old)| old.kind != EVENT && !gone.contains(&(at.sheet, at.row)) && seen.insert(*at)).map(|e| e.0).collect()
+    }
+    fn item(&self, store: &Store, slot: u32) -> Item {
+        match read_raw(store, slot) {
+            (tag::RECORD, id) => self.records.get(&(id as u32)).map_or(Item::One(Out::Blank), |r| Item::Record(r.clone())),
+            (tag::LIST, h) if self.lists.get(&(h as u32)).is_some_and(|l| l.items.is_some()) => Item::List(Rc::new(self.slots(store, slot).into_iter().map(|s| self.item(store, s)).collect())),
+            (ROW, _) => Item::One(GROUP.clone()),
+            _ => match store.value(Place::slot(slot)) { Out::List { items, .. } => Item::List(Rc::new(items.into_iter().map(Item::One).collect())), v => Item::One(v) },
+        }
+    }
+    fn put(&mut self, store: &mut Store, slot: u32, v: &Item) {
+        match v {
+            Item::One(v) => store.answer(slot, v),
+            Item::Record(r) => { self.next += 1; self.records.insert(self.next, r.clone()); write_raw(store, slot, tag::RECORD, self.next.into()) }
+            Item::List(l) => { let h = self.items(store, l); self.cost(store, l.len() / 16 + 16); store.write_list(slot, h) }
+        }
+    }
+    /// Where the items of a list of the run's own are.
+    fn slots(&self, store: &Store, list: u32) -> Vec<u32> {
+        let h = store.read_u32(list + 8);
+        let at = store.read_u32(h + 12);
+        (0..store.read_u32(h + 4) * store.read_u32(h + 8)).map(|i| at + 16 * i).collect()
+    }
     fn say(&mut self, book: &mut dyn Book, sentence: String, out: u32) { self.said = sentence; write_raw(book.store(), out, tag::EMPTY, own::SAID) }
     fn too_long(&mut self, store: &mut Store, slot: u32) {
         self.cost(store, 0);
@@ -396,18 +587,34 @@ impl State {
     }
     /// A list of the run's own.
     fn list(&mut self, store: &mut Store, items: &[Out]) -> u32 {
-        let n = items.len() as u32;
-        let (header, at) = (store.alloc(16), store.alloc(16 * n));
+        let (header, at) = self.room(store, items.len() as u32);
         for (i, v) in items.iter().enumerate() { store.answer(at + 16 * i as u32, if matches!(v, Out::List { .. }) { &GROUP } else { v }) }
+        header
+    }
+    fn items(&mut self, store: &mut Store, items: &[Item]) -> u32 {
+        let (header, at) = self.room(store, items.len() as u32);
+        for (i, v) in items.iter().enumerate() { let slot = at + 16 * i as u32; if let Item::List(_) = v { store.answer(slot, &GROUP) } else { self.put(store, slot, v) } }
+        header
+    }
+    /// Copies of these slots, none of which holds a list.
+    fn raw_list(&mut self, store: &mut Store, slots: &[u32]) -> u32 {
+        let (header, at) = self.room(store, slots.len() as u32);
+        for (i, s) in slots.iter().enumerate() { let (t, p) = read_raw(store, *s); write_raw(store, at + 16 * i as u32, t, p) }
+        header
+    }
+    fn room(&mut self, store: &mut Store, n: u32) -> (u32, u32) {
+        let (header, at) = (store.alloc(16), store.alloc(16 * n));
+        self.heavy += 16 * n as usize;
         for (i, v) in [0, n, 1, at].into_iter().enumerate() { store.write_u32(header + 4 * i as u32, v) }
         self.lists.insert(header, Held { at, size: 16 * n, items: Some(at) });
-        header
+        (header, at)
     }
     fn undo(&mut self, book: &mut dyn Book, to: usize) {
         while self.log.len() > to {
             let Some((cell, payload)) = self.log.pop() else { return };
             let (at, old) = entry(cell, payload);
-            book.put_back(at, old);
+            if old.kind != EVENT { book.put_back(at, old); continue }
+            match self.did.pop() { Some(Did::Sorted(gone)) => { self.gone = gone; book.unsort() } Some(Did::Deleted) => { self.gone.pop(); } None => {} }
         }
     }
 }
@@ -418,6 +625,7 @@ fn asked(r: &Request, mut value: impl FnMut(u32) -> Out) -> Want {
     let text = |v: Out| if let Out::Text(s) = v { s } else { String::new() };
     match r {
         Request::Tell(v) => Want::Tell { text: text(value(*v)) },
+        Request::Call { .. } => Want::More,
         Request::Wait(v) => Want::Wait { seconds: match value(*v) { Out::Number(n) => n.max(0.0), _ => 0.0 } },
         Request::Ask { text: t, kind, several, from, start } => Want::Ask(Question {
             text: text(value(*t)), kind: *kind, several: *several,

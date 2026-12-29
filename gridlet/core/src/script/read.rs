@@ -20,6 +20,11 @@ pub enum What {
     Tell { text: Expr, quietly: bool },
     Ask { text: Expr, kind: Option<Kind>, several: bool, from: Option<Expr>, start: Option<Expr>, into: Expr },
     Wait(Expr),
+    Add(Expr, Expr), Remove(Expr, Expr),
+    Insert { sheet: String, at: u32, end: u32, with: Vec<(String, Expr)> },
+    Delete(Expr), Sort { sheet: String, by: String, at: u32, end: u32, down: bool },
+    Go(Expr), Progress(Expr, Expr),
+    Call { to: Result<String, Expr>, using: Option<String>, with: Vec<(String, Expr)>, within: Option<Expr>, into: Option<Expr> },
 }
 /// What kind of answer a question wants.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -35,7 +40,11 @@ pub struct Handler { pub line: u32, pub event: Event, pub body: Block }
 #[derive(Clone, Debug)]
 pub struct Function { pub line: u32, pub name: String, /** In small letters, with what to use if left out. */ pub inputs: Vec<(String, Option<Expr>)>, pub body: Block }
 #[derive(Clone, Debug, Default)]
-pub struct Script { pub functions: Vec<Function>, pub handlers: Vec<Handler> }
+pub struct Script {
+    pub functions: Vec<Function>, pub handlers: Vec<Handler>,
+    /// Some variable may hold a record; some row may be deleted. Scripts without them stay as quick as they were.
+    pub records: bool, pub deletes: bool,
+}
 
 /// Blocks inside each other. Later passes walk them with recursion.
 const DEEP: u32 = 64;
@@ -46,6 +55,11 @@ pub fn read(text: &str) -> (Script, Vec<Mistake>) {
     let lines: Vec<Line> = text.split('\n').enumerate().map(|(i, l)| Line { n: i as u32 + 1, text: uncommented(l) }).filter(|l| !l.text.trim().is_empty()).collect();
     let mut r = Reader { lines: &lines, p: 0, depth: 0, mistakes: vec![] };
     let mut script = Script::default();
+    for l in &lines {
+        let l = Cursor::new(*l);
+        script.records |= l.is("call") || l.toks.windows(2).any(|t| t[1].t == T::Open && l.slice(t[0]).eq_ignore_ascii_case("record"));
+        script.deletes |= l.is("delete");
+    }
     while let Some(mut l) = r.next() {
         if r.mistakes.len() > ENOUGH { break }
         match l.word().to_lowercase().as_str() {
@@ -117,6 +131,14 @@ impl<'a> Cursor<'a> {
         }
         let near = self.toks.iter().find(|t| t.at == start.at + e.at).map_or("", |&t| self.slice(t));
         Err(Mistake { line: self.n, at: start.at + e.at, end: start.at + e.end, sentence: words::parse(&e, near) })
+    }
+    /// The name of something outside the script, as it is written, and where it stands.
+    fn label(&mut self, sentence: &str) -> Res<(String, u32, u32)> {
+        let t = self.peek();
+        let s = self.slice(t);
+        let name = match t.t { T::Bracket => &s[1..s.len() - 1], T::Word => s, _ => return Err(self.wrong(sentence.into())) };
+        self.p += 1;
+        Ok((name.to_string(), t.at, t.end))
     }
     /// A name of its own, in small letters.
     fn name(&mut self) -> Res<String> {
@@ -326,7 +348,28 @@ fn simple(word: &str, l: &mut Cursor) -> Res<What> {
             if !matches!(call.tree.nodes.last().map(|n| &n.kind), Some(patter::Kind::Call(..))) { return Err(Mistake { line: l.n, at: call.at, end: l.peek().at, sentence: words::DO_WHAT.into() }) }
             What::Do(call)
         }
-        "add" | "remove" | "undo" | "open" | "progress" | "insert" | "delete" | "sort" | "go" | "call" | "submit" | "check" | "mark" => {
+        "add" => { let x = l.expr()?; l.need("to", words::ADD_TO)?; What::Add(x, l.expr()?) }
+        "remove" => { let x = l.expr()?; l.need("from", words::REMOVE_FROM)?; What::Remove(x, l.expr()?) }
+        "insert" => {
+            l.need("row", words::INSERT_ROW)?;
+            l.need("in", words::INSERT_ROW)?;
+            let (sheet, at, end) = l.label(words::INSERT_ROW)?;
+            l.need("with", words::INSERT_ROW)?;
+            What::Insert { sheet, at, end, with: fields(l)? }
+        }
+        "delete" => What::Delete(l.expr()?),
+        "sort" => {
+            let (sheet, at, _) = l.label(words::SORT_BY)?;
+            l.need("by", words::SORT_BY)?;
+            let (mut by, _, end) = l.label(words::SORT_BY)?;
+            // `Orders.total` says the same as `total`.
+            if l.take_mark(T::Dot) { if by.to_lowercase() != sheet.to_lowercase() { return Err(l.wrong(words::SORT_BY.into())) } by = l.label(words::SORT_BY)?.0 }
+            What::Sort { sheet, by, at, end, down: l.take("down") }
+        }
+        "go" => { l.need("to", words::GO_WHERE)?; What::Go(l.expr()?) }
+        "progress" => { let x = l.expr()?; l.need("of", words::PROGRESS_OF)?; What::Progress(x, l.expr()?) }
+        "call" => call(l)?,
+        "undo" | "open" | "submit" | "check" | "mark" => {
             l.p -= 1;
             return Err(l.wrong(words::later(word)));
         }
@@ -337,6 +380,41 @@ fn simple(word: &str, l: &mut Cursor) -> Res<What> {
             return Err(l.wrong(if equals { words::use_set(s) } else { words::unknown_word(&s.chars().take(40).collect::<String>()) }));
         }
     })
+}
+/// `item: "Tea", quantity: 2`
+fn fields(l: &mut Cursor) -> Res<Vec<(String, Expr)>> {
+    let mut out: Vec<(String, Expr)> = vec![];
+    loop {
+        let (name, ..) = l.label(words::WITH)?;
+        if out.iter().any(|(n, _)| n.to_lowercase() == name.to_lowercase()) { l.p -= 1; return Err(l.wrong(words::same_name(&name))) }
+        if !l.take_mark(T::Colon) { return Err(l.wrong(words::WITH.into())) }
+        out.push((name, l.expr()?));
+        if !l.take_mark(T::Comma) { return Ok(out) }
+    }
+}
+fn call(l: &mut Cursor) -> Res<What> {
+    let to = if l.peek().t == T::Text { Err(l.expr()?) } else {
+        let mut name = l.label(words::CALL_WHAT)?.0;
+        while l.take_mark(T::Dot) { name = format!("{name}.{}", l.label(words::CALL_WHAT)?.0) }
+        Ok(name)
+    };
+    let (mut using, mut with, mut within, mut into) = (None, None, None, None);
+    loop {
+        let twice = l.wrong(words::TWICE.into());
+        if l.take("using") {
+            let t = l.peek();
+            let way = quoted(l.slice(t)).map(|(_, s)| s.to_uppercase()).filter(|s| t.t == T::Text && matches!(s.as_str(), "GET" | "POST" | "PUT" | "PATCH" | "DELETE"));
+            let Some(way) = way else { return Err(l.wrong(words::USING.into())) };
+            l.p += 1;
+            if using.replace(way).is_some() { return Err(twice) }
+        } else if l.take("with") { if with.replace(fields(l)?).is_some() { return Err(twice) } }
+        else if l.take("within") {
+            if within.replace(l.expr()?).is_some() { return Err(twice) }
+            if !l.take("seconds") { l.need("second", words::WITHIN)?; }
+        } else if l.take("into") { if into.replace(l.expr()?).is_some() { return Err(twice) } }
+        else { break }
+    }
+    Ok(What::Call { to, using, with: with.unwrap_or_default(), within, into })
 }
 fn ask(l: &mut Cursor) -> Res<What> {
     let text = l.expr()?;

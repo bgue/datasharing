@@ -12,13 +12,15 @@
 //!    about `FUEL`, call export `k` with the two addresses, and give back what that gives.
 //! 4. Between two calls of `go`, anything that calls `Store::tidy` must pass it `Run::slots` too.
 mod code;
+mod item;
 mod read;
 mod run;
 mod steps;
 mod words;
 
 pub use read::{Event, Kind};
-pub use run::{help, Program, Question, Run, Want};
+pub use item::{Item, Record};
+pub use run::{help, Asking, Note, Program, Question, Run, Want};
 
 use crate::store::{Column, Store};
 use crate::values::Out;
@@ -26,7 +28,7 @@ pub use steps::Area;
 
 /// Where the helpers of compiled scripts start in `g.lib`, and how many there are. Same signature as library functions.
 pub const HELP: u32 = 640;
-pub const HELPS: u32 = 14;
+pub const HELPS: u32 = 26;
 /// A good slice: turns of loops and calls before a script lets others have a go.
 pub const FUEL: i32 = 20_000;
 
@@ -64,6 +66,13 @@ pub trait Book {
     fn write(&mut self, at: At, v: &Out) -> Result<Old, String>;
     /// Undoes one `write`. They come in reverse order.
     fn put_back(&mut self, at: At, old: Old);
+    /// How many columns from the first may hold something.
+    fn width(&self, sheet: u16) -> u32;
+    /// Sorts a sheet's data rows by a column. `changed`: cells written since the last time; `gone`: rows of any sheet that
+    /// are deleted, of which those of this sheet go now, leaving blank ones at the end. Gives how many cells changed.
+    fn sort(&mut self, changed: Vec<At>, gone: &[(u16, u32)], sheet: u16, col: u32, down: bool) -> usize;
+    /// Undoes the last `sort`, once every `write` after it is undone.
+    fn unsort(&mut self);
     /// The script keeps its changes, so this isn't needed any more.
     fn forget(&mut self, at: At, old: Old);
 }
@@ -87,7 +96,7 @@ mod places {
     pub const READ: u32 = HELP + 3;
     /// (slot with a place, variable, slot for a problem)
     pub const WRITE: u32 = HELP + 4;
-    /// (variable with a row, slot with a column's name, slot for the place or a problem)
+    /// (variable with a row or a record, number of a path, variable)
     pub const FIND: u32 = HELP + 5;
     /// (number of an area, 0, variable)
     pub const GROUP: u32 = HELP + 6;
@@ -104,6 +113,32 @@ mod places {
     pub const ASK: u32 = HELP + 12;
     /// (mark, 0, 0)
     pub const MARK: u32 = HELP + 13;
+
+    // These say in `base::WRONG` whether they failed.
+    /// (variable with a row or a record, variable, number of a path)
+    pub const PUT: u32 = HELP + 14;
+    /// (number of a path that has the names, their count, variable), after `ITEM` for each value
+    pub const RECORD: u32 = HELP + 15;
+    /// (list, number, variable)
+    pub const PICK: u32 = HELP + 16;
+    /// (list, item, variable)
+    pub const APPEND: u32 = HELP + 17;
+    pub const REMOVE: u32 = HELP + 18;
+    /// (sheet, 0, variable for the new row)
+    pub const INSERT: u32 = HELP + 19;
+    /// (variable with a row, 0, 0)
+    pub const DELETE: u32 = HELP + 20;
+    /// (variable with a row, 0, 0): says in `base::FLAG` whether it is deleted
+    pub const GONE: u32 = HELP + 21;
+    /// (sheet, column, whether the biggest come first)
+    pub const SORT: u32 = HELP + 22;
+    /// (number of an area, 0, 0)
+    pub const GO: u32 = HELP + 23;
+    /// (variable with a row, number of a path or `ALL`, 0)
+    pub const GO_ROW: u32 = HELP + 24;
+    pub const ALL: u32 = u32::MAX;
+    /// (variable, variable, 0)
+    pub const PROGRESS: u32 = HELP + 25;
 }
 /// Problems of scripts alone, as the payload of a slot with tag 255.
 mod own {
@@ -112,10 +147,12 @@ mod own {
     pub const TOO_DEEP: u64 = 1;
     pub const WHOLE_ROW: u64 = 2;
     pub const NO_ROW: u64 = 3;
-    pub const TOO_MANY_CHANGES: u64 = 4;
     pub const TOO_LONG: u64 = 5;
+    pub const WHOLE_RECORD: u64 = 6;
 }
 
+/// A value from JSON.
+pub fn parsed(text: &str) -> Option<Item> { crate::json::Tape::read(text.as_bytes()) }
 /// When something runs, from the words after `on`.
 pub fn event(text: &str) -> Option<Event> { read::read(&format!("on {}\nend", text.lines().next()?)).0.handlers.pop().map(|h| h.event) }
 /// The number of the handler for this in a script, mistakes elsewhere aside. Capitals are ignored.

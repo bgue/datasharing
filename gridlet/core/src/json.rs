@@ -229,7 +229,7 @@ impl Tape {
         &rest[..end]
     }
     /// The first byte tells what kind of value it is.
-    fn kind(&self, n: u32) -> u8 { if n == 0 { 0 } else { self.bytes[self.nodes[n as usize].at as usize] } }
+    pub fn kind(&self, n: u32) -> u8 { if n == 0 { 0 } else { self.bytes[self.nodes[n as usize].at as usize] } }
     fn text(&self, n: u32) -> Option<String> { text(self.raw(n as usize)) }
     /// Which of these words a text is.
     pub fn choice(&self, n: u32, words: &[&str]) -> usize { self.or_bad(self.one_of(n, words)) }
@@ -261,7 +261,7 @@ impl Tape {
     /// A field that may be left out, null, or set.
     pub fn twice<T: Json>(&self, n: u32) -> Option<Option<T>> { if n == 0 { None } else { Some(self.get(n)) } }
     /// The values in a list, or the keys of an object.
-    fn each(&self, n: u32, bracket: u8, f: &mut dyn FnMut(u32)) {
+    pub fn each(&self, n: u32, bracket: u8, f: &mut dyn FnMut(u32)) {
         if self.kind(n) != bracket { return self.bad.set(true) }
         let (mut k, end) = (n + 1, self.nodes[n as usize].next);
         while k < end {

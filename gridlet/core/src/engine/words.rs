@@ -10,6 +10,7 @@ pub(super) const IN_USE: &str = "A script is using this sheet. Wait until it's d
 pub(super) const STOPPED: &str = "Stopped. Everything is as it was before.";
 pub(super) const NOT_TRUSTED: &str = "This book came from someone else, so its scripts are off.";
 pub(super) const NO_SCRIPT: &str = "That script isn't there any more.";
+pub(super) const NO_ANSWER: &str = "The answer to a call is a record, sent as JSON text.";
 pub(super) const NOT_ASKED: &str = "That question isn't being asked any more.";
 pub(super) const TOO_BIG: &str = "This script is too long. Split it into functions.";
 pub(super) const LONG_TEXT: &str = "This text is too long for one cell.";

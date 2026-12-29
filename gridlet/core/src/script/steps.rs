@@ -6,7 +6,7 @@
 //!   hidden variables first, in the order they are written. Where a call may not be needed, as after `and`, the choice
 //!   becomes a jump.
 use super::read::{Block, Expr, Function, Kind as Asked, Script, Stmt, What};
-use super::{words, Book, Mistake};
+use super::{places as help, words, Book, Mistake};
 use crate::c1::{ProblemCode, Value};
 use crate::codegen::EMPTY;
 use crate::ir::{How, Step, Steps};
@@ -25,9 +25,10 @@ pub enum Place {
     Cell(u64),
     /// A column of the row in a variable, known to be on that column's sheet.
     Column { row: Var, col: u32 },
-    /// The same when the sheet isn't known yet. `name` is a constant.
-    Named { row: Var, name: u32 },
 }
+/// An input of a helper.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum H { No, Num(u32), Var(Var) }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Arg { Var(Var), Blank, /** The function uses its own value. */ LeftOut }
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -45,6 +46,14 @@ pub enum Op {
     Plain(Var),
     /// Fails if this is a problem, which only an item of a list can be.
     Sound(Var),
+    /// The same value under another name. Fails if it is a whole row.
+    Same { to: Var, from: Var },
+    /// Jumps if this is a list.
+    Listy { v: Var, to: Label },
+    /// Jumps if this row has been deleted.
+    Gone { row: Var, to: Label },
+    /// Has the runner do something, and fails if it says so.
+    Help { place: u32, args: [H; 3] },
     Read { to: Var, place: Place },
     Write { place: Place, from: Var },
     /// A group of cells as a list that lives in the sheet itself. Only for hidden variables.
@@ -72,8 +81,12 @@ pub struct Catch { pub level: u32, pub to: Label, pub says: Option<Var> }
 #[derive(Clone, Debug)]
 pub struct Do { pub op: Op, pub line: u32, pub caught: Option<Catch> }
 /// What a pause asks for. The variables are in the frame of the function that paused.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Request { Tell(Var), Wait(Var), Ask { text: Var, kind: Asked, several: bool, from: Option<Var>, start: Option<Var> } }
+#[derive(Clone, Debug, PartialEq)]
+pub enum Request {
+    Tell(Var), Wait(Var), Ask { text: Var, kind: Asked, several: bool, from: Option<Var>, start: Option<Var> },
+    /// A service by its name, or an address.
+    Call { to: Result<String, Var>, using: Option<String>, with: Var, within: Option<Var> },
+}
 #[derive(Clone, Debug)]
 pub struct Func {
     pub name: String, pub vars: u32, pub tries: u32, pub ops: Vec<Do>,
@@ -82,7 +95,7 @@ pub struct Func {
     pub states: Vec<u32>, pub last_state: u32,
 }
 #[derive(Default)]
-pub struct Plan { pub funcs: Vec<Func>, pub consts: Vec<Value>, pub requests: Vec<Request>, pub areas: Vec<Area> }
+pub struct Plan { pub funcs: Vec<Func>, pub consts: Vec<Value>, pub requests: Vec<Request>, pub areas: Vec<Area>, /** Names one after another, as in `answer.data.price`, or side by side in a record. */ pub paths: Vec<Vec<String>> }
 
 /// Variables of one function, hidden ones included. 150 frames of them must fit in memory.
 const MOST_VARS: u32 = 2000;
@@ -103,16 +116,21 @@ pub fn plan(script: &Script, book: &dyn Book) -> Result<Plan, Vec<Mistake>> {
         if sigs.insert(&f.name, sig).is_some() { m.push(wrong(words::same_name(&f.name))) }
     }
     let mut plan = Plan::default();
-    for f in &script.functions { let f = Maker::new(book, &sigs, &mut plan, &mut m, Some(f)).func(&f.name, f.line, &f.inputs, &f.body); plan.funcs.push(f) }
-    for h in &script.handlers { let f = Maker::new(book, &sigs, &mut plan, &mut m, None).func("", h.line, &[], &h.body); plan.funcs.push(f) }
-    if m.is_empty() { Ok(plan) } else { super::in_order(&mut m); Err(m) }
+    for f in &script.functions { let f = Maker::new(book, &sigs, &mut plan, &mut m, Some(f), script).func(&f.name, f.line, &f.inputs, &f.body); plan.funcs.push(f) }
+    for h in &script.handlers { let f = Maker::new(book, &sigs, &mut plan, &mut m, None, script).func("", h.line, &[], &h.body); plan.funcs.push(f) }
+    if m.is_empty() { Ok(plan) } else {
+        super::in_order(&mut m);
+        // `add` looks at its place twice.
+        m.dedup();
+        Err(m)
+    }
 }
 
 /// What a variable holds when it is a row.
 #[derive(Clone, Copy, PartialEq)]
 enum Rowy { Never, Maybe, On(u16) }
 /// What an expression names, when it is more than a value.
-enum Named { Var(Var, Rowy), Place(Place), Area(Area), Problem }
+enum Named { Var(Var, Rowy), /** In a row or a record that is only known when it runs. */ Path(Var, u32), Place(Place), Area(Area), Problem }
 
 struct Maker<'a> {
     book: &'a dyn Book, sigs: &'a HashMap<&'a str, Sig>, plan: &'a mut Plan, mistakes: &'a mut Vec<Mistake>,
@@ -128,6 +146,8 @@ struct Maker<'a> {
     /// Where `stop repeating` goes, and inside how many `try`.
     loops: Vec<(Label, u32)>,
     line: u32,
+    /// As in `Script`.
+    records: bool, deletes: bool,
 }
 /// An expression being worked on, with the nodes that call own functions marked.
 struct Ex<'e> { x: &'e Expr, calls: Vec<bool> }
@@ -145,7 +165,7 @@ fn names<'b>(b: &'b Block, set: &mut Vec<&'b str>, each: &mut Vec<&'b str>) {
     fn target(x: &Expr) -> Option<&str> { match x.tree.nodes.last().map(|n| &n.kind) { Some(Kind::Name(n)) => Some(n), _ => None } }
     for s in b {
         match &s.what {
-            What::Set(p, _) | What::Ask { into: p, .. } => set.extend(target(p)),
+            What::Set(p, _) | What::Ask { into: p, .. } | What::Call { into: Some(p), .. } => set.extend(target(p)),
             What::If(parts, other) => { for (_, b) in parts { names(b, set, each) } names(other, set, each) }
             What::Times(_, b) | What::While(_, b) => names(b, set, each),
             What::Each(x, _, b) => { each.push(x); names(b, set, each) }
@@ -156,10 +176,10 @@ fn names<'b>(b: &'b Block, set: &mut Vec<&'b str>, each: &mut Vec<&'b str>) {
 }
 
 impl<'a> Maker<'a> {
-    fn new(book: &'a dyn Book, sigs: &'a HashMap<&'a str, Sig>, plan: &'a mut Plan, mistakes: &'a mut Vec<Mistake>, f: Option<&Function>) -> Self {
+    fn new(book: &'a dyn Book, sigs: &'a HashMap<&'a str, Sig>, plan: &'a mut Plan, mistakes: &'a mut Vec<Mistake>, f: Option<&Function>, script: &Script) -> Self {
         Maker {
             book, sigs, plan, mistakes, function: f.is_some(), vars: HashMap::default(), rowy: vec![], items: HashSet::default(), ops: vec![], labels: 0, next: 0, most: 0,
-            level: 0, tries: 0, catch: None, problem: None, turning: vec![], loops: vec![], line: f.map_or(0, |f| f.line),
+            level: 0, tries: 0, catch: None, problem: None, turning: vec![], loops: vec![], line: f.map_or(0, |f| f.line), records: script.records, deletes: script.deletes,
         }
     }
     fn func(mut self, name: &str, line: u32, inputs: &[(String, Option<Expr>)], body: &Block) -> Func {
@@ -202,11 +222,6 @@ impl<'a> Maker<'a> {
     fn op(&mut self, op: Op) { self.ops.push(Do { op, line: self.line, caught: self.catch }) }
     fn label(&mut self) -> Label { self.labels += 1; self.labels - 1 }
     fn temp(&mut self) -> Var { self.next += 1; self.most = self.most.max(self.next); self.next - 1 }
-    fn constant(&mut self, v: Value) -> u32 {
-        // Few enough in any script that a person writes.
-        let c = &mut self.plan.consts;
-        c.iter().position(|x| *x == v).unwrap_or_else(|| { c.push(v); c.len() - 1 }) as u32
-    }
     fn wrong<T>(&mut self, e: &Ex, n: N, sentence: impl Into<String>) -> Maybe<T> {
         let node = &e.x.tree.nodes[n as usize];
         self.mistakes.push(Mistake { line: e.x.line, at: e.x.at + node.at, end: e.x.at + node.end, sentence: sentence.into() });
@@ -247,9 +262,9 @@ impl<'a> Maker<'a> {
                 steps.push(Step::Num(v));
                 self.op(Op::Set { to: last, steps, keep: false });
                 self.op(Op::Set { to: at, steps: vec![number(0.0)], keep: false });
-                self.turns(b, |m, end| m.op(Op::Next { turn: Turn::Count, at, last, x: None, end }));
+                self.turns(b, None, |m, end| m.op(Op::Next { turn: Turn::Count, at, last, x: None, end }));
             }
-            What::While(test, b) => self.turns(b, |m, end| m.unless(test, end)),
+            What::While(test, b) => self.turns(b, None, |m, end| m.unless(test, end)),
             What::Each(x, y, b) => self.each(x, y, b),
             What::Leave => match self.loops.last() {
                 Some(&(end, level)) => { self.leave(level); self.op(Op::Jump(end)) }
@@ -286,7 +301,110 @@ impl<'a> Maker<'a> {
                 let ask = Request::Ask { text: t, kind: kind.unwrap_or(Asked::Text), several: *several, from, start };
                 self.assign(into, |m, to| m.pause(ask, Some(to)));
             }
+            What::Add(x, place) => {
+                let item = self.temp();
+                self.set(x, item);
+                self.assign(place, |m, to| {
+                    let (now, list, end) = (m.temp(), m.label(), m.label());
+                    m.set(place, now);
+                    m.op(Op::Listy { v: now, to: list });
+                    if m.records { m.op(Op::Plain(now)); m.op(Op::Plain(item)) }
+                    m.op(Op::Set { to, steps: vec![Step::Row { col: now }, Step::Row { col: item }, Step::Add(0, 1)], keep: false });
+                    m.op(Op::Jump(end));
+                    m.op(Op::Label(list));
+                    m.help(help::APPEND, [H::Var(now), H::Var(item), H::Var(to)]);
+                    m.op(Op::Label(end));
+                });
+            }
+            What::Remove(x, place) => {
+                let item = self.temp();
+                self.set(x, item);
+                self.assign(place, |m, to| { let now = m.temp(); m.set(place, now); m.help(help::REMOVE, [H::Var(now), H::Var(item), H::Var(to)]) });
+            }
+            What::Insert { sheet, at, end, with } => {
+                let on = self.on(sheet, *at, *end);
+                // What the new row says is worked out before it is there.
+                let values: Vec<Var> = with.iter().map(|(_, x)| { let v = self.temp(); self.set(x, v); v }).collect();
+                let Some(sheet) = on else { return };
+                let row = self.temp();
+                self.help(help::INSERT, [H::Num(sheet.into()), H::No, H::Var(row)]);
+                for ((name, _), from) in with.iter().zip(values) {
+                    match self.book.column(sheet, name) { Some(col) => self.op(Op::Write { place: Place::Column { row, col }, from }), None => self.wrong_line(&words::no_column(name)) }
+                }
+            }
+            What::Delete(x) => {
+                let e = Ex::new(x, self.sigs);
+                let known = match e.kind(x.root()) { Kind::Name(n) => self.vars.get(&n.to_lowercase()).copied(), _ => None };
+                match known.filter(|&v| self.rowy[v as usize] != Rowy::Never) { Some(v) => self.help(help::DELETE, [H::Var(v), H::No, H::No]), None => { self.wrong::<()>(&e, x.root(), words::DELETE_ROW); } }
+            }
+            What::Sort { sheet, by, at, end, down } => {
+                let Some(on) = self.on(sheet, *at, *end) else { return };
+                match self.book.column(on, by) { Some(col) => self.help(help::SORT, [H::Num(on.into()), H::Num(col), H::Num((*down).into())]), None => self.wrong_line(&words::no_column(by)) }
+            }
+            What::Go(x) => self.go(x),
+            What::Progress(x, y) => {
+                let (a, b) = (self.temp(), self.temp());
+                self.convert(x, a, Step::Num);
+                self.convert(y, b, Step::Num);
+                self.help(help::PROGRESS, [H::Var(a), H::Var(b), H::No]);
+            }
+            What::Call { to, using, with, within, into } => {
+                let to = match to { Ok(name) => Ok(name.clone()), Err(x) => { let t = self.temp(); self.convert(x, t, Step::Text); Err(t) } };
+                let values = with.iter().map(|(_, x)| { let v = self.temp(); self.set(x, v); v }).collect();
+                let record = self.temp();
+                self.record(with.iter().map(|(n, _)| n.clone()).collect(), values, record);
+                let within = within.as_ref().map(|x| { let t = self.temp(); self.convert(x, t, Step::Num); t });
+                let call = Request::Call { to, using: using.clone(), with: record, within };
+                match into { Some(into) => self.assign(into, |m, to| m.pause(call, Some(to))), None => self.pause(call, None) }
+            }
         }
+    }
+    /// A sheet by the name that stands at this part of the line.
+    fn on(&mut self, name: &str, at: u32, end: u32) -> Maybe<u16> {
+        let found = self.book.sheet(name);
+        if found.is_none() { self.mistakes.push(Mistake { line: self.line, at, end, sentence: words::no_sheet(name) }) }
+        found
+    }
+    fn go(&mut self, x: &Expr) {
+        let e = Ex::new(x, self.sigs);
+        let n = x.root();
+        let area = match e.kind(n) {
+            Kind::Name(name) => match self.vars.get(&name.to_lowercase()) {
+                Some(&v) if self.rowy[v as usize] != Rowy::Never => return self.help(help::GO_ROW, [H::Var(v), H::Num(help::ALL), H::No]),
+                Some(_) => { self.wrong::<()>(&e, n, words::GO_WHERE); return }
+                None => match self.book.sheet(name) { Some(sheet) => Area { sheet, col: 0, cols: 1, rows: Some((0, 1)) }, None => { self.wrong::<()>(&e, n, words::no_sheet(name)); return } },
+            },
+            Kind::Dot(..) | Kind::Cell(_) | Kind::On(..) | Kind::Range(..) | Kind::Cols(..) | Kind::Rows(..) => match self.named(&e, n) {
+                Some(Named::Area(a)) => a,
+                Some(Named::Place(Place::Cell(c))) => { let at = super::unpack(c); Area { sheet: at.sheet, col: at.col, cols: 1, rows: Some((at.row, 1)) } }
+                Some(Named::Place(Place::Column { row, .. })) => {
+                    let Kind::Dot(_, name) = e.kind(n) else { return };
+                    let path = self.path(vec![name.clone()]);
+                    return self.help(help::GO_ROW, [H::Var(row), H::Num(path), H::No]);
+                }
+                Some(Named::Path(row, path)) => return self.help(help::GO_ROW, [H::Var(row), H::Num(path), H::No]),
+                Some(_) => { self.wrong::<()>(&e, n, words::GO_WHERE); return }
+                None => return,
+            },
+            _ => { self.wrong::<()>(&e, n, words::GO_WHERE); return }
+        };
+        let area = self.area(area);
+        self.help(help::GO, [H::Num(area), H::No, H::No]);
+    }
+    fn help(&mut self, place: u32, args: [H; 3]) { self.op(Op::Help { place, args }) }
+    fn path(&mut self, path: Vec<String>) -> u32 {
+        let p = &mut self.plan.paths;
+        p.iter().position(|x| *x == path).unwrap_or_else(|| { p.push(path); p.len() - 1 }) as u32
+    }
+    fn area(&mut self, area: Area) -> u32 {
+        let a = &mut self.plan.areas;
+        a.iter().position(|x| *x == area).unwrap_or_else(|| { a.push(area); a.len() - 1 }) as u32
+    }
+    fn record(&mut self, names: Vec<String>, values: Vec<Var>, to: Var) {
+        let count = names.len() as u32;
+        for (i, v) in values.into_iter().enumerate() { self.help(help::ITEM, [H::Var(v), H::Num(i as u32), H::Var(to)]) }
+        let path = self.path(names);
+        self.help(help::RECORD, [H::Num(path), H::Num(count), H::Var(to)]);
     }
     fn pause(&mut self, ask: Request, to: Option<Var>) {
         self.plan.requests.push(ask);
@@ -310,16 +428,19 @@ impl<'a> Maker<'a> {
         other(self);
         self.op(Op::Label(end));
     }
-    fn turns(&mut self, b: &Block, next: impl FnOnce(&mut Self, Label)) {
+    /// `row`: turns where this has been deleted are passed over.
+    fn turns(&mut self, b: &Block, row: Option<Var>, next: impl FnOnce(&mut Self, Label)) {
         let (head, end, line) = (self.label(), self.label(), self.line);
         self.op(Op::Label(head));
         // The first line is met before every turn, so stepping shows each one.
         self.op(Op::Line);
         next(self, end);
+        let skip = row.map(|row| { let to = self.label(); self.op(Op::Gone { row, to }); to });
         self.loops.push((end, self.level));
         self.block(b);
         self.loops.pop();
         self.line = line;
+        if let Some(l) = skip { self.op(Op::Label(l)) }
         self.op(Op::Fuel(head));
         self.op(Op::Jump(head));
         self.op(Op::Label(end));
@@ -342,7 +463,8 @@ impl<'a> Maker<'a> {
             Turn::Item(list)
         };
         self.turning.push(x);
-        self.turns(b, |m, end| m.op(Op::Next { turn, at, last, x: Some(x), end }));
+        let row = (self.deletes && sheet.is_some()).then_some(x);
+        self.turns(b, row, |m, end| m.op(Op::Next { turn, at, last, x: Some(x), end }));
         self.turning.pop();
         self.rowy[x as usize] = Rowy::Maybe;
     }
@@ -355,6 +477,7 @@ impl<'a> Maker<'a> {
             Kind::Name(_) | Kind::Dot(..) | Kind::Cell(_) | Kind::On(..) => match self.named(&e, n) {
                 Some(Named::Var(_, Rowy::On(_))) => self.wrong(&e, n, words::LOOP_ROW),
                 Some(Named::Var(v, _)) => return make(self, v),
+                Some(Named::Path(root, path)) => { let from = self.temp(); make(self, from); return self.help(help::PUT, [H::Var(root), H::Var(from), H::Num(path)]) }
                 Some(Named::Place(p)) => Some(p),
                 Some(Named::Area(a)) => self.wrong(&e, n, if a.rows.is_none() { words::SET_COLUMN } else { words::SET_GROUP }),
                 Some(Named::Problem) => self.wrong(&e, n, words::CANT_SET),
@@ -368,8 +491,61 @@ impl<'a> Maker<'a> {
         if let Some(place) = place { self.op(Op::Write { place, from }) }
     }
     fn set(&mut self, x: &Expr, to: Var) {
+        self.put(&Ex::new(x, self.sigs), x.root(), to);
+    }
+    /// The same for a part of an expression. Only here can a record go from one place to another.
+    fn put(&mut self, e: &Ex, n: N, to: Var) -> Maybe<()> {
+        if self.records {
+            match e.kind(n) {
+                Kind::Name(_) => if let Named::Var(from, r) = self.named(e, n)? {
+                    if let Rowy::On(_) = r { return self.wrong(e, n, words::WHOLE_ROW) }
+                    self.op(Op::Sound(from));
+                    self.op(Op::Same { to, from });
+                    return Some(());
+                },
+                Kind::Dot(..) => if let Named::Path(root, path) = self.named(e, n)? {
+                    // Through another, so that a variable keeps its value if this fails.
+                    let t = self.temp();
+                    self.help(help::FIND, [H::Var(root), H::Num(path), H::Var(t)]);
+                    self.op(Op::Sound(t));
+                    self.op(Op::Same { to, from: t });
+                    return Some(());
+                },
+                Kind::Call(name, inputs) => {
+                    if self.sigs.contains_key(name.as_str()) { let from = self.own(e, n, name, inputs)?; self.op(Op::Same { to, from }); return Some(()) }
+                    if name == "record" {
+                        let (mut names, mut values, mut ok) = (vec![], vec![], true);
+                        for i in inputs {
+                            let (Role::Named(name), Some(v)) = (&i.role, i.value) else { return self.wrong(e, i.value.unwrap_or(n), words::RECORD_INPUTS) };
+                            if names.iter().any(|x: &String| x.to_lowercase() == name.to_lowercase()) { return self.wrong(e, v, words::same_name(name)) }
+                            let t = self.temp();
+                            ok &= self.put(e, v, t).is_some();
+                            names.push(name.clone());
+                            values.push(t);
+                        }
+                        if ok { self.record(names, values, to) }
+                        return ok.then_some(());
+                    }
+                    if let ("item", [Input { role: Role::Plain, value: Some(list) }, Input { role: Role::Plain, value: Some(at) }]) = (name.as_str(), &inputs[..]) {
+                        let held = match e.kind(*list) { Kind::Name(_) => true, Kind::Dot(..) => matches!(self.named(e, *list)?, Named::Path(..)), _ => false };
+                        if held {
+                            let (l, i, mut steps) = (self.temp(), self.temp(), vec![]);
+                            self.put(e, *list, l)?;
+                            let v = self.value(e, *at, &mut steps)?;
+                            steps.push(Step::Num(v));
+                            self.op(Op::Set { to: i, steps, keep: false });
+                            self.help(help::PICK, [H::Var(l), H::Var(i), H::Var(to)]);
+                            return Some(());
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
         let mut steps = vec![];
-        if self.any(&Ex::new(x, self.sigs), x.root(), &mut steps).is_some() { self.op(Op::Set { to, steps, keep: false }) }
+        self.any(e, n, &mut steps)?;
+        self.op(Op::Set { to, steps, keep: false });
+        Some(())
     }
     fn convert(&mut self, x: &Expr, to: Var, step: fn(usize) -> Step) {
         let mut steps = vec![];
@@ -396,6 +572,16 @@ impl<'a> Maker<'a> {
             Kind::Dot(x, name) => {
                 let low = name.to_lowercase();
                 let looks = DOUBTFUL.contains(&low.as_str());
+                // `answer.data.price`: a name, and what is in it.
+                let (mut path, mut root) = (vec![name.clone()], *x);
+                while let Kind::Dot(x, name) = e.kind(root) { path.push(name.clone()); root = *x }
+                if let (Kind::Name(first), true) = (e.kind(root), path.len() > 1) {
+                    let known = self.vars.get(&first.to_lowercase()).copied();
+                    if let Some(v) = known.filter(|&v| self.records && !matches!(self.rowy[v as usize], Rowy::On(_))) {
+                        path.reverse();
+                        return Some(Named::Path(v, self.path(path)));
+                    }
+                }
                 match e.kind(*x) {
                     Kind::Name(first) => {
                         if let Some(&v) = self.vars.get(&first.to_lowercase()) {
@@ -404,9 +590,9 @@ impl<'a> Maker<'a> {
                                     Some(col) => Some(Named::Place(Place::Column { row: v, col })),
                                     None => self.wrong(e, n, if looks { words::LOOKS.into() } else { words::no_column(name) }),
                                 },
-                                _ if looks => self.wrong(e, n, words::LOOKS),
-                                Rowy::Maybe => { let name = self.constant(Value::Text { v: name.clone() }); Some(Named::Place(Place::Named { row: v, name })) }
-                                Rowy::Never => self.wrong(e, n, words::later("record")),
+                                _ if looks && !self.records => self.wrong(e, n, words::LOOKS),
+                                Rowy::Never if !self.records => self.wrong(e, n, words::NO_PARTS),
+                                _ => Some(Named::Path(v, self.path(path))),
                             };
                         }
                         if first.eq_ignore_ascii_case("problem") {
@@ -421,7 +607,7 @@ impl<'a> Maker<'a> {
                         match self.book.column(sheet, name) { Some(col) => Some(Named::Area(Area { sheet, col, cols: 1, rows: None })), None => self.wrong(e, n, words::no_column(name)) }
                     }
                     Kind::Cell(_) | Kind::On(..) | Kind::Range(..) | Kind::Dot(..) if looks => self.wrong(e, n, words::LOOKS),
-                    _ => self.wrong(e, n, words::later("record")),
+                    _ => self.wrong(e, n, words::NO_PARTS),
                 }
             }
             Kind::On(name, x) => {
@@ -435,10 +621,16 @@ impl<'a> Maker<'a> {
     // Expressions
 
     fn read(&mut self, place: Place, out: &mut Steps) -> usize { let to = self.temp(); self.op(Op::Read { to, place }); push(out, Step::Row { col: to }) }
+    /// A value or a list from a row or a record.
+    fn find(&mut self, root: Var, path: u32, out: &mut Steps) -> usize {
+        let to = self.temp();
+        self.help(help::FIND, [H::Var(root), H::Num(path), H::Var(to)]);
+        if self.records { self.op(Op::Plain(to)) }
+        push(out, Step::Row { col: to })
+    }
     fn group(&mut self, area: Area, out: &mut Steps) -> usize {
         let to = self.temp();
-        let known = self.plan.areas.iter().position(|a| *a == area);
-        let area = known.unwrap_or_else(|| { self.plan.areas.push(area); self.plan.areas.len() - 1 }) as u32;
+        let area = self.area(area);
         self.op(Op::Group { to, area });
         push(out, Step::Row { col: to })
     }
@@ -448,6 +640,7 @@ impl<'a> Maker<'a> {
             return match self.named(e, n)? {
                 Named::Area(a) => Some(self.group(a, out)),
                 Named::Place(p) => Some(self.read(p, out)),
+                Named::Path(root, path) => Some(self.find(root, path, out)),
                 Named::Problem => self.value(e, n, out),
                 Named::Var(..) => None,
             };
@@ -569,8 +762,9 @@ impl<'a> Maker<'a> {
             Kind::Gone => return self.wrong(e, n, words::GONE),
             Kind::Name(_) | Kind::Dot(..) | Kind::Cell(_) | Kind::On(..) | Kind::Range(..) | Kind::Cols(..) | Kind::Rows(..) => match self.named(e, n)? {
                 Named::Var(_, Rowy::On(_)) => return self.wrong(e, n, words::WHOLE_ROW),
-                Named::Var(v, r) => { if r == Rowy::Maybe { self.op(Op::Plain(v)) } push(out, Step::Row { col: v }) }
+                Named::Var(v, r) => { if r == Rowy::Maybe || self.records { self.op(Op::Plain(v)) } push(out, Step::Row { col: v }) }
                 Named::Place(p) => self.read(p, out),
+                Named::Path(root, path) => self.find(root, path, out),
                 Named::Area(_) => return self.wrong(e, n, words::GROUP),
                 Named::Problem => push(out, Step::Row { col: self.problem? }),
             },
@@ -611,8 +805,8 @@ impl<'a> Maker<'a> {
                 Some(v) => match e.kind(v) {
                     Kind::Name(_) => match self.named(e, v) { Some(Named::Var(v, _)) => { if self.items.contains(&v) { self.op(Op::Sound(v)) } Arg::Var(v) } _ => { ok = false; Arg::Blank } },
                     _ => {
-                        let (to, mut steps) = (self.temp(), vec![]);
-                        match self.any(e, v, &mut steps) { Some(_) => self.op(Op::Set { to, steps, keep: false }), None => ok = false }
+                        let to = self.temp();
+                        ok &= self.put(e, v, to).is_some();
                         Arg::Var(to)
                     }
                 },
@@ -642,20 +836,25 @@ impl<'a> Maker<'a> {
         Some(args.into_iter().map(Option::flatten).collect())
     }
     fn call(&mut self, e: &Ex, n: N, name: &str, inputs: &[Input], out: &mut Steps) -> Maybe<usize> {
-        if self.sigs.contains_key(name) { let t = self.own(e, n, name, inputs)?; return Some(push(out, Step::Row { col: t })) }
+        if self.sigs.contains_key(name) { let t = self.own(e, n, name, inputs)?; if self.records { self.op(Op::Plain(t)) } return Some(push(out, Step::Row { col: t })) }
         if name == "list" {
             let mut items = vec![];
             for i in inputs {
                 let (to, mut steps) = (self.temp(), vec![]);
-                match i.value { Some(v) => { self.value(e, v, &mut steps)?; } None => { constant(&mut steps, Value::Blank {}); } }
-                self.op(Op::Set { to, steps, keep: false });
+                match i.value {
+                    // Lists have no lists inside, but may have records.
+                    Some(v) if self.records && !matches!(e.kind(v), Kind::Range(..) | Kind::Cols(..) | Kind::Rows(..)) => self.put(e, v, to)?,
+                    Some(v) => { self.value(e, v, &mut steps)?; }
+                    None => { constant(&mut steps, Value::Blank {}); }
+                }
+                if !steps.is_empty() { self.op(Op::Set { to, steps, keep: false }) }
                 items.push(to);
             }
             let to = self.temp();
             self.op(Op::List { to, items });
             return Some(push(out, Step::Row { col: to }));
         }
-        if name == "record" { return self.wrong(e, n, words::later("record")) }
+        if name == "record" { return self.wrong(e, n, words::WHOLE_RECORD) }
         let Some(func) = values::find(name) else { return self.wrong(e, n, words::no_function(name)) };
         let f = &values::functions()[func as usize];
         if f.can_where && inputs.iter().any(|i| i.role == Role::Where) { return self.wrong(e, n, words::ROW_BY_ROW) }

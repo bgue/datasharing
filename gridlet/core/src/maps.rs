@@ -124,7 +124,8 @@ impl<K: Hash + Eq + Borrow<Q>, V, Q: Hash + Eq + ?Sized> std::ops::Index<&Q> for
 #[derive(Clone)]
 pub struct HashSet<K>(HashMap<K, ()>);
 impl<K> Default for HashSet<K> { fn default() -> Self { HashSet(HashMap::default()) } }
-impl<K> HashSet<K> { pub fn is_empty(&self) -> bool { self.0.is_empty() } pub fn clear(&mut self) { self.0.clear() } }
+impl<K> HashSet<K> {
+    pub fn iter(&self) -> impl Iterator<Item = &K> { self.0.keys() } pub fn is_empty(&self) -> bool { self.0.is_empty() } pub fn clear(&mut self) { self.0.clear() } }
 impl<K: Hash + Eq> HashSet<K> {
     /// Whether it wasn't there yet.
     pub fn insert(&mut self, key: K) -> bool { self.0.insert(key, ()).is_none() }

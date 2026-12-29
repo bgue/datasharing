@@ -68,7 +68,7 @@ macro_rules! places { ($first:expr; $($tens:literal)*) => { [$(places!(ten $firs
 ] }; }
 static FUNCTIONS: [[Entry; 10]; 10] = places!(0; 0 1 2 3 4 5 6 7 8 9);
 static HELPING: [[Entry; 10]; 1] = places!(HELPERS; 0);
-static SCRIPTING: [[Entry; 10]; 2] = places!(HELP; 0 1);
+static SCRIPTING: [[Entry; 10]; 3] = places!(HELP; 0 1 2);
 
 #[no_mangle]
 pub extern "C" fn gridlet_start() {

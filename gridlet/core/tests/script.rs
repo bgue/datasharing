@@ -1,7 +1,7 @@
 //! Packet S: scripts, compiled and run in a WebAssembly runner on a small stand-in for packet E.
 use gridlet_core::codegen::{HELPERS, ONLY};
 use gridlet_core::ir::How;
-use gridlet_core::script::{self, At, Book, Event, Kind, Mistake, Old, Program, Run, Want, HELP, HELPS};
+use gridlet_core::script::{self, At, Book, Event, Item, Kind, Mistake, Note, Old, Program, Run, Want, HELP, HELPS};
 use gridlet_core::store::{Column, Reader, Store};
 use gridlet_core::values::{self, Now, Out, Trouble, V};
 use std::collections::{BTreeMap, HashMap};
@@ -18,7 +18,7 @@ struct Pretend {
     store: *mut Store, sheets: Vec<Sheet>, blank: Column,
     /// The only formula: twice another cell.
     twice: HashMap<At, At>,
-    olds: Vec<(Out, Option<At>)>, forgotten: usize,
+    olds: Vec<(Out, Option<At>)>, forgotten: usize, sorts: Vec<Vec<At>>, befores: Vec<Vec<(At, Out, Option<At>)>>,
 }
 const LAST: u32 = 5000;
 
@@ -29,7 +29,7 @@ impl Pretend {
         let st = unsafe { &mut *store };
         let sheets = [("Orders", ["item", "price", "quantity", "paid", "total"], 6), ("Stall", ["item", "cost", "unit price", "note", "x"], 4)];
         let sheets = sheets.map(|(name, names, end)| Sheet { name, names, cells: (0..COLS).map(|_| st.column()).collect(), end }).into();
-        Pretend { store, sheets, blank: st.column(), twice: HashMap::new(), olds: vec![], forgotten: 0 }
+        Pretend { store, sheets, blank: st.column(), twice: HashMap::new(), olds: vec![], forgotten: 0, sorts: vec![], befores: vec![] }
     }
     fn st(&self) -> &'static mut Store { unsafe { &mut *self.store } }
     fn set(&mut self, name: &str, v: Out) { let at = cell(name); self.st().set(self.sheets[at.sheet as usize].cells[at.col as usize], at.row, &v) }
@@ -60,7 +60,7 @@ impl Book for Pretend {
     fn home(&self) -> u16 { 0 }
     fn sheet(&self, name: &str) -> Option<u16> { self.sheets.iter().position(|s| s.name.eq_ignore_ascii_case(name)).map(|i| i as u16) }
     fn column(&self, sheet: u16, name: &str) -> Option<u32> { self.sheets[sheet as usize].names.iter().position(|n| n.eq_ignore_ascii_case(name)).map(|i| i as u32) }
-    fn data(&self, sheet: u16) -> (u32, u32) { (1, self.sheets[sheet as usize].end) }
+    fn data(&self, sheet: u16) -> (u32, u32) { let s = &self.sheets[sheet as usize]; (1, (s.end..60).rev().find(|&row| (0..COLS).any(|col| self.raw(At { sheet, row, col }) != Out::Blank)).map_or(s.end, |r| r + 1)) }
     fn read(&mut self, at: At) -> Out { self.now(at) }
     fn columns(&mut self, sheet: u16, first: u32, count: u32, _: (u32, u32)) -> Vec<Column> {
         for &at in self.twice.keys() { self.st().set_answer(self.sheets[at.sheet as usize].cells[at.col as usize], at.row, &self.now(at)) }
@@ -77,6 +77,30 @@ impl Book for Pretend {
         let (v, twice) = self.olds.pop().unwrap();
         self.st().set(self.sheets[at.sheet as usize].cells[at.col as usize], at.row, &v);
         if let Some(of) = twice { self.twice.insert(at, of); }
+    }
+    fn width(&self, _: u16) -> u32 { COLS }
+    fn sort(&mut self, changed: Vec<At>, gone: &[(u16, u32)], sheet: u16, col: u32, down: bool) -> usize {
+        let (first, end) = self.data(sheet);
+        let line = |r: u32| (0..COLS).map(|col| self.now(At { sheet, row: r, col })).collect::<Vec<_>>();
+        let was = (first..end).flat_map(|row| (0..COLS).map(move |col| At { sheet, row, col })).map(|at| (at, self.raw(at), self.twice.get(&at).copied())).collect();
+        let mut rows: Vec<_> = (first..end).filter(|r| !gone.contains(&(sheet, *r))).map(line).collect();
+        rows.sort_by(|a, b| values::sort_order(view(&a[col as usize]), view(&b[col as usize]), down, "en-US"));
+        rows.resize((end - first) as usize, vec![Out::Blank; COLS as usize]);
+        for (r, row) in rows.iter().enumerate() { for (c, v) in row.iter().enumerate() {
+            let at = At { sheet, row: first + r as u32, col: c as u32 };
+            self.twice.remove(&at);
+            self.st().set(self.sheets[sheet as usize].cells[c], at.row, v);
+        } }
+        self.sorts.push(changed);
+        self.befores.push(was);
+        rows.len()
+    }
+    fn unsort(&mut self) {
+        self.sorts.pop();
+        for (at, v, twice) in self.befores.pop().unwrap() {
+            self.st().set(self.sheets[at.sheet as usize].cells[at.col as usize], at.row, &v);
+            if let Some(of) = twice { self.twice.insert(at, of); }
+        }
     }
     fn forget(&mut self, _: At, _: Old) { self.forgotten += 1; if self.forgotten == self.olds.len() { self.forgotten = 0; self.olds.clear() } }
 }
@@ -174,11 +198,12 @@ impl Bench {
         let mut seen = vec![];
         for turn in 0.. {
             let w = if stop == Some(turn) { run.stop(&mut self.book) } else { self.go(l, &mut run) };
-            for s in run.notes() { seen.push(format!("note {s}")) }
+            for s in run.notes() { seen.push(match s { Note::Say(s) => format!("note {s}"), Note::Go(a) => format!("go {} {} {:?} {}", a.sheet, a.col, a.rows, a.cols), Note::Progress { at, of } => format!("progress {at} of {of}") }) }
             match w {
                 Want::More => {}
                 Want::Tell { text } => seen.push(format!("tell {text}")),
                 Want::Wait { seconds } => seen.push(format!("wait {seconds}")),
+                Want::Call(c) => { seen.push(format!("call {:?} {:?} {:?} {:?}", c.to, c.using, c.with, c.within)); let Out::Text(json) = answers() else { panic!() }; let Some(Item::Record(r)) = script::parsed(&json) else { panic!("{json}") }; run.reply(&mut self.book, (*r).clone()) }
                 Want::Ask(q) => {
                     let start = q.start.map_or(String::new(), |s| format!(" start {s:?}"));
                     let choices = q.choices.map_or(String::new(), |c| format!(" from {}", c.iter().map(|c| values::display(view(c), None, "en-US")).collect::<Vec<_>>().join("/")));
@@ -276,7 +301,7 @@ fn functions() {
     // The handler's own row.
     let l = b.load("on click of [Mark]\nset row.paid to \"done\"\nend");
     assert_eq!(l.program.handlers, [(Event::Click("Mark".into()), 1)]);
-    assert!(matches!(b.drive(&l, Some(3), || Out::Blank, None).1, Want::Kept { changed } if changed == [cell("d4")]));
+    assert!(matches!(b.drive(&l, Some(3), || Out::Blank, None).1, Want::Kept { changed, .. } if changed == [cell("d4")]));
     assert_eq!(b.fails("on click of x\nset b2 to 1\nset row.paid to 1\nend"), (3, "There's no row here. Select one first, or use repeat for each row in ….".into()));
     assert!(b.fails("to f(x)\ngive f(x + 1)\nend\non open\nset b3 to 1\ntell f(1)\nend").1.starts_with("Functions are calling each other"));
     assert_eq!(run(&mut b, "to down(x)\nif x = 0 then\ngive \"end\"\nend\ngive down(x - 1)\nend\non open\ntell down(148)\nend"), "tell end");
@@ -292,7 +317,7 @@ fn asking() {
     let (seen, end) = b.answering("on open\nask \"a\" as yes no into b3\nask \"b\" as date into Orders.c3\nask \"c\" as long text into from\nask from into into\nrepeat for each x in into\ntell \"never\"\nend\nend", &[t("yes"), t("2026-12-29"), t("into"), Out::Blank]);
     assert_eq!(seen, ["ask a YesNo", "ask b Date", "ask c LongText", "ask into Text"]);
     assert_eq!((b.book.get("b3"), b.book.get("c3")), (Out::YesNo(true), Out::Date(46385.0)));
-    assert!(matches!(end, Want::Kept { changed } if changed == [cell("b3"), cell("c3")]));
+    assert!(matches!(end, Want::Kept { changed, .. } if changed == [cell("b3"), cell("c3")]));
     let l = b.load("on open\nask \"x\" into b2\nend");
     let mut run = Run::start(l.program.clone(), 0, None, &mut b.book);
     let asked = b.go(&l, &mut run);
@@ -307,7 +332,7 @@ fn trying() {
     let nested = "to f(n)\nset c2 to n\nask \"go on?\" as yes no into ok\nif not ok then\ngive lots + 1\nend\nset lots to \"lots\"\ngive lots + 1\nend\non open\nset c3 to 1\ntry\nset c4 to 2\nrepeat 2 times\ntry\nset c5 to 3\nset c6 to f(8)\notherwise\ntell problem.message & c2 & c5\nset c5 to c5 + 1\nend\nend\ntell c5\nset c4 to b2 + a2\notherwise\ntell problem.message & c4 & c5\nend\nend";
     let (seen, end) = b.answering(nested, &[Out::YesNo(true), Out::YesNo(false)]);
     assert_eq!(seen, ["ask go on? YesNo", "tell Can't use \"lots\" as a number.40", "ask go on? YesNo", "tell 3", "tell Can't use \"Tea\" as a number.10"]);
-    assert!(matches!(end, Want::Kept { changed } if changed == [cell("c3")]));
+    assert!(matches!(end, Want::Kept { changed, .. } if changed == [cell("c3")]));
     // A failing function is caught by `otherwise`, with what it changed.
     assert_eq!(b.says("set b5 to 0\ntell (1 / b5) otherwise \"none\"\ntell isproblem(b2 / b5)"), ["none", "TRUE"]);
     let (seen, _) = b.answering("to f(x)\nset b6 to x\ngive 1 / 0\nend\non open\ntell (f(77) otherwise \"none\") & b6 & isproblem(f(78)) & b6\nend", &[]);
@@ -320,7 +345,7 @@ fn trying() {
 fn stopping() {
     let mut b = Bench::new();
     let (seen, end) = b.answering("to f()\nset b2 to 1\nstop\nend\non open\nrepeat 3 times\ntry\ndo f()\notherwise\nend\nend\ntell \"never\"\nend", &[]);
-    assert!(seen.is_empty() && matches!(end, Want::Kept { changed } if changed == [cell("b2")]));
+    assert!(seen.is_empty() && matches!(end, Want::Kept { changed, .. } if changed == [cell("b2")]));
     let before = b.book.all();
     b.slice = 500;
     for body in ["repeat while yes\nset b2 to b2 + 1\nset e2 to \"x\"\nend", "repeat while yes\nend", "repeat while yes\ndo g()\nend", "set s to \"abc\"\nrepeat while yes\nset s to s & s & \"d\" otherwise \"abc\"\nset l to list(s, s)\nset c3 to sum(b2:b5)\nend"] {
@@ -330,6 +355,73 @@ fn stopping() {
     assert_eq!(b.fails("on open\nset e2 to 1\nset b2 to \"a\"\nset b2 to a2 * 1\nend"), (4, "Can't use \"Tea\" as a number.".into()));
     assert_eq!(b.fails("on open\nset a2 to 1\n\nset a6000 to 1\nend"), (4, "That reaches outside the sheet.".into()));
     assert_eq!(b.fails("to f()\nset a2 to blank\ntell \"x\" + 1\nend\non open\nset b2 to 1\nif f() > 0 then\nend\nend"), (3, "Can't use \"x\" as a number.".into()));
+}
+#[test]
+fn lists_and_records() {
+    let mut b = Bench::new();
+    // From LANGUAGE section 4.
+    assert_eq!(b.says("set names to list(\"Ana\", \"Ben\")\nadd \"Cy\" to names\nremove \"ana\" from names\nset first to item(names, 1)\nset person to record(name: \"Ana\", age: 9)\nset person.age to person.age + 1\ntell first & join(names, \"+\") & person.name & PERSON.AGE"), ["BenBen+CyAna10"]);
+    // Copies don't change together, and other places can be added to as well.
+    assert_eq!(b.says("set a to list(1)\nset b to a\nadd 2 to b\nadd b to a\ntell join(a, \",\") & \" \" & join(b, \",\")\nadd 1 to b2\nadd 0.5 to b2\ntell b2\nset n to blank\nadd 3 to n\ntell n"), ["1,1,2 1,2", "4", "3"]);
+    assert_eq!(b.says("set p to record(x: 1, in: record(y: list(1, 2), z: \"deep\"))\nset q to p\nset q.in.z to \"new\"\nset q.more to yes\nadd 5 to q.in.y\ntell p.in.z & q.in.z & q.more & sum(q.in.y) & sum(p.in.y)"), ["deepnewTRUE83"]);
+    assert_eq!(b.says("set l to list(record(n: 1), record(n: 2))\nadd record(n: 3) to l\nset t to 0\nrepeat for each x in l\nadd x.n to t\nend\nset last to item(l, 3)\nremove record(n: 2) from l\ntell t & last.n & howmany(l)"), ["632"]);
+    assert_eq!(b.says("set p to record(a: 1)\ntell (p.b otherwise \"none\") & (p.a.b otherwise \"no\")\nrepeat for each row in Orders\nif row.item is \"Milk\" then\nset p.a to row.price\nadd 1 to row.price\nend\nend\ntell p.a & b3"), ["noneno", "12"]);
+    let functions = "to older(p, by: 1)\nset p.age to p.age + by\ngive p\nend\n";
+    let (seen, _) = b.answering(&format!("{functions}on open\nset ana to record(age: 9)\nset later to older(ana, by: 2)\nset later to older(later)\ntell ana.age & later.age\nend"), &[]);
+    assert_eq!(seen, ["tell 912"]);
+    for (body, line, part) in [("set p to record(a: 1)\ntell p", 3, "whole record"), ("set p to record(a: 1)\ntell p.b", 3, "b"), ("set x to 1\nset p to record()\nset x.b to 2", 4, "Make it a record"), ("set x to 5\nremove 1 from x", 3, "isn't a list"),
+        ("set p to record(a: 1)\nset b2 to p", 3, "group"), ("set l to list(1)\nset p to record()\ntell sum(item(l, 1)) \nset x to item(l, 2)", 5, "no item 2")] {
+        let (l, s) = b.fails(&format!("on open\n{body}\nend"));
+        assert!(l == line && s.contains(part), "{body}: {l} {s}");
+    }
+    // Variables keep what they had, records too.
+    assert_eq!(b.says("set p to record(a: 1)\ntry\nset p.a to 2\nset p to p.nothing\notherwise\ntell p.a\nend"), ["2"]);
+    // Many of them, over several slices, with the old ones cleared away.
+    b.slice = 300;
+    assert_eq!(b.says("set l to list()\nset p to record(n: 0, all: list())\nrepeat 2000 times\nset p.n to p.n + 1\nif p.n < 50 then\nadd p to l\nadd \"t\" & p.n to p.all\nend\nend\nset x to item(l, 40)\ntell p.n & x.n & item(x.all, 39) & howmany(l)"), ["200040t3949"]);
+}
+#[test]
+fn rows_come_and_go() {
+    let mut b = Bench::new();
+    assert_eq!(b.says("insert row in Orders with item: \"Rice\", price: b2 * 2, total: 7\ntell a7 & b7 & e7 & isblank(c7)\ntell sum(Orders.price)"), ["Rice57TRUE", "16.5"]);
+    // The rows of a repeat are fixed at its start, but for those that go.
+    let l = b.load("on open\nset n to 0\nrepeat for each row in Orders\nif row.price < 2 then\ndelete row\nend\nend\nrepeat for each row in Orders\nadd 1 to n\nend\ninsert row in Orders with item: \"New\"\ntell n & \" \" & sum(Orders.price)\nend");
+    let (seen, end) = b.drive(&l, None, || Out::Blank, None);
+    assert_eq!(seen, ["tell 4 15"]);
+    let Want::Kept { changed, gone } = end else { panic!("{end:?}") };
+    assert_eq!((gone, changed), (vec![(0, 2), (0, 5)], vec![cell("a8")]));
+    let mut b = Bench::new();
+    let before = b.book.all();
+    assert_eq!(b.says("try\nrepeat for each row in Orders\ndelete row\nend\nset x to 1 / 0\notherwise\nset k to 0\nrepeat for each row in Orders\nadd 1 to k\nend\ntell k\nend"), ["5"]);
+    assert_eq!(b.book.all(), before);
+    let (_, s) = b.fails("on open\nrepeat for each row in Orders\ndelete row\nset row.price to 1\nend\nend");
+    assert!(s.contains("has been deleted"), "{s}");
+}
+#[test]
+fn sorting_in_a_script() {
+    let mut b = Bench::new();
+    let l = b.load("on open\nset b2 to 9\nset a9 to blank\nrepeat for each row in Orders\nif row.item is \"Milk\" then\ndelete row\nend\nend\nsort Orders by price down\ntell a2 & a3 & a4 & a5 & isblank(a6)\nset a2 to \"Best\"\nend");
+    let (seen, end) = b.drive(&l, None, || Out::Blank, None);
+    assert_eq!(seen, ["tell TeaJamBreadSaltTRUE"]);
+    assert!(matches!(end, Want::Kept { changed, gone } if changed == [cell("a2")] && gone.is_empty()));
+    assert_eq!(b.book.sorts, [vec![cell("b2"), cell("a9")]]);
+    let mut b = Bench::new();
+    let before = b.book.all();
+    assert_eq!(b.says("try\nrepeat for each row in Orders\nif row.price = 1 then\ndelete row\nend\nend\nsort Orders by Orders.item\nset a2 to \"x\"\nset x to 1 / 0\notherwise\ntell a2 & a3\nend"), ["TeaMilk"]);
+    assert_eq!(b.book.all(), before);
+    assert!(b.book.sorts.is_empty());
+}
+#[test]
+fn notes_and_calls() {
+    let mut b = Bench::new();
+    assert_eq!(b.says("go to b3\ngo to Stall\ngo to Orders.price\ngo to a2:b4\nrepeat for each row in Orders\nif row.item is \"Jam\" then\ngo to row\ngo to row.quantity\nend\nend\nprogress 1 of 10\nprogress 2 of 10"),
+        ["go 0 1 Some((2, 1)) 1", "go 1 0 Some((0, 1)) 1", "go 0 1 None 1", "go 0 0 Some((1, 3)) 2", "go 0 0 Some((4, 1)) 1", "go 0 2 Some((4, 1)) 1", "progress 2 of 10"]);
+    let text = "on open\ncall stock.price with item: a2, [unit price]: 2, dueDate: blank into answer\nif answer.ok then\nset b2 to answer.data.price\nrepeat for each x in answer.data.items\nadd x.n to c2\nend\ntell item(answer.data.tags, 2)\nend\ncall \"https://x.example/\" & a3 using \"get\" within 5 seconds into b\ntell b.ok & b.message & (b.data.x otherwise \"none\")\ncall go\nend";
+    let replies = [t(r#"{"ok":true,"status":200,"message":"","data":{"price":2.25,"items":[{"n":1},{"n":2}],"tags":["a","\u00e9"]}}"#), t(r#"{"ok":false,"status":0,"message":"You're offline","data":null}"#), t("{}")];
+    let (seen, end) = b.answering(text, &replies);
+    assert_eq!(seen, [r#"call Ok("stock.price") None [("item", One(Text("Tea"))), ("unit price", One(Number(2.0))), ("dueDate", One(Blank))] None"#, "tell é", r#"call Err("https://x.example/Milk") Some("GET") [] Some(5.0)"#, "tell FALSEYou're offlinenone", r#"call Ok("go") None [] None"#]);
+    assert!(matches!(end, Want::Kept { .. }));
+    assert_eq!((b.book.get("b2"), b.book.get("c2")), (n(2.25), n(7.0)));
 }
 #[test]
 fn lists_have_a_limit() {
@@ -347,10 +439,10 @@ fn mistakes_have_a_line_and_a_sentence() {
         ("tell \"a\nset x to 1", 1, "no closing quote"), ("set x to 1 +", 1, "stops too soon"), ("set x 5", 1, "set b2 to 5"), ("x = 5", 1, "write: set x to"), ("shout", 1, "don't know the word \"shout\""),
         ("if 1 > 2\nend", 1, "Put then"), ("if yes then tell 1\nend", 1, "new line after then"), ("tell price", 1, "Nothing here is called \"price\""), ("\nset b2:b3 to 1", 2, "whole group"),
         ("set Orders.price to 1", 1, "whole column"), ("tell Orders.nothing", 1, "no column called \"nothing\""), ("tell Nowhere.price", 1, "called \"Nowhere\""), ("tell b2:b3", 1, "sum( )"),
-        ("give 1", 1, "only works in a function"), ("stop repeating", 1, "no repeat"), ("tell problem.message", 1, "after otherwise"), ("add 1 to x", 1, "\"add\" comes"), ("set b2.colour to \"red\"", 1, "colours"),
+        ("give 1", 1, "only works in a function"), ("stop repeating", 1, "no repeat"), ("tell problem.message", 1, "after otherwise"), ("add 1 to x", 1, "called \"x\""), ("set b2.colour to \"red\"", 1, "colours"),
         ("tell nosuch(1)", 1, "no function called \"nosuch\""), ("repeat for each row in Orders\ntell row\nend", 2, "whole row"), ("repeat for each row in Orders\nset row to 1\nend", 2, "can't be set"), ("else", 1, "nothing open"),
-        ("try\nset x to 1\nend", 1, "otherwise"), ("ask \"a\" as colour into x", 1, "kinds are"), ("ask \"a\"", 1, "where the answer goes"), ("undo", 1, "later"), ("do \"Sort\"", 1, "later"), ("tell 1 2", 1, "\"2\""),
-        ("set x to sum(Orders.price, where Orders.paid is no)", 1, "later version"), ("wait 3", 1, "wait 2 seconds"), ("set 5 to 6", 1, "can't be changed"), ("set x to #REF!", 1, "deleted"), ("call a.b into x", 1, "\"call\" comes"),
+        ("try\nset x to 1\nend", 1, "otherwise"), ("ask \"a\" as colour into x", 1, "kinds are"), ("ask \"a\"", 1, "where the answer goes"), ("undo", 1, "later"), ("add 1", 1, "add 1 to total"), ("remove 1 to x", 1, "from names"), ("insert row in Orders", 1, "with item"), ("insert row in Nowhere with a: 1", 1, "Nowhere"), ("insert row in Orders with nothing: 1", 1, "no column"), ("delete Orders.price", 1, "delete a row"), ("delete Orders", 1, "delete a row"), ("sort Orders", 1, "by total"), ("sort Orders by nothing", 1, "no column"), ("go b2", 1, "where to go"), ("progress 3", 1, "3 of 10"), ("call into x", 1, "\"x\""), ("call a.b using \"SEND\"", 1, "After using"), ("call a.b with 5", 1, "After with"), ("set x to 1\nset x.y to 2", 2, "no parts"), ("set x to record(1)", 1, "each part a name"), ("tell record(a: 1)", 1, "whole record"), ("do \"Sort\"", 1, "later"), ("tell 1 2", 1, "\"2\""),
+        ("set x to sum(Orders.price, where Orders.paid is no)", 1, "later version"), ("wait 3", 1, "wait 2 seconds"), ("set 5 to 6", 1, "can't be changed"), ("set x to #REF!", 1, "deleted"), ("submit row to a.b", 1, "\"submit\" comes"),
     ] {
         let (l, s) = mistake(body);
         assert!(l == line && s.contains(part), "{body}\nline {l}: {s}");

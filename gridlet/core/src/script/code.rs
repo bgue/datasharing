@@ -10,7 +10,7 @@
 //! **After its variables a frame also holds** the address of the string table's home, and room for library calls.
 //!
 //! **`base`** is the address of what a run shares: the slots in `BASE`, then the plan's constants, a slot each.
-use super::steps::{self, Arg, Catch, Do, Func, Label, Op, Place, Plan, Turn, Var};
+use super::steps::{self, Arg, Catch, Do, Func, Label, H, Op, Place, Plan, Turn, Var};
 use super::{own, places as help, ROW};
 use crate::c1::Value;
 use crate::codegen::emit::{self, own as shared, Gen, Tags, COUNTS, KERNEL, LIBRARY, STUCK};
@@ -33,6 +33,10 @@ pub mod base {
     pub const RESULT: u32 = 16;
     /// How much fuel the last helper used, u32.
     pub const COST: u32 = 32;
+    /// Not 0 after a helper that failed, u32. It has kept the sentence.
+    pub const WRONG: u32 = 36;
+    /// A yes or no from a helper, u32.
+    pub const FLAG: u32 = 40;
     pub const CONSTS: u32 = 48;
 }
 /// Frames inside each other.
@@ -326,15 +330,6 @@ impl<'a> Coder<'a> {
         match p {
             Place::Cell(c) => { self.s().local_get(FRAME).i64_const(c as i64).i64_store(m8(at + 8)); }
             Place::Column { row, col } => { let row = self.var(row); self.s().local_get(FRAME).local_get(FRAME).i64_load(m8(row + 8)).i64_const(col as i64).i64_or().i64_store(m8(at + 8)); }
-            Place::Named { row, name } => {
-                let row = self.var(row);
-                self.address(row);
-                self.s().local_get(SHARED).i32_const((base::CONSTS + 16 * name) as i32).i32_add();
-                self.address(at);
-                self.call(help::FIND);
-                self.s().local_get(FRAME).i32_load(m4(at)).local_tee(T).i32_const(tag::EMPTY as i32).i32_eq().local_get(T).i32_const(tag::PROBLEM as i32).i32_eq().i32_or();
-                self.when(|c| { c.s().local_get(FRAME).f64_load(m8(at + 8)).local_set(P); c.fail() });
-            }
         }
     }
     fn copy(&mut self, from: (u32, u32), to: (u32, u32)) {
@@ -359,6 +354,34 @@ impl<'a> Coder<'a> {
                 let at = self.var(*v);
                 self.s().local_get(FRAME).i32_load(m4(at)).i32_const(ROW as i32).i32_eq();
                 self.when(|c| c.fail_with(own::WHOLE_ROW));
+                self.s().local_get(FRAME).i32_load(m4(at)).i32_const(tag::RECORD as i32).i32_eq();
+                self.when(|c| c.fail_with(own::WHOLE_RECORD));
+            }
+            Op::Same { to, from } => {
+                let (to, from) = (self.var(*to), self.var(*from));
+                self.s().local_get(FRAME).i32_load(m4(from)).i32_const(ROW as i32).i32_eq();
+                self.when(|c| c.fail_with(own::WHOLE_ROW));
+                self.copy((FRAME, from), (FRAME, to));
+            }
+            Op::Listy { v, to } => {
+                let at = self.var(*v);
+                self.s().local_get(FRAME).i32_load(m4(at)).i32_const(tag::LIST as i32).i32_eq();
+                self.jump_when(*to);
+            }
+            Op::Gone { row, to } => {
+                let at = self.var(*row);
+                self.address(at);
+                self.s().i32_const(0).i32_const(0);
+                self.call(help::GONE);
+                self.s().local_get(SHARED).i32_load(m4(base::FLAG));
+                self.jump_when(*to);
+            }
+            Op::Help { place, args } => {
+                for a in args { match *a { H::No => { self.s().i32_const(0); } H::Num(n) => { self.s().i32_const(n as i32); } H::Var(v) => { let at = self.var(v); self.address(at) } } }
+                self.call(*place);
+                self.pay_cost();
+                self.s().local_get(SHARED).i32_load(m4(base::WRONG));
+                self.when(|c| { c.s().local_get(SHARED).i32_const(0).i32_store(m4(base::WRONG)); c.fail_with(own::SAID) });
             }
             Op::Sound(v) => {
                 let at = self.var(*v);

@@ -252,3 +252,125 @@ fn many_writes() {
     assert_eq!(r["say"], "done", "{r}");
     assert_eq!((t.show("K1"), t.show("K2")), ("\"some text 3000\"".into(), "12024".into()));
 }
+
+/// What is shown, line by line.
+fn lines(t: &mut T, rows: u32, cols: u32) -> Vec<String> { (1..=rows).map(|r| (0..cols).map(|c| t.show(&format!("{}{r}", (b'A' + c as u8) as char))).collect::<Vec<_>>().join(" ").replace('"', "")).collect() }
+/// Nothing may differ from a book that was opened just now.
+fn as_new(t: &mut T) {
+    let now = all(t);
+    let saved = serde_json::to_value(t.say(json!({"ask": "save"}))).unwrap()["book"].clone();
+    let new = all(&mut T::open(saved));
+    for (r, (a, b)) in now.as_array().unwrap().iter().zip(new.as_array().unwrap()).enumerate() { for (c, (a, b)) in a.as_array().unwrap().iter().zip(b.as_array().unwrap()).enumerate() { if (r, c) != (0, 8) { assert_eq!(a, b, "row {r} column {c}") } } }
+}
+
+#[test]
+fn rows_are_added_deleted_and_sorted() {
+    let cases = [
+        ("insert row in Shop with item: \"Rice\", price: 2, quantity: 3\nset k1 to f1", vec!["Tea 2.5 4 10", "Milk 1 12 12", "Bread 3 1 3", "Jam 4.5 2 9", "Rice 2 3 6"], "40"),
+        ("repeat for each row in Shop\nif row.quantity < 3 then\ndelete row\nend\nend\nset k1 to f1", vec!["Tea 2.5 4 10", "Milk 1 12 12"], "22"),
+        ("set b7 to 4\nset n to 0\nrepeat for each row in Shop\nadd 1 to n\nif n is 6 then\ndelete row\nend\nend\nsort Shop by total\nset k1 to f1", vec!["Bread 3 1 3", "Jam 4.5 2 9", "Tea 2.5 4 10", "Milk 1 12 12"], "34"),
+        ("sort Shop by total\nset k1 to f1", vec!["Bread 3 1 3", "Jam 4.5 2 9", "Tea 2.5 4 10", "Milk 1 12 12"], "34"),
+        ("set b2 to 100\nsort Shop by total down\nset c2 to 1\nset k1 to d2", vec!["Tea 100 1 100", "Milk 1 12 12", "Jam 4.5 2 9", "Bread 3 1 3"], "100"),
+        ("repeat for each row in Shop\nif row.item is \"Milk\" then\ndelete row\nend\nend\nsort Shop by item\ninsert row in Shop with item: \"Oil\", price: 9, quantity: 1\nrepeat for each row in Shop\nif row.item is \"Jam\" then\ndelete row\nend\nend\nsort Shop by price down\nset a2 to \"Best\"\nset k1 to f1", vec!["Best 9 1 9", "Bread 3 1 3", "Tea 2.5 4 10"], "22"),
+    ];
+    for (source, want, k1) in cases {
+        let mut t = shop(&click(source));
+        let before = all(&mut t);
+        let r = go(&mut t);
+        assert_eq!(r["say"], "done", "{r}\n{source}");
+        let got = lines(&mut t, want.len() as u32 + 1, 4);
+        assert_eq!(got[1..], want, "{source}");
+        assert!(got.len() < 6 || t.show("A7").is_empty());
+        // k1 is on row 1, which never moves.
+        assert_eq!(t.show("K1"), k1, "{source}");
+        assert_eq!(t.news.iter().filter(|n| matches!(n, Reply::Journal { .. })).count(), 1, "one step");
+        as_new(&mut t);
+        t.ask(json!({"ask": "undo"}));
+        same(&before, &all(&mut t));
+        t.ask(json!({"ask": "redo"}));
+        assert_eq!(lines(&mut t, want.len() as u32 + 1, 4), got);
+        // And when it fails instead.
+        let mut t = shop(&click(&format!("{source}\nset z to 1 / 0")));
+        let before = all(&mut t);
+        assert!(message(&go(&mut t)).contains("divide by zero"));
+        same(&before, &all(&mut t));
+        as_new(&mut t);
+    }
+}
+fn same(a: &Json, b: &Json) {
+    for (r, (a, b)) in a.as_array().unwrap().iter().zip(b.as_array().unwrap()).enumerate() { for (c, (a, b)) in a.as_array().unwrap().iter().zip(b.as_array().unwrap()).enumerate() { if (r, c) != (0, 8) { assert_eq!(a, b, "row {r} column {c}") } } }
+}
+
+#[test]
+fn calls_go_out_and_come_back() {
+    let mut t = shop(&click("call stock.price with item: a2, when: date(2027, 1, 5), more: record(tags: list(1, \"b\")) within 9 seconds into answer\nset b2 to answer.data.price\ngo to b2\nprogress 1 of 2"));
+    let p = pause(&start(&mut t));
+    let w = &p["wants"];
+    assert_eq!((&w["want"], &w["service"], &w["within"]), (&json!("call"), &json!("stock.price"), &json!(9.0)));
+    assert_eq!(w["with"]["v"], json!({"item": {"t": "text", "v": "Tea"}, "when": {"t": "date", "v": 46392.0}, "more": {"t": "record", "v": {"tags": {"t": "list", "v": [{"t": "number", "v": 1.0}, {"t": "text", "v": "b"}]}}}}));
+    // Anything but a record isn't an answer, and it goes on waiting.
+    assert_eq!(reply(&answer(&mut t, 7, &p, json!({"t": "text", "v": "[1]"})), 7)["why"], "bad_value");
+    let said = answer(&mut t, 8, &p, json!({"t": "text", "v": "{\"ok\": true, \"data\": {\"price\": 7}}"}));
+    assert_eq!(reply(&said, 8)["say"], "done");
+    assert_eq!(reply(&said, 900)["say"], "done", "{said:?}");
+    assert_eq!((t.show("B2"), t.show("D2")), ("7".into(), "28".into()));
+    let wants: Vec<&Json> = said.iter().map(|a| &a["reply"]["wants"]).filter(|w| w.is_object()).collect();
+    assert_eq!(wants, [&json!({"want": "go", "at": {"sheet": "s1", "row": 1, "col": 1, "rows": 1, "cols": 1}}), &json!({"want": "progress", "at": 1.0, "of": 2.0})]);
+}
+
+/// Any mix of changes to rows: what the script sees is what the book then has, and all of it can be undone or fail.
+#[test]
+fn rows_changed_at_random() {
+    let rounds: u64 = std::env::var("GRIDLET_ROUNDS").ok().and_then(|r| r.parse().ok()).unwrap_or(60);
+    let first: u64 = std::env::var("GRIDLET_SEED").ok().and_then(|r| r.parse().ok()).unwrap_or(1);
+    for seed in first..first + rounds {
+        let mut state = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
+        let mut roll = |n: u64| { state ^= state << 13; state ^= state >> 7; state ^= state << 17; (state >> 20) % n };
+        let mut lines: Vec<String> = vec![];
+        for i in 0..2 + roll(8) {
+            lines.push(match roll(8) {
+                0 | 1 => format!("insert row in Shop with item: \"N{i}\", price: {}, quantity: {}", roll(9), roll(9)),
+                2 => format!("repeat for each row in Shop\nif row.price < {} then\ndelete row\nend\nend", roll(5)),
+                3 => format!("set n to 0\nrepeat for each row in Shop\nadd 1 to n\nif n is {} then\ndelete row\nend\nend", 1 + roll(6)),
+                4 | 5 => format!("sort Shop by {}{}", ["item", "price", "quantity", "total"][roll(4) as usize], ["", " down"][roll(2) as usize]),
+                6 => format!("set {}{} to {}", ["b", "c"][roll(2) as usize], 2 + roll(6), roll(9)),
+                _ => format!("repeat for each row in Shop\nset row.price to row.price + {}\nend", roll(4)),
+            });
+        }
+        let seen = "set seen to \"\"\nrepeat for each row in Shop\nset seen to seen & row.item & \" \" & row.price & \" \" & row.total & \";\"\nend\nset l1 to seen & f1 & \" \" & sum(e2:e40)";
+        let source = format!("{}\n{seen}", lines.join("\n"));
+        // Formulas of each row's own, as people fill them down.
+        let shop = |source: &str| { let mut t = shop(source); for r in 2..6 { t.typed(&format!("E{r}"), &format!("=B{r}*C{r}+1")); } t.news.clear(); t };
+        let mut t = shop(&click(&source));
+        let before = all(&mut t);
+        let r = go(&mut t);
+        // By its name, a cell can still be on a row that has been deleted.
+        if r["say"] != "done" && message(&r).contains("has been deleted") { same(&before, &all(&mut t)); as_new(&mut t); continue }
+        assert_eq!(r["say"], "done", "seed {seed}: {r}\n{source}");
+        let after = all(&mut t);
+        let cell = |row: &Json, c: usize| if row[c]["t"] == "blank" { String::new() } else { short(&row[c]).replace('"', "") };
+        let rows = after.as_array().unwrap();
+        let mut end = 40;
+        while end > 1 && (0..3).all(|c| rows[end - 1][c]["t"] == "blank") { end -= 1 }
+        // Column G to J hold formulas of their own on some rows, which count as data too.
+        let told = short(&rows[0][11]).replace('"', "");
+        let mut book: String = rows[1..end].iter().map(|r| format!("{} {} {};", cell(r, 0), cell(r, 1), cell(r, 3))).collect();
+        let (list, sums) = told.rsplit_once(';').unwrap_or(("", &told));
+        let list: Vec<&str> = list.split(';').filter(|l| !l.trim_matches([' ', '0']).is_empty()).collect();
+        book.pop();
+        let have: Vec<&str> = book.split(';').filter(|l| !l.trim_matches([' ', '0']).is_empty()).collect();
+        assert_eq!(list, have, "seed {seed}\n{source}");
+        let e: f64 = rows[1..].iter().filter_map(|r| r[4]["v"].as_f64()).sum();
+        let sums: Vec<f64> = sums.split(' ').map(|n| n.parse().unwrap()).collect();
+        assert_eq!(sums, [cell(&rows[0], 5).parse().unwrap(), e], "seed {seed}\n{source}");
+        as_new(&mut t);
+        t.ask(json!({"ask": "undo"}));
+        same(&before, &all(&mut t));
+        t.ask(json!({"ask": "redo"}));
+        same(&after, &all(&mut t));
+        let mut t = shop(&click(&format!("{source}\nset z to 1 / 0")));
+        assert_eq!(go(&mut t)["say"], "refused");
+        same(&before, &all(&mut t));
+        as_new(&mut t);
+    }
+}

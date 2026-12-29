@@ -27,7 +27,7 @@ fn no<T>(why: Refusal, message: &str) -> R<T> { Err(Refused { why, op: 0, messag
 pub(super) fn done() -> Reply { Reply::Done { tx: None, changes: None, book: None, outline: None, values: None, text: None, summary: None, cell: None, failed: None, rows: None, places: None } }
 fn one(at: &CellRef) -> Range { Range { sheet: at.sheet.clone(), row: at.row, col: at.col, rows: Some(1), cols: Some(1) } }
 /// Sorted ids as runs, joined where they can be.
-fn runs(ids: impl Iterator<Item = u32>) -> Vec<Run> {
+pub(super) fn runs(ids: impl Iterator<Item = u32>) -> Vec<Run> {
     let mut out: Vec<Run> = vec![];
     for id in ids { match out.last_mut() { Some(r) if r.from + r.count == id => r.count += 1, _ => out.push(Run { from: id, count: 1 }) } }
     out
@@ -263,14 +263,17 @@ impl<M: Machine> Engine<M> {
             keys.push((list, k.down.unwrap_or(false)));
         }
         if first >= end || by.is_empty() { return Ok(None) }
-        let order = crate::sort::places((end - first) as usize, &mut |a, b| {
-            for (list, down) in &keys {
+        Ok(Some(runs(self.in_order(&keys, (end - first) as usize).into_iter().filter_map(|i| live.row_id(sheet, first + i)))))
+    }
+    /// The places of rows in their new order, by lists of values, the first of which counts most.
+    pub(super) fn in_order(&self, keys: &[(Vec<Out>, bool)], count: usize) -> Vec<u32> {
+        crate::sort::places(count, &mut |a, b| {
+            for (list, down) in keys {
                 let o = values::sort_order(borrow(&list[a]), borrow(&list[b]), *down, &self.env.region);
                 if o != Ordering::Equal { return o }
             }
             Ordering::Equal
-        });
-        Ok(Some(runs(order.into_iter().filter_map(|i| live.row_id(sheet, first + i)))))
+        })
     }
     fn hiding(&mut self, sheet: &str, column: ColId, keep: Option<&Condition>) -> R<Vec<Run>> {
         let Some(s) = self.sheet_at(sheet) else { return no(Refusal::Unknown, words::UNKNOWN) };

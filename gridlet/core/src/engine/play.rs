@@ -10,12 +10,12 @@ use super::cells;
 use super::{calc, library, words, Engine, Machine};
 use crate::book::Refused;
 use crate::c1::*;
-use crate::json::{Any, Writer};
+use crate::json::{Any, Json, Writer};
 use crate::patter;
-use crate::script::{self, At, Event, Kind, Old, Question, Run, Want};
+use crate::script::{self, Asking, At, Event, Item, Kind, Note, Old, Question, Run, Want};
 use crate::store::{tag, Column, Store};
 use crate::values::Out;
-use crate::maps::HashSet;
+use crate::maps::{HashMap, HashSet};
 use std::rc::Rc;
 
 /// How often the screen shows what a script has done so far, in days.
@@ -30,6 +30,8 @@ const CELLS: usize = 1_000_000;
 const BOOK: u8 = 0;
 const WORDS: u8 = 1;
 const VALUE: u8 = 2;
+/// What a `sort` brought there, last of `Desk::taken`.
+const GIVEN: u8 = 200;
 
 /// What `Book` needs to know while a script runs.
 #[derive(Default)]
@@ -39,6 +41,10 @@ pub(super) struct Desk {
     wrote: HashSet<At>,
     /// Texts of its own that it has written over.
     texts: Vec<String>,
+    /// Of those cells, the ones with a formula that a `sort` moved there, or that it left to the column's rule.
+    given: HashMap<At, Option<Content>>,
+    /// The same, written over since.
+    taken: Vec<Option<Content>>,
     /// The other pair of clock and random numbers. A formula keeps the ones of the last change, or it would give something
     /// else when the script fails and everything goes back.
     other: (f64, u64),
@@ -49,6 +55,16 @@ pub(super) struct Desk {
     begun: f64,
     writes: u32,
     pauses: u32,
+    /// One for each `sort` so far, with what had to be done to the book up to it.
+    stages: Vec<Stage>,
+}
+struct Stage {
+    ops: Vec<Op>,
+    sheet: u16,
+    /// The ids of the sheet's first rows from now on, and how many rows have gone from among them.
+    rows: Vec<RowId>, less: u32,
+    /// What the cells it changed were before, and whether the script had written them.
+    before: Vec<(At, bool, Option<Content>)>,
 }
 /// A script that has begun.
 pub(super) struct Play {
@@ -58,6 +74,8 @@ pub(super) struct Play {
     label: String,
     /// What it waits for.
     asked: Option<(String, Option<Kind>)>,
+    /// That is a web call.
+    calls: bool,
     shown: f64,
 }
 
@@ -99,6 +117,17 @@ fn question(q: &Question) -> Any {
     })
 }
 
+/// What the page needs to call a service.
+fn calling(c: &Asking) -> Any {
+    wanted("call", |w| {
+        match &c.to { Ok(name) => w.put("service", name), Err(url) => w.put("url", url) }
+        w.maybe("using", &c.using);
+        w.name("with");
+        Item::Record(c.with.clone()).write(w);
+        w.maybe("within", &c.within);
+    })
+}
+
 impl<M: Machine> Engine<M> {
     /// Begins a script, or with no handler only looks for mistakes. Without an id, whichever script has the handler.
     pub(super) fn begin_script(&mut self, n: u32, id: &str, handler: &str) -> R<Option<Reply>> {
@@ -127,13 +156,16 @@ impl<M: Machine> Engine<M> {
         self.changes = calc::Changes { kept: true, ..Default::default() };
         let kernels = (first, program.functions);
         let run = Run::start(program, place, None, self);
-        self.play = Some(Play { n, run, kernels, label, asked: None, shown: self.machine.now() });
+        self.play = Some(Play { n, run, kernels, label, asked: None, calls: false, shown: self.machine.now() });
         Ok(None)
     }
     fn open_desk(&mut self) {
         let d = &mut self.desk;
         d.wrote.clear();
         d.texts.clear();
+        d.stages.clear();
+        d.given.clear();
+        d.taken.clear();
         d.other = (self.machine.now(), self.machine.seed() as u64);
         d.lists = self.forms.listy();
     }
@@ -167,6 +199,7 @@ impl<M: Machine> Engine<M> {
                 Want::Tell { text } => return self.pause(wanted("tell", |w| w.put("text", &text)), None),
                 Want::Wait { seconds } => return self.pause(wanted("wait", |w| w.put("seconds", &seconds)), None),
                 Want::Ask(q) => return self.pause(question(&q), Some(q.kind)),
+                Want::Call(c) => { self.pause(calling(&c), None); if let Some(p) = &mut self.play { p.calls = true } return }
                 over => return self.end_script(over),
             }
             if self.late() { break }
@@ -199,7 +232,19 @@ impl<M: Machine> Engine<M> {
         };
         self.desk.inside = false;
         self.trade();
-        for text in play.run.notes() { let id = self.pause_id(); self.wants(id, wanted("note", |w| w.put("text", &text))) }
+        for note in play.run.notes() {
+            let id = self.pause_id();
+            let wants = match note {
+                Note::Say(text) => wanted("note", |w| w.put("text", &text)),
+                Note::Go(a) => {
+                    let Some(sheet) = self.sheets.get(a.sheet as usize) else { continue };
+                    let all = a.cols >= super::bind::COLS;
+                    wanted("go", |w| w.put("at", &Range { sheet: sheet.id.clone(), row: a.rows.map_or(0, |r| r.0), col: a.col, rows: a.rows.map(|r| r.1).filter(|&n| n < super::bind::ROWS), cols: (!all).then_some(a.cols) }))
+                }
+                Note::Progress { at, of } => wanted("progress", |w| { w.put("at", &at); w.put("of", &of) }),
+            };
+            self.wants(id, wants)
+        }
         self.play = Some(play);
         Some(want)
     }
@@ -207,7 +252,7 @@ impl<M: Machine> Engine<M> {
     fn wants(&mut self, pause: String, wants: Any) { self.said.push((Answer { n: None, reply: Reply::Pause { pause, wants } }, None)) }
     fn pause(&mut self, wants: Any, kind: Option<Kind>) {
         let id = self.pause_id();
-        if let Some(p) = &mut self.play { p.asked = Some((id.clone(), kind)) }
+        if let Some(p) = &mut self.play { p.asked = Some((id.clone(), kind)); p.calls = false }
         self.wants(id, wants);
         // While it waits, everything can be worked out.
         self.start();
@@ -216,6 +261,15 @@ impl<M: Machine> Engine<M> {
         let Some(mut play) = self.play.take_if(|p| p.asked.as_ref().is_some_and(|a| a.0 == pause)) else { return no(Refusal::Unknown, words::NOT_ASKED) };
         self.interrupt();
         let kind = play.asked.as_ref().and_then(|a| a.1);
+        // What came of a call: a record, as JSON.
+        let come = match &v { Value::Text { v } => script::parsed(v), _ => None };
+        if let (Some(Item::Record(r)), true) = (come, play.calls) {
+            play.run.reply(self, (*r).clone());
+            play.asked = None;
+            self.play = Some(play);
+            return Ok(Some(super::ask::done()));
+        }
+        if play.calls { self.play = Some(play); self.start(); return no(Refusal::BadValue, words::NO_ANSWER) }
         let mut v = heard(v);
         // Typed text is read the way a cell would read it, so with the region's own decimal mark.
         if let (Out::Text(text), Some(Kind::Number | Kind::Date)) = (&v, kind) {
@@ -250,7 +304,7 @@ impl<M: Machine> Engine<M> {
         let Some(play) = self.play.take() else { return };
         self.machine.release(play.kernels.0, play.kernels.1);
         let refused = match over {
-            Want::Kept { changed } => match self.keep(&play, changed) { Ok(true) => return, Ok(false) => None, Err(r) => Some(r) },
+            Want::Kept { changed, gone } => match self.keep(&play, changed, &gone) { Ok(true) => return, Ok(false) => None, Err(r) => Some(r) },
             Want::Failed { line, function, sentence, .. } => Some(Refused { why: Refusal::BadValue, op: 0, message: words::failed(line, &function, &sentence) }),
             _ => Some(Refused { why: Refusal::Locked, op: 0, message: words::STOPPED.into() }),
         };
@@ -259,8 +313,56 @@ impl<M: Machine> Engine<M> {
         self.start();
     }
     /// Makes one transaction of what a script changed. False if in the end that is nothing.
-    fn keep(&mut self, play: &Play, mut changed: Vec<At>) -> R<bool> {
-        let Some(live) = &self.live else { return Ok(false) };
+    fn keep(&mut self, play: &Play, changed: Vec<At>, gone: &[(u16, u32)]) -> R<bool> {
+        let mut ops: Vec<Op> = vec![];
+        let stages = std::mem::take(&mut self.desk.stages);
+        let moved = !stages.is_empty();
+        let last = self.sets(changed, !moved);
+        let deletes = self.deletes(gone, None, &stages);
+        for s in stages { ops.extend(s.ops) }
+        ops.extend(last);
+        let moved = moved || !deletes.is_empty();
+        ops.extend(deletes);
+        if ops.is_empty() { return Ok(false) }
+        // Rows can only be moved about when their cells are the book's own again.
+        let wrote: Vec<At> = self.desk.wrote.iter().copied().collect();
+        if moved { self.desk.given.clear(); for &at in &wrote { self.from_book(at) } }
+        self.made += 1;
+        let seed = self.machine.seed();
+        let tx = Transaction { id: format!("{seed:08x}-{}", self.made), by: By::Script, label: play.label.clone(), ops, now: self.machine.now(), seed };
+        match self.apply(play.n, tx) {
+            Ok(_) => Ok(true),
+            Err(r) => { if !moved { for at in wrote { self.from_book(at) } } Err(r) }
+        }
+    }
+    /// The id of a row where the script has it, after the sorts so far.
+    fn row_id(&self, stages: &[Stage], sheet: u16, row: u32) -> RowId {
+        let last = stages.iter().rev().find(|s| s.sheet == sheet);
+        if let Some(&id) = last.and_then(|s| s.rows.get(row as usize)) { return id }
+        self.live.as_ref().and_then(|l| l.row_id(&self.sheets[sheet as usize].id, row + last.map_or(0, |s| s.less))).unwrap_or(0)
+    }
+    /// Takes these rows away, from the bottom up. `only`: those of one sheet.
+    fn deletes(&self, gone: &[(u16, u32)], only: Option<u16>, stages: &[Stage]) -> Vec<Op> {
+        let mut rows: Vec<(u16, u32)> = gone.iter().copied().filter(|g| only.is_none_or(|s| g.0 == s)).collect();
+        crate::sort::by_number(&mut rows, |g| u64::from(g.0) << 32 | u64::from(g.1));
+        let mut out: Vec<Op> = vec![];
+        let mut i = rows.len();
+        while i > 0 {
+            let end = i;
+            i -= 1;
+            while i > 0 && rows[i - 1] == (rows[i].0, rows[i].1.wrapping_sub(1)) { i -= 1 }
+            let (sheet, at) = rows[i];
+            let (id, count) = (&self.sheets[sheet as usize].id, (end - i) as u32);
+            // As many new ones come in at the sheet's end.
+            let made: u32 = stages.iter().flat_map(|s| &s.ops).chain(&out).map(|o| match o { Op::Delete { sheet, count, .. } if sheet == id => *count, _ => 0 }).sum();
+            let from = self.live.as_ref().map_or(0, |l| l.new_row(id)) + made;
+            out.push(Op::Delete { sheet: id.clone(), axis: OpDeleteAxis::Row, at, count, ids: vec![crate::c1::Run { from, count }] });
+        }
+        out
+    }
+    /// Sets these cells to what they hold now. `check`: but not where the book says the same.
+    fn sets(&self, mut changed: Vec<At>, check: bool) -> Vec<Op> {
+        let Some(live) = &self.live else { return vec![] };
         crate::sort::by_number(&mut changed, |a| u64::from(a.sheet) << 48 | u64::from(a.col) << 24 | u64::from(a.row));
         // Stretches down a column, and then those side by side that are as long as each other.
         let mut blocks: Vec<(At, Vec<Vec<Content>>)> = vec![];
@@ -268,13 +370,12 @@ impl<M: Machine> Engine<M> {
             let sheet = &self.sheets[at.sheet as usize];
             let new = content(self.env.store.get(self.column(at.sheet, at.col), at.row));
             let same = match live.content(&sheet.id, at.row, at.col) { Some(old) => *old == new, None => matches!(new, Content::Blank {}) && !sheet.ruled(at.col) };
-            if same { continue }
+            if check && same { continue }
             match blocks.last_mut() {
                 Some((a, l)) if (a.sheet, a.col, a.row + l.len() as u32) == (at.sheet, at.col, at.row) && l.len() < CELLS => l.push(vec![new]),
                 _ => blocks.push((at, vec![vec![new]])),
             }
         }
-        if blocks.is_empty() { return Ok(false) }
         // By sheet and row, and there by length and column.
         crate::sort::by_number(&mut blocks, |(a, l)| (l.len() as u64) << 32 | u64::from(a.col));
         crate::sort::by_number(&mut blocks, |(a, _)| u64::from(a.sheet) << 32 | u64::from(a.row));
@@ -292,13 +393,7 @@ impl<M: Machine> Engine<M> {
             }
         }
         if let Some(done) = last { put(done) }
-        self.made += 1;
-        let seed = self.machine.seed();
-        let tx = Transaction { id: format!("{seed:08x}-{}", self.made), by: By::Script, label: play.label.clone(), ops, now: self.machine.now(), seed };
-        match self.apply(play.n, tx) {
-            Ok(_) => Ok(true),
-            Err(r) => { for at in changed { self.from_book(at) } Err(r) }
-        }
+        ops
     }
 
     // Cells
@@ -314,6 +409,20 @@ impl<M: Machine> Engine<M> {
         // Where a rule would fill the cell, one without a value holds a blank of its own: C1 section 3.
         let none = v == Out::Blank && !self.sheets[at.sheet as usize].ruled(at.col);
         self.hold(at, (!none).then(|| content(v)).as_ref());
+    }
+    /// What a cell has while a script runs, its own or the book's.
+    fn current(&self, at: At) -> Option<Content> {
+        if let Some(c) = self.desk.given.get(&at) { return c.clone() }
+        if !self.desk.wrote.contains(&at) { return self.live.as_ref()?.content(&self.sheets[at.sheet as usize].id, at.row, at.col).cloned() }
+        let v = self.env.store.get(self.column(at.sheet, at.col), at.row);
+        (v != Out::Blank || self.sheets[at.sheet as usize].ruled(at.col)).then(|| content(v))
+    }
+    /// Gives a cell any content while a script runs.
+    fn give(&mut self, at: At, c: Option<Content>) {
+        self.desk.wrote.insert(at);
+        let plain = match &c { Some(Content::Formula { .. }) => false, Some(_) => true, None => !self.sheets[at.sheet as usize].ruled(at.col) };
+        self.hold(at, c.as_ref());
+        if plain { self.desk.given.remove(&at); } else { self.desk.given.insert(at, c); }
     }
     fn hold(&mut self, at: At, content: Option<&Content>) {
         self.fill(at.sheet, at.row, at.col, content, false);
@@ -335,7 +444,10 @@ impl<M: Machine> Engine<M> {
     }
     /// What the script put in a cell, if it did.
     pub(super) fn scripted(&self, s: u16, row: u32, col: u32) -> Option<Content> {
-        (self.play.is_some() && self.desk.wrote.contains(&At { sheet: s, row, col })).then(|| content(self.env.store.get(self.column(s, col), row)))
+        let at = At { sheet: s, row, col };
+        if self.play.is_none() || !self.desk.wrote.contains(&at) { return None }
+        if let Some(c) = self.desk.given.get(&at) { return Some(c.clone().unwrap_or(Content::Blank {})) }
+        Some(content(self.env.store.get(self.column(s, col), row)))
     }
 
     /// Works out formulas that a script is about to read: the points given by `which`, and what they need. For one row of a
@@ -399,7 +511,10 @@ impl<M: Machine> script::Book for Engine<M> {
         if at.sheet as usize >= self.sheets.len() { return Err(words::UNKNOWN.into()) }
         if at.row >= super::bind::ROWS || at.col >= super::bind::COLS { return Err(words::OFF_SHEET.into()) }
         if let Out::Text(t) = v { if t.len() > TEXT && t.encode_utf16().count() > TEXT { return Err(words::LONG_TEXT.into()) } }
-        let old = if self.desk.wrote.insert(at) { Old { kind: BOOK, payload: 0 } } else {
+        let old = if self.desk.wrote.insert(at) { Old { kind: BOOK, payload: 0 } } else if let Some(c) = self.desk.given.remove(&at) {
+            self.desk.taken.push(c);
+            Old { kind: GIVEN, payload: 0 }
+        } else {
             let cells = Engine::column(self, at.sheet, at.col);
             match cells::raw(&self.env.store, self.env.store.input(cells, at.row)) {
                 (tag::TEXT | tag::LOOSE, _) => {
@@ -417,10 +532,97 @@ impl<M: Machine> script::Book for Engine<M> {
     fn put_back(&mut self, at: At, old: Old) {
         let v = match old.kind {
             BOOK => { self.desk.wrote.remove(&at); return self.from_book(at) }
+            GIVEN => { let c = self.desk.taken.pop().flatten(); return self.give(at, c) }
             WORDS => self.desk.texts.pop().map_or(Out::Blank, Out::Text),
             k => match k - VALUE { tag::NUMBER => Out::Number(f64::from_bits(old.payload)), tag::DATE => Out::Date(f64::from_bits(old.payload)), tag::YES_NO => Out::YesNo(old.payload != 0), _ => Out::Blank },
         };
         self.from_script(at, v);
+    }
+    fn width(&self, sheet: u16) -> u32 { self.sheets.get(sheet as usize).map_or(0, |s| s.cols.len() as u32) }
+    fn sort(&mut self, changed: Vec<At>, gone: &[(u16, u32)], sheet: u16, col: u32, down: bool) -> usize {
+        let (first, end) = script::Book::data(self, sheet);
+        let width = self.width(sheet).max(col + 1);
+        // Everything has to be right, as formulas move with what they give.
+        let cells = self.columns(sheet, 0, width, (0, end));
+        let mut old: Vec<u32> = (first..end).filter(|&r| !gone.contains(&(sheet, r))).collect();
+        // Without the rows that go, the data may end earlier. Blank rows at its end stay where they are.
+        let kept = old.len() as u32;
+        let mut tail = vec![];
+        while let Some(&r) = old.last().filter(|&&r| (0..width).all(|c| !self.sheets[sheet as usize].col(c).is_some_and(|x| x.filled.get(r)))) { tail.push(r); old.pop(); }
+        let keys = [(old.iter().map(|&r| self.env.store.get(cells[col as usize], r)).collect::<Vec<_>>(), down)];
+        let order: Vec<u32> = self.in_order(&keys, old.len()).into_iter().map(|i| old[i as usize]).collect();
+        let stages = std::mem::take(&mut self.desk.stages);
+        let mut ops = self.sets(changed, stages.is_empty());
+        let deletes = self.deletes(gone, Some(sheet), &stages);
+        let away: Vec<(u32, u32)> = deletes.iter().filter_map(|o| if let Op::Delete { at, count, .. } = o { Some((*at, *count)) } else { None }).collect();
+        ops.extend(deletes);
+        let ids: Vec<RowId> = order.iter().map(|&r| self.row_id(&stages, sheet, r)).collect();
+        let column = self.live.as_ref().and_then(|l| l.col_id(&self.sheets[sheet as usize].id, col)).unwrap_or(0);
+        if !order.is_empty() { ops.push(Op::Sort { sheet: self.sheets[sheet as usize].id.clone(), by: vec![SortKey { column, down: Some(down) }], order: super::ask::runs(ids.iter().copied()) }) }
+        let mut rows: Vec<RowId> = (0..first).map(|r| self.row_id(&stages, sheet, r)).collect();
+        rows.extend(ids);
+        rows.extend(tail.iter().rev().map(|&r| self.row_id(&stages, sheet, r)));
+        let less = stages.iter().rev().find(|s| s.sheet == sheet).map_or(0, |s| s.less) + (end.max(first) - first) - kept;
+        self.desk.stages = stages;
+        // The rows change places with all they have, formulas too, just as the book will do it.
+        let name = self.world.sheets[sheet as usize].name.clone();
+        let none = |_: &str| None;
+        let without = |s: &str, c: Content, mut row: u32, col: u32| {
+            let Content::Formula { mut src } = c else { return c };
+            for &(at, count) in &away {
+                let place = patter::Place { sheet: s, row, col, in_rule: false, columns: &none };
+                if let Some(text) = patter::rewrite(&src.text, &place, &patter::Change::Delete { sheet: name.clone(), rows: true, at, count }) { src.text = text }
+                if s == name && row >= at + count { row -= count }
+            }
+            Content::Formula { src }
+        };
+        let mut new: Vec<(At, Option<Content>)> = vec![];
+        for c in 0..width {
+            for r in first..end {
+                let i = r - first;
+                let moved = order.get(i as usize).and_then(|&from| {
+                    let content = without(&name, self.current(At { sheet, row: from, col: c })?, from, c);
+                    let Content::Formula { mut src } = content else { return Some(content) };
+                    let from = first + old.binary_search(&from).unwrap_or(0) as u32;
+                    let place = patter::Place { sheet: &name, row: from, col: c, in_rule: false, columns: &none };
+                    if from != r { if let Some(text) = patter::rewrite(&src.text, &place, &patter::Change::SortRow { from, to: r }) { src.text = text } }
+                    Some(Content::Formula { src })
+                });
+                let at = At { sheet, row: r, col: c };
+                if moved != self.current(at) { new.push((at, moved)) }
+            }
+        }
+        // Formulas elsewhere follow the rows below those that go.
+        if !away.is_empty() {
+            for s in 0..self.sheets.len() as u16 {
+                let mut cells = self.live.as_ref().map_or(vec![], |l| l.formulas(&self.sheets[s as usize].id));
+                cells.extend(self.desk.given.iter().filter(|g| g.0.sheet == s).map(|g| (g.0.row, g.0.col)));
+                crate::sort::by_number(&mut cells, |c| u64::from(c.0) << 32 | u64::from(c.1));
+                cells.dedup();
+                let on = self.world.sheets[s as usize].name.clone();
+                for (row, col) in cells {
+                    if s == sheet && (first..end).contains(&row) { continue }
+                    let at = At { sheet: s, row, col };
+                    let Some(now @ Content::Formula { .. }) = self.current(at) else { continue };
+                    let next = without(&on, now.clone(), row, col);
+                    if next != now { new.push((at, Some(next))) }
+                }
+            }
+        }
+        let before = new.iter().map(|(at, _)| (*at, self.desk.wrote.contains(at), self.current(*at))).collect();
+        self.desk.stages.push(Stage { ops, sheet, rows, less, before });
+        let count = new.len();
+        for (at, c) in new { self.give(at, c) }
+        count
+    }
+    fn unsort(&mut self) {
+        let Some(stage) = self.desk.stages.pop() else { return };
+        for (at, wrote, c) in stage.before.into_iter().rev() {
+            if wrote { self.give(at, c); continue }
+            self.desk.wrote.remove(&at);
+            self.desk.given.remove(&at);
+            self.from_book(at);
+        }
     }
     fn forget(&mut self, _: At, _: Old) {}
 }

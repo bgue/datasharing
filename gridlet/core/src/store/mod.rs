@@ -44,6 +44,8 @@ pub mod tag {
     pub const PROBLEM: u8 = 6;
     pub const WAITING: u8 = 7;
     pub const LIST: u8 = 8;
+    /// A script's record, in a variable or a list of a script. Its payload means something to the script alone.
+    pub const RECORD: u8 = 10;
     /// An input left empty, in a slot.
     pub const EMPTY: u8 = 255;
 }
