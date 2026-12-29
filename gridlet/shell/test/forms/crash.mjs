@@ -56,6 +56,7 @@ for (let round = 0; at <= MANY; round++) {
   if (kind === 'closeTab') { await sleep(rnd() * 400); await p.close().catch(() => {}); }
   if (kind === 'connection') { down = true; await sleep(100 + rnd() * 200); down = false; }
   await work; onSaved = () => {}; at += count;
+  if (round % 10 === 9) console.error(`${at - 1} handed in, ${saved.size} saved, ${service.entries().length} arrived, ${Math.round((Date.now() - T0) / 1000)} s`);
 }
 calm = true; if (b.dead) b = await launch(); else await p.close().catch(() => {});
 await spare?.close().catch(() => {}); p = await open(b); const end = Date.now() + 120000; let left;

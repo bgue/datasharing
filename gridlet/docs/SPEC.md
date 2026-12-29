@@ -509,6 +509,44 @@ In live mode, two people changing the same row would give the 409 case above. Th
 - The outbox isn't encrypted, so it is not suitable for sensitive personal data. The host documentation says so plainly.
 - The outbox is kept per signed-in user, and is cleared on `signOut()` after a warning if entries are waiting.
 
+### 8.7 Next for forms (a direction, not built)
+
+**One question, richer.** A column can also hold a title, a line of help, a `show if` and choices that come from a column of another sheet:
+
+```
+title   What size?
+help    Measure across the chest.
+show if item is "T-shirt" and quantity > 0
+choices Sizes.name
+```
+
+- `show if` is one formula in the language people already use, not a script: it is worked out as they type and can be drawn, tested and translated to other formats. Scripts stay for what a formula can't say.
+- A hidden question isn't checked and its value isn't sent. What was typed stays in the row, so showing it again loses nothing.
+
+**SurveyJS, both ways, as an add-on.** Our own shape stays the native one, because it carries what sending offline needs.
+
+| | What | Notes |
+|---|---|---|
+| Answers | `answers: 'plain'` on a service sends one flat object, `{ "item": "Tea", "quantity": 3 }`, as SurveyJS's own results are | The id goes only in the `Idempotency-Key` header, so an endpoint that ignores it can record repeats. A 2xx is accepted whatever its text says, only if the host asks for that |
+| Opening a form | `text`, `comment`, `dropdown`, `radiogroup`, `checkbox`, `boolean`, titles, descriptions, `isRequired`, simple validators and `visibleIf` become columns with checks | Anything else is listed in a report, as with Excel files |
+| Saving a form | The same set, the other way | Rules (worked-out columns) are left out and reported |
+
+**Collecting only** (`mode: 'collect'`). One blank form after another. There is no going back to earlier entries, no sheet behind the form and no way to change what was handed in; an entry can still be fixed while the service says it needs that. Once accepted, its values are removed from the device, because a shared tablet shouldn't show one person's answers to the next. This guides people; it isn't security. The service must refuse changes itself.
+
+**A small server, optional.** Nothing in Gridlet needs it. One program that a school or company can run itself, also the reference for C6.
+
+| It does | How |
+|---|---|
+| Receives forms | Checks every entry again with the same engine, remembers keys, adds a row |
+| Shares a form | A link that opens in collecting mode |
+| Shares a sheet | A link to a copy as it was then, read-only, which others can copy. The link is long and random, can end by date and can be withdrawn. Scripts in it are off until allowed |
+| Passes entries on | Adds each to Google Sheets or an Excel file in Microsoft 365, from its own queue |
+
+- Anyone with a link can open it, so sharing says so in plain words, and sharing is off unless the host allows it.
+- Google and Microsoft sign-ins live on the server, never in a book or a page.
+- **One way first:** new entries are added to the other sheet and never changed. Two-way sync must settle who wins, deleted rows, moved columns and formulas, so it waits until people ask for it with real examples.
+- Running such a server for others is a different business: accounts, children's data, abuse and taking things down. Not decided (Q9).
+
 ## 9. Extensions
 
 An extension is a manifest plus a lazily loaded module. The core has none enabled by default, and the host can allow, force or forbid each one.
@@ -676,4 +714,5 @@ Nothing was changed: everything this run had done was taken back.
 | Q2 | Is 0.1 + 0.2 shown and compared as 0.3? | Yes: 64-bit floats, with both sides rounded to 15 digits and then compared, the same way in `is`, sort, filter and `unique`. Still needs checking against Excel's own answers. True decimals would be cleaner but break compatibility |
 | Q6 | Translate the language's keywords? | Not at first, but keep keywords in a table so it stays possible |
 | Q7 | Licence, and is any part paid? | Yours to decide before release 1, when the API becomes public |
+| Q9 | Do we run a sharing and forms server for others, or only provide one to run? | Only provide one at first. It serves developers, and leaves children's data and abuse handling with someone who knows the users |
 | Q8 | Which browsers and versions? | Name the features we need, and support every version that has them, including iPadOS and Firefox's long-term release. "The last two versions" would cut off school devices. Needs a list of what target schools use |

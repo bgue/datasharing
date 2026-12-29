@@ -16,6 +16,7 @@ flowchart LR
   M4 --> R1
   R1 --> M5[M5 Open Excel files] --> R2((Release 2))
   R2 --> M6[M6 Forms and offline] --> R3((Release 3))
+  R3 --> M6b[M6b Collecting, richer questions, SurveyJS] --> M6c[M6c Optional server]
   R1 --> M7[M7 Excel saving, full pack] --> M8[M8 Sheets and ODS packs]
 ```
 
@@ -112,7 +113,33 @@ Form view, checks, `submit`, outbox, conflict choice, offline standalone app, an
 
 **Gate:** a test cuts the connection, closes the page and crashes the worker at random through 10,000 submissions; every one arrives and none is recorded twice. 8 of 10 people fill in a form offline and can say whether it was sent. Sign-in details appear in no book, outbox or log.
 
+**Built early:** the form, checks, outbox, conflict choice, the host's calls and the test service (`shell/test/forms/`). The crash half of the gate passes in Chromium: over two runs 10,937 entries were called saved through 183 random faults; all arrived, none twice (`crash.mjs 8000 11` and `6500 3`). It also showed that the outbox got slower with every entry waiting; that is fixed. Not yet: the test with people, Safari and Firefox, `submit` and `call` in scripts, the standalone app.
+
 **Release 3.**
+
+### M6b. Forms, continued
+
+In this order, each useful alone. SPEC 8.7 has the shape of each.
+
+| | What | Size | Why here |
+|---|---|---|---|
+| 1 | **Collecting only** | Small | Asked for; the main use of offline forms |
+| 2 | **Help, titles, `show if`, choices from a sheet** | Medium; changes C1 | Needed before any other format can be read well |
+| 3 | `submit`, `check` and `call` in scripts | Medium to large; needs records in the language | Promised for release 1 |
+| 4 | **SurveyJS**: plain answers, then opening forms, then saving them | Small, then medium | Existing endpoints work unchanged |
+
+**Gate:** 20 public SurveyJS forms open with every difference in the report, and one endpoint accepts both kinds of entry. On a shared tablet, nothing from the last person can be found on the device after it was accepted.
+
+### M6c. The optional server
+
+| | What | Size |
+|---|---|---|
+| 1 | Receives forms, shares a form by link | Medium |
+| 2 | Shares a copy of a sheet by link | Small after 1, plus a safety review |
+| 3 | Adds entries to Google Sheets, then Microsoft 365 | Medium each |
+| 4 | Two-way sync | Large; only with real demand |
+
+**Gate:** the M6 crash test passes against it, including killing the server; a security review of links, scripts in shared sheets and limits on use; a file of 10,000 entries reaches Google Sheets once each, within its limits on requests.
 
 ### M7. Excel pack
 
