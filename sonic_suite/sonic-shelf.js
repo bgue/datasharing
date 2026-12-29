@@ -7,6 +7,7 @@
      sonic-tape-open    the id of the tape in the deck, 'visit', or nothing
      sonic-tape-visit   { from, by, tape }: a tape somebody sent, in the deck but not kept. It becomes one of ours once it gets a new
                         layer or is sent on (sonic-tape.js decides), and the next visitor replaces it.
+     sonic-past:<id>    { t, s, v, k }: how that tape was before its last changes, newest first. Only on this phone. See "earlier versions".
      sonic-got          [{ id, name, by }]: links to the last tapes people sent, for Wave Bench's pads
      sonic-have         { synth: 1 }: the synths this phone may add to a tape. You get one by sending something from it, or by being
                         sent it: a tape it's on, a set-up link, or its card. Any synth can still be opened and played.
@@ -22,6 +23,8 @@
   function read(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
   function write(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
   function newId() { var a = new Uint8Array(9), s = ''; crypto.getRandomValues(a); a.forEach(function (x) { s += (x % 36).toString(36); }); return s + Date.now().toString(36); }
+  // Saving a tape matters more than its old versions, so they make room for it
+  function store(k, v) { while (!write(k, v)) if (!shed()) return false; return true; }
   function good(r) { return r && r.id && r.tape && Array.isArray(r.tape.layers) && r.tape.layers.length ? r : null; }
   function get(id) { return id ? good(read(PRE + id)) : null; }
   function list() {   // the last one changed comes first
@@ -32,25 +35,65 @@
   function day(t) { return new Date(t).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' }).replace('.', ''); }
   function label(r) { return r.tape.name || synth(r.tape.layers[0].y).label + ', ' + day(r.made); }
   function spare(n) { var b = n.replace(/ \d+$/, '').slice(0, 26).trim(), k = 2, all = list().map(label); while (all.indexOf(b + ' ' + k) >= 0) k++; return b + ' ' + k; }
+  // ---------- earlier versions ----------
+  // Every save puts what was there before on this list. Layers are kept once, however many versions they are in.
+  //   k: { key: '[e,n]' } the takes.  v: [{ at, w, t }] t is the tape with each layer's e and n swapped for k: its key.  t, s: when it was last added to, and if that was a small change
+  var PAST = 'sonic-past:', KEEP = 10, ROOM = 900000, AWHILE = 300000;
+  function pasts() { var a = [], i, k; try { for (i = 0; i < localStorage.length; i++) { k = localStorage.key(i); if (k.indexOf(PAST) === 0) a.push(k.slice(PAST.length)); } } catch (e) {} return a; }
+  function book(id) { var b = read(PAST + id); return b && Array.isArray(b.v) && b.v.length && b.k ? b : null; }
+  function shelve(id, b) { if (b) { var used = {}; b.v.forEach(function (x) { x.t.layers.forEach(function (L) { used[L.k] = 1; }); }); Object.keys(b.k).forEach(function (k) { if (!used[k]) delete b.k[k]; }); } return write(PAST + id, b && b.v.length ? b : null); }
+  function shed() {   // the oldest version of all goes. -> false when there are none left
+    var id = '', at = Infinity, all = pasts(); all.forEach(function (x) { var b = book(x), t = b ? b.v[b.v.length - 1].at : 0; if (t < at) { at = t; id = x; } });
+    if (!id) return false; var b = book(id); if (b) b.v.pop(); if (!shelve(id, b)) write(PAST + id, null); return true;
+  }
+  function weigh() { return pasts().reduce(function (n, id) { try { return n + (localStorage.getItem(PAST + id) || '').length; } catch (e) { return n; } }, 0); }
+  function take(L) { return JSON.stringify([L.e, L.n]); }
+  function flat(o) { return o && typeof o === 'object' ? Array.isArray(o) ? o.map(flat) : Object.keys(o).sort().reduce(function (q, k) { if (o[k] !== undefined) q[k] = flat(o[k]); return q; }, {}) : o; }
+  function face(t) { return JSON.stringify(flat([t.bpm, t.len || 0, t.mix || 0, t.layers])); }   // the same for two tapes that sound the same, whatever they're called
+  function less(a, b) { b = b.slice(); return a.filter(function (x) { var i = b.indexOf(x); if (i >= 0) b.splice(i, 1); return i < 0; }); }   // what's in a and not in b
+  function change(a, b) {   // -> [words, was it only a small one]
+    var of = function (L) { return L.y + take(L); }, y = function (x) { return x.slice(0, x.indexOf('[')); }, out = less(a.layers.map(of), b.layers.map(of)).map(y), into = less(b.layers.map(of), a.layers.map(of)).map(y);
+    var over = out.filter(function (x) { return into.indexOf(x) >= 0; }), add = less(into, out), gone = less(out, into);
+    if (over.length) return ['Before you recorded over ' + kinds(over)]; if (add.length) return ['Before you added ' + kinds(add)]; if (gone.length) return ['Before you removed ' + kinds(gone)];
+    var spot = function (t) { return JSON.stringify([t.len || 0, t.layers.map(function (L) { return [L.y, L.p, L.b]; })]); };
+    return [a.bpm !== b.bpm ? 'Before you changed the speed to ' + b.bpm + ' bpm' : spot(a) !== spot(b) ? 'Before you moved the layers around' : 'Before you changed the mix', true];
+  }
+  function note(id, at, a, b, why) {   // a tape changed from a to b
+    if (face(a) === face(b)) return; var w = change(a, b), small = w[1] && !why, had = book(id) || { v: [], k: {} }, now = Date.now(), run = small && had.s && now - had.t < AWHILE, n = 0;
+    had.t = now; had.s = small ? 1 : 0;
+    if (!run) {   // one version for a whole run of slider moves
+      var t = Object.assign({}, a, { layers: a.layers.map(function (L) { var x = take(L), k = Object.keys(had.k).filter(function (q) { return had.k[q] === x; })[0]; if (!k) { while (had.k['t' + n]) n++; k = 't' + n; had.k[k] = x; } var o = Object.assign({}, L, { k: k }); delete o.e; delete o.n; return o; }) });
+      var fa = face(a); had.v = [{ at: at, w: why || w[0], t: t }].concat(had.v.filter(function (x) { return face(whole(had, x)) !== fa; }));
+    }
+    var fb = face(b); had.v = had.v.filter(function (x) { return face(whole(had, x)) !== fb; }).slice(0, KEEP);
+    while (!shelve(id, had) && shed()) if (had.v.length > 1) had.v.pop();
+    while (weigh() > ROOM && shed());
+  }
+  function whole(b, x) { return Object.assign({}, x.t, { layers: x.t.layers.map(function (L) { var o = Object.assign({}, L), q = JSON.parse(b.k[L.k]); delete o.k; o.e = q[0]; o.n = q[1]; return o; }) }); }
+  function past(id) { var b = book(id); try { return b ? b.v.map(function (x) { return { at: x.at, words: x.w, tape: whole(b, x) }; }) : []; } catch (e) { return []; } }
+  // A tape that's deleted leaves its versions until the next page, in case of Undo
+  pasts().forEach(function (id) { if (!get(id)) write(PAST + id, null); });
+
   // -> 'ok', 'full', 'no' (this browser won't keep it) or 'split' (it was changed somewhere else too, so this one is now a second tape)
-  function save(r) {
+  function save(r, why) {   // why: words for the version this replaces, when it isn't something you did to a layer
     var was = get(r.id), split = was && was.rev !== r.rev, id = r.id, name = r.tape.name, made = r.made, rev = r.rev;
     if ((!was || split) && count() >= MAX) return 'full';
     if (split) { r.tape.name = spare(label(was)); r.id = newId(); r.made = Date.now(); }
     r.rev = newId(); r.at = Date.now();
-    if (!write(PRE + r.id, r)) { r.id = id; r.made = made; r.rev = rev; if (split) { if (name) r.tape.name = name; else delete r.tape.name; } return 'no'; }
+    if (!store(PRE + r.id, r)) { r.id = id; r.made = made; r.rev = rev; if (split) { if (name) r.tape.name = name; else delete r.tape.name; } return 'no'; }
+    if (was && !split) note(r.id, was.at, was.tape, r.tape, why);
     poke();
     return split ? 'split' : 'ok';
   }
-  function put(r) { var ok = write(PRE + r.id, r); poke(); return ok; }   // back exactly as it was
+  function put(r) { var was = get(r.id), ok = store(PRE + r.id, r); if (ok && was) note(r.id, was.at, was.tape, r.tape, 'Before it changed on another phone or tablet'); poke(); return ok; }   // back exactly as it was
   function drop(id) { write(PRE + id, null); if (open() === id) open(''); }
   function del(id) { drop(id); poke(); }
-  function fork(r) { var c = Object.assign({}, r, { id: newId(), rev: newId(), made: Date.now(), tape: Object.assign({}, r.tape, { name: spare(label(r)) }) }); return write(PRE + c.id, c) ? c : null; }   // two phones changed it: ours goes on as a second tape
+  function fork(r) { var c = Object.assign({}, r, { id: newId(), rev: newId(), made: Date.now(), tape: Object.assign({}, r.tape, { name: spare(label(r)) }) }); return store(PRE + c.id, c) ? c : null; }   // two phones changed it: ours goes on as a second tape
   function poke() { if (window.SonicSync) window.SonicSync.soon(); }   // the website's copy, see sonic-sync.js
   function open(id) { if (id === undefined) { try { return localStorage.getItem(OPEN) || ''; } catch (e) { return ''; } } try { localStorage.setItem(OPEN, id); } catch (e) {} return id; }
   // The last few tapes people sent: just the link, the name and whose it is. The tapes themselves stay on the server.
   function got(x) { var a = read('sonic-got'); a = Array.isArray(a) ? a.filter(function (y) { return y && /^[\w-]{10,40}$/.test(y.id); }) : []; if (x) { a = [x].concat(a.filter(function (y) { return y.id !== x.id; })).slice(0, 12); write('sonic-got', a); } return a; }
-  function visit(v) { if (v === undefined) return read(VISIT); return write(VISIT, v); }
+  function visit(v) { if (v === undefined) return read(VISIT); return store(VISIT, v); }
   function copy(id) {
     var r = get(id); if (!r) return null; if (count() >= MAX) return 'full';
     r.tape.name = spare(label(r)); r.id = newId(); r.made = Date.now(); r.rev = ''; delete r.sent; delete r.chg; delete r.links;
@@ -141,6 +184,26 @@
     s.onclick = function (e) { if (e.target === s) shut(); }; document.addEventListener('keydown', key, true);
     c.appendChild(top); c.appendChild(p); c.appendChild(box); if (count()) { var all = el('a', 'sf-link', 'See them all as pictures'); all.href = 'my_tapes.html'; c.appendChild(all); } s.appendChild(c); document.body.appendChild(s); var draw = rows(box, o); x.focus();
     return { draw: draw, shut: shut, say: o.say };
+  }
+  function clock(t) { return new Date(t).toLocaleTimeString('en-CA', { hour: 'numeric', minute: '2-digit' }); }
+  function versions(id, o) {   // o: { playing() -> its at or '', play(version), go(version), shut() } -> { draw, shut, say }
+    style(); var from = document.activeElement, s = el('div', 'sf-sheet'), c = el('div'), top = el('div', 'sf-top'), box = el('div', 'sf-list'), p = el('p', 'sf-say'), x = el('button', '', 'Close');
+    s.setAttribute('role', 'dialog'); s.setAttribute('aria-modal', 'true'); s.setAttribute('aria-label', 'Earlier versions'); p.setAttribute('role', 'status'); x.onclick = shut;
+    function key(e) { e.stopPropagation(); if (e.key === 'Escape') shut(); }
+    function shut() { if (!s.parentNode) return; s.remove(); document.removeEventListener('keydown', key, true); o.shut(); if (from && from.isConnected && from.focus) from.focus(); }
+    function draw() {
+      var on = o.playing(), f = document.activeElement, was = box.contains(f) ? f.dataset.k : ''; box.innerHTML = '';
+      past(id).forEach(function (v) {
+        var d = el('div', 'sf-row'), t = el('span'), b = el('button', 'sf-pl', on === v.at ? '■' : '▶'), g = el('button', '', 'Go back'), name = when(v.at) + ' at ' + clock(v.at);
+        t.appendChild(el('b', '', v.words)); t.appendChild(el('small', '', name + ', ' + plural(v.tape.layers.length) + ': ' + kinds(v.tape.layers.map(function (L) { return L.y; }))));
+        b.setAttribute('aria-label', (on === v.at ? 'Stop ' : 'Play ') + v.words + ', ' + name); g.setAttribute('aria-label', 'Go back to ' + v.words + ', ' + name); b.dataset.k = 'p' + v.at; g.dataset.k = 'g' + v.at;
+        b.onclick = function () { o.play(v); }; g.onclick = function () { shut(); o.go(v); }; d.appendChild(b); d.appendChild(t); d.appendChild(g); box.appendChild(d);
+      });
+      if (was) { var q = box.querySelector('[data-k="' + was + '"]'); if (q) q.focus(); }
+    }
+    s.onclick = function (e) { if (e.target === s) shut(); }; document.addEventListener('keydown', key, true);
+    top.appendChild(el('b', '', 'Earlier versions')); top.appendChild(x); c.appendChild(top); c.appendChild(el('p', 'sf-say', 'The last ' + KEEP + ' or so are kept on this phone. The tape as it is now stays on this list if you go back.')); c.appendChild(p); c.appendChild(box); s.appendChild(c); document.body.appendChild(s); draw(); x.focus();
+    return { draw: draw, shut: shut, say: function (m) { p.textContent = m; } };
   }
   var NOROOM = 'This phone isn’t saving tapes. Send yourself the link to keep this one.';
   function full() { return 'You have ' + MAX + ' tapes. Delete one to make room.'; }
@@ -241,6 +304,6 @@
     }
     draw(); pickNext(); window.addEventListener('pageshow', function (e) { if (e.persisted) { draw(); pickNext(); } }); window.addEventListener('sonic-shelf', function () { draw(); pickNext(); });
   }
-  window.SonicShelf = { got: got, bars: bars, spots: spots, MAX: MAX, NOROOM: NOROOM, full: full, newId: newId, get: get, list: list, count: count, label: label, save: save, put: put, drop: drop, fork: fork, del: del, el: el, open: open, visit: visit, askName: askName, undo: undo, sheet: sheet, info: info, tiles: tiles, home: home, go: go, gain: gain, have: have, can: can };
+  window.SonicShelf = { got: got, bars: bars, spots: spots, MAX: MAX, NOROOM: NOROOM, full: full, newId: newId, get: get, list: list, count: count, label: label, save: save, copy: copy, past: past, versions: versions, put: put, drop: drop, fork: fork, del: del, el: el, open: open, visit: visit, askName: askName, undo: undo, sheet: sheet, info: info, tiles: tiles, home: home, go: go, gain: gain, have: have, can: can };
   if (/^https?:$/.test(location.protocol)) { var sy = el('script'); sy.src = 'sonic-sync.js'; sy.async = true; document.head.appendChild(sy); }
 })();

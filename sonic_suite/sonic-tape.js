@@ -307,7 +307,7 @@
   }
   function seat(a, st) {
     a.forEach(function (L) { L.v = Object.assign({}, L.v, { st: st }); L.e.forEach(function (e) { if (e[1] === 's' && e[2] && e[2].st != null) { e[2] = Object.assign({}, e[2]); delete e[2].st; } }); if (L.g && L.g.api) L.g.api.stage(st); });
-    clearTimeout(moving); moving = setTimeout(function () { if (!rec && !busy && !peek) { var w = keep(); if (w) say(w); } }, 500);
+    clearTimeout(moving); moving = setTimeout(function () { moving = null; if (!rec && !busy && !peek) { var w = keep(); if (w) say(w); } }, 500);
   }
   function stageFor(L) {   // one track's own soundstage. Its page knows what the parts are.
     if (rec || busy || peek) return; say('Opening the soundstage…');
@@ -387,8 +387,9 @@
     var was = heard(); if (was === id) { if (peek) unpeek(); else stop(); return; }
     if (peek) unpeek(); if (cur && !visit && cur.id === id) { play(); return; }
     var r = Shelf.get(id), t = r && clean(r.tape); if (!t) { say('That tape would not open.'); return; }
-    if (playing) stop(); peek = { id: id, layers: layers, bpm: tapeBpm, len: tapeLen, mix: tapeMix }; layers = t.layers; tapeBpm = t.bpm; tapeLen = t.len; tapeMix = t.mix || null; play(); tapes.draw('p' + id);
+    hear(id, t);
   }
+  function hear(id, t) { if (playing) stop(); peek = { id: id, layers: layers, bpm: tapeBpm, len: tapeLen, mix: tapeMix }; layers = t.layers; tapeBpm = t.bpm; tapeLen = t.len; tapeMix = t.mix || null; play(); tapes.draw('p' + id); }
   function unpeek() { if (!peek) return; turn++; busy = false; if (playing) stop(); layers.forEach(closeGuest); layers = peek.layers; tapeBpm = peek.bpm; tapeLen = peek.len; tapeMix = peek.mix; peek = null; render(); }
   function heard() { return peek ? peek.id : playing && cur && !visit ? cur.id : ''; }
 
@@ -644,14 +645,14 @@
     return ls.length ? { bpm: t.bpm, len: LENGTHS.indexOf(t.len) >= 0 ? t.len : 0, layers: ls, mix: tidyMix(t.mix), name: tidyName(t.name) } : null;
   }
   // Saves the open tape. ours: this makes a visitor ours (a new layer, or it was sent on). -> '' or what went wrong, in words
-  function keep(ours) {
+  function keep(ours, why) {
     link = null; if (peek) return '';
     var t = tape();
     if (!t.layers.length) { if (layers.length) return ''; if (visit) Shelf.visit(null); else if (cur) Shelf.del(cur.id); Shelf.open(''); cur = null; visit = false; title = from = by = ''; return ''; }
     if (visit && !ours) { Shelf.visit({ from: from, by: by, tape: t }); return ''; }
     var c = visit || !cur ? { id: Shelf.newId(), rev: '', made: Date.now() } : cur;
     c.tape = t; c.from = from; c.by = by; if (c.sent) c.chg = 1;
-    var r = Shelf.save(c); if (r === 'full') return Shelf.full(); if (r === 'no') return Shelf.NOROOM;
+    var r = Shelf.save(c, why); if (r === 'full') return Shelf.full(); if (r === 'no') return Shelf.NOROOM;
     if (c !== cur && window.SonicLog && window.SonicLog.saved) window.SonicLog.saved(c.id, t.name);
     if (visit) Shelf.visit(null); cur = c; visit = false; title = t.name || ''; Shelf.open(c.id);
     return r === 'split' ? 'This tape was changed somewhere else too, so this one is now “' + title + '”.' : '';
@@ -703,6 +704,25 @@
       go: function (id) { tapes.shut(); openTape(id); }, send: function (id) { tapes.shut(); if ((cur && !visit && cur.id === id) || openTape(id, 'send')) share(); },
       renamed: function (id, n) { if (cur && cur.id === id && !peek) setName(n); else { var r = Shelf.get(id); if (!r) return; if (n) r.tape.name = n; else delete r.tape.name; if (r.sent) r.chg = 1; Shelf.save(r); } if (cur && cur.id === id && peek) { cur = Shelf.get(id); title = n; } },
       gone: function (id) { if (peek) unpeek(); if (cur && !visit && cur.id === id) place(null, {}); }, back: function (r, was) { if (was && !layers.length) follow(); else render(); }, change: render, copied: render,
+      shut: function () { unpeek(); tapes = null; render(); }
+    });
+  }
+  function savePending() { if (saving) saveMix(); if (moving) { clearTimeout(moving); moving = null; var w = keep(); if (w) say(w); } }   // changes that were about to be saved
+  function copyTape() {
+    if (rec || busy || peek || !layers.length) return; savePending(); var was = called(), w;
+    if (visit || !cur) { w = keep(true); render(); say(w || 'This is your own copy now. ' + (by ? by + '’s' : 'The') + ' tape stays as it was.'); return; }
+    var c = Shelf.copy(cur.id); if (!c || c === 'full') { say(c ? Shelf.full() : Shelf.NOROOM); return; }
+    var at = cursor; place(clean(c.tape), { from: c.from, by: c.by, rec: c }); Shelf.open(c.id); cursor = Math.min(at, tapeBars()); render(); say('This is “' + called() + '”, a copy. “' + was + '” stays as it was, in My tapes.'); ready();
+  }
+  function swap(t, why, words) {   // the open tape becomes t. It keeps its name.
+    var c = cur, n = title, at = cursor; t = clean(t); if (!t || !c) { say('That version would not open.'); return false; }
+    place(t, { from: from, by: by, rec: c }); title = n; cursor = Math.min(at, tapeBars()); var w = keep(false, why); render(); say(w || words); ready(); return !w;
+  }
+  function earlier() {
+    if (rec || busy || peek || !cur || visit) return; savePending();
+    tapes = Shelf.versions(cur.id, {
+      playing: function () { return peek ? peek.id : ''; }, play: function (v) { if (rec || (busy && !peek)) return; var was = peek && peek.id; if (peek) unpeek(); if (was === v.at) return; var t = clean(v.tape); if (t) hear(v.at, t); else say('That version would not open.'); },
+      go: function (v) { var now = tape(), id = cur && cur.id; if (swap(v.tape, 'Before you went back', 'You went back. If you change your mind, the other one is under ⋯, Go back to an earlier version.')) Shelf.undo('Went back to an earlier version', function () { if (rec || busy || !cur || cur.id !== id) return; swap(now, v.words, 'It’s how it was before.'); }); },
       shut: function () { unpeek(); tapes = null; render(); }
     });
   }
@@ -794,6 +814,10 @@
     if (mixed()) b.push(['Each layer with its mix, as .wav', first(function () { bounce('stems'); }), 'Level, tone and place are on each file. The shared room, echo and glue are left out.']);
     if (notes) b.push(['Tape as a MIDI file (.mid)', saveMidi, 'Small. Load it here and it sounds the same. GarageBand and Ableton read the notes and play them on their own instruments.']);
     if (!ROOM && snaps()) b.push([(snapOn() ? '✓ ' : '') + 'Snap to the beat', flipSnap, snapOn() ? 'On. Your taps are moved onto the beat as you record. Tap to turn it off.' : 'Off. Your taps stay exactly where you played them. Tap to turn it on.']);
+    if (notes && !layers.some(function (L) { return L.audio; })) {
+      b.push(['Make a copy', copyTape, visit ? 'Your own copy to change. The one you were sent stays as it was.' : 'Try something in the copy. This tape stays as it is.']);
+      if (cur && !visit && (saving || moving || Shelf.past(cur.id).length)) b.push(['Go back to an earlier version', earlier, 'Get back a take you recorded over, a layer you removed, or the mix from before.']);
+    }
     b.push(['Load a tape', function () { $('tdLoadInput').click(); }, 'Open a tape file somebody sent you.']);
     window.SonicExport.more(b, n ? (notes ? 'midi' : 'wav') : '');
   }
