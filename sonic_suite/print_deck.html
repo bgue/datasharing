@@ -80,7 +80,7 @@
 
 <div class="panel">
   <h1>Print the deck</h1>
-  <p>63 instrument cards, the Ear Gym and a how-it-works card, 9 to a sheet, each sheet followed by its backs. The five newest are Ambient Eno, Big Synth Moog and Squelch Bass 303 on the seventh sheet, and Warm Synth Juno and Bell Piano DX7 on the eighth, with seven blanks. If you already printed the rest, print only pages 13 to 16. Tick the box for one more sheet of blanks, to invent your own. Everything is black and white, ready to colour in. Print on letter card stock, <b>two-sided, flip on long edge</b>, at <b>Actual size (100%)</b>, not "Fit to page". Then cut on the grey marks.</p>
+  <p>63 instrument cards, the Ear Gym, Music History and a how-it-works card, 9 to a sheet, each sheet followed by its backs. The newest are Ambient Eno, Big Synth Moog and Squelch Bass 303 on the seventh sheet, and Warm Synth Juno, Bell Piano DX7 and Music History on the eighth, with six blanks. If you already printed the rest, print only pages 13 to 16. Tick the box for one more sheet of blanks, to invent your own. Everything is black and white, ready to colour in. Print on letter card stock, <b>two-sided, flip on long edge</b>, at <b>Actual size (100%)</b>, not "Fit to page". Then cut on the grey marks.</p>
   <div class="row">
     <label class="file">Load codes.csv (pick more than one if you have them) <input id="csv" type="file" multiple accept=".csv,text/csv" hidden></label>
     <label>Deck # <input id="deckNo" type="number" min="1" value="1"></label>
@@ -265,7 +265,9 @@ const DECK = [
   ['strum', 'Warm Synth Juno', 'juno62', "Three keys, then hands off.", 'juno',
     "Tap Hold, play a chord, and let go. It keeps ringing. Change one note at a time and listen to the chord turn into another one. Put headphones on before you switch the chorus on."],
   ['strum', 'Bell Piano DX7', 'bell63', "Hit it harder and it gets brighter.", 'dx7',
-    "Six smooth waves wobble each other so fast that they turn into bells. Touch a key near the bottom to hit it harder. Open Edit and change one number until it sounds like a saucepan. Then find your way back."]
+    "Six smooth waves wobble each other so fast that they turn into bells. Touch a key near the bottom to hit it harder. Open Edit and change one number until it sounds like a saucepan. Then find your way back."],
+  ['joker', 'Music History', 'history', "Start in 1877 and scroll.", 'past',
+    "Synths and turntables go down one side. The styles, and the people who made them, go down the other. Tap one to read about it and hear it. Then tap whatever it goes with and see where you end up."]
 ];
 
 // ---------------------------------------------------------------------------
@@ -738,6 +740,14 @@ const ART = {
     for (let i = 0; i < 7; i++) s += rect(14 + i * 24.6, 82, 24.6, 80, '#fff', 3, ` stroke="${K}" stroke-width="2.4"`);
     [1, 2, 4, 5, 6].forEach((i) => { s += rect(14 + i * 24.6 - 7.5, 82, 15, 48, K, 2); }); return s;
   },
+  past() {
+    let s = line(100, 8, 100, 176, K, 3); [30, 76, 122, 164].forEach((y) => { s += circ(100, y, 5, K); });
+    s += line(76, 30, 95, 30, K, 2) + line(105, 76, 124, 76, K, 2) + line(76, 122, 95, 122, K, 2) + line(105, 164, 124, 164, K, 2);
+    s += circ(48, 34, 27, '#fff', ` stroke="${K}" stroke-width="3"`) + circ(48, 34, 18, '#fff', ` stroke="${K}" stroke-width="1.4"`) + circ(48, 34, 8, '#fff', ` stroke="${K}" stroke-width="2"`) + circ(48, 34, 2, K);
+    s += rect(14, 100, 62, 46, '#fff', 4, ` stroke="${K}" stroke-width="3"`); for (let i = 0; i < 4; i++) s += circ(24 + i * 14, 110, 4, '#fff', ` stroke="${K}" stroke-width="2"`); for (let i = 1; i < 6; i++) s += line(14 + i * 10.3, 120, 14 + i * 10.3, 146, K, 2); s += line(14, 120, 76, 120, K, 2);
+    s += circ(150, 60, 14, '#fff', ` stroke="${K}" stroke-width="3"`) + path('M126 102 C128 80 140 77 150 77 S172 80 174 102 Z', '#fff', ` stroke="${K}" stroke-width="3"`);
+    s += stroke('M140 166 V134 L168 128 V160', K, 3) + circ(134, 166, 7, '#fff', ` stroke="${K}" stroke-width="3"`) + circ(162, 160, 7, '#fff', ` stroke="${K}" stroke-width="3"`); return s;
+  },
   loops() {
     let s = ''; [[58, 62, 44, 3], [140, 50, 30, 2], [146, 118, 40, 4], [64, 134, 24, 1], [104, 92, 14, 1]].forEach(([x, y, r, n], k) => { s += circ(x, y, r, '#fff', ` stroke="${K}" stroke-width="2.6"`) + circ(x, y, r * .62, '#fff', ` stroke="${K}" stroke-width="1.4"`); for (let i = 0; i < n; i++) { const a = k + i * 1.7; s += circ(x + Math.cos(a) * r * .81, y + Math.sin(a) * r * .81, Math.max(2.6, r * .11), K); } });
     return s;
@@ -777,7 +787,7 @@ function glyph(suit) {
 // The art is drawn in colour above; this turns it into clean black outlines to colour in.
 const LINE = 1.7;
 // keeps these drawings clear of the number tab and inside the frame
-const NUDGE = { loops: 'translate(26 12) scale(.87)', moog: 'translate(26 12) scale(.87)', acid: 'translate(26 12) scale(.87)', juno: 'translate(26 12) scale(.87)', dx7: 'translate(26 12) scale(.87)', keys2: 'translate(26 12) scale(.87)', bowl: 'translate(26 12) scale(.87)', bells: 'translate(26 12) scale(.87)', drone: 'translate(26 12) scale(.87)', bench: 'translate(26 12) scale(.87)', blip: 'translate(26 12) scale(.87)', train: 'translate(26 12) scale(.87)', tide: 'translate(18 8) scale(.92)', beatbox: 'translate(24 12) scale(.88)', wheel: 'translate(28 14) scale(.86)', cells: 'translate(33 14) scale(.83)', grid: 'translate(10 8)', reels: 'translate(26 12) scale(.88)', mbira: 'translate(17 6) scale(.87)', harp: 'translate(24 10) scale(.88)', sayit: 'translate(24 12) scale(.88)', pipes: 'translate(24 14) scale(.88)', radio: 'translate(26 20) scale(.87)', bounce: 'translate(22 16) scale(.9)', vowels: 'translate(14 8) scale(.92)' };
+const NUDGE = { past: 'translate(26 12) scale(.87)', loops: 'translate(26 12) scale(.87)', moog: 'translate(26 12) scale(.87)', acid: 'translate(26 12) scale(.87)', juno: 'translate(26 12) scale(.87)', dx7: 'translate(26 12) scale(.87)', keys2: 'translate(26 12) scale(.87)', bowl: 'translate(26 12) scale(.87)', bells: 'translate(26 12) scale(.87)', drone: 'translate(26 12) scale(.87)', bench: 'translate(26 12) scale(.87)', blip: 'translate(26 12) scale(.87)', train: 'translate(26 12) scale(.87)', tide: 'translate(18 8) scale(.92)', beatbox: 'translate(24 12) scale(.88)', wheel: 'translate(28 14) scale(.86)', cells: 'translate(33 14) scale(.83)', grid: 'translate(10 8)', reels: 'translate(26 12) scale(.88)', mbira: 'translate(17 6) scale(.87)', harp: 'translate(24 10) scale(.88)', sayit: 'translate(24 12) scale(.88)', pipes: 'translate(24 14) scale(.88)', radio: 'translate(26 20) scale(.87)', bounce: 'translate(22 16) scale(.9)', vowels: 'translate(14 8) scale(.92)' };
 const artHost = document.createElement('div');
 artHost.style.cssText = 'position:absolute;left:-9999px;top:0;width:400px;visibility:hidden';
 document.body.appendChild(artHost);

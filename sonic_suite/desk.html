@@ -117,7 +117,7 @@ $('lockall').onclick = () => { if (confirm('Lock all ' + cards.length + ' cards?
 $('openall').onclick = () => { if (confirm('Open every card to everyone? The initials you typed are cleared.')) lock('all', false); };
 names = PAGES();
 if (token) start();
-function PAGES() { return { 'index.html': 'the main page', 'bird_game.html': 'the bird game', 'liner_notes.html': 'the liner notes', 'rcm_ear_and_theory_studio.html': 'the Ear Gym' }; }
+function PAGES() { return { 'index.html': 'the main page', 'bird_game.html': 'the bird game', 'liner_notes.html': 'the liner notes', 'music_history.html': 'Music History', 'rcm_ear_and_theory_studio.html': 'the Ear Gym' }; }
 fetch('index.html').then((r) => r.text()).then((t) => { const m = /const ITEMS = (\[.*?\]);/s.exec(t); if (m) JSON.parse(m[1]).forEach((x) => { if (!names[x.file]) names[x.file] = x.name; }); if (token && !$('desk').hidden) log(); }).catch(() => {});
 </script>
 </body>
