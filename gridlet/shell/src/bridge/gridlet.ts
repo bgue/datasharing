@@ -35,8 +35,10 @@ export interface Options {
   scripts?: boolean;
   /** What else it can do. Each is a file of its own beside the others, fetched when it is first used. */
   extensions?: readonly ('excel' | 'forms')[];
-  /** Where entries can be sent, by name. With the `forms` extension. */
+  /** Your services, by name: scripts can call them, and forms can send entries to them. */
   services?: Record<string, Service>;
+  /** Other sites that scripts may call, as `https://api.example.com`. `ask` asks the person about each. None if left out. */
+  sites?: readonly string[] | 'ask';
   /** The form of a sheet, by the sheet's name. Its service, if nothing else needs saying. */
   forms?: Record<string, FormOptions | string>;
   /** Who is signed in. Each person's entries wait apart. */
@@ -220,6 +222,7 @@ class Grid implements Gridlet {
       status: () => this.status,
       ...(this.options.extensions?.includes('forms') ? { forms: () => this.#forms() } : {}),
       takeOver: () => this.takeOver(),
+      reach: { services: this.options.services ?? {}, sites: this.options.sites ?? [] },
       ...(this.options.extensions?.includes('excel') ? { excel: {
         open: (file: File) => this.openFile(file), save: () => this.saveFile(),
         give: async (file: File) => { if (this.options.onFile) await this.options.onFile(file); else download(file); },

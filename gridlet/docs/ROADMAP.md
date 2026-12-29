@@ -26,6 +26,18 @@ flowchart LR
 | **2** | Start from an Excel file | People can bring the work they already have |
 | **3** | Collect entries through forms, offline too | Adds the outbox once people already rely on the sheet |
 
+**The order now** (agreed 29 December 2026): release 1 is finished before anything new is added. M5 and most of M6 were built early, as add-ons, and wait.
+
+| | To finish release 1 | State |
+|---|---|---|
+| 1 | Scripts: records and lists; adding, deleting and sorting rows; `go to`, `progress`, `call` | Built |
+| 2 | Scripts: `submit`, `check`, `mark`, `undo`; scripts that start by themselves | Next |
+| 3 | Scripts: dialogs | |
+| 4 | All tests run by themselves on every change, in Safari's engine too | |
+| 5 | A short guide for developers, with one working example and a package to download | |
+| 6 | CSV; saving and opening files | |
+| 7 | About six people try it on an iPad, children among them. The licence is chosen | |
+
 M2, M3 and M4 run side by side once M1 has fixed the contracts between them. M7 can start any time after release 1. M0 begins straight away, and rounds 2 and 3 need its results.
 
 ## 2. Design review
@@ -89,7 +101,7 @@ Public API, web component, iframe, headless mode, host functions and actions, CS
 
 ### M4. Scripts
 
-Full language including functions, lists and dialogs; buttons and events; `call`; script editor, dialog builder, recorder, step mode, permissions, Stop.
+Full language including functions, lists and dialogs; buttons and events; `call`, `submit`, `check` and `mark`; script editor, dialog builder, recorder, step mode, permissions, Stop.
 
 Built in this order, so a late part can move to a 1.1 without holding up the rest: language, buttons and Stop; dialogs; `call` and permissions; recorder; dialog builder; step mode.
 
@@ -113,7 +125,7 @@ Form view, checks, `submit`, outbox, conflict choice, offline standalone app, an
 
 **Gate:** a test cuts the connection, closes the page and crashes the worker at random through 10,000 submissions; every one arrives and none is recorded twice. 8 of 10 people fill in a form offline and can say whether it was sent. Sign-in details appear in no book, outbox or log.
 
-**Built early:** the form, checks, outbox, conflict choice, the host's calls and the test service (`shell/test/forms/`). The crash half of the gate passes in Chromium: over two runs 10,937 entries were called saved through 183 random faults; all arrived, none twice (`crash.mjs 8000 11` and `6500 3`). It also showed that the outbox got slower with every entry waiting; that is fixed. Not yet: the test with people, Safari and Firefox, `submit` and `call` in scripts, the standalone app.
+**Built early:** the form, checks, outbox, conflict choice, the host's calls and the test service (`shell/test/forms/`). The crash half of the gate passes in Chromium: over two runs 10,937 entries were called saved through 183 random faults; all arrived, none twice (`crash.mjs 8000 11` and `6500 3`). It also showed that the outbox got slower with every entry waiting; that is fixed. Not yet: the test with people, Safari and Firefox, `submit` in scripts, the standalone app.
 
 **Release 3.**
 
@@ -125,8 +137,7 @@ In this order, each useful alone. SPEC 8.7 has the shape of each.
 |---|---|---|---|
 | 1 | **Collecting only** | Small | Asked for; the main use of offline forms |
 | 2 | **Help, titles, `show if`, choices from a sheet** | Medium; changes C1 | Needed before any other format can be read well |
-| 3 | `submit`, `check` and `call` in scripts | Medium to large; needs records in the language | Promised for release 1 |
-| 4 | **SurveyJS**: plain answers, then opening forms, then saving them | Small, then medium | Existing endpoints work unchanged |
+| 3 | **SurveyJS**: plain answers, then opening forms, then saving them | Small, then medium | Existing endpoints work unchanged |
 
 **Gate:** 20 public SurveyJS forms open with every difference in the report, and one endpoint accepts both kinds of entry. On a shared tablet, nothing from the last person can be found on the device after it was accepted.
 

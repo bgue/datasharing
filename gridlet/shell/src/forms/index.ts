@@ -1,3 +1,4 @@
+import { iso } from './plain';
 import type { Answered } from '../bridge/view';
 import type { Check, ColId, Content, Id, Op, Outline, OutlineSheet, Request, Value } from '../c1';
 import { readTabs } from '../edit/clipboard';
@@ -46,8 +47,7 @@ export interface Fault { row: number; field?: string; message: string }
 export type Submitted = { id: string; saved: boolean } | { problems: Fault[] };
 
 const DAY = 864e5, EPOCH = Date.UTC(1899, 11, 30), DATE = /^\d{4}-\d\d-\d\d(T\d\d:\d\d(:\d\d(\.\d+)?)?)?$/;
-/** Dates as services see them: the clock on the wall, with no time zone. */
-export const iso = (days: number) => { const t = new Date(EPOCH + Math.round(days * DAY)).toISOString(); return days % 1 ? t.slice(0, 19) : t.slice(0, 10); };
+export { iso };
 export const fromIso = (t: string) => (Date.parse(t.length > 10 ? t + 'Z' : t) - EPOCH) / DAY;
 function toJson(v: Value): Json | undefined {
   switch (v.t) {

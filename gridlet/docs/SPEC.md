@@ -409,7 +409,7 @@ Embedded sheets will mostly be used at work. A host can set `style: 'professiona
 
 ## 8. Forms, services and offline
 
-**Built, as the add-on `gridlet-forms.js` (12 KB), off unless the host switches it on:** the form (8.1), checks, the outbox (8.3), and the host's calls. **Not built yet:** `submit`, `call`, `check` and `mark` in scripts; script checks; the live modes; a standalone app that opens offline.
+**Built, as the add-on `gridlet-forms.js` (12 KB), off unless the host switches it on:** the form (8.1), checks, the outbox (8.3), and the host's calls. `call` in scripts is built and needs no add-on. **Not built yet:** `submit`, `check` and `mark` in scripts; script checks; the live modes; a standalone app that opens offline.
 
 ```js
 createGridlet(element, {
@@ -504,8 +504,8 @@ In live mode, two people changing the same row would give the 409 case above. Th
 ### 8.6 Safety
 
 - Sign-in details come from the host when needed. They are never stored in a book, visible to scripts, or written to the outbox.
-- A script can reach only services the host named, or web addresses the user allowed. Addresses must be written out in the script, so the permission question can list them. When embedded, only the host can turn on addresses beyond its own services, so a child is never asked to judge a web address.
-- HTTPS only, except on `localhost`.
+- A script can reach only services the host named, or web addresses the user allowed. The host lists other sites in `sites`, or sets `sites: 'ask'` to have the person asked about each site once. Without `sites` there are none, so in an embedded sheet a child is never asked to judge a web address.
+- HTTPS only, except on `localhost`. A `call` never follows a redirect, and to a site that isn't one of the host's services it sends no cookies and no sign-in details.
 - The outbox isn't encrypted, so it is not suitable for sensitive personal data. The host documentation says so plainly.
 - The outbox is kept per signed-in user, and is cleared on `signOut()` after a warning if entries are waiting.
 

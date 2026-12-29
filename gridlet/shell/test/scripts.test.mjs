@@ -14,7 +14,7 @@ let browser, site;
 before(async () => {
   const page = '<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><title>t</title><script type=module src=/test.js></script><link rel=stylesheet href=/test.css><body><input id=before>';
   [browser, site] = await Promise.all([pw.chromium.launch(), readFile(new URL('join/page.js', import.meta.url)).then(js => serve({
-    core: process.env.GRIDLET_CORE ?? buildCore(), more: { '/test.html': page, '/test.js': String(js).replace('new GridView()', 'new GridView({ scripts: options.scripts })'), '/test.css': 'body{margin:8px;font-family:Arial}#a>grid-let{height:420px}' },
+    core: process.env.GRIDLET_CORE ?? buildCore(), connect: 'https://shop.example https://out.example https://api.example', more: { '/test.html': page, '/test.js': String(js).replace('new GridView()', 'new GridView({ scripts: options.scripts })'), '/test.css': 'body{margin:8px;font-family:Arial}#a>grid-let{height:420px}' },
   }))]);
 });
 after(async () => { await browser?.close(); site?.close(); });
@@ -204,4 +204,81 @@ test('speed', async () => {
   assert.ok(run('10,000 cell writes that a rule and its sum depend on', 'repeat for each row in Shop\nset row.price to row.price + 1\nend') < 1000);
   assert.ok(run('the same, reading the rule back each time', 'repeat for each row in Shop\nset row.price to row.price + 1\nset x to row.total\nend') < 2000);
   assert.equal(c.show('E1'), 2 * (rows * (rows + 1) / 2 + 10 * rows));
+});
+
+/** Answers for https://shop.example and others, and what was asked. */
+async function web(p, answer) {
+  const asked = [];
+  await p.route(/^https:\/\/[a-z.]*example\//, async route => {
+    const r = route.request(), headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*' };
+    if (r.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+    asked.push({ method: r.method(), url: r.url(), body: r.postData(), key: r.headers()['idempotency-key'], token: r.headers()['x-token'] });
+    const a = await answer(r.url(), asked.length); if (a) await route.fulfill({ status: 200, ...a, headers: { ...headers, ...a.headers } }).catch(() => {});
+  });
+  return asked;
+}
+const SHOP = { shop: { url: 'https://shop.example/api/', credentials: 'omit' } };
+
+test('call: what is sent, what comes back, and no sheet change is lost or kept by mistake', async t => {
+  const p = await open(t, undefined, undefined, /Failed to load resource/);
+  const asked = await web(p, url => url.includes('/price') ? { json: { price: 7.5, items: [{ n: 1 }, { n: 2 }], message: 'Fresh' } } : url.includes('/text') ? { body: 'just words' } : url.includes('/moved') ? { status: 302, headers: { Location: 'https://other.example/' } } : url.includes('/none') ? { status: 404, json: { message: 'No such thing.' } } : { status: 500, body: 'oops' });
+  const s = await stall(p, {
+    Price: 'call shop.price with item: a1, when: date(2027, 1, 5), much: b1 / 4, sure: yes, none: blank into answer\nset b1 to answer.data.price\nset n to 0\nrepeat for each x in answer.data.items\nadd x.n to n\nend\ntell answer.ok & answer.status & answer.message & n',
+    Find: 'call shop.text using "get" with q: "a&b", tags: list(1, 2), gone: blank into a\ntell a.data & a.ok',
+    None: 'call shop.none into a\ntell a.ok & a.status & a.message',
+    Broken: 'call shop.broken into a\ntell a.ok & a.status & a.message',
+    Moved: 'call shop.moved into a\ntell a.ok & a.status & a.message',
+    Nobody: 'call bank.money into a\ntell a.message',
+    Fails: 'set b2 to 100\ncall shop.price into a\nset b3 to 1 / 0',
+  }, { services: SHOP });
+  const says = async (name, want) => { await s.button(name).click(); await until(() => s.dialog.locator('h2').textContent().catch(() => ''), want, name); await p.keyboard.press('Enter'); await s.button(name).waitFor(); };
+  await says('Price', 'TRUE200Fresh3'); await s.prices([7.5, 1, 5]);
+  const first = asked.shift(); assert.match(first.key, /^[0-9a-f]{32}$/); assert.deepEqual([first.method, first.url, JSON.parse(first.body)], ['POST', 'https://shop.example/api/price', { item: 'Tea', when: '2027-01-05', much: .5, sure: true, none: null }]);
+  await says('Find', 'just wordsTRUE'); assert.deepEqual(asked.shift(), { method: 'GET', url: 'https://shop.example/api/text?q=a%26b&tags=1&tags=2', body: null, key: undefined, token: undefined });
+  await says('None', 'FALSE404No such thing.'); await says('Broken', 'FALSE500shop.broken said no (500).');
+  await says('Moved', "FALSE0shop.moved sent this somewhere else, which isn't allowed."); assert.ok(!asked.some(a => a.url.includes('other')));
+  await says('Nobody', 'There is no service called bank.money here.');
+  await s.button('Fails').click(); await until(() => s.note.textContent().then(t => t.includes('line 4')), true); await s.prices([7.5, 1, 5]);
+});
+
+test('call: no connection, too slow, Stop, and a service of the host\'s own', async t => {
+  const p = await open(t, undefined, undefined, /Failed to load resource/);
+  const asked = await web(p, () => null);
+  await p.evaluate(services => { globalThis.sent = []; globalThis.shops = { ...services, own: { url: 'https://own.example/x', headers: async () => ({ 'X-Token': 'secret' }), send: async ({ signal, ...r }) => { sent.push(r); return { status: 201, body: '[1,2]' }; } }, out: { url: 'https://out.example', headers: () => { throw Error('signed out'); } } }; const make = T.make; T.make = o => make({ ...o, services: shops }); }, SHOP);
+  const s = await stall(p, { Slow: 'call shop.slow within 0.3 seconds into a\ntell a.message', Long: 'set b1 to 50\ncall shop.long into a\ntell "never"', Own: 'call own using "PUT" with a: 1 into a\ntell sum(a.data) & a.status', Out: 'call out into a\ntell a.message' });
+  const says = async (name, want) => { await s.button(name).click(); await until(() => s.dialog.locator('h2').textContent().catch(() => ''), want, name); await p.keyboard.press('Enter'); await s.button(name).waitFor(); };
+  await says('Slow', 'shop.slow took too long to answer.');
+  await says('Own', '3201'); const [r] = await p.evaluate(() => sent); assert.deepEqual([r.method, r.body, r.headers['X-Token'], r.headers['Idempotency-Key'] === r.id], ['PUT', '{"a":1}', 'secret', true]);
+  await says('Out', 'You need to sign in first.');
+  await s.button('Long').click(); await s.stop.waitFor(); await s.stop.click(); await s.button('Long').waitFor(); assert.deepEqual(await s.all(), START); assert.equal(await s.dialog.count(), 0);
+  const n = asked.length; await p.context().setOffline(true); await says('Slow', "You're offline."); assert.equal(asked.length, n);
+});
+
+test('call: another site only if the host or the person says so', async t => {
+  const p = await open(t); const asked = await web(p, () => ({ json: 5 }));
+  const lines = { Rate: 'call "https://api.example/rate" using "GET" into a\ntell a.ok & a.data & a.message', Plain: 'call "http://api.example/" into a\ntell a.message', Trick: 'call "https://api.example@evil.example/" into a\ntell a.message' };
+  let s; const says = async (name, want) => { await s.button(name).click(); await until(() => s.dialog.locator('h2').textContent().catch(() => ''), want, name); };
+  const over = async name => { await p.keyboard.press('Enter'); await s.button(name).waitFor(); };
+  s = await stall(p, lines); await says('Rate', 'FALSEScripts here may not use api.example.'); await over('Rate');
+  await p.evaluate(() => { T.g.destroy(); T.el.remove(); }); s = await stall(p, lines, { sites: ['https://api.example'] });
+  await says('Rate', 'TRUE5'); await over('Rate'); await says('Plain', 'A web address has to begin with https://.'); await over('Plain'); await says('Trick', 'A web address has to begin with https://.'); await over('Trick');
+  await p.evaluate(() => { T.g.destroy(); T.el.remove(); }); s = await stall(p, lines, { sites: 'ask' }); const n = asked.length;
+  const q = 'This script wants to use https://api.example. It can send what is in this sheet there. Is that all right?';
+  await says('Rate', q); await shot(p, 'site'); await s.dialog.getByRole('button', { name: 'No' }).click(); await until(() => s.dialog.locator('h2').textContent(), 'FALSEScripts here may not use api.example.'); assert.equal(asked.length, n); await over('Rate');
+  await says('Rate', q); await p.keyboard.press('Escape'); await until(() => s.dialog.locator('h2').textContent(), 'FALSEScripts here may not use api.example.'); await over('Rate');
+  await says('Rate', q); await s.dialog.getByRole('button', { name: 'Yes' }).click(); await until(() => s.dialog.locator('h2').textContent(), 'TRUE5'); await over('Rate');
+  await says('Rate', 'TRUE5'); await over('Rate');
+});
+
+test('go to and progress; rows added, sorted and deleted are one step to undo', async t => {
+  const p = await open(t); const s = await stall(p, {
+    Go: 'go to b2:c3', Column: 'go to Shop.many', Rows: 'repeat for each row in Shop\nif row.price < 2 then\ndelete row\nend\nend\ninsert row in Shop with item: "Rice", price: 3, many: 1\nsort Shop by price down\nset a1 to a1 & "!"',
+    Far: 'set n to 0\nrepeat 40 times\nadd 1 to n\nprogress n of 40\nwait 0.05 seconds\nend',
+  });
+  await p.evaluate(() => { T.g.on('select', r => { globalThis.at = r; }); });
+  await s.button('Go').click(); await until(() => p.evaluate(() => globalThis.at), { sheet: 's1', row: 1, col: 1, rows: 2, cols: 2 }, 'go:');
+  await s.button('Column').click(); await until(() => p.evaluate(() => globalThis.at?.rows), null);
+  await s.button('Far').click(); await until(async () => /^Far: \d+ of 40$/.test(await s.root.locator('.busy').textContent().catch(() => '')), true); await shot(p, 'progress'); await s.button('Far').waitFor();
+  await s.button('Rows').click(); await until(async () => (await s.all()).map(r => r.slice(0, 4)), [['Jam!', 5, 2, 10], ['Rice', 3, 1, 3], ['Tea', 2, 3, 6]]);
+  await s.cell(0, 0).click(); await p.keyboard.press('Control+z'); await s.prices([2, 1, 5]); assert.deepEqual(await s.all(), START);
 });

@@ -1,7 +1,8 @@
-import type { Button, Request, Script, Value } from '../c1';
+import type { Button, Range, Request, Script, Value } from '../c1';
 import type { Grid } from '../grid/grid';
 import type { Result } from '../grid/port';
 import { make } from '../grid/rows';
+import { call, type Reach } from './call';
 import { Writer } from './writer';
 import { css } from './look';
 import { button } from './parts';
@@ -13,6 +14,10 @@ export interface Needs {
   /** The scripts as they are now, and the labels of every sheet's buttons. */
   scripts(): Promise<{ scripts: Script[]; buttons: string[] }>;
   sheet(): string;
+  /** Shows these cells and selects them, on another sheet too. */
+  go(at: Range): void;
+  /** What scripts may call. */
+  reach: Reach;
   region(): string;
   /** Whether people may write scripts. */
   write: boolean;
@@ -27,12 +32,20 @@ export class Player {
   private busy: { what: string; timer: number; from: Element | null } | null = null;
   private waiting = 0;
   private question: Question;
+  /** Calls end with the script. */
+  private calls = new AbortController();
+  /** The question of our own that is being asked, and the sites that have been allowed. */
+  private own: ((yes: boolean) => void) | null = null;
+  private allowed = new Set<string>();
+  /** How far it says it is. */
+  private far = '';
   readonly writer: Writer | null;
 
   constructor(private g: Grid, private needs: Needs) {
     try { const s = new CSSStyleSheet(); s.replaceSync(css); g.root.adoptedStyleSheets.push(s); } catch { g.root.append(make('style', '', {}, css)); }
     g.line.el.insertBefore(this.keys, g.line.el.querySelector('.do'));
     this.question = new Question(g.app, async (pause, value) => {
+      if (this.own) { this.own(value.t === 'bool' && value.v); return null; }
       const r = await needs.ask({ ask: 'answer', pause, value });
       if (r.say === 'refused' && r.why === 'bad_value') return r.message;
       // Anything else means that the script has moved on or gone.
@@ -73,6 +86,7 @@ export class Player {
   }
   private finished() {
     clearTimeout(this.waiting);
+    this.calls.abort(); this.calls = new AbortController(); this.own?.(false); this.far = '';
     this.question.close();
     if (!this.busy) return;
     const { timer, from } = this.busy, had = this.keys.contains(this.g.root.activeElement), id = from?.getAttribute('data-id');
@@ -85,9 +99,17 @@ export class Player {
     this.question.mayStop(true);
     const had = this.keys.contains(this.g.root.activeElement);
     const stop = button('key stop', words.stop, () => this.stop());
-    this.keys.replaceChildren(make('span', 'busy', { role: 'status' }, words.running(this.busy!.what)), stop);
+    this.keys.replaceChildren(make('span', 'busy', { role: 'status' }, this.far || words.running(this.busy!.what)), stop);
     this.keys.hidden = false;
     if (had && !this.question.open) stop.focus();
+  }
+  /** Asked once for each site, until the page is closed. */
+  private async allow(site: string) {
+    if (this.allowed.has(site)) return true;
+    const yes = await new Promise<boolean>(ok => { this.own = ok; this.question.show('', { want: 'ask', kind: 'yes no', text: words.mayUse(site) }); });
+    this.own = null; this.question.close(true);
+    if (yes) this.allowed.add(site);
+    return yes;
   }
   private stop() {
     const b = this.keys.querySelector('.stop');
@@ -99,6 +121,16 @@ export class Player {
   pause(pause: string, wants: unknown) {
     const w = wants as Wants;
     if (w.want === 'note') this.g.notes.show(w.text);
+    else if (w.want === 'go') this.needs.go(w.at);
+    else if (w.want === 'progress') {
+      const show = (n: number) => new Intl.NumberFormat(this.needs.region(), { maximumFractionDigits: 1 }).format(n);
+      this.far = words.progress(this.busy?.what ?? '', show(w.at), show(w.of));
+      const line = this.keys.querySelector('.busy'); if (line) line.textContent = this.far;
+    } else if (w.want === 'call') {
+      this.question.close(true);
+      const { signal } = this.calls;
+      void call(w, this.needs.reach, site => this.allow(site), signal).then(v => { if (!signal.aborted) void this.needs.ask({ ask: 'answer', pause, value: { t: 'text', v } }); });
+    }
     else if (w.want === 'wait') {
       this.question.close();
       const until = performance.now() + w.seconds * 1000;

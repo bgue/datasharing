@@ -1,3 +1,4 @@
+import type { Reach } from '../script/call';
 import type { Outline, Range, Reply, Request, Run } from '../c1';
 import type { Shown } from './shown';
 
@@ -51,6 +52,8 @@ export interface Stage {
   status(): Status;
   /** Moves editing here from another tab. */
   takeOver(): Promise<void>;
+  /** What scripts may call. */
+  reach: Reach;
   /** With the `forms` extension only. Fetched when first asked for. */
   forms?: () => Promise<Kit>;
   /** With the `excel` extension only. */

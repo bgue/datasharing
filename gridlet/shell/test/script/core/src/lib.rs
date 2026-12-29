@@ -22,6 +22,9 @@ struct Plain { store: Store, columns: Vec<Column>, olds: Vec<Out> }
 impl Book for Plain {
     fn store(&mut self) -> &mut Store { &mut self.store }
     fn home(&self) -> u16 { 0 }
+    fn width(&self, _: u16) -> u32 { 0 }
+    fn sort(&mut self, _: Vec<At>, _: &[(u16, u32)], _: u16, _: u32, _: bool) -> usize { 0 }
+    fn unsort(&mut self) {}
     fn sheet(&self, name: &str) -> Option<u16> { name.eq_ignore_ascii_case("Sheet").then_some(0) }
     fn column(&self, _: u16, name: &str) -> Option<u32> { ["one", "two", "three"].iter().position(|n| n.eq_ignore_ascii_case(name)).map(|i| i as u32) }
     fn data(&self, _: u16) -> (u32, u32) { (1, 100_001) }
@@ -83,12 +86,13 @@ extern "C" fn at<const N: u32>(args: u32, count: u32, out: u32) {
 type Entry = extern "C" fn(u32, u32, u32);
 macro_rules! places { ($($n:expr),*) => { [$(($n, at::<{ $n }> as Entry)),*] } }
 /// SUM is function 0. No others are needed here.
-static ENTRIES: [(u32, Entry); 22] = places!(0, HELPERS, HELPERS + 1, HELPERS + 2, HELPERS + 3, HELPERS + 4, HELPERS + 5, HELPERS + 6,
-    HELP, HELP + 1, HELP + 2, HELP + 3, HELP + 4, HELP + 5, HELP + 6, HELP + 7, HELP + 8, HELP + 9, HELP + 10, HELP + 11, HELP + 12, HELP + 13);
+static ENTRIES: [(u32, Entry); 34] = places!(0, HELPERS, HELPERS + 1, HELPERS + 2, HELPERS + 3, HELPERS + 4, HELPERS + 5, HELPERS + 6,
+    HELP, HELP + 1, HELP + 2, HELP + 3, HELP + 4, HELP + 5, HELP + 6, HELP + 7, HELP + 8, HELP + 9, HELP + 10, HELP + 11, HELP + 12, HELP + 13,
+    HELP + 14, HELP + 15, HELP + 16, HELP + 17, HELP + 18, HELP + 19, HELP + 20, HELP + 21, HELP + 22, HELP + 23, HELP + 24, HELP + 25);
 
 #[no_mangle]
 pub extern "C" fn bench_start() {
-    assert_eq!(HELPS, 14);
+    assert_eq!(HELPS, 26);
     for (place, f) in ENTRIES { unsafe { put_library(place, f as usize as u32) } }
 }
 #[no_mangle]
@@ -116,7 +120,7 @@ pub unsafe extern "C" fn bench_run(text: *mut u8, len: usize, slices: u32) -> u3
         match want {
             Want::Tell { text } => tell(0, 0, &text),
             Want::Failed { line, sentence, .. } => { tell(1, line as usize, &sentence); return n }
-            Want::Kept { changed } => { tell(2, changed.len(), ""); return n }
+            Want::Kept { changed, .. } => { tell(2, changed.len(), ""); return n }
             Want::Stopped => { tell(4, 0, ""); return n }
             _ => {}
         }

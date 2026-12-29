@@ -1,4 +1,5 @@
-import type { Value } from '../c1';
+import type { Range, Value } from '../c1';
+import type { Calling } from './call';
 import { make } from '../grid/rows';
 import { box, button, cross } from './parts';
 import { words } from './words';
@@ -7,6 +8,9 @@ import { words } from './words';
 export type Wants =
   | { want: 'tell'; text: string }
   | { want: 'note'; text: string }
+  | { want: 'go'; at: Range }
+  | { want: 'progress'; at: number; of: number }
+  | Calling
   | { want: 'wait'; seconds: number }
   | { want: 'ask'; text: string; kind: 'text' | 'long text' | 'number' | 'date' | 'yes no'; choices?: Value[]; several?: boolean; start?: Value };
 type Asking = Extract<Wants, { want: 'ask' | 'tell' }>;

@@ -1,8 +1,8 @@
 import { type Answered, GridletError, type News, type RowFacts, type Shown, type Stage, type View } from '../bridge/index';
-import type { Button, Outline, Request } from '../c1';
+import type { Button, Outline, Range, Request } from '../c1';
 import { letters, type Pos, rectName, toRange } from '../grid/address';
 import { Grid, type GridOptions } from '../grid/grid';
-import { COLS, KIND, type Layout, type News as Heard, type Port, type Result } from '../grid/port';
+import { COLS, KIND, ROWS, type Layout, type News as Heard, type Port, type Result } from '../grid/port';
 import { words } from '../grid/words';
 import { Menu } from '../menu/menu';
 import type { Kit } from '../forms/index';
@@ -50,7 +50,7 @@ export class GridView implements View {
       },
     });
     this.#player = new Player(this.#grid, {
-      ask: port.ask, sheet: () => this.#layout.sheet, region: () => this.#region, write: !!this.options.scripts,
+      ask: port.ask, sheet: () => this.#layout.sheet, reach: stage.reach, go: at => { void this.#show(at); }, region: () => this.#region, write: !!this.options.scripts,
       scripts: () => stage.ask({ ask: 'save' }).then(({ book }) => ({ scripts: book!.scripts, buttons: book!.sheets.flatMap(s => s.buttons.map(b => b.label)) })),
     });
     const { writer } = this.#player;
@@ -166,6 +166,12 @@ export class GridView implements View {
     this.#next = id;
     await this.#refresh();
     if (this.#layout.sheet === id && this.#grid) { grid.go(this.#places.get(id) ?? { row: 0, col: 0 }); }
+  }
+  async #show({ sheet, row, col, rows, cols }: Range) {
+    await this.#turn(sheet);
+    const grid = this.#grid; if (!grid || this.#layout.sheet !== sheet) return;
+    grid.sel.set({ top: row, left: col, bottom: row + (rows ?? ROWS) - 1, right: col + (cols ?? COLS) - 1 });
+    grid.look({ row, col });
   }
   /** One question at a time: while it is out, only the last wish counts. */
   #refresh(): Promise<void> {

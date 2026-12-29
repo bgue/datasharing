@@ -219,6 +219,12 @@ A called function's frame follows its caller's.
 
 **Two builds.** The normal one keeps loops that can't pause as plain loops. The other, made when someone opens the script editor's *Step*, can stop at every line. Both number their states alike, so a paused script can move from the first to the second.
 
+**Records** are script-only values, never in a cell or a formula. A whole record can only be set, given, compared by `remove`, or sent; its parts are read by a path of names. Copying is by value. The answer to `call` comes back as JSON text and becomes a record.
+
+**Rows.** `delete` blanks the row at once and leaves it in place; `repeat` passes over it; writing to it fails. `sort` moves whole rows with their formulas and rules, and rows deleted before it go then. All of it is one transaction in the end: for each `sort`, the cells set before it, the rows deleted before it, and the sort itself.
+
+**What a script asks of the page,** as `wants` in a `pause`: `ask`, `tell`, `wait` and `call` wait for an answer. `note`, `go` and `progress` don't.
+
 **Smaller rules**
 
 - A problem used as a value fails the script at that line, unless a `try` or `otherwise` catches it. `f(x) otherwise y` also undoes what `f` changed.

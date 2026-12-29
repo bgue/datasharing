@@ -1,11 +1,12 @@
 import type { Id, RowId } from '../c1';
+import { type Json, key, type Service } from './plain';
+export { key, safe, type Json, type Service } from './plain';
 
 /**
  * The outbox: entries saved on the device and sent when they can be. SPEC 8.3. An entry is saved with its key before anything is
  * sent, and every attempt uses that key, so a service that remembers keys records it once however often it arrives.
  */
 export type State = 'waiting' | 'sending' | /** The service has it; its answer isn't in the sheet yet. */ 'accepted' | 'sent' | 'fix' | 'clash' | 'help';
-export type Json = null | string | number | boolean | Json[];
 export interface Problem { row?: string; field?: string; message: string }
 export interface RowValues { id: string; values: Record<string, Json> }
 export interface Entry {
@@ -21,16 +22,6 @@ export interface Entry {
   /** Not before this time, ms. `told`: the service asked for that. */
   after?: number; told?: boolean;
   problems?: Problem[]; reply?: RowValues[]; message?: string;
-}
-/** One place entries go. */
-export interface Service {
-  /** https, or this computer. */
-  url: string;
-  /** Asked for before each attempt, and never kept. Failing means that the person must sign in. */
-  headers?: () => Record<string, string> | Promise<Record<string, string>>;
-  credentials?: RequestCredentials;
-  /** Sends in the host's own way instead. Throwing means no connection. */
-  send?: (request: { url: string; id: string; headers: Record<string, string>; body: string; signal: AbortSignal }) => Promise<{ status: number; body?: string; retryAfter?: number }>;
 }
 export interface Counts { waiting: number; /** Need a person. */ attention: number; /** Waiting until someone signs in again. */ signIn: boolean }
 export interface Hooks {
@@ -124,8 +115,6 @@ class Store {
   }
   async close() { await this.#db?.then(d => d.close(), () => {}); this.#db = null; }
 }
-/** `crypto.randomUUID` is missing on pages without https. */
-export const key = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
 
 // ---- what services say
 
@@ -162,9 +151,6 @@ export function waitFor(header: string | null): number | undefined {
   if (!header) return undefined;
   const ms = /^\d+$/.test(header.trim()) ? +header * 1000 : Date.parse(header) - Date.now();
   return Number.isFinite(ms) ? Math.min(DAY, Math.max(0, ms)) : undefined;
-}
-export function safe(url: string): boolean {
-  try { const u = new URL(url, document.baseURI); return u.protocol === 'https:' || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(u.hostname) && u.protocol === 'http:'; } catch { return false; }
 }
 
 // ---- sending
@@ -310,7 +296,7 @@ export class Outbox {
     try { headers = { ...await s.headers?.(), 'Content-Type': 'application/json', 'Idempotency-Key': e.id }; } catch { return { to: 'signIn' }; }
     const end = new AbortController(), timer = setTimeout(() => end.abort(), TIMEOUT), stop = () => end.abort(); this.#stop.signal.addEventListener('abort', stop);
     try {
-      if (s.send) { const r = await Promise.race([s.send({ url, id: e.id, headers, body: e.body, signal: end.signal }), new Promise<never>((_, no) => { end.signal.addEventListener('abort', () => no(Error('late'))); })]); return understood(r.status, r.body, r.retryAfter === undefined ? undefined : r.retryAfter * 1000); }
+      if (s.send) { const r = await Promise.race([s.send({ url, id: e.id, method: 'POST', headers, body: e.body, signal: end.signal }), new Promise<never>((_, no) => { end.signal.addEventListener('abort', () => no(Error('late'))); })]); return understood(r.status, r.body, r.retryAfter === undefined ? undefined : r.retryAfter * 1000); }
       // Following a redirect could turn this into a GET of some sign-in page, which would then look like success.
       const r = await fetch(url, { method: 'POST', headers, body: e.body, credentials: s.credentials ?? 'same-origin', redirect: 'manual', cache: 'no-store', signal: end.signal });
       if (r.type === 'opaqueredirect') return { to: 'help', message: 'redirect' };

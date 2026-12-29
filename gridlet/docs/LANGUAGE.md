@@ -245,7 +245,9 @@ end
 - Values in a reply that match column names are written into the row for you. `on reply` is for anything more.
 - `call` waits for the answer and needs a connection. `submit` runs the checks, saves the entry, and sends it when it can (SPEC section 8).
 - An answer has `ok`, `status`, `message` and `data`. JSON becomes records and lists: `answer.data.items`.
-- A failed `call` doesn't stop the script. It gives an answer where `ok` is no.
+- A failed `call` doesn't stop the script. It gives an answer where `ok` is no, and `message` says why, such as "You're offline."
+- `stock.price` is the service named `stock.price`, or else `price` at the service `stock`: its address with `/price` after it.
+- What goes out is one record: as JSON, or after the address with `using "GET"`. Dates go as `2027-01-05`.
 - Any web address works too, with permission: `call "https://api.example.com/rates" using "GET" with day: today() into answer`.
 - Calls stop after 30 seconds, or as you say: `call stock.price within 60 seconds into answer`. **Stop** cancels one in progress.
 - **Undo can't unsend.** If a script fails, its sheet changes are reversed and its `submit` entries are never queued, but a `call` that already reached a service has happened.
@@ -264,11 +266,11 @@ end
 | `tell X`, optionally `quietly` | Shows a message |
 | `ask X into Y` | Asks one question, optionally with `as`, `from` and `start` |
 | `open D with a: 1 into X` | Opens a dialog |
-| `progress X of Y` | Shows how far along the script is |
+| `progress X of Y` | Shows how far along the script is, once it has taken a second |
 | `try … otherwise … end` | Carries on after a problem |
 | `wait N seconds` | |
 | `insert row in S with a: 1, b: 2` | Adds a row at the end |
-| `delete X` | A row, column or sheet |
+| `delete X` | A row, as in `repeat for each row in Orders`. It is blank from then on, and the rows below move up at the end or at the next `sort`. Columns and sheets come later |
 | `sort S by C`, optionally `down` | |
 | `go to X` | Moves the selection |
 | `do f(x)` or `do "action name"` | Runs a function, or anything from **Do…** including host actions |
