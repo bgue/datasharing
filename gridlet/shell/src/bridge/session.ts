@@ -91,7 +91,7 @@ export class Session {
     if (no) return Promise.reject(no);
     if (request.ask === 'window') this.#window = { request, tries: 0 };
     if (request.ask === 'stop') this.#stop();
-    const [w, answer] = this.#make(request, by, pass || reads.has(request.ask));
+    const [w, answer] = this.#make(request, by, pass || reads.has(request.ask) || request.ask === 'answer'); // a script that others wait for waits for it
     this.#queue.push(w);
     this.#drain();
     return answer;
@@ -202,7 +202,7 @@ export class Session {
         return;
       }
       case 'journal': {
-        const { row, outcome } = this.journal.add(reply.entry), owner = w ?? [...this.#waiting.values()].find(x => !reads.has(x.request.ask));
+        const { row, outcome } = this.journal.add(reply.entry), owner = w ?? [...this.#waiting.values()].find(x => !reads.has(x.request.ask) && !x.row);
         if (owner) { owner.row = row; owner.outcome = outcome; }
         const tx = this.#source(reply.entry);
         if (!tx?.ops.every(small)) this.#forget();
@@ -270,7 +270,8 @@ export class Session {
     let suspect: Numbered | undefined;
     waiting.forEach((w, i) => {
       if (w.row) { if (i === 0) suspect = w.row; this.#recovered.push(w); }
-      else if (i > 0 || !this.#blame(w)) { w.pass = true; again.push(w); }
+      // A script may have been running while others were asked for, and must not start again by itself.
+      else if ((i > 0 && !onceOnly.has(w.request.ask)) || !this.#blame(w)) { w.pass = true; again.push(w); }
     });
     this.#stopped = false;
     this.#queue.unshift(...again);
@@ -437,6 +438,7 @@ export class Session {
     if (this.#closing) return;
     const limit = new Promise(r => setTimeout(r, 5000));
     if (!this.#dead) {
+      if ([...this.#waiting.values()].some(w => w.request.ask === 'run')) this.ask({ ask: 'stop' }).catch(() => {}); // nobody is left to answer it
       // Again while there is more: something waiting for its place sends its change only now.
       while (await Promise.race([Promise.all([this.#turn, Promise.allSettled([...this.#open])]), limit]) && this.#open.size);
       if (last && this.#link) await Promise.race([last().catch(() => {}), limit]);

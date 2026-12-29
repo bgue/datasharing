@@ -3,17 +3,23 @@ use gridlet_core::c1::*;
 use gridlet_core::codegen::HELPERS;
 use gridlet_core::engine::{library, Machine};
 use serde_json::{json, Value as Json};
+use gridlet_core::script::{help, HELP, HELPS};
+use std::cell::Cell;
 use wasmi::*;
 
-pub struct Wasmi { ctx: Store<()>, linker: Linker<()>, fuel: Global, kernels: Vec<Option<TypedFunc<(i32, i32), i32>>>, pub now: f64, pub calls: u64 }
+pub struct Wasmi { ctx: Store<()>, linker: Linker<()>, fuel: Global, kernels: Vec<Option<TypedFunc<(i32, i32), i32>>>, pub now: f64, /** The clock runs from here, if it runs. */ pub since: Option<std::time::Instant>, pub calls: u64 }
 const SIZE: usize = 64 << 20;
+
+thread_local!(static CALLER: Cell<*mut Caller<'static, ()>> = const { Cell::new(std::ptr::null_mut()) });
+/// The runner's store, or while a script's code waits for its helper, what stands for it.
+macro_rules! ctx { ($s:ident, $c:ident => $e:expr) => { match unsafe { CALLER.get().as_mut() } { Some($c) => $e, None => { let $c = &mut $s.ctx; $e } } } }
 
 impl Wasmi {
     fn new() -> Wasmi {
         let engine = Engine::default();
         let mut ctx = Store::new(&engine, ());
         let fuel = Global::new(&mut ctx, Val::I32(0), Mutability::Var);
-        Wasmi { linker: Linker::new(&engine), ctx, fuel, kernels: vec![], now: 46_384.5, calls: 0 }
+        Wasmi { linker: Linker::new(&engine), ctx, fuel, kernels: vec![], now: 46_384.5, since: None, calls: 0 }
     }
     fn lend(&mut self, base: *mut u8) {
         // The runner clears what it is lent, so what is there already is put back.
@@ -21,9 +27,18 @@ impl Wasmi {
         let begun = unsafe { std::slice::from_raw_parts(base, 1 << 20) }.to_vec();
         let memory = Memory::new_static(&mut self.ctx, MemoryType::new((SIZE >> 16) as u32, None), unsafe { std::slice::from_raw_parts_mut(base, SIZE) }).unwrap();
         unsafe { base.copy_from_nonoverlapping(begun.as_ptr(), begun.len()) };
-        let table = Table::new(&mut self.ctx, TableType::new(RefType::Func, HELPERS + 7, None), Ref::Func(Nullable::Null)).unwrap();
+        let table = Table::new(&mut self.ctx, TableType::new(RefType::Func, HELP + HELPS, None), Ref::Func(Nullable::Null)).unwrap();
         for place in 0..HELPERS + 7 {
             let f = Func::wrap(&mut self.ctx, move |args: i32, count: i32, answer: i32| library(place, args as u32, count as u32, answer as u32));
+            table.set(&mut self.ctx, place as u64, Ref::Func(Nullable::Val(f))).unwrap();
+        }
+        for place in HELP..HELP + HELPS {
+            let f = Func::wrap(&mut self.ctx, move |mut caller: Caller<()>, args: i32, count: i32, out: i32| {
+                // SAFETY: only used until `help` returns.
+                let before = CALLER.replace((&mut caller as *mut Caller<()>).cast());
+                help(place, args as u32, count as u32, out as u32);
+                CALLER.set(before);
+            });
             table.set(&mut self.ctx, place as u64, Ref::Func(Nullable::Val(f))).unwrap();
         }
         for (name, e) in [("memory", Extern::Memory(memory)), ("lib", Extern::Table(table)), ("fuel", Extern::Global(self.fuel))] { self.linker.define("g", name, e).unwrap(); }
@@ -33,19 +48,26 @@ impl Machine for Wasmi {
     fn compile(&mut self, bytes: &[u8], count: u32) -> Option<u32> {
         wasmparser::validate(bytes).expect("a valid module");
         let module = Module::new(self.linker.engine(), bytes).ok()?;
-        let i = self.linker.instantiate_and_start(&mut self.ctx, &module).ok()?;
+        let i = ctx!(self, c => self.linker.instantiate_and_start(c, &module)).ok()?;
         let first = self.kernels.len() as u32;
-        for k in 0..count { self.kernels.push(Some(i.get_typed_func(&self.ctx, &format!("k{k}")).ok()?)) }
+        for k in 0..count { self.kernels.push(Some(ctx!(self, c => i.get_typed_func(c, &format!("k{k}"))).ok()?)) }
         Some(first)
     }
     fn release(&mut self, first: u32, count: u32) { for k in first..first + count { self.kernels[k as usize] = None } }
     fn call(&mut self, kernel: u32, frame: u32, rows: u32) -> bool {
         self.calls += 1;
         let k = self.kernels[kernel as usize].expect("a kernel that is still there");
-        k.call(&mut self.ctx, (frame as i32, rows as i32)).expect("no trap") == 0
+        ctx!(self, c => k.call(c, (frame as i32, rows as i32))).expect("no trap") == 0
     }
-    fn refuel(&mut self) { self.fuel.set(&mut self.ctx, Val::I32(i32::MAX)).unwrap() }
-    fn now(&self) -> f64 { self.now }
+    fn refuel(&mut self) { self.set_fuel(i32::MAX) }
+    fn script(&mut self, function: u32, frame: u32, base: u32, fuel: i32) -> i32 {
+        self.set_fuel(fuel);
+        let k = self.kernels[function as usize].expect("a script that is still there");
+        k.call(&mut self.ctx, (frame as i32, base as i32)).expect("no trap")
+    }
+    fn fuel(&mut self) -> i32 { let g = self.fuel; match ctx!(self, c => g.get(c)) { Val::I32(n) => n, _ => 0 } }
+    fn set_fuel(&mut self, n: i32) { let g = self.fuel; ctx!(self, c => g.set(c, Val::I32(n))).unwrap() }
+    fn now(&self) -> f64 { self.now + self.since.map_or(0.0, |s| s.elapsed().as_secs_f64() / 86_400.0) }
     fn seed(&self) -> u32 { 7 }
 }
 

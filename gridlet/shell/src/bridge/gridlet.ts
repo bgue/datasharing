@@ -24,6 +24,8 @@ export interface Options {
   signal?: AbortSignal;
   /** Keep the book on this device under this name, and pick it up from there next time. Nothing is kept if left out. */
   keep?: string;
+  /** People may write scripts: there is a Do… button. Buttons that run them work without this. */
+  scripts?: boolean;
   /** Makes what people see: the grid, if left out. With `null` there is nothing to see, only the calls below. */
   view?: (() => View) | null;
 }
@@ -75,7 +77,7 @@ export interface Gridlet {
 export type Starting = Promise<Gridlet> & { destroy(): Promise<void> };
 
 /** The view used when the host names none. The package's entry sets it, so that the bridge doesn't depend on the grid. */
-export const defaults: { view?: () => View } = {};
+export const defaults: { view?: (options: Options) => View } = {};
 
 /** `grid-let` elements made here, which mustn't start themselves. */
 export const managed = new WeakSet<Element>();
@@ -174,7 +176,7 @@ class Grid implements Gridlet {
       status: () => this.status,
       takeOver: () => this.takeOver(),
     };
-    this.#view = make();
+    this.#view = make(this.options);
     await this.#view.mount(root, stage);
   }
 

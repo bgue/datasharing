@@ -24,6 +24,7 @@ before(() => {
     },
     library: (place, index) => lib.set(place, core.__indirect_function_table.get(index)),
     set_fuel: n => { fuel.value = n; },
+    seed: () => 1, release() {}, fuel: () => fuel.value, now: () => performance.now(), random: () => Math.random(), answer() {}, changed() {}, today: () => 0,
     said: (what, n, at, length) => said.push([['tell', 'failed', 'kept', 'mistake', 'stopped'][what], n, text(at, length)]),
   };
   core = new WebAssembly.Instance(new WebAssembly.Module(readFileSync(crate + 'target/wasm32-unknown-unknown/release/script_bench.wasm')), { host }).exports;

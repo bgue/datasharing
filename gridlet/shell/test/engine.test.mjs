@@ -264,7 +264,7 @@ test('the outline, and requests for later', async () => {
   const o = outline(), s = o.sheets[0];
   assert.deepEqual([s.dataRows, s.shownRows, s.hidden, s.heights, s.usedRows, s.usedCols, s.columns[0].at, s.columns[0].px, o.canUndo, o.canRedo], [4, 1048575, [{ from: 2, count: 1 }], [{ at: 3, px: 40 }], 4, 3, 0, 90, true, false]);
   c.type('C2', ''); assert.equal(outline().sheets[0].usedCols, 1);
-  for (const r of [{ ask: 'run', script: 'a', handler: 'b' }, { ask: 'answer', pause: 'a', value: { t: 'blank' } }, { ask: 'stop' }]) { const a = c.say(r); assert.equal(a.why, 'locked'); assert.ok(a.message.length > 5); }
+  assert.equal(c.say({ ask: 'run', script: 'a', handler: 'b' }).why, 'unknown'); assert.equal(c.say({ ask: 'answer', pause: 'a', value: { t: 'blank' } }).why, 'unknown'); assert.equal(c.say({ ask: 'stop' }).say, 'done');
   assert.equal(c.say({ ask: 'nonsense' }).say, 'refused');
 });
 

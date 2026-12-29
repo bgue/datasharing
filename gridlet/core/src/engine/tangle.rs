@@ -121,7 +121,7 @@ impl<M: Machine> Engine<M> {
     }
     fn within(&self, t: &Tangle, p: u32) -> bool { let pt = &self.graph.points[p as usize]; pt.round == self.job.round && pt.comp == t.comp }
     /// Which point works out a cell, if any.
-    fn maker(&self, (sheet, row, col): (u16, u32, u32)) -> Option<u32> {
+    pub(super) fn maker(&self, (sheet, row, col): (u16, u32, u32)) -> Option<u32> {
         let p = self.graph.cells.get(sheet, row, col);
         if p != 0 { return Some(p) }
         self.graph.rule(sheet, col).filter(|_| self.sheets[sheet as usize].by_rule(row, col))

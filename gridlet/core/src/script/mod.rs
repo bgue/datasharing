@@ -47,6 +47,8 @@ pub struct Old { pub kind: u8, pub payload: u64 }
 /// `Store::tidy`, which moves text that compiled code may hold.
 pub trait Book {
     fn store(&mut self) -> &mut Store;
+    /// Slots of its own that `Store::tidy` must know of.
+    fn slots(&self) -> Vec<u32> { vec![] }
     /// The sheet that `b2` is on.
     fn home(&self) -> u16;
     fn sheet(&self, name: &str) -> Option<u16>;
@@ -113,6 +115,11 @@ mod own {
     pub const TOO_MANY_CHANGES: u64 = 4;
     pub const TOO_LONG: u64 = 5;
 }
+
+/// When something runs, from the words after `on`.
+pub fn event(text: &str) -> Option<Event> { read::read(&format!("on {}\nend", text.lines().next()?)).0.handlers.pop().map(|h| h.event) }
+/// The number of the handler for this in a script, mistakes elsewhere aside. Capitals are ignored.
+pub fn handler(text: &str, event: &Event) -> Option<usize> { read::read(text).0.handlers.iter().position(|h| h.event.same(event)) }
 
 /// Reads and compiles a script, or gives every mistake found, in the order of the lines.
 pub fn compile(text: &str, book: &dyn Book) -> Result<Program, Vec<Mistake>> {

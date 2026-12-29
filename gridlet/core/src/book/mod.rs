@@ -225,6 +225,7 @@ impl Live {
         self.looks.iter().find(|l| l.name.to_lowercase() == name)
     }
     pub fn region(&self) -> &str { &self.region }
+    pub fn scripts(&self) -> &[Script] { &self.scripts }
     pub fn names(&self) -> Vec<NamedRange> {
         let mut names = self.names.clone();
         names.sort_by_cached_key(|n| (n.name.to_lowercase(), n.name.clone()));

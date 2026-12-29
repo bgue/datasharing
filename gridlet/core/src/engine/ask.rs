@@ -22,7 +22,7 @@ const HISTORY: usize = 200;
 
 type R<T> = Result<T, Refused>;
 fn no<T>(why: Refusal, message: &str) -> R<T> { Err(Refused { why, op: 0, message: message.into() }) }
-fn done() -> Reply { Reply::Done { tx: None, changes: None, book: None, outline: None, values: None, text: None, summary: None, cell: None } }
+pub(super) fn done() -> Reply { Reply::Done { tx: None, changes: None, book: None, outline: None, values: None, text: None, summary: None, cell: None } }
 fn one(at: &CellRef) -> Range { Range { sheet: at.sheet.clone(), row: at.row, col: at.col, rows: Some(1), cols: Some(1) } }
 /// Sorted ids as runs, joined where they can be.
 fn runs(ids: impl Iterator<Item = u32>) -> Vec<Run> {
@@ -40,16 +40,23 @@ impl<M: Machine> Engine<M> {
         }
     }
     pub fn take(&mut self, m: Message) {
-        self.queue.push_back(m);
+        // Stop is for now, whatever else is waiting.
+        if let Request::Stop {} = m.request {
+            self.stop_script();
+            self.said.push((Answer { n: Some(m.n), reply: done() }, None));
+        } else { self.queue.push_back(m) }
         self.serve();
-        if self.job.active {
+        if self.playing() { self.play_on() } else if self.job.active && self.play.is_none() {
             self.work();
             // What is ready is worth seeing. The rest is marked.
             if self.job.active { self.show() }
         }
     }
     /// One slice of work. True if there is more.
-    pub fn more(&mut self) -> bool { if self.job.active { self.work() } self.job.active }
+    pub fn more(&mut self) -> bool {
+        if self.play.is_some() { if self.job.active || self.playing() { self.play_on() } } else if self.job.active { self.work() }
+        self.job.active || self.playing()
+    }
     fn work(&mut self) {
         if self.slice() { return }
         self.report();
@@ -59,23 +66,25 @@ impl<M: Machine> Engine<M> {
     fn report(&mut self) {
         let changes = self.changed();
         let last = self.owed.len();
-        for (i, (n, tx)) in std::mem::take(&mut self.owed).into_iter().enumerate() {
-            let mut reply = done();
+        for (i, (n, tx, refused)) in std::mem::take(&mut self.owed).into_iter().enumerate() {
+            let mut reply = refused.map_or_else(done, |r| Reply::Refused { why: r.why, op: None, message: r.message });
             if let Reply::Done { tx: t, changes: c, .. } = &mut reply { if i + 1 == last && tx.is_some() { *c = changes.clone() } *t = tx; }
             self.said.push((Answer { n: Some(n), reply }, None));
         }
         self.show();
     }
-    fn serve(&mut self) {
+    pub(super) fn serve(&mut self) {
         while let Some(m) = self.queue.front() {
             use Request as Q;
-            let waits = matches!(m.request, Q::SortBy { .. } | Q::FilterBy { .. } | Q::Read { .. } | Q::Save {} | Q::Summary { .. } | Q::Edge { .. } | Q::TextOf { .. });
-            if self.job.active && waits { return }
+            let waits = matches!(m.request, Q::SortBy { .. } | Q::FilterBy { .. } | Q::Read { .. } | Q::Summary { .. } | Q::Edge { .. } | Q::TextOf { .. });
+            if waits && (self.job.active || self.behind()) { return }
+            // The book itself is ready even while a script is busy with the cells.
+            if self.job.active && (matches!(m.request, Q::Run { .. }) || matches!(m.request, Q::Save {}) && self.play.is_none()) { return }
             let window = matches!(m.request, Q::Window { .. });
             let Some(Message { n, request }) = self.queue.pop_front() else { return };
             match self.answer(n, request) {
                 Ok(Some(reply)) => self.said.push((Answer { n: Some(n), reply }, None)),
-                Ok(None) => if !self.job.active { self.report() },
+                Ok(None) => if !self.job.active && self.play.is_none() { self.report() },
                 Err(r) => self.said.push((Answer { n: Some(n), reply: Reply::Refused { why: r.why, op: Some(r.op), message: r.message } }, None)),
             }
             if window { self.show() }
@@ -86,8 +95,13 @@ impl<M: Machine> Engine<M> {
     /// None if the answer comes when the values are ready.
     fn answer(&mut self, n: u32, request: Request) -> R<Option<Reply>> {
         if !matches!(request, Request::Load { .. }) { self.live()?; }
+        use Request as Q;
+        if self.play.is_some() {
+            if matches!(request, Q::Load { .. }) { self.stop_script() }
+            if matches!(request, Q::Apply { .. } | Q::Type { .. } | Q::TypeAll { .. } | Q::Fill { .. } | Q::Copy { .. } | Q::Paste { .. } | Q::SortBy { .. } | Q::FilterBy { .. } | Q::Undo {} | Q::Redo {} | Q::Run { .. }) { return no(Refusal::Locked, words::IN_USE) }
+        }
         match request {
-            Request::Load { book, journal, .. } => { self.load(n, book, &journal)?; self.owed.push((n, None)); Ok(None) }
+            Request::Load { book, journal, trusted } => { self.load(n, book, &journal)?; self.trusted = trusted; self.owed.push((n, None, None)); Ok(None) }
             Request::Apply { tx } => self.apply(n, tx),
             Request::Type { at, text } => {
                 self.place(&at)?;
@@ -130,7 +144,9 @@ impl<M: Machine> Engine<M> {
             Request::Summary { at } => { let s = self.summary(&at)?; Ok(Some(with(|r| if let Reply::Done { summary, .. } = r { *summary = Some(s) }))) }
             Request::Edge { from, down, right } => { let c = self.edge(&from, down, right)?; Ok(Some(with(|r| if let Reply::Done { cell, .. } = r { *cell = Some(c) }))) }
             Request::TextOf { at } => { let t = self.text_of(&at)?; Ok(Some(with(|r| if let Reply::Done { text, .. } = r { *text = Some(t) }))) }
-            Request::Run { .. } | Request::Answer { .. } | Request::Stop {} => no(Refusal::Locked, words::NOT_YET),
+            Request::Run { script, handler } => self.begin_script(n, &script, &handler),
+            Request::Answer { pause, value } => self.answer_script(&pause, value),
+            Request::Stop {} => Ok(Some(done())),
         }
     }
 
@@ -155,7 +171,7 @@ impl<M: Machine> Engine<M> {
         self.open(live);
         Ok(())
     }
-    fn recall(&mut self, region: String, now: f64, seed: u32) { (self.env.region, self.env.now, self.env.random) = (region, now, seed as u64) }
+    fn recall(&mut self, region: String, now: f64, seed: u32) { (self.env.region, self.env.now, self.env.random, self.seed) = (region, now, seed as u64, seed) }
     /// A transaction for a request.
     fn make(&mut self, n: u32, label: &str, ops: Vec<Op>) -> R<Option<Reply>> {
         if ops.is_empty() { return Ok(Some(done())) }
@@ -163,7 +179,7 @@ impl<M: Machine> Engine<M> {
         let seed = self.machine.seed();
         self.apply(n, Transaction { id: format!("{seed:08x}-{}", self.made), by: By::User, label: label.into(), ops, now: self.machine.now(), seed })
     }
-    fn apply(&mut self, n: u32, tx: Transaction) -> R<Option<Reply>> {
+    pub(super) fn apply(&mut self, n: u32, tx: Transaction) -> R<Option<Reply>> {
         let moves = moving(&tx);
         let before = self.before(&moves);
         let Some(live) = &mut self.live else { return no(Refusal::Unknown, words::NOTHING_OPEN) };
@@ -189,14 +205,14 @@ impl<M: Machine> Engine<M> {
     }
     fn changed_by(&mut self, n: u32, tx: String, touched: &Touched, before: super::edit::Before, now: f64, seed: u32) {
         // Changes still being worked out for an earlier request are told with this one's, but not those of an opened book.
-        let more = self.job.active && !self.changes.off;
+        let more = (self.job.active || self.changes.kept) && !self.changes.off;
         self.interrupt();
         if !more { self.changes = calc::Changes::default() }
         let region = self.live.as_ref().map_or_else(String::new, |l| l.region().to_string());
         self.recall(region, now, seed);
         self.carry(touched, before);
         self.soil_volatile();
-        self.owed.push((n, Some(tx)));
+        self.owed.push((n, Some(tx), None));
         self.start();
     }
     /// What changed since the last answer. None if it is too much to list.
@@ -327,6 +343,8 @@ impl<M: Machine> Engine<M> {
     fn save(&self) -> R<Book> {
         let live = self.live()?;
         let mut book = live.save();
+        // The values are a script's by now, but the book is as it was before.
+        if self.play.is_some() { return Ok(book) }
         for (s, sheet) in book.sheets.iter_mut().enumerate() {
             for c in sheet.cells.iter_mut().filter(|c| matches!(c.content, Some(Content::Formula { .. }))) {
                 if let (Some(row), Some(col)) = (live.row_at(&sheet.id, c.row), live.col_at(&sheet.id, c.col)) { c.last = Some(self.cell_value(s as u16, row, col)) }
@@ -339,7 +357,8 @@ impl<M: Machine> Engine<M> {
         let s = self.place(at)?;
         let (live, region) = (self.live()?, &self.env.region);
         let formula = |text: &str| format!("={}", patter::show_formula(text, region));
-        let Some(content) = live.content(&at.sheet, at.row, at.col) else {
+        let own = self.scripted(s, at.row, at.col);
+        let Some(content) = own.as_ref().or(live.content(&at.sheet, at.row, at.col)) else {
             // A cell that a rule fills starts with the rule, as it reads on this row.
             let sheet = &self.sheets[s as usize];
             if !sheet.by_rule(at.row, at.col) { return Ok(String::new()) }

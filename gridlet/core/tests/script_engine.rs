@@ -1,0 +1,254 @@
+//! Scripts on the real engine: C2 section 7. Compiled code runs in wasmi.
+#[allow(dead_code)]
+mod engine_help;
+use engine_help::*;
+use gridlet_core::c1::*;
+use serde_json::{json, Value as Json};
+
+/// Items, prices, quantities, and a rule for the total, with sums, a running balance and a list beside them.
+fn shop(source: &str) -> T {
+    let mut t = T::with(json!({"headings": 1, "columns": [{"id": 0, "name": "item"}, {"id": 1, "name": "price"}, {"id": 2, "name": "quantity"},
+        {"id": 3, "name": "total", "rule": {"text": "price * quantity", "dialect": "patter"}}], "buttons": [{"id": "b1", "label": "Go"}]}));
+    for (r, (item, price, quantity)) in [("Tea", "2.5", "4"), ("Milk", "1", "12"), ("Bread", "3", "1"), ("Jam", "4.5", "2")].into_iter().enumerate() {
+        for (c, text) in [("A", item), ("B", price), ("C", quantity)] { t.typed(&format!("{c}{}", r + 2), text); }
+    }
+    for (at, text) in [("F1", "=SUM(total)"), ("F2", "=F1*2"), ("G2", "=B2"), ("G3", "=G2+B3"), ("G4", "=G3+B4"), ("G5", "=G4+B5"), ("H1", "=SUM(B2:B5)"), ("I1", "=RAND()+B2*0"), ("J1", "=COUNTA(A2:A9)")] { t.typed(at, text); }
+    script(&mut t, source);
+    t.news.clear();
+    t
+}
+fn script(t: &mut T, source: &str) { t.apply(json!([{"op": "script", "id": "x1", "source": source}])); }
+fn go(t: &mut T) -> Json { serde_json::to_value(t.say(json!({"ask": "run", "script": "x1", "handler": "click of [go]"}))).unwrap() }
+/// `on click of [Go]` around some lines.
+fn click(lines: &str) -> String { format!("on click of [Go]\n{lines}\nend") }
+fn all(t: &mut T) -> Json { t.read(json!({"sheet": "s1", "row": 0, "col": 0, "rows": 40, "cols": 14})) }
+fn message(r: &Json) -> &str { r["message"].as_str().unwrap_or_else(|| panic!("not refused: {r}")) }
+
+/// Sends without waiting for the answer, which may never come by itself.
+fn send(t: &mut T, n: u32, request: Json) { t.e.ask(json!({"n": n, "request": request}).to_string().as_bytes()); }
+fn work(t: &mut T, slices: u32) -> Vec<Json> {
+    let mut out = vec![];
+    for i in 0..=slices {
+        // The clock has to move, or nothing is ever shown.
+        t.e.machine.now += 0.02 / 86_400.0;
+        let more = i < slices && t.e.more();
+        out.extend(t.e.answers().into_iter().map(|a| serde_json::to_value(a.0).unwrap()));
+        if !more { break }
+    }
+    out
+}
+fn start(t: &mut T) -> Vec<Json> { send(t, 900, json!({"ask": "run", "script": "x1", "handler": "click of [Go]"})); work(t, 1000) }
+fn pause(said: &[Json]) -> Json { said.iter().find(|a| a["reply"]["say"] == "pause").unwrap_or_else(|| panic!("no pause in {said:?}"))["reply"].clone() }
+fn reply(said: &[Json], n: u32) -> Json { said.iter().find(|a| a["n"] == n).unwrap_or_else(|| panic!("no answer {n} in {said:?}"))["reply"].clone() }
+fn answer(t: &mut T, n: u32, pause: &Json, value: Json) -> Vec<Json> { send(t, n, json!({"ask": "answer", "pause": pause["pause"], "value": value})); work(t, 1000) }
+
+#[test]
+fn one_step_to_undo() {
+    let mut t = shop(&click("repeat for each row in Shop\nset row.price to row.price * 2\nend\nset k1 to f1"));
+    let before = all(&mut t);
+    let r = go(&mut t);
+    assert_eq!(r["say"], "done", "{r}");
+    assert_eq!((t.show("B2"), t.show("D3"), t.show("F1"), t.show("K1"), t.show("G5")), ("5".into(), "24".into(), "68".into(), "68".into(), "22".into()));
+    let [Reply::Journal { entry: JournalEntry::Do { tx } }] = &t.news[..] else { panic!("{:?}", t.news) };
+    assert_eq!((tx.by, tx.label.as_str(), tx.ops.len()), (By::Script, "Go", 2), "{tx:?}");
+    let b2 = r["changes"].as_array().unwrap().iter().find(|c| c["row"] == 1 && c["col"] == 1).unwrap();
+    assert_eq!((&b2["before"]["v"], &b2["after"]["v"]), (&json!(2.5), &json!(5.0)));
+    let after = all(&mut t);
+    t.ask(json!({"ask": "undo"}));
+    let undone = all(&mut t);
+    for (r, line) in before.as_array().unwrap().iter().enumerate() { for (c, v) in line.as_array().unwrap().iter().enumerate() { if (r, c) != (0, 8) { assert_eq!(v, &undone[r][c], "{r} {c}") } } }
+    t.ask(json!({"ask": "redo"}));
+    assert_eq!(t.show("F1"), "68");
+    assert_eq!(after[0][5], all(&mut t)[0][5]);
+}
+
+#[test]
+fn formulas_are_right_while_it_runs() {
+    let mut t = shop(&click("set b2 to 10\nset k1 to f2\nset k2 to d2\nset b3 to 0\nset k3 to g5\nset k4 to sum(Shop.total)\nset a6 to \"Salt\"\nset b6 to 1\nset c6 to 7\nset k5 to d6\nset k6 to j1\nset k7 to sum(Shop.total) & \"\"\nset f1 to 5\nset k8 to f2\nset a6 to \"\"\nset k9 to j1"));
+    let r = go(&mut t);
+    assert_eq!(r["say"], "done", "{r}");
+    let got: Vec<String> = (1..=9).map(|i| t.show(&format!("K{i}"))).collect();
+    assert_eq!(got, ["128", "40", "17.5", "52", "7", "5", "\"59\"", "10", "5"], "empty text is still text");
+}
+
+#[test]
+fn failing_puts_everything_back() {
+    for end in ["set z to 1 / 0\nset k1 to z", "set k1 to \"a\" * 2", "set b2 to f1 / 0", "do loop1()"] {
+        let functions = "to loop1()\ndo loop1()\nend\n";
+        let mut t = shop(&format!("{functions}{}", click(&format!("set f1 to 3\nset g3 to \"x\"\nset d2 to 9\nset a20 to 5\nset b2 to 1\nset b2 to \"a\"\nset b2 to \"b\"\nset a5 to \"\"\nset b5 to \"\"\nset c5 to \"\"\n{end}"))));
+        let before = all(&mut t);
+        let r = go(&mut t);
+        assert!(message(&r).starts_with("Line "), "{r}");
+        assert_eq!(before, all(&mut t), "after {end}");
+        assert!(t.news.is_empty(), "nothing journalled");
+        // Formulas live on.
+        t.typed("B2", "4");
+        assert_eq!((t.show("D2"), t.show("F1"), t.show("G3")), ("16".into(), "40".into(), "5".into()));
+    }
+}
+
+#[test]
+fn asking_and_telling() {
+    let mut t = shop(&click("ask \"How much?\" as number start 3 into much\nset b2 to much\ntell \"Total \" & f1 quietly\nwait 2 seconds\ntell \"Done\"\nask \"Which?\" from Shop.item into which\nset k1 to which\nask \"Sure?\" as yes no into sure\nset k2 to sure"));
+    let p = pause(&start(&mut t));
+    assert_eq!(p["wants"], json!({"want": "ask", "text": "How much?", "kind": "number", "start": {"t": "number", "v": 3.0}}));
+    // Only the script changes the sheet, but looking is free.
+    send(&mut t, 901, json!({"ask": "type", "at": {"sheet": "s1", "row": 0, "col": 0}, "text": "hello"}));
+    send(&mut t, 902, json!({"ask": "read", "at": {"sheet": "s1", "row": 1, "col": 1, "rows": 1, "cols": 1}}));
+    send(&mut t, 903, json!({"ask": "window", "sheet": "s1", "row": 0, "col": 0, "rows": 9, "cols": 9}));
+    send(&mut t, 904, json!({"ask": "undo"}));
+    let said = work(&mut t, 10);
+    assert_eq!((&reply(&said, 901)["why"], &reply(&said, 904)["why"]), (&json!("locked"), &json!("locked")));
+    assert_eq!((&reply(&said, 902)["values"][0][0]["v"], &reply(&said, 903)["say"]), (&json!(2.5), &json!("done")));
+    let said = answer(&mut t, 905, &p, json!({"t": "text", "v": "lots"}));
+    assert_eq!(reply(&said, 905)["why"], "bad_value", "asked again");
+    let said = answer(&mut t, 906, &p, json!({"t": "text", "v": "10"}));
+    let wants: Vec<&Json> = said.iter().filter(|a| a["reply"]["say"] == "pause").map(|a| &a["reply"]["wants"]).collect();
+    assert_eq!(wants, [&json!({"want": "note", "text": "Total 64"}), &json!({"want": "wait", "seconds": 2.0})]);
+    let wait = said.iter().rfind(|a| a["reply"]["say"] == "pause").unwrap()["reply"].clone();
+    assert_eq!(reply(&answer(&mut t, 907, &p, json!({"t": "blank"})), 907)["why"], "unknown", "already answered");
+    let tell = pause(&answer(&mut t, 908, &wait, json!({"t": "blank"})));
+    assert_eq!(tell["wants"], json!({"want": "tell", "text": "Done"}));
+    let which = pause(&answer(&mut t, 909, &tell, json!({"t": "blank"})));
+    assert_eq!(which["wants"]["choices"].as_array().unwrap().len(), 4);
+    let sure = pause(&answer(&mut t, 910, &which, json!({"t": "text", "v": "Jam"})));
+    assert_eq!(sure["wants"]["kind"], "yes no");
+    let said = answer(&mut t, 911, &sure, json!({"t": "bool", "v": true}));
+    assert_eq!(reply(&said, 900)["say"], "done");
+    assert_eq!((t.show("K1"), t.show("K2"), t.show("B2")), ("\"Jam\"".into(), "true".into(), "10".into()));
+}
+
+#[test]
+fn stopping_at_any_time() {
+    // In a loop without end, with the screen showing how far it is.
+    let mut t = shop(&click("repeat while true\nset b2 to b2 + 1\nset n to f1\nend"));
+    t.e.machine.since = Some(std::time::Instant::now());
+    t.ask(json!({"ask": "window", "sheet": "s1", "row": 0, "col": 0, "rows": 9, "cols": 9}));
+    let before = all(&mut t);
+    send(&mut t, 900, json!({"ask": "run", "script": "x1", "handler": "click of [Go]"}));
+    let said = work(&mut t, 30);
+    assert!(said.iter().filter(|a| a["reply"]["say"] == "view").count() > 1, "progress is shown");
+    assert!(said.iter().all(|a| a["n"] != 900));
+    send(&mut t, 901, json!({"ask": "read", "at": {"sheet": "s1", "row": 1, "col": 1, "rows": 1, "cols": 3}}));
+    let line = reply(&work(&mut t, 5), 901)["values"][0].clone();
+    assert_eq!(line[0]["v"].as_f64().unwrap() * 4.0, line[2]["v"].as_f64().unwrap(), "values asked for are all right");
+    send(&mut t, 902, json!({"ask": "stop"}));
+    let said = work(&mut t, 1000);
+    assert_eq!((&reply(&said, 902)["say"], message(&reply(&said, 900))), (&json!("done"), "Stopped. Everything is as it was before."));
+    assert_eq!(before, all(&mut t));
+    // While it waits for an answer.
+    script(&mut t, &click("set b2 to 100\nask \"?\" into x"));
+    let before = all(&mut t);
+    pause(&start(&mut t));
+    send(&mut t, 903, json!({"ask": "stop"}));
+    assert_eq!(reply(&work(&mut t, 1000), 900)["say"], "refused");
+    assert_eq!(before, all(&mut t));
+    // With nothing to stop.
+    t.ask(json!({"ask": "stop"}));
+}
+
+#[test]
+fn saving_gives_the_book_from_before() {
+    let mut t = shop(&click("set b2 to 100\nset f1 to 1\nask \"?\" into x"));
+    let p = pause(&start(&mut t));
+    send(&mut t, 901, json!({"ask": "save"}));
+    send(&mut t, 902, json!({"ask": "source", "at": {"sheet": "s1", "row": 1, "col": 1}}));
+    let said = work(&mut t, 10);
+    let book = reply(&said, 901)["book"].clone();
+    let cells = book["sheets"][0]["cells"].as_array().unwrap();
+    assert!(cells.iter().any(|c| c["content"]["v"] == json!(2.5)) && !cells.iter().any(|c| c["content"]["v"] == json!(100.0)));
+    assert_eq!(reply(&said, 902)["text"], "100");
+    assert_eq!(reply(&answer(&mut t, 903, &p, json!({"t": "blank"})), 900)["say"], "done");
+    assert_eq!(t.show("F1"), "1");
+}
+
+#[test]
+fn finding_the_script_of_a_button() {
+    let mut t = shop("on open\nset k1 to 1\nend");
+    t.apply(json!([{"op": "script", "id": "x2", "source": "on click of [Go]\nset k1 to 2\nend"}]));
+    let run = |t: &mut T, id: &str, what: &str| serde_json::to_value(t.say(json!({"ask": "run", "script": id, "handler": what}))).unwrap();
+    assert_eq!(run(&mut t, "", "click of [GO]")["say"], "done");
+    assert_eq!(t.show("K1"), "2");
+    assert_eq!(run(&mut t, "x1", "open")["say"], "done");
+    assert_eq!(t.show("K1"), "1");
+    assert!(message(&run(&mut t, "", "click of [Stop]")).contains("on click of [Stop]"));
+    assert_eq!(run(&mut t, "gone", "open")["why"], "unknown");
+    // Without a handler nothing runs, and every mistake comes back.
+    assert_eq!(run(&mut t, "x1", "")["say"], "done");
+    script(&mut t, "on open\nsett k1 to 1\nend\non click of [Go]\nset k1 to\nend");
+    let r = run(&mut t, "x1", "");
+    let lines: Vec<&str> = message(&r).lines().map(|l| &l[..7]).collect();
+    assert_eq!(lines, ["Line 2:", "Line 5:"]);
+}
+
+#[test]
+fn a_book_from_someone_else_runs_nothing() {
+    let mut t = shop(&click("set k1 to 1"));
+    let book = t.ask(json!({"ask": "save"}))["book"].clone();
+    t.ask(json!({"ask": "load", "book": book, "journal": [], "trusted": false}));
+    assert_eq!(go(&mut t)["why"], "locked");
+    assert_eq!(t.show("K1"), "");
+}
+
+#[test]
+fn trying_undoes_only_the_try() {
+    let mut t = shop(&click("set b2 to 7\ntry\nset f1 to 1\nset b2 to 8\nset b2 to 9\nset b3 to 1 / 0\notherwise\nset k1 to f1\nend\nset k2 to b2"));
+    let r = go(&mut t);
+    assert_eq!(r["say"], "done", "{r}");
+    assert_eq!((t.show("K1"), t.show("K2"), t.show("F1"), t.show("B2")), ("52".into(), "7".into(), "52".into(), "7".into()));
+}
+
+/// The same steps as a script and as edits by hand must leave the same sheet, and a script that fails after them must
+/// leave the one from before.
+#[test]
+fn random_steps_agree_with_edits() {
+    let mut seed = 20_261_229u64;
+    let mut below = |n: u64| { seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407); (seed >> 33) % n };
+    for round in 0..60 {
+        let lists = round % 3 == 0;
+        let mut hand = shop("");
+        if lists { hand.typed("L2", "=FILTER(B2:B5, B2:B5 > 2)"); hand.typed("M1", "=SUM(L1:L9)"); }
+        let mut lines = String::new();
+        let begun = all(&mut hand);
+        for _ in 0..12 {
+            let row = below(8) + 1;
+            let to = format!("{}{row}", ["b", "c", "d", "f", "g", "a", "l"][below(7) as usize]);
+            match below(5) {
+                0 | 1 => { let v = below(9); lines += &format!("set {to} to {v}\n"); hand.typed(&to.to_uppercase(), &v.to_string()); }
+                2 => { lines += &format!("set {to} to missing\n"); lines = format!("set missing to blank\n{}", lines.replace("set missing to blank\n", "")); clear(&mut hand, &to.to_uppercase()); }
+                _ => {
+                    let from = ["f1", "f2", "g5", "h1", "d3", "j1", "l3", "m1", "g3", "d6"][below(10) as usize];
+                    let v = hand.value(&from.to_uppercase());
+                    if v["t"] == "problem" { continue }
+                    lines += &format!("set {to} to {from}\n");
+                    let (row, col) = at_of(&to.to_uppercase());
+                    hand.apply(json!([{"op": "set", "at": {"sheet": "s1", "row": row, "col": col, "rows": 1, "cols": 1}, "cells": [[v]]}]));
+                }
+            }
+        }
+        let mut t = shop("");
+        if lists { t.typed("L2", "=FILTER(B2:B5, B2:B5 > 2)"); t.typed("M1", "=SUM(L1:L9)"); }
+        script(&mut t, &click(&format!("{lines}set z to 1 / 0\nset n1 to z")).replace("missing", "nothing1"));
+        let before = all(&mut t);
+        assert_eq!(before.as_array().unwrap()[1..], begun.as_array().unwrap()[1..]);
+        assert_eq!(go(&mut t)["say"], "refused");
+        assert_eq!(all(&mut t), before, "failing: {lines}");
+        script(&mut t, &click(&lines).replace("missing", "nothing1"));
+        let r = go(&mut t);
+        assert_eq!(r["say"], "done", "{r} {lines}");
+        // Random numbers aside, which are new after every change.
+        let (mut a, mut b) = (all(&mut t), all(&mut hand));
+        a[0][8] = Json::Null;
+        b[0][8] = Json::Null;
+        assert_eq!(a, b, "{lines}");
+    }
+}
+fn clear(t: &mut T, at: &str) { let (row, col) = at_of(at); t.apply(json!([{"op": "set", "at": {"sheet": "s1", "row": row, "col": col, "rows": 1, "cols": 1}, "cells": [[{"t": "blank"}]]}])); }
+
+#[test]
+fn many_writes() {
+    let mut t = shop(&click("set n to 0\nrepeat 3000 times\nset n to n + 1\nset k1 to \"some text \" & n\nset b2 to n\nset k2 to f1\nend"));
+    let r = go(&mut t);
+    assert_eq!(r["say"], "done", "{r}");
+    assert_eq!((t.show("K1"), t.show("K2")), ("\"some text 3000\"".into(), "12024".into()));
+}

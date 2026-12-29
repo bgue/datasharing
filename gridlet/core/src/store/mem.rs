@@ -30,18 +30,23 @@ impl Mem {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-struct Arena { base: *mut u8, top: u32, spare: std::collections::HashMap<u32, Vec<u32>> }
+struct Arena { /** What the system gave. */ whole: *mut u8, base: *mut u8, top: u32, spare: std::collections::HashMap<u32, Vec<u32>> }
 
 #[cfg(not(target_arch = "wasm32"))]
 impl Mem {
     /// Reserved, not used: the system hands out pages as they are touched.
     pub const ROOM: usize = 256 << 20;
-    fn layout() -> std::alloc::Layout { std::alloc::Layout::from_size_align(Self::ROOM, 65_536).unwrap() }
+    /// What a WebAssembly runner wants its memory aligned to.
+    const PAGE: usize = 65_536;
+    /// Only a small alignment gets zeroed pages from the system. For a larger one Rust writes the zeros itself, and then
+    /// all 256 MB are in use from the start. So the start of a page is looked for inside a slightly larger block.
+    fn layout() -> std::alloc::Layout { std::alloc::Layout::from_size_align(Self::ROOM + Self::PAGE, 16).unwrap() }
     pub fn new() -> Mem {
         // SAFETY: the size isn't 0.
-        let base = unsafe { std::alloc::alloc_zeroed(Self::layout()) };
-        assert!(!base.is_null(), "no room for the test memory");
-        Mem { arena: Arena { base, top: 1024, spare: Default::default() } }
+        let whole = unsafe { std::alloc::alloc_zeroed(Self::layout()) };
+        assert!(!whole.is_null(), "no room for the test memory");
+        let base = whole.wrapping_add(whole.align_offset(Self::PAGE));
+        Mem { arena: Arena { whole, base, top: 1024, spare: Default::default() } }
     }
     /// Zeroed.
     pub fn alloc(&mut self, size: u32) -> u32 {
@@ -67,7 +72,7 @@ impl Mem {
 #[cfg(not(target_arch = "wasm32"))]
 impl Drop for Mem {
     // SAFETY: allocated in `new` with the same layout.
-    fn drop(&mut self) { unsafe { std::alloc::dealloc(self.arena.base, Self::layout()) } }
+    fn drop(&mut self) { unsafe { std::alloc::dealloc(self.arena.whole, Self::layout()) } }
 }
 
 // Compiled code writes this memory too, so it is only touched through raw pointers and never borrowed for long.

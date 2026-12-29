@@ -64,6 +64,8 @@ impl Forms {
     pub fn get(&self, f: u32) -> &Rc<Form> { &self.list[f as usize] }
     pub fn slots(&self) -> &[u32] { &self.slots }
     pub fn count(&self) -> usize { self.list.len() }
+    /// Whether any answer can be a list.
+    pub fn listy(&self) -> bool { self.list.iter().any(|f| f.listy) }
 
     /// Forgets every form but keeps the kernels, for when positions or names have changed.
     pub fn clear(&mut self, store: &mut Store) {

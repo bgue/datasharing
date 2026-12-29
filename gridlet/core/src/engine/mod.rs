@@ -5,6 +5,7 @@
 //! - `graph` knows who depends on whom; `calc` works things out again, a slice at a time; `tangle` sorts out formulas
 //!   that lead back to each other.
 //! - `edit` carries the book's changes over to all of these.
+//! - `play` runs scripts on the sheet.
 //! - `ask` answers requests, and `view` makes what the screen shows. `glue` joins this to the page.
 //!
 //! **Nothing here works out a formula itself** (D6): every answer comes from compiled WebAssembly, which a `Machine` runs.
@@ -18,13 +19,14 @@ mod glue;
 mod graph;
 mod library;
 mod message;
+mod play;
 mod tangle;
 mod view;
 mod words;
 
 pub use library::library;
 
-use crate::book::Live;
+use crate::book::{Live, Refused};
 use crate::c1::*;
 use crate::store::{Column, Store};
 use bind::World;
@@ -40,6 +42,10 @@ pub trait Machine {
     /// Whether it finished. If not, it has run out of fuel and done nothing.
     fn call(&mut self, kernel: u32, frame: u32, rows: u32) -> bool;
     fn refuel(&mut self);
+    /// Calls a function of a compiled script with this much fuel, and gives its answer: packet S.
+    fn script(&mut self, function: u32, frame: u32, base: u32, fuel: i32) -> i32;
+    fn fuel(&mut self) -> i32;
+    fn set_fuel(&mut self, n: i32);
     /// Days since 1899-12-30 by the clock on the wall.
     fn now(&self) -> f64;
     fn seed(&self) -> u32;
@@ -51,6 +57,8 @@ pub type Said = (Answer, Option<Vec<u8>>);
 pub struct Engine<M: Machine> {
     pub machine: M,
     env: Box<library::Env>,
+    /// Where random numbers in formulas start.
+    seed: u32,
     live: Option<Live>,
     sheets: Vec<Sheet>,
     world: World,
@@ -75,8 +83,13 @@ pub struct Engine<M: Machine> {
     redos: Vec<Vec<Id>>,
     /// Transactions made here, for their ids.
     made: u32,
-    /// Changes whose values are still being worked out.
-    owed: Vec<(u32, Option<String>)>,
+    /// Requests whose values are still being worked out: the transaction, or why it came to nothing.
+    owed: Vec<(u32, Option<String>, Option<Refused>)>,
+    /// The script that is running or waiting, if any. Then nothing else changes the sheet.
+    play: Option<play::Play>,
+    desk: play::Desk,
+    /// Scripts of a book from someone else stay off.
+    trusted: bool,
     queue: std::collections::VecDeque<Message>,
     /// The cells of books still to be opened, by the number of their message.
     cells: Vec<(u32, Vec<Vec<crate::book::Filled>>)>,
@@ -92,9 +105,9 @@ impl<M: Machine> Engine<M> {
         let (blank, scratch, gone) = (store.column(), store.column(), store.alloc(16));
         store.answer(gone, &crate::values::Out::Problem(crate::values::Trouble { code: ProblemCode::Gone, parts: vec![], from: None }));
         Engine {
-            machine, env: Box::new(library::Env::new(store)), live: None, sheets: vec![], world: World::default(), forms: Forms::default(), graph: Graph::new(),
+            machine, env: Box::new(library::Env::new(store)), seed: 0, live: None, sheets: vec![], world: World::default(), forms: Forms::default(), graph: Graph::new(),
             blank, gone, scratch, spills: Map::default(), loops: Default::default(), job: calc::Job::default(), seeds: vec![], dirty: vec![], changes: calc::Changes::default(),
-            undos: Default::default(), redos: vec![], made: 0, owed: vec![], queue: Default::default(), cells: vec![], window: None, said: vec![],
+            undos: Default::default(), redos: vec![], made: 0, owed: vec![], play: None, desk: Default::default(), trusted: true, queue: Default::default(), cells: vec![], window: None, said: vec![],
             slice: 8.0 / 86_400_000.0,
         }
     }

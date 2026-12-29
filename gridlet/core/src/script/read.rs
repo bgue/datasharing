@@ -27,6 +27,9 @@ pub enum Kind { Text, LongText, Number, Date, YesNo }
 /// When a handler runs. Places are as typed, a button's name without its brackets.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Event { Click(String), Change(String), Select(String), Check(String), Reply(String), Open, Online, Offline }
+impl Event {
+    pub fn same(&self, other: &Event) -> bool { format!("{self:?}").to_lowercase() == format!("{other:?}").to_lowercase() }
+}
 #[derive(Clone, Debug)]
 pub struct Handler { pub line: u32, pub event: Event, pub body: Block }
 #[derive(Clone, Debug)]

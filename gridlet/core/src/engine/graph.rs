@@ -67,6 +67,8 @@ impl Spans {
             *self = joined;
         }
     }
+    /// Leaves out rows before `lo`, and from `end` on.
+    pub fn clip(&mut self, lo: u32, end: u32) { self.0 = self.0.iter().filter(|s| s.0 < end && s.1 >= lo).map(|s| (s.0.max(lo), s.1.min(end - 1))).collect() }
     pub fn has(&self, r: u32) -> bool { let i = self.0.partition_point(|s| s.1 < r); self.0.get(i).is_some_and(|s| s.0 <= r) }
 }
 

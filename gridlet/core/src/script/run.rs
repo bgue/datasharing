@@ -171,7 +171,11 @@ impl Run {
         self.variables(store, &mut look);
         self.state.lists.retain(|h, l| { let keep = used.contains(h); if !keep { l.free(*h, store) } keep });
         self.kept = self.state.lists.len();
-        if untidy { let slots = self.slots(store); store.tidy(&slots) }
+        if untidy {
+            let mut slots = self.slots(store);
+            slots.extend(book.slots());
+            book.store().tidy(&slots);
+        }
     }
 
     fn keep(&mut self, book: &mut dyn Book) -> Want {

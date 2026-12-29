@@ -93,7 +93,7 @@ impl<M: Machine> Engine<M> {
         for s in 0..self.sheets.len() as u16 { self.resize(s) }
     }
     /// One cell's content, or none, in place of what it held.
-    fn fill(&mut self, s: u16, row: u32, col: u32, content: Option<&Content>, meaning: bool) {
+    pub(super) fn fill(&mut self, s: u16, row: u32, col: u32, content: Option<&Content>, meaning: bool) {
         if !meaning { self.break_loop((s, row, col)) }
         let old = self.graph.cells.get(s, row, col);
         if old != 0 && !meaning { self.fold(old); self.graph.remove_cell(s, row, col); }
@@ -121,7 +121,7 @@ impl<M: Machine> Engine<M> {
         self.seeds.push((s, col, row, row));
     }
     /// The data rows of a sheet may have become more or fewer.
-    fn resize(&mut self, s: u16) {
+    pub(super) fn resize(&mut self, s: u16) {
         let (new, old) = (self.sheets[s as usize].data(), self.graph.data[s as usize]);
         if new == old { return }
         self.break_loops();
@@ -130,7 +130,11 @@ impl<M: Machine> Engine<M> {
         if !ruled.is_empty() { self.sheets[s as usize].used = self.sheets[s as usize].used.max(new.1) }
         for c in ruled {
             for r in new.1.max(old.0)..old.1 { self.wipe(s, r, c) }
-            if let Some(p) = self.graph.rule(s, c) { if old.1 < new.1 { self.soil(p, old.1.max(new.0), new.1 - 1) } }
+            if let Some(p) = self.graph.rule(s, c) {
+                // Rows that came and went before their turn.
+                if new.1 < old.1 { self.graph.rule_of(p).dirty.clip(new.0, new.1) }
+                if old.1 < new.1 { self.soil(p, old.1.max(new.0), new.1 - 1) }
+            }
         }
         for p in self.graph.sized(s) { self.soil(p, 0, 0) }
         let here: Vec<u32> = self.spills.keys().copied().filter(|&p| self.graph.points[p as usize].sheet == s).collect();

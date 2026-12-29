@@ -1,14 +1,20 @@
 import { type Answered, GridletError, type News, type RowFacts, type Shown, type Stage, type View } from '../bridge/index';
-import type { Outline, Request } from '../c1';
+import type { Button, Outline, Request } from '../c1';
 import { rectName, toRange } from '../grid/address';
 import { Grid, type GridOptions } from '../grid/grid';
 import type { Layout, News as Heard, Port, Result } from '../grid/port';
 import { words } from '../grid/words';
+import { Player } from '../script/player';
+
+export interface ViewOptions extends Omit<GridOptions, 'onSelect'> { /** People may write scripts, behind Do…. Running them from a button needs nothing. */ scripts?: boolean }
 
 /** The grid, as the bridge's view. It turns the bridge's `Stage` into the `Port` that the grid asks. */
 export class GridView implements View {
   #stage!: Stage;
   #grid: Grid | null = null;
+  #player: Player | null = null;
+  #buttons: Button[] = [];
+  #region = 'en-US';
   #hear: (news: Heard) => void = () => {};
   #layout!: Layout;
   /** The layout as last sent to the grid, to leave out news that isn't any. */
@@ -20,20 +26,26 @@ export class GridView implements View {
   #hidden = '';
   #gone = false;
 
-  constructor(private options: Omit<GridOptions, 'onSelect'> = {}) {}
+  constructor(private options: ViewOptions = {}) {}
 
   async mount(root: ShadowRoot, stage: Stage) {
     this.#stage = stage;
     this.#layout = await this.#learn();
     if (this.#gone) return;
     this.#sent = JSON.stringify(this.#layout);
-    this.#grid = new Grid(root.host as HTMLElement, this.#port(), {
-      ...this.options,
+    const port = this.#port();
+    this.#grid = new Grid(root.host as HTMLElement, port, {
+      ...(this.options.scripts ? { onDo: () => { void this.#player!.writer!.open(); } } : {}), ...this.options,
       onSelect: areas => {
         const last = areas.at(-1)!, name = this.#layout.sheet + rectName(last);
         if (name !== this.#selected) { this.#selected = name; stage.select(toRange(this.#layout.sheet, last)); }
       },
     });
+    this.#player = new Player(this.#grid, {
+      ask: port.ask, sheet: () => this.#layout.sheet, region: () => this.#region, write: !!this.options.scripts,
+      scripts: () => stage.ask({ ask: 'save' }).then(({ book }) => ({ scripts: book!.scripts, buttons: book!.sheets.flatMap(s => s.buttons.map(b => b.label)) })),
+    });
+    this.#player.buttons(this.#buttons);
     this.#state();
     this.#refresh(); // for whatever changed while the grid was being made
   }
@@ -51,12 +63,13 @@ export class GridView implements View {
     switch (news.news) {
       case 'outline': return this.#refresh();
       case 'status': return this.#state();
+      case 'pause': return this.#player?.pause(news.pause, news.wants);
       case 'restarted': return this.#hear({ news: 'note', message: news.message });
       case 'problem': return this.#hear({ news: 'note', message: news.message, stays: news.code === 'crashed' });
     }
   }
   finish() { this.#grid?.editor.commit(); }
-  destroy() { this.#gone = true; this.#grid?.destroy(); this.#grid = null; this.#hear = () => {}; }
+  destroy() { this.#gone = true; this.#player?.destroy(); this.#player = null; this.#grid?.destroy(); this.#grid = null; this.#hear = () => {}; }
 
   // ---- what the grid asks
 
@@ -87,6 +100,7 @@ export class GridView implements View {
   async #learn(): Promise<Layout> {
     const outline = await this.#stage.outline(), now: Layout | undefined = this.#layout;
     const sheet = outline.sheets.find(s => s.id === now?.sheet) ?? outline.sheets[0]!;
+    this.#region = outline.region; this.#buttons = sheet.buttons;
     return layoutOf(sheet, await this.#stage.rows(sheet.id), now?.sheet === sheet.id ? now.used.cols : 0);
   }
   /** One question at a time: while it is out, only the last wish counts. */
@@ -95,6 +109,7 @@ export class GridView implements View {
     if (this.#busy) { this.#again = true; return; }
     this.#busy = true; this.#again = false;
     this.#learn().then(layout => {
+      this.#player?.buttons(this.#buttons);
       const text = JSON.stringify(layout);
       if (text === this.#sent || this.#gone) return;
       this.#layout = layout; this.#sent = text;

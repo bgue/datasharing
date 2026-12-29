@@ -7,6 +7,7 @@ use super::graph::{Kind, Own};
 use super::tangle::Tangle;
 use super::{library, Engine, Machine};
 use crate::c1::{CellRef, ProblemCode, Value};
+use crate::script;
 use crate::store::{tag, Column, Place, Reader, CHUNK_ROWS};
 use crate::values::{Out, Trouble};
 
@@ -24,7 +25,7 @@ const ROUNDS: u32 = 60;
 pub struct Spill { pub rows: u32, pub cols: u32, /** False if there was no room. */ pub held: bool, /** It fills cells that it needs itself. */ pub looped: bool }
 
 #[derive(Default)]
-pub struct Changes { pub list: Vec<(u16, u32, u32, Value)>, pub over: bool, /** Nobody asked. */ pub off: bool }
+pub struct Changes { pub list: Vec<(u16, u32, u32, Value)>, pub over: bool, /** Nobody asked. */ pub off: bool, /** From a script, so they last until it is done, with each cell once. */ pub kept: bool, pub seen: std::collections::HashSet<(u16, u32, u32)> }
 
 #[derive(Default)]
 pub struct Job {
@@ -38,7 +39,7 @@ pub struct Job {
     /// Lists that fill other cells than before, and may be in the way of what they need.
     pub again: Vec<u32>,
     left: usize,
-    rule: Option<u32>,
+    pub rule: Option<u32>,
     pub order: Option<Vec<Vec<u32>>>,
     pub tangle: Option<Tangle>,
     /// Set while `tangle` is taken out to be worked on.
@@ -199,7 +200,7 @@ impl<M: Machine> Engine<M> {
         self.job.active
     }
     /// One piece of work, and about how much it was.
-    fn step(&mut self) -> u32 {
+    pub(super) fn step(&mut self) -> u32 {
         if self.job.tangle.is_some() { return self.untangle() }
         if let Some(p) = self.job.rule { return self.rule_piece(p) }
         if let Some(p) = self.job.ready.pop() { return self.visit(p) }
@@ -282,9 +283,9 @@ impl<M: Machine> Engine<M> {
         self.seeds.clear();
         self.drop_temps();
         self.env.store.end();
-        if self.env.store.untidy() {
-            let mut slots = self.forms.slots().to_vec();
-            slots.push(self.gone);
+        if self.env.store.untidy() && !self.desk_in_use() {
+            let mut slots = script::Book::slots(self);
+            if let Some(p) = &self.play { slots.extend(p.run.slots(&self.env.store)) }
             self.env.store.tidy(&slots);
         }
     }
@@ -345,10 +346,10 @@ impl<M: Machine> Engine<M> {
     }
     /// Random numbers depend on the cell, not on the order of work.
     fn shuffle(&mut self, sheet: u16, row: u32, col: u32) {
-        let mut state = (self.env.random & 0xFFFF_FFFF) | (row as u64) << 32 | (col as u64) << 52;
+        let mut state = self.seed as u64 | (row as u64) << 32 | (col as u64) << 52;
         state ^= (sheet as u64) << 20;
         library::random(&mut state);
-        self.env.random = self.env.random & 0xFFFF_FFFF | (state.wrapping_mul(0x9E37_79B9_7F4A_7C15) & !0xFFFF_FFFF);
+        self.env.random = self.seed as u64 | (state.wrapping_mul(0x9E37_79B9_7F4A_7C15) & !0xFFFF_FFFF);
     }
 
     /// Works out up to one chunk of a rule's rows.
@@ -629,8 +630,9 @@ impl<M: Machine> Engine<M> {
     /// Remembers what a cell held before it changed.
     pub(super) fn note(&mut self, sheet: u16, row: u32, col: u32, before: Raw) {
         if self.changes.off || self.changes.over { return }
+        if self.changes.kept && !self.changes.seen.insert((sheet, row, col)) { return }
         // A cell may be noted more than once, so there is some room to spare.
-        if self.changes.list.len() >= 2 * CHANGES { self.changes.over = true; self.changes.list = vec![]; return }
+        if self.changes.list.len() >= 2 * CHANGES { self.changes.over = true; (self.changes.list, self.changes.seen) = Default::default(); return }
         let v = self.value_of(before);
         self.changes.list.push((sheet, row, col, v));
     }

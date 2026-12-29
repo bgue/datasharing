@@ -1,0 +1,112 @@
+import type { Button, Request, Script, Value } from '../c1';
+import type { Grid } from '../grid/grid';
+import type { Result } from '../grid/port';
+import { make } from '../grid/rows';
+import { Writer } from './writer';
+import { css } from './look';
+import { button } from './parts';
+import { Question, type Wants } from './question';
+import { words } from './words';
+
+export interface Needs {
+  ask(request: Request): Promise<Result>;
+  /** The scripts as they are now, and the labels of every sheet's buttons. */
+  scripts(): Promise<{ scripts: Script[]; buttons: string[] }>;
+  sheet(): string;
+  region(): string;
+  /** Whether people may write scripts. */
+  write: boolean;
+}
+const STOP_AFTER = 1000; // docs/LANGUAGE.md
+const LONGEST = 2 ** 31 - 1; // of a timer, ms
+
+/** Runs scripts for a person: the buttons in the line, the questions, Stop, and what went wrong. */
+export class Player {
+  private keys = make('div', 'buttons', { role: 'group', 'aria-label': words.buttons });
+  private list: Button[] = [];
+  private busy: { what: string; timer: number; from: Element | null } | null = null;
+  private waiting = 0;
+  private question: Question;
+  readonly writer: Writer | null;
+
+  constructor(private g: Grid, private needs: Needs) {
+    try { const s = new CSSStyleSheet(); s.replaceSync(css); g.root.adoptedStyleSheets.push(s); } catch { g.root.append(make('style', '', {}, css)); }
+    g.line.el.insertBefore(this.keys, g.line.el.querySelector('.do'));
+    this.question = new Question(g.app, async (pause, value) => {
+      const r = await needs.ask({ ask: 'answer', pause, value });
+      if (r.say === 'refused' && r.why === 'bad_value') return r.message;
+      // Anything else means that the script has moved on or gone.
+      this.question.close(true);
+      return null;
+    }, () => this.stop(), needs.region);
+    this.writer = needs.write ? new Writer(g, needs, (script, handler, what) => this.run(script, handler, what)) : null;
+    this.draw();
+  }
+  destroy() { this.finished(); }
+
+  buttons(list: Button[]) {
+    if (JSON.stringify(list) === JSON.stringify(this.list)) return;
+    this.list = list;
+    if (!this.busy) this.draw();
+  }
+  private draw() {
+    this.keys.replaceChildren(...this.list.map(b => button('key', b.label, () => { void this.run('', `click of [${b.label}]`, b.label); }, { 'data-id': b.id })));
+    this.keys.hidden = !this.list.length;
+  }
+
+  async run(script: string, handler: string, what: string) {
+    if (this.busy) return;
+    const { g } = this;
+    g.editor.commit();
+    g.notes.hide();
+    this.busy = { what, from: g.root.activeElement, timer: window.setTimeout(() => this.offerStop(), STOP_AFTER) };
+    for (const b of this.keys.children) b.setAttribute('aria-disabled', 'true');
+    this.question.mayStop(false);
+    const r = await this.needs.ask({ ask: 'run', script, handler });
+    this.finished();
+    if (r.say === 'done') return g.announce(words.finished(what));
+    // `Line 4: …` or `Line 4, in discount: …`, as core/src/engine/words.rs writes it. Mistakes come a line each; the first will do.
+    const m = /^Line (\d+)(?:, in ([^:]+))?: (.*)/.exec(r.message);
+    if (!m) return g.notes.show(r.message);
+    const show = this.writer && { label: words.showMe, run: () => { void this.writer!.open({ script, handler, message: r.message }); } };
+    g.notes.show(words.failed(what, m[1]!, m[2] ?? '', m[3]!), show ?? { label: words.hide, run: () => {} }, true);
+  }
+  private finished() {
+    clearTimeout(this.waiting);
+    this.question.close();
+    if (!this.busy) return;
+    const { timer, from } = this.busy, had = this.keys.contains(this.g.root.activeElement), id = from?.getAttribute('data-id');
+    clearTimeout(timer);
+    this.busy = null;
+    this.draw();
+    if (had) { const b = [...this.keys.children].find(b => b.getAttribute('data-id') === id) as HTMLElement | undefined; if (b) b.focus(); else this.g.focus(); }
+  }
+  private offerStop() {
+    this.question.mayStop(true);
+    const had = this.keys.contains(this.g.root.activeElement);
+    const stop = button('key stop', words.stop, () => this.stop());
+    this.keys.replaceChildren(make('span', 'busy', { role: 'status' }, words.running(this.busy!.what)), stop);
+    this.keys.hidden = false;
+    if (had && !this.question.open) stop.focus();
+  }
+  private stop() {
+    const b = this.keys.querySelector('.stop');
+    if (b) { b.textContent = words.stopping; b.setAttribute('aria-disabled', 'true'); }
+    void this.needs.ask({ ask: 'stop' });
+  }
+
+  /** The script wants something of the outside. */
+  pause(pause: string, wants: unknown) {
+    const w = wants as Wants;
+    if (w.want === 'note') this.g.notes.show(w.text);
+    else if (w.want === 'wait') {
+      this.question.close();
+      const until = performance.now() + w.seconds * 1000;
+      const go = () => {
+        const left = until - performance.now();
+        if (left > 0) this.waiting = window.setTimeout(go, Math.min(left, LONGEST)); else void this.needs.ask({ ask: 'answer', pause, value: { t: 'blank' } as Value });
+      };
+      go();
+    } else this.question.show(pause, w);
+  }
+}
