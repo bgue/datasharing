@@ -234,7 +234,8 @@ export function pretend(out: CoreOut, paint = false): Core {
         return make(n, 'Sort', [{ op: 'sort', sheet: q.sheet, by: q.by, order: runs(list.map(x => x.id)) }]);
       }
       case 'outline': {
-        const sheets = book.sheets.map(s => ({ id: s.id, name: s.name, headings: s.headings, frozenRows: s.frozenRows, frozenCols: s.frozenCols, dataRows: Math.max(s.headings, used(s)), shownRows: ROWS - s.hidden.reduce((n, h) => n + h.count, 0), nextRow: s.nextRow, nextCol: s.nextCol, buttons: s.buttons,
+        const sheets = book.sheets.map(s => ({ id: s.id, name: s.name, headings: s.headings, frozenRows: s.frozenRows, frozenCols: s.frozenCols, dataRows: Math.max(s.headings, used(s)), shownRows: ROWS - s.hidden.reduce((n, h) => n + h.count, 0), nextRow: s.nextRow, nextCol: s.nextCol, buttons: s.buttons, usedRows: used(s), usedCols: wide(s),
+          hidden: runs([...hiddenAt(s)].sort((a, b) => a - b)), heights: s.rows.filter(r => r.px !== undefined).map(r => ({ at: at(s.rowOrder, r.id), px: r.px! })).sort((a, b) => a.at - b.at),
           columns: s.columns.map(({ id, name, px, rule, total, keep }) => ({ at: at(s.colOrder, id), id, name, px, rule, total, keep })).sort((a, b) => a.at - b.at) }));
         return say(n, { say: 'done', outline: { name: book.name, region: book.region, sheets, names: book.names, looks: book.looks.map(l => l.name), canUndo: undo.length > 0, canRedo: redo.length > 0 } satisfies Outline });
       }

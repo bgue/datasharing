@@ -24,7 +24,7 @@ export const words = {
   changeAll: (n: number) => `Change all ${n.toLocaleString()} selected`,
   nowIs: (at: string, text: string) => `${at} is now ${text || 'blank'}`,
   cancelled: 'Nothing changed.',
-  undo: 'Undo',
+  undo: 'Undo', redo: 'Redo',
   tryAgain: 'Edit it again',
   copied: (n: number) => `Copied ${n === 1 ? '1 cell' : `${n.toLocaleString()} cells`}.`,
   cutReady: 'Now choose where to move it, and paste.',

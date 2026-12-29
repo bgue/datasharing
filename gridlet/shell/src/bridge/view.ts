@@ -43,7 +43,7 @@ export interface Stage {
    * `outline` news, which comes with every change.
    */
   outline(): Promise<Outline>;
-  /** Hidden rows and row heights. Quick when there are none; otherwise the whole book is read once after a structural change. */
+  /** Hidden rows and row heights. */
   rows(sheet: string): Promise<RowFacts>;
   status(): Status;
   /** Moves editing here from another tab. */

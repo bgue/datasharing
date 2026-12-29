@@ -38,7 +38,7 @@ export class GridView implements View {
     this.#refresh(); // for whatever changed while the grid was being made
   }
   show(shown: Shown) {
-    // The outline doesn't say how far right the data goes. What has been seen is a start; `more` says that it is only that.
+    // The outline may be a moment behind what is on the screen.
     const { used } = this.#layout, { cols, kind } = shown;
     if (shown.sheet === this.#layout.sheet) for (let c = cols - 1; shown.col + c >= used.cols && c >= 0; c--) {
       let i = c;
@@ -116,6 +116,6 @@ function layoutOf(s: Outline['sheets'][number], { hidden, heights }: RowFacts, s
     sheet: s.id, name: s.name, hidden, rows: heights,
     // C1 has no request for what a total comes to, so there is no total row yet.
     columns: s.columns.map(({ at, name, px }) => ({ col: at, name, px })),
-    used: { rows: s.dataRows, cols: Math.max(seen, ...s.columns.map(c => c.at + 1)), more: true },
+    used: { rows: s.dataRows, cols: Math.max(seen, s.usedCols, ...s.columns.map(c => c.at + 1)), more: true },
   };
 }

@@ -2,7 +2,6 @@ import type { Answer, Book, Change, JournalEntry, Op, Outline, Reply, Request, R
 import { GridletError } from './errors';
 import { foldable, type Journal, type Numbered, type Outcome } from './journal';
 import { Link } from './link';
-import { placer, ROWS } from './places';
 import { Shown } from './shown';
 import type { RowFacts } from './view';
 import { words } from './words';
@@ -10,7 +9,7 @@ import { words } from './words';
 type Done = Extract<Reply, { say: 'done' }>;
 export interface Result { done: Done; saved: boolean }
 /** What only the whole book tells, by sheet. With `rowKey`, `keys` holds each row id's key. */
-export interface Details { keys: Map<string, Map<number, string>>; colOrder: Map<string, Run[]>; rows: Map<string, RowFacts> }
+export interface Details { keys: Map<string, Map<number, string>>; colOrder: Map<string, Run[]> }
 export interface Hooks {
   shown(v: Shown): void;
   changed(entry: JournalEntry, source: Transaction | undefined, changes: Change[] | undefined, asked: 'user' | 'api'): void;
@@ -42,7 +41,6 @@ const MOST_FALLS = 8;
 
 /** True if the operation can't change an outline. */
 const small = (op: Op) => op.op === 'set' || ((op.op === 'clear' || op.op === 'style') && op.at.rows !== null && op.at.cols !== null);
-const tall = (op: Op) => op.op === 'size' && op.axis === 'row';
 /** True if the request can change what a name or an address means. */
 const moves = (r: Request) => r.ask === 'apply' ? !r.tx.ops.every(small) : ['undo', 'redo', 'run', 'answer', 'load', 'sort_by'].includes(r.ask);
 
@@ -66,8 +64,6 @@ export class Session {
   #shown: Shown | null = null;
   #known: Promise<Outline> | null = null;
   #details: Promise<Details> | null = null;
-  /** Some row may have a height of its own. */
-  #tall = false;
   /** The core crashed, and nobody has been told anything about it yet. */
   #fell = false;
   #falls = 0;
@@ -152,7 +148,7 @@ export class Session {
   }
   /** An outline whose names and addresses are right. How far the data goes may be out of date. */
   known(): Promise<Outline> { return this.#known ?? this.outline(); }
-  /** There is no lighter request than `save` for these, so they are asked for only when needed, and kept until they change. */
+  /** What only `rowKey` needs. There is no lighter request than `save`, so they are asked for only when needed, and kept until they change. */
   details(): Promise<Details> {
     if (this.#details) return this.#details;
     const k = this.#details = this.ask({ ask: 'save' }, 'api').then(r => this.#learn(r.done.book!));
@@ -160,8 +156,8 @@ export class Session {
     return k;
   }
   async rows(sheet: string): Promise<RowFacts> {
-    const shown = (await this.known()).sheets.find(s => s.id === sheet)?.shownRows ?? ROWS;
-    return (shown < ROWS || this.#tall ? (await this.details()).rows.get(sheet) : undefined) ?? { hidden: [], heights: [] };
+    const s = (await this.known()).sheets.find(s => s.id === sheet);
+    return { hidden: s?.hidden ?? [], heights: s?.heights.map(({ at, px }) => ({ row: at, px })) ?? [] };
   }
   #learn(book: Book): Details {
     const keys: Details['keys'] = new Map(), want = this.rowKey?.toLowerCase();
@@ -175,11 +171,7 @@ export class Session {
       }
       keys.set(s.id, m);
     }
-    const rows: Details['rows'] = new Map(book.sheets.map(s => {
-      const place = placer(s.rowOrder), heights = s.rows.flatMap(r => r.px === undefined ? [] : [{ row: place.one(r.id), px: r.px }]);
-      return [s.id, { hidden: place.runs(s.hidden), heights: heights.sort((a, b) => a.row - b.row) }];
-    }));
-    return { keys, colOrder: new Map(book.sheets.map(s => [s.id, s.colOrder])), rows };
+    return { keys, colOrder: new Map(book.sheets.map(s => [s.id, s.colOrder])) };
   }
   #remember(changes: Change[] | undefined) {
     if (this.rowKey === undefined || !this.#details) return;
@@ -214,7 +206,6 @@ export class Session {
         if (owner) { owner.row = row; owner.outcome = outcome; }
         const tx = this.#source(reply.entry);
         if (!tx?.ops.every(small)) this.#forget();
-        if (tx?.ops.some(tall)) this.#tall = true;
         return quietly(() => this.hooks.outline());
       }
       case 'pause': return this.hooks.pause(reply.pause, reply.wants);
@@ -240,7 +231,6 @@ export class Session {
   /** The journal is another one now, or has lost something. */
   #renewed() {
     this.#forget();
-    this.#tall = this.journal.base!.sheets.some(s => s.rows?.some(r => r.px !== undefined)) || this.journal.entries.some(r => r.entry.j === 'do' && r.entry.tx.ops.some(tall));
     quietly(() => this.hooks.outline());
   }
   #problem(code: 'set_aside' | 'crashed', message: string) { this.#fell = false; this.hooks.problem(code, message); }

@@ -24,6 +24,10 @@ button{cursor:pointer}
 .line{flex:none;display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--lines)}
 .at{color:var(--soft);min-width:52px;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fx{flex:1;min-width:0;height:36px;border:solid transparent;border-width:7px 0;border-radius:0;background:none;padding:0 4px;margin:0;font-size:16px;line-height:22px;resize:none;overflow:hidden;white-space:pre;scrollbar-width:none}
+.step{display:none;flex:none;width:44px;height:44px;margin:-4px 0;border:0;background:none;padding:11px;color:inherit}
+.step+.step{margin-left:-10px}
+.step svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@media (pointer:coarse){.step{display:block}}
 .fx:focus{outline:0;box-shadow:0 2px 0 var(--ink)}
 .sum{color:var(--soft);font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums;display:flex;gap:12px}
 .do{flex:none;background:var(--ink);color:var(--paper);border:0;border-radius:7px;padding:7px 14px;font-weight:600;white-space:nowrap}
