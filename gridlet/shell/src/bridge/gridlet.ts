@@ -3,7 +3,8 @@ import type { Book, CellRef, Change, Content, JournalEntry, Op, Outline, Range, 
 import { nearestRegion, toBook, type Rows } from './books';
 import type { Engine } from './core';
 import { GridletError } from './errors';
-import { type Core, download, openExcel, saveExcel } from './excel';
+import { type Files, loadFiles, refuse } from './files';
+import type { Host, More, Opening, Saving } from '../files/index';
 import { loadForms, passing } from './forms';
 import type { HostActs, HostDialog } from '../script/turns';
 import type { Counts, Entry, FormOptions, Kit, Service, Submitted } from '../forms/index';
@@ -15,7 +16,7 @@ import type { Answered, Finished, News, Report, Stage, Status, View } from './vi
 import { words } from './words';
 
 export interface Options {
-  /** A saved book, or rows. Ignored if `keep` finds one on this device. Blank if left out. */
+  /** A saved book, rows, or CSV text. Ignored if `keep` finds one on this device. Blank if left out. */
   book?: Book | Rows | string;
   /** False for a book from someone else: its scripts stay off until allowed. */
   trusted?: boolean;
@@ -35,7 +36,7 @@ export interface Options {
   /** People may write scripts: there is a Do… button. Buttons that run them work without this. */
   scripts?: boolean;
   /** What else it can do. Each is a file of its own beside the others, fetched when it is first used. */
-  extensions?: readonly ('excel' | 'forms')[];
+  extensions?: readonly ('files' | 'excel' | 'forms')[];
   /** Your services, by name: scripts can call them, and forms can send entries to them. */
   services?: Record<string, Service>;
   /** Other sites that scripts may call, as `https://api.example.com`. `ask` asks the person about each. None if left out. */
@@ -93,12 +94,13 @@ export interface Gridlet {
   undo(): Promise<Finished>;
   redo(): Promise<Finished>;
   on<K extends keyof Events>(event: K, f: (e: Events[K]) => void): () => void;
-  load(book: Book | Rows, options?: { trusted?: boolean }): Promise<Finished>;
+  /** The same kinds of book as the `book` option. */
+  load(book: Book | Rows | string, options?: { trusted?: boolean }): Promise<Finished>;
   save(): Promise<Book>;
-  /** Replaces the book with an Excel file, and says what couldn't come along. Needs the `excel` extension. */
-  openFile(file: Blob, options?: { name?: string }): Promise<Report>;
-  /** The book as an Excel file. Needs the `excel` extension. */
-  saveFile(): Promise<Report & { file: File }>;
+  /** Replaces the book with a Gridlet, CSV or Excel file, and says what couldn't come along. Excel files need the `excel` extension. */
+  openFile(file: Blob, options?: Opening): Promise<Report & More>;
+  /** The book as a file: `excel`, if `as` is left out, which needs that extension. `csv` holds one sheet. */
+  saveFile(options?: Saving): Promise<Report & More & { file: File }>;
   /** Shows a sheet's form at a row, counting from 1, or at a new one. Needs the `forms` extension, as do the next two. */
   openForm(sheet: string, row?: number): Promise<void>;
   /** Checks whole rows, such as `Orders!2:4`, and saves them to be sent as one entry. If something is wrong, says what, and saves nothing. Rows count from 1. */
@@ -172,11 +174,12 @@ class Grid implements Gridlet {
       check();
       const ended = new Promise<never>((_, no) => this.#ends.signal.addEventListener('abort', () => no(this.#ends.signal.reason as Error)));
       ended.catch(() => {});
-      const book = toBook(options.book, nearestRegion(options.region ?? navigator.language));
+      const csv = typeof options.book === 'string' ? options.book : null; let book = toBook(csv === null ? options.book as Book | Rows | undefined : undefined, this.#region());
       const journal = this.#journal = new Journal(options.keep ?? null);
       await Promise.race([journal.open(), ended]);
       check();
       if (!journal.base) {
+        if (csv !== null) { book = await Promise.race([this.#csv(csv), ended]); check(); }
         if (journal.editing) void journal.replace(book, options.trusted ?? true);
         else { journal.base = book; journal.trusted = options.trusted ?? true; }
       }
@@ -231,9 +234,9 @@ class Grid implements Gridlet {
       dialog: (d, acts) => { let show: ((d: HostDialog | null) => void) | undefined; this.#emit('dialog', { ...d, take: f => { show = f; return acts; } }); return show; },
       takeOver: () => this.takeOver(),
       reach: { services: this.options.services ?? {}, sites: this.options.sites ?? [] },
-      ...(this.options.extensions?.includes('excel') ? { excel: {
-        open: (file: File) => this.openFile(file), save: () => this.saveFile(),
-        give: async (file: File) => { if (this.options.onFile) await this.options.onFile(file); else download(file); },
+      ...(this.#has('files') || this.#has('excel') ? { files: {
+        own: this.#has('files'), host: this.#filing(), load: () => this.#fileKit(),
+        give: async (file: File) => { if (this.options.onFile) await this.options.onFile(file); else (await this.#fileKit()).download(file); },
       } } : {}),
     };
     this.#view = make(this.options);
@@ -350,25 +353,27 @@ class Grid implements Gridlet {
   async undo(): Promise<Finished> { return this.#finished(await this.#send({ ask: 'undo' }, 'api')); }
   async redo(): Promise<Finished> { return this.#finished(await this.#send({ ask: 'redo' }, 'api')); }
 
-  async load(book: Book | Rows, { trusted = true }: { trusted?: boolean } = {}): Promise<Finished> {
-    return this.#finished(await this.#load(toBook(book, nearestRegion(this.options.region ?? navigator.language)), trusted));
+  async load(book: Book | Rows | string, { trusted = true }: { trusted?: boolean } = {}): Promise<Finished> {
+    return this.#finished(await this.#load(typeof book === 'string' ? await this.#csv(book) : toBook(book, this.#region()), trusted));
   }
   /** Allowed with `readOnly`: that is about people, and this is the host. */
   #load(book: Book, trusted: boolean): Promise<Result> {
     if (this.#gone) return Promise.reject(new GridletError('destroyed', words.destroyed));
     return this.#session!.replace(book, trusted);
   }
-  async openFile(file: Blob, { name = file instanceof File ? file.name : '' }: { name?: string } = {}): Promise<Report> { return openExcel(this.#files(), this.#excel(), file, name); }
-  async saveFile(): Promise<Report & { file: File }> { return saveExcel(this.#files(), this.#excel()); }
-  #excel(): Core {
-    if (this.#gone) throw new GridletError('destroyed', words.destroyed);
-    if (!this.options.extensions?.includes('excel')) throw new GridletError('not_on', words.notOn);
-    const places = new Map<unknown, ReturnType<typeof placer>>();
+  async openFile(file: Blob, options: Opening = {}): Promise<Report & More> { this.#alive(); return (await this.#fileKit()).open(this.#filing(), file, { name: file instanceof File ? file.name : '', ...options }); }
+  async saveFile(options?: Saving): Promise<Report & More & { file: File }> { this.#alive(); return (await this.#fileKit()).save(this.#filing(), options); }
+  #alive() { if (this.#gone) throw new GridletError('destroyed', words.destroyed); }
+  #has(e: 'files' | 'excel' | 'forms') { return !!this.options.extensions?.includes(e); }
+  #region() { return nearestRegion(this.options.region ?? navigator.language); }
+  #fileKit(): Promise<Files> { return loadFiles(this.#files()); }
+  async #csv(text: string): Promise<Book> { return (await this.#fileKit()).book(text, this.#region(), refuse); }
+  #filing(): Host {
+    const places = new WeakMap<object, ReturnType<typeof placer>>();
     return {
-      region: nearestRegion(this.options.region ?? navigator.language),
-      // An Excel file brings no scripts, so there is nothing in it to distrust.
-      load: book => this.#load(book, true), save: () => this.save(),
-      read: async (sheet, row, col, rows) => (await this.#send({ ask: 'read', at: { sheet, row, col, rows, cols: 1 } }, 'api')).done.values!.map(r => r[0]!),
+      files: this.#files(), region: this.#region(), excel: this.#has('excel'), refuse,
+      load: (book, trusted) => this.#load(book, trusted), save: () => this.save(),
+      read: async at => (await this.#send({ ask: 'read', at }, 'api')).done.values ?? [],
       at: (book, sheet, axis, id) => { const s = book.sheets.find(s => s.id === sheet)!, order = axis === 'row' ? s.rowOrder : s.colOrder; let p = places.get(order); if (!p) places.set(order, p = placer(order)); return p.one(id); },
     };
   }

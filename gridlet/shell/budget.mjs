@@ -6,6 +6,7 @@ const kb = files => files.reduce((n, f) => { const b = readFileSync(new URL('dis
 // `goal` is the budget in docs/SPEC.md, section 11. Until it is met, `limit` keeps things from growing. Lower it whenever something gets smaller.
 const budgets = [
   { what: 'everyone downloads', files: ['gridlet.js', 'gridlet-worker.js', 'gridlet_core.wasm'], limit: 357, goal: 300 },
+  { what: 'opening and saving files', files: ['gridlet-files.js'], limit: 11 },
   { what: 'the excel extension', files: ['gridlet-excel.js'], limit: 20 },
   { what: 'the forms extension', files: ['gridlet-forms.js'], limit: 15 },
 ];

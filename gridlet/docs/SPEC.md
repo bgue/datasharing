@@ -97,7 +97,7 @@ Every action is in **Do…**. Shortcuts are shown there and nowhere else. The us
 - **Copying and filling** shift references the same way, including `$`.
 - **Headings typed in row 1 stay as cells.** We offer once to use them as column names.
 - **Text behaves:** long text flows over empty neighbours or wraps, Alt+Enter adds a line, and a leading `'` keeps input as text.
-- **Their files open.** Release 2 reads `.xlsx` (section 9.2). Until then, copy and paste from Excel, and CSV.
+- **Their files open.** CSV (section 9.5), and `.xlsx` with an add-on (section 9.2).
 - **The usual keys work:** F2, F4, Ctrl+D, Ctrl+R, Ctrl+;, Ctrl+B, Ctrl+I, Ctrl+arrows and Ctrl+Shift+arrows.
 - **Answers match Excel** wherever a formula is valid in both. A function name shared with Excel always means the same thing. The two deliberate differences: problems read as sentences (with Excel's code shown beneath), and unclear dates are asked about.
 
@@ -125,7 +125,7 @@ There are no beginner and expert modes. Features appear when the content calls f
 | Formulas | Where the decimal mark is a comma, inputs are separated by `;`, as Excel does: `=ROUND(B2;1,5)`. Function names are English for now |
 | Dates | Typed in the local order. `03/04/2026` follows the book's region. A date from another region's order is kept as text, with an offer |
 | Scripts, files and the API | Always the neutral form (`1234.56`, `,`, `2026-04-03`), so they work anywhere |
-| CSV | Decimal mark and separator are detected, shown in the import report and correctable |
+| CSV | Decimal mark, separator and order of dates are detected. The first rows are shown before the file is opened, and all of it can be corrected there. What can't be known from the file, such as `03/04/2026`, is asked |
 | Sorting text | The region's alphabet |
 
 Two people with different regions see the same book, each in their own format. Right-to-left text displays correctly; a mirrored right-to-left sheet comes later.
@@ -650,6 +650,24 @@ Nothing was changed: everything this run had done was taken back.
 - **Next:** every call on the way down, the values of the variables at each, and what to try. Values come from people's cells, so they are shown only with `debug: true`.
 - **Next:** the same for formulas, failed `call` and `submit` requests, and refused API calls; `g.problems()` lists every problem in the book; `g.run(…)` runs a script and gives back its trace.
 - Codes are fixed and wording isn't, so tools should read the JSON.
+
+### 9.5 Gridlet's own files and CSV (built)
+
+An add-on: `extensions: ['files']`. It puts *Open a file…*, *Save a copy* and *Save this sheet as CSV* in **Do…**. The code is `gridlet-files.js`, 9 KB, fetched when first used. A host can call `openFile` and `saveFile`, and give CSV text as `book`, without the extension.
+
+| | Opening | Saving |
+|---|---|---|
+| **Gridlet** (`.gridlet.json`) | The whole book. Its scripts are off unless the person ticks *Let its scripts run* | The whole book |
+| **CSV** | One sheet. What kind of file it is, is found out from its content | One sheet's values, in the neutral form of section 3.6 |
+
+**Reading CSV is more careful than typing**, because nobody sees each cell go by:
+
+- `007`, `+45 1234`, `12E5`, `MAR1`, `3/4`, `1.2.3` and numbers of 16 digits or more stay text. A date needs a year.
+- Text that begins with `=` stays text, and the report says how many cells that is.
+- The first row becomes column names if it looks like names. If some of them can't be names (`2026`), the row stays a row of headings.
+- If all plain numbers in a column have as many decimals, the column shows that many.
+
+**Writing CSV:** if text begins with `=`, `+`, `-` or `@`, the person chooses whether to put a `'` before it, so that another spreadsheet doesn't run it. Opening the file here takes it off again.
 
 ## 10. Saving and safety
 

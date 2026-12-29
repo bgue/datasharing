@@ -18,9 +18,8 @@ export const blankBook = (region: string): Book => ({ gridlet: '0.1', name: '', 
 export type Rows = readonly (readonly Writable[])[] | readonly Readonly<Record<string, Writable>>[];
 
 /** A saved book, or rows: lists of values, or objects whose keys become column names. */
-export function toBook(from: Book | Rows | string | undefined, region: string): Book {
+export function toBook(from: Book | Rows | undefined, region: string): Book {
   if (from === undefined) return blankBook(region);
-  if (typeof from === 'string') throw new GridletError('bad_book', words.noCsv);
   if (!Array.isArray(from)) {
     const b = from as Book;
     // The core checks the rest. This is what the page itself relies on.

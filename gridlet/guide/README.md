@@ -92,6 +92,19 @@ await grid.load(book);
 
 Or let the browser keep it: `keep: 'shopping'` saves every change on this device.
 
+## Files
+
+```js
+const { file } = await grid.saveFile({ as: 'csv' });  // or 'gridlet', which keeps everything, or 'excel'
+const { summary } = await grid.openFile(file);        // finds out by itself what kind it is
+console.log(summary);
+```
+
+- With `extensions: ['files']`, people find *Open a file*, *Save a copy* and *Save this sheet as CSV* under **Do…**. `onFile` hands you the finished file instead of downloading it.
+- Codes such as `007`, long numbers and text that begins with `=` stay as they are written.
+- When a CSV file is read wrongly, say how it is written: `openFile(file, { csv: { separator: ';', decimal: ',', dates: 'dmy', names: true } })`.
+- The scripts in a file stay off, unless you add `trusted: true`.
+
 ## Make it look like yours
 
 It takes your page's font. The rest is CSS:
@@ -107,14 +120,14 @@ Other parts are `cell`, `row-number`, `total`, `selection`, `line`, `button`, `m
 
 | Option | What it does |
 |---|---|
-| `book` | A saved book, or your rows |
+| `book` | A saved book, your rows, or CSV text |
 | `rowKey` | The column with your own ids |
 | `keep` | Saves on this device, under this name |
 | `readOnly: true` | People can look and copy, not change. Your code still can |
 | `region: 'de-DE'` | How dates and numbers are read and shown |
 | `scripts: true` | People can write scripts and give them buttons |
 | `services` | Your web addresses that scripts and forms may use |
-| `extensions: ['excel', 'forms']` | Excel files; forms that wait while offline. Each is downloaded when first used |
+| `extensions: ['files', 'excel', 'forms']` | People can open and save files; Excel files; forms that wait while offline. Each is downloaded when first used |
 | `trusted: false` | For a book from a stranger: its scripts stay off |
 
 ## Good to know
@@ -123,4 +136,4 @@ Other parts are `cell`, `row-number`, `total`, `selection`, `line`, `button`, `m
 - **Errors** have a fixed `code`, such as `unknown` or `read_only`, and a sentence you can show to people.
 - **When you are done** with it, call `grid.destroy()`. It finishes what is being saved first.
 - **Size:** about 355 KB if your server compresses with Brotli.
-- **Not there yet:** CSV, several people editing at once, charts.
+- **Not there yet:** several people editing at once, charts.

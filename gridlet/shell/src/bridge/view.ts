@@ -3,7 +3,8 @@ import type { HostActs, HostDialog } from '../script/turns';
 import type { Outline, Range, Reply, Request, Run } from '../c1';
 import type { Shown } from './shown';
 
-import type { Report } from '../excel/worker';
+import type { Host, Report } from '../files/index';
+import type { Files } from './files';
 import type { Kit } from '../forms/index';
 export { Flag, Shown } from './shown';
 export type { Report };
@@ -59,8 +60,8 @@ export interface Stage {
   reach: Reach;
   /** With the `forms` extension only. Fetched when first asked for. */
   forms?: () => Promise<Kit>;
-  /** With the `excel` extension only. */
-  excel?: { open(file: File): Promise<Report>; save(): Promise<Report & { file: File }>; /** Hands a finished file to the person. */ give(file: File): Promise<void> };
+  /** With the `files` or `excel` extension only. */
+  files?: { /** Not only Excel's. */ own: boolean; host: Host; load(): Promise<Files>; /** Hands a finished file to the person. */ give(file: File): Promise<void> };
 }
 /** The part that people see. The bridge calls `mount` once, when the core is ready, and `destroy` once, last. */
 export interface View {

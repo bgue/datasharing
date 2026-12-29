@@ -32,7 +32,7 @@ export const words = {
   pasteFailed: "The browser didn't let us paste. Tap a cell twice and paste there, or press Ctrl+V.",
   oneArea: 'Select cells that are next to each other to copy them.',
   takeOver: 'Edit here instead',
-  hide: 'Hide',
+  hide: 'Hide', saveCopy: 'Save a copy',
   leaving: 'Press Tab to leave the sheet.',
   lowContrast: (ratio: string) => `Gridlet: --ink on --paper has a contrast of only ${ratio} to 1. Text needs at least 4.5 to 1, so change both together.`,
   // Names of steps in the undo list.

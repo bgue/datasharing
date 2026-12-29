@@ -60,7 +60,7 @@ export class GridView implements View {
       outline: () => this.#facts(),
       buttons: () => this.#buttons.map(({ label }) => ({ label, run: () => { void this.#player!.run('', `click of [${label}]`, label); } })),
       ...(writer ? { scripts: () => { void writer.open(); } } : {}),
-    }, { ...(stage.excel ? { excel: stage.excel } : {}), ...(stage.forms ? { forms: (...a) => this.#kit?.actions(...a) ?? [] } : {}), region: () => this.#region, turn: id => this.#turn(id) });
+    }, { ...(stage.files ? { files: stage.files } : {}), ...(stage.forms ? { forms: (...a) => this.#kit?.actions(...a) ?? [] } : {}), region: () => this.#region, turn: id => this.#turn(id) });
     this.#tellMenu();
     this.#player.buttons(this.#buttons);
     this.#state();
@@ -199,7 +199,7 @@ export class GridView implements View {
     if (!failing) this.#hidden = '';
     const banner = why === 'other_tab' ? { message, action: { label: words.takeOver, run: () => { this.#stage.takeOver().catch(e => this.#hear({ news: 'note', message: (e as Error).message })); } } }
       // A host that chose read-only says so itself, if it wants to.
-      : editing && failing && this.#hidden !== storage ? { message, action: { label: words.hide, run: () => { this.#hidden = storage; this.#state(); } } } : null;
+      : editing && failing && this.#hidden !== storage ? { message, action: { label: this.#stage.files?.own ? words.saveCopy : words.hide, run: () => { this.#hidden = storage; this.#state(); this.#menu?.copy(); } } } : null;
     this.#hear({ news: 'state', editable: editing, banner });
   }
 }

@@ -35,7 +35,7 @@ flowchart LR
 | 3 | Scripts: dialogs | Built, except the builder in Do… |
 | 4 | All tests run by themselves on every change, in Safari's engine too | Built. Safari's engine passes on Linux; the run on a Mac waits for GitHub to have one free |
 | 5 | A short [guide for developers](../guide/README.md), with one working example and a package to download (`node shell/pack.mjs`, or `gridlet-package` from any run of the tests) | Built |
-| 6 | CSV; saving and opening files | |
+| 6 | CSV; saving and opening files | Built |
 | 7 | About six people try it on an iPad, children among them | |
 
 M2, M3 and M4 run side by side once M1 has fixed the contracts between them. M7 can start any time after release 1. M0 begins straight away, and rounds 2 and 3 need its results.
@@ -169,7 +169,7 @@ Measured on a computer: 1,000,000 numbers add up in 10 ms; 100,000 rows of ten m
 | Rows | What | When |
 |---|---|---|
 | Up to about 100,000 | As it is, timed on a real tablet | Release 1 |
-| Up to about 1,000,000 | A compact file, column by column, that shows the first screen before the rest is read | After release 1 |
+| Up to about 1,000,000 | A compact file, column by column, that shows the first screen before the rest is read. Arrow and Parquet are to be timed with the 250,000 rows. JSON stays for everything else | After release 1 |
 | More | The rows stay in their database. The sheet is a window onto it, and asks it to sort, filter and add up | With the SQL add-on |
 
 ### Later, in no order
