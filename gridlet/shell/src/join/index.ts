@@ -5,6 +5,7 @@ import { Grid, type GridOptions } from '../grid/grid';
 import { COLS, KIND, type Layout, type News as Heard, type Port, type Result } from '../grid/port';
 import { words } from '../grid/words';
 import { Menu } from '../menu/menu';
+import type { Kit } from '../forms/index';
 import { Player } from '../script/player';
 
 export interface ViewOptions extends Omit<GridOptions, 'onSelect'> { /** People may write scripts: Scripts… is in the list behind Do…. Running them from a button needs nothing. */ scripts?: boolean }
@@ -15,6 +16,7 @@ export class GridView implements View {
   #grid: Grid | null = null;
   #player: Player | null = null;
   #menu: Menu | null = null;
+  #kit: Kit | null = null;
   #buttons: Button[] = [];
   #region = 'en-US';
   #hear: (news: Heard) => void = () => {};
@@ -56,11 +58,13 @@ export class GridView implements View {
       outline: () => this.#facts(),
       buttons: () => this.#buttons.map(({ label }) => ({ label, run: () => { void this.#player!.run('', `click of [${label}]`, label); } })),
       ...(writer ? { scripts: () => { void writer.open(); } } : {}),
-    }, { ...(stage.excel ? { excel: stage.excel } : {}), region: () => this.#region, turn: id => this.#turn(id) });
+    }, { ...(stage.excel ? { excel: stage.excel } : {}), ...(stage.forms ? { forms: (...a) => this.#kit?.actions(...a) ?? [] } : {}), region: () => this.#region, turn: id => this.#turn(id) });
     this.#tellMenu();
     this.#player.buttons(this.#buttons);
     this.#state();
     this.#refresh(); // for whatever changed while the grid was being made
+    // Not waited for: the sheet can be used meanwhile, and the bridge tells the host if it fails.
+    stage.forms?.().then(kit => { if (!this.#gone && this.#grid) { this.#kit = kit; kit.attach(this.#grid, id => this.#turn(id)); } }, () => {});
   }
   show(shown: Shown) {
     // The outline may be a moment behind what is on the screen.
@@ -74,15 +78,15 @@ export class GridView implements View {
   }
   tell(news: News) {
     switch (news.news) {
-      case 'outline': void this.#refresh(); return;
+      case 'outline': this.#kit?.changed(); void this.#refresh(); return;
       case 'status': return this.#state();
       case 'pause': return this.#player?.pause(news.pause, news.wants);
       case 'restarted': return this.#hear({ news: 'note', message: news.message });
       case 'problem': return this.#hear({ news: 'note', message: news.message, stays: news.code === 'crashed' });
     }
   }
-  finish() { this.#grid?.editor.commit(); }
-  destroy() { this.#gone = true; this.#player?.destroy(); this.#player = null; this.#grid?.destroy(); this.#grid = null; this.#hear = () => {}; }
+  finish() { this.#grid?.editor.commit(); this.#kit?.finish(); }
+  destroy() { this.#gone = true; this.#kit = null; this.#player?.destroy(); this.#player = null; this.#grid?.destroy(); this.#grid = null; this.#hear = () => {}; }
 
   // ---- what the grid asks
 

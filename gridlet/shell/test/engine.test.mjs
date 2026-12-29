@@ -307,3 +307,19 @@ test('big books are quick', async t => {
   // Far above the budgets, as other work may be going on here. They catch only work that grows with the wrong thing.
   assert.ok(times['one cell above a chain of 100,000'] < 1000); assert.ok(times['one cell beside that rule'] < 100); assert.ok(times['edge over 1,000,000 rows'] < 200); assert.ok(times['summary of 2,000,000 cells'] < 500);
 });
+
+test('checks: which cells fail, and on which check', async () => {
+  const columns = [{ id: 0, name: 'item', checks: [{ check: 'needed' }, { check: 'list', values: ['Tea', 'Juice'] }] }, { id: 1, name: 'quantity', checks: [{ check: 'needed' }, { check: 'number', min: 1, whole: true }] },
+    { id: 2, name: 'code', checks: [{ check: 'pattern', regex: '[A-Z]{2}\\d+' }] }, { id: 3, name: 'twice', rule: { text: 'quantity * 2', dialect: 'patter' }, checks: [{ check: 'number', max: 10 }] }];
+  const c = await Core.open(book(sheet({ headings: 1, columns })));
+  for (const [a, t] of [['A2', 'tea'], ['B2', '3'], ['C2', 'AB12'], ['A3', 'Milk'], ['B3', '2.5'], ['C3', 'AB12x'], ['B4', '6']]) c.type(a, t);
+  const failed = (row, rows, col = 0, cols = 4) => c.ask({ ask: 'check', at: { sheet: 's1', row, col, rows, cols } }).failed.map(f => `${'ABCD'[f.col]}${f.row + 1} ${f.check.check}`);
+  assert.deepEqual(failed(0, null), ['A3 list', 'B3 number', 'C3 pattern', 'A4 needed', 'D4 number']);
+  assert.deepEqual(failed(1, 1), []); assert.deepEqual(failed(9, 1), ['A10 needed', 'B10 needed']); // a row nobody has begun
+  assert.deepEqual(failed(0, null, 1, 1), ['B3 number']);
+  c.apply({ op: 'insert', sheet: 's1', axis: 'row', at: 2, count: 1, ids: [{ from: 1048576, count: 1 }] });
+  assert.deepEqual(c.ask({ ask: 'check', at: { sheet: 's1', row: 1, col: 0, rows: 3, cols: 1 } }).rows, [{ from: 1, count: 1 }, { from: 1048576, count: 1 }, { from: 2, count: 1 }]);
+  assert.deepEqual(c.ask({ ask: 'find_rows', sheet: 's1', ids: [2, 1048576, 1048575, 1] }).places, [3, 2, -1, 1]);
+  assert.equal(c.say({ ask: 'check', at: { sheet: 's9', row: 0, col: 0, rows: 1, cols: 1 } }).why, 'unknown');
+  assert.deepEqual(c.ask({ ask: 'outline' }).outline.sheets[0].columns[2].checks, columns[2].checks);
+});

@@ -4,6 +4,8 @@ import { nearestRegion, toBook, type Rows } from './books';
 import type { Engine } from './core';
 import { GridletError } from './errors';
 import { type Core, download, openExcel, saveExcel } from './excel';
+import { loadForms, passing } from './forms';
+import type { Counts, Entry, FormOptions, Kit, Service, Submitted } from '../forms/index';
 import { Journal, storageWords } from './journal';
 import { COLS, findColumn, findPlace, findSheet, letters, placer, positionOf } from './places';
 import { Session, keyOf, reads, tuning, type Result, type Tuning } from './session';
@@ -32,7 +34,13 @@ export interface Options {
   /** People may write scripts: there is a Do… button. Buttons that run them work without this. */
   scripts?: boolean;
   /** What else it can do. Each is a file of its own beside the others, fetched when it is first used. */
-  extensions?: readonly 'excel'[];
+  extensions?: readonly ('excel' | 'forms')[];
+  /** Where entries can be sent, by name. With the `forms` extension. */
+  services?: Record<string, Service>;
+  /** The form of a sheet, by the sheet's name. Its service, if nothing else needs saying. */
+  forms?: Record<string, FormOptions | string>;
+  /** Who is signed in. Each person's entries wait apart. */
+  user?: string;
   /** Hands a finished file to the person. If left out, the browser downloads it. */
   onFile?: (file: File) => void | Promise<void>;
   /** Makes what people see: the grid, if left out. With `null` there is nothing to see, only the calls below. */
@@ -51,6 +59,8 @@ export interface Events {
   select: Range;
   /** At most once a second. The function gives the book. */
   save: () => Promise<Book>;
+  /** How many entries are waiting to be sent, or need someone. */
+  outbox: Counts;
   /** Storage or editing changed. */
   status: Status;
   /** Something was left out, or Gridlet has stopped. The message is for the person. */
@@ -80,6 +90,11 @@ export interface Gridlet {
   openFile(file: Blob, options?: { name?: string }): Promise<Report>;
   /** The book as an Excel file. Needs the `excel` extension. */
   saveFile(): Promise<Report & { file: File }>;
+  /** Shows a sheet's form at a row, counting from 1, or at a new one. Needs the `forms` extension, as do the next two. */
+  openForm(sheet: string, row?: number): Promise<void>;
+  /** Checks whole rows, such as `Orders!2:4`, and saves them to be sent as one entry. If something is wrong, says what, and saves nothing. Rows count from 1. */
+  submit(rows: string): Promise<Submitted>;
+  readonly outbox: OutboxCalls;
   /** Moves editing here from another tab. */
   takeOver(): Promise<void>;
   readonly status: Status;
@@ -87,6 +102,18 @@ export interface Gridlet {
   readonly engine: Engine;
   /** Finishes pending changes, then frees everything. Safe at any time, and more than once. */
   destroy(): Promise<void>;
+}
+/** What was handed in and hasn't gone yet, and lately has. */
+export interface OutboxCalls {
+  list(): Promise<Pick<Entry, 'id' | 'form' | 'service' | 'state' | 'savedAt' | 'tries' | 'problems' | 'message'>[]>;
+  /** Tries everything now. Call it when someone has signed in again. */
+  send(): Promise<void>;
+  /** Says that there is no connection, or that there is one again, where the browser can't know. */
+  hold(on: boolean): Promise<void>;
+  /** Takes an entry back. False once an attempt has been made to send it: the service may have it. */
+  remove(id: string): Promise<boolean>;
+  /** Forgets this person's entries. Gives how many haven't been sent; then nothing is forgotten, unless `anyway`. */
+  signOut(options?: { anyway?: boolean }): Promise<number>;
 }
 /** `destroy` works before the grid is ready too; the promise then rejects with `destroyed`. */
 export type Starting = Promise<Gridlet> & { destroy(): Promise<void> };
@@ -115,6 +142,7 @@ class Grid implements Gridlet {
   #ready = false;
   #listeners = new Map<keyof Events, Set<(e: never) => void>>();
   #events: Promise<void> = Promise.resolve();
+  #kit: Promise<Kit> | null = null;
   #saveTimer: ReturnType<typeof setTimeout> | undefined;
   #lastSave = -Infinity;
   #txs = 0;
@@ -160,6 +188,7 @@ class Grid implements Gridlet {
       check();
       this.#ready = true;
       this.#emit('ready', undefined);
+      if (options.extensions?.includes('forms')) this.#forms().catch(reportError); // entries from last time may be waiting
       return this;
     } catch (e) {
       if (!this.#gone) await this.destroy();
@@ -189,6 +218,7 @@ class Grid implements Gridlet {
       outline: () => session.outline(),
       rows: sheet => session.rows(sheet),
       status: () => this.status,
+      ...(this.options.extensions?.includes('forms') ? { forms: () => this.#forms() } : {}),
       takeOver: () => this.takeOver(),
       ...(this.options.extensions?.includes('excel') ? { excel: {
         open: (file: File) => this.openFile(file), save: () => this.saveFile(),
@@ -331,6 +361,36 @@ class Grid implements Gridlet {
       at: (book, sheet, axis, id) => { const s = book.sheets.find(s => s.id === sheet)!, order = axis === 'row' ? s.rowOrder : s.colOrder; let p = places.get(order); if (!p) places.set(order, p = placer(order)); return p.one(id); },
     };
   }
+  #forms(): Promise<Kit> {
+    if (this.#gone) return Promise.reject(new GridletError('destroyed', words.destroyed));
+    if (!this.options.extensions?.includes('forms')) return Promise.reject(new GridletError('not_on', words.formsOff));
+    const { keep, user = '', services = {}, forms = {} } = this.options, session = this.#session!;
+    return this.#kit ??= loadForms(this.#files(), {
+      home: keep === undefined ? passing() : 'k:' + keep, user, services, forms: Object.fromEntries(Object.entries(forms).map(([n, f]) => [n, typeof f === 'string' ? { service: f } : f])),
+      ask: async r => this.#answered(await this.#send(r, 'user')),
+      still: f => session.exclusive(f),
+      change: async (label, f) => {
+        await this.#placed(async book => { const ops = await f(book); return ops ? this.#tx(ops, label) : { ask: 'outline' }; }); // that changes nothing
+      },
+      editing: () => this.status.editing,
+      counts: c => this.#emit('outbox', c),
+      refuse: (code, message) => new GridletError(code, message),
+    });
+  }
+  async openForm(sheet: string, row?: number): Promise<void> { await (await this.#forms()).open(sheet, row === undefined ? undefined : row - 1); }
+  async submit(rows: string): Promise<Submitted> {
+    const kit = await this.#forms(), p = findPlace(await this.#session!.known(), rows);
+    if (p.is !== 'cells' || p.at.cols !== null || p.at.rows === null) throw new GridletError('bad_range', words.someRows);
+    const r = await kit.submit(p.at.sheet, p.at.row, p.at.rows);
+    return 'problems' in r ? { problems: r.problems.map(x => ({ ...x, row: x.row + 1 })) } : r;
+  }
+  readonly outbox: OutboxCalls = {
+    list: async () => (await (await this.#forms()).outbox.list()).map(({ id, form, service, state, savedAt, tries, problems, message }) => ({ id, form, service, state, savedAt, tries, ...(problems ? { problems } : {}), ...(message ? { message } : {}) })),
+    send: async () => (await this.#forms()).outbox.send(),
+    hold: async on => (await this.#forms()).outbox.hold(on),
+    remove: async id => (await this.#forms()).outbox.remove(id),
+    signOut: async ({ anyway } = {}) => (await this.#forms()).outbox.signOut(anyway),
+  };
   async save(): Promise<Book> { return (await this.#send({ ask: 'save' }, 'api')).done.book!; }
 
   // ---- telling
@@ -396,6 +456,7 @@ class Grid implements Gridlet {
     return this.#gone ??= (async () => {
       await null; // so that `#gone` is set before anything looks at it
       this.#ends.abort(new GridletError('destroyed', words.destroyed));
+      await this.#kit?.then(k => k.destroy(), () => {});
       const waiting = this.#ready;
       let changed = this.#saveTimer !== undefined;
       clearTimeout(this.#saveTimer);

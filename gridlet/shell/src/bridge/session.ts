@@ -36,7 +36,7 @@ interface Waiting {
 type Loaded = { link: Link } | { refused: string } | { crashed: string } | { error: GridletError };
 
 /** Requests that change nothing in the book. */
-export const reads: ReadonlySet<Request['ask']> = new Set(['window', 'read', 'save', 'stop', 'outline', 'source', 'summary', 'edge', 'text_of']);
+export const reads: ReadonlySet<Request['ask']> = new Set(['window', 'read', 'save', 'stop', 'outline', 'source', 'summary', 'edge', 'text_of', 'check', 'find_rows']);
 const onceOnly = new Set<Request['ask']>(['run', 'answer', 'load']); // may already have done something outside the book
 const MOST_FALLS = 8;
 

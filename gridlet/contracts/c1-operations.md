@@ -134,12 +134,14 @@ A request is what a person or host asks for; the core turns it into operations.
 - `copy`: hidden rows are left out of the source.
 - `sort_by`: compares calculated values, by C2 section 4. Keys are used in turn. Blanks are always last, even when `down`. Problems come just before blanks. Equal rows keep their order. If a key cell is `waiting`: refused with `waiting`. With no data rows, nothing happens.
 - `filter_by`: works out `hidden` from every column's condition together. A row shows if all hold.
-- `outline`: everything the screen needs besides cells: sheets, column names and widths, buttons. `at` is the column's position, `dataRows` the position after the last data row, `shownRows` how many of all 1,048,576 rows aren't hidden, `hidden` runs of positions, `heights` only rows with their own height, `usedRows` and `usedCols` the positions after the last content. Quick for any size of book.
+- `outline`: everything the screen needs besides cells: sheets, column names, widths and checks, buttons. `at` is the column's position, `dataRows` the position after the last data row, `shownRows` how many of all 1,048,576 rows aren't hidden, `hidden` runs of positions, `heights` only rows with their own height, `usedRows` and `usedCols` the positions after the last content. Quick for any size of book.
 - `source`: answers `text`, what the cell editor starts with: a formula with `=`, or the value, as the book's region writes it. Typing it back unchanged gives the same content.
 - `summary`: over the areas, each cell counted once and hidden rows left out. `count` is cells that aren't blank, `numbers` how many are numbers. `sum` and `average` are ready to show, and left out when there are no numbers. Problems are skipped.
 - `edge`: where Ctrl+arrow lands, in `cell`. `down` and `right` are -1, 0 or 1, one of them 0. From a filled cell with a filled neighbour: the last filled cell before a blank. Otherwise the next filled cell, or the edge of the sheet. Hidden rows are stepped over.
 - `text_of`: answers `text`, what the range displays, as lines with tabs between cells and hidden rows left out. A cell holding a tab, line break or `"` is put in `"`, with `"` doubled.
 - `paste`: reads each text as `type` does, starting at `at` and skipping hidden rows. An empty text clears. One undo step.
+- `check`: answers `failed`, the first check that each cell fails, by position and row by row, up to 1,000 cells. Rows below the data count too when they are asked for, so a new row can be checked before anything is typed; `rows: null` is the data rows only. Script checks never fail here. Also `rows`, the ids of the rows looked at, as runs in order.
+- `find_rows`: answers `places`, the position of each row id, or -1 where the row has gone.
 - `read` with `rows: null` gives rows 0 up to the last with content.
 - `window`: from now on, send views of this window whenever it changes. Rows are counted **without hidden rows**.
 

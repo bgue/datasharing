@@ -2,6 +2,7 @@ import type { Outline, Range, Reply, Request, Run } from '../c1';
 import type { Shown } from './shown';
 
 import type { Report } from '../excel/worker';
+import type { Kit } from '../forms/index';
 export { Flag, Shown } from './shown';
 export type { Report };
 
@@ -50,6 +51,8 @@ export interface Stage {
   status(): Status;
   /** Moves editing here from another tab. */
   takeOver(): Promise<void>;
+  /** With the `forms` extension only. Fetched when first asked for. */
+  forms?: () => Promise<Kit>;
   /** With the `excel` extension only. */
   excel?: { open(file: File): Promise<Report>; save(): Promise<Report & { file: File }>; /** Hands a finished file to the person. */ give(file: File): Promise<void> };
 }

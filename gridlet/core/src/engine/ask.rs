@@ -11,10 +11,12 @@ use super::{calc, words, Engine, Machine};
 use crate::book::{self, Live, Refused, Touched};
 use crate::c1::*;
 use crate::patter;
-use crate::store::{tag, CHUNK_ROWS};
+use crate::store::{tag, Reader, CHUNK_ROWS};
 use crate::values::{self, Out, V};
 use std::cmp::Ordering;
 
+/// The most failed checks told at once.
+const FAILED: usize = 1000;
 /// The most cells one request reads or writes.
 const MANY: u64 = 1_000_000;
 /// The steps the book keeps for undo.
@@ -22,7 +24,7 @@ pub(super) const HISTORY: usize = 200;
 
 type R<T> = Result<T, Refused>;
 fn no<T>(why: Refusal, message: &str) -> R<T> { Err(Refused { why, op: 0, message: message.into() }) }
-pub(super) fn done() -> Reply { Reply::Done { tx: None, changes: None, book: None, outline: None, values: None, text: None, summary: None, cell: None } }
+pub(super) fn done() -> Reply { Reply::Done { tx: None, changes: None, book: None, outline: None, values: None, text: None, summary: None, cell: None, failed: None, rows: None, places: None } }
 fn one(at: &CellRef) -> Range { Range { sheet: at.sheet.clone(), row: at.row, col: at.col, rows: Some(1), cols: Some(1) } }
 /// Sorted ids as runs, joined where they can be.
 fn runs(ids: impl Iterator<Item = u32>) -> Vec<Run> {
@@ -68,7 +70,7 @@ impl<M: Machine> Engine<M> {
     pub(super) fn serve(&mut self) {
         while let (Some(m), None) = (self.queue.front(), &self.opening) {
             use Request as Q;
-            let waits = matches!(m.request, Q::SortBy { .. } | Q::FilterBy { .. } | Q::Read { .. } | Q::Summary { .. } | Q::Edge { .. } | Q::TextOf { .. });
+            let waits = matches!(m.request, Q::SortBy { .. } | Q::FilterBy { .. } | Q::Read { .. } | Q::Summary { .. } | Q::Edge { .. } | Q::TextOf { .. } | Q::Check { .. });
             if waits && (self.job.active || self.behind()) { return }
             // The book itself is ready even while a script is busy with the cells.
             if self.job.active && (matches!(m.request, Q::Run { .. }) || matches!(m.request, Q::Save {}) && self.play.is_none()) { return }
@@ -139,6 +141,13 @@ impl<M: Machine> Engine<M> {
             Request::Run { script, handler } => self.begin_script(n, &script, &handler),
             Request::Answer { pause, value } => self.answer_script(&pause, value),
             Request::Stop {} => Ok(Some(done())),
+            Request::Check { at } => { let (l, ids) = self.failing(&at)?; Ok(Some(with(|r| if let Reply::Done { failed, rows, .. } = r { (*failed, *rows) = (Some(l), Some(ids)) }))) }
+            Request::FindRows { sheet, ids } => {
+                if self.sheet_at(&sheet).is_none() { return no(Refusal::Unknown, words::UNKNOWN) }
+                let live = self.live()?;
+                let at = ids.iter().map(|&id| live.row_at(&sheet, id).map_or(-1, |r| r as i32)).collect();
+                Ok(Some(with(|r| if let Reply::Done { places, .. } = r { *places = Some(at) })))
+            }
         }
     }
 
@@ -301,6 +310,28 @@ impl<M: Machine> Engine<M> {
         if r.cols.is_none() { b.cols = cols.len() as u32 }
         if b.rows as u64 * b.cols as u64 > MANY { return no(Refusal::Limit, words::TOO_MUCH) }
         Ok(b)
+    }
+    /// The first check that each cell fails, and the ids of the rows.
+    fn failing(&self, at: &Range) -> R<(Vec<Failed>, Vec<Run>)> {
+        let mut b = self.area(at)?;
+        let sheet = &self.sheets[b.sheet as usize];
+        if at.rows.is_none() { let (first, end) = sheet.data(); (b.row, b.rows) = (first, end - first) }
+        let checks: Vec<(u32, &[Check])> = sheet.info.columns.iter().filter(|c| c.0 >= b.col && c.0 - b.col < b.cols).filter_map(|c| Some((c.0, c.1.checks.as_deref()?))).collect();
+        if b.rows as u64 * checks.len() as u64 > MANY { return no(Refusal::Limit, words::TOO_MUCH) }
+        let ready: Vec<Vec<super::view::Checked>> = checks.iter().map(|c| c.1.iter().map(super::view::Checked::new).collect()).collect();
+        let live = self.live()?;
+        let ids = runs((b.row..b.row + b.rows).filter_map(|r| live.row_id(&at.sheet, r)));
+        let mut out = vec![];
+        for row in b.row..b.row + b.rows {
+            for (&(col, list), ready) in checks.iter().zip(&ready) {
+                let reader = Reader::new(&self.env.store);
+                let v = reader.cell(self.env.store.input(self.column(b.sheet, col), row));
+                let Some(i) = ready.iter().position(|k| !k.passes(v, &self.env.region)) else { continue };
+                out.push(Failed { row, col, check: list[i].clone() });
+                if out.len() == FAILED { return Ok((out, ids)) }
+            }
+        }
+        Ok((out, ids))
     }
     pub(super) fn cell_value(&self, s: u16, row: u32, col: u32) -> Value { self.value_of(cells::raw(&self.env.store, self.env.store.input(self.column(s, col), row))) }
     fn values(&self, at: &Range) -> R<Vec<Vec<Value>>> {

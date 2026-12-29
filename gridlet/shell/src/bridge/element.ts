@@ -2,7 +2,7 @@ import { GridletError } from './errors';
 import { createGridlet, managed, type Gridlet, type Options, type Starting } from './gridlet';
 
 /**
- * `<grid-let asset-base="/gridlet/" keep="shopping" region="de-DE" row-key="id" read-only scripts extensions="excel">`. Everything else goes in
+ * `<grid-let asset-base="/gridlet/" keep="shopping" region="de-DE" row-key="id" read-only scripts extensions="excel forms">`. Everything else goes in
  * `options`, set before the element is put in the page. Sends `ready` and, if it can't start, `problem` with a `GridletError` in `detail`.
  */
 export class GridLetElement extends HTMLElement {
@@ -17,7 +17,8 @@ export class GridLetElement extends HTMLElement {
     const text = (name: string) => this.getAttribute(name) ?? undefined;
     const given: Options = { assetBase: text('asset-base'), keep: text('keep'), region: text('region'), rowKey: text('row-key') };
     if (this.hasAttribute('read-only')) given.readOnly = true;
-    if (this.getAttribute('extensions')?.split(/\s+/).includes('excel')) given.extensions = ['excel'];
+    const more = this.getAttribute('extensions')?.split(/\s+/) ?? [];
+    if (more.length) given.extensions = (['excel', 'forms'] as const).filter(e => more.includes(e));
     if (this.hasAttribute('scripts')) given.scripts = true;
     for (const k of Object.keys(given) as (keyof Options)[]) if (given[k] === undefined) delete given[k];
     const starting = this.#starting = createGridlet(this, { ...given, ...this.options });

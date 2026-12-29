@@ -1,0 +1,133 @@
+// Forms, checks and the outbox, on the real core in a real browser, with a real service, under a strict page policy.
+// GRIDLET_CORE=path uses a core that is built already, else it is built first. FORM_SHOTS=folder keeps screenshots.
+import assert from 'node:assert/strict';
+import { execSync } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { after, before, test } from 'node:test';
+import { serve } from '../demo/serve.mjs';
+import { buildCore } from './engine/core.mjs';
+import { makeService } from './forms/service.mjs';
+const require = createRequire(import.meta.url);
+let pw; try { pw = require('playwright'); } catch { pw = require(execSync('npm root -g').toString().trim() + '/playwright'); }
+
+let browser, site; const service = makeService();
+before(async () => {
+  const page = '<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><title>t</title><script type=module src=/test.js></script><link rel=stylesheet href=/test.css><body>';
+  [browser, site] = await Promise.all([pw.chromium.launch(), readFile(new URL('join/page.js', import.meta.url)).then(js => serve({
+    core: process.env.GRIDLET_CORE ?? buildCore(), service: (q, a) => service.handle(q, a),
+    more: { '/test.html': page, '/test.js': String(js).replace('new GridView()', 'new GridView({ scripts: options.scripts })'), '/test.css': 'body{margin:8px;font-family:Arial}#a>grid-let{height:640px}' },
+  }))]);
+});
+after(async () => { await browser?.close(); site?.close(); });
+
+const DEVICES = { desktop: { viewport: { width: 1000, height: 700 } }, phone: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true } };
+const until = async (f, want, what = '') => {
+  let got; const stop = Date.now() + 7000;
+  for (;;) { got = await f(); try { want instanceof RegExp ? assert.match(String(got), want) : assert.deepEqual(got, want); return; } catch (e) { if (Date.now() > stop) { e.message = `${what} ${e.message}`; throw e; } } await new Promise(r => setTimeout(r, 20)); }
+};
+const shot = async (p, name) => { if (process.env.FORM_SHOTS) await p.screenshot({ path: `${process.env.FORM_SHOTS}/${name}.png` }); };
+/** An order sheet: item from a list, quantity 1 to 50, a total by rule, and what the service says. */
+async function start(t, options = {}, { device = 'desktop', ctx, behave, init } = {}) {
+  if (behave !== undefined || !ctx) { service.behave = behave ?? (() => undefined); service.requests.length = 0; service.taken.clear(); }
+  const own = !ctx; ctx ??= await browser.newContext(DEVICES[device]); if (init) await ctx.addInitScript(init); const p = await ctx.newPage(), errors = []; p.setDefaultTimeout(7000);
+  p.on('pageerror', e => errors.push(String(e.stack))); p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });
+  await p.goto(site.url + '/test.html'); await p.waitForFunction(() => !!globalThis.T);
+  if (own) t.after(async () => { await ctx.close(); assert.deepEqual(errors, []); });
+  await p.evaluate(async o => {
+    await T.make({ extensions: ['forms'], scripts: true, services: { orders: { url: '/service/orders', headers: () => ({ 'X-Who': 'me' }) } }, forms: { Orders: { service: 'orders', version: 4 } }, ...o,
+      book: { gridlet: '0.1', name: 'Shop', region: 'en-GB', names: [], looks: [], scripts: [], sheets: [{ id: 's1', name: 'Orders', rowOrder: [{ from: 0, count: 1048576 }], colOrder: [{ from: 0, count: 16384 }], nextRow: 1048576, nextCol: 16384, headings: 1, frozenRows: 0, frozenCols: 0, hidden: [], rows: [], whens: [], buttons: [],
+        columns: [{ id: 0, name: 'item', checks: [{ check: 'needed' }, { check: 'list', values: ['Tea', 'Juice', 'Lemonade'] }] }, { id: 1, name: 'quantity', checks: [{ check: 'needed' }, { check: 'number', min: 1, max: 50, whole: true }] }, { id: 2, name: 'total', rule: { text: 'quantity * 1.5', dialect: 'patter' }, style: { format: '0.00' } }, { id: 3, name: 'day', checks: [{ check: 'date' }] }, { id: 4, name: 'code', checks: [{ check: 'pattern', regex: '\\d{4}' }] }, { id: 5, name: 'status' }],
+        cells: [{ row: 1, col: 0, content: { t: 'text', v: 'Tea' } }, { row: 1, col: 1, content: { t: 'number', v: 2 } }] }] } });
+  }, options);
+  const form = p.locator('.form'), field = n => form.getByLabel(n, { exact: true }).and(form.locator('input,select')), press = async n => { await form.getByRole('button', { name: n, exact: true }).click(); if (n === 'New entry') await until(async () => await form.locator('.where').textContent() === 'New' && !await form.locator('.fields').evaluate(e => e.inert), true); }, state = () => form.locator('.state').textContent();
+  const read = at => p.evaluate(at => T.g.read(at), at), list = () => p.evaluate(async () => (await T.g.outbox.list()).map(e => e.state));
+  const fill = async (item, quantity) => { await field('item').selectOption(item); await field('quantity').fill(quantity); };
+  return { p, ctx, form, field, press, state, read, list, fill, open: row => p.evaluate(r => T.g.openForm('Orders', r), row), errors };
+}
+
+test('fill in a new row, fix what is wrong, and hand it in', async t => {
+  const s = await start(t), { p, form, field } = s; await s.open();
+  assert.equal(await form.locator('h2').textContent(), 'Orders'); assert.equal(await form.locator('.where').textContent(), 'New'); assert.equal(await form.locator('.wrong:visible').count(), 0);
+  await s.press('Submit'); await until(s.state, /things need fixing/); assert.deepEqual(await form.locator('.wrong:visible').allTextContents(), ['Fill this in.', 'Fill this in.']); await shot(p, 'form-wrong');
+  await s.fill('Juice', '99'); await field('quantity').blur(); await until(() => form.locator('.wrong:visible').allTextContents(), ['This needs a whole number from 1 to 50.']);
+  await field('quantity').fill('12'); await field('day').fill('2027-01-05'); await field('code').fill('0123'); await field('code').blur();
+  await until(() => form.locator('output:visible').textContent(), '18.00'); // the rule, as in the sheet
+  assert.deepEqual(service.requests, []);
+  await s.press('Submit'); await until(s.state, 'Sent.'); await until(() => field('status').inputValue(), 'accepted'); await shot(p, 'form-sent');
+  const [{ entry, headers, id }] = service.requests, { savedAt, book, ...rest } = entry;
+  assert.deepEqual(rest, { id, form: 'Orders', formVersion: 4, rows: [{ id: 'r2', values: { item: 'Juice', quantity: 12, total: 18, day: '2027-01-05', code: '0123', status: null } }] });
+  assert.equal(headers['x-who'], 'me'); assert.ok(book.length > 20); assert.ok(Math.abs(Date.parse(savedAt) - Date.now()) < 60000);
+  assert.deepEqual((await s.read('a3:f3'))[0].filter((_, i) => i !== 3), ['Juice', 12, 18, '0123', 'accepted']); assert.equal(service.taken.size, 1);
+  await s.press('New entry'); assert.equal(await field('item').inputValue(), ''); assert.equal(await form.locator('.where').textContent(), 'New');
+  await form.getByRole('button', { name: 'The one before' }).click(); await until(() => field('code').inputValue(), '0123'); assert.equal(await s.state(), 'Sent.');
+  await form.getByRole('button', { name: 'Close' }).click(); await until(() => form.count(), 0); assert.equal(await p.locator('.app').evaluate(a => a.inert), false);
+});
+
+test('offline: it is saved, survives a reload, can be taken back, and goes when there is a connection', async t => {
+  const s = await start(t, { keep: 'shop' }), { p, ctx } = s; await s.open(); await ctx.setOffline(true);
+  await s.fill('Tea', '3'); await s.press('Submit'); await until(s.state, /^Saved on this device\. It will be sent when you're online/); await shot(p, 'form-offline');
+  await until(() => p.locator('.out').textContent(), '1 waiting to send'); assert.deepEqual(service.requests, []);
+  await s.press('Take back'); await until(s.state, /Taken back/); await until(s.list, []);
+  await s.press('Submit'); await until(s.list, ['waiting']); await s.press('New entry'); await s.fill('Juice', '4'); await s.press('Submit'); await until(s.list, ['waiting', 'waiting']);
+  await ctx.setOffline(false); await until(s.list, ['sent', 'sent']); assert.deepEqual(service.entries().map(e => e.rows[0].values.quantity), [3, 4]);
+  await until(() => s.read('f3:f4'), [['accepted'], ['accepted']]);
+  // Closed while it waits, and sent by the next page that opens.
+  await ctx.setOffline(true); await s.press('New entry'); await s.fill('Lemonade', '5'); await s.press('Submit'); await until(s.list, ['sent', 'sent', 'waiting']); await ctx.setOffline(false).catch(() => {});
+  await p.close({ runBeforeUnload: false });
+  const again = await start(t, { keep: 'shop' }, { ctx }); await until(again.list, ['sent', 'sent', 'sent']); await until(() => again.read('f5:f5'), [['accepted']]); assert.equal(service.taken.size, 3); assert.deepEqual(again.errors, []);
+});
+
+test('what the service may say', async t => {
+  const answers = [[422, { problems: [{ row: 'r2', field: 'quantity', message: 'Only 8 left.' }] }], [409, { rows: [{ id: 'r2', values: { quantity: 6, item: 'Tea' } }] }], [400, { message: 'No such shop.' }], [401], [503, {}, { 'Retry-After': '1' }], 'cut', 'late', [200, '<html>Sign in to the Wi-Fi</html>']];
+  const s = await start(t, {}, { behave: () => answers.shift() }), { p, form, field } = s; await s.open(); await s.fill('Tea', '9'); await s.press('Submit');
+  await until(() => form.locator('.wrong:visible').allTextContents(), ['Only 8 left.']); await until(() => p.locator('.out').textContent(), '1 needs fixing'); await shot(p, 'form-422');
+  await field('quantity').fill('8'); await s.press('Submit'); await until(s.state, /Someone changed this first/); assert.match(await form.locator('.two').textContent(), /quantity86/); await shot(p, 'form-409');
+  await s.press('Send mine'); await until(s.state, /The service didn't take this\. No such shop\./); assert.equal(service.requests[2].entry.replace, true); assert.equal(new Set(service.requests.map(r => r.id)).size, 3); // what changed has a new key
+  await s.press('Try again'); await until(s.state, /Sign in again/); assert.equal(service.requests[3].id, service.requests[2].id);
+  await s.press('I\'ve signed in'); await until(s.state, /tried again/); const at = Date.now(); assert.equal(await form.getByRole('button', { name: 'Take back' }).count(), 0);
+  await until(() => service.requests.length > 5, true); assert.ok(Date.now() - at > 700, 'sooner than it asked'); // then cut, and late
+  await until(async () => { await p.evaluate(() => T.g.outbox.send()); return service.taken.size; }, 1); await until(async () => { await p.evaluate(() => T.g.outbox.send()); return s.state(); }, 'Sent.'); assert.equal(service.taken.size, 1); assert.equal(new Set(service.requests.slice(2).map(r => r.id)).size, 1);
+  // The 200 that isn't an answer.
+  await s.press('New entry'); await s.fill('Tea', '1'); await s.press('Submit'); await until(s.state, /can't read/); await s.press('Try again'); await until(s.state, 'Sent.'); assert.equal(service.taken.size, 1 + 1);
+});
+
+test('their version can be kept instead, and a reply can\'t reach other rows or rules', async t => {
+  let first = true; const s = await start(t, {}, { behave: () => first ? (first = false, [409, { rows: [{ id: 'r1', values: { quantity: 7, total: 99 } }, { id: 'r9', values: { item: 'Tea' } }] }]) : undefined }), { form } = s;
+  await s.open(2); await s.press('Submit'); await until(s.state, /Which one is right/); await s.press('Use theirs');
+  await until(() => s.read('a2:c2'), [['Tea', 7, 10.5]]); assert.deepEqual(await s.read('a10:a10'), [[null]]); await until(s.list, []); assert.equal(service.taken.size, 0);
+  assert.equal(await form.locator('.where').textContent(), '1 of 1');
+});
+
+test('checks are set from the menu, and a sheet without names can be a form', async t => {
+  const s = await start(t, { book: undefined }), { p } = s, root = p.locator('#a'), dialog = root.getByRole('dialog');
+  await p.evaluate(() => T.g.load([{ name: 'Ann', age: 9 }, { name: 'Bo', age: 11 }]));
+  await p.evaluate(() => T.g.apply({ ops: [{ op: 'name', target: { target: 'sheet', sheet: 's1' }, to: 'Club' }, { op: 'name', target: { target: 'column', sheet: 's1', column: 0 }, to: null }, { op: 'name', target: { target: 'column', sheet: 's1', column: 1 }, to: null }] }));
+  const act = async n => { await root.getByRole('button', { name: 'Do…' }).click(); await dialog.getByRole('button', { name: n, exact: true }).click(); };
+  await act('Check what goes in column A…'); await dialog.getByLabel('It must be filled in').check(); await dialog.getByLabel('It must be', { exact: true }).selectOption('list'); await dialog.getByRole('button', { name: 'OK' }).click();
+  await until(() => dialog.locator('.wrong').textContent(), 'Write at least one.'); await dialog.getByLabel('The list, one on each line').fill('Ann\nBo\n\nCy'); await shot(p, 'checks'); await dialog.getByRole('button', { name: 'OK' }).click(); await until(() => dialog.count(), 0);
+  assert.deepEqual(await p.evaluate(async () => (await T.g.save()).sheets[0].columns.find(c => c.id === 0).checks), [{ check: 'needed' }, { check: 'list', values: ['Ann', 'Bo', 'Cy'] }]);
+  await act('Fill in as a form'); await until(() => s.form.locator('h2').textContent(), 'Club'); await until(() => s.form.locator('.label').allTextContents(), ['Column A', 'Column B']); assert.equal(await s.form.getByRole('button', { name: 'Submit' }).count(), 0); await shot(p, 'form-plain');
+  await s.press('New entry'); await s.field('Column A').selectOption('Cy'); await s.field('Column B').fill('10'); await p.keyboard.press('Escape'); await until(() => s.form.count(), 0);
+  assert.deepEqual(await s.read('a3:b3'), [['Cy', 10]]);
+});
+
+test('a host can submit rows, sees the counts, and can end the session', async t => {
+  const s = await start(t, { user: 'ann' }), { p } = s;
+  const say = (f, a) => p.evaluate(f, a);
+  await say(() => { T.seen = []; T.g.on('outbox', c => T.seen.push(c)); return T.g.outbox.hold(true); });
+  await say(() => T.g.set('a3:b4', [['Juice', 5], ['Milk', 0]]));
+  assert.deepEqual((await say(() => T.g.submit('Orders!2:4'))).problems.map(x => [x.row, x.field, x.message]), [[4, 'item', 'Choose Tea, Juice or Lemonade.'], [4, 'quantity', 'This needs a whole number from 1 to 50.']]);
+  const r = await say(() => T.g.submit('Orders!2:3')); assert.equal(r.saved, true); await until(() => say(() => T.seen.at(-1)), { waiting: 1, attention: 0, signIn: false });
+  assert.equal(await say(() => T.code(T.g.submit('Orders!a2:b3'))), 'bad_range'); assert.equal(await say(() => T.g.outbox.signOut()), 1); assert.deepEqual(await s.list(), ['waiting']);
+  await say(() => T.g.outbox.hold(false)); await until(s.list, ['sent']); assert.equal(service.entries()[0].rows.length, 2); await until(() => s.read('f2:f4'), [['accepted'], ['accepted'], [null]]);
+  assert.equal(await say(() => T.g.outbox.signOut()), 0); assert.deepEqual(await s.list(), []);
+  assert.equal(await say(async () => { const el = document.createElement('div'); document.body.append(el); const g = await T.createGridlet(el, { assetBase: '/gridlet/', view: null }); const c = await T.code(g.submit('2:2')); await g.destroy(); return c; }), 'not_on');
+});
+
+test('only the form, on a phone, with storage switched off', async t => {
+  const s = await start(t, { forms: { Orders: { service: 'orders', title: 'Your order', only: true } } }, { device: 'phone', behave: () => 'cut', init: () => { IDBFactory.prototype.open = () => { throw new DOMException('no', 'SecurityError'); }; } }), { p, form } = s;
+  await until(() => form.locator('h2').textContent(), 'Your order'); assert.equal(await form.getByRole('button', { name: 'Close' }).count(), 0); await p.keyboard.press('Escape'); assert.equal(await form.count(), 1);
+  await shot(p, 'form-phone'); await s.fill('Tea', '2'); await s.press('Submit'); await until(s.state, /couldn't be saved on this device/); await shot(p, 'form-loose');
+  service.behave = () => undefined; await until(async () => { await p.evaluate(() => T.g.outbox.send()); return s.state(); }, 'Sent.'); assert.equal(service.taken.size, 1);
+});

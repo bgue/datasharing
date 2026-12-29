@@ -21,6 +21,7 @@ export interface Around {
   sheets(): Action[];
   others(): Action[];
   files(): Action[];
+  forms?(sheet: OutlineSheet, row: number, col: number, id: () => Promise<ColId>, before: () => Promise<unknown>): Action[];
 }
 const MAC = /Mac|iP(hone|ad)/.test(navigator.platform), ctrl = (k: string) => MAC ? `⌘${k}` : `Ctrl ${k}`;
 const AT_ONCE = 5000; // rows looked through at a time
@@ -99,7 +100,8 @@ export async function actions(g: Grid, around: Around): Promise<Action[]> {
   if (s.columns.some(c => c.keep)) act(words.showAll, () => showAll(g, s));
   out.push(...around.others().map(a => ({ ...a, safe: true })), ...around.sheets());
   for (const b of around.buttons()) act(words.run(b.label), b.run);
-  out.push(...around.files());
+  // A form needs to know which row is the headings.
+  out.push(...around.forms?.(s, at.row, col, () => id(col), async () => { if (topIsHeadings(g, s)) await change(words.labels.headings, { op: 'headings', sheet, rows: 1 }); }) ?? [], ...around.files());
   if (around.scripts) act(words.scripts, around.scripts);
   const { el } = g.line;
   out.push({ label: el.hidden ? words.showLine : words.hideLine, safe: true, run: () => { el.hidden = !el.hidden; if (el.hidden) g.notes.show(words.hidden, { label: words.undo, run: () => { el.hidden = false; } }); } });

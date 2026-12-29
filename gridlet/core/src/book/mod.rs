@@ -152,8 +152,8 @@ impl Live {
     pub fn outline(&self, used_cols: &dyn Fn(&str) -> u32) -> Outline {
         let sheet = |p: &Page| {
             let mut columns: Vec<OutlineColumn> = p.columns.values().filter_map(|c| Some(OutlineColumn {
-                at: p.cols.pos_of(c.id)?, id: c.id, name: c.name.clone(), px: c.px, rule: c.rule.clone(), total: c.total.clone(), keep: c.keep.clone(),
-            })).filter(|c| c.name.is_some() || c.px.is_some() || c.rule.is_some() || c.total.is_some() || c.keep.is_some()).collect();
+                at: p.cols.pos_of(c.id)?, id: c.id, name: c.name.clone(), px: c.px, rule: c.rule.clone(), total: c.total.clone(), checks: c.checks.clone(), keep: c.keep.clone(),
+            })).filter(|c| c.name.is_some() || c.px.is_some() || c.rule.is_some() || c.total.is_some() || c.checks.is_some() || c.keep.is_some()).collect();
             crate::sort::by_number(&mut columns, |c| c.at.into());
             let (first, count) = p.data();
             let mut hidden: Vec<u32> = order::ids(&p.hidden).filter_map(|r| p.rows.pos_of(r)).collect();

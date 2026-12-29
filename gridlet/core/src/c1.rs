@@ -400,9 +400,11 @@ pub enum Request {
   Run { script: Id, handler: String },
   Answer { pause: String, value: Value },
   Stop {  },
+  Check { at: Range },
+  FindRows { sheet: Id, ids: Vec<RowId> },
 }
 impl Json for Request {
-  fn read(t: &Tape, n: u32) -> Self { match t.tag(n, "ask", &["load", "apply", "type", "type_all", "fill", "copy", "sort_by", "filter_by", "undo", "redo", "window", "read", "save", "outline", "source", "summary", "edge", "text_of", "paste", "run", "answer", "stop"]) {
+  fn read(t: &Tape, n: u32) -> Self { match t.tag(n, "ask", &["load", "apply", "type", "type_all", "fill", "copy", "sort_by", "filter_by", "undo", "redo", "window", "read", "save", "outline", "source", "summary", "edge", "text_of", "paste", "run", "answer", "stop", "check", "find_rows"]) {
     0 => { let f = t.fields(n, ["book", "journal", "trusted"]); Request::Load { book: t.get(f[0]), journal: t.get(f[1]), trusted: t.get(f[2]) } }
     1 => { let f = t.fields(n, ["tx"]); Request::Apply { tx: t.get(f[0]) } }
     2 => { let f = t.fields(n, ["at", "text"]); Request::Type { at: t.get(f[0]), text: t.get(f[1]) } }
@@ -424,7 +426,9 @@ impl Json for Request {
     18 => { let f = t.fields(n, ["at", "cells"]); Request::Paste { at: t.get(f[0]), cells: t.get(f[1]) } }
     19 => { let f = t.fields(n, ["script", "handler"]); Request::Run { script: t.get(f[0]), handler: t.get(f[1]) } }
     20 => { let f = t.fields(n, ["pause", "value"]); Request::Answer { pause: t.get(f[0]), value: t.get(f[1]) } }
-    _ => { Request::Stop {  } }
+    21 => { Request::Stop {  } }
+    22 => { let f = t.fields(n, ["at"]); Request::Check { at: t.get(f[0]) } }
+    _ => { let f = t.fields(n, ["sheet", "ids"]); Request::FindRows { sheet: t.get(f[0]), ids: t.get(f[1]) } }
   } }
   fn write(&self, w: &mut Writer) { match self {
     Request::Load { book, journal, trusted } => { w.open("ask", "load"); w.put("book", book); w.put("journal", journal); w.put("trusted", trusted); }
@@ -449,7 +453,15 @@ impl Json for Request {
     Request::Run { script, handler } => { w.open("ask", "run"); w.put("script", script); w.put("handler", handler); }
     Request::Answer { pause, value } => { w.open("ask", "answer"); w.put("pause", pause); w.put("value", value); }
     Request::Stop {  } => { w.open("ask", "stop"); }
+    Request::Check { at } => { w.open("ask", "check"); w.put("at", at); }
+    Request::FindRows { sheet, ids } => { w.open("ask", "find_rows"); w.put("sheet", sheet); w.put("ids", ids); }
   } w.close() }
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct Failed { pub row: u32, pub col: u32, pub check: Check }
+impl Json for Failed {
+  fn read(t: &Tape, n: u32) -> Self { let f = t.fields(n, ["row", "col", "check"]); Failed { row: t.get(f[0]), col: t.get(f[1]), check: t.get(f[2]) } }
+  fn write(&self, w: &mut Writer) { w.open("", ""); w.put("row", &self.row); w.put("col", &self.col); w.put("check", &self.check); w.close() }
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct Change { pub sheet: Id, pub row: RowId, pub col: ColId, pub before: Value, pub after: Value }
@@ -458,10 +470,10 @@ impl Json for Change {
   fn write(&self, w: &mut Writer) { w.open("", ""); w.put("sheet", &self.sheet); w.put("row", &self.row); w.put("col", &self.col); w.put("before", &self.before); w.put("after", &self.after); w.close() }
 }
 #[derive(Clone, Debug, PartialEq)]
-pub struct OutlineColumn { pub at: u32, pub id: ColId, pub name: Option<String>, pub px: Option<u32>, pub rule: Option<Source>, pub total: Option<Source>, pub keep: Option<Condition> }
+pub struct OutlineColumn { pub at: u32, pub id: ColId, pub name: Option<String>, pub px: Option<u32>, pub rule: Option<Source>, pub total: Option<Source>, pub checks: Option<Vec<Check>>, pub keep: Option<Condition> }
 impl Json for OutlineColumn {
-  fn read(t: &Tape, n: u32) -> Self { let f = t.fields(n, ["at", "id", "name", "px", "rule", "total", "keep"]); OutlineColumn { at: t.get(f[0]), id: t.get(f[1]), name: t.get(f[2]), px: t.get(f[3]), rule: t.get(f[4]), total: t.get(f[5]), keep: t.get(f[6]) } }
-  fn write(&self, w: &mut Writer) { w.open("", ""); w.put("at", &self.at); w.put("id", &self.id); w.maybe("name", &self.name); w.maybe("px", &self.px); w.maybe("rule", &self.rule); w.maybe("total", &self.total); w.maybe("keep", &self.keep); w.close() }
+  fn read(t: &Tape, n: u32) -> Self { let f = t.fields(n, ["at", "id", "name", "px", "rule", "total", "checks", "keep"]); OutlineColumn { at: t.get(f[0]), id: t.get(f[1]), name: t.get(f[2]), px: t.get(f[3]), rule: t.get(f[4]), total: t.get(f[5]), checks: t.get(f[6]), keep: t.get(f[7]) } }
+  fn write(&self, w: &mut Writer) { w.open("", ""); w.put("at", &self.at); w.put("id", &self.id); w.maybe("name", &self.name); w.maybe("px", &self.px); w.maybe("rule", &self.rule); w.maybe("total", &self.total); w.maybe("checks", &self.checks); w.maybe("keep", &self.keep); w.close() }
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct RowHeight { pub at: u32, pub px: u32 }
@@ -489,7 +501,7 @@ impl Json for Summary {
 }
 #[derive(Clone, Debug, PartialEq)]
 pub enum Reply {
-  Done { tx: Option<String>, changes: Option<Vec<Change>>, book: Option<Book>, outline: Option<Outline>, values: Option<Vec<Vec<Value>>>, text: Option<String>, summary: Option<Summary>, cell: Option<CellRef> },
+  Done { tx: Option<String>, changes: Option<Vec<Change>>, book: Option<Book>, outline: Option<Outline>, values: Option<Vec<Vec<Value>>>, text: Option<String>, summary: Option<Summary>, cell: Option<CellRef>, failed: Option<Vec<Failed>>, rows: Option<Vec<Run>>, places: Option<Vec<i32>> },
   Refused { why: Refusal, op: Option<u32>, message: String },
   Journal { entry: JournalEntry },
   Pause { pause: String, wants: Any },
@@ -498,7 +510,7 @@ pub enum Reply {
 }
 impl Json for Reply {
   fn read(t: &Tape, n: u32) -> Self { match t.tag(n, "say", &["done", "refused", "journal", "pause", "view", "crashed"]) {
-    0 => { let f = t.fields(n, ["tx", "changes", "book", "outline", "values", "text", "summary", "cell"]); Reply::Done { tx: t.get(f[0]), changes: t.get(f[1]), book: t.get(f[2]), outline: t.get(f[3]), values: t.get(f[4]), text: t.get(f[5]), summary: t.get(f[6]), cell: t.get(f[7]) } }
+    0 => { let f = t.fields(n, ["tx", "changes", "book", "outline", "values", "text", "summary", "cell", "failed", "rows", "places"]); Reply::Done { tx: t.get(f[0]), changes: t.get(f[1]), book: t.get(f[2]), outline: t.get(f[3]), values: t.get(f[4]), text: t.get(f[5]), summary: t.get(f[6]), cell: t.get(f[7]), failed: t.get(f[8]), rows: t.get(f[9]), places: t.get(f[10]) } }
     1 => { let f = t.fields(n, ["why", "op", "message"]); Reply::Refused { why: t.get(f[0]), op: t.get(f[1]), message: t.get(f[2]) } }
     2 => { let f = t.fields(n, ["entry"]); Reply::Journal { entry: t.get(f[0]) } }
     3 => { let f = t.fields(n, ["pause", "wants"]); Reply::Pause { pause: t.get(f[0]), wants: t.get(f[1]) } }
@@ -506,7 +518,7 @@ impl Json for Reply {
     _ => { let f = t.fields(n, ["message"]); Reply::Crashed { message: t.get(f[0]) } }
   } }
   fn write(&self, w: &mut Writer) { match self {
-    Reply::Done { tx, changes, book, outline, values, text, summary, cell } => { w.open("say", "done"); w.maybe("tx", tx); w.maybe("changes", changes); w.maybe("book", book); w.maybe("outline", outline); w.maybe("values", values); w.maybe("text", text); w.maybe("summary", summary); w.maybe("cell", cell); }
+    Reply::Done { tx, changes, book, outline, values, text, summary, cell, failed, rows, places } => { w.open("say", "done"); w.maybe("tx", tx); w.maybe("changes", changes); w.maybe("book", book); w.maybe("outline", outline); w.maybe("values", values); w.maybe("text", text); w.maybe("summary", summary); w.maybe("cell", cell); w.maybe("failed", failed); w.maybe("rows", rows); w.maybe("places", places); }
     Reply::Refused { why, op, message } => { w.open("say", "refused"); w.put("why", why); w.maybe("op", op); w.put("message", message); }
     Reply::Journal { entry } => { w.open("say", "journal"); w.put("entry", entry); }
     Reply::Pause { pause, wants } => { w.open("say", "pause"); w.put("pause", pause); w.put("wants", wants); }
@@ -611,4 +623,4 @@ impl Json for RequestCopyWhat {
   fn write(&self, w: &mut Writer) { w.text(Self::WORDS[*self as usize]) }
 }
 #[cfg(not(target_arch = "wasm32"))]
-crate::json::for_tests!(Run Range CellRef SourceDialect Source Content Value ProblemCode EdgeWidth Edge StyleAlign StyleValign Style Condition Check SortKey Target OpClearWhat OpInsertAxis OpDeleteAxis OpSizeAxis OpSheetDo OpSettingKey Op By Transaction JournalEntry Cell Column Row When Button Sheet NamedRange NamedStyle Script BookGridlet Book Refusal RequestCopyWhat Request Change OutlineColumn RowHeight OutlineSheet Outline Summary Reply Message Answer);
+crate::json::for_tests!(Run Range CellRef SourceDialect Source Content Value ProblemCode EdgeWidth Edge StyleAlign StyleValign Style Condition Check SortKey Target OpClearWhat OpInsertAxis OpDeleteAxis OpSizeAxis OpSheetDo OpSettingKey Op By Transaction JournalEntry Cell Column Row When Button Sheet NamedRange NamedStyle Script BookGridlet Book Refusal RequestCopyWhat Request Failed Change OutlineColumn RowHeight OutlineSheet Outline Summary Reply Message Answer);

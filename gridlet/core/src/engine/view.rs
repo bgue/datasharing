@@ -204,9 +204,9 @@ pub(super) fn borrow(v: &Out) -> V<'_> {
 }
 
 /// A check ready to be tried.
-enum Checked { Needed, Number(Option<f64>, Option<f64>, bool), Date(Option<f64>, Option<f64>), List(HashSet<String>), Pattern(Option<Pattern>), Script }
+pub(super) enum Checked { Needed, Number(Option<f64>, Option<f64>, bool), Date(Option<f64>, Option<f64>), List(HashSet<String>), Pattern(Option<Pattern>), Script }
 impl Checked {
-    fn new(c: &Check) -> Checked {
+    pub(super) fn new(c: &Check) -> Checked {
         match c {
             Check::Needed {} => Checked::Needed,
             Check::Number { min, max, whole } => Checked::Number(*min, *max, whole.unwrap_or(false)),
@@ -217,7 +217,7 @@ impl Checked {
         }
     }
     /// A blank cell only fails `needed`, and nothing fails while it is still being worked out.
-    fn passes(&self, v: V, region: &str) -> bool {
+    pub(super) fn passes(&self, v: V, region: &str) -> bool {
         let blank = matches!(v, V::Blank | V::Text(""));
         if let (V::Waiting, _) | (_, Checked::Script) = (v, self) { return true }
         if blank { return !matches!(self, Checked::Needed) }
