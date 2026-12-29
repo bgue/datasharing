@@ -72,6 +72,10 @@ jobs:
         run: node budget.mjs
       - uses: actions/upload-artifact@v4
         with: { name: dist, path: gridlet/shell/dist, retention-days: 14 }
+      - run: node pack.mjs
+      # What developers download: one folder with the files, types, guide and example.
+      - uses: actions/upload-artifact@v4
+        with: { name: gridlet-package, path: gridlet/shell/package/*.*, retention-days: 90 }
 
   chrome:
     name: Chrome's engine

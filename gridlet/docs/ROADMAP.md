@@ -33,8 +33,8 @@ flowchart LR
 | 1 | Scripts: records and lists; adding, deleting and sorting rows; `go to`, `progress`, `call` | Built |
 | 2 | Scripts: `submit`, `check`, `mark`, `undo`; scripts that start by themselves | Built |
 | 3 | Scripts: dialogs | Built, except the builder in Do… |
-| 4 | All tests run by themselves on every change, in Safari's engine too | Next |
-| 5 | A short guide for developers, with one working example and a package to download | |
+| 4 | All tests run by themselves on every change, in Safari's engine too | Built. Safari's engine passes on Linux; the run on a Mac waits for GitHub to have one free |
+| 5 | A short [guide for developers](../guide/README.md), with one working example and a package to download (`node shell/pack.mjs`, or `gridlet-package` from any run of the tests) | Built |
 | 6 | CSV; saving and opening files | |
 | 7 | About six people try it on an iPad, children among them | |
 

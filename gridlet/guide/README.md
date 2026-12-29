@@ -1,0 +1,126 @@
+# Gridlet for developers
+
+A small, fast spreadsheet for your web page. MIT licence. This is an early version: names may still change.
+
+## Try the example
+
+Pages opened straight from a folder can't load it, so serve the folder:
+
+```sh
+cd gridlet
+python3 -m http.server 8000
+```
+
+Then open <http://localhost:8000/example/>. It is one page, and [example.js](example/example.js) is about 50 lines with comments.
+
+## Put it in your page
+
+1. Copy the folder `files` to your site. All of it stays together, on **your own** site.
+2. Add this:
+
+```html
+<div id="sheet"></div>
+<script type="module">
+  import { createGridlet } from '/files/gridlet.js';
+  const grid = await createGridlet(document.getElementById('sheet'), {
+    book: [{ item: 'Tea', price: 2 }, { item: 'Cake', price: 3.5 }],
+  });
+</script>
+<style> grid-let { height: 400px } </style>
+```
+
+Without any script of your own, `<grid-let keep="shopping"></grid-let>` works too, once `gridlet.js` is loaded.
+
+**With a bundler** (Vite, webpack): put `files` with what is served as it is, often `public`, and say where: `createGridlet(el, { assetBase: '/files/' })`. TypeScript finds its types by itself.
+
+## Read and change it
+
+Everything answers with a promise.
+
+```js
+await grid.get('b1');                                // one value
+await grid.read('price');                            // a named column, as a list
+await grid.read('a1:b2');                            // rows of values
+await grid.set('b1', 2.5);                           // a value, stored as it is
+await grid.set('a4:b5', [['Milk', 1], ['Jam', 4]]);  // several
+await grid.type('c1', '= b1 * 2');                   // as if a person typed it: this can be a formula
+await grid.undo();
+```
+
+Use `set` for your data: text that begins with `=` stays text. Only `type` makes formulas.
+
+**Your own ids.** Say which column holds them with `rowKey: 'id'`. Then `grid.set({ key: 'A-17', column: 'price' }, 3)` finds the row, even after someone has sorted the sheet.
+
+**Several things as one step to undo:**
+
+```js
+await grid.apply({ label: 'Prices', ops: [
+  { op: 'set', at: 'b1:b2', cells: [[{ t: 'number', v: 3 }], [{ t: 'number', v: 4 }]] },
+  { op: 'style', at: 'b1:b2', style: { format: '0.00', bold: true } },
+] });
+```
+
+All operations are in `types/c1.d.ts`.
+
+## Hear what happens
+
+```js
+const stop = grid.on('change', ({ by, cells = [] }) => {
+  for (const c of cells) console.log(c.key, c.column, c.before, '→', c.after, 'by', by);
+});
+stop(); // no longer
+```
+
+| Event | When |
+|---|---|
+| `change` | Cells changed. `by` says who: a person, your code, a script or an undo |
+| `select` | Something else is selected |
+| `save` | Time to save: at most once a second |
+| `status` | Editing or storage changed, as when another tab took over |
+| `problem` | Something had to be left out, or it has stopped. The message is for the person |
+
+## Save
+
+```js
+grid.on('save', async getBook => {
+  const book = await getBook();                 // plain JSON
+  localStorage.setItem('book', JSON.stringify(book)); // or send it to your server
+});
+const book = await grid.save();                 // or ask whenever you like
+await grid.load(book);
+```
+
+Or let the browser keep it: `keep: 'shopping'` saves every change on this device.
+
+## Make it look like yours
+
+It takes your page's font. The rest is CSS:
+
+```css
+grid-let { --ink: #1b1b1b; --paper: #fff; --lines: #e6e6e2; --accent: #d9480f; --row-height: 32px; --corner: 8px }
+grid-let::part(heading) { font-weight: 600 }
+```
+
+Other parts are `cell`, `row-number`, `total`, `selection`, `line`, `button`, `menu`, `dialog` and `field`.
+
+## Options
+
+| Option | What it does |
+|---|---|
+| `book` | A saved book, or your rows |
+| `rowKey` | The column with your own ids |
+| `keep` | Saves on this device, under this name |
+| `readOnly: true` | People can look and copy, not change. Your code still can |
+| `region: 'de-DE'` | How dates and numbers are read and shown |
+| `scripts: true` | People can write scripts and give them buttons |
+| `services` | Your web addresses that scripts and forms may use |
+| `extensions: ['excel', 'forms']` | Excel files; forms that wait while offline. Each is downloaded when first used |
+| `trusted: false` | For a book from a stranger: its scripts stay off |
+
+## Good to know
+
+- **Security policy.** With a strict `Content-Security-Policy`, allow `script-src 'self'`, `style-src 'self'`, `worker-src 'self'` and `connect-src 'self'`. Don't send the policy with `gridlet-worker.js` itself, or add `'wasm-unsafe-eval'` there. If WebAssembly is blocked, it works all the same, only slower; `grid.engine` says which is running.
+- **Errors** have a fixed `code`, such as `unknown` or `read_only`, and a sentence you can show to people.
+- **When you are done** with it, call `grid.destroy()`. It finishes what is being saved first.
+- **Size:** about 355 KB if your server compresses with Brotli.
+- **Not there yet:** CSV, several people editing at once, charts.

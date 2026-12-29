@@ -6,9 +6,10 @@
   "scripts": {
     "check": "tsc --noEmit",
     "build": "node build.mjs",
+    "pack": "node pack.mjs",
     "demo": "node demo/serve.mjs",
     "test": "node --test \"test/**/*.test.mjs\"",
-    "test:pages": "node --test test/menu.test.mjs test/join.test.mjs test/forms.test.mjs test/scripts.test.mjs test/grid.test.mjs test/bridge.test.mjs test/excel-page.test.mjs",
+    "test:pages": "node --test test/menu.test.mjs test/join.test.mjs test/forms.test.mjs test/scripts.test.mjs test/grid.test.mjs test/bridge.test.mjs test/excel-page.test.mjs test/package.test.mjs",
     "test:fallback": "node --test --test-name-pattern=\"in a browser\" test/fallback.test.mjs"
   },
   "devDependencies": { "binaryen": "134.0.0", "esbuild": "*", "typescript": "*" }

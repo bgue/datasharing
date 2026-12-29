@@ -1,0 +1,9 @@
+body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #22211f; background: #f7f6f3; }
+main { max-width: 640px; margin: 0 auto; padding: 24px 16px; }
+h1 { margin: 0; }
+#total { font-weight: 700; }
+button { font: inherit; padding: 8px 14px; border: 1px solid #c9c6bf; border-radius: 8px; background: #fff; }
+
+/* The sheet takes the page's font. These make it match the rest. */
+grid-let { --accent: #2b6e4f; --corner: 10px; height: 340px; }
+grid-let::part(heading) { font-weight: 600; }
