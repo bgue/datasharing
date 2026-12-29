@@ -77,7 +77,15 @@ pub(super) struct Play {
     /// That is a web call.
     calls: bool,
     shown: f64,
+    /// For one that a change started: when it began, and that change.
+    due: Option<(f64, String)>,
 }
+/// A script that a change should start, for one row of it.
+pub(super) struct Due { script: Id, handler: usize, sheet: Id, row: RowId, tx: String }
+/// A change of more rows than this starts nothing, but says so.
+const DUE: usize = 1000;
+/// How long typing waits for a script that started by itself, in days.
+const PATIENCE: f64 = 1.0 / 86_400.0;
 
 type R<T> = Result<T, Refused>;
 fn no<T>(why: Refusal, message: impl Into<String>) -> R<T> { Err(Refused { why, op: 0, message: message.into() }) }
@@ -132,16 +140,21 @@ impl<M: Machine> Engine<M> {
     /// Begins a script, or with no handler only looks for mistakes. Without an id, whichever script has the handler.
     pub(super) fn begin_script(&mut self, n: u32, id: &str, handler: &str) -> R<Option<Reply>> {
         if !self.trusted { return no(Refusal::Locked, words::NOT_TRUSTED) }
+        let event = script::event(handler);
+        if let Some(Event::Change(_)) = event { return self.begin_due(n, id) }
         let Some(live) = &self.live else { return no(Refusal::Unknown, words::NOTHING_OPEN) };
         let sources: Vec<String> = live.scripts().iter().filter(|s| id.is_empty() || s.id == id).map(|s| s.source.clone()).collect();
         if sources.is_empty() && !id.is_empty() { return no(Refusal::Unknown, words::NO_SCRIPT) }
         let (sheets, shown) = (live.outline(&|_| 0).sheets, self.window.as_ref().and_then(|w| self.sheet_at(&w.sheet)));
         self.desk.home = shown.unwrap_or(0);
         if handler.is_empty() {
-            for s in &sources { if let Err(m) = script::compile(s, self) { return no(Refusal::BadValue, words::mistakes(&m)) } }
+            for s in &sources { 
+                let m = script::compile(s, self).err().unwrap_or_else(|| script::nowhere(s, self));
+                if !m.is_empty() { return no(Refusal::BadValue, words::mistakes(&m)) }
+            }
             return Ok(Some(super::ask::done()));
         }
-        let Some(event) = script::event(handler) else { return no(Refusal::Unknown, words::no_handler(handler)) };
+        let Some(event) = event else { return no(Refusal::Unknown, words::no_handler(handler)) };
         let Some((source, place)) = sources.iter().find_map(|s| Some((s, script::handler(s, &event)?))) else { return no(Refusal::Unknown, words::no_handler(handler)) };
         let mut label = words::SCRIPT.to_string();
         if let Event::Click(name) = &event {
@@ -150,13 +163,69 @@ impl<M: Machine> Engine<M> {
             let found = shown.map(usize::from).filter(|i| has(i).is_some()).or_else(|| (0..sheets.len()).find(|i| has(i).is_some()));
             if let Some(i) = found { self.desk.home = i as u16; label = has(&i).map_or(label, |b| b.label.clone()) }
         }
+        let source = source.clone();
+        self.set_off(n, &source, place, label, None, None)
+    }
+    /// What a person's change should start. The page is told of each, and asks for it to run.
+    pub(super) fn find_due(&mut self, tx: String, changes: Option<&[Change]>) {
+        let Some(live) = self.live.as_ref().filter(|_| self.trusted) else { return };
+        let scripts: Vec<Script> = live.scripts().iter().filter(|s| s.source.to_lowercase().contains("change")).cloned().collect();
+        if scripts.is_empty() { return }
+        // None: too many to list.
+        let mut over = changes.is_none() && scripts.iter().any(|s| !script::on_change(&s.source).is_empty());
+        let mut cells = vec![];
+        for c in changes.unwrap_or_default() {
+            let (Some(s), Some(row), Some(col)) = (self.sheet_at(&c.sheet), live.row_at(&c.sheet, c.row), live.col_at(&c.sheet, c.col)) else { continue };
+            // Only what was put there, not what a formula made of it.
+            let made = match live.content(&c.sheet, row, col) { Some(x) => matches!(x, Content::Formula { .. }), None => self.sheets[s as usize].by_rule(row, col) };
+            if !made { cells.push((s, row, col, c)) }
+        }
+        let mut found: Vec<(Due, String)> = vec![];
+        for s in &scripts {
+            for (handler, place) in script::on_change(&s.source) {
+                let (mut seen, mut last) = (HashSet::default(), None);
+                for &(sheet, row, col, c) in &cells {
+                    // A name without a sheet is one on the sheet that changed.
+                    if last.as_ref().is_none_or(|l: &(u16, _)| l.0 != sheet) { self.desk.home = sheet; last = Some((sheet, script::area(&place, self))) }
+                    let Some((_, Some(a))) = last else { continue };
+                    let inside = a.sheet == sheet && col >= a.col && col - a.col < a.cols && a.rows.is_none_or(|(from, n)| row >= from && row - from < n);
+                    if !inside || !seen.insert((sheet, row)) { continue }
+                    found.push((Due { script: s.id.clone(), handler, sheet: c.sheet.clone(), row: c.row, tx: tx.clone() }, place.clone()));
+                }
+            }
+        }
+        over |= found.len() + self.due.len() > DUE;
+        if over { let id = self.pause_id(); return self.wants(id, wanted("note", |w| w.put("text", &words::TOO_MANY_ROWS.to_string()))) }
+        for (d, place) in found {
+            let id = self.pause_id();
+            self.wants(id, wanted("run", |w| { w.put("script", &d.script); w.put("handler", &format!("change of {place}")) }));
+            self.due.push_back(d);
+        }
+    }
+    fn begin_due(&mut self, n: u32, id: &str) -> R<Option<Reply>> {
+        let Some(d) = self.due.iter().position(|d| d.script == id).and_then(|i| self.due.remove(i)) else { return no(Refusal::Unknown, words::NOTHING_CHANGED) };
+        let Some(live) = &self.live else { return no(Refusal::Unknown, words::NOTHING_OPEN) };
+        let source = live.scripts().iter().find(|s| s.id == d.script).map(|s| s.source.clone());
+        // The script, sheet or row may have gone meanwhile.
+        let (Some(source), Some(sheet), Some(row)) = (source, self.sheet_at(&d.sheet), live.row_at(&d.sheet, d.row)) else { return Ok(Some(super::ask::done())) };
+        self.desk.home = sheet;
+        self.set_off(n, &source, d.handler, words::SCRIPT.into(), Some((sheet, row)), Some(d.tx))
+    }
+    /// Whether requests wait until a script is done that nobody asked for.
+    pub(super) fn keeps_waiting(&self) -> bool {
+        let now = self.machine.now();
+        self.play.as_ref().is_some_and(|p| p.asked.is_none() && p.due.as_ref().is_some_and(|d| (0.0..PATIENCE).contains(&(now - d.0))))
+    }
+    fn set_off(&mut self, n: u32, source: &str, place: usize, label: String, row: Option<(u16, u32)>, change: Option<String>) -> R<Option<Reply>> {
         let program = match script::compile(source, self) { Ok(p) => Rc::new(p), Err(m) => return no(Refusal::BadValue, words::mistakes(&m)) };
         let Some(first) = self.machine.compile(&program.bytes, program.functions) else { return no(Refusal::Limit, words::TOO_BIG) };
         self.open_desk();
         self.changes = calc::Changes { kept: true, ..Default::default() };
         let kernels = (first, program.functions);
-        let run = Run::start(program, place, None, self);
-        self.play = Some(Play { n, run, kernels, label, asked: None, calls: false, shown: self.machine.now() });
+        let mut run = Run::start(program, place, row, self);
+        if change.is_some() { run.by_change() }
+        let due = change.map(|tx| (self.machine.now(), tx));
+        self.play = Some(Play { n, run, kernels, label, asked: None, calls: false, shown: self.machine.now(), due });
         Ok(None)
     }
     fn open_desk(&mut self) {
@@ -254,6 +323,7 @@ impl<M: Machine> Engine<M> {
         let id = self.pause_id();
         if let Some(p) = &mut self.play { p.asked = Some((id.clone(), kind)); p.calls = false }
         self.wants(id, wants);
+        self.serve();
         // While it waits, everything can be worked out.
         self.start();
     }
@@ -303,6 +373,12 @@ impl<M: Machine> Engine<M> {
     fn end_script(&mut self, over: Want) {
         let Some(play) = self.play.take() else { return };
         self.machine.release(play.kernels.0, play.kernels.1);
+        if let (Want::Undone, Some((_, tx))) = (&over, &play.due) {
+            // Someone may have changed more since.
+            if self.latest == *tx { if self.back(play.n, true).is_none() { return } }
+            self.owed.push((play.n, None, Some(Refused { why: Refusal::Locked, op: 0, message: words::CHANGED_SINCE.into() })));
+            return self.start();
+        }
         let refused = match over {
             Want::Kept { changed, gone } => match self.keep(&play, changed, &gone) { Ok(true) => return, Ok(false) => None, Err(r) => Some(r) },
             Want::Failed { line, function, sentence, .. } => Some(Refused { why: Refusal::BadValue, op: 0, message: words::failed(line, &function, &sentence) }),

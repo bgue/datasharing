@@ -282,3 +282,21 @@ test('go to and progress; rows added, sorted and deleted are one step to undo', 
   await s.button('Rows').click(); await until(async () => (await s.all()).map(r => r.slice(0, 4)), [['Jam!', 5, 2, 10], ['Rice', 3, 1, 3], ['Tea', 2, 3, 6]]);
   await s.cell(0, 0).click(); await p.keyboard.press('Control+z'); await s.prices([2, 1, 5]); assert.deepEqual(await s.all(), START);
 });
+
+test('scripts that start by themselves: open, change, undo, and typing on meanwhile', async t => {
+  const p = await open(t);
+  await p.evaluate(() => { const make = T.make; T.make = o => { o.book.scripts.push({ id: 'auto', source: `on open\ntell "Hello" quietly\nend\non offline\nset e3 to "off"\nend\non change of price\nif row.price > 100 then\ntell "Too much for " & row.item & "."\nundo\nend\nset row.many to row.price * 2\nend` }); return make(o); }; });
+  const s = await stall(p, { Nothing: 'set e1 to 1' });
+  await until(() => s.note.textContent().catch(() => ''), 'Hello');
+  const many = want => until(async () => (await s.all()).map(r => r[2]), want, 'many:');
+  // Quickly, one after another: every one is kept, and each starts the script.
+  await s.cell(0, 1).click(); await p.keyboard.type('7'); await p.keyboard.press('Enter'); await p.keyboard.type('8'); await p.keyboard.press('Enter'); await p.keyboard.type('9'); await p.keyboard.press('Enter');
+  await s.prices([7, 8, 9]); await many([14, 16, 18]);
+  // Half typed, the next cell stays as it is.
+  await s.cell(0, 1).click(); await p.keyboard.type('5'); await p.keyboard.press('Enter'); await p.keyboard.type('12'); await many([10, 16, 18]); await p.keyboard.type('3'); await p.keyboard.press('Escape'); await s.prices([5, 8, 9]);
+  await s.cell(1, 1).click(); await p.keyboard.type('123'); await p.keyboard.press('Enter');
+  await until(() => s.dialog.locator('h2').textContent().catch(() => ''), 'Too much for Milk.'); await p.keyboard.press('Enter');
+  await s.prices([5, 8, 9]); await many([10, 16, 18]); await until(() => s.dialog.count(), 0);
+  await p.context().setOffline(true); await until(async () => (await s.all())[2][4], 'off'); await p.context().setOffline(false);
+  await s.button('Nothing').click(); await until(async () => (await s.all())[0][4], 1);
+});

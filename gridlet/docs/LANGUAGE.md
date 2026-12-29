@@ -99,7 +99,7 @@ on click of [Mark late]
 end
 
 on change of Orders.quantity
-  if cell.value < 0 then
+  if row.quantity < 0 then
     tell "Quantity can't be below zero."
     undo
   end
@@ -278,11 +278,17 @@ end
 | `submit X to S` | Checks a row or rows, then saves them to be sent |
 | `check X` | Runs the checks. Stops the script if any fail |
 | `mark X with Y` | Shows a problem on a cell or field |
-| `undo` | Cancels the change that started this event |
+| `undo` | Only in `on change of …`: takes back that change and all that the script did, and ends it |
 | `give X` | Returns a value from a `to` function and leaves it |
 | `stop` | Ends the script and keeps its changes |
 
 **Events:** `click of <button>`, `change of <cell, range or column>`, `open`, `select of <range>`, `check of <sheet or column>`, `reply from <service>`, `online`, `offline`.
+
+- `on change of` waits for what people put in cells: typed, pasted, filled or cleared. What a formula works out, an undo, a script or the host changes doesn't count. It runs once for each row that changed, and that row is `row`. More than 1,000 rows at once run nothing, and say so.
+- `price` alone is that column on the sheet that changed; `Orders.price` is on that sheet only.
+- `on open` runs when the sheet appears on the page and can be edited. `on online` and `on offline` run when the connection comes and goes.
+- Typing goes on while such a script runs, for up to a second.
+- *Later:* `select of`, `check of` and `reply from`.
 
 **Rules that make it safe to experiment**
 

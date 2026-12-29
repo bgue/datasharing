@@ -8,6 +8,7 @@ import { words } from './words';
 export type Wants =
   | { want: 'tell'; text: string }
   | { want: 'note'; text: string }
+  | { want: 'run'; script: string; handler: string }
   | { want: 'go'; at: Range }
   | { want: 'progress'; at: number; of: number }
   | Calling

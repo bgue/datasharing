@@ -28,7 +28,7 @@ pub use steps::Area;
 
 /// Where the helpers of compiled scripts start in `g.lib`, and how many there are. Same signature as library functions.
 pub const HELP: u32 = 640;
-pub const HELPS: u32 = 26;
+pub const HELPS: u32 = 27;
 /// A good slice: turns of loops and calls before a script lets others have a go.
 pub const FUEL: i32 = 20_000;
 
@@ -139,6 +139,8 @@ mod places {
     pub const ALL: u32 = u32::MAX;
     /// (variable, variable, 0)
     pub const PROGRESS: u32 = HELP + 25;
+    /// The change that started the script is to be undone, with all that the script did. It stops right after.
+    pub const UNDO: u32 = HELP + 26;
 }
 /// Problems of scripts alone, as the payload of a slot with tag 255.
 mod own {
@@ -151,6 +153,20 @@ mod own {
     pub const WHOLE_RECORD: u64 = 6;
 }
 
+/// The cells that a handler's place stands for, all of a sheet if it is one. `home` is the book's.
+pub fn area(place: &str, book: &dyn Book) -> Option<Area> {
+    if let Some(sheet) = book.sheet(place) { return Some(Area { sheet, col: 0, cols: u32::MAX, rows: None }) }
+    if let Some(col) = book.column(book.home(), place) { return Some(Area { sheet: book.home(), col, cols: 1, rows: None }) }
+    let (script, wrong) = read::read(&format!("on open\ngo to {place}\nend"));
+    if !wrong.is_empty() { return None }
+    steps::plan(&script, book).ok()?.areas.first().copied()
+}
+/// The handlers of a script that wait for changes in cells that aren't there.
+pub fn nowhere(text: &str, book: &dyn Book) -> Vec<Mistake> {
+    read::read(text).0.handlers.iter().filter_map(|h| match &h.event { Event::Change(place) if area(place, book).is_none() => Some(Mistake { line: h.line, at: 0, end: 0, sentence: words::nowhere(place) }), _ => None }).collect()
+}
+/// The places in `on change of …`, each with its number.
+pub fn on_change(text: &str) -> Vec<(usize, String)> { read::read(text).0.handlers.into_iter().enumerate().filter_map(|(i, h)| if let Event::Change(place) = h.event { Some((i, place)) } else { None }).collect() }
 /// A value from JSON.
 pub fn parsed(text: &str) -> Option<Item> { crate::json::Tape::read(text.as_bytes()) }
 /// When something runs, from the words after `on`.

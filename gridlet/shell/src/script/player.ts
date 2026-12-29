@@ -31,6 +31,11 @@ export class Player {
   private list: Button[] = [];
   private busy: { what: string; timer: number; from: Element | null } | null = null;
   private waiting = 0;
+  /** Those that start by themselves and wait for their turn. */
+  private due: { script: string; handler: string }[] = [];
+  private gone = false;
+  private online = () => { void this.happened('online'); };
+  private offline = () => { void this.happened('offline'); };
   private question: Question;
   /** Calls end with the script. */
   private calls = new AbortController();
@@ -54,8 +59,20 @@ export class Player {
     }, () => this.stop(), needs.region);
     this.writer = needs.write ? new Writer(g, needs, (script, handler, what) => this.run(script, handler, what)) : null;
     this.draw();
+    addEventListener('online', this.online); addEventListener('offline', this.offline);
   }
-  destroy() { this.finished(); }
+  destroy() { this.gone = true; this.due = []; removeEventListener('online', this.online); removeEventListener('offline', this.offline); this.finished(); }
+
+  /** Runs every script that has a handler for this. */
+  async happened(event: 'open' | 'online' | 'offline') {
+    const { scripts } = await this.needs.scripts().catch(() => ({ scripts: [] as Script[] })), has = RegExp(`^\\s*on\\s+${event}\\s*(#.*)?$`, 'im');
+    for (const s of scripts) if (has.test(s.source)) this.start(s.id, event);
+  }
+  private start(script: string, handler: string) { this.due.push({ script, handler }); this.next(); }
+  private next() {
+    if (this.busy || this.gone) return;
+    const d = this.due.shift(); if (d) void this.run(d.script, d.handler, '', true);
+  }
 
   buttons(list: Button[]) {
     if (JSON.stringify(list) === JSON.stringify(this.list)) return;
@@ -67,17 +84,19 @@ export class Player {
     this.keys.hidden = !this.list.length;
   }
 
-  async run(script: string, handler: string, what: string) {
+  /** `alone`: nobody asked for it, so what the person is doing goes on. */
+  async run(script: string, handler: string, what: string, alone = false) {
     if (this.busy) return;
     const { g } = this;
-    g.editor.commit();
-    g.notes.hide();
+    if (!alone) { g.editor.commit(); g.notes.hide(); }
     this.busy = { what, from: g.root.activeElement, timer: window.setTimeout(() => this.offerStop(), STOP_AFTER) };
-    for (const b of this.keys.children) b.setAttribute('aria-disabled', 'true');
+    if (!alone) for (const b of this.keys.children) b.setAttribute('aria-disabled', 'true');
     this.question.mayStop(false);
     const r = await this.needs.ask({ ask: 'run', script, handler });
     this.finished();
-    if (r.say === 'done') return g.announce(words.finished(what));
+    setTimeout(() => this.next());
+    if (this.gone) return;
+    if (r.say === 'done') { if (!alone) g.announce(words.finished(what)); return; }
     // `Line 4: …` or `Line 4, in discount: …`, as core/src/engine/words.rs writes it. Mistakes come a line each; the first will do.
     const m = /^Line (\d+)(?:, in ([^:]+))?: (.*)/.exec(r.message);
     if (!m) return g.notes.show(r.message);
@@ -121,6 +140,7 @@ export class Player {
   pause(pause: string, wants: unknown) {
     const w = wants as Wants;
     if (w.want === 'note') this.g.notes.show(w.text);
+    else if (w.want === 'run') this.start(w.script, w.handler);
     else if (w.want === 'go') this.needs.go(w.at);
     else if (w.want === 'progress') {
       const show = (n: number) => new Intl.NumberFormat(this.needs.region(), { maximumFractionDigits: 1 }).format(n);

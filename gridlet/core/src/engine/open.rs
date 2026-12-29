@@ -121,6 +121,8 @@ impl<M: Machine> Engine<M> {
         self.rebuild();
         self.start();
         self.trusted = trusted;
+        self.typed = None;
+        self.due.clear();
         self.owed.push((n, None, None));
         if !self.job.active { self.report() }
     }

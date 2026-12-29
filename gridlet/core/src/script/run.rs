@@ -61,6 +61,8 @@ pub enum Want {
     /// It has finished. These cells were changed, each named once, since the last `sort` if there was one, and these rows
     /// deleted: one step to undo.
     Kept { changed: Vec<At>, gone: Vec<(u16, u32)> },
+    /// It said `undo`: everything it did is undone, and what started it should be too.
+    Undone,
     /// It failed, and every cell is as it was. `function` is empty in a handler.
     Failed { line: u32, function: String, sentence: String, code: Option<ProblemCode> },
     /// Someone pressed Stop, and every cell is as it was.
@@ -98,6 +100,8 @@ struct State {
     next: u32,
     items: Vec<Item>,
     did: Vec<Did>,
+    /// Whether a change started this, and whether that is to be undone.
+    by_change: bool, undone: bool,
     /// Rows that are deleted. The cells they had are blank until the end.
     gone: Vec<(u16, u32)>,
 }
@@ -119,7 +123,7 @@ impl Run {
         store.write_u32(stack.0 + 12, 1);
         store.write_u32(stack.0 + main.layout.strings, store.strings_home());
         if let Some((sheet, row)) = row { write_raw(store, stack.0 + main.layout.var(0), ROW, pack(At { sheet, row, col: 0 })) }
-        let state = State { program, base, log: vec![], failure: None, said: String::new(), want: None, notes: vec![], lists: HashMap::default(), heavy: 0, records: HashMap::default(), next: 0, items: vec![], did: vec![], gone: vec![] };
+        let state = State { program, base, log: vec![], failure: None, said: String::new(), want: None, notes: vec![], lists: HashMap::default(), heavy: 0, records: HashMap::default(), next: 0, items: vec![], did: vec![], by_change: false, undone: false, gone: vec![] };
         Run { state: Box::new(state), entry: entry as u32, stack, kept: 0, over: None }
     }
 
@@ -162,6 +166,8 @@ impl Run {
         self.state.want = None;
         Ok(())
     }
+    /// A change started this, so it can be undone.
+    pub fn by_change(&mut self) { self.state.by_change = true }
     /// What came of the call `go` gave: a record.
     pub fn reply(&mut self, book: &mut dyn Book, v: Record) {
         let Some(Want::Call(_)) = &self.state.want else { return };
@@ -218,6 +224,7 @@ impl Run {
     }
 
     fn keep(&mut self, book: &mut dyn Book) -> Want {
+        if self.state.undone { self.state.undo(book, 0); return self.end(book, Want::Undone) }
         let (changed, gone) = (self.state.changed(), std::mem::take(&mut self.state.gone));
         for (cell, payload) in std::mem::take(&mut self.state.log) { let (at, old) = entry(cell, payload); if old.kind != EVENT { book.forget(at, old) } }
         self.end(book, Want::Kept { changed, gone })
@@ -515,6 +522,7 @@ impl State {
                 let to = if count == places::ALL { Ok(unpack(row)) } else { Self::column(book, row, &self.program.paths[count as usize]) };
                 match to { Ok(at) => self.note(Note::Go(Area { sheet: at.sheet, col: at.col, cols: 1, rows: Some((at.row, 1)) })), Err(s) => self.wrong(book.store(), s) }
             }
+            places::UNDO => if self.by_change { self.undone = true } else { self.wrong(book.store(), words::UNDO.into()) },
             places::PROGRESS => {
                 let mut number = |at: u32| if let Out::Number(n) = book.store().value(Place::slot(at)) { n } else { 0.0 };
                 let new = Note::Progress { at: number(args), of: number(count) };

@@ -270,6 +270,7 @@ impl<'a> Maker<'a> {
                 Some(&(end, level)) => { self.leave(level); self.op(Op::Jump(end)) }
                 None => self.wrong_line(words::LEAVE_WHERE),
             },
+            What::Undo => { self.help(help::UNDO, [H::No, H::No, H::No]); self.leave(0); self.op(Op::Stop) }
             What::Stop => { self.leave(0); self.op(Op::Stop) }
             What::Give(x) => {
                 if !self.function { self.wrong_line(words::GIVE_WHERE) }

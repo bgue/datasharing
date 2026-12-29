@@ -374,3 +374,69 @@ fn rows_changed_at_random() {
         as_new(&mut t);
     }
 }
+
+/// Which scripts want to run, and forgets them.
+fn due(t: &mut T) -> Vec<(String, String)> {
+    let all: Vec<Reply> = t.news.drain(..).collect();
+    all.iter().filter_map(|r| { let r = serde_json::to_value(r).unwrap(); let w = &r["wants"]; (w["want"] == "run").then(|| (w["script"].as_str().unwrap().into(), w["handler"].as_str().unwrap().into())) }).collect()
+}
+#[test]
+fn a_change_starts_scripts() {
+    let on = |place: &str, lines: &str| format!("on change of {place}\n{lines}\nend");
+    let mut t = shop(&on("quantity", "if row.quantity < 0 then\nundo\nend\nset k1 to k1 & row.item\nset row.price to row.price + 1"));
+    let want = vec![("x1".to_string(), "change of quantity".to_string())];
+    let start = |t: &mut T| serde_json::to_value(t.say(json!({"ask": "run", "script": "x1", "handler": "change of quantity"}))).unwrap();
+    assert!(due(&mut t).is_empty());
+    t.typed("C3", "5");
+    assert_eq!(due(&mut t), want);
+    assert_eq!(start(&mut t)["say"], "done");
+    assert_eq!((t.show("K1"), t.show("B3"), t.show("D3")), ("\"Milk\"".into(), "2".into(), "10".into()));
+    // Its own changes start nothing, and nor do others, the same again, undoing, a host, or coming and going rows.
+    assert!(due(&mut t).is_empty());
+    assert_eq!(start(&mut t)["why"], "unknown");
+    t.typed("B3", "9");
+    t.typed("C3", "5");
+    t.ask(json!({"ask": "undo"}));
+    t.ask(json!({"ask": "undo"}));
+    t.ask(json!({"ask": "apply", "tx": {"id": "h1", "by": "api", "label": "x", "ops": [{"op": "set", "at": {"sheet": "s1", "row": 1, "col": 2, "rows": 1, "cols": 1}, "cells": [[{"t": "number", "v": 77}]]}], "now": 46384.5, "seed": 1}}));
+    assert!(due(&mut t).is_empty());
+    // What it says no to is as it was, and so are its own changes.
+    let before = all(&mut t);
+    t.typed("C4", "-1");
+    assert_eq!(due(&mut t), want);
+    assert_eq!(start(&mut t)["say"], "done");
+    same(&before, &all(&mut t));
+    as_new(&mut t);
+    // Unless someone was quicker.
+    t.typed("C4", "-2");
+    t.typed("A4", "Bun");
+    assert!(message(&start(&mut t)).contains("changed again"));
+    assert_eq!((t.show("C4"), t.show("K1")), ("-2".into(), "\"Milk\"".into()));
+    // Several rows at once are a run each, and a row that has moved is still the same one.
+    t.news.clear();
+    t.ask(json!({"ask": "fill", "from": {"sheet": "s1", "row": 1, "col": 2, "rows": 1, "cols": 1}, "to": {"sheet": "s1", "row": 1, "col": 2, "rows": 4, "cols": 1}}));
+    let n = due(&mut t).len();
+    assert_eq!(n, 3);
+    t.ask(json!({"ask": "sort_by", "sheet": "s1", "by": [{"column": 0}]}));
+    for _ in 0..n { assert_eq!(start(&mut t)["say"], "done"); }
+    assert_eq!(t.show("K1"), "\"MilkMilkBunJam\"");
+}
+#[test]
+fn places_that_scripts_watch() {
+    let watch = |place: &str, at: &str| { let mut t = shop(&format!("on change of {place}\ntell 1\nend")); t.typed(at, "42"); due(&mut t).len() };
+    for (place, at, n) in [("Shop.price", "B2", 1), ("price", "C2", 0), ("b2:b3", "B3", 1), ("b2:b3", "B4", 0), ("b2", "B2", 1), ("Shop", "M30", 1), ("[total]", "B2", 0), ("nothing", "B2", 0)] { assert_eq!(watch(place, at), n, "{place} {at}"); }
+    let mut t = shop("on change of nothing\nend");
+    assert!(message(&serde_json::to_value(t.say(json!({"ask": "run", "script": "x1", "handler": ""}))).unwrap()).contains("no cells called nothing"));
+    let mut t = shop(&click("undo"));
+    assert!(message(&go(&mut t)).contains("on change of"));
+}
+#[test]
+fn typing_waits_for_a_script_that_nobody_asked_for() {
+    let mut t = shop("on change of price\nrepeat 3000 times\nset k1 to k1 + 1\nend\nend");
+    t.typed("B2", "3");
+    send(&mut t, 800, json!({"ask": "run", "script": "x1", "handler": "change of price"}));
+    send(&mut t, 801, json!({"ask": "type", "at": {"sheet": "s1", "row": 2, "col": 1}, "text": "8"}));
+    let said = work(&mut t, 5000);
+    assert_eq!((&reply(&said, 800)["say"], &reply(&said, 801)["say"]), (&json!("done"), &json!("done")));
+    assert_eq!((t.show("K1"), t.show("B3")), ("3000".into(), "8".into()));
+}

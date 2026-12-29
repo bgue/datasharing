@@ -62,6 +62,7 @@ export class GridView implements View {
     this.#tellMenu();
     this.#player.buttons(this.#buttons);
     this.#state();
+    if (stage.status().editing) void this.#player.happened('open');
     this.#refresh(); // for whatever changed while the grid was being made
     // Not waited for: the sheet can be used meanwhile, and the bridge tells the host if it fails.
     stage.forms?.().then(kit => { if (!this.#gone && this.#grid) { this.#kit = kit; kit.attach(this.#grid, id => this.#turn(id)); } }, () => {});

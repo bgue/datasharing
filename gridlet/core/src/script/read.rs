@@ -20,6 +20,8 @@ pub enum What {
     Tell { text: Expr, quietly: bool },
     Ask { text: Expr, kind: Option<Kind>, several: bool, from: Option<Expr>, start: Option<Expr>, into: Expr },
     Wait(Expr),
+    /// Of the change that started the script. Ends it.
+    Undo,
     Add(Expr, Expr), Remove(Expr, Expr),
     Insert { sheet: String, at: u32, end: u32, with: Vec<(String, Expr)> },
     Delete(Expr), Sort { sheet: String, by: String, at: u32, end: u32, down: bool },
@@ -31,7 +33,7 @@ pub enum What {
 pub enum Kind { Text, LongText, Number, Date, YesNo }
 /// When a handler runs. Places are as typed, a button's name without its brackets.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Event { Click(String), Change(String), Select(String), Check(String), Reply(String), Open, Online, Offline }
+pub enum Event { Click(String), Change(String), Open, Online, Offline }
 impl Event {
     pub fn same(&self, other: &Event) -> bool { format!("{self:?}").to_lowercase() == format!("{other:?}").to_lowercase() }
 }
@@ -166,9 +168,8 @@ fn event(l: &mut Cursor) -> Res<Event> {
     let event = match l.word().to_lowercase().as_str() {
         "click" => Event::Click(place(l, "of")?),
         "change" => Event::Change(place(l, "of")?),
-        "select" => Event::Select(place(l, "of")?),
-        "check" => Event::Check(place(l, "of")?),
-        "reply" => Event::Reply(place(l, "from")?),
+        // These would never run yet, so nobody should be left waiting for them.
+        "select" | "check" | "reply" => return Err(l.wrong(words::later(&format!("on {}", l.word().to_lowercase())))),
         "open" => { l.p += 1; Event::Open }
         "online" => { l.p += 1; Event::Online }
         "offline" => { l.p += 1; Event::Offline }
@@ -369,7 +370,8 @@ fn simple(word: &str, l: &mut Cursor) -> Res<What> {
         "go" => { l.need("to", words::GO_WHERE)?; What::Go(l.expr()?) }
         "progress" => { let x = l.expr()?; l.need("of", words::PROGRESS_OF)?; What::Progress(x, l.expr()?) }
         "call" => call(l)?,
-        "undo" | "open" | "submit" | "check" | "mark" => {
+        "undo" => What::Undo,
+        "open" | "submit" | "check" | "mark" => {
             l.p -= 1;
             return Err(l.wrong(words::later(word)));
         }

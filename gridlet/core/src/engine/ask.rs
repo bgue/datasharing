@@ -65,6 +65,7 @@ impl<M: Machine> Engine<M> {
             if let Reply::Done { tx: t, changes: c, .. } = &mut reply { if i + 1 == last && tx.is_some() { *c = changes.clone() } *t = tx; }
             self.said.push((Answer { n: Some(n), reply }, None));
         }
+        if let Some(tx) = self.typed.take() { self.find_due(tx, changes.as_deref()) }
         self.show();
     }
     pub(super) fn serve(&mut self) {
@@ -74,6 +75,8 @@ impl<M: Machine> Engine<M> {
             if waits && (self.job.active || self.behind()) { return }
             // The book itself is ready even while a script is busy with the cells.
             if self.job.active && (matches!(m.request, Q::Run { .. }) || matches!(m.request, Q::Save {}) && self.play.is_none()) { return }
+            // One that nobody asked for shouldn't get in the way of typing, if it is quick.
+            if self.keeps_waiting() && !matches!(m.request, Q::Window { .. } | Q::Answer { .. } | Q::Source { .. }) { return }
             let window = matches!(m.request, Q::Window { .. });
             let Some(Message { n, request }) = self.queue.pop_front() else { return };
             match self.answer(n, request) {
@@ -170,11 +173,13 @@ impl<M: Machine> Engine<M> {
         if self.undos.len() == HISTORY { self.undos.pop_front(); }
         self.undos.push_back(moves);
         let (id, now, seed) = (tx.id.clone(), tx.now, tx.seed);
+        // Rows and columns that come, go or move aren't changes of what is in them.
+        self.typed = (tx.by == By::User && !tx.ops.iter().any(|o| matches!(o, Op::Insert { .. } | Op::Delete { .. } | Op::Sort { .. } | Op::Script { .. }))).then(|| id.clone());
         self.said.push((Answer { n: None, reply: Reply::Journal { entry: JournalEntry::Do { tx } } }, None));
         self.changed_by(n, id, &touched, before, now, seed);
         Ok(None)
     }
-    fn back(&mut self, n: u32, undo: bool) -> Option<Reply> {
+    pub(super) fn back(&mut self, n: u32, undo: bool) -> Option<Reply> {
         let Some(moves) = (if undo { self.undos.pop_back() } else { self.redos.pop() }) else { return Some(done()) };
         let before = self.before(&moves);
         if undo { self.redos.push(moves) } else { self.undos.push_back(moves) }
@@ -194,6 +199,7 @@ impl<M: Machine> Engine<M> {
         self.recall(region, now, seed);
         self.carry(touched, before);
         self.soil_volatile();
+        self.latest = tx.clone();
         self.owed.push((n, Some(tx), None));
         self.start();
     }
