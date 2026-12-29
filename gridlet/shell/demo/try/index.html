@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gridlet try-out</title>
+<meta name="claude:search" content="A try-out of Gridlet, a small, fast spreadsheet. One tab holds a lemonade stand sheet to type in, with formulas, undo and saving on the device. The other shows the same sheet inside an ordinary order form.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#d8d8d4,#30302d);--ink:light-dark(#161615,#f2f2ee);--paper:light-dark(#fff,#1d1d1b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:16px/1.45 "Helvetica Neue",Arial,sans-serif;overflow:hidden}
+nav{flex:none;display:flex;align-items:center;gap:4px;padding:6px 12px}
+nav button{min-height:44px;padding:0 14px;border:0;border-radius:8px;background:none;color:inherit;font:inherit;cursor:pointer}
+nav button[aria-selected=true],nav button[aria-expanded=true]{background:var(--paper);font-weight:600}
+nav button:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
+#tips{margin-left:auto}
+main{flex:1;min-height:0;padding:0 12px 12px}
+section{height:100%}
+[hidden]{display:none!important}
+grid-let{display:block;height:100%}
+iframe{display:block;width:100%;height:100%;border:0;border-radius:10px;background:#f4f6f1}
+#help{position:fixed;z-index:9;top:58px;right:12px;width:min(400px,calc(100vw - 24px));max-height:calc(100dvh - 76px);overflow:auto;padding:14px 20px;border-radius:12px;background:var(--paper);box-shadow:0 10px 40px #0005}
+#help ul{margin:0;padding-left:18px}#help li{margin:7px 0}#help p{margin:12px 0 0;font-size:14px}
+.fail{padding:24px;border-radius:12px;background:var(--paper);overflow-wrap:anywhere}
+@media(max-width:600px){main{padding:0}nav{padding:4px}nav button{padding:0 10px}}
+</style>
+</head>
+<body>
+<nav>
+  <div role="tablist" aria-label="Try-out">
+    <button role="tab" id="t-sheet" aria-controls="sheet" aria-selected="true">Sheet</button><button role="tab" id="t-page" aria-controls="page" aria-selected="false">In a web page</button>
+  </div>
+  <button id="tips" aria-expanded="false" aria-controls="help">Things to try</button>
+</nav>
+<div id="help" hidden>
+  <ul>
+    <li>Tap a price twice, change it, and watch its total.</li>
+    <li>In B6, type <b>=sum(price)</b> or <b>=B1+B2</b>.</li>
+    <li>Drag the small black square at the corner of a cell to fill the cells below.</li>
+    <li>Press the curved arrows to undo and redo.</li>
+    <li>Close this page and open it again. Your changes should still be there.</li>
+    <li>Flick through the rows quickly.</li>
+    <li>Under <b>In a web page</b>, change the trays and watch the order total.</li>
+  </ul>
+  <p id="state">Starting…</p>
+</div>
+<main>
+  <section id="sheet" role="tabpanel" aria-labelledby="t-sheet"><grid-let keep="tryout" asset-base="./"></grid-let></section>
+  <section id="page" role="tabpanel" aria-labelledby="t-page" hidden></section>
+</main>
+<script type="module" src="try.js"></script>
+</body>
+</html>
