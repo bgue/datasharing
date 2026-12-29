@@ -1,6 +1,14 @@
 //! Packet A. Contracts: LANGUAGE section 5, C2 sections 1 and 2, C1 section 8 (references).
 use crate::c1;
 
+mod lex;
+mod names;
+mod parse;
+mod rewrite;
+mod typed;
+mod words;
+mod write;
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct ParseError { pub at: u32, pub end: u32, pub why: Why }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -35,16 +43,17 @@ pub struct Input { pub role: Role, pub value: Option<N> }
 #[derive(Clone, Debug, PartialEq)]
 pub enum Role { Plain, Where, In, Give, Named(String) }
 
-pub fn parse(_text: &str) -> Result<Tree, ParseError> { todo!("packet A") }
-impl Tree { /** The written form in C2 section 2. */ pub fn written(&self) -> String { todo!("packet A") } }
+pub fn parse(text: &str) -> Result<Tree, ParseError> { parse::parse(text).map(|(tree, _)| tree) }
+impl Tree { /** The written form in C2 section 2. */ pub fn written(&self) -> String { write::written(self) } }
 
 pub struct Typed { pub content: c1::Content, pub format: Option<String> }
 /// Text typed into a cell. `now` is days since 1899-12-30. `region` is one from C1 section 11.
-pub fn read_typed(_text: &str, _region: &str, _now: f64) -> Typed { todo!("packet A") }
+pub fn read_typed(text: &str, region: &str, now: f64) -> Typed { typed::read_typed(text, region, now) }
 /// A formula in neutral form, as shown in the editor for a region, without `=`. The reverse of what read_typed does.
-pub fn show_formula(_text: &str, _region: &str) -> String { todo!("packet A") }
+pub fn show_formula(text: &str, region: &str) -> String { typed::show_formula(text, region) }
 
 /// Where a formula stands and what names mean there. All positions count from 0.
+#[allow(clippy::type_complexity)] // the signature is fixed by the skeleton
 pub struct Place<'a> {
     pub sheet: &'a str, pub row: u32, pub col: u32,
     /// Column rules treat rows without `$` differently: C1 section 8.
@@ -68,7 +77,7 @@ pub enum Change {
 }
 /// The formula after a change, everything else kept as typed. None if nothing in it changes. Text that doesn't parse is
 /// never changed. `Place` describes the time before the change.
-pub fn rewrite(_text: &str, _place: &Place, _change: &Change) -> Option<String> { todo!("packet A") }
+pub fn rewrite(text: &str, place: &Place, change: &Change) -> Option<String> { rewrite::rewrite(text, place, change) }
 /// Whether a word can name a column or range (C1 section 7), and how it is written in a formula, with `[ ]` if needed.
-pub fn good_name(_name: &str) -> bool { todo!("packet A") }
-pub fn write_name(_name: &str) -> String { todo!("packet A") }
+pub fn good_name(name: &str) -> bool { names::good_name(name) }
+pub fn write_name(name: &str) -> String { names::write_name(name) }

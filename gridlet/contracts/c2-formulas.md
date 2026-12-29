@@ -16,7 +16,7 @@ In this order, for text typed into a cell. Spaces at the ends are ignored for th
 
 A number has at most 15 digits kept; **whole numbers of 16 or more digits, leading zeros included, are text**, so card and account numbers survive.
 
-**Neutral form.** If the region's decimal mark is a comma, then before parsing, outside quotes and brackets `[ ]`: `;` becomes `,` and a comma directly between two digits becomes `.`. Any other comma stays, and so also separates inputs. The editor shows the local form again.
+**Neutral form.** If the region's decimal mark is a comma, then before parsing, outside quotes and brackets `[ ]`: `;` becomes `,` and a comma directly between a whole number and a digit becomes `.`. The end of `B1`, `$2` or `1,5` isn't a whole number, so in `SUM(B1,2)` the comma separates. Any other comma stays, and so also separates inputs. The editor shows the local form again.
 
 ## 2. The tree
 
