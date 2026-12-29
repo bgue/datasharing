@@ -41,7 +41,7 @@
     });
   }
   // ---------- this instrument's page of the liner notes, opened over the synth ----------
-  var NOTES = { 'tr808_workstation_synth.html': 1, 'cellular_groovebox_synth.html': 8, 'cut_scratch_lab_synth.html': 24, 'beatbox_machine_synth.html': 27 }, n = NOTES[location.pathname.split('/').pop()];
+  var NOTES = { 'tr808_workstation_synth.html': 1, 'cellular_groovebox_synth.html': 8, 'cut_scratch_lab_synth.html': 24, 'beatbox_machine_synth.html': 27, 'ambient_eno_synth.html': 59, 'big_synth_synth.html': 60, 'squelch_bass_synth.html': 61, 'warm_synth_synth.html': 62, 'bell_piano_synth.html': 63 }, n = NOTES[location.pathname.split('/').pop()];
   function notes(from) {
     var go = function () {
       var d = LINER.filter(function (x) { return x.n === n; })[0], c = document.createElement('div'), box = document.createElement('div'); c.className = 'hf-card hf-notes'; c.setAttribute('role', 'dialog'); c.setAttribute('aria-modal', 'true'); c.setAttribute('aria-label', 'Liner notes');
@@ -51,6 +51,7 @@
       if (d.locked) add('p', 'This one is locked for now.');
       else {
         add('small', d.who); part('Where it came from', d.from); part('Where you’ll hear it', d.did);
+        if (d.here) { add('h3', 'Around here'); var hl = add('ul', ''); d.here.forEach(function (t) { var li = document.createElement('li'); t.split('**').forEach(function (w, i) { var e = i % 2 ? document.createElement('strong') : document.createTextNode(w); if (i % 2) e.textContent = w; li.appendChild(e); }); hl.appendChild(li); }); }
         add('h3', 'The music theory'); var f = add('figure', ''); f.innerHTML = LinerFig.draw(d.fig); add('p', d.fig.cap).className = 'cap'; d.theory.forEach(function (p) { add('p', p); });
         part('Try this', d.tryit); add('h3', 'Listen to'); var ul = add('ul', ''); d.listen.forEach(function (l) { var li = document.createElement('li'), t = document.createElement('strong'); t.textContent = l[0]; li.appendChild(t); li.appendChild(document.createTextNode(', ' + l[1] + ' (' + l[2] + ')')); ul.appendChild(li); });
       }

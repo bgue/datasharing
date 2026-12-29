@@ -11,7 +11,7 @@ const fs = require('fs'), path = require('path');
 const HOUR = 16 * 3600e3, DAY = 86400e3;        // 10:00 in Alberta, which is on UTC-6 all year now
 const FIRST = Date.UTC(2026, 11, 27, 16);
 const SHARES = 5, RECORDINGS = 10, KEEP = 120, NEWS = 5;
-const START = [1, 8, 24, 27];                   // 808 Grid, Living Dots, Scratch Deck and Beatbox had theirs from the start
+const START = [1, 8, 24, 27, 59, 60, 61, 62, 63];   // 808 Grid, Living Dots, Scratch Deck and Beatbox had theirs from the start, and so do Ambient Eno and the four classics
 const lastTen = (now) => Math.floor((now - HOUR) / DAY) * DAY + HOUR;
 const dayOf = (at) => new Date(at).toISOString().slice(0, 10);
 const isShare = (x) => x.what === 'tape' || x.what === 'setup';
@@ -20,6 +20,7 @@ function createMorning({ dataDir, writeJsonAtomic, register, synths, board, news
   const FILE = path.join(dataDir, 'mornings.json'), fresh = () => ({ upto: 0, counts: {}, open: Object.fromEntries(START.map(n => [n, { day: '', why: '' }])), told: [], days: [] });
   let s = fresh(), busy = null;
   try { s = Object.assign(s, JSON.parse(fs.readFileSync(FILE, 'utf8'))); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+  s.open = Object.assign(fresh().open, s.open);   // cards added to START since the last morning
 
   const events = async (from, to) => (await register.read({ limit: Infinity, days: 36500 })).events.filter(x => x.at > from && x.at <= to);
   function add(counts, list) {

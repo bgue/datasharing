@@ -28,5 +28,10 @@ function bars(f) {
   const n = f.v.length, W = 320 / n, w = Math.min(34, W * .62);
   return `<svg viewBox="0 0 320 100"><path d="M0 80.5H320" stroke="#111"/>${f.v.map((v, i) => `<rect x="${(i + .5) * W - w / 2}" y="${80 - v * 76}" width="${w}" height="${v * 76}" fill="#111"/>` + T((i + .5) * W, 95, f.lab[i], 11)).join('')}</svg>`;
 }
-return { esc, draw: (f) => ({ grid, keys, bars })[f.t](f) };
+// where the overtones of a sound fall: one row of marks for each sound
+function marks(f) {
+  const s = f.rows.map((r, j) => T(0, j * 42 + 22, r[0], 11, 'start') + `<path d="M84 ${j * 42 + 32}H320" stroke="#111" stroke-width=".8"/>` + r[1].map((v, i) => `<rect x="${(86 + (v - 1) / 7.2 * 228).toFixed(1)}" y="${j * 42 + 4 + i * 2}" width="4" height="${28 - i * 2}" fill="#111"/>`).join('')).join('');
+  return `<svg viewBox="-1 0 322 ${f.rows.length * 42 - 6}">${s}</svg>`;
+}
+return { esc, draw: (f) => ({ grid, keys, bars, marks })[f.t](f) };
 })();

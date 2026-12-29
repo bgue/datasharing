@@ -57,5 +57,10 @@
  "drone55": "long_drone_synth.html",
  "bowl56": "singing_bowl_synth.html",
  "bells57": "compass_bells_synth.html",
- "keys58": "keys_steps_synth.html"
+ "keys58": "keys_steps_synth.html",
+ "eno59": "ambient_eno_synth.html",
+ "moog60": "big_synth_synth.html",
+ "squelch61": "squelch_bass_synth.html",
+ "juno62": "warm_synth_synth.html",
+ "bell63": "bell_piano_synth.html"
 }

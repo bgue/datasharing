@@ -6,5 +6,7 @@
   { "from": "2026-12-28", "title": "Mix your tapes.", "words": "Tap Mixer under the tracks on the tape deck. Set how loud each track is, move it around, and add echo. The liner notes there show you how. It’s good on a laptop.", "label": "Open the mixer", "link": "mix_room.html" },
   { "from": "2026-12-28", "title": "Sounds that go round you.", "words": "Tap ⋯ on the tape deck, then Soundstage, then Orbit. Every track on the tape has its own orbit. Tap a track’s name, then ⋯, to set how fast it goes. Wear headphones." },
   { "from": "2026-12-28", "title": "Points for saving tapes.", "words": "Each new tape you save is worth 10 points, up to five a day." },
-  { "from": "2026-12-28", "title": "Record any sound and play it on a pad.", "words": "Open Wave Bench and tap Record. Clap, sing or tap a glass, then put it on a pad. When you send a link or a tape, your recording goes with it.", "label": "Open Wave Bench", "link": "wave_bench_synth.html" }
+  { "from": "2026-12-28", "title": "Record any sound and play it on a pad.", "words": "Open Wave Bench and tap Record. Clap, sing or tap a glass, then put it on a pad. When you send a link or a tape, your recording goes with it.", "label": "Open Wave Bench", "link": "wave_bench_synth.html" },
+  { "from": "2026-12-29", "title": "Four classic synths.", "words": "Big Synth Moog, Squelch Bass 303, Warm Synth Juno and Bell Piano DX7. Tap Liner notes on each one to read about the real machine.", "label": "Open Big Synth Moog", "link": "big_synth_synth.html" },
+  { "from": "2026-12-29", "title": "Make a slow piece.", "words": "Ambient Eno plays loops of different lengths, so they keep landing together in new places.", "label": "Open Ambient Eno", "link": "ambient_eno_synth.html" }
 ]
