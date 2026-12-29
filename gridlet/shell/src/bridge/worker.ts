@@ -1,15 +1,15 @@
 import type { Answer, Message } from '../c1';
-import { CoreMissing, type Core, type MakeCore } from './core';
+import { CoreMissing, type Core, type Engine, type MakeCore } from './core';
 import type { ErrorCode } from './errors';
 
 /** Page to worker. */
 export type ToWorker =
-  | { is: 'start'; core: string }
+  | { is: 'start'; core: string; only?: 'js' }
   | { is: 'ask'; message: Message }
   | { is: 'used'; buffer: ArrayBuffer };
 /** Worker to page. `buffer` comes with a view, and may be longer than the view. */
 export type FromWorker =
-  | { is: 'ready' }
+  | { is: 'ready'; engine: Engine }
   | { is: 'missing'; code: ErrorCode; message: string }
   | { is: 'answer'; answer: Answer; buffer?: ArrayBuffer }
   | { is: 'crashed'; message: string };
@@ -56,7 +56,7 @@ export function serve(make: MakeCore, port = self as unknown as Port) {
   port.onmessage = async ({ data }) => {
     if (data.is === 'used') return pool.give(data.buffer);
     if (data.is === 'ask') return guard(() => { core!.ask(encoder.encode(JSON.stringify(data.message))); later(); });
-    try { core = await make(out, data.core); port.postMessage({ is: 'ready' }); }
+    try { core = await make(out, data.core, data.only); port.postMessage({ is: 'ready', engine: core.engine ?? 'wasm' }); }
     catch (e) {
       const known = e instanceof CoreMissing;
       port.postMessage({ is: 'missing', code: known ? e.code : 'bad_core', message: known ? e.message : String(e) });

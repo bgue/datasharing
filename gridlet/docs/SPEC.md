@@ -263,7 +263,7 @@ WebAssembly is blocked where a page's Content Security Policy has a `script-src`
 | In a worker whose own response has no such policy | Works |
 | In an iframe from another origin | Works |
 
-This supports running in a worker and offering an iframe mode. If WebAssembly is unavailable, Gridlet opens **read-only with last saved values** and tells the host why. It does not fall back to a second engine that could give different answers.
+This supports running in a worker and offering an iframe mode. **If WebAssembly is missing or blocked, Gridlet runs as JavaScript.** It is the same engine, translated when we build, so the answers are the same; formulas run about 10 times slower. Browsers download `gridlet_core.js` only when they need it. `grid.engine` says which one is running.
 
 ## 6. Operations
 
@@ -573,7 +573,7 @@ A separately loaded part of the core product, so it costs nothing until someone 
 | D3 | A formula fills one cell; a column rule is offered | Rules are automatic | **Changed in draft 2:** matches what Excel users expect |
 | D4 | Core in Rust, shell in TypeScript | All TypeScript, or Zig / AssemblyScript | Mature Wasm tooling and memory safety for untrusted files |
 | D5 | Cells are page elements | Canvas with a parallel hidden grid | **Changed in draft 4:** no slower in our Chromium test (`spikes/canvas-a11y.mjs`), and CSS, high contrast and screen readers work directly. Final after timing on a real tablet |
-| D6 | Formulas and scripts compile to Wasm; only one engine is ever shipped | Ready-made vectorised engine | Asked for, and up to 2 times faster (5.1). The alternative is the fallback plan for formulas. Pausing scripts tested well |
+| D6 | Formulas and scripts compile to Wasm; only one engine is ever shipped, with a JavaScript translation of it where Wasm is blocked | Ready-made vectorised engine | Asked for, and up to 2 times faster (5.1). The alternative is the fallback plan for formulas. Pausing scripts tested well |
 | D7 | Vendor formulas stay in their own dialect | Convert everything to Patter | Lossless round trips |
 | D8 | The core accepts everyday Excel formulas and gives Excel's answers | Excel syntax only in a pack | **New in draft 2:** familiar from the first minute |
 | D9 | Hosts style the grid with real CSS, through parts and variables | Theme options in JavaScript | **New in draft 2:** designers already know it, and it follows the host live |

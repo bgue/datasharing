@@ -1,5 +1,6 @@
 import type { Answer, Message } from '../c1';
 import { GridletError } from './errors';
+import type { Engine } from './core';
 import type { FromWorker, ToWorker } from './worker';
 import { words } from './words';
 
@@ -8,10 +9,12 @@ export class Link {
   onanswer: (answer: Answer, buffer?: ArrayBuffer) => void = () => {};
   oncrash: (message: string) => void = () => {};
   readonly ready: Promise<void>;
+  /** Known once `ready`. */
+  engine: Engine = 'wasm';
   #worker: Worker;
   #over = false;
 
-  constructor(files: string) {
+  constructor(files: string, only?: 'js') {
     const url = files + 'gridlet-worker.js';
     let up = false, ok!: () => void, no!: (e: Error) => void;
     this.ready = new Promise((a, b) => { ok = a; no = b; });
@@ -20,7 +23,7 @@ export class Link {
     catch (e) { throw new GridletError('no_files', words.noFiles(url), { cause: e }); } // another site
     this.#worker.onmessage = ({ data }: MessageEvent<FromWorker>) => {
       switch (data.is) {
-        case 'ready': up = true; return ok();
+        case 'ready': up = true; this.engine = data.engine; return ok();
         case 'missing': no(new GridletError(data.code, data.message)); return this.kill();
         case 'crashed': return this.die(data.message);
         case 'answer':
@@ -35,7 +38,7 @@ export class Link {
       this.kill();
     };
     this.#stopWaiting = () => no(new GridletError('crashed', words.gone));
-    this.#post({ is: 'start', core: files + 'gridlet_core.wasm' });
+    this.#post({ is: 'start', core: files + 'gridlet_core.wasm', ...(only ? { only } : {}) });
   }
   #stopWaiting: () => void;
   #post(m: ToWorker, transfer: Transferable[] = []) { if (!this.#over) this.#worker.postMessage(m, transfer); }

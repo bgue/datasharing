@@ -1,5 +1,6 @@
 import type { Book, CellRef, Change, Content, JournalEntry, Op, Outline, Range, Request, Transaction } from '../c1';
 import { nearestRegion, toBook, type Rows } from './books';
+import type { Engine } from './core';
 import { GridletError } from './errors';
 import { Journal, storageWords } from './journal';
 import { COLS, findColumn, findPlace, findSheet, letters, positionOf } from './places';
@@ -18,8 +19,10 @@ export interface Options {
   region?: string;
   /** The name of the column holding your own id for each row. */
   rowKey?: string;
-  /** The folder where you host gridlet-worker.js and gridlet_core.wasm, on your own site. */
+  /** The folder where you host gridlet-worker.js, gridlet_core.wasm and gridlet_core.js, on your own site. */
   assetBase?: string;
+  /** `js` runs the core as JavaScript even where WebAssembly works, for testing. Needs gridlet_core.js in `assetBase`. */
+  engine?: 'js';
   /** Cancels loading. */
   signal?: AbortSignal;
   /** Keep the book on this device under this name, and pick it up from there next time. Nothing is kept if left out. */
@@ -70,6 +73,8 @@ export interface Gridlet {
   /** Moves editing here from another tab. */
   takeOver(): Promise<void>;
   readonly status: Status;
+  /** How formulas are worked out: `js` where the browser or the page forbids WebAssembly. The answers are the same, but come later. */
+  readonly engine: Engine;
   /** Finishes pending changes, then frees everything. Safe at any time, and more than once. */
   destroy(): Promise<void>;
 }
@@ -135,7 +140,7 @@ class Grid implements Gridlet {
         restarted: () => this.#tell({ news: 'restarted', message: words.restarted }),
         problem: (code, message) => { this.#emit('problem', { code, message }); this.#tell({ news: 'problem', code, message }); },
         pause: (pause, wants) => this.#tell({ news: 'pause', pause, wants }),
-      }, options.rowKey, this.tune);
+      }, options.rowKey, { ...this.tune, only: options.engine });
       const status = () => { this.#emit('status', this.status); this.#tell({ news: 'status', status: this.status }); };
       journal.onstatus = status;
       journal.onlost = () => { status(); void session.reopen(() => journal.reread()); };
@@ -294,6 +299,8 @@ class Grid implements Gridlet {
   async save(): Promise<Book> { return (await this.#send({ ask: 'save' }, 'api')).done.book!; }
 
   // ---- telling
+
+  get engine(): Engine { return this.#session?.engine ?? 'wasm'; }
 
   get status(): Status {
     const j = this.#journal, storage = j?.storage ?? 'off';

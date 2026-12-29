@@ -1,6 +1,7 @@
 import type { Answer, Book, Change, JournalEntry, Op, Outline, Reply, Request, Run, Transaction, Value } from '../c1';
 import { GridletError } from './errors';
 import { foldable, type Journal, type Numbered, type Outcome } from './journal';
+import type { Engine } from './core';
 import { Link } from './link';
 import { Shown } from './shown';
 import type { RowFacts } from './view';
@@ -18,7 +19,7 @@ export interface Hooks {
   problem(code: 'set_aside' | 'crashed', message: string): void;
   pause(pause: string, wants: unknown): void;
 }
-export interface Tuning { /** Move the base forward when this many entries can go. */ foldAt: number; /** This many ms after a change. */ foldWait: number; /** A core that ignores `stop` this long is ended. */ stopWait: number }
+export interface Tuning { /** Move the base forward when this many entries can go. */ foldAt: number; /** This many ms after a change. */ foldWait: number; /** A core that ignores `stop` this long is ended. */ stopWait: number; /** The `engine` option. */ only?: 'js' }
 export const tuning: Tuning = { foldAt: 200, foldWait: 1000, stopWait: 2000 };
 
 interface Waiting {
@@ -49,6 +50,7 @@ const moves = (r: Request) => r.ask === 'apply' ? !r.tx.ops.every(small) : ['und
  * and after a crash starts another worker from the journal and asks again for whatever had not been journalled.
  */
 export class Session {
+  engine: Engine = 'wasm';
   #link: Link | null = null;
   /** Workers that aren't the live one: starting, testing or folding. */
   #side = new Set<Link>();
@@ -327,7 +329,7 @@ export class Session {
   }
   #starts = 0;
   #adopt(link: Link) {
-    this.#link = link;
+    this.#link = link; this.engine = link.engine;
     if (!this.#starts++) this.#renewed();
     link.onanswer = (a, b) => this.#receive(a, b);
     link.oncrash = () => this.#crashed();
@@ -348,7 +350,7 @@ export class Session {
   }
   async #load(base: Book, trusted: boolean, rows: readonly Numbered[]): Promise<Loaded> {
     let link: Link;
-    try { link = new Link(this.files); } catch (e) { return { error: e as GridletError }; }
+    try { link = new Link(this.files, this.tune.only); } catch (e) { return { error: e as GridletError }; }
     this.#side.add(link);
     const got = await new Promise<Loaded>(r => {
       link.oncrash = m => r({ crashed: m });

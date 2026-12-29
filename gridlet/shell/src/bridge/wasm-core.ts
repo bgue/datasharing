@@ -30,13 +30,16 @@ interface Exports {
   gridlet_start?(): void;
 }
 
-export async function loadWasmCore(out: CoreOut, url: string): Promise<Core> {
+async function download(url: string): Promise<ArrayBuffer> {
+  const got = await fetch(url);
+  if (!got.ok) throw Error(String(got.status));
+  return got.arrayBuffer(); // not compileStreaming: many hosts serve .wasm with the wrong type
+}
+
+/** js-core.ts gives its own `WebAssembly` and `get`. */
+export async function loadWasmCore(out: CoreOut, url: string, WebAssembly = globalThis.WebAssembly, get = download): Promise<Core> {
   let bytes: ArrayBuffer;
-  try {
-    const got = await fetch(url);
-    if (!got.ok) throw Error(String(got.status));
-    bytes = await got.arrayBuffer(); // not compileStreaming: many hosts serve .wasm with the wrong type
-  } catch { throw new CoreMissing('no_files', words.noFiles(url)); }
+  try { bytes = await get(url); } catch { throw new CoreMissing('no_files', words.noFiles(url)); }
 
   const fuel = new WebAssembly.Global({ value: 'i32', mutable: true }, 0);
   const lib = new WebAssembly.Table({ element: 'anyfunc', initial: LIBRARY });

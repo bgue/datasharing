@@ -8,5 +8,5 @@
     "demo": "node demo/serve.mjs",
     "test": "node --test \"test/**/*.test.mjs\""
   },
-  "devDependencies": { "esbuild": "*", "typescript": "*" }
+  "devDependencies": { "binaryen": "134.0.0", "esbuild": "*", "typescript": "*" }
 }

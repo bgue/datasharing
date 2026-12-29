@@ -3,6 +3,7 @@ import { copyFile, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises
 import { fileURLToPath } from 'node:url';
 import { brotliCompressSync, constants } from 'node:zlib';
 import { build } from 'esbuild';
+import { translated } from './build-core-js.mjs';
 
 const here = f => fileURLToPath(new URL(f, import.meta.url));
 
@@ -22,7 +23,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   for (const [name, bytes] of Object.entries(files)) await writeFile(dist + name, bytes);
   const given = process.env.GRIDLET_CORE, core = given ?? here('../core/target/wasm32-unknown-unknown/release/gridlet_core.wasm');
   // A core that was named must be there; the usual one may not have been built yet.
-  if (given || await stat(core).catch(() => null)) { await copyFile(core, dist + 'gridlet_core.wasm'); files['gridlet_core.wasm'] = await readFile(core); }
+  if (given || await stat(core).catch(() => null)) {
+    await copyFile(core, dist + 'gridlet_core.wasm'); files['gridlet_core.wasm'] = await readFile(core);
+    // Downloaded only where WebAssembly can't be used. A new core takes about a minute to translate.
+    files['gridlet_core.js'] = Buffer.from(await translated(files['gridlet_core.wasm']));
+    await writeFile(dist + 'gridlet_core.js', files['gridlet_core.js']);
+  }
   const kb = n => (n / 1024).toFixed(1).padStart(8) + ' KB';
   console.log('dist/'.padEnd(22) + '        raw     brotli');
   for (const [name, bytes] of Object.entries(files)) console.log(name.padEnd(20) + kb(bytes.length) + kb(brotliCompressSync(bytes, { params: { [constants.BROTLI_PARAM_SIZE_HINT]: bytes.length } }).length));

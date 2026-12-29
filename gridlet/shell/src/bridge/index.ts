@@ -2,6 +2,7 @@
 export { createGridlet } from './gridlet';
 export type { CellChange, ChangeEvent, Events, Gridlet, HostOp, Options, RowPlace, Starting } from './gridlet';
 export { GridletError, type ErrorCode } from './errors';
+export type { Engine } from './core';
 export { GridLetElement } from './element';
 export type { Answered, Finished, News, RowFacts, Stage, Status, View } from './view';
 export { Flag, Shown } from './view';

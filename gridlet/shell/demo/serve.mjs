@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import http from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
+import { translated } from '../build-core-js.mjs';
 import { scripts } from '../build.mjs';
 
 const here = f => fileURLToPath(new URL(f, import.meta.url));
@@ -15,9 +16,12 @@ const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 't
 export async function serve({ port = 0, core = process.env.GRIDLET_CORE, more = {} } = {}) {
   const made = await scripts(), files = { ...more };
   for (const [name, bytes] of Object.entries(made)) files['/gridlet/' + name] = bytes;
-  if (core) files['/gridlet/gridlet_core.wasm'] = await readFile(core);
+  if (core) {
+    const wasm = files['/gridlet/gridlet_core.wasm'] = await readFile(core);
+    files['/gridlet/gridlet_core.js'] = () => translated(wasm); // made when a browser without WebAssembly asks for it
+  }
   else files['/gridlet/gridlet-worker.js'] = (await build({ entryPoints: [here('../test/join/pretend-worker.ts')], bundle: true, format: 'esm', target: 'es2022', write: false })).outputFiles[0].contents;
-  for (const f of ['index.html', 'page.css', 'page.js', 'host.html', 'host.css', 'host.js']) files['/' + f] = () => readFile(here(f));
+  for (const f of ['index.html', 'page.css', 'page.js', 'scripts.js', 'host.html', 'host.css', 'host.js']) files['/' + f] = () => readFile(here(f));
   files['/'] = files['/index.html'];
   const server = http.createServer(async (q, a) => {
     const path = new URL(q.url, 'http://x').pathname, file = files[path];
