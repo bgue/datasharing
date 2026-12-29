@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { after, before, test } from 'node:test';
 import { serve } from '../demo/serve.mjs';
 import { buildCore, book, formula, sheet } from './engine/core.mjs';
-import { finger, launch, mac, notWebkit } from './browser.mjs';
+import { finger, launch, notWebkit, webkit } from './browser.mjs';
 
 let browser, site;
 before(async () => {
@@ -60,8 +60,8 @@ test('right-click on a cell: the menu fits the place, and its actions work', asy
   await s.right(s.cell(2, 0), 'Delete this row'); await s.have([TOP, TEA, ICE, NONE], 'deleted'); await s.key('Control+z'); await s.have(START);
   // A press beside the menu closes it and does nothing else.
   await s.cell(2, 0).click({ button: 'right' }); await s.menu.waitFor(); await p.mouse.click(600, 330); await until(() => s.dialog.count(), 0); await s.have(START);
-  // The menu key, which Macs don't have, and a corner of the window, where it must still be in view.
-  if (!mac) await s.key('ContextMenu'); else await s.cell(2, 0).click({ button: 'right' }); await s.menu.waitFor(); await s.key('Escape');
+  // The menu key, which Safari doesn't know, and a corner of the window, where it must still be in view.
+  if (!webkit) await s.key('ContextMenu'); else await s.cell(2, 0).click({ button: 'right' }); await s.menu.waitFor(); await s.key('Escape');
   await s.cell(8, 6).click({ button: 'right' }); const b = await s.menu.boundingBox(), v = p.viewportSize(); assert.ok(b.x + b.width <= v.width && b.y + b.height <= v.height, JSON.stringify(b));
 });
 
@@ -158,7 +158,7 @@ test('filters: by ticking, by number, by text; the strip shows all again', async
   await s.right(s.head(3), 'Add up column D'); const total = s.root.locator('.tots [aria-colindex="5"]'); await until(() => total.textContent(), '21.5');
   // The little arrow in a selected heading opens the same menu.
   await s.head(0).locator('.more').click(); await s.item('Show only some column A…').click(); await s.dialog.getByLabel('Jam').uncheck(); await shot(p, 'filter'); await ok();
-  await rows(['Item', 'Tea', 'Ice', '']); assert.match(await strip.textContent(), /^Showing 2 of 3 rows\./); await until(() => total.textContent(), '21.5'); await shot(p, 'filtered');
+  await rows(['Item', 'Tea', 'Ice', '']); await until(async () => /^Showing 2 of 3 rows\./.test(await strip.textContent()), true); await until(() => total.textContent(), '21.5'); await shot(p, 'filtered');
   await s.head(1).click({ button: 'right' }); await s.item('Show only some column B…').click(); await s.dialog.getByRole('combobox').selectOption('more'); await ok(); await until(() => s.dialog.locator('.wrong').textContent(), 'Fill this in first.');
   await s.dialog.getByRole('textbox').fill('2'); await ok(); await rows(['Item', 'Tea', '', '']); await s.cell(1, 1).click(); await p.keyboard.type('1'); await s.key('Enter'); await strip.getByRole('button', { name: 'Check again' }).click(); await until(async () => /^Showing 0 of 3/.test(await strip.textContent()), true);
   await strip.getByRole('button', { name: 'Show all' }).click(); await rows(['Item', 'Tea', 'Jam', 'Ice']); assert.equal(await strip.isVisible(), false); await s.key('Control+z'); await until(async () => /^Showing 0 of 3/.test(await strip.textContent()), true); await strip.getByRole('button', { name: 'Show all' }).click();

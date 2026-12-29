@@ -128,6 +128,7 @@ describe('several cells', () => {
     await g.clickAt(...await num(4), 'Control'); assert.deepEqual((await g.state()).areas, [wholeRow(2), wholeRow(4)]); await g.shot('rows');
     await g.drag(await head(0), await head(2)); assert.deepEqual((await g.state()).areas, [wholeCol(0, 2)]);
     await g.p.mouse.click(40, heads); assert.deepEqual((await g.state()).areas, [[0, 0, 1048575, 16383]]);
+    await g.click(1, 1); await g.drag([40, heads], [42, heads + 1]); assert.deepEqual((await g.state()).areas, [[0, 0, 1048575, 16383]], 'a hand is never quite still');
   });
   test('keyboard: Shift+arrows, Ctrl+arrows, Ctrl+Shift+arrows, Home, End, pages, whole rows and columns', async t => {
     const g = await sheet(t, 'million'); const go = async (...k) => { await g.press(...k); await g.calm(); return g.state(); };
@@ -201,7 +202,9 @@ describe('scrolling and sizes', () => {
   });
   test('in the scaled middle a wheel step moves by its own size, and arrow keys move one row', async t => {
     const g = await sheet(t, 'million'); await g.run(() => { grid.box.scrollTop = 2e6; }); await g.calm();
-    const first = () => g.run(() => grid.seen().top), a = await first(); await g.p.mouse.move(500, 400); await g.p.mouse.wheel(0, 360); await g.calm(); assert.equal(await first() - a, 10);
+    const first = () => g.run(() => grid.seen().top), a = await first(); await g.p.mouse.move(500, 400); await g.p.mouse.wheel(0, 360);
+    for (let i = 0; i < 100 && await first() - a < 10; i++) await g.p.waitForTimeout(20); // some browsers glide there
+    await g.p.waitForTimeout(100); assert.equal(await first() - a, 10);
     const row = a + 14; await g.click(row, 0); for (let i = 0; i < 30; i++) await g.press('ArrowDown'); await g.calm();
     assert.deepEqual((await g.state()).active, [row + 30, 0]); assert.equal(await g.cell(row + 30, 0), `Item ${row + 31}`);
     const y = (await g.spot(row + 30, 0))[1]; assert.ok(y > 100 && y < 690, `active row is at ${y}`);
@@ -222,7 +225,7 @@ describe('scrolling and sizes', () => {
     await g.p.mouse.dblclick(...await grip(0)); await g.calm(); const w = await g.run(() => grid.scene.cols.size(0)); assert.ok(w > 60 && w < 120, `fits at ${w}`);
   });
   test('dragging a selection past the edge keeps scrolling', async t => {
-    const g = await sheet(t, 'million'); await g.p.mouse.move(...await g.spot(2, 0)); await g.p.mouse.down(); await g.p.mouse.move(120, 699, { steps: 3 }); await g.p.waitForTimeout(400); await g.p.mouse.up();
+    const g = await sheet(t, 'million'); await g.p.mouse.move(...await g.spot(2, 0)); await g.p.mouse.down(); await g.p.mouse.move(120, 699, { steps: 3 }); for (let i = 0; i < 200 && (await g.state()).areas[0][2] <= 25; i++) await g.p.waitForTimeout(20); await g.p.mouse.up();
     assert.ok((await g.state()).areas[0][2] > 25);
   });
 });

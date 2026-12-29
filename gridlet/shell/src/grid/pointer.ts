@@ -88,7 +88,7 @@ export function pointer(g: Grid) {
     const plus = e.ctrlKey || e.metaKey;
     if (plus && !e.shiftKey || sel.adding && !e.shiftKey) { select(p, { add: true }); } else select(p, { extend: e.shiftKey });
     g.focus();
-    start({ do: 'select' }, e);
+    if (p.row >= 0 || p.col >= 0) start({ do: 'select' }, e); // from the corner there is nothing more to select
   });
   // Taps, and the clicks that screen readers make.
   g.on(space, 'click', (e: PointerEvent) => {
@@ -156,7 +156,8 @@ export function pointer(g: Grid) {
     edge = 0;
     if (!drag || drag.do === 'size') return;
     const b = box.getBoundingClientRect(), far = (v: number, lo: number, hi: number) => v < lo ? v - lo : v > hi ? v - hi : 0, step = (d: number) => Math.sign(d) * Math.min(72, 6 + Math.abs(d) / 2);
-    const y = far(at.y, b.top + scene.head, b.top + box.clientHeight), x = far(at.x, b.left + scene.side, b.left + box.clientWidth);
+    // A little before the right and lower edge, where the screen may end too.
+    const y = far(at.y, b.top + scene.head, b.top + box.clientHeight - 4), x = far(at.x, b.left + scene.side, b.left + box.clientWidth - 4);
     if (!x && !y) return;
     g.scrollBy(step(x), step(y)); move();
     edge = requestAnimationFrame(pull);

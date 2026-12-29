@@ -7,7 +7,7 @@ export let pw; try { pw = require('playwright'); } catch { pw = require(execSync
 export const engine = process.env.GRIDLET_BROWSER || 'chromium';
 if (!['chromium', 'webkit'].includes(engine)) throw Error(`GRIDLET_BROWSER is chromium or webkit, not ${engine}`);
 export const webkit = engine === 'webkit';
-/** Macs have no menu key, and their Tab alone passes buttons by. */
+/** On a Mac, Tab alone passes buttons by. */
 export const mac = webkit && process.platform === 'darwin';
 export const launch = () => pw[engine].launch();
 /** For a test's options: skips it in Safari's engine, and says why. Only for what the test tool can't do there. */

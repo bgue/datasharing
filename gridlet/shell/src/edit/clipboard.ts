@@ -48,8 +48,16 @@ export function copyPaste(g: Grid): Clip {
     } catch { mine = null; return g.notes.show(words.copyFailed); }
     g.announce(words.copied(g.sel.count(shown)) + (cut ? ' ' + words.cutReady : ''));
   };
-  g.on(g.editor.box, 'copy', (e: ClipboardEvent) => { copy(e, false); });
-  g.on(g.editor.box, 'cut', (e: ClipboardEvent) => { copy(e, true); });
+  let heard = false;
+  g.on(g.editor.box, 'copy', (e: ClipboardEvent) => { heard = true; copy(e, false); });
+  g.on(g.editor.box, 'cut', (e: ClipboardEvent) => { heard = true; copy(e, true); });
+  // Safari thinks there is nothing to copy, as no letters are selected. Saying no to this tells it that there is.
+  for (const what of ['beforecopy', 'beforecut']) g.on(g.editor.box, what, (e: Event) => { if (!g.editor.open) e.preventDefault(); });
+  // And where nothing may be typed, it can leave out the event altogether.
+  g.on(g.editor.box, 'keydown', (e: KeyboardEvent) => {
+    if (!g.editor.box.readOnly || g.editor.open || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'c') return;
+    heard = false; setTimeout(() => { if (!heard) void clip.copy(false); });
+  });
   g.on(g.editor.box, 'paste', async (e: ClipboardEvent) => {
     if (g.editor.open) return;
     e.preventDefault();
@@ -74,7 +82,7 @@ export function copyPaste(g: Grid): Clip {
     if (r.say === 'refused') g.notes.show(r.message); else land(cells.length, Math.max(...cells.map(c => c.length)));
   };
 
-  return {
+  const clip: Clip = {
     async copy(cut) {
       if (!g.sel.single) return g.notes.show(words.oneArea);
       const from = g.sel.last, kept: NonNullable<typeof mine> = mine = { from, text: '', cut }, n = g.sel.count(g.scene.shown);
@@ -92,4 +100,5 @@ export function copyPaste(g: Grid): Clip {
       return paste(text);
     },
   };
+  return clip;
 }
