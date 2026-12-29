@@ -4,7 +4,7 @@
 //!
 //! Points are never taken out of the lists that name them. They get a new `age` instead, and old entries are passed over.
 use super::bind::{Block, COLS};
-use super::cells::{Grid, Map};
+use super::cells::{Fast, Grid, Map};
 use super::form::{Ref, NO_COLUMN};
 use crate::ir::{Axis, CellAt};
 
@@ -77,18 +77,18 @@ const TALL: u32 = 32;
 const WIDE: u32 = 64;
 
 pub struct Graph {
-    pub points: Vec<Point>,
+    pub points: Fast<Point>,
     vacant: Vec<u32>,
     pub rules: Vec<Rule>,
     areas: Vec<Area>,
-    by_block: std::collections::HashMap<Block, u32>,
+    by_block: crate::maps::HashMap<Block, u32>,
     lists: Vec<Vec<Link>>,
     by_list: Map<(u16, u32), u32>,
     /// The formula in each cell.
     pub cells: Grid,
     /// The first of `links` for those reading just that cell.
     singles: Grid,
-    links: Vec<(Link, u32)>,
+    links: Fast<(Link, u32)>,
     /// Areas by sheet, column and block of rows.
     short: Map<(u16, u32, u32), Vec<u32>>,
     tall: Map<(u16, u32), Vec<u32>>,
@@ -107,8 +107,8 @@ impl Default for Graph { fn default() -> Self { Graph::new() } }
 impl Graph {
     pub fn new() -> Graph {
         let mut g = Graph {
-            points: vec![], vacant: vec![], rules: vec![], areas: vec![], by_block: Default::default(), lists: vec![], by_list: Map::default(),
-            cells: Grid::default(), singles: Grid::default(), links: vec![], short: Map::default(), tall: Map::default(), wide: Map::default(),
+            points: Fast::default(), vacant: vec![], rules: vec![], areas: vec![], by_block: Default::default(), lists: vec![], by_list: Map::default(),
+            cells: Grid::default(), singles: Grid::default(), links: Fast::default(), short: Map::default(), tall: Map::default(), wide: Map::default(),
             rule_at: Map::default(), rule_refs: Map::default(), wide_refs: Map::default(), data: vec![], volatile: vec![], left: 0,
         };
         // Number 0 stands for none.
@@ -124,6 +124,7 @@ impl Graph {
         }
     }
     pub fn link(&self, p: u32) -> Link { Link { point: p, age: self.points[p as usize].age } }
+    #[inline(always)]
     pub fn live(&self, l: Link) -> Option<u32> { let p = self.points.get(l.point as usize)?; (p.age == l.age && p.kind != Kind::Free).then_some(l.point) }
     pub fn rule(&self, sheet: u16, col: u32) -> Option<u32> { self.rule_at.get(&(sheet, col)).copied() }
     pub fn rule_of(&mut self, p: u32) -> &mut Rule { let a = self.points[p as usize].aux; &mut self.rules[a as usize] }
@@ -176,7 +177,7 @@ impl Graph {
                 continue;
             }
             let entry = RuleRef { rule: link, a: a.row, b: b.row, cols: (c0, c1) };
-            if c1 - c0 >= WIDE { self.wide_refs.entry(s).or_default().push(entry) } else { for c in c0..=c1 { self.rule_refs.entry((s, c)).or_default().push(entry) } }
+            if c1 - c0 >= WIDE { self.wide_refs.at(s, Default::default).push(entry) } else { for c in c0..=c1 { self.rule_refs.at((s, c), Default::default).push(entry) } }
         }
         self.rule_of(p).own = own;
         p
@@ -193,9 +194,9 @@ impl Graph {
         let p = self.point(Kind::Area, b.sheet, b.row, b.col, 0, self.areas.len() as u32 - 1);
         self.by_block.insert(b, p);
         let (k0, k1) = (b.row >> 10, (b.row + b.rows - 1) >> 10);
-        if b.cols > WIDE { self.wide.entry(b.sheet).or_default().push(p); return }
+        if b.cols > WIDE { self.wide.at(b.sheet, Default::default).push(p); return }
         for c in b.col..b.col + b.cols {
-            if k1 - k0 >= TALL { self.tall.entry((b.sheet, c)).or_default().push(p) } else { for k in k0..=k1 { self.short.entry((b.sheet, c, k)).or_default().push(p) } }
+            if k1 - k0 >= TALL { self.tall.at((b.sheet, c), Default::default).push(p) } else { for k in k0..=k1 { self.short.at((b.sheet, c, k), Default::default).push(p) } }
         }
     }
     fn read_list(&mut self, sheet: u16, col: u32, by: Link) {
@@ -234,27 +235,29 @@ impl Graph {
         if !self.short.is_empty() { for k in lo >> 10..=hi >> 10 { if let Some(v) = self.short.get(&(sheet, col, k)) { v.iter().for_each(|&p| area(p)) } } }
         if let Some(v) = self.tall.get(&(sheet, col)) { v.iter().for_each(|&p| area(p)) }
         if let Some(v) = self.wide.get(&sheet) { v.iter().for_each(|&p| area(p)) }
-        for (c, found) in [(col, self.rule_refs.get(&(sheet, col))), (col, self.wide_refs.get(&sheet))] {
-            for r in found.into_iter().flatten() {
-                if c < r.cols.0 || c > r.cols.1 { continue }
-                let Some(p) = self.live(r.rule) else { continue };
-                let (first, last) = self.rows_of(p);
-                if first > last { continue }
-                let (lo, hi, first, last) = (lo as i64, hi as i64, first as i64, last as i64);
-                let (a, b) = match (r.a, r.b) {
-                    (Axis::By(x), Axis::By(y)) => (lo - x.max(y) as i64, hi - x.min(y) as i64),
-                    // From a fixed row to a moving one: whatever has that end past the change.
-                    (Axis::At(x), Axis::By(d)) | (Axis::By(d), Axis::At(x)) => {
-                        if lo >= x as i64 { (lo - d as i64, last) } else if hi <= x as i64 { (first, hi - d as i64) } else { (first, last) }
-                    }
-                    _ => (first, last),
-                };
-                let (a, b) = (a.max(first), b.min(last));
-                if a <= b { f(p, a as u32, b as u32) }
-            }
-        }
+        if let Some(v) = self.rule_refs.get(&(sheet, col)) { self.rule_readers(v, col, lo, hi, f) }
+        if let Some(v) = self.wide_refs.get(&sheet) { self.rule_readers(v, col, lo, hi, f) }
         if let Some(&(a, b)) = self.data.get(sheet as usize) {
             if lo < b && hi >= a { if let Some(&p) = self.by_list.get(&(sheet, col)) { f(p, 0, 0) } }
+        }
+    }
+    fn rule_readers(&self, refs: &[RuleRef], col: u32, lo: u32, hi: u32, f: &mut impl FnMut(u32, u32, u32)) {
+        for r in refs {
+            if col < r.cols.0 || col > r.cols.1 { continue }
+            let Some(p) = self.live(r.rule) else { continue };
+            let (first, last) = self.rows_of(p);
+            if first > last { continue }
+            let (lo, hi, first, last) = (lo as i64, hi as i64, first as i64, last as i64);
+            let (a, b) = match (r.a, r.b) {
+                (Axis::By(x), Axis::By(y)) => (lo - x.max(y) as i64, hi - x.min(y) as i64),
+                // From a fixed row to a moving one: whatever has that end past the change.
+                (Axis::At(x), Axis::By(d)) | (Axis::By(d), Axis::At(x)) => {
+                    if lo >= x as i64 { (lo - d as i64, last) } else if hi <= x as i64 { (first, hi - d as i64) } else { (first, last) }
+                }
+                _ => (first, last),
+            };
+            let (a, b) = (a.max(first), b.min(last));
+            if a <= b { f(p, a as u32, b as u32) }
         }
     }
     pub fn area_at(&self, b: &Block) -> Option<u32> { self.by_block.get(b).copied() }

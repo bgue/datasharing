@@ -3,14 +3,22 @@
 use super::change::Change;
 use super::order::{ids, length, runs_of};
 use super::sheet::{bare_column, bare_row, says_column, says_row, Data, Page, COLS, ROWS};
-use super::{refs, style, words, Live, Touched};
+use super::{refs, style, words, Live, Refused, Touched};
 use crate::c1::*;
 use crate::patter::{Change as Edit, Place};
+use crate::pattern::Pattern;
 
-pub(super) type No = (Refusal, String);
+/// Why something can't be done. The sentence for it is only looked up at the end.
+#[derive(Clone, Copy)]
+pub(super) struct No { why: Refusal, /** For a bad name: it reads as a cell. */ cellish: bool }
+impl No {
+    pub fn at(self, op: u32) -> Refused {
+        Refused { why: self.why, op, message: if self.cellish { words::LOOKS_LIKE_A_CELL } else { words::sentence(self.why) }.into() }
+    }
+}
 pub(super) type R<T> = Result<T, No>;
 pub(super) fn no<T>(why: Refusal) -> R<T> { Err(refusal(why)) }
-pub(super) fn refusal(why: Refusal) -> No { (why, words::sentence(why).to_string()) }
+pub(super) fn refusal(why: Refusal) -> No { No { why, cellish: false } }
 pub(super) fn check(ok: bool, why: Refusal) -> R<()> { if ok { Ok(()) } else { no(why) } }
 
 /// The most cells one operation may touch.
@@ -89,8 +97,7 @@ fn plain_name(n: &str) -> bool {
 fn check_word(n: &str) -> R<()> {
     if refs::good_name(n) { return Ok(()); }
     let cellish = plain_name(n) && n.chars().next().is_some_and(|c| c.is_ascii_alphabetic()) && n.ends_with(|c: char| c.is_ascii_digit());
-    let message = if cellish { words::LOOKS_LIKE_A_CELL } else { words::sentence(Refusal::BadName) };
-    Err((Refusal::BadName, message.to_string()))
+    Err(No { why: Refusal::BadName, cellish })
 }
 fn chosen_id(id: &str) -> bool { !id.is_empty() && id.len() <= 40 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_') }
 fn same(a: &str, b: &str) -> bool { a.to_lowercase() == b.to_lowercase() }
@@ -120,7 +127,7 @@ impl Live {
         self.swap(&mut change, &mut log.touched);
         log.changes.push(change);
     }
-    pub(super) fn index(&self, sheet: &str) -> R<usize> { self.pages.iter().position(|p| p.id == sheet).ok_or_else(|| refusal(Refusal::Unknown)) }
+    pub(super) fn index(&self, sheet: &str) -> R<usize> { self.pages.iter().position(|p| p.id == sheet).ok_or(refusal(Refusal::Unknown)) }
     fn column(&self, sheet: &str, col: ColId) -> R<usize> {
         let i = self.index(sheet)?;
         check(self.pages[i].cols.pos_of(col).is_some(), Refusal::Unknown)?;
@@ -174,7 +181,7 @@ impl Live {
     fn rewrite_all(&mut self, log: &mut Log, edit: impl Fn(&Page, &Spot) -> Option<Edit>) {
         let columns: Vec<(String, Vec<(u32, String)>)> = self.pages.iter().map(|p| {
             let mut named: Vec<(u32, String)> = p.columns.values().filter_map(|c| Some((p.cols.pos_of(c.id)?, c.name.clone()?))).collect();
-            named.sort_unstable();
+            crate::sort::by_number(&mut named, |c| c.0.into());
             (p.name.to_lowercase(), named)
         }).collect();
         let columns = |sheet: &str| {
@@ -189,7 +196,7 @@ impl Live {
                 let text = refs::rewrite(&src.text, &place, &change)?;
                 (text != src.text).then_some(Source { text, dialect: src.dialect })
             };
-            for &(r, c) in &p.formulas {
+            for (r, c) in p.formulas() {
                 let Some(data) = p.cell(r, c) else { continue };
                 let Some(Content::Formula { src }) = &data.content else { continue };
                 let (Some(row), Some(col)) = (p.rows.pos_of(r), p.cols.pos_of(c)) else { continue };
@@ -198,7 +205,7 @@ impl Live {
                     changes.push(Change::Cell { page: p.key, row: r, col: c, other: Some(data) });
                 }
             }
-            for (&id, column) in &p.columns {
+            for (&id, column) in p.columns.iter() {
                 if column.rule.is_none() && column.total.is_none() && column.keep.is_none() { continue; }
                 let col = p.cols.pos_of(id).unwrap_or(0);
                 let mut new = column.clone();
@@ -236,8 +243,7 @@ impl Live {
                 if src.is_none() {
                     // Stored blanks only mean something beside a rule.
                     let p = &self.pages[i];
-                    let blanks: Vec<(RowId, Option<Data>)> = p.cells.iter().filter_map(|(&r, _)| {
-                        let d = p.cell(r, *column)?;
+                    let blanks: Vec<(RowId, Option<Data>)> = p.cells.column(*column, 0, u32::MAX).filter_map(|(r, d)| {
                         matches!(d.content, Some(Content::Blank {})).then(|| (r, Data::new(None, d.style.as_deref().cloned())))
                     }).collect();
                     for (r, data) in blanks { self.set_cell(i, r, *column, data, log); }
@@ -295,7 +301,7 @@ impl Live {
                 for c in checks {
                     if let Check::Pattern { regex } = c {
                         // Alone first, so that brackets can't close the anchoring group early.
-                        let good = regex::Regex::new(regex).is_ok() && regex::Regex::new(&format!("^(?:{regex})$")).is_ok();
+                        let good = Pattern::new(regex).is_some() && Pattern::new(&format!("^(?:{regex})$")).is_some();
                         check(good, Refusal::BadValue)?;
                     }
                 }
@@ -308,7 +314,7 @@ impl Live {
                 let found = self.scripts.iter().position(|s| &s.id == id);
                 match source {
                     None => {
-                        let at = found.ok_or_else(|| refusal(Refusal::Unknown))?;
+                        let at = found.ok_or(refusal(Refusal::Unknown))?;
                         self.go(Change::Script { at, other: None }, log);
                     }
                     Some(source) => {
@@ -459,7 +465,7 @@ impl Live {
         match target {
             Target::Sheet { sheet } => {
                 let i = self.index(sheet)?;
-                let to = to.ok_or_else(|| refusal(Refusal::BadName))?;
+                let to = to.ok_or(refusal(Refusal::BadName))?;
                 check(plain_name(to), Refusal::BadName)?;
                 let taken = self.pages.iter().enumerate().any(|(j, p)| j != i && same(&p.name, to)) || self.names.iter().any(|n| same(&n.name, to));
                 check(!taken, Refusal::NameTaken)?;
@@ -488,12 +494,12 @@ impl Live {
             Target::Range { name, at } => {
                 if let Some(at) = at { self.index(&at.sheet)?; }
                 let found = if name.is_empty() { None } else {
-                    Some(self.names.iter().position(|n| same(&n.name, name)).ok_or_else(|| refusal(Refusal::Unknown))?)
+                    Some(self.names.iter().position(|n| same(&n.name, name)).ok_or(refusal(Refusal::Unknown))?)
                 };
                 if let Some(at) = at { self.area(at)?; }
                 let mut names = self.names.clone();
                 let Some(to) = to else {
-                    names.remove(found.ok_or_else(|| refusal(Refusal::Unknown))?);
+                    names.remove(found.ok_or(refusal(Refusal::Unknown))?);
                     self.set_names(names, log);
                     return Ok(());
                 };
@@ -511,7 +517,7 @@ impl Live {
                         names[j].name = to.to_string();
                         if let Some(at) = at { names[j].at = at.clone(); }
                     }
-                    None => names.push(NamedRange { name: to.to_string(), at: at.clone().ok_or_else(|| refusal(Refusal::BadValue))? }),
+                    None => names.push(NamedRange { name: to.to_string(), at: at.clone().ok_or(refusal(Refusal::BadValue))? }),
                 }
                 self.set_names(names, log);
             }
@@ -526,7 +532,7 @@ impl Live {
         check(count >= 1 && u64::from(at) + u64::from(count) <= u64::from(max), Refusal::BadRange)?;
         let p = &self.pages[i];
         let next = if rows { p.next_row } else { p.next_col };
-        let after = next.checked_add(count).ok_or_else(|| refusal(Refusal::Limit))?;
+        let after = next.checked_add(count).ok_or(refusal(Refusal::Limit))?;
         let mut expected = u64::from(next);
         let exact = given.iter().all(|r| {
             let fits = u64::from(r.from) == expected;
@@ -653,7 +659,7 @@ impl Live {
         for r in order {
             for k in 0..r.count {
                 let old = r.from.checked_add(k).and_then(|id| p.rows.pos_of(id)).filter(|&x| x >= first && x - first < count);
-                let old = old.ok_or_else(|| refusal(Refusal::BadValue))?;
+                let old = old.ok_or(refusal(Refusal::BadValue))?;
                 check(new_pos[(old - first) as usize] == u32::MAX, Refusal::BadValue)?;
                 new_pos[(old - first) as usize] = q;
                 q += 1;
@@ -663,7 +669,7 @@ impl Live {
         let (key, name) = (p.key, p.name.clone());
         let none = |_: &str| None;
         let mut changes = Vec::new();
-        for &(r, c) in &p.formulas {
+        for (r, c) in p.formulas() {
             let (Some(from), Some(col), Some(data)) = (p.rows.pos_of(r), p.cols.pos_of(c), p.cell(r, c)) else { continue };
             let Some(Content::Formula { src }) = &data.content else { continue };
             if from < first || from - first >= count { continue; }
@@ -695,7 +701,7 @@ impl Live {
                 rows.extend(id);
             }
         }
-        rows.sort_unstable();
+        crate::sort::numbers(&mut rows);
         rows.dedup();
         self.set_column(i, column, |c| c.keep = keep.cloned(), log);
         self.set_hidden(i, runs_of(rows), log);
@@ -728,7 +734,7 @@ impl Live {
         match what {
             OpSheetDo::Add => {
                 check(self.pages.len() < 256, Refusal::Limit)?;
-                let name = name.filter(|n| plain_name(n)).ok_or_else(|| refusal(Refusal::BadName))?;
+                let name = name.filter(|n| plain_name(n)).ok_or(refusal(Refusal::BadName))?;
                 let taken = self.pages.iter().any(|p| same(&p.name, name)) || self.names.iter().any(|n| same(&n.name, name));
                 check(!taken, Refusal::NameTaken)?;
                 let at = to.unwrap_or(self.pages.len());
@@ -751,7 +757,7 @@ impl Live {
             }
             OpSheetDo::Reorder => {
                 let i = self.index(id)?;
-                let to = to.filter(|&t| t < self.pages.len()).ok_or_else(|| refusal(Refusal::BadValue))?;
+                let to = to.filter(|&t| t < self.pages.len()).ok_or(refusal(Refusal::BadValue))?;
                 if to != i { self.go(Change::Reorder { from: i, to }, log); }
             }
         }
@@ -772,7 +778,7 @@ impl Live {
                 }
             }
             None => {
-                looks.remove(found.ok_or_else(|| refusal(Refusal::Unknown))?);
+                looks.remove(found.ok_or(refusal(Refusal::Unknown))?);
                 self.drop_look(name, log);
             }
         }
@@ -786,8 +792,8 @@ impl Live {
         let unlook = |x: &mut Style| x.look = None;
         for i in 0..self.pages.len() {
             let p = &self.pages[i];
-            let cells: Vec<(RowId, ColId)> = p.cells.iter()
-                .flat_map(|(&r, line)| line.iter().filter(|c| c.1.style.as_deref().is_some_and(&uses)).map(move |c| (r, c.0))).collect();
+            let mut cells: Vec<(RowId, ColId)> = Vec::new();
+            p.cells.each(&mut |r, c, d| if d.style.as_deref().is_some_and(&uses) { cells.push((r, c)) });
             let columns: Vec<ColId> = p.columns.values().filter(|c| c.style.as_ref().is_some_and(&uses)).map(|c| c.id).collect();
             let rows: Vec<RowId> = p.row_meta.values().filter(|r| r.style.as_ref().is_some_and(&uses)).map(|r| r.id).collect();
             for (r, c) in cells { self.restyle_cell(i, r, c, unlook, log); }
@@ -807,7 +813,7 @@ impl Live {
     fn when(&mut self, id: &str, at: Option<&Range>, test: Option<&Condition>, s: Option<&Style>, log: &mut Log) -> R<()> {
         let found = self.pages.iter().enumerate().find_map(|(i, p)| Some((i, p.whens.iter().position(|w| w.id == id)?)));
         let Some(s) = s else {
-            let (i, k) = found.ok_or_else(|| refusal(Refusal::Unknown))?;
+            let (i, k) = found.ok_or(refusal(Refusal::Unknown))?;
             let mut whens = self.pages[i].whens.clone();
             whens.remove(k);
             self.set_whens(i, whens, log);
@@ -842,7 +848,7 @@ impl Live {
         let mut buttons = self.pages[i].buttons.clone();
         let found = buttons.iter().position(|b| b.id == id);
         match label {
-            None => { buttons.remove(found.ok_or_else(|| refusal(Refusal::Unknown))?); }
+            None => { buttons.remove(found.ok_or(refusal(Refusal::Unknown))?); }
             Some(label) => {
                 check(chosen_id(id), Refusal::BadValue)?;
                 if let Some(k) = found { buttons.remove(k); }

@@ -12,7 +12,7 @@ use crate::codegen::EMPTY;
 use crate::ir::{How, Step, Steps};
 use crate::patter::{BinOp, Input, Kind, Role, N};
 use crate::values::{self, Kind as Takes};
-use std::collections::{HashMap, HashSet};
+use crate::maps::{HashMap, HashSet};
 
 pub type Var = u32;
 pub type Label = u32;
@@ -95,7 +95,7 @@ struct Sig { index: u32, name: String, inputs: Vec<(String, bool)> }
 
 pub fn plan(script: &Script, book: &dyn Book) -> Result<Plan, Vec<Mistake>> {
     let mut m = vec![];
-    let mut sigs: HashMap<&str, Sig> = HashMap::new();
+    let mut sigs: HashMap<&str, Sig> = HashMap::default();
     for (i, f) in script.functions.iter().enumerate() {
         let wrong = |sentence| Mistake { line: f.line, at: 0, end: 0, sentence };
         if values::find(&f.name).is_some() || matches!(f.name.as_str(), "list" | "record") { m.push(wrong(words::built_in(&f.name))) }
@@ -105,7 +105,7 @@ pub fn plan(script: &Script, book: &dyn Book) -> Result<Plan, Vec<Mistake>> {
     let mut plan = Plan::default();
     for f in &script.functions { let f = Maker::new(book, &sigs, &mut plan, &mut m, Some(f)).func(&f.name, f.line, &f.inputs, &f.body); plan.funcs.push(f) }
     for h in &script.handlers { let f = Maker::new(book, &sigs, &mut plan, &mut m, None).func("", h.line, &[], &h.body); plan.funcs.push(f) }
-    if m.is_empty() { Ok(plan) } else { m.sort_by_key(|m| (m.line, m.at)); Err(m) }
+    if m.is_empty() { Ok(plan) } else { super::in_order(&mut m); Err(m) }
 }
 
 /// What a variable holds when it is a row.
@@ -158,7 +158,7 @@ fn names<'b>(b: &'b Block, set: &mut Vec<&'b str>, each: &mut Vec<&'b str>) {
 impl<'a> Maker<'a> {
     fn new(book: &'a dyn Book, sigs: &'a HashMap<&'a str, Sig>, plan: &'a mut Plan, mistakes: &'a mut Vec<Mistake>, f: Option<&Function>) -> Self {
         Maker {
-            book, sigs, plan, mistakes, function: f.is_some(), vars: HashMap::new(), rowy: vec![], items: HashSet::new(), ops: vec![], labels: 0, next: 0, most: 0,
+            book, sigs, plan, mistakes, function: f.is_some(), vars: HashMap::default(), rowy: vec![], items: HashSet::default(), ops: vec![], labels: 0, next: 0, most: 0,
             level: 0, tries: 0, catch: None, problem: None, turning: vec![], loops: vec![], line: f.map_or(0, |f| f.line),
         }
     }
@@ -195,7 +195,8 @@ impl<'a> Maker<'a> {
     }
     fn declare(&mut self, name: &str, rowy: Rowy) {
         let next = self.rowy.len() as Var;
-        if let std::collections::hash_map::Entry::Vacant(e) = self.vars.entry(name.to_lowercase()) { e.insert(next); self.rowy.push(rowy) }
+        let name = name.to_lowercase();
+        if !self.vars.contains_key(&name) { self.vars.insert(name, next); self.rowy.push(rowy) }
     }
 
     fn op(&mut self, op: Op) { self.ops.push(Do { op, line: self.line, caught: self.catch }) }

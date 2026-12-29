@@ -121,11 +121,12 @@ pub fn event(text: &str) -> Option<Event> { read::read(&format!("on {}\nend", te
 /// The number of the handler for this in a script, mistakes elsewhere aside. Capitals are ignored.
 pub fn handler(text: &str, event: &Event) -> Option<usize> { read::read(text).0.handlers.iter().position(|h| h.event.same(event)) }
 
+fn in_order(mistakes: &mut [Mistake]) { crate::sort::by_number(mistakes, |m| u64::from(m.line) << 32 | u64::from(m.at)) }
 /// Reads and compiles a script, or gives every mistake found, in the order of the lines.
 pub fn compile(text: &str, book: &dyn Book) -> Result<Program, Vec<Mistake>> {
     let (script, mut mistakes) = read::read(text);
     // Names can't be judged while some lines are missing.
-    if !mistakes.is_empty() { mistakes.sort_by_key(|m| (m.line, m.at)); return Err(mistakes) }
+    if !mistakes.is_empty() { in_order(&mut mistakes); return Err(mistakes) }
     let mut plan = steps::plan(&script, book)?;
     let (bytes, layouts) = code::module(&mut plan);
     Ok(Program::new(&script, plan, bytes, layouts))

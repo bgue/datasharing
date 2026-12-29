@@ -8,12 +8,17 @@ publish = false
 crate-type = ["rlib", "cdylib"]
 
 [dependencies]
-serde = { version = "1", features = ["derive"] }
-serde_json = { version = "1", features = ["preserve_order"] }
-regex = { version = "1", default-features = false, features = ["std", "unicode"] }
 wasm-encoder = "0.264.0"
 
+# Tests take values apart with these; what ships reads and writes JSON itself, in src/json.rs.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+serde = "1"
+serde_json = { version = "1", features = ["preserve_order"] }
+
 [dev-dependencies]
+# What src/pattern is held against, and where its tables come from.
+regex = { version = "1", default-features = false, features = ["std", "unicode"] }
+regex-syntax = "0.8"
 wasmi = "2.0.6"
 wasmparser = "0.264.0"
 
@@ -21,5 +26,5 @@ wasmparser = "0.264.0"
 lto = true
 codegen-units = 1
 panic = "abort"
-opt-level = "s" # as quick as 3 where it was measured, and a sixth smaller to download
+opt-level = "z" # a tenth smaller to download than "s"; what loops over all cells says itself what must be in line
 strip = true

@@ -7,8 +7,9 @@ use crate::c1::*;
 use crate::ir::How;
 use crate::store::{tag, Column, Reader};
 use crate::values::{self, Out, V};
-use regex::Regex;
-use std::collections::HashSet;
+use crate::json;
+use crate::pattern::Pattern;
+use crate::maps::HashSet;
 
 /// More cells than any screen shows.
 const MOST: u64 = 200_000;
@@ -142,7 +143,7 @@ impl<M: Machine> Engine<M> {
         for v in rows.iter().chain(&ids) { out.extend_from_slice(&v.to_le_bytes()) }
         for part in [&ends, &index, &kinds, &flags] { out.extend_from_slice(part) }
         out.resize(out.len().next_multiple_of(4), 0);
-        let styles = serde_json::to_vec(&styles).unwrap_or_else(|_| b"[]".to_vec());
+        let styles = json::written(&styles);
         out.extend_from_slice(&(styles.len() as u32).to_le_bytes());
         out.extend_from_slice(&styles);
         out.extend_from_slice(text.as_bytes());
@@ -203,7 +204,7 @@ pub(super) fn borrow(v: &Out) -> V<'_> {
 }
 
 /// A check ready to be tried.
-enum Checked { Needed, Number(Option<f64>, Option<f64>, bool), Date(Option<f64>, Option<f64>), List(HashSet<String>), Pattern(Option<Regex>), Script }
+enum Checked { Needed, Number(Option<f64>, Option<f64>, bool), Date(Option<f64>, Option<f64>), List(HashSet<String>), Pattern(Option<Pattern>), Script }
 impl Checked {
     fn new(c: &Check) -> Checked {
         match c {
@@ -211,7 +212,7 @@ impl Checked {
             Check::Number { min, max, whole } => Checked::Number(*min, *max, whole.unwrap_or(false)),
             Check::Date { min, max } => Checked::Date(*min, *max),
             Check::List { values } => Checked::List(values.iter().map(|v| values::fold(v)).collect()),
-            Check::Pattern { regex } => Checked::Pattern(Regex::new(&format!("^(?:{regex})$")).ok()),
+            Check::Pattern { regex } => Checked::Pattern(Pattern::new(&format!("^(?:{regex})$"))),
             Check::Script { .. } => Checked::Script,
         }
     }

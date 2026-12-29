@@ -6,7 +6,7 @@ use super::{refs, words, Live, Refused};
 use crate::c1::*;
 use crate::patter::{Change as Edit, Place};
 
-fn refused((why, message): No) -> Refused { Refused { why, op: 0, message } }
+fn refused(no: No) -> Refused { no.at(0) }
 
 /// The formula as it reads `down` rows and `right` columns away from where it stands.
 fn shifted(content: &Content, p: &Page, row: u32, col: u32, down: i64, right: i64) -> Content {
@@ -23,7 +23,7 @@ fn shifted(content: &Content, p: &Page, row: u32, col: u32, down: i64, right: i6
 fn visible(p: &Page, row: u32, rows: u32) -> Vec<u32> {
     if p.hidden.is_empty() { return (row..row + rows).collect(); }
     let mut hidden: Vec<u32> = ids(&p.hidden).filter_map(|r| p.rows.pos_of(r)).collect();
-    hidden.sort_unstable();
+    crate::sort::numbers(&mut hidden);
     (row..row + rows).filter(|r| hidden.binary_search(r).is_err()).collect()
 }
 /// Splits ascending positions into stretches without gaps: where each starts in the list, and its length.
@@ -130,7 +130,7 @@ fn copy(live: &Live, from: &Range, to: &CellRef, what: &str) -> R<Vec<Op>> {
 /// How one line of cells carries on. Index 0 is its first cell; before it is negative.
 enum Series {
     Number { first: f64, step: f64, date: bool },
-    Numbered { prefix: String, first: i128, step: i128, width: usize },
+    Numbered { prefix: String, first: i64, step: i64, width: usize },
     Named { list: Vec<&'static str>, first: i64, step: i64, shape: fn(&str) -> String },
     Repeat,
 }
@@ -185,7 +185,7 @@ fn series(line: &[Option<&Content>], region: &str) -> Series {
     };
     let Some(parts) = texts.iter().map(|t| split(t)).collect::<Option<Vec<_>>>() else { return Series::Repeat };
     if parts.iter().any(|p| p.0 != parts[0].0) { return Series::Repeat; }
-    let values: Vec<i128> = parts.iter().filter_map(|p| p.1.parse().ok()).collect();
+    let values: Vec<i64> = parts.iter().filter_map(|p| p.1.parse().ok()).collect();
     let step = if n == 1 { Some(1) } else { equal_steps(&values, |a, b| b - a, |a, b| a == b) };
     let width = if parts[0].1.starts_with('0') { parts[0].1.len() } else { 0 };
     match step {
@@ -199,12 +199,17 @@ impl Series {
             // Fifteen figures, so that steps of 0.1 don't show their binary leftovers.
             Series::Number { first, step, date } => {
                 let exact = first + step * i as f64;
-                let v = format!("{exact:.14e}").parse().unwrap_or(exact);
+                let v = if exact.is_finite() { crate::num::rounded(exact, 0) } else { exact };
                 Some(if *date { Content::Date { v } } else { Content::Number { v } })
             }
             Series::Numbered { prefix, first, step, width } => {
-                let v = (first + step * i128::from(i)).unsigned_abs();
-                Some(Content::Text { v: format!("{prefix}{v:0width$}") })
+                // In two parts of which one has nine digits, as so many large steps may not fit in one number.
+                const NINE: i64 = 1_000_000_000;
+                let low = first % NINE + step % NINE * i;
+                let (mut high, mut low) = (first / NINE + step / NINE * i + low.div_euclid(NINE), low.rem_euclid(NINE));
+                if high < 0 { (high, low) = if low == 0 { (-high, 0) } else { (-high - 1, NINE - low) } }
+                let digits = if high > 0 { format!("{high}{low:09}") } else { low.to_string() };
+                Some(Content::Text { v: format!("{prefix}{digits:0>width$}") })
             }
             Series::Named { list, first, step, shape } => {
                 let k = (first + step * i).rem_euclid(list.len() as i64);

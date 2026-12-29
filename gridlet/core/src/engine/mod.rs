@@ -18,7 +18,7 @@ pub mod form;
 mod glue;
 mod graph;
 mod library;
-mod message;
+mod open;
 mod play;
 mod tangle;
 mod view;
@@ -31,6 +31,7 @@ use crate::c1::*;
 use crate::store::{Column, Store};
 use bind::World;
 use cells::{Map, Sheet};
+use ask::{moving, HISTORY};
 use form::Forms;
 use graph::Graph;
 
@@ -92,7 +93,11 @@ pub struct Engine<M: Machine> {
     trusted: bool,
     queue: std::collections::VecDeque<Message>,
     /// The cells of books still to be opened, by the number of their message.
-    cells: Vec<(u32, Vec<Vec<crate::book::Filled>>)>,
+    cells: Vec<(u32, Vec<Vec<Vec<crate::book::Filled>>>)>,
+    /// A message that isn't read to its end, and those that came after it.
+    reading: Option<crate::json::Tape>,
+    later: std::collections::VecDeque<Box<[u8]>>,
+    opening: Option<open::Opening>,
     window: Option<view::Window>,
     said: Vec<Said>,
     /// How long one slice of work may take, in days.
@@ -107,7 +112,7 @@ impl<M: Machine> Engine<M> {
         Engine {
             machine, env: Box::new(library::Env::new(store)), seed: 0, live: None, sheets: vec![], world: World::default(), forms: Forms::default(), graph: Graph::new(),
             blank, gone, scratch, spills: Map::default(), loops: Default::default(), job: calc::Job::default(), seeds: vec![], dirty: vec![], changes: calc::Changes::default(),
-            undos: Default::default(), redos: vec![], made: 0, owed: vec![], play: None, desk: Default::default(), trusted: true, queue: Default::default(), cells: vec![], window: None, said: vec![],
+            undos: Default::default(), redos: vec![], made: 0, owed: vec![], play: None, desk: Default::default(), trusted: true, queue: Default::default(), cells: vec![], reading: None, later: Default::default(), opening: None, window: None, said: vec![],
             slice: 8.0 / 86_400_000.0,
         }
     }

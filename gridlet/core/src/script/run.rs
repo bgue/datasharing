@@ -8,7 +8,7 @@ use crate::ir::How;
 use crate::store::{tag, Place, Store};
 use crate::values::{self, Out, Trouble, V};
 use std::cell::Cell;
-use std::collections::{HashMap, HashSet};
+use crate::maps::{HashMap, HashSet};
 use std::rc::Rc;
 
 /// A compiled script.
@@ -91,7 +91,7 @@ impl Run {
         store.write_u32(stack.0 + 12, 1);
         store.write_u32(stack.0 + main.layout.strings, store.strings_home());
         if let Some((sheet, row)) = row { write_raw(store, stack.0 + main.layout.var(0), ROW, pack(At { sheet, row, col: 0 })) }
-        let state = State { program, base, log: vec![], failure: None, said: String::new(), want: None, notes: vec![], lists: HashMap::new(), items: vec![] };
+        let state = State { program, base, log: vec![], failure: None, said: String::new(), want: None, notes: vec![], lists: HashMap::default(), items: vec![] };
         Run { state: Box::new(state), entry: entry as u32, stack, kept: 0, over: None }
     }
 
@@ -165,11 +165,11 @@ impl Run {
         let store = book.store();
         let untidy = store.untidy();
         if !untidy && self.state.lists.len() < 2 * self.kept + 256 { return }
-        let mut used = HashSet::new();
+        let mut used = HashSet::default();
         let mut look = |at: u32| if store.read_u32(at) == tag::LIST as u32 { used.insert(store.read_u32(at + 8)); };
         look(self.state.base + base::ANSWER);
         self.variables(store, &mut look);
-        self.state.lists.retain(|h, l| { let keep = used.contains(h); if !keep { l.free(*h, store) } keep });
+        for (h, l) in std::mem::take(&mut self.state.lists) { if used.contains(&h) { self.state.lists.insert(h, l); } else { l.free(h, store) } }
         self.kept = self.state.lists.len();
         if untidy {
             let mut slots = self.slots(store);
@@ -179,7 +179,7 @@ impl Run {
     }
 
     fn keep(&mut self, book: &mut dyn Book) -> Want {
-        let mut seen = HashSet::new();
+        let mut seen = HashSet::default();
         let mut changed = vec![];
         for (cell, payload) in std::mem::take(&mut self.state.log) {
             let (at, old) = entry(cell, payload);
@@ -191,7 +191,7 @@ impl Run {
     fn undo(&mut self, book: &mut dyn Book, why: Want) -> Want { self.state.undo(book, 0); self.end(book, why) }
     fn end(&mut self, book: &mut dyn Book, why: Want) -> Want {
         let store = book.store();
-        for (h, l) in self.state.lists.drain() { l.free(h, store) }
+        for (h, l) in std::mem::take(&mut self.state.lists) { l.free(h, store) }
         let count = self.state.program.consts.len() as u32;
         for i in 0..count { store.forget(self.state.base + base::CONSTS + 16 * i) }
         store.free(self.state.base, base::CONSTS + 16 * count);

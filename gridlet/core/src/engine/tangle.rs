@@ -183,7 +183,7 @@ impl<M: Machine> Engine<M> {
             let meet = area.sheet == b.sheet && area.row < end && b.row < area.row + area.rows && area.col < b.col + b.cols && b.col < area.col + area.cols;
             if meet && !out[from..].contains(spot) { out.push(*spot) }
         }
-        out[from..].sort_unstable();
+        crate::sort::by_number(&mut out[from..], |s| s.0);
     }
 
     /// Everything this needs is done.
@@ -209,9 +209,9 @@ impl<M: Machine> Engine<M> {
     }
 
     fn loop_of(&mut self, t: &Tangle, mut group: Vec<Spot>) {
-        group.sort_unstable();
+        crate::sort::by_number(&mut group, |s| s.0);
         let Some(first) = group.first().and_then(|s| s.place()) else { return };
-        let inside: std::collections::HashSet<u64> = group.iter().map(|s| s.0).collect();
+        let inside: crate::maps::HashSet<u64> = group.iter().map(|s| s.0).collect();
         // From the first cell, along the first reference that stays in the circle.
         let mut round = vec![Spot::cell(first.0, first.1, first.2)];
         let mut more = false;
@@ -248,7 +248,7 @@ impl<M: Machine> Engine<M> {
         let firsts: Vec<(u16, u32, u32)> = self.loops.list.values().filter_map(|l| l.first()?.place()).collect();
         for f in firsts { self.break_loop(f) }
     }
-    fn along(&mut self, t: &Tangle, from: Spot, inside: &std::collections::HashSet<u64>) -> Option<Spot> {
+    fn along(&mut self, t: &Tangle, from: Spot, inside: &crate::maps::HashSet<u64>) -> Option<Spot> {
         let home = from.place()?;
         let p = self.maker(home)?;
         let form = self.forms.get(self.graph.points[p as usize].form).clone();

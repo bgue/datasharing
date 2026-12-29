@@ -87,9 +87,7 @@ fn digits(s: &str) -> usize { s.find(|c: char| !c.is_ascii_digit()).unwrap_or(s.
 
 /// Rounds to 15 significant digits, then moves the decimal point by `shift`, without a division that would add error.
 fn keep15(v: f64, shift: i32) -> Option<f64> {
-    let e = format!("{v:.14e}");
-    let (mantissa, exponent) = e.split_once('e')?;
-    let v: f64 = format!("{mantissa}e{}", exponent.parse::<i32>().ok()? + shift).parse().ok()?;
+    let v = crate::num::rounded(v, shift);
     v.is_finite().then_some(if v == 0.0 { 0.0 } else { v })
 }
 
@@ -129,7 +127,7 @@ fn digits_with_marks(s: &str, r: Region) -> Option<f64> {
     }
     // Card and account numbers must survive, so long whole numbers stay text.
     if !rest.is_empty() || whole && whole_digits >= 16 { return None; }
-    plain.parse::<f64>().ok().filter(|v| v.is_finite())
+    crate::num::parse(plain.as_bytes()).filter(|v| v.is_finite())
 }
 
 fn number(s: &str, r: Region) -> Option<(f64, Option<String>)> {

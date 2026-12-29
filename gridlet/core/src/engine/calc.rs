@@ -1,7 +1,7 @@
 //! Recalculation. First everything that could be affected is found, then each point is worked out once all it needs is
 //! done, and only if something it uses really changed. What is left waiting for itself goes to `tangle`.
 use super::bind::{Block, COLS, ROWS};
-use super::cells::{self, Raw};
+use super::cells::{self, put, Raw};
 use super::form::{block, In, List, Ref};
 use super::graph::{Kind, Own};
 use super::tangle::Tangle;
@@ -25,7 +25,7 @@ const ROUNDS: u32 = 60;
 pub struct Spill { pub rows: u32, pub cols: u32, /** False if there was no room. */ pub held: bool, /** It fills cells that it needs itself. */ pub looped: bool }
 
 #[derive(Default)]
-pub struct Changes { pub list: Vec<(u16, u32, u32, Value)>, pub over: bool, /** Nobody asked. */ pub off: bool, /** From a script, so they last until it is done, with each cell once. */ pub kept: bool, pub seen: std::collections::HashSet<(u16, u32, u32)> }
+pub struct Changes { pub list: Vec<(u16, u32, u32, Value)>, pub over: bool, /** Nobody asked. */ pub off: bool, /** From a script, so they last until it is done, with each cell once. */ pub kept: bool, pub seen: crate::maps::HashSet<(u16, u32, u32)> }
 
 #[derive(Default)]
 pub struct Job {
@@ -33,7 +33,7 @@ pub struct Job {
     pub round: u32,
     rounds: u32,
     /// Who comes after whom: point, and the next of the same point's entries.
-    pub edges: Vec<(u32, u32)>,
+    pub edges: super::cells::Fast<(u32, u32)>,
     pub marked: Vec<u32>,
     ready: Vec<u32>,
     /// Lists that fill other cells than before, and may be in the way of what they need.
@@ -94,7 +94,7 @@ impl<M: Machine> Engine<M> {
         self.forms.compile(&mut self.machine);
         self.drop_temps();
         let mut seeds = std::mem::take(&mut self.seeds);
-        seeds.sort_unstable();
+        crate::sort::by_number(&mut seeds, |&(s, c, lo, _)| u64::from(s) << 48 | u64::from(c) << 24 | u64::from(lo));
         let mut i = 0;
         while i < seeds.len() {
             let (s, c, lo, mut hi) = seeds[i];
@@ -135,17 +135,17 @@ impl<M: Machine> Engine<M> {
             found.clear();
             match pt.kind {
                 Kind::Cell => {
-                    self.graph.readers(pt.sheet, pt.col, pt.row, pt.row, &mut |q, a, b| found.push((q, a, b)));
-                    if let Some(b) = self.outputs(p) { for c in b.col..b.col + b.cols { self.graph.readers(b.sheet, c, b.row, b.row + b.rows - 1, &mut |q, a, b| found.push((q, a, b))) } }
+                    self.graph.readers(pt.sheet, pt.col, pt.row, pt.row, &mut |q, a, b| put(&mut found, (q, a, b)));
+                    if let Some(b) = self.outputs(p) { for c in b.col..b.col + b.cols { self.graph.readers(b.sheet, c, b.row, b.row + b.rows - 1, &mut |q, a, b| put(&mut found, (q, a, b))) } }
                 }
                 Kind::Rule => {
                     let skip = if self.graph.rule_of(p).own == Own::Mixed { 0 } else { p };
-                    self.graph.readers(pt.sheet, pt.col, lo, hi, &mut |q, a, b| if q != skip { found.push((q, a, b)) });
+                    self.graph.readers(pt.sheet, pt.col, lo, hi, &mut |q, a, b| if q != skip { put(&mut found, (q, a, b)) });
                 }
                 _ => {
                     users.clear();
                     self.graph.users(p, &mut users);
-                    for &q in &users { let (a, b) = self.graph.rows_of(q); if a <= b { found.push((q, a, b)) } }
+                    for &q in &users { let (a, b) = self.graph.rows_of(q); if a <= b { put(&mut found, (q, a, b)) } }
                 }
             }
             for &(q, a, b) in &found {
@@ -167,14 +167,14 @@ impl<M: Machine> Engine<M> {
         let (first, last) = self.graph.rows_of(p);
         let pt = &mut self.graph.points[p as usize];
         let new = pt.round != round;
-        if new { (pt.round, pt.done, pt.before, pt.after, pt.comp) = (round, false, 0, 0, 0); self.job.marked.push(p); }
-        if pt.kind != Kind::Rule { if new { todo.push((p, 0, 0)) } return }
+        if new { (pt.round, pt.done, pt.before, pt.after, pt.comp) = (round, false, 0, 0, 0); put(&mut self.job.marked, p); }
+        if pt.kind != Kind::Rule { if new { put(todo, (p, 0, 0)) } return }
         let rule = self.graph.rule_of(p);
         let (lo, hi) = match rule.own { Own::No => (lo, hi), Own::Above => (lo, last), Own::Below => (first, hi), Own::Mixed => (first, last) };
-        if new { rule.reached = (lo, hi); todo.push((p, lo, hi)); return }
+        if new { rule.reached = (lo, hi); put(todo, (p, lo, hi)); return }
         let (a, b) = rule.reached;
-        if lo < a { rule.reached.0 = lo; todo.push((p, lo, a - 1)) }
-        if hi > b { rule.reached.1 = hi; todo.push((p, b + 1, hi)) }
+        if lo < a { rule.reached.0 = lo; put(todo, (p, lo, a - 1)) }
+        if hi > b { rule.reached.1 = hi; put(todo, (p, b + 1, hi)) }
     }
     /// The cells a list answer fills, its own included, or fills only to be in its own way.
     fn outputs(&self, p: u32) -> Option<Block> { self.spills.get(&p).filter(|s| s.held || s.looped).and_then(|_| self.spilled(p)) }
@@ -237,7 +237,7 @@ impl<M: Machine> Engine<M> {
             let (q, next) = self.job.edges[i as usize];
             let before = &mut self.graph.points[q as usize].before;
             *before -= 1;
-            if *before == 0 { self.job.ready.push(q) }
+            if *before == 0 { put(&mut self.job.ready, q) }
             i = next;
         }
     }
@@ -402,9 +402,11 @@ impl<M: Machine> Engine<M> {
         self.env.store.end();
         let mut changed: Option<(u32, u32)> = None;
         if self.changes.off { changed = Some((a, b)) } else {
-            for i in 0..n {
-                let (before, after) = ((tags[i as usize], pays[i as usize]), cells::raw(&self.env.store, one(i)));
-                if before == after || cells::same(&self.env.store, before, after) { continue }
+            let (tags, pays, mut next) = (&tags[..], &pays[..], 0);
+            while let Some(k) = cells::differs(&self.env.store, at, tags, pays, next) {
+                next = k + 1;
+                let (i, before) = (k as u32, (tags[k], pays[k]));
+                if cells::same(&self.env.store, before, cells::raw(&self.env.store, one(i))) { continue }
                 changed = Some((changed.map_or(a + i, |c| c.0), a + i));
                 if !self.changes.over { self.note(pt.sheet, a + i, pt.col, before) }
             }
@@ -451,7 +453,7 @@ impl<M: Machine> Engine<M> {
                         None => { m = 1; Place::slot(self.gone) }
                     },
                 };
-                places.push((place, *fixed));
+                put(&mut places, (place, *fixed));
             }
             let output = self.env.store.output(out, to + done, m);
             f.frame.fill(&self.env.store, f.at, home, output, places.iter().copied());
@@ -461,7 +463,7 @@ impl<M: Machine> Engine<M> {
             while !self.machine.call(kernel, f.at, m) { self.machine.refuel() }
             done += m;
         }
-        for c in std::mem::take(&mut self.job.spent) { self.env.store.drop_column(c) }
+        if !self.job.spent.is_empty() { for c in std::mem::take(&mut self.job.spent) { self.env.store.drop_column(c) } }
     }
     /// Makes the list inputs of a form ready. About how many cells they have.
     fn prepare(&mut self, f: &super::form::Form, home: (u16, u32, u32)) -> u64 {
@@ -634,7 +636,7 @@ impl<M: Machine> Engine<M> {
         // A cell may be noted more than once, so there is some room to spare.
         if self.changes.list.len() >= 2 * CHANGES { self.changes.over = true; (self.changes.list, self.changes.seen) = Default::default(); return }
         let v = self.value_of(before);
-        self.changes.list.push((sheet, row, col, v));
+        put(&mut self.changes.list, (sheet, row, col, v));
     }
 }
 fn meet(a: &Block, b: &Block) -> bool { a.sheet == b.sheet && a.row < b.row + b.rows && b.row < a.row + a.rows && a.col < b.col + b.cols && b.col < a.col + a.cols }

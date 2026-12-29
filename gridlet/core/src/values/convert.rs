@@ -1,6 +1,7 @@
 //! C2 section 4: turning one kind of value into another.
 use super::{dates, region::region, words, Out, Trouble, V};
 use crate::c1::ProblemCode;
+use crate::num;
 
 /// The most a text can hold, in UTF-16 units: C1 section 5's limit for a cell.
 pub(super) const TEXT_MAX: usize = 32_767;
@@ -83,7 +84,8 @@ pub(super) fn to_text<'a>(v: V<'a>, region_name: &str) -> Result<std::borrow::Co
 pub(super) fn r15(x: f64) -> f64 {
     if x == 0.0 || !x.is_finite() { return x; }
     // Rounding the very largest numbers up would give infinity.
-    match format!("{x:.14e}").parse::<f64>() { Ok(y) if y.is_finite() => y, _ => x }
+    let y = num::rounded(x, 0);
+    if y.is_finite() { y } else { x }
 }
 
 /// With `.` in every region, so that the text reads back as the same number.
@@ -91,11 +93,11 @@ pub(super) fn num_text(x: f64) -> String {
     let x = r15(x);
     if x == 0.0 { return "0".into(); }
     if x.abs() >= 1e21 || x.abs() < 1e-9 {
-        let s = format!("{x:e}");
+        let s = num::with_exponent(x);
         let (m, e) = s.split_once('e').unwrap_or((&s, "0"));
         return format!("{m}E{}{e}", if e.starts_with('-') { "" } else { "+" });
     }
-    format!("{x}")
+    num::plain(x)
 }
 
 pub(super) fn show_number(x: f64, region_name: &str) -> String {
@@ -142,7 +144,7 @@ fn read_number(s: &str) -> Option<f64> {
         clean.push('e');
         clean.push_str(e);
     }
-    let mut x: f64 = clean.parse().ok()?;
+    let mut x = num::parse(clean.as_bytes())?;
     if percent { x /= 100.0; }
     x.is_finite().then(|| r15(x) + 0.0)
 }

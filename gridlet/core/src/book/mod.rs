@@ -1,6 +1,7 @@
 //! Packet B. Contract: C1. Holds everything that is saved, and nothing that is calculated.
 use crate::c1::*;
-use std::collections::{HashSet, VecDeque};
+use crate::maps::HashSet;
+use std::collections::VecDeque;
 
 mod change;
 mod load;
@@ -16,9 +17,11 @@ mod words;
 pub use refs::{use_stand_in, StandIn};
 pub use requests::{ops_for_copy, ops_for_fill, ops_for_type_all};
 
+pub use load::Loading;
+
 use change::Change;
 use order::runs_of;
-use sheet::{Page, COLS, ROWS};
+use sheet::{Data, Page, COLS, ROWS};
 
 /// How many steps can be undone.
 const HISTORY: usize = 200;
@@ -43,7 +46,7 @@ pub struct Live {
     names: Vec<NamedRange>,
     looks: Vec<NamedStyle>,
     scripts: Vec<Script>,
-    ext: Option<std::collections::BTreeMap<String, serde_json::Value>>,
+    ext: Option<crate::json::Named<crate::json::Any>>,
     next_key: u32,
     /// Every sheet id there has been, since none may be used twice.
     used_ids: HashSet<Id>,
@@ -53,16 +56,18 @@ pub struct Live {
 struct Step { id: String, changes: Vec<Change> }
 
 impl Live {
-    pub fn new(book: Book) -> Result<Live, String> { load::load(book, vec![]) }
-    /// The same, with the cells of each sheet beside the book instead of in it.
-    pub fn with_cells(book: Book, cells: Vec<Vec<Filled>>) -> Result<Live, String> { load::load(book, cells) }
+    pub fn new(book: Book) -> Result<Live, String> {
+        let mut l = Loading::new(book, vec![]);
+        while !l.step()? {}
+        Ok(l.live())
+    }
 
     /// Canonical form, C1 section 1.
     pub fn save(&self) -> Book {
         let mut names = self.names.clone();
-        names.sort_by_cached_key(|n| (n.name.to_lowercase(), n.name.clone()));
+        crate::sort::by_name(&mut names, |n| &n.name);
         let mut looks = self.looks.clone();
-        looks.sort_by_cached_key(|n| (n.name.to_lowercase(), n.name.clone()));
+        crate::sort::by_name(&mut looks, |n| &n.name);
         Book {
             gridlet: BookGridlet::V0_1, name: self.name.clone(), region: self.region.clone(),
             sheets: self.pages.iter().map(save_page).collect(), names, looks, scripts: self.scripts.clone(), ext: self.ext.clone(),
@@ -72,9 +77,9 @@ impl Live {
     pub fn apply(&mut self, tx: &Transaction) -> Result<Touched, Refused> {
         let mut log = ops::Log::default();
         for (i, op) in tx.ops.iter().enumerate() {
-            if let Err((why, message)) = self.op(op, &mut log) {
+            if let Err(no) = self.op(op, &mut log) {
                 self.roll_back(log);
-                return Err(Refused { why, op: i as u32, message });
+                return Err(no.at(i as u32));
             }
         }
         self.redos.clear();
@@ -135,7 +140,7 @@ impl Live {
         let mut columns: Vec<(u32, Column)> = p.columns.values()
             .filter(|c| c.name.is_some() || c.rule.is_some() || c.total.is_some() || c.checks.is_some() || c.keep.is_some())
             .filter_map(|c| Some((p.cols.pos_of(c.id)?, c.clone()))).collect();
-        columns.sort_unstable_by_key(|c| c.0);
+        crate::sort::by_number(&mut columns, |c| c.0.into());
         Some(SheetInfo {
             name: p.name.clone(), headings: p.headings, data: p.data(), next_row: p.next_row, next_col: p.next_col,
             hidden: p.hidden.clone(), whens: p.whens.clone(), columns,
@@ -149,12 +154,12 @@ impl Live {
             let mut columns: Vec<OutlineColumn> = p.columns.values().filter_map(|c| Some(OutlineColumn {
                 at: p.cols.pos_of(c.id)?, id: c.id, name: c.name.clone(), px: c.px, rule: c.rule.clone(), total: c.total.clone(), keep: c.keep.clone(),
             })).filter(|c| c.name.is_some() || c.px.is_some() || c.rule.is_some() || c.total.is_some() || c.keep.is_some()).collect();
-            columns.sort_unstable_by_key(|c| c.at);
+            crate::sort::by_number(&mut columns, |c| c.at.into());
             let (first, count) = p.data();
             let mut hidden: Vec<u32> = order::ids(&p.hidden).filter_map(|r| p.rows.pos_of(r)).collect();
-            hidden.sort_unstable();
+            crate::sort::numbers(&mut hidden);
             let mut heights: Vec<RowHeight> = p.row_meta.values().filter_map(|r| Some(RowHeight { at: p.rows.pos_of(r.id)?, px: r.px? })).collect();
-            heights.sort_unstable_by_key(|r| r.at);
+            crate::sort::by_number(&mut heights, |r| r.at.into());
             OutlineSheet {
                 id: p.id.clone(), name: p.name.clone(), headings: p.headings, frozenRows: p.frozen_rows, frozenCols: p.frozen_cols,
                 dataRows: first + count, shownRows: ROWS - hidden.len() as u32, nextRow: p.next_row, nextCol: p.next_col,
@@ -163,7 +168,7 @@ impl Live {
             }
         };
         let mut looks: Vec<String> = self.looks.iter().map(|l| l.name.clone()).collect();
-        looks.sort_by_cached_key(|n| (n.to_lowercase(), n.clone()));
+        crate::sort::by_name(&mut looks, |n| n);
         Outline {
             name: self.name.clone(), region: self.region.clone(), sheets: self.pages.iter().map(sheet).collect(), names: self.names(), looks,
             canUndo: !self.undos.is_empty(), canRedo: !self.redos.is_empty(),
@@ -179,24 +184,18 @@ impl Live {
         if row >= ROWS || col >= COLS { return None; }
         p.cell(p.rows.id_at(row), p.cols.id_at(col))?.content.as_ref()
     }
-    /// Every cell with content, by position: row, column.
+    /// Some of the cells with content, by position: row, column. `at` starts as (0, 0). False when there are no more.
+    pub fn some_content(&self, sheet: &str, at: &mut (usize, usize), f: &mut dyn FnMut(u32, u32, &Content)) -> bool {
+        let Some(p) = self.page(sheet) else { return false };
+        let mut last = (u32::MAX, None);
+        p.cells.some(at, &mut |r, c, d| {
+            if last.0 != c { last = (c, p.cols.pos_of(c)) }
+            if let (Some(content), Some(row), Some(col)) = (&d.content, p.rows.pos_of(r), last.1) { f(row, col, content) }
+        })
+    }
+    /// All of them, row by row.
     pub fn each_content(&self, sheet: &str, f: &mut dyn FnMut(u32, u32, &Content)) {
-        let Some(p) = self.page(sheet) else { return };
-        let mut lines: Vec<_> = p.cells.iter().filter_map(|(&r, line)| Some((p.rows.pos_of(r)?, line))).collect();
-        let end = lines.iter().map(|l| l.0 as usize + 1).max().unwrap_or(0);
-        if end < 4 * lines.len() {
-            // Mostly without gaps, so each has its place, which is quicker than sorting.
-            let mut places = vec![None; end];
-            for (row, line) in lines { places[row as usize] = Some(line); }
-            lines = places.into_iter().enumerate().filter_map(|(row, line)| Some((row as u32, line?))).collect();
-        } else { lines.sort_unstable_by_key(|l| l.0); }
-        let mut across = Vec::new();
-        for (row, line) in lines {
-            across.clear();
-            across.extend(line.iter().filter_map(|(c, d)| Some((p.cols.pos_of(*c)?, d.content.as_ref()?))));
-            across.sort_unstable_by_key(|c| c.0);
-            for &(col, content) in &across { f(row, col, content); }
-        }
+        for (at, _, _, d) in self.page(sheet).map(in_order).unwrap_or_default() { if let Some(content) = &d.content { f((at >> 32) as u32, at as u32, content) } }
     }
     pub fn row_id(&self, sheet: &str, row: u32) -> Option<RowId> { self.page(sheet).filter(|_| row < ROWS).map(|p| p.rows.id_at(row)) }
     pub fn row_at(&self, sheet: &str, id: RowId) -> Option<u32> { self.page(sheet)?.rows.pos_of(id) }
@@ -228,26 +227,27 @@ impl Live {
     pub fn scripts(&self) -> &[Script] { &self.scripts }
     pub fn names(&self) -> Vec<NamedRange> {
         let mut names = self.names.clone();
-        names.sort_by_cached_key(|n| (n.name.to_lowercase(), n.name.clone()));
+        crate::sort::by_name(&mut names, |n| &n.name);
         names
     }
 }
 
+/// The cells row by row: the position as row and column in one number, the ids, and what is there.
+fn in_order(p: &Page) -> Vec<(u64, RowId, ColId, &Data)> {
+    let mut found = Vec::new();
+    for c in p.cells.columns() {
+        let Some(col) = p.cols.pos_of(c) else { continue };
+        found.extend(p.cells.column(c, 0, u32::MAX).filter_map(|(r, d)| Some((u64::from(p.rows.pos_of(r)?) << 32 | u64::from(col), r, c, d))));
+    }
+    crate::sort::by_number(&mut found, |c| c.0);
+    found
+}
 fn save_page(p: &Page) -> Sheet {
     let mut columns: Vec<(u32, &Column)> = p.columns.values().filter_map(|c| Some((p.cols.pos_of(c.id)?, c))).collect();
-    columns.sort_unstable_by_key(|c| c.0);
+    crate::sort::by_number(&mut columns, |c| c.0.into());
     let mut rows: Vec<(u32, &Row)> = p.row_meta.values().filter_map(|r| Some((p.rows.pos_of(r.id)?, r))).collect();
-    rows.sort_unstable_by_key(|r| r.0);
-    let mut lines: Vec<_> = p.cells.iter().filter_map(|(&r, line)| Some((p.rows.pos_of(r)?, r, line))).collect();
-    lines.sort_unstable_by_key(|l| l.0);
-    let mut cells = Vec::new();
-    for (_, row, line) in lines {
-        let mut across: Vec<_> = line.iter().filter_map(|(c, d)| Some((p.cols.pos_of(*c)?, *c, d))).collect();
-        across.sort_unstable_by_key(|c| c.0);
-        cells.extend(across.into_iter().map(|(_, col, d)| Cell {
-            row, col, content: d.content.clone(), style: d.style.as_deref().cloned(), last: None,
-        }));
-    }
+    crate::sort::by_number(&mut rows, |r| r.0.into());
+    let cells = in_order(p).into_iter().map(|(_, row, col, d)| Cell { row, col, content: d.content.clone(), style: d.style.as_deref().cloned(), last: None }).collect();
     Sheet {
         id: p.id.clone(), name: p.name.clone(), rowOrder: p.rows.runs().to_vec(), colOrder: p.cols.runs().to_vec(),
         nextRow: p.next_row, nextCol: p.next_col, headings: p.headings, frozenRows: p.frozen_rows, frozenCols: p.frozen_cols,

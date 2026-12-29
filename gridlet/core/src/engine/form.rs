@@ -6,7 +6,7 @@ use crate::ir::{Axis, CellAt, Step, Steps};
 use crate::store::Store;
 use crate::values::{self, Out, Trouble};
 use crate::c1::Value;
-use std::collections::HashMap;
+use crate::maps::HashMap;
 use std::rc::Rc;
 
 /// Where an input's cells are. In steps worked out row by row over a list, `Cell` is the same cell for every row, and
@@ -77,7 +77,7 @@ impl Forms {
     /// `col` finds a column's position by sheet and id.
     pub fn add(&mut self, store: &mut Store, steps: &Steps, what: Use, sheet: u16, col: &dyn Fn(u16, u32) -> u32) -> u32 {
         // Steps name columns by id, which only mean something on one sheet.
-        let key = (what == Use::List, format!("{sheet}{}", serde_json::to_string(steps).unwrap_or_default()));
+        let key = (what == Use::List, format!("{sheet}{}", crate::ir::key(steps, true)));
         if let Some(&f) = self.by_steps.get(&key) { return f }
 
         let mut fixed = vec![];

@@ -5,6 +5,7 @@ mod call;
 mod compare;
 mod convert;
 mod dates;
+mod find;
 mod format;
 mod region;
 mod table;
@@ -78,7 +79,7 @@ pub fn display(v: V, format: Option<&str>, region: &str) -> String {
 }
 
 pub fn sentence(t: &Trouble) -> String {
-    words::template(t.code).replace("{0}", t.parts.first().map_or("", String::as_str))
+    find::split(words::template(t.code), "{0}").join(t.parts.first().map_or("", String::as_str))
 }
 
 pub struct Function { pub name: &'static str, pub takes: &'static [Takes], pub gives: Kind, pub can_where: bool }

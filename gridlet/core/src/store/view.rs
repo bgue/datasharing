@@ -52,8 +52,10 @@ impl<'s> List<'s> {
         mem.read(mem.read::<u32>(self.at + 4 * col) + 4 * (row / CHUNK_ROWS))
     }
     /// The same as `Reader::view`, but nothing stays behind.
+    #[inline(always)]
     fn show(&self, t: u8, payload: u64, f: &mut dyn FnMut(V<'_>)) {
         match t {
+            tag::NUMBER => f(V::Number(f64::from_bits(payload))),
             tag::PROBLEM => f(V::Problem(&self.reader.store.trouble(payload))),
             tag::LIST => f(V::List(&List::new(self.reader.store, payload as u32))),
             _ => f(self.reader.store.plain(t, payload)),

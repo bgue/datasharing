@@ -2,10 +2,10 @@
 use super::compare::{kind_order, number_order, same_text, Pattern};
 use super::convert::{finite, named, own, problem, r15, read, to_date, to_number, to_text, to_yes_no, TEXT_MAX};
 use super::format::{self, round_at, Toward};
-use super::{dates, Cells, Function, Kind, Now, Out, Trouble, V};
+use super::{dates, find, Cells, Function, Kind, Now, Out, Trouble, V};
 use crate::c1::ProblemCode;
 use std::borrow::Cow;
-use std::collections::HashSet;
+use crate::maps::HashSet;
 
 /// A list input: cells, or one value written directly.
 #[derive(Clone, Copy)]
@@ -148,13 +148,14 @@ impl Held {
 /// directly is converted.
 fn numbers(a: &Args, only: Option<&dyn Cells>, mut f: impl FnMut(f64, bool)) -> Result<(), Out> {
     let mut held = Held::default();
-    walk(a, only, false, |v, cells| {
-        let found = match v {
-            V::Number(x) if x.is_finite() && held.first.is_none() => Some((x, false)),
-            v => held.other(v, cells),
-        };
-        if let Some((x, date)) = found { f(x, date) }
-    })?;
+    let mut one = |v: V, cells: bool| match v {
+        V::Number(x) if x.is_finite() && held.first.is_none() => f(x, false),
+        v => if let Some((x, date)) = held.other(v, cells) { f(x, date) },
+    };
+    if only.is_some() { walk(a, only, false, one)? } else {
+        // As `walk` does it, with one call less for each number.
+        for i in 0..a.len() { let list = a.list(i); let cells = list.in_cells(); match list.0 { V::List(c) => c.each(&mut |v| one(v, cells)), v => one(v, cells) } }
+    }
     match held.first {
         Some(e) => Err(e),
         None if held.waiting => Err(Out::Waiting),
@@ -208,8 +209,8 @@ fn aggregate(a: &Args, only: Option<&dyn Cells>) -> Result<Out, Out> {
             n = all.len() as u64;
             if all.is_empty() { return Err(problem(ProblemCode::Number)); }
             let half = all.len() / 2;
-            let (below, &mut high, _) = all.select_nth_unstable_by(half, f64::total_cmp);
-            match below.iter().copied().max_by(f64::total_cmp) {
+            let high = find::nth(&mut all, half);
+            match all[..half].iter().copied().max_by(f64::total_cmp) {
                 Some(low) if (n % 2) == 0 => { let m = (low + high) / 2.0; if m.is_finite() { m } else { low / 2.0 + high / 2.0 } }
                 _ => high,
             }
@@ -482,7 +483,7 @@ fn texts(a: &Args) -> Result<Out, Out> {
             let from = text.char_indices().find(|(_, c)| { let s = at; at += c.len_utf16() as i64; s >= start - 1 }).map_or(text.len(), |(i, _)| i);
             let rest = &text[from..];
             let found = if name == "FIND" {
-                rest.find(&*look)
+                find::first(rest, &look)
             } else {
                 let chars: Vec<char> = rest.chars().collect();
                 let pattern = Pattern::new(&look).ok_or_else(|| a.bad())?;
@@ -526,14 +527,15 @@ fn texts(a: &Args) -> Result<Out, Out> {
             if which.is_some_and(|k| k < 1) { return Err(a.bad()); }
             if old.is_empty() { return a.result(text.into_owned()); }
             match which {
-                Some(k) => match text.match_indices(&*old).nth(k as usize - 1) {
-                    Some((i, _)) => a.result([&text[..i], &*new, &text[i + old.len()..]].concat()),
+                Some(k) => match find::Places::new(&text, &old).nth(k as usize - 1) {
+                    Some(i) => a.result([&text[..i], &*new, &text[i + old.len()..]].concat()),
                     None => a.result(text.into_owned()),
                 },
                 None => {
-                    let n = text.matches(&*old).count();
+                    let parts = find::split(&text, &old);
+                    let n = parts.len() - 1;
                     if (text.len() - n * old.len()).saturating_add(n.saturating_mul(new.len())) > TEXT_MAX * 3 { return Err(a.bad()); }
-                    a.result(text.replace(&*old, &new))
+                    a.result(parts.join(&*new))
                 }
             }
         }
@@ -571,12 +573,12 @@ fn lists(a: &Args) -> Result<Out, Out> {
         "SPLIT" => {
             let (text, at) = (a.text(0)?, a.text(1)?);
             if at.is_empty() { return Err(a.bad()); }
-            column(a, text.split(&*at).map(|s| Out::Text(s.to_string())).collect())
+            column(a, find::split(&text, &at).into_iter().map(|s| Out::Text(s.to_string())).collect())
         }
         name => {
             let down = name == "SORTED" && a.yes_no(1, false)?;
             let mut items = Vec::new();
-            let mut seen = HashSet::new();
+            let mut seen = HashSet::default();
             let mut failed = None;
             a.list(0).each(&mut |v| {
                 if matches!(v, V::Blank) || failed.is_some() { return; }
@@ -595,7 +597,7 @@ fn lists(a: &Args) -> Result<Out, Out> {
                 }
             });
             if let Some(e) = failed { return Err(e); }
-            if name == "SORTED" { items.sort_by(|x, y| super::sort_order(view(x), view(y), down, a.region)); }
+            if name == "SORTED" { crate::sort::by(&mut items, |x, y| super::sort_order(view(x), view(y), down, a.region)); }
             column(a, items)
         }
     }

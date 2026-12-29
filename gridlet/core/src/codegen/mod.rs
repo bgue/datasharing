@@ -43,8 +43,7 @@ pub enum Use {
 /// The same cell used twice is one input. Every constant is its own input, so the key needs only its type.
 /// Constants inside `Each` stay in the key, because the list is one input as a whole.
 pub fn shape(steps: &Steps) -> Shape {
-    let key = serde_json::to_string(&lower::without_constants(steps)).expect("steps are plain data");
-    Shape { key, inputs: lower::lower(steps).inputs }
+    Shape { key: crate::ir::key(steps, false), inputs: lower::lower(steps).inputs }
 }
 /// One module exporting k0, k1, … in this order.
 pub fn compile(shapes: &[&Steps]) -> Vec<u8> { emit::module(shapes.iter().map(|s| (*s, Use::Cell))) }
