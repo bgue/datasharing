@@ -48,6 +48,7 @@ dependencies = [
  "regex",
  "serde",
  "serde_json",
+ "wasm-encoder",
  "wasmi",
  "wasmparser 0.264.0",
 ]

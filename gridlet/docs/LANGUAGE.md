@@ -210,7 +210,7 @@ otherwise
 end
 ```
 
-Items count from 1. Lists and records are copied when set, so changing one never changes another. After a failed `try`, changes made inside it are reversed.
+Items count from 1. Lists and records are copied when set, so changing one never changes another. After a failed `try`, sheet changes made inside it are reversed; variables keep their values.
 
 ### Forms and web services
 
@@ -278,7 +278,7 @@ end
 | `mark X with Y` | Shows a problem on a cell or field |
 | `undo` | Cancels the change that started this event |
 | `give X` | Returns a value from a `to` function and leaves it |
-| `stop` | Ends the script |
+| `stop` | Ends the script and keeps its changes |
 
 **Events:** `click of <button>`, `change of <cell, range or column>`, `open`, `select of <range>`, `check of <sheet or column>`, `reply from <service>`, `online`, `offline`.
 
@@ -288,7 +288,7 @@ end
 - One undo reverses the whole run.
 - A **Stop** button appears after one second.
 - A macro's own changes don't trigger `change` events, so scripts can't chase each other.
-- While a macro waits or asks, the sheet can be scrolled but not edited.
+- While a script runs or waits, only it changes the sheet. People can scroll, or press Stop, which puts everything back.
 - By default a script can touch only its own book. Web, files and clipboard each need permission.
 - Variables live for one run. To remember something, put it in a cell.
 
