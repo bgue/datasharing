@@ -107,7 +107,7 @@ export type Request =
   | { ask: 'outline' }
   | { ask: 'source'; at: CellRef }
   | { ask: 'summary'; at: Range[] }
-  | { ask: 'edge'; from: CellRef; down: i32; right: i32 }
+  | { ask: 'edge'; from: CellRef; down: number; right: number }
   | { ask: 'text_of'; at: Range }
   | { ask: 'paste'; at: CellRef; cells: string[][] }
   | { ask: 'run'; script: Id; handler: string }

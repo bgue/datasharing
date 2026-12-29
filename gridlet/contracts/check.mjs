@@ -4,7 +4,7 @@ const read = p => readFileSync(new URL(p, import.meta.url), 'utf8'), json = p =>
 const C1 = json('c1-types.json'), C4 = json('c4-functions.json'), c2 = read('c2-formulas.md'), c1md = read('c1-operations.md'), lang = read('../docs/LANGUAGE.md');
 let bad = 0, n = 0; const ok = (good, what) => { n++; if (!good) { bad++; console.log('WRONG', what); } };
 delete C1.$note;
-const PRIM = { string: v => typeof v === 'string', number: v => Number.isFinite(v), boolean: v => typeof v === 'boolean', u32: v => Number.isInteger(v) && v >= 0 && v < 2 ** 32, u16: v => Number.isInteger(v) && v >= 0 && v < 65536, any: () => true };
+const PRIM = { string: v => typeof v === 'string', number: v => Number.isFinite(v), boolean: v => typeof v === 'boolean', u32: v => Number.isInteger(v) && v >= 0 && v < 2 ** 32, u16: v => Number.isInteger(v) && v >= 0 && v < 65536, i32: v => Number.isInteger(v) && v >= -(2 ** 31) && v < 2 ** 31, any: () => true };
 // Returns a complaint, or nothing.
 export function fits(v, t, at = '') {
   const alts = t.split('|'); if (v === null) return alts.includes('null') ? '' : `${at} is null`;

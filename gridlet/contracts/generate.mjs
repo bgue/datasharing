@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 const C = JSON.parse(readFileSync(new URL('c1-types.json', import.meta.url))); delete C.$note;
 const words = t => /^'/.test(t.replace('|null', '')) ? t.split('|').filter(w => w !== 'null').map(w => w.slice(1, -1)) : null;
 const pascal = s => s.replace(/(^|_)(\w)/g, (_, a, b) => b.toUpperCase());
-const NUM = { u32: 'number', u16: 'number', number: 'number', string: 'string', boolean: 'boolean', any: 'unknown' };
+const NUM = { u32: 'number', i32: 'number', u16: 'number', number: 'number', string: 'string', boolean: 'boolean', any: 'unknown' };
 const ts = t => t.split('|').map(p => { const m = /^map<(.+)>$/.exec(p); if (m) return `Record<string, ${ts(m[1])}>`; const b = p.replace(/(\[\])+$/, ''); return (NUM[b] ?? b) + p.slice(b.length); }).join(' | ');
 const tsBody = o => Object.entries(o).map(([k, t]) => `${k}: ${ts(t)}`).join('; ');
 function typescript() {
@@ -11,7 +11,7 @@ function typescript() {
   for (const [n, d] of Object.entries(C)) s += typeof d === 'string' ? `export type ${n} = ${ts(d)};\n` : d.$tag ? `export type ${n} =\n${Object.entries(d).filter(([k]) => k !== '$tag').map(([k, o]) => `  | { ${[`${d.$tag}: '${k}'`, tsBody(o)].filter(Boolean).join('; ')} }`).join('\n')};\n` : `export interface ${n} { ${tsBody(d)} }\n`;
   return s;
 }
-const R = { u32: 'u32', u16: 'u16', number: 'f64', string: 'String', boolean: 'bool', any: 'serde_json::Value' };
+const R = { u32: 'u32', i32: 'i32', u16: 'u16', number: 'f64', string: 'String', boolean: 'bool', any: 'serde_json::Value' };
 function rust() {
   let s = '// Generated from contracts/c1-types.json. Do not edit.\nuse serde::{Deserialize, Serialize};\nuse std::collections::BTreeMap;\n\n// A field that may be left out, null, or set.\nfn twice<\'de, T: Deserialize<\'de>, D: serde::Deserializer<\'de>>(d: D) -> Result<Option<Option<T>>, D::Error> { Option::<T>::deserialize(d).map(Some) }\n\n', extra = '';
   const DER = '#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]\n';
