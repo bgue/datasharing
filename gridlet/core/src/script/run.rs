@@ -2,7 +2,7 @@
 use super::code::{base, status, Layout};
 use super::read::{Event, Kind, Script};
 use super::item::{self, Item, Record};
-use super::steps::{Area, Op, Plan, Request};
+use super::steps::{self, Area, Op, Plan, Request};
 use super::{own, pack, places, unpack, words, At, Book, Old, ROW};
 use crate::c1::{ProblemCode, Value};
 use crate::ir::How;
@@ -44,9 +44,36 @@ pub enum Note {
     /// Select this.
     Go(Area),
     Progress { at: f64, of: f64 },
+    /// The dialog that was shown is over.
+    Shut,
     /// Something wrong with a row, or with one cell of it.
     Mark { sheet: u16, row: u32, col: Option<u32>, text: String },
 }
+/// A dialog as it should look now.
+#[derive(Clone, Debug, PartialEq)]
+pub struct View {
+    pub id: u32,
+    /// It wasn't the one that was shown before, so everything is told.
+    pub fresh: bool,
+    pub title: String, pub parts: Vec<Showing>, pub buttons: Vec<String>,
+    /// What is wrong, and in which field if it is about one.
+    pub marks: Vec<(Option<String>, String)>,
+}
+#[derive(Clone, Debug, PartialEq)]
+pub enum Showing {
+    Hidden, Text(String),
+    Field {
+        name: String, label: String, kind: Kind, several: bool, needed: bool,
+        choices: Option<Rc<Vec<Out>>>, /** They are as they were. */ same: bool, /** By their places. */ chosen: Vec<u32>,
+        /// None: as the person left it.
+        value: Option<Out>,
+    },
+}
+/// A dialog that is open.
+struct Opened { id: u32, frame: u32, did: Act, marks: Vec<(Option<String>, String)>, /** The fields as the person left them. */ left: Record, choices: HashMap<String, Rc<Vec<Out>>>, hidden: Vec<String>, button: Option<String> }
+/// What the person did in a dialog.
+#[derive(Clone, Copy, PartialEq)]
+enum Act { Nothing, Changed(u32), First, Other }
 /// What a script wants next.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Want {
@@ -58,6 +85,8 @@ pub enum Want {
     Ask(Question),
     /// `reply`, then `go`.
     Call(Asking),
+    /// `done_in`, then `go`.
+    Dialog(Rc<View>),
     /// `sent`, then `go`: check these rows, and if there is a service, have them sent once the script's changes are kept.
     Send { to: Option<String>, sheet: u16, row: u32, rows: u32 },
     /// `go` after this long.
@@ -110,6 +139,11 @@ struct State {
     by_change: bool, undone: bool,
     /// It may only look and mark.
     looks: bool,
+    /// The frame of the dialog that said so, if one did. A problem that is caught further out ends it.
+    looking: u32,
+    dialogs: Vec<Opened>,
+    /// The number of the dialog that is shown.
+    shown: u32, numbers: u32,
     sending: (u16, u32, u32), refused: Option<String>,
     /// Rows that are deleted. The cells they had are blank until the end.
     gone: Vec<(u16, u32)>,
@@ -132,7 +166,7 @@ impl Run {
         store.write_u32(stack.0 + 12, 1);
         store.write_u32(stack.0 + main.layout.strings, store.strings_home());
         if let Some((sheet, row)) = row { write_raw(store, stack.0 + main.layout.var(0), ROW, pack(At { sheet, row, col: 0 })) }
-        let state = State { program, base, log: vec![], failure: None, said: String::new(), want: None, notes: vec![], lists: HashMap::default(), heavy: 0, records: HashMap::default(), next: 0, items: vec![], did: vec![], by_change: false, undone: false, looks: false, sending: (0, 0, 0), refused: None, gone: vec![] };
+        let state = State { program, base, log: vec![], failure: None, said: String::new(), want: None, notes: vec![], lists: HashMap::default(), heavy: 0, records: HashMap::default(), next: 0, items: vec![], did: vec![], by_change: false, undone: false, looks: false, looking: 0, dialogs: vec![], shown: 0, numbers: 0, sending: (0, 0, 0), refused: None, gone: vec![] };
         Run { state: Box::new(state), entry: entry as u32, stack, kept: 0, over: None }
     }
 
@@ -140,7 +174,7 @@ impl Run {
     /// question is all it gives.
     pub fn go(&mut self, book: &mut dyn Book, call: &mut dyn FnMut(u32, u32, u32) -> i32) -> Want {
         if let Some(over) = &self.over { return over.clone() }
-        if let Some(w @ (Want::Ask(_) | Want::Call(_) | Want::Send { .. })) = &self.state.want { return w.clone() }
+        if let Some(w @ (Want::Ask(_) | Want::Call(_) | Want::Dialog(_) | Want::Send { .. })) = &self.state.want { return w.clone() }
         let state: *mut State = &mut *self.state;
         // SAFETY: only the lifetime is changed, and `CURRENT` is emptied before this function returns.
         let there = unsafe { std::mem::transmute::<*mut (dyn Book + '_), *mut (dyn Book + 'static)>(&mut *book as *mut dyn Book) };
@@ -155,7 +189,7 @@ impl Run {
             status::PAUSED => {
                 self.tidy(book);
                 match self.state.want.clone() {
-                    Some(w @ (Want::Ask(_) | Want::Call(_) | Want::Send { .. })) => w,
+                    Some(w @ (Want::Ask(_) | Want::Call(_) | Want::Dialog(_) | Want::Send { .. })) => w,
                     Some(w) => { self.state.want = None; w }
                     None => self.undo(book, crashed()),
                 }
@@ -187,6 +221,53 @@ impl Run {
     }
     /// What came of `Want::Send`: what is wrong with the rows, if something is.
     pub fn sent(&mut self, wrong: Option<String>) { if let Some(Want::Send { .. }) = &self.state.want { (self.state.refused, self.state.want) = (wrong, None) } }
+    /// What the person did in the dialog `go` gave, as `{do, field, button, values}`: `do` is `type`, `change`, `press` or `close`.
+    /// Values are as typed, dates as `2027-01-05`, and choices by their places. `typed` reads numbers and dates.
+    pub fn done_in(&mut self, book: &mut dyn Book, r: &Record, typed: &dyn Fn(&str, Kind) -> Out) {
+        let Some(Want::Dialog(view)) = self.state.want.clone() else { return };
+        let Some(i) = self.state.dialogs.iter().position(|d| d.id == view.id) else { return };
+        let text = |r: &Record, name: &str| match item::find(r, name) { Some(Item::One(Out::Text(s))) => s.clone(), _ => String::new() };
+        let values = if let Some(Item::Record(v)) = item::find(r, "values") { v.clone() } else { Rc::default() };
+        let open = &mut self.state.dialogs[i];
+        let (mut bad, mut now) = (vec![], open.left.clone());
+        for p in &view.parts {
+            let Showing::Field { name, kind, several, needed, choices, .. } = p else { continue };
+            let told = item::find(&values, name);
+            let at = |v: &Item| if let (Item::One(Out::Number(n)), Some(c)) = (v, choices) { c.get(*n as usize).cloned() } else { None };
+            let v = match (told.unwrap_or(&Item::One(Out::Blank)), choices) {
+                _ if told.is_none() => item::find(&now, name).cloned().unwrap_or(Item::One(Out::Blank)),
+                (Item::List(l), Some(_)) if *several => { let all: Vec<Item> = l.iter().filter_map(at).map(Item::One).collect(); if all.is_empty() { Item::One(Out::Blank) } else { Item::List(Rc::new(all)) } }
+                (v, Some(_)) => Item::One(at(v).unwrap_or(Out::Blank)),
+                (Item::One(Out::Text(s)), _) if s.trim().is_empty() => Item::One(Out::Blank),
+                (Item::One(Out::Text(s)), None) if matches!(kind, Kind::Number | Kind::Date) => match fit(*kind, &typed(s, *kind)) { Ok(v) => Item::One(v), Err(said) => { bad.push((Some(name.clone()), said)); Item::One(Out::Blank) } },
+                (Item::One(v @ Out::Number(_)), None) if *kind == Kind::Number => Item::One(v.clone()),
+                (Item::One(v @ (Out::Text(_) | Out::YesNo(_))), None) => Item::One(v.clone()),
+                _ => Item::One(Out::Blank),
+            };
+            let empty = matches!(v, Item::One(Out::Blank)) || *kind == Kind::YesNo && choices.is_none() && v != Item::One(Out::YesNo(true));
+            if *needed && empty && !bad.iter().any(|b| b.0.as_ref() == Some(name)) { bad.push((Some(name.clone()), if choices.is_some() { words::CHOOSE } else if *kind == Kind::YesNo { words::TICK } else { words::FILL_IN }.into())) }
+            if let Some(slot) = now.iter_mut().find(|x| x.0 == *name) { slot.1 = v }
+        }
+        open.button = None;
+        open.did = match text(r, "do").as_str() {
+            "close" => { open.marks.clear(); Act::Other }
+            "press" => {
+                let button = if let Some(Item::One(Out::Number(n))) = item::find(r, "button") { *n as usize } else { 0 };
+                open.button = view.buttons.get(button).cloned();
+                open.marks.clear();
+                if button > 0 { Act::Other } else if bad.is_empty() { Act::First } else { open.marks = bad; Act::Nothing }
+            }
+            _ => {
+                let field = text(r, "field");
+                open.marks.retain(|m| m.0.as_ref().is_some_and(|m| *m != field));
+                if text(r, "do") != "change" { Act::Nothing } else { view.parts.iter().position(|p| matches!(p, Showing::Field { name, .. } if *name == field)).map_or(Act::Nothing, |i| Act::Changed(i as u32)) }
+            }
+        };
+        open.left = now.clone();
+        let at = self.state.base + base::ANSWER;
+        self.state.put(book.store(), at, &Item::Record(Rc::new(now)));
+        self.state.want = None;
+    }
     /// What came of the call `go` gave: a record.
     pub fn reply(&mut self, book: &mut dyn Book, v: Record) {
         let Some(Want::Call(_)) = &self.state.want else { return };
@@ -300,7 +381,10 @@ fn fitting(q: &Question, v: &Out) -> Result<Out, String> {
             v => choice(v),
         };
     }
-    let v = match (v, q.kind) {
+    fit(q.kind, v)
+}
+fn fit(kind: Kind, v: &Out) -> Result<Out, String> {
+    let v = match (v, kind) {
         (Out::Blank, _) => Out::Blank,
         (Out::Text(s), Kind::Number | Kind::Date | Kind::YesNo) if s.trim().is_empty() => Out::Blank,
         (v, Kind::Number) => values::number(view(v)),
@@ -387,6 +471,11 @@ impl State {
             places::CATCH => {
                 let to = book.store().read_u32(args) as usize;
                 self.undo(book, to);
+                // A dialog that was open further in is over.
+                self.dialogs.retain(|d| d.frame <= args);
+                let shown = self.shown;
+                if shown > 0 && !self.dialogs.iter().any(|d| d.id == shown) { self.shown = 0; self.note(Note::Shut) }
+                if args < self.looking { (self.looks, self.looking) = (false, 0) }
                 if let (Some(Want::Failed { sentence, .. }), true) = (self.failure.take(), out != 0) { book.store().answer(out, &Out::Text(sentence)) }
             }
             places::HOLD => {
@@ -450,6 +539,15 @@ impl State {
                 let slot = |v: u32| out + frame.var(v);
                 let request = &self.program.requests[args as usize];
                 if let Request::Send(to) = request { let (sheet, row, rows) = self.sending; self.want = Some(Want::Send { to: to.clone(), sheet, row, rows }); return }
+                if let Request::Dialog { with, id, title, parts, buttons } = request {
+                    let slots = [*with, *id, *title].map(slot);
+                    let of: Vec<_> = parts.iter().map(|p| (slot(p.text), p.when.map(slot), p.field.as_ref().and_then(|f| f.from).map(slot))).collect();
+                    let program = self.program.clone();
+                    let Request::Dialog { parts, .. } = &program.requests[args as usize] else { return };
+                    let view = self.view(book.store(), slots, parts, &of, buttons.clone());
+                    self.want = Some(Want::Dialog(Rc::new(view)));
+                    return;
+                }
                 let Request::Call { to, using, with, within } = request else { self.want = Some(asked(request, |v| book.store().value(Place::slot(slot(v))))); return };
                 let store = book.store();
                 let with = match self.item(store, slot(*with)) { Item::Record(r) => r, _ => Rc::default() };
@@ -563,10 +661,52 @@ impl State {
             places::FAULT => {
                 if !self.looks { return self.wrong(book.store(), words::MARK_WHERE.into()) }
                 let (t, row) = read_raw(book.store(), args);
-                if t != ROW { return self.wrong(book.store(), words::NO_ROW.into()) }
                 let text = if let Out::Text(s) = book.store().value(Place::slot(count)) { s } else { String::new() };
+                if t == tag::RECORD {
+                    let field = if out == places::ALL { None } else { self.program.paths[out as usize].first().cloned() };
+                    let shown = self.shown;
+                    if let Some(d) = self.dialogs.iter_mut().find(|d| d.id == shown) {
+                        let field = field.and_then(|f| d.left.iter().find(|x| x.0.to_lowercase() == f.to_lowercase()).map(|x| x.0.clone()));
+                        if !d.marks.iter().any(|m| m.0 == field) { d.marks.push((field, text)) }
+                    }
+                    return;
+                }
+                if t != ROW { return self.wrong(book.store(), words::NO_ROW.into()) }
                 let at = if out == places::ALL { Ok((unpack(row), None)) } else { Self::column(book, row, &self.program.paths[out as usize]).map(|at| (at, Some(at.col))) };
                 match at { Ok((at, col)) => self.note(Note::Mark { sheet: at.sheet, row: at.row, col, text }), Err(s) => self.wrong(book.store(), s) }
+            }
+            places::BEGIN => {
+                let (Item::Record(r), given) = (self.item(book.store(), args), self.item(book.store(), count)) else { return };
+                let mut r = (*r).clone();
+                if let Item::Record(g) = given { for (n, v) in g.iter() { if let Some(x) = r.iter_mut().find(|x| x.0.to_lowercase() == n.to_lowercase()) { x.1 = v.clone() } } }
+                self.numbers += 1;
+                self.dialogs.push(Opened { id: self.numbers, frame: 0, did: Act::Nothing, marks: vec![], left: r.clone(), choices: HashMap::default(), hidden: vec![], button: None });
+                self.put(book.store(), args, &Item::Record(Rc::new(r)));
+                book.store().answer(out, &Out::Number(self.numbers.into()));
+            }
+            places::LOOK => {
+                if let (Some(d), 1) = (self.dialogs.last_mut(), args) { d.frame = out }
+                (self.looks, self.looking) = if args == 1 { (true, out) } else { (false, 0) }
+            }
+            places::DONE => {
+                let id = Self::number(book.store(), args);
+                let yes = self.dialogs.iter().find(|d| d.id == id).is_none_or(|d| match (count, d.did) {
+                    (places::FIRST, did) => did == Act::First,
+                    (places::OVER, did) => did == Act::Other || did == Act::First && d.marks.is_empty(),
+                    (n, did) => did == Act::Changed(n),
+                });
+                book.store().answer(out, &Out::YesNo(yes));
+            }
+            places::SHUT => {
+                let id = Self::number(book.store(), out);
+                let (Some(i), Item::Record(r)) = (self.dialogs.iter().position(|d| d.id == id), self.item(book.store(), args)) else { return };
+                let d = self.dialogs.remove(i);
+                let mut r = (*r).clone();
+                for x in r.iter_mut().filter(|x| d.hidden.contains(&x.0)) { x.1 = Item::One(Out::Blank) }
+                r.push(("button".into(), Item::One(d.button.map_or(Out::Blank, Out::Text))));
+                self.put(book.store(), args, &Item::Record(Rc::new(r)));
+                self.shown = 0;
+                self.note(Note::Shut);
             }
             places::UNDO => if self.by_change { self.undone = true } else { self.wrong(book.store(), words::UNDO.into()) },
             places::PROGRESS => {
@@ -578,6 +718,32 @@ impl State {
             }
             _ => {}
         }
+    }
+    fn number(store: &mut Store, at: u32) -> u32 { if let Out::Number(n) = store.value(Place::slot(at)) { n as u32 } else { 0 } }
+    /// `of`: for each part, where its text, its `when` and its choices are.
+    fn view(&mut self, store: &mut Store, [with, id, title]: [u32; 3], parts: &[steps::Line], of: &[(u32, Option<u32>, Option<u32>)], buttons: Vec<String>) -> View {
+        let text = |store: &mut Store, at| if let Out::Text(s) = store.value(Place::slot(at)) { s } else { String::new() };
+        let id = Self::number(store, id);
+        let now = if let Item::Record(r) = self.item(store, with) { r } else { Rc::default() };
+        let fresh = std::mem::replace(&mut self.shown, id) != id;
+        let title = text(store, title);
+        let Some(d) = self.dialogs.iter_mut().find(|d| d.id == id) else { return View { id, fresh, title, parts: vec![], buttons, marks: vec![] } };
+        let was = std::mem::take(&mut d.hidden);
+        let parts = parts.iter().zip(of).map(|(p, &(says, when, from))| {
+            if when.is_some_and(|w| store.value(Place::slot(w)) != Out::YesNo(true)) { if let Some(f) = &p.field { d.hidden.push(f.name.clone()) } return Showing::Hidden }
+            let label = text(store, says);
+            let Some(f) = &p.field else { return Showing::Text(label) };
+            let v = item::find(&now, &f.name).cloned().unwrap_or(Item::One(Out::Blank));
+            let choices = from.map(|at| match store.value(Place::slot(at)) { Out::List { items, .. } => items, v => vec![v] }.into_iter().filter(|v| !matches!(v, Out::Blank | Out::Problem(_) | Out::Waiting)).collect::<Vec<_>>()).map(Rc::new);
+            let same = !fresh && choices.is_some() && d.choices.get(&f.name) == choices.as_ref();
+            if let (false, Some(c)) = (same, &choices) { d.choices.insert(f.name.clone(), c.clone()); }
+            let place = |v: &Item| if let (Item::One(v), Some(c)) = (v, &choices) { c.iter().position(|c| *v != Out::Blank && values::compare(How::Same, view(c), view(v), "en-US") == Out::YesNo(true)).map(|i| i as u32) } else { None };
+            let chosen = match &v { Item::List(l) if f.several => l.iter().filter_map(place).collect(), v => place(v).into_iter().collect() };
+            let told = fresh || was.contains(&f.name) || item::find(&d.left, &f.name) != Some(&v);
+            let value = (told && choices.is_none()).then(|| if let Item::One(v) = &v { fit(f.kind, v).unwrap_or(Out::Blank) } else { Out::Blank });
+            Showing::Field { name: f.name.clone(), label, kind: f.kind, several: f.several, needed: f.needed, choices, same, chosen, value }
+        }).collect();
+        View { id, fresh, title, parts, buttons, marks: d.marks.clone() }
     }
     fn cost(&self, store: &Store, n: usize) { store.write_u32(self.base + base::COST, n as u32) }
     fn wrong(&mut self, store: &Store, sentence: String) { self.said = sentence; store.write_u32(self.base + base::WRONG, 1) }
@@ -680,7 +846,7 @@ fn asked(r: &Request, mut value: impl FnMut(u32) -> Out) -> Want {
     let text = |v: Out| if let Out::Text(s) = v { s } else { String::new() };
     match r {
         Request::Tell(v) => Want::Tell { text: text(value(*v)) },
-        Request::Call { .. } | Request::Send(_) => Want::More,
+        Request::Call { .. } | Request::Send(_) | Request::Dialog { .. } => Want::More,
         Request::Wait(v) => Want::Wait { seconds: match value(*v) { Out::Number(n) => n.max(0.0), _ => 0.0 } },
         Request::Ask { text: t, kind, several, from, start } => Want::Ask(Question {
             text: text(value(*t)), kind: *kind, several: *several,

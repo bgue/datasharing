@@ -514,3 +514,118 @@ fn a_check_inside_a_script() {
         as_new(&mut t);
     }
 }
+
+const FORM: &str = "to cost(item, quantity)
+give 2 * quantity
+end
+dialog [New order]
+  title \"New order\"
+  field name \"Who?\" needed
+  field item \"What?\" from Shop.item
+  field quantity \"How many?\" as number start 1
+  field gift \"Present?\" as yes no
+  field message \"Card\" as long text needed when dialog.gift
+  text \"Cost: \" & cost(dialog.item, dialog.quantity)
+  buttons \"Add\", \"Cancel\"
+  on check
+    if dialog.quantity > 100 then
+      mark dialog.quantity with \"Too many.\"
+      mark dialog with \"Sorry.\"
+    end
+  end
+  on change of item
+    set dialog.quantity to 7
+  end
+end
+";
+fn act(t: &mut T, pause: &str, what: Json) -> (String, Json) {
+    send(t, 950, json!({"ask": "answer", "pause": pause, "value": {"t": "text", "v": what.to_string()}}));
+    wants(t)
+}
+/// What a dialog shows, in short.
+fn shown(w: &Json) -> String {
+    let parts: Vec<String> = w["parts"].as_array().unwrap_or_else(|| panic!("{w}")).iter().map(|p| if let Some(s) = p["text"].as_str() { s.into() } else { p["field"].as_str().unwrap_or("-").to_string() }).collect();
+    parts.join(",")
+}
+#[test]
+fn a_dialog() {
+    let mut t = shop(&(FORM.to_string() + &click("open [New order] with name: \"Ann\" into answer\nset k1 to answer.name & answer.item & answer.quantity & \"/\" & answer.message & \"/\" & answer.button\nif answer.button is blank then\nset k2 to \"closed\"\nend")));
+    let begin = |t: &mut T| { send(t, 900, json!({"ask": "run", "script": "x1", "handler": "click of Go"})); wants(t) };
+    let (p, w) = begin(&mut t);
+    assert_eq!((w["want"].as_str(), w["fresh"].as_bool(), w["title"].as_str(), shown(&w).as_str()), (Some("dialog"), Some(true), Some("New order"), "name,item,quantity,gift,-,Cost: 2"), "{w}");
+    assert_eq!((&w["buttons"], &w["marks"]), (&json!(["Add", "Cancel"]), &json!([])));
+    assert_eq!((&w["parts"][0]["value"], &w["parts"][0]["needed"], &w["parts"][2]["value"], &w["parts"][3]["value"]), (&json!({"t": "text", "v": "Ann"}), &json!(true), &json!({"t": "number", "v": 1.0}), &json!({"t": "bool", "v": false})), "{w}");
+    let milk = w["parts"][1]["choices"][0]["v"].as_str().unwrap().to_string();
+    // As it is typed.
+    let v = |name: &str, item: Json, n: &str, gift: bool, message: &str| json!({"name": name, "item": item, "quantity": n, "gift": gift, "message": message});
+    let (p, w) = act(&mut t, &p, json!({"do": "change", "field": "quantity", "values": v("Ann", Json::Null, "3", false, "")}));
+    assert_eq!((shown(&w).as_str(), w["fresh"].as_bool()), ("name,item,quantity,gift,-,Cost: 6", Some(false)));
+    assert!(w["parts"][2].get("value").is_none() && w["parts"][1].get("choices").is_none(), "what hasn't changed isn't told: {w}");
+    let (p, w) = act(&mut t, &p, json!({"do": "change", "field": "item", "values": v("Ann", json!(0), "3", true, "")}));
+    assert_eq!((shown(&w).as_str(), &w["parts"][2]["value"], &w["parts"][1]["chosen"]), ("name,item,quantity,gift,message,Cost: 14", &json!({"t": "number", "v": 7.0}), &json!([0])));
+    // The first button looks at everything.
+    let (p, w) = act(&mut t, &p, json!({"do": "press", "button": 0, "values": v(" ", json!(0), "lots", true, "")}));
+    let marks: Vec<&str> = w["marks"].as_array().unwrap().iter().map(|m| m["field"].as_str().unwrap()).collect();
+    assert_eq!(marks, ["name", "quantity", "message"], "{w}");
+    let (p, w) = act(&mut t, &p, json!({"do": "change", "field": "name", "values": v("Bo", json!(0), "lots", true, "")}));
+    assert_eq!(w["marks"].as_array().unwrap().len(), 2, "{w}");
+    let (p, w) = act(&mut t, &p, json!({"do": "press", "button": 0, "values": v("Bo", json!(0), "101", true, "Hi")}));
+    assert_eq!(w["marks"], json!([{"field": "quantity", "text": "Too many."}, {"text": "Sorry."}]), "{w}");
+    // A hidden field has no value.
+    let (p, _) = act(&mut t, &p, json!({"do": "change", "field": "gift", "values": v("Bo", json!(0), "100", false, "Hi")}));
+    send(&mut t, 960, json!({"ask": "answer", "pause": p, "value": {"t": "text", "v": json!({"do": "press", "button": 0, "values": v("Bo", json!(0), "100", false, "Hi")}).to_string()}}));
+    let said = work(&mut t, 200);
+    assert_eq!(reply(&said, 900)["say"], "done", "{said:?}");
+    assert_eq!(t.show("K1"), format!("\"Bo{milk}100//Add\""));
+    // Another button asks for nothing, and so does the cross.
+    let (p, _) = begin(&mut t);
+    send(&mut t, 961, json!({"ask": "answer", "pause": p, "value": {"t": "text", "v": json!({"do": "press", "button": 1, "values": v("", Json::Null, "x", false, "")}).to_string()}}));
+    work(&mut t, 200);
+    assert_eq!(t.show("K1"), "\"//Cancel\"");
+    let (p, _) = begin(&mut t);
+    send(&mut t, 962, json!({"ask": "answer", "pause": p, "value": {"t": "text", "v": "{\"do\": \"close\"}"}}));
+    work(&mut t, 200);
+    assert_eq!(t.show("K2"), "\"closed\"");
+    // An answer that is none, and Stop.
+    let (p, _) = begin(&mut t);
+    send(&mut t, 963, json!({"ask": "answer", "pause": p, "value": {"t": "number", "v": 1}}));
+    assert_eq!(reply(&work(&mut t, 200), 963)["say"], "refused");
+    send(&mut t, 964, json!({"ask": "stop"}));
+    work(&mut t, 200);
+    as_new(&mut t);
+}
+#[test]
+fn dialogs_inside_dialogs_and_ones_that_fail() {
+    let mut t = shop(&("dialog inner\nfield a \"A\"\non change of a\nset k5 to 1 + \"x\"\nend\nend\ndialog looks\nfield a \"A\"\ntext bad()\nend\nto bad()\nset k6 to 1\ngive \"no\"\nend\ndialog outer\nfield a \"A\"\non change of a\ntry\nopen inner with a: dialog.a into x\notherwise\nset dialog.a to \"failed\"\nend\nend\nend\n".to_string()
+        + &click("open looks\nopen outer into y\nset k1 to y.a\ntell \"end\"")));
+    let press = json!({"do": "press", "button": 0, "values": {}});
+    send(&mut t, 900, json!({"ask": "run", "script": "x1", "handler": "click of Go"}));
+    let (p, w) = wants(&mut t);
+    assert_eq!((shown(&w).as_str(), w["buttons"].clone()), ("a,", json!(["OK", "Cancel"])), "a text can't change a cell");
+    let (p, w) = act(&mut t, &p, press.clone());
+    let outer = w["id"].clone();
+    let (p, w) = act(&mut t, &p, json!({"do": "change", "field": "a", "values": {"a": "one"}}));
+    assert_ne!(w["id"], outer);
+    assert_eq!(w["parts"][0]["value"]["v"], "one");
+    let (p, w) = act(&mut t, &p, json!({"do": "change", "field": "a", "values": {"a": "two"}}));
+    assert_eq!((&w["id"], &w["fresh"], &w["parts"][0]["value"]["v"]), (&outer, &json!(true), &json!("failed")), "{w}");
+    let (_, w) = act(&mut t, &p, press);
+    assert_eq!(w["text"], "end");
+    assert!(t.show("K6").is_empty() || t.show("K6") == "blank", "{}", t.show("K6"));
+    send(&mut t, 970, json!({"ask": "stop"}));
+    work(&mut t, 200);
+    as_new(&mut t);
+}
+#[test]
+fn a_dialog_without_handlers() {
+    let mut t = shop(&("dialog f\nfield name \"Who?\" needed\nfield q \"How many?\" as number start 1\nfield w \"When?\" as date\ntext \"Cost: \" & 2 * dialog.q\nend\n".to_string() + &click("open f into a")));
+    send(&mut t, 900, json!({"ask": "run", "script": "x1", "handler": "click of Go"}));
+    let (p, _) = wants(&mut t);
+    let (p, w) = act(&mut t, &p, json!({"do": "type", "field": "q", "values": {"name": "A", "q": "", "w": ""}}));
+    assert_eq!(shown(&w), "name,q,w,Cost: 0");
+    let (_, w) = act(&mut t, &p, json!({"do": "type", "field": "q", "values": {"name": "A", "q": "12", "w": ""}}));
+    assert_eq!(shown(&w), "name,q,w,Cost: 24");
+    send(&mut t, 970, json!({"ask": "stop"}));
+    work(&mut t, 200);
+    as_new(&mut t);
+}

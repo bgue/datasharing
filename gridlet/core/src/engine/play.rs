@@ -12,7 +12,7 @@ use crate::book::Refused;
 use crate::c1::*;
 use crate::json::{Any, Json, Writer};
 use crate::patter;
-use crate::script::{self, Asking, At, Event, Item, Kind, Note, Old, Question, Run, Want};
+use crate::script::{self, Asking, At, Event, Item, Kind, Note, Old, Question, Run, Showing, View, Want};
 use crate::store::{tag, Column, Store};
 use crate::values::Out;
 use crate::maps::{HashMap, HashSet};
@@ -81,6 +81,8 @@ pub(super) struct Play {
     due: Option<(f64, String)>,
     /// It waits for rows to be checked, and a script that checks may run meanwhile.
     sends: bool,
+    /// It waits for a dialog.
+    fills: bool,
     /// It is such a script, and this is what it found.
     marks: Option<Vec<Mark>>,
 }
@@ -120,9 +122,10 @@ fn wanted(what: &str, more: impl FnOnce(&mut Writer)) -> Any {
     w.close();
     Any(String::from_utf8(w.0).unwrap_or_default())
 }
+fn kind_name(k: Kind) -> &'static str { match k { Kind::Text => "text", Kind::LongText => "long text", Kind::Number => "number", Kind::Date => "date", Kind::YesNo => "yes no" } }
 /// What the page needs to ask it.
 fn question(q: &Question) -> Any {
-    let kind = match q.kind { Kind::Text => "text", Kind::LongText => "long text", Kind::Number => "number", Kind::Date => "date", Kind::YesNo => "yes no" };
+    let kind = kind_name(q.kind);
     wanted("ask", |w| {
         w.put("text", &q.text);
         w.name("kind");
@@ -132,6 +135,49 @@ fn question(q: &Question) -> Any {
     })
 }
 
+/// Typed text is read the way a cell would read it, so with the region's own decimal mark.
+fn typed(text: &str, kind: Kind, region: &str, now: f64) -> Out {
+    match patter::read_typed(text, region, now).content {
+        Content::Number { v } if kind == Kind::Number => Out::Number(v),
+        Content::Date { v } if kind == Kind::Date => Out::Date(v),
+        _ => Out::Text(text.into()),
+    }
+}
+/// A dialog for the page. Lines that aren't shown are `{}`, so that the others keep their places.
+fn dialog(v: &View) -> Any {
+    wanted("dialog", |w| {
+        w.put("id", &v.id);
+        w.put("fresh", &v.fresh);
+        w.put("title", &v.title);
+        w.put("buttons", &v.buttons);
+        w.name("parts");
+        w.raw("[");
+        for (i, p) in v.parts.iter().enumerate() {
+            if i > 0 { w.raw(",") }
+            w.open("", "");
+            match p {
+                Showing::Hidden => {}
+                Showing::Text(s) => w.put("text", s),
+                Showing::Field { name, label, kind, several, needed, choices, same, chosen, value } => {
+                    w.put("field", name);
+                    w.put("label", label);
+                    w.name("kind");
+                    w.text(kind_name(*kind));
+                    w.put("several", several);
+                    w.put("needed", needed);
+                    if let Some(c) = choices { if !same { w.put("choices", &c.iter().map(told).collect::<Vec<_>>()) } w.put("chosen", chosen) }
+                    if let Some(v) = value { w.put("value", &told(v)) }
+                }
+            }
+            w.close();
+        }
+        w.raw("]");
+        w.name("marks");
+        w.raw("[");
+        for (i, (field, text)) in v.marks.iter().enumerate() { if i > 0 { w.raw(",") } w.open("", ""); w.maybe("field", field); w.put("text", text); w.close() }
+        w.raw("]");
+    })
+}
 /// What the page needs to call a service.
 fn calling(c: &Asking) -> Any {
     wanted("call", |w| {
@@ -255,7 +301,7 @@ impl<M: Machine> Engine<M> {
         if start.looks { run.only_looks() }
         if let Some(v) = &start.reply { run.give(self, v) }
         let due = start.change.map(|tx| (self.machine.now(), tx));
-        self.play = Some(Play { n, run, kernels, label, asked: None, calls: false, shown: self.machine.now(), due, sends: false, marks: start.looks.then(Vec::new) });
+        self.play = Some(Play { n, run, kernels, label, asked: None, calls: false, shown: self.machine.now(), due, sends: false, fills: false, marks: start.looks.then(Vec::new) });
         Ok(None)
     }
     fn open_desk(&mut self) {
@@ -299,6 +345,7 @@ impl<M: Machine> Engine<M> {
                 Want::Wait { seconds } => return self.pause(wanted("wait", |w| w.put("seconds", &seconds)), None),
                 Want::Ask(q) => return self.pause(question(&q), Some(q.kind)),
                 Want::Call(c) => { self.pause(calling(&c), None); if let Some(p) = &mut self.play { p.calls = true } return }
+                Want::Dialog(v) => { self.pause(dialog(&v), None); if let Some(p) = &mut self.play { p.fills = true } return }
                 Want::Send { to, sheet, row, rows } => {
                     let at = Range { sheet: self.sheets[sheet as usize].id.clone(), row, col: 0, rows: Some(rows), cols: None };
                     self.pause(wanted("submit", |w| { w.maybe("service", &to); w.put("at", &at) }), None);
@@ -347,6 +394,7 @@ impl<M: Machine> Engine<M> {
                     wanted("go", |w| w.put("at", &Range { sheet: sheet.id.clone(), row: a.rows.map_or(0, |r| r.0), col: a.col, rows: a.rows.map(|r| r.1).filter(|&n| n < super::bind::ROWS), cols: (!all).then_some(a.cols) }))
                 }
                 Note::Mark { row, col, text, .. } => { if let Some(m) = &mut play.marks { m.push(Mark { row, col, text }) } continue }
+                Note::Shut => wanted("shut", |_| {}),
                 Note::Progress { at, of } => wanted("progress", |w| { w.put("at", &at); w.put("of", &of) }),
             };
             self.wants(id, wants)
@@ -358,7 +406,7 @@ impl<M: Machine> Engine<M> {
     fn wants(&mut self, pause: String, wants: Any) { self.said.push((Answer { n: None, reply: Reply::Pause { pause, wants } }, None)) }
     fn pause(&mut self, wants: Any, kind: Option<Kind>) {
         let id = self.pause_id();
-        if let Some(p) = &mut self.play { p.asked = Some((id.clone(), kind)); (p.calls, p.sends) = (false, false) }
+        if let Some(p) = &mut self.play { p.asked = Some((id.clone(), kind)); (p.calls, p.sends, p.fills) = (false, false, false) }
         self.wants(id, wants);
         self.serve();
         // While it waits, everything can be worked out.
@@ -370,11 +418,23 @@ impl<M: Machine> Engine<M> {
         let kind = play.asked.as_ref().and_then(|a| a.1);
         // What came of a call: a record, as JSON.
         let come = match &v { Value::Text { v } => script::parsed(v), _ => None };
-        if let (Some(Item::Record(r)), true) = (come, play.calls) {
-            play.run.reply(self, (*r).clone());
+        if let (Some(Item::Record(r)), true) = (&come, play.calls) {
+            play.run.reply(self, (**r).clone());
             play.asked = None;
             self.play = Some(play);
             return Ok(Some(super::ask::done()));
+        }
+        if play.fills {
+            if let Some(Item::Record(r)) = come {
+                let (region, now) = (self.env.region.clone(), self.machine.now());
+                play.run.done_in(self, &r, &|text, kind| typed(text, kind, &region, now));
+                (play.asked, play.fills) = (None, false);
+                self.play = Some(play);
+                return Ok(Some(super::ask::done()));
+            }
+            self.play = Some(play);
+            self.start();
+            return no(Refusal::BadValue, words::NO_ANSWER);
         }
         if play.sends {
             play.run.sent(if let Value::Text { v } = v { Some(v) } else { None });
@@ -384,14 +444,7 @@ impl<M: Machine> Engine<M> {
         }
         if play.calls { self.play = Some(play); self.start(); return no(Refusal::BadValue, words::NO_ANSWER) }
         let mut v = heard(v);
-        // Typed text is read the way a cell would read it, so with the region's own decimal mark.
-        if let (Out::Text(text), Some(Kind::Number | Kind::Date)) = (&v, kind) {
-            match patter::read_typed(text, &self.env.region, self.machine.now()).content {
-                Content::Number { v: x } if kind == Some(Kind::Number) => v = Out::Number(x),
-                Content::Date { v: x } if kind == Some(Kind::Date) => v = Out::Date(x),
-                _ => {}
-            }
-        }
+        if let (Out::Text(text), Some(kind)) = (&v, kind) { v = typed(text, kind, &self.env.region, self.machine.now()) }
         let fits = play.run.answer(self, &v);
         if fits.is_ok() { play.asked = None }
         self.play = Some(play);

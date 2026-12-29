@@ -223,9 +223,16 @@ A called function's frame follows its caller's.
 
 **Rows.** `delete` blanks the row at once and leaves it in place; `repeat` passes over it; writing to it fails. `sort` moves whole rows with their formulas and rules, and rows deleted before it go then. All of it is one transaction in the end: for each `sort`, the cells set before it, the rows deleted before it, and the sort itself.
 
-**What a script asks of the page,** as `wants` in a `pause`: `ask`, `tell`, `wait`, `call` and `submit` wait for an answer. `note`, `go`, `progress`, `run` and `forget` don't.
+**What a script asks of the page,** as `wants` in a `pause`: `ask`, `tell`, `wait`, `call`, `submit` and `dialog` wait for an answer. `note`, `go`, `progress`, `run`, `forget` and `shut` don't.
 
 **Submitting.** `submit` gives rows and perhaps a service. The page checks them and answers with blank, or with a sentence that becomes the problem. Meanwhile, and only then, a second script may run: an `on check of …`, whose `marks` come with its `done`. The page holds entries until the script's own `done`, and drops them if it is refused or after `forget`.
+
+**Dialogs.** A dialog is a function that shows itself with `dialog`, takes one thing the person did as the answer, does what belongs to it, and shows itself again. `shut` says it is over.
+
+- `dialog` has an `id`, `title`, `buttons`, `parts` and `marks`. A part that isn't shown is `{}`, so that the others keep their places.
+- With `fresh` everything is told. After that `choices` are left out if they are the same, and `value` if it is as the person left it.
+- The answer is JSON text: `{do, field?, button?, values}`. `do` is `type` (still busy in a field), `change`, `press` or `close`. Values are text as typed, dates as `2027-01-05`, and choices by their places.
+- What is to be seen is decided at each `type` or `change`, so the page sends one of those before `press` if anything is new.
 
 **Scripts that start by themselves.** The outline's `listens` names the handlers that the page starts. After a person's change, `run` names one for each row that `on change of …` is waiting for; the page asks for each to run in turn.
 

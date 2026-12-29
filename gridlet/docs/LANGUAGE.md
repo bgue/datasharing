@@ -183,13 +183,16 @@ end
 ```
 
 - `text` lines and `when` are worked out again as the person types, so the cost above is live.
-- `needed`, the field's kind and `on check` are tested when the first button is pressed. Other buttons skip them.
-- `on change of item` inside a dialog can fill in other fields: `set dialog.price to …`.
+- `needed`, the field's kind and `on check` are tested when the first button is pressed. Other buttons skip them. Without `buttons` there are OK and Cancel.
+- A field takes the same kinds and choices as `ask`. A field that isn't shown isn't tested, and is blank in the answer.
+- `mark dialog with "…"` is about the whole dialog. `title`, `text`, `when` and `on check` only look: they can't change cells or ask.
+- What can't be worked out yet is left out, so a `text` line may stay empty until its fields are filled in.
+- `on change of item` inside a dialog can fill in other fields: `set dialog.price to …`. It runs when the person has finished with the field. It can also ask, call, or open another dialog.
 - `with` fills fields in beforehand.
 - The answer is a record holding every field, plus `button`: the one pressed, or `blank` if the dialog was closed.
-- **Do… → Add a dialog** builds one by adding and dragging fields, and writes these lines. Both views stay in step.
+- *Later:* **Do… → Add a dialog** builds one by adding and dragging fields, and writes these lines. Both views stay in step.
 - Dialogs follow the host's CSS through the parts `dialog`, `field` and `button`. They trap keyboard focus, announce problems, and fill the screen on phones.
-- A host can replace them with its own by handling the `dialog` event.
+- A host can replace them with its own by handling the `dialog` event (SPEC section 8).
 - Not planned yet: dialogs with several pages, pictures, tables inside dialogs, or panels that stay open beside the sheet.
 
 ### Lists, records and problems

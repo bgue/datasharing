@@ -6,7 +6,9 @@ import { call, type Reach } from './call';
 import { Writer } from './writer';
 import { css } from './look';
 import { button } from './parts';
+import { Filler } from './filler';
 import { Question, type Wants } from './question';
+import { type HostActs, type HostDialog, Told } from './turns';
 import { words } from './words';
 
 export interface Needs {
@@ -20,6 +22,8 @@ export interface Needs {
   hold?(at: Range, service?: string): Promise<string>;
   /** The script is over, and its changes were kept or not. */
   settle?(kept: boolean): void;
+  /** Offers a dialog to the host. Gives what to tell it from then on, if it shows the dialog itself. */
+  dialog?(d: HostDialog, acts: HostActs): ((d: HostDialog | null) => void) | undefined;
   /** What scripts may call. */
   reach: Reach;
   region(): string;
@@ -48,6 +52,9 @@ export class Player {
   private online = () => { this.happened('online'); };
   private offline = () => { this.happened('offline'); };
   private question: Question;
+  private filler: Filler;
+  /** The host shows this dialog. */
+  private theirs: { told: Told; show(d: HostDialog | null): void } | null = null;
   /** Calls end with the script. */
   private calls = new AbortController();
   /** The question of our own that is being asked, and the sites that have been allowed. */
@@ -68,6 +75,7 @@ export class Player {
       this.question.close(true);
       return null;
     }, () => this.stop(), needs.region);
+    this.filler = new Filler(g.app, this.reply, () => this.stop(), needs.region);
     this.writer = needs.write ? new Writer(g, needs, (script, handler, what) => this.run(script, handler, what)) : null;
     this.draw();
     addEventListener('online', this.online); addEventListener('offline', this.offline);
@@ -106,7 +114,7 @@ export class Player {
     if (!alone) { g.editor.commit(); g.notes.hide(); }
     this.busy = { what, from: g.root.activeElement, timer: window.setTimeout(() => this.offerStop(), STOP_AFTER) };
     if (!alone) for (const b of this.keys.children) b.setAttribute('aria-disabled', 'true');
-    this.question.mayStop(false);
+    this.question.mayStop(false); this.filler.mayStop(false);
     this.forgotten = false;
     const { row, col } = g.sel.active, at = alone ? alone.at : { sheet: this.needs.sheet(), row, col };
     const r = await this.needs.ask({ ask: 'run', script, handler, ...(at ? { at } : {}), ...(alone?.with === undefined ? {} : { with: alone.with }) });
@@ -121,10 +129,22 @@ export class Player {
     const show = this.writer && { label: words.showMe, run: () => { void this.writer!.open({ script, handler, message: r.message }); } };
     g.notes.show(words.failed(what, m[1]!, m[2] ?? '', m[3]!), show ?? { label: words.hide, run: () => {} }, true);
   }
+  private reply = (pause: string, value: Value) => this.needs.ask({ ask: 'answer', pause, value });
+  private dialog(pause: string, d: Extract<Wants, { want: 'dialog' }>) {
+    if (d.fresh) {
+      this.shut();
+      const told = new Told(this.reply), view = told.view(d), show = this.needs.dialog?.(view, told.acts);
+      if (show) { this.theirs = { told, show }; this.filler.close(); }
+      else return this.filler.show(pause, d);
+      told.ready(pause);
+    } else if (this.theirs) { const { told, show } = this.theirs; show(told.view(d)); told.ready(pause); }
+    else this.filler.show(pause, d);
+  }
+  private shut() { const t = this.theirs; this.theirs = null; t?.show(null); }
   private finished() {
     clearTimeout(this.waiting);
     this.calls.abort(); this.calls = new AbortController(); this.own?.(false); this.far = '';
-    this.question.close();
+    this.question.close(); this.filler.close(); this.shut();
     if (!this.busy) return;
     const { timer, from } = this.busy, had = this.keys.contains(this.g.root.activeElement), id = from?.getAttribute('data-id');
     clearTimeout(timer);
@@ -133,12 +153,12 @@ export class Player {
     if (had) { const b = [...this.keys.children].find(b => b.getAttribute('data-id') === id) as HTMLElement | undefined; if (b) b.focus(); else this.g.focus(); }
   }
   private offerStop() {
-    this.question.mayStop(true);
+    this.question.mayStop(true); this.filler.mayStop(true);
     const had = this.keys.contains(this.g.root.activeElement);
     const stop = button('key stop', words.stop, () => this.stop());
     this.keys.replaceChildren(make('span', 'busy', { role: 'status' }, this.far || words.running(this.busy!.what)), stop);
     this.keys.hidden = false;
-    if (had && !this.question.open) stop.focus();
+    if (had && !this.question.open && !this.filler.open) stop.focus();
   }
   /** Asked once for each site, until the page is closed. */
   private async allow(site: string) {
@@ -166,6 +186,8 @@ export class Player {
       void (this.needs.hold?.(w.at, w.service) ?? Promise.resolve(words.noForms)).then(v => { if (!signal.aborted) void this.needs.ask({ ask: 'answer', pause, value: v ? { t: 'text', v } : { t: 'blank' } }); });
     }
     else if (w.want === 'go') this.needs.go(w.at);
+    else if (w.want === 'dialog') { this.question.close(true); this.dialog(pause, w); }
+    else if (w.want === 'shut') { this.shut(); this.filler.close(true); }
     else if (w.want === 'progress') {
       const show = (n: number) => new Intl.NumberFormat(this.needs.region(), { maximumFractionDigits: 1 }).format(n);
       this.far = words.progress(this.busy?.what ?? '', show(w.at), show(w.of));

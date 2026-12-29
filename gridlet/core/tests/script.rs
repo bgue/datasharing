@@ -198,7 +198,7 @@ impl Bench {
         let mut seen = vec![];
         for turn in 0.. {
             let w = if stop == Some(turn) { run.stop(&mut self.book) } else { self.go(l, &mut run) };
-            for s in run.notes() { seen.push(match s { Note::Say(s) => format!("note {s}"), Note::Mark { text, .. } => format!("mark {text}"), Note::Go(a) => format!("go {} {} {:?} {}", a.sheet, a.col, a.rows, a.cols), Note::Progress { at, of } => format!("progress {at} of {of}") }) }
+            for s in run.notes() { seen.push(match s { Note::Say(s) => format!("note {s}"), Note::Mark { text, .. } => format!("mark {text}"), Note::Go(a) => format!("go {} {} {:?} {}", a.sheet, a.col, a.rows, a.cols), Note::Progress { at, of } => format!("progress {at} of {of}"), Note::Shut => "shut".into() }) }
             match w {
                 Want::More => {}
                 Want::Tell { text } => seen.push(format!("tell {text}")),
@@ -441,7 +441,7 @@ fn mistakes_have_a_line_and_a_sentence() {
         ("set Orders.price to 1", 1, "whole column"), ("tell Orders.nothing", 1, "no column called \"nothing\""), ("tell Nowhere.price", 1, "called \"Nowhere\""), ("tell b2:b3", 1, "sum( )"),
         ("give 1", 1, "only works in a function"), ("stop repeating", 1, "no repeat"), ("tell problem.message", 1, "after otherwise"), ("add 1 to x", 1, "called \"x\""), ("set b2.colour to \"red\"", 1, "colours"),
         ("tell nosuch(1)", 1, "no function called \"nosuch\""), ("repeat for each row in Orders\ntell row\nend", 2, "whole row"), ("repeat for each row in Orders\nset row to 1\nend", 2, "can't be set"), ("else", 1, "nothing open"),
-        ("try\nset x to 1\nend", 1, "otherwise"), ("ask \"a\" as colour into x", 1, "kinds are"), ("ask \"a\"", 1, "where the answer goes"), ("open x", 1, "later"), ("submit row", 1, "service"), ("submit 5 to orders", 1, "needs rows"), ("mark row.price \"x\"", 1, "what is wrong"), ("add 1", 1, "add 1 to total"), ("remove 1 to x", 1, "from names"), ("insert row in Orders", 1, "with item"), ("insert row in Nowhere with a: 1", 1, "Nowhere"), ("insert row in Orders with nothing: 1", 1, "no column"), ("delete Orders.price", 1, "delete a row"), ("delete Orders", 1, "delete a row"), ("sort Orders", 1, "by total"), ("sort Orders by nothing", 1, "no column"), ("go b2", 1, "where to go"), ("progress 3", 1, "3 of 10"), ("call into x", 1, "\"x\""), ("call a.b using \"SEND\"", 1, "After using"), ("call a.b with 5", 1, "After with"), ("set x to 1\nset x.y to 2", 2, "no parts"), ("set x to record(1)", 1, "each part a name"), ("tell record(a: 1)", 1, "whole record"), ("do \"Sort\"", 1, "later"), ("tell 1 2", 1, "\"2\""),
+        ("try\nset x to 1\nend", 1, "otherwise"), ("ask \"a\" as colour into x", 1, "kinds are"), ("ask \"a\"", 1, "where the answer goes"), ("open x", 1, "no dialog called x"), ("open", 1, "which dialog"), ("submit row", 1, "service"), ("submit 5 to orders", 1, "needs rows"), ("mark row.price \"x\"", 1, "what is wrong"), ("add 1", 1, "add 1 to total"), ("remove 1 to x", 1, "from names"), ("insert row in Orders", 1, "with item"), ("insert row in Nowhere with a: 1", 1, "Nowhere"), ("insert row in Orders with nothing: 1", 1, "no column"), ("delete Orders.price", 1, "delete a row"), ("delete Orders", 1, "delete a row"), ("sort Orders", 1, "by total"), ("sort Orders by nothing", 1, "no column"), ("go b2", 1, "where to go"), ("progress 3", 1, "3 of 10"), ("call into x", 1, "\"x\""), ("call a.b using \"SEND\"", 1, "After using"), ("call a.b with 5", 1, "After with"), ("set x to 1\nset x.y to 2", 2, "no parts"), ("set x to record(1)", 1, "each part a name"), ("tell record(a: 1)", 1, "whole record"), ("do \"Sort\"", 1, "later"), ("tell 1 2", 1, "\"2\""),
         ("set x to sum(Orders.price, where Orders.paid is no)", 1, "later version"), ("wait 3", 1, "wait 2 seconds"), ("set 5 to 6", 1, "can't be changed"), ("set x to #REF!", 1, "deleted"),
     ] {
         let (l, s) = mistake(body);
@@ -449,7 +449,11 @@ fn mistakes_have_a_line_and_a_sentence() {
     }
     let all = mistakes("on open\ntell a\ntell b\nend\nto sum(x)\nend\nto f(x)\nend\nto f(y)\nend\non change of Orders.quantity\ntell f()\ntell f(1, 2)\ntell f(z: 1)\nend");
     assert_eq!(all.iter().map(|m| m.line).collect::<Vec<_>>(), [2, 3, 5, 9, 12, 13, 14], "{all:#?}");
-    for (text, line, part) in [("on open\nrepeat 2 times\ntell 1\nend", 1, "This on has no end"), ("set x to 1", 1, "on … end"), ("on tuesday\nend", 1, "Say when"), ("to f\nend", 1, "to discount"), ("dialog [x]\non check\nend\nend\non open\nend", 1, "later")] {
+    for (text, line, part) in [("on open\nrepeat 2 times\ntell 1\nend", 1, "This on has no end"), ("set x to 1", 1, "on … end"), ("on tuesday\nend", 1, "Say when"), ("to f\nend", 1, "to discount"), ("dialog [x]\non check\nend\nend\non open\nend", 1, "empty"), ("dialog\ntext 1\nend", 1, "a name"), ("dialog x\ntext 1", 1, "This dialog has no end"),
+        ("dialog x\nset a to 1\ntext 1\nend", 2, "starts with title"), ("dialog x\nfield a \"A\"\nfield A \"B\"\nend", 3, "two called"), ("dialog x\nfield button \"A\"\nend", 2, "was pressed"),
+        ("dialog x\nfield a \"A\"\non change of b\nend\nend", 1, "no field called b"), ("dialog x\nfield a \"A\"\non open\nend\nend", 3, "on check"), ("dialog x\nfield a \"A\" as several\nend", 2, "from"),
+        ("dialog x\nfield a \"A\"\nbuttons OK\nend", 3, "in quotes"), ("dialog x\nfield a \"A\"\ntext dialog.b\nend", 3, "no field called b"), ("dialog x\nfield a \"A\"\nend\non open\nopen y\nend", 5, "no dialog called y"),
+        ("dialog x\nfield a \"A\"\nend\non open\nopen x with b: 1\nend", 5, "no field called b"), ("on open\ntell dialog.a\nend", 2, "inside a dialog")] {
         let m = mistakes(text);
         assert!(m.len() == 1 && m[0].line == line && m[0].sentence.contains(part), "{text}\n{m:#?}");
     }

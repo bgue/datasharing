@@ -64,6 +64,17 @@ pub(super) const MARK_WITH: &str = "Say what is wrong, such as mark row.quantity
 pub(super) const MARK_WHAT: &str = "mark needs row, or a column of it such as row.quantity.";
 pub(super) const MARK_WHERE: &str = "mark is only for on check of ….";
 pub(super) const LOOKING: &str = "on check only looks and marks. It can't change cells, ask, or call.";
+pub(super) const DIALOG_NAME: &str = "Give the dialog a name, such as dialog [New order].";
+pub(super) const DIALOG_LINE: &str = "In a dialog a line starts with title, field, text, buttons or on. For example: field name \"What is your name?\"";
+pub(super) const DIALOG_ON: &str = "A dialog can have on check, and on change of one of its fields.";
+pub(super) const NO_FIELDS: &str = "This dialog is empty. Give it a field, such as field name \"What is your name?\"";
+pub(super) const BUTTONS: &str = "Give each button its own words in quotes, such as buttons \"Add\", \"Cancel\".";
+pub(super) const BUTTON_FIELD: &str = "A field can't be called button. That is where the answer says which button was pressed.";
+pub(super) const OPEN_WHAT: &str = "Say which dialog, such as open [New order] into answer.";
+pub(super) const DIALOG_WHERE: &str = "dialog only means something inside a dialog, as dialog.name.";
+pub(super) const FILL_IN: &str = "Fill this in.";
+pub(super) const TICK: &str = "Tick this.";
+pub(super) const CHOOSE: &str = "Choose one.";
 pub(super) const NO_ROW: &str = "There's no row here. Select one first, or use repeat for each row in ….";
 pub(super) const TOO_MANY_CHANGES: &str = "This changes more cells than one script can.";
 pub(super) const TOO_MANY_ITEMS: &str = "This list is too long.";
@@ -77,6 +88,8 @@ pub(super) fn extra(found: &str) -> String { format!("I don't understand \"{foun
 pub(super) fn unknown_word(word: &str) -> String { format!("I don't know the word \"{word}\". A line starts with a word like set, if, repeat or tell.") }
 pub(super) fn use_set(name: &str) -> String { format!("To change something, write: set {name} to ….") }
 pub(super) fn nowhere(place: &str) -> String { format!("There are no cells called {place} here.") }
+pub(super) fn no_field(name: &str) -> String { format!("This dialog has no field called {name}.") }
+pub(super) fn no_dialog(name: &str) -> String { format!("There is no dialog called {name} in this script.") }
 pub(super) fn later(word: &str) -> String { format!("\"{word}\" comes to scripts in a later version.") }
 pub(super) fn unknown(name: &str) -> String { format!("Nothing here is called \"{name}\". Set it first. For a column, write row.{name}, or the sheet's name before it.") }
 pub(super) fn no_sheet(name: &str) -> String { format!("I don't know a sheet or a name called \"{name}\".") }

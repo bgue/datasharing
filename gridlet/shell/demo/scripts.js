@@ -81,3 +81,38 @@ on change of Stall.price
   end
 end
 `;
+
+export const NEW = `# A dialog asks several things at once.
+dialog [New order]
+  title "New on the stand"
+  field item "What is it?" needed
+  field price "What does it cost?" as number start 1.50 needed
+  field quantity "How many do you have?" as number start 10
+  field special "Is there an offer?" as yes no
+  field off "How much off?" from list("10%", "20%", "50%") needed when dialog.special
+  text "Before any offer, all of them come to " & text(dialog.price * dialog.quantity, "0.00")
+  buttons "Add it", "Cancel"
+
+  on check
+    if dialog.price > 20 then
+      mark dialog.price with "Nobody will pay that. 20 is the most."
+    end
+  end
+end
+
+on click of [Add something]
+  open [New order] into answer
+  if answer.button is "Add it" then
+    set price to answer.price
+    if answer.off is "10%" then
+      set price to price * 0.9
+    else if answer.off is "20%" then
+      set price to price * 0.8
+    else if answer.off is "50%" then
+      set price to price * 0.5
+    end
+    insert row in Stall with item: answer.item, price: price, quantity: answer.quantity
+    tell answer.item & " is on the stand." quietly
+  end
+end
+`;

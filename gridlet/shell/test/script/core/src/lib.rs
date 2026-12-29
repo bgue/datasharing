@@ -86,13 +86,13 @@ extern "C" fn at<const N: u32>(args: u32, count: u32, out: u32) {
 type Entry = extern "C" fn(u32, u32, u32);
 macro_rules! places { ($($n:expr),*) => { [$(($n, at::<{ $n }> as Entry)),*] } }
 /// SUM is function 0. No others are needed here.
-static ENTRIES: [(u32, Entry); 39] = places!(0, HELPERS, HELPERS + 1, HELPERS + 2, HELPERS + 3, HELPERS + 4, HELPERS + 5, HELPERS + 6,
+static ENTRIES: [(u32, Entry); 43] = places!(0, HELPERS, HELPERS + 1, HELPERS + 2, HELPERS + 3, HELPERS + 4, HELPERS + 5, HELPERS + 6,
     HELP, HELP + 1, HELP + 2, HELP + 3, HELP + 4, HELP + 5, HELP + 6, HELP + 7, HELP + 8, HELP + 9, HELP + 10, HELP + 11, HELP + 12, HELP + 13,
-    HELP + 14, HELP + 15, HELP + 16, HELP + 17, HELP + 18, HELP + 19, HELP + 20, HELP + 21, HELP + 22, HELP + 23, HELP + 24, HELP + 25, HELP + 26, HELP + 27, HELP + 28, HELP + 29, HELP + 30);
+    HELP + 14, HELP + 15, HELP + 16, HELP + 17, HELP + 18, HELP + 19, HELP + 20, HELP + 21, HELP + 22, HELP + 23, HELP + 24, HELP + 25, HELP + 26, HELP + 27, HELP + 28, HELP + 29, HELP + 30, HELP + 31, HELP + 32, HELP + 33, HELP + 34);
 
 #[no_mangle]
 pub extern "C" fn bench_start() {
-    assert_eq!(HELPS, 31);
+    assert_eq!(HELPS, 35);
     for (place, f) in ENTRIES { unsafe { put_library(place, f as usize as u32) } }
 }
 #[no_mangle]

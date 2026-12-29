@@ -28,6 +28,7 @@ pub enum What {
     Go(Expr), Progress(Expr, Expr),
     /// Rows, and the service they go to; without one they are only checked.
     Submit(Expr, Option<String>), Mark(Expr, Expr),
+    Open { name: String, at: u32, end: u32, with: Vec<(String, Expr)>, into: Option<Expr> },
     Call { to: Result<String, Expr>, using: Option<String>, with: Vec<(String, Expr)>, within: Option<Expr>, into: Option<Expr> },
 }
 /// What kind of answer a question wants.
@@ -43,9 +44,25 @@ impl Event {
 pub struct Handler { pub line: u32, pub event: Event, pub body: Block }
 #[derive(Clone, Debug)]
 pub struct Function { pub line: u32, pub name: String, /** In small letters, with what to use if left out. */ pub inputs: Vec<(String, Option<Expr>)>, pub body: Block }
+/// One line of a dialog, shown or not.
+#[derive(Clone, Debug)]
+pub struct Part { pub line: u32, pub what: Shows, pub when: Option<Expr> }
+#[derive(Clone, Debug)]
+pub enum Shows {
+    Text(Expr),
+    Field { name: String, label: Expr, kind: Kind, several: bool, needed: bool, from: Option<Expr>, start: Option<Expr> },
+}
+#[derive(Clone, Debug)]
+pub struct Dialog {
+    pub line: u32, pub name: String, pub title: Option<Expr>, pub parts: Vec<Part>, pub buttons: Vec<String>,
+    pub check: Block, /** By the name of the field. */ pub changes: Vec<(String, Block)>,
+}
+impl Dialog {
+    pub fn fields(&self) -> impl Iterator<Item = &str> { self.parts.iter().filter_map(|p| if let Shows::Field { name, .. } = &p.what { Some(name.as_str()) } else { None }) }
+}
 #[derive(Clone, Debug, Default)]
 pub struct Script {
-    pub functions: Vec<Function>, pub handlers: Vec<Handler>,
+    pub functions: Vec<Function>, pub dialogs: Vec<Dialog>, pub handlers: Vec<Handler>,
     /// Some variable may hold a record; some row may be deleted. Scripts without them stay as quick as they were.
     pub records: bool, pub deletes: bool,
 }
@@ -61,7 +78,7 @@ pub fn read(text: &str) -> (Script, Vec<Mistake>) {
     let mut script = Script::default();
     for l in &lines {
         let l = Cursor::new(*l);
-        script.records |= l.is("call") || l.toks.windows(2).any(|t| l.slice(t[0]).eq_ignore_ascii_case("on") && l.slice(t[1]).eq_ignore_ascii_case("reply")) || l.toks.windows(2).any(|t| t[1].t == T::Open && l.slice(t[0]).eq_ignore_ascii_case("record"));
+        script.records |= l.is("call") || l.is("dialog") || l.toks.windows(2).any(|t| l.slice(t[0]).eq_ignore_ascii_case("on") && l.slice(t[1]).eq_ignore_ascii_case("reply")) || l.toks.windows(2).any(|t| t[1].t == T::Open && l.slice(t[0]).eq_ignore_ascii_case("record"));
         script.deletes |= l.is("delete");
     }
     while let Some(mut l) = r.next() {
@@ -79,7 +96,7 @@ pub fn read(text: &str) -> (Script, Vec<Mistake>) {
                 let body = r.block_to_end(l.n, "to");
                 if let Some((name, inputs)) = head { script.functions.push(Function { line: l.n, name, inputs, body }) }
             }
-            "dialog" => { r.mistakes.push(l.wrong(words::later("dialog"))); r.skip_dialog() }
+            "dialog" => if let Some(d) = r.dialog(&mut l) { script.dialogs.push(d) },
             _ => r.mistakes.push(l.wrong(words::OUTSIDE.into())),
         }
     }
@@ -235,13 +252,44 @@ impl<'a> Reader<'a> {
         self.mistakes.push(Mistake { line: opened, at: 0, end: 0, sentence: words::no_end(word) });
     }
     fn block_to_end(&mut self, opened: u32, word: &str) -> Block { let b = self.block(); self.close(opened, word); b }
-    /// Dialogs hold handlers, which have ends of their own.
-    fn skip_dialog(&mut self) {
-        let mut open = 1;
-        while open > 0 {
-            let Some(l) = self.next() else { return };
-            match l.word().to_lowercase().as_str() { "on" | "if" | "repeat" | "try" => open += 1, "end" => open -= 1, _ => {} }
+    fn dialog(&mut self, l: &mut Cursor<'a>) -> Option<Dialog> {
+        let line = l.n;
+        l.p += 1;
+        let name = l.label(words::DIALOG_NAME).and_then(|n| { l.done()?; Ok(n.0) });
+        let name = self.note(name);
+        let mut d = Dialog { line, name: name.clone().unwrap_or_default(), title: None, parts: vec![], buttons: vec![], check: vec![], changes: vec![] };
+        let (mut checks, before) = (false, self.mistakes.len());
+        while let Some(mut l) = self.next() {
+            if self.mistakes.len() > ENOUGH { return None }
+            match l.word().to_lowercase().as_str() {
+                "end" => {
+                    l.p += 1;
+                    if !l.ended() { self.mistakes.push(l.wrong(words::alone("end"))) }
+                    if let Some((x, _)) = d.changes.iter().find(|(x, _)| !d.fields().any(|f| f.to_lowercase() == *x)) { let sentence = words::no_field(x); self.mistakes.push(Mistake { line, at: 0, end: 0, sentence }) }
+                    if d.parts.is_empty() && self.mistakes.len() == before { self.mistakes.push(Mistake { line, at: 0, end: 0, sentence: words::NO_FIELDS.into() }) }
+                    return name.map(|_| d);
+                }
+                "on" => {
+                    l.p += 1;
+                    let which = (|| {
+                        if l.take("check") { l.done()?; return Ok(None) }
+                        l.need("change", words::DIALOG_ON)?;
+                        l.need("of", words::DIALOG_ON)?;
+                        let field = l.label(words::DIALOG_ON)?.0.to_lowercase();
+                        l.done()?;
+                        Ok(Some(field))
+                    })();
+                    let twice = match &which { Ok(None) => checks, Ok(Some(f)) => d.changes.iter().any(|c| c.0 == *f), Err(_) => false };
+                    if twice { self.mistakes.push(Mistake { line: l.n, at: 0, end: 0, sentence: words::TWICE.into() }) }
+                    let which = self.note(which);
+                    let body = self.block_to_end(l.n, "on");
+                    match which { Some(None) => { checks = true; d.check = body } Some(Some(f)) => d.changes.push((f, body)), None => {} }
+                }
+                _ => { let r = part(&mut l, &mut d).and_then(|_| l.done()); self.note(r); }
+            }
         }
+        self.mistakes.push(Mistake { line, at: 0, end: 0, sentence: words::no_end("dialog") });
+        None
     }
     /// The next line's first word, if it is `w`: then the line, after that word.
     fn next_is(&mut self, w: &str) -> Option<Cursor<'a>> {
@@ -378,8 +426,9 @@ fn simple(word: &str, l: &mut Cursor) -> Res<What> {
         "check" => What::Submit(l.expr()?, None),
         "mark" => { let x = l.expr()?; l.need("with", words::MARK_WITH)?; What::Mark(x, l.expr()?) }
         "open" => {
-            l.p -= 1;
-            return Err(l.wrong(words::later(word)));
+            let (name, at, end) = l.label(words::OPEN_WHAT)?;
+            let with = if l.take("with") { fields(l)? } else { vec![] };
+            What::Open { name, at, end, with, into: if l.take("into") { Some(l.expr()?) } else { None } }
         }
         _ => {
             let equals = l.peek().t == T::Equals && first.t == T::Word;
@@ -426,6 +475,54 @@ fn call(l: &mut Cursor) -> Res<What> {
     }
     Ok(What::Call { to, using, with: with.unwrap_or_default(), within, into })
 }
+/// `title …`, `text …`, `field …` or `buttons …`
+fn part(l: &mut Cursor, d: &mut Dialog) -> Res<()> {
+    let twice = l.wrong(words::TWICE.into());
+    if l.take("title") { return if d.title.replace(l.expr()?).is_some() { Err(twice) } else { Ok(()) } }
+    if l.take("text") {
+        let what = Shows::Text(l.expr()?);
+        let when = if l.take("when") { Some(l.expr()?) } else { None };
+        d.parts.push(Part { line: l.n, what, when });
+        return Ok(());
+    }
+    if l.take("buttons") {
+        if !d.buttons.is_empty() { return Err(twice) }
+        loop {
+            let t = l.peek();
+            let Some((_, s)) = quoted(l.slice(t)).filter(|_| t.t == T::Text) else { return Err(l.wrong(words::BUTTONS.into())) };
+            if s.trim().is_empty() || d.buttons.iter().any(|b| b.to_lowercase() == s.to_lowercase()) { return Err(l.wrong(words::BUTTONS.into())) }
+            d.buttons.push(s);
+            l.p += 1;
+            if !l.take_mark(T::Comma) { return Ok(()) }
+        }
+    }
+    l.need("field", words::DIALOG_LINE)?;
+    let again = l.peek();
+    let name = l.label(words::A_NAME)?.0;
+    if name.eq_ignore_ascii_case("button") { return Err(Mistake { line: l.n, at: again.at, end: again.end, sentence: words::BUTTON_FIELD.into() }) }
+    if d.fields().any(|f| f.to_lowercase() == name.to_lowercase()) { return Err(Mistake { line: l.n, at: again.at, end: again.end, sentence: words::same_name(&name) }) }
+    let label = l.expr()?;
+    let (mut kind, mut several, mut needed, mut from, mut start, mut when) = (None, false, false, None, None, None);
+    loop {
+        let twice = l.wrong(words::TWICE.into());
+        if l.take("as") {
+            if l.take("several") { if several { return Err(twice) } several = true; continue }
+            if kind.replace(kind_of(l)?).is_some() { return Err(twice) }
+        } else if l.take("needed") { if needed { return Err(twice) } needed = true }
+        else if l.take("from") { if from.replace(l.expr()?).is_some() { return Err(twice) } }
+        else if l.take("start") { if start.replace(l.expr()?).is_some() { return Err(twice) } }
+        else if l.take("when") { if when.replace(l.expr()?).is_some() { return Err(twice) } }
+        else { break }
+    }
+    if several && from.is_none() { return Err(l.wrong(words::SEVERAL.into())) }
+    d.parts.push(Part { line: l.n, what: Shows::Field { name, label, kind: kind.unwrap_or(Kind::Text), several, needed, from, start }, when });
+    Ok(())
+}
+fn kind_of(l: &mut Cursor) -> Res<Kind> {
+    Ok(if l.take("text") { Kind::Text } else if l.take("number") { Kind::Number } else if l.take("date") { Kind::Date }
+        else if l.take("long") { l.need("text", words::KIND)?; Kind::LongText } else if l.take("yes") { l.need("no", words::KIND)?; Kind::YesNo }
+        else { return Err(l.wrong(words::KIND.into())) })
+}
 fn ask(l: &mut Cursor) -> Res<What> {
     let text = l.expr()?;
     let (mut kind, mut several, mut from, mut start) = (None, false, None, None);
@@ -434,9 +531,7 @@ fn ask(l: &mut Cursor) -> Res<What> {
         if l.take("as") {
             if l.take("several") { if several { return Err(twice) } several = true; continue }
             if kind.is_some() { return Err(twice) }
-            kind = Some(if l.take("text") { Kind::Text } else if l.take("number") { Kind::Number } else if l.take("date") { Kind::Date }
-                else if l.take("long") { l.need("text", words::KIND)?; Kind::LongText } else if l.take("yes") { l.need("no", words::KIND)?; Kind::YesNo }
-                else { return Err(l.wrong(words::KIND.into())) });
+            kind = Some(kind_of(l)?);
         } else if l.take("from") { if from.replace(l.expr()?).is_some() { return Err(twice) } }
         else if l.take("start") { if start.replace(l.expr()?).is_some() { return Err(twice) } }
         else { break }

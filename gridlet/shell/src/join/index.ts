@@ -52,7 +52,7 @@ export class GridView implements View {
     const kit = stage.forms?.();
     this.#player = new Player(this.#grid, {
       ...(kit ? { hold: (at: Range, service?: string) => kit.then(k => k.hold(at, service), e => (e as Error).message), settle: (kept: boolean) => { void this.#kit?.settle(kept); } } : {}),
-      ask: port.ask, sheet: () => this.#layout.sheet, reach: stage.reach, go: at => { void this.#show(at); }, region: () => this.#region, write: !!this.options.scripts,
+      ask: port.ask, sheet: () => this.#layout.sheet, reach: stage.reach, dialog: (d, acts) => stage.dialog?.(d, acts), go: at => { void this.#show(at); }, region: () => this.#region, write: !!this.options.scripts,
       scripts: () => stage.ask({ ask: 'save' }).then(({ book }) => ({ scripts: book!.scripts, buttons: book!.sheets.flatMap(s => s.buttons.map(b => b.label)) })),
     });
     const { writer } = this.#player;

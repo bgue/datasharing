@@ -5,6 +5,7 @@ import type { Engine } from './core';
 import { GridletError } from './errors';
 import { type Core, download, openExcel, saveExcel } from './excel';
 import { loadForms, passing } from './forms';
+import type { HostActs, HostDialog } from '../script/turns';
 import type { Counts, Entry, FormOptions, Kit, Service, Submitted } from '../forms/index';
 import { Journal, storageWords } from './journal';
 import { COLS, findColumn, findPlace, findSheet, letters, placer, positionOf } from './places';
@@ -55,6 +56,11 @@ export interface ChangeEvent {
   /** Left out for more than 10,000 cells, or after a crash: read what you need. */
   cells?: CellChange[];
 }
+/** A script opens a dialog. */
+export interface DialogEvent extends HostDialog {
+  /** Call this before your handler returns to show the dialog yourself. `show` gets it again after every change, and null when it is over. */
+  take(show: (d: HostDialog | null) => void): HostActs;
+}
 export interface Events {
   ready: void;
   change: ChangeEvent;
@@ -63,6 +69,7 @@ export interface Events {
   save: () => Promise<Book>;
   /** How many entries are waiting to be sent, or need someone. */
   outbox: Counts;
+  dialog: DialogEvent;
   /** Storage or editing changed. */
   status: Status;
   /** Something was left out, or Gridlet has stopped. The message is for the person. */
@@ -221,6 +228,7 @@ class Grid implements Gridlet {
       rows: sheet => session.rows(sheet),
       status: () => this.status,
       ...(this.options.extensions?.includes('forms') ? { forms: () => this.#forms() } : {}),
+      dialog: (d, acts) => { let show: ((d: HostDialog | null) => void) | undefined; this.#emit('dialog', { ...d, take: f => { show = f; return acts; } }); return show; },
       takeOver: () => this.takeOver(),
       reach: { services: this.options.services ?? {}, sites: this.options.sites ?? [] },
       ...(this.options.extensions?.includes('excel') ? { excel: {

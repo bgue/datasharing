@@ -43,6 +43,36 @@ dialog .key{min-height:44px;padding:9px 20px;font-size:17px}
 .many :focus-visible,.many>:focus-visible{outline-offset:-3px}
 .many input{flex:none;width:22px;height:22px;accent-color:var(--on-accent)}
 
+.asks{scroll-padding:72px 0 80px;width:min(520px,calc(100vw - 24px))}
+dialog.asks:not(.write){margin-top:auto;max-height:calc(100dvh - 48px)}
+.asks .ask{padding:0;gap:0}
+.asks header,.asks .foot{position:sticky;background:var(--paper);z-index:1;padding:14px 20px}
+.asks header{top:0}
+.asks header h2:focus{outline:0}
+.asks .foot{bottom:0;flex-wrap:wrap}
+.asks header h2[hidden]{display:block;visibility:hidden}
+.entries{padding:4px 20px 8px}
+.entries>div{padding:8px 0}
+.entry{display:grid;gap:7px}
+.entry .wrong{margin:0}
+.asks>.ask>.wrong{margin:0;padding:4px 20px}
+.called{font-weight:600}
+.must{color:var(--soft);font-weight:400;font-size:14px;margin-left:8px}
+.asks select{font:inherit;color:inherit;background:var(--paper);border:1px solid var(--soft);border-radius:7px;padding:10px 12px;width:100%;min-height:46px;margin:0}
+.asks select:focus{outline:2px solid var(--ink);outline-offset:-1px}
+.asks textarea{min-height:84px}
+.asks select[aria-invalid=true]{border:2px solid var(--bad)}
+.asks .text{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.ticked{display:flex;align-items:center;gap:12px;min-height:44px;font-weight:600;cursor:pointer}
+.ticked .must{margin-left:0}
+.asks .ticked input{flex:none;width:24px;height:24px;margin:0;accent-color:var(--ink)}
+.picks{display:flex;flex-wrap:wrap;gap:8px}
+.picks label{position:relative;display:flex;align-items:center;min-height:44px;padding:8px 16px;border-radius:7px;box-shadow:inset 0 0 0 1px var(--soft);cursor:pointer;overflow-wrap:anywhere}
+.picks input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.picks label:has(:checked){background:var(--accent);color:var(--on-accent);box-shadow:none;font-weight:600}
+.picks label:has(:focus-visible){outline:2px solid var(--ink);outline-offset:2px}
+.amiss .picks label{box-shadow:inset 0 0 0 2px var(--bad)}
+
 .write{width:min(860px,calc(100vw - 24px));height:min(620px,calc(100dvh - 24px));overflow:hidden}
 .write[open]{display:grid;grid-template:auto minmax(0,1fr) auto/190px minmax(0,1fr)}
 .write header{grid-column:1/-1;display:flex;align-items:center;padding:14px 20px 10px}
@@ -72,6 +102,8 @@ dialog .key{min-height:44px;padding:9px 20px;font-size:17px}
   .write .say{flex-basis:100%}
   .write .say:empty{display:none}
   dialog:not(.write){margin-top:12px;max-height:calc(100dvh - 24px)}
+  dialog.asks:not(.write){margin:0;width:100vw;height:100dvh;max-height:none;border-radius:0}
+  .asks .ask{min-height:100%;grid-template-rows:auto 1fr auto auto}
 }
 @media (forced-colors:active){.key,dialog,.oops{border:1px solid ButtonText}.side .bad{color:Highlight}}
 `;

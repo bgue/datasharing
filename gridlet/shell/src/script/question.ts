@@ -2,6 +2,8 @@ import type { Range, Value } from '../c1';
 import type { Calling } from './call';
 import { make } from '../grid/rows';
 import { box, button, cross } from './parts';
+import { BLANK, days, FEW, text, typed } from './say';
+import type { Dialog } from './turns';
 import { words } from './words';
 
 /** What the core's `pause` wants of a person. C1 leaves its form open; core/src/engine/play.rs makes it. */
@@ -16,14 +18,12 @@ export type Wants =
   | { want: 'go'; at: Range }
   | { want: 'progress'; at: number; of: number }
   | Calling
+  /** A dialog as it is now, and later that it is over. */
+  | Dialog | { want: 'shut' }
   | { want: 'wait'; seconds: number }
   | { want: 'ask'; text: string; kind: 'text' | 'long text' | 'number' | 'date' | 'yes no'; choices?: Value[]; several?: boolean; start?: Value };
 type Asking = Extract<Wants, { want: 'ask' | 'tell' }>;
 
-const DAY = 864e5, EPOCH = Date.UTC(1899, 11, 30);
-const iso = (days: number) => new Date(EPOCH + Math.floor(days) * DAY).toISOString().slice(0, 10);
-const BLANK: Value = { t: 'blank' };
-const FEW = 5; // docs/LANGUAGE.md: beyond this a list
 
 /** `tell` and `ask`: one question at a time, over the page. */
 export class Question {
@@ -62,11 +62,11 @@ export class Question {
     if (w.want !== 'ask') first = title;
     else if (w.choices && w.several) {
       const ticks = w.choices.map(c => ({ c, tick: make('input', '', { type: 'checkbox' }) }));
-      form.append(make('div', 'many', { role: 'group', 'aria-labelledby': 'question' }, ...ticks.map(({ c, tick }) => make('label', '', {}, tick, this.text(c)))));
+      form.append(make('div', 'many', { role: 'group', 'aria-labelledby': 'question' }, ...ticks.map(({ c, tick }) => make('label', '', {}, tick, text(this.region(), c)))));
       value = () => { const v = ticks.filter(x => x.tick.checked).map(x => x.c); return v.length ? { t: 'list', rows: v.length, cols: 1, v } : BLANK; };
       first = ticks[0]?.tick ?? title;
     } else if (w.choices || w.kind === 'yes no') {
-      const choices: [string, Value][] = w.choices ? w.choices.map(c => [this.text(c), c]) : [[words.yes, { t: 'bool', v: true }], [words.no, { t: 'bool', v: false }]];
+      const choices: [string, Value][] = w.choices ? w.choices.map(c => [text(this.region(), c), c]) : [[words.yes, { t: 'bool', v: true }], [words.no, { t: 'bool', v: false }]];
       const start = JSON.stringify(w.start), few = choices.length <= FEW;
       const all = choices.map(([label, v]) => button((few ? 'key' : '') + (JSON.stringify(v) === start ? ' first' : ''), label, () => { void send(v); }));
       const group = make('div', few ? choices.length % 2 ? 'few' : 'few pairs' : 'many', { role: 'group', 'aria-labelledby': 'question' }, ...all);
@@ -81,10 +81,10 @@ export class Question {
       field = w.kind === 'long text' ? make('textarea', '', { rows: '4' }) : make('input', '', { type: w.kind === 'date' ? 'date' : 'text', ...(w.kind === 'number' ? { inputmode: 'decimal' } : {}) });
       for (const [k, v] of [['part', 'field'], ['aria-labelledby', 'question'], ['autocomplete', 'off'], ['enterkeyhint', 'done']] as const) field.setAttribute(k, v);
       const f = field;
-      if (w.start) f.value = w.kind === 'date' && w.start.t === 'date' ? iso(w.start.v) : w.start.t === 'number' ? this.number(w.start.v, false) : this.text(w.start);
+      if (w.start) f.value = typed(this.region(), w.start, w.kind === 'date');
       f.addEventListener('input', () => { f.removeAttribute('aria-invalid'); wrong.hidden = true; });
       f.addEventListener('keydown', (e: Event) => { const k = e as KeyboardEvent; if (k.key === 'Enter' && (k.ctrlKey || k.metaKey)) form.requestSubmit(); });
-      value = () => !f.value.trim() ? BLANK : w.kind === 'date' ? { t: 'date', v: (Date.parse(f.value) - EPOCH) / DAY } : { t: 'text', v: f.value };
+      value = () => !f.value.trim() ? BLANK : w.kind === 'date' ? { t: 'date', v: days(f.value) } : { t: 'text', v: f.value };
       form.append(f);
       first = f;
     }
@@ -104,16 +104,5 @@ export class Question {
     clearTimeout(this.closing);
     if (soon) this.closing = window.setTimeout(() => this.close(), 60);
     else if (this.dialog.open) this.dialog.close();
-  }
-
-  private number(v: number, groups = true) { return new Intl.NumberFormat(this.region(), { useGrouping: groups, maximumFractionDigits: 12 }).format(v); }
-  private text(v: Value): string {
-    switch (v.t) {
-      case 'number': return this.number(v.v);
-      case 'date': return new Intl.DateTimeFormat(this.region(), { timeZone: 'UTC' }).format(EPOCH + v.v * DAY);
-      case 'bool': return v.v ? words.yes : words.no;
-      case 'text': return v.v;
-      default: return '';
-    }
   }
 }

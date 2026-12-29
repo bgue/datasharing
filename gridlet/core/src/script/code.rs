@@ -377,7 +377,7 @@ impl<'a> Coder<'a> {
                 self.jump_when(*to);
             }
             Op::Help { place, args } => {
-                for a in args { match *a { H::No => { self.s().i32_const(0); } H::Num(n) => { self.s().i32_const(n as i32); } H::Var(v) => { let at = self.var(v); self.address(at) } } }
+                for a in args { match *a { H::No => { self.s().i32_const(0); } H::Num(n) => { self.s().i32_const(n as i32); } H::Frame => { self.s().local_get(FRAME); } H::Var(v) => { let at = self.var(v); self.address(at) } } }
                 self.call(*place);
                 self.pay_cost();
                 self.s().local_get(SHARED).i32_load(m4(base::WRONG));

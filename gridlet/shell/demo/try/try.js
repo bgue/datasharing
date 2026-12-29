@@ -1,4 +1,4 @@
-import { ASK, GUARD, ORDER, PRICES, TIDY } from './scripts.js';
+import { ASK, GUARD, NEW, ORDER, PRICES, TIDY } from './scripts.js';
 const $ = id => document.getElementById(id), element = document.querySelector('grid-let');
 const tabs = ['sheet', 'form', 'page'];
 const open = name => {
@@ -86,7 +86,15 @@ element.addEventListener('ready', async ({ detail: grid }) => {
     const { sheets, scripts: now } = await grid.save(), stall = sheets.find(s => s.name === 'Stall');
     if (stall && !now.some(s => s.id === 'guard') && (!had || had < '3')) await grid.apply({ label: 'Add scripts', ops: [{ op: 'script', id: 'guard', source: GUARD }] });
     if ((!had || had < '2') && stall && !now.some(s => s.id === 'ask')) await grid.apply({ label: 'Add scripts', ops: [['ask', 'Ask the shop', ASK], ['tidy', 'Tidy up', TIDY]].flatMap(([id, label, source]) => [{ op: 'button', sheet: stall.id, id, label }, { op: 'script', id, source }]) });
-    localStorage.setItem('tryout-scripts', '3');
+    // One rule for the whole column, so that new rows have a total too. Someone's own column is left alone.
+    const total = stall?.columns.find(c => c.id === 3);
+    if (total?.name === 'total' && !total.rule && (!had || had < '4')) await grid.apply({ label: 'Totals', ops: [
+      ...stall.cells.filter(c => c.col === 3 && c.content.src?.text.toLowerCase().replace(/\s/g, '') === `b${c.row + 1}*c${c.row + 1}`).map(c => ({ op: 'set', at: `d${c.row + 1}`, cells: [[{ t: 'blank' }]] })),
+      { op: 'rule', sheet: stall.id, column: 3, src: { text: 'price * quantity', dialect: 'patter' } },
+      ...[1, 3].map(col => ({ op: 'style', at: { sheet: stall.id, row: 0, col, rows: null, cols: 1 }, style: { format: '0.00' } })),
+    ] });
+    if (stall && !now.some(s => s.id === 'new') && (!had || had < '4')) await grid.apply({ label: 'Add scripts', ops: [{ op: 'button', sheet: stall.id, id: 'new', label: 'Add something' }, { op: 'script', id: 'new', source: NEW }] });
+    localStorage.setItem('tryout-scripts', '4');
     if (fresh) await grid.load(await grid.save()); // a loaded book has no history, so nobody can undo the setting up
   } catch (e) { fail(e); }
 });

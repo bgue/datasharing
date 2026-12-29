@@ -20,7 +20,7 @@ mod words;
 
 pub use read::{Event, Kind};
 pub use item::{Item, Record};
-pub use run::{help, Asking, Note, Program, Question, Run, Want};
+pub use run::{help, Asking, Note, Program, Question, Run, Showing, View, Want};
 
 use crate::store::{Column, Store};
 use crate::values::Out;
@@ -28,7 +28,7 @@ pub use steps::Area;
 
 /// Where the helpers of compiled scripts start in `g.lib`, and how many there are. Same signature as library functions.
 pub const HELP: u32 = 640;
-pub const HELPS: u32 = 31;
+pub const HELPS: u32 = 35;
 /// A good slice: turns of loops and calls before a script lets others have a go.
 pub const FUEL: i32 = 20_000;
 
@@ -149,6 +149,18 @@ mod places {
     pub const SENT: u32 = HELP + 29;
     /// (variable with a row, text, number of a path or `ALL`)
     pub const FAULT: u32 = HELP + 30;
+    /// (variable with a dialog's record, variable with the values it is opened with, variable for its number)
+    pub const BEGIN: u32 = HELP + 31;
+    /// (1 or 0, 0, frame): from here on it may only look
+    pub const LOOK: u32 = HELP + 32;
+    /// (variable with a dialog's number, a field's place among the parts or one of the two below, variable for the answer): whether that is what the person did
+    pub const DONE: u32 = HELP + 33;
+    /// The first button, with nothing wrong in any field.
+    pub const FIRST: u32 = u32::MAX;
+    /// It is over: another button, the first with nothing marked, or closed.
+    pub const OVER: u32 = u32::MAX - 1;
+    /// (variable with a dialog's record, 0, variable with its number): the record as the answer
+    pub const SHUT: u32 = HELP + 34;
 }
 /// Problems of scripts alone, as the payload of a slot with tag 255.
 mod own {

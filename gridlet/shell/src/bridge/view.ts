@@ -1,4 +1,5 @@
 import type { Reach } from '../script/call';
+import type { HostActs, HostDialog } from '../script/turns';
 import type { Outline, Range, Reply, Request, Run } from '../c1';
 import type { Shown } from './shown';
 
@@ -52,6 +53,8 @@ export interface Stage {
   status(): Status;
   /** Moves editing here from another tab. */
   takeOver(): Promise<void>;
+  /** Offers a script's dialog to the host. Gives what to tell it from then on, if it shows the dialog itself. */
+  dialog?(d: HostDialog, acts: HostActs): ((d: HostDialog | null) => void) | undefined;
   /** What scripts may call. */
   reach: Reach;
   /** With the `forms` extension only. Fetched when first asked for. */

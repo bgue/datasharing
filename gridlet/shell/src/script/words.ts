@@ -9,6 +9,7 @@ export const words = {
   showMe: 'Show me', hide: 'Hide',
   ok: 'OK', yes: 'Yes', no: 'No',
   close: 'Close without answering',
+  closeDialog: 'Close', needed: 'needed',
   answer: 'Your answer',
   progress: (what: string, at: string, of: string) => `${what || 'Script'}: ${at} of ${of}`,
   // What a call says in `answer.message` when there was no answer.

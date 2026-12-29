@@ -22,7 +22,7 @@ after(async () => { await browser?.close(); site?.close(); });
 const DEVICES = { desktop: { viewport: { width: 1100, height: 760 } }, tablet: { viewport: { width: 820, height: 1100 }, hasTouch: true, isMobile: true }, phone: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true } };
 async function open(t, path = '/test.html', device = 'desktop', ignore = /^$/) {
   const ctx = await browser.newContext(DEVICES[device]), p = await ctx.newPage(), errors = []; p.traces = [];
-  p.on('pageerror', e => errors.push(String(e.stack))); p.on('console', m => { if (/^Gridlet script error/.test(m.text())) p.traces.push(m.text()); else if ((m.type() === 'error' || m.type() === 'warning') && !ignore.test(m.text())) errors.push(m.text()); });
+  p.setDefaultTimeout(8000); p.on('pageerror', e => errors.push(String(e.stack))); p.on('console', m => { if (/^Gridlet script error/.test(m.text())) p.traces.push(m.text()); else if ((m.type() === 'error' || m.type() === 'warning') && !ignore.test(m.text())) errors.push(m.text()); });
   await p.goto(site.url + path);
   if (path === '/test.html') await p.waitForFunction(() => !!globalThis.T);
   t.after(async () => { await ctx.close(); assert.deepEqual(errors, []); });
@@ -299,4 +299,97 @@ test('scripts that start by themselves: open, change, undo, and typing on meanwh
   await s.prices([5, 8, 9]); await many([10, 16, 18]); await until(() => s.dialog.count(), 0);
   await p.context().setOffline(true); await until(async () => (await s.all())[2][4], 'off'); await p.context().setOffline(false);
   await s.button('Nothing').click(); await until(async () => (await s.all())[0][4], 1);
+});
+
+const FORM = `dialog [New order]
+  title "New order"
+  field name "Who is it for?" needed
+  field item "What would they like?" from Shop.item
+  field quantity "How many?" as number start 1
+  field when "When?" as date
+  field gift "Is it a present?" as yes no
+  field message "Message on the card" as long text when dialog.gift
+  field extras "Anything with it?" from list("Straw", "Ice", "Lid") as several
+  field place "Where to?" from list("Home", "School", "Park", "Beach", "Shop", "Zoo") needed
+  text "Cost: " & 2 * dialog.quantity
+  buttons "Add order", "Cancel"
+  on check
+    if dialog.quantity > 100 then
+      mark dialog.quantity with "The most we can send is 100."
+    end
+  end
+  on change of item
+    set dialog.quantity to 5
+  end
+end
+`;
+const withForm = (p, lines) => p.evaluate(source => T.g.apply({ label: 'x', ops: [{ op: 'button', sheet: 's1', id: 'q', label: 'Order' }, { op: 'script', id: 'form', source }] }), FORM + click('Order', lines ?? 'open [New order] with name: "Ann" into a\nset a1 to a.button & "/" & a.name & "/" & a.item & "/" & a.message & "/" & a.place\nset b1 to a.quantity\nset c1 to a.when\nset a2 to howmany(a.extras)'));
+
+for (const device of Object.keys(DEVICES)) test(`a dialog of one's own on a ${device}`, async t => {
+  const p = await open(t, '/test.html', device), s = await stall(p, {}); await withForm(p); const { dialog } = s;
+  const field = name => dialog.getByLabel(name), live = () => dialog.locator('.text').textContent(), press = name => dialog.getByRole('button', { name, exact: true }).click();
+  const focus = () => p.evaluate(() => T.el.querySelector('grid-let').shadowRoot.activeElement?.id ?? '');
+  await s.button('Order').click(); await dialog.waitFor();
+  assert.equal(await dialog.locator('h2').textContent(), 'New order'); assert.equal(await field(/^Who/).inputValue(), 'Ann'); assert.equal(await live(), 'Cost: 2');
+  if (device === 'desktop') assert.equal(await focus(), await field(/^Who/).getAttribute('id'));
+  assert.equal(await field(/^Message/).count(), 0);
+  await shot(p, `${device}-dialog`);
+  // Live, without the caret going anywhere.
+  await field(/^How/).fill(''); await field(/^How/).pressSequentially('12', { delay: 30 }); await until(live, 'Cost: 24'); assert.equal(await field(/^How/).inputValue(), '12');
+  await field('Milk').check(); await until(live, 'Cost: 10', 'on change of item:'); assert.equal(await field(/^How/).inputValue(), '5');
+  await field(/^Is it/).check(); await field(/^Message/).waitFor(); await field(/^Message/).fill('Hi\nyou');
+  await field(/^When/).fill('2027-01-05'); await field('Ice').check(); await field('Lid').check();
+  // The first button looks at everything, and goes to the first thing that is wrong.
+  await field(/^Who/).fill(' '); await field(/^How/).fill('lots'); await press('Add order');
+  await until(() => dialog.locator('.entry .wrong:not([hidden])').count(), 3); await until(focus, await field(/^Who/).getAttribute('id')); await shot(p, `${device}-dialog-wrong`);
+  assert.equal(await field(/^Who/).getAttribute('aria-invalid'), 'true'); assert.equal(await field(/^How/).inputValue(), 'lots', 'what was typed stays');
+  await field(/^Who/).fill('Bo'); await until(() => dialog.locator('.entry .wrong:not([hidden])').count(), 2);
+  await field(/^Where/).selectOption('Beach'); await field(/^How/).fill('101'); await field(/^How/).press('Enter');
+  await until(() => dialog.locator('.entry .wrong:not([hidden])').allTextContents(), ['The most we can send is 100.']);
+  await field(/^How/).fill('100'); await press('Add order');
+  await until(() => dialog.count(), 0); await s.button('Order').waitFor();
+  const a = await s.all(); assert.deepEqual([a[0][0], a[0][1], a[1][0]], ['Add order/Bo/Milk/Hi\nyou/Beach', 100, 2]); assert.match(JSON.stringify(a[0][2]), /2027-01-05/);
+  // The other ways out ask for nothing.
+  await s.button('Order').click(); await field(/^How/).fill('x'); await press('Cancel'); await until(async () => (await s.all())[0][0], 'Cancel/Ann////'.slice(0, 13));
+  await s.button('Order').click(); await dialog.waitFor(); await p.keyboard.press('Escape'); await until(() => dialog.count(), 0); await until(async () => (await s.all())[0][0], '/Ann///');
+  // Stop is there too.
+  await s.button('Order').click(); await dialog.getByRole('button', { name: 'Stop the script' }).click(); await until(() => dialog.count(), 0);
+});
+
+test('questions and other dialogs on top of a dialog, and pressing before the script is ready', async t => {
+  const p = await open(t), s = await stall(p, {}), { dialog } = s;
+  await p.evaluate(source => T.g.apply({ label: 'x', ops: [{ op: 'button', sheet: 's1', id: 'q', label: 'Go' }, { op: 'script', id: 'form', source }] }), `dialog inner
+  field b "B"
+end
+dialog outer
+  field a "A"
+  field c "C"
+  on change of a
+    ask "Really?" as yes no into x
+    wait 0.3 seconds
+    open inner with b: dialog.a into y
+    set dialog.c to y.b & x
+  end
+end
+on click of [Go]
+  open outer into z
+  set a1 to z.a & z.c & z.button
+end`);
+  await s.button('Go').click(); await dialog.getByLabel('A', { exact: true }).fill('one'); await p.keyboard.press('Enter');
+  await dialog.getByRole('button', { name: 'Yes' }).click(); await dialog.getByLabel('B', { exact: true }).waitFor(); assert.equal(await dialog.getByLabel('B', { exact: true }).inputValue(), 'one');
+  await dialog.getByLabel('B', { exact: true }).fill('two'); await p.keyboard.press('Enter');
+  await dialog.getByLabel('C', { exact: true }).waitFor(); assert.match(await dialog.getByLabel('C', { exact: true }).inputValue(), /^two/); assert.equal(await dialog.getByLabel('A', { exact: true }).inputValue(), 'one');
+  await p.keyboard.press('Enter'); await until(() => dialog.count(), 0); await until(async () => /^onetwo.*OK$/.test((await s.all())[0][0]), true);
+});
+
+test('a host shows a dialog in its own way', async t => {
+  const p = await open(t), s = await stall(p, {}); await withForm(p);
+  await p.evaluate(() => { globalThis.seen = []; T.g.on('dialog', d => { seen.push(d); globalThis.acts = d.take(x => { seen.push(x); }); }); });
+  await s.button('Order').click(); const last = () => p.evaluate(() => { const d = seen.at(-1); return d && { title: d.title, marks: d.marks.map(m => m.field), parts: d.parts.map(x => x.text ?? `${x.field}=${JSON.stringify(x.value)}`), choices: d.parts[1].choices }; });
+  await until(last, { title: 'New order', marks: [], parts: ['name="Ann"', 'item=null', 'quantity=1', 'when=null', 'gift=false', 'extras=[]', 'place=null', 'Cost: 2'], choices: ['Tea', 'Milk', 'Jam'] });
+  assert.equal(await s.dialog.count(), 0);
+  await p.evaluate(() => acts.change('item', { name: 'Cy', item: 2, quantity: 3 }));
+  await until(last, { title: 'New order', marks: [], parts: ['name="Cy"', 'item=2', 'quantity=5', 'when=null', 'gift=false', 'extras=[]', 'place=null', 'Cost: 10'], choices: ['Tea', 'Milk', 'Jam'] });
+  await p.evaluate(() => acts.press(0, {})); await until(async () => (await last()).marks, ['place']);
+  await p.evaluate(() => acts.press(0, { place: 5, quantity: '7' })); await until(last, null); await until(async () => (await s.all())[0].slice(0, 2), ['Add order/Cy/Jam//Zoo', 7]);
 });

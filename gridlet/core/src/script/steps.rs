@@ -5,7 +5,7 @@
 //! - Section 6 steps can't change anything or pause, so cells, groups of cells and calls of own functions are fetched into
 //!   hidden variables first, in the order they are written. Where a call may not be needed, as after `and`, the choice
 //!   becomes a jump.
-use super::read::{Block, Expr, Function, Kind as Asked, Script, Stmt, What};
+use super::read::{Block, Dialog, Expr, Function, Kind as Asked, Script, Shows, Stmt, What};
 use super::{places as help, words, Book, Mistake};
 use crate::c1::{ProblemCode, Value};
 use crate::codegen::EMPTY;
@@ -28,7 +28,7 @@ pub enum Place {
 }
 /// An input of a helper.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum H { No, Num(u32), Var(Var) }
+pub enum H { No, Num(u32), Var(Var), Frame }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Arg { Var(Var), Blank, /** The function uses its own value. */ LeftOut }
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -84,11 +84,18 @@ pub struct Do { pub op: Op, pub line: u32, pub caught: Option<Catch> }
 #[derive(Clone, Debug, PartialEq)]
 pub enum Request {
     Tell(Var), Wait(Var), Ask { text: Var, kind: Asked, several: bool, from: Option<Var>, start: Option<Var> },
-    /// A service by its name, or an address.
     /// The rows that `help::FIT` was given.
     Send(Option<String>),
+    /// A service by its name, or an address.
     Call { to: Result<String, Var>, using: Option<String>, with: Var, within: Option<Var> },
+    /// `with` is its record, and `id` its number.
+    Dialog { with: Var, id: Var, title: Var, parts: Vec<Line>, buttons: Vec<String> },
 }
+/// A line of a dialog, with the variables that hold what it says now.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Line { pub text: Var, pub when: Option<Var>, pub field: Option<Box<Field>> }
+#[derive(Clone, Debug, PartialEq)]
+pub struct Field { pub name: String, pub kind: Asked, pub several: bool, pub needed: bool, pub from: Option<Var> }
 #[derive(Clone, Debug)]
 pub struct Func {
     pub name: String, pub vars: u32, pub tries: u32, pub ops: Vec<Do>,
@@ -119,6 +126,11 @@ pub fn plan(script: &Script, book: &dyn Book) -> Result<Plan, Vec<Mistake>> {
     }
     let mut plan = Plan::default();
     for f in &script.functions { let f = Maker::new(book, &sigs, &mut plan, &mut m, Some(f), script).func(&f.name, f.line, &f.inputs, &f.body); plan.funcs.push(f) }
+    for (i, d) in script.dialogs.iter().enumerate() {
+        if script.dialogs[..i].iter().any(|x| x.name.to_lowercase() == d.name.to_lowercase()) { m.push(Mistake { line: d.line, at: 0, end: 0, sentence: words::same_name(&d.name) }) }
+        let f = Maker::new(book, &sigs, &mut plan, &mut m, None, script).dialog(d);
+        plan.funcs.push(f)
+    }
     for h in &script.handlers { let f = Maker::new(book, &sigs, &mut plan, &mut m, None, script).func("", h.line, &if let super::read::Event::Reply(_) = h.event { vec![("reply".to_string(), None)] } else { vec![] }, &h.body); plan.funcs.push(f) }
     if m.is_empty() { Ok(plan) } else {
         super::in_order(&mut m);
@@ -150,6 +162,9 @@ struct Maker<'a> {
     line: u32,
     /// As in `Script`.
     records: bool, deletes: bool,
+    script: &'a Script,
+    /// The fields of the dialog this is.
+    fields: Option<Vec<String>>,
 }
 /// An expression being worked on, with the nodes that call own functions marked.
 struct Ex<'e> { x: &'e Expr, calls: Vec<bool> }
@@ -167,7 +182,7 @@ fn names<'b>(b: &'b Block, set: &mut Vec<&'b str>, each: &mut Vec<&'b str>) {
     fn target(x: &Expr) -> Option<&str> { match x.tree.nodes.last().map(|n| &n.kind) { Some(Kind::Name(n)) => Some(n), _ => None } }
     for s in b {
         match &s.what {
-            What::Set(p, _) | What::Ask { into: p, .. } | What::Call { into: Some(p), .. } => set.extend(target(p)),
+            What::Set(p, _) | What::Ask { into: p, .. } | What::Call { into: Some(p), .. } | What::Open { into: Some(p), .. } => set.extend(target(p)),
             What::If(parts, other) => { for (_, b) in parts { names(b, set, each) } names(other, set, each) }
             What::Times(_, b) | What::While(_, b) => names(b, set, each),
             What::Each(x, _, b) => { each.push(x); names(b, set, each) }
@@ -178,10 +193,10 @@ fn names<'b>(b: &'b Block, set: &mut Vec<&'b str>, each: &mut Vec<&'b str>) {
 }
 
 impl<'a> Maker<'a> {
-    fn new(book: &'a dyn Book, sigs: &'a HashMap<&'a str, Sig>, plan: &'a mut Plan, mistakes: &'a mut Vec<Mistake>, f: Option<&Function>, script: &Script) -> Self {
+    fn new(book: &'a dyn Book, sigs: &'a HashMap<&'a str, Sig>, plan: &'a mut Plan, mistakes: &'a mut Vec<Mistake>, f: Option<&Function>, script: &'a Script) -> Self {
         Maker {
             book, sigs, plan, mistakes, function: f.is_some(), vars: HashMap::default(), rowy: vec![], items: HashSet::default(), ops: vec![], labels: 0, next: 0, most: 0,
-            level: 0, tries: 0, catch: None, problem: None, turning: vec![], loops: vec![], line: f.map_or(0, |f| f.line), records: script.records, deletes: script.deletes,
+            level: 0, tries: 0, catch: None, problem: None, turning: vec![], loops: vec![], line: f.map_or(0, |f| f.line), records: script.records, deletes: script.deletes, script, fields: None,
         }
     }
     fn func(mut self, name: &str, line: u32, inputs: &[(String, Option<Expr>)], body: &Block) -> Func {
@@ -204,6 +219,9 @@ impl<'a> Maker<'a> {
         }
         self.block(body);
         self.op(Op::Give(None));
+        self.finish(name, line)
+    }
+    fn finish(self, name: &str, line: u32) -> Func {
         if self.ops.len() > MOST_OPS || self.most > MOST_VARS { self.mistakes.push(Mistake { line, at: 0, end: 0, sentence: words::TOO_LONG.into() }) }
         let (mut states, mut last_state) = (vec![0; self.labels as usize], 0);
         for d in &self.ops {
@@ -214,6 +232,89 @@ impl<'a> Maker<'a> {
             }
         }
         Func { name: name.into(), vars: self.most, tries: self.tries, ops: self.ops, states, last_state }
+    }
+    /// A dialog is a function: it shows itself, waits for the person to do something, does what belongs to that, and shows
+    /// itself again, until a button ends it. Its input is a record of values to begin with, its answer one of all fields.
+    fn dialog(mut self, d: &Dialog) -> Func {
+        self.function = true;
+        self.fields = Some(d.fields().map(str::to_lowercase).collect());
+        self.line = d.line;
+        self.declare(" given", Rowy::Maybe);
+        self.declare("dialog", Rowy::Never);
+        let (mut set, mut each) = (vec![], vec![]);
+        for b in d.changes.iter().map(|c| &c.1).chain([&d.check]) { names(b, &mut set, &mut each) }
+        for n in set { self.declare(n, Rowy::Never) }
+        for n in each { self.declare(n, Rowy::Maybe); let v = self.vars[&n.to_lowercase()]; self.rowy[v as usize] = Rowy::Maybe; self.items.insert(v); }
+        self.next = self.rowy.len() as Var;
+        self.most = self.next;
+        let (given, me) = (0, 1);
+        let (id, title) = (self.temp(), self.temp());
+        let (mut values, mut lines) = (vec![], vec![]);
+        for p in &d.parts {
+            self.line = p.line;
+            let (text, when) = (self.temp(), p.when.as_ref().map(|_| self.temp()));
+            let field = if let Shows::Field { name, kind, several, needed, from, start, .. } = &p.what {
+                let v = self.temp();
+                self.op(Op::Line);
+                match start { Some(x) => self.set(x, v), None => self.op(Op::Set { to: v, steps: vec![if *kind == Asked::YesNo && from.is_none() { yes_no(false) } else { Step::Const(Value::Blank {}) }], keep: false }) }
+                values.push(v);
+                Some(Box::new(Field { name: name.clone(), kind: *kind, several: *several, needed: *needed, from: from.as_ref().map(|_| self.temp()) }))
+            } else { None };
+            lines.push(Line { text, when, field });
+        }
+        self.line = d.line;
+        self.record(d.fields().map(str::to_string).collect(), values, me);
+        self.help(help::BEGIN, [H::Var(me), H::Var(given), H::Var(id)]);
+        let head = self.label();
+        self.op(Op::Label(head));
+        self.op(Op::Line);
+        self.help(help::LOOK, [H::Num(1), H::No, H::Frame]);
+        let blank = |m: &mut Self, to| m.op(Op::Set { to, steps: vec![Step::Const(Value::Blank {})], keep: false });
+        // What can't be worked out yet, as a field is still blank, is left out.
+        match &d.title { Some(x) => self.attempt(None, |m| m.convert(x, title, Step::Text), |m| blank(m, title)), None => blank(&mut self, title) }
+        for (p, l) in d.parts.iter().zip(&lines) {
+            self.line = p.line;
+            let x = match &p.what { Shows::Text(x) => x, Shows::Field { label, .. } => label };
+            self.attempt(None, |m| m.convert(x, l.text, Step::Text), |m| blank(m, l.text));
+            if let (Some(x), Some(to)) = (&p.when, l.when) {
+                let say = |m: &mut Self, v| m.op(Op::Set { to, steps: vec![yes_no(v)], keep: false });
+                self.attempt(None, |m| { let end = m.label(); say(m, false); m.unless(x, end); say(m, true); m.op(Op::Label(end)) }, |m| say(m, false));
+            }
+            if let (Shows::Field { from: Some(x), .. }, Some(Some(to))) = (&p.what, l.field.as_ref().map(|f| f.from)) { self.attempt(None, |m| m.set(x, to), |m| blank(m, to)) }
+        }
+        self.line = d.line;
+        self.help(help::LOOK, [H::Num(0), H::No, H::Frame]);
+        let buttons = if d.buttons.is_empty() { vec!["OK".into(), "Cancel".into()] } else { d.buttons.clone() };
+        let places: Vec<(String, u32)> = lines.iter().enumerate().filter_map(|(i, l)| Some((l.field.as_ref()?.name.to_lowercase(), i as u32))).collect();
+        self.pause(Request::Dialog { with: me, id, title, parts: lines, buttons }, Some(me));
+        let did = self.temp();
+        for (name, b) in &d.changes {
+            let Some((_, at)) = places.iter().find(|p| p.0 == *name) else { continue };
+            let no = self.label();
+            self.help(help::DONE, [H::Var(id), H::Num(*at), H::Var(did)]);
+            self.op(Op::Unless { steps: vec![Step::Row { col: did }], to: no });
+            self.block(b);
+            self.op(Op::Label(no));
+        }
+        if !d.check.is_empty() {
+            let no = self.label();
+            self.help(help::DONE, [H::Var(id), H::Num(help::FIRST), H::Var(did)]);
+            self.op(Op::Unless { steps: vec![Step::Row { col: did }], to: no });
+            self.help(help::LOOK, [H::Num(1), H::No, H::Frame]);
+            self.block(&d.check);
+            self.help(help::LOOK, [H::Num(0), H::No, H::Frame]);
+            self.op(Op::Label(no));
+        }
+        self.line = d.line;
+        self.help(help::DONE, [H::Var(id), H::Num(help::OVER), H::Var(did)]);
+        let again = self.label();
+        self.op(Op::Unless { steps: vec![Step::Row { col: did }], to: again });
+        self.help(help::SHUT, [H::Var(me), H::No, H::Var(id)]);
+        self.op(Op::Give(Some(me)));
+        self.op(Op::Label(again));
+        self.op(Op::Fuel(head));
+        self.op(Op::Jump(head));
+        self.finish(&d.name, d.line)
     }
     fn declare(&mut self, name: &str, rowy: Rowy) {
         let next = self.rowy.len() as Var;
@@ -275,7 +376,7 @@ impl<'a> Maker<'a> {
             What::Undo => { self.help(help::UNDO, [H::No, H::No, H::No]); self.leave(0); self.op(Op::Stop) }
             What::Stop => { self.leave(0); self.op(Op::Stop) }
             What::Give(x) => {
-                if !self.function { self.wrong_line(words::GIVE_WHERE) }
+                if !self.function || self.fields.is_some() { self.wrong_line(words::GIVE_WHERE) }
                 let t = self.temp();
                 self.set(x, t);
                 self.leave(0);
@@ -372,6 +473,7 @@ impl<'a> Maker<'a> {
                 let e = Ex::new(x, self.sigs);
                 let n = x.root();
                 let (row, path) = match e.kind(n) {
+                    Kind::Name(name) if self.fields.is_some() && name.eq_ignore_ascii_case("dialog") => (self.vars["dialog"], help::ALL),
                     Kind::Name(name) => match self.vars.get(&name.to_lowercase()) { Some(&v) if self.rowy[v as usize] != Rowy::Never => (v, help::ALL), _ => { self.wrong::<()>(&e, n, words::MARK_WHAT); return } },
                     Kind::Dot(_, name) => match self.named(&e, n) {
                         Some(Named::Place(Place::Column { row, .. })) => { let p = self.path(vec![name.clone()]); (row, p) }
@@ -382,6 +484,20 @@ impl<'a> Maker<'a> {
                     _ => { self.wrong::<()>(&e, n, words::MARK_WHAT); return }
                 };
                 self.help(help::FAULT, [H::Var(row), H::Var(said), H::Num(path)]);
+            }
+            What::Open { name, at, end, with, into } => {
+                let script = self.script;
+                let wrong = |sentence| Mistake { line: s.line, at: *at, end: *end, sentence };
+                let Some(i) = script.dialogs.iter().position(|d| d.name.to_lowercase() == name.to_lowercase()) else { self.mistakes.push(wrong(words::no_dialog(name))); return };
+                if let Some((x, _)) = with.iter().find(|(x, _)| !script.dialogs[i].fields().any(|f| f.to_lowercase() == x.to_lowercase())) { self.mistakes.push(wrong(words::no_field(x))) }
+                let values = with.iter().map(|(_, x)| { let v = self.temp(); self.set(x, v); v }).collect();
+                let given = self.temp();
+                self.record(with.iter().map(|(n, _)| n.clone()).collect(), values, given);
+                let (func, to, before, resume) = ((script.functions.len() + i) as u32, self.temp(), self.label(), self.label());
+                self.op(Op::Fuel(before));
+                self.op(Op::Label(before));
+                self.op(Op::Call { func, args: vec![Arg::Var(given)], to, resume });
+                if let Some(into) = into { self.assign(into, |m, x| m.op(Op::Same { to: x, from: to })) }
             }
             What::Go(x) => self.go(x),
             What::Progress(x, y) => {
@@ -607,7 +723,8 @@ impl<'a> Maker<'a> {
                 let low = name.to_lowercase();
                 if let Some(&v) = self.vars.get(&low) { return Some(Named::Var(v, self.rowy[v as usize])) }
                 match low.as_str() {
-                    "cell" | "reply" | "dialog" => self.wrong(e, n, words::later(&low)),
+                    "dialog" => self.wrong(e, n, words::DIALOG_WHERE),
+                    "cell" | "reply" => self.wrong(e, n, words::later(&low)),
                     "problem" => self.wrong(e, n, words::PROBLEM_WHERE),
                     _ => self.wrong(e, n, words::unknown(name)),
                 }
@@ -624,6 +741,9 @@ impl<'a> Maker<'a> {
                         path.reverse();
                         return Some(Named::Path(v, self.path(path)));
                     }
+                }
+                if let (Kind::Name(first), Some(fields), Some(field)) = (e.kind(root), &self.fields, path.last()) {
+                    if first.eq_ignore_ascii_case("dialog") && !fields.contains(&field.to_lowercase()) { let field = field.clone(); return self.wrong(e, n, words::no_field(&field)) }
                 }
                 match e.kind(*x) {
                     Kind::Name(first) => {
@@ -645,7 +765,7 @@ impl<'a> Maker<'a> {
                         let Some(sheet) = self.book.sheet(first) else {
                             let low = first.to_lowercase();
                             let known = matches!(low.as_str(), "cell" | "reply" | "dialog");
-                            return self.wrong(e, *x, if known { words::later(&low) } else { words::no_sheet(first) });
+                            return self.wrong(e, *x, if low == "dialog" { words::DIALOG_WHERE.into() } else if known { words::later(&low) } else { words::no_sheet(first) });
                         };
                         match self.book.column(sheet, name) { Some(col) => Some(Named::Area(Area { sheet, col, cols: 1, rows: None })), None => self.wrong(e, n, words::no_column(name)) }
                     }
