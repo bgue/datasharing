@@ -1,0 +1,360 @@
+import type { Book, CellRef, Change, Content, JournalEntry, Op, Range, Request, Transaction } from '../c1';
+import { nearestRegion, toBook, type Rows } from './books';
+import { GridletError } from './errors';
+import { Journal, storageWords } from './journal';
+import { findColumn, findPlace, findSheet, letters, positionOf } from './places';
+import { Session, keyOf, tuning, type Result, type Tuning } from './session';
+import { localDays, newSeed, toContent, toPlain, type Plain, type Writable } from './values';
+import type { Finished, News, Stage, Status, View } from './view';
+import { words } from './words';
+
+export interface Options {
+  /** A saved book, or rows. Ignored if `keep` finds one on this device. Blank if left out. */
+  book?: Book | Rows | string;
+  /** False for a book from someone else: its scripts stay off until allowed. */
+  trusted?: boolean;
+  readOnly?: boolean;
+  /** For a new book. The browser's if left out. A saved book keeps its own. */
+  region?: string;
+  /** The name of the column holding your own id for each row. */
+  rowKey?: string;
+  /** The folder where you host gridlet-worker.js and gridlet_core.wasm, on your own site. */
+  assetBase?: string;
+  /** Cancels loading. */
+  signal?: AbortSignal;
+  /** Keep the book on this device under this name, and pick it up from there next time. Nothing is kept if left out. */
+  keep?: string;
+  /** Makes what people see. Without it there is no grid, only the calls below. */
+  view?: () => View;
+}
+export interface CellChange { sheet: string; /** The row's key, with `rowKey`. */ key?: string; /** Its name, or its letters. */ column: string; before: Plain; after: Plain }
+export interface ChangeEvent {
+  tx: string; label: string;
+  by: Transaction['by'] | 'undo';
+  /** Left out for more than 10,000 cells, or after a crash: read what you need. */
+  cells?: CellChange[];
+}
+export interface Events {
+  ready: void;
+  change: ChangeEvent;
+  select: Range;
+  /** At most once a second. The function gives the book. */
+  save: () => Promise<Book>;
+  /** Storage or editing changed. */
+  status: Status;
+  /** Something was left out, or Gridlet has stopped. The message is for the person. */
+  problem: { code: 'set_aside' | 'crashed'; message: string };
+}
+export type RowPlace = { key: string | number; column: string; sheet?: string };
+type At<T> = T extends { at: Range } ? Omit<T, 'at'> & { at: Range | string } : T extends { from: Range; to: CellRef } ? Omit<T, 'from' | 'to'> & { from: Range | string; to: CellRef | string } : T;
+/** C1's operations, where `at`, and `move`'s `from` and `to`, may also be written like `b2:c9`. */
+export type HostOp = At<Op>;
+
+export interface Gridlet {
+  /** One cell's value; for a range or a column, the same as `read`. */
+  get(place: string): Promise<Plain>;
+  /** Rows of values. For a named column, one list of its data rows. */
+  read(place: string): Promise<Plain[]>;
+  /** Stores values, never read as typed text. A list of rows fills a range of the same shape. */
+  set(place: string | RowPlace, value: Writable | readonly (readonly Writable[])[]): Promise<Finished>;
+  /** The same as a person typing it. */
+  type(place: string, text: string): Promise<Finished>;
+  apply(change: { label?: string; ops: readonly HostOp[] }): Promise<Finished>;
+  undo(): Promise<Finished>;
+  redo(): Promise<Finished>;
+  on<K extends keyof Events>(event: K, f: (e: Events[K]) => void): () => void;
+  load(book: Book | Rows, options?: { trusted?: boolean }): Promise<Finished>;
+  save(): Promise<Book>;
+  /** Moves editing here from another tab. */
+  takeOver(): Promise<void>;
+  readonly status: Status;
+  /** Finishes pending changes, then frees everything. Safe at any time, and more than once. */
+  destroy(): Promise<void>;
+}
+/** `destroy` works before the grid is ready too; the promise then rejects with `destroyed`. */
+export type Starting = Promise<Gridlet> & { destroy(): Promise<void> };
+
+/** `grid-let` elements made here, which mustn't start themselves. */
+export const managed = new WeakSet<Element>();
+const inUse = new WeakSet<Element>();
+
+export function createGridlet(element: Element, options: Options = {}, tune: Partial<Tuning> = {}): Starting {
+  const grid = new Grid(element, options, { ...tuning, ...tune });
+  const starting = grid.start() as Starting;
+  starting.destroy = () => { starting.catch(() => {}); return grid.destroy(); }; // the caller knows; not an unhandled error
+  return starting;
+}
+
+class Grid implements Gridlet {
+  #session: Session | null = null;
+  #journal: Journal | null = null;
+  #view: View | null = null;
+  #host: HTMLElement | null = null;
+  #ends = new AbortController();
+  #gone: Promise<void> | null = null;
+  #ready = false;
+  #listeners = new Map<keyof Events, Set<(e: never) => void>>();
+  #events: Promise<void> = Promise.resolve();
+  #saveTimer: ReturnType<typeof setTimeout> | undefined;
+  #lastSave = -Infinity;
+  #txs = 0;
+  readonly #mark = newSeed().toString(36);
+
+  constructor(private element: Element, private options: Options, private tune: Tuning) {}
+
+  async start(): Promise<Gridlet> {
+    const { options } = this, { signal } = options;
+    const cancelled = () => new GridletError('cancelled', words.cancelled, { cause: signal!.reason });
+    const check = () => {
+      if (signal?.aborted) throw cancelled();
+      if (this.#gone) throw new GridletError('destroyed', words.destroyed);
+    };
+    const onabort = () => this.#ends.abort(cancelled());
+    signal?.addEventListener('abort', onabort);
+    try {
+      check();
+      const ended = new Promise<never>((_, no) => this.#ends.signal.addEventListener('abort', () => no(this.#ends.signal.reason as Error)));
+      ended.catch(() => {});
+      const book = toBook(options.book, nearestRegion(options.region ?? navigator.language));
+      const journal = this.#journal = new Journal(options.keep ?? null);
+      await Promise.race([journal.open(), ended]);
+      check();
+      if (!journal.base) {
+        if (journal.editing) void journal.replace(book, options.trusted ?? true);
+        else { journal.base = book; journal.trusted = options.trusted ?? true; }
+      }
+      const session = this.#session = new Session(this.#files(), journal, {
+        shown: v => this.#view?.show(v),
+        changed: (...a) => this.#changed(...a),
+        outline: () => this.#tell({ news: 'outline' }),
+        problem: (code, message) => { this.#emit('problem', { code, message }); this.#tell({ news: 'problem', message }); },
+        pause: (pause, wants) => this.#tell({ news: 'pause', pause, wants }),
+      }, options.rowKey, this.tune);
+      const status = () => { this.#emit('status', this.status); this.#tell({ news: 'status', status: this.status }); };
+      journal.onstatus = status;
+      journal.onlost = () => { status(); void session.reopen(() => journal.reread()); };
+      await Promise.race([session.started, ended]);
+      check();
+      this.#mount();
+      this.#ready = true;
+      this.#emit('ready', undefined);
+      return this;
+    } catch (e) {
+      if (!this.#gone) await this.destroy();
+      throw e;
+    } finally { signal?.removeEventListener('abort', onabort); }
+  }
+  #files(): string {
+    const base = new URL(this.options.assetBase ?? new URL('.', import.meta.url).href, document.baseURI).href;
+    return base.endsWith('/') ? base : base + '/';
+  }
+  #mount() {
+    if (!this.options.view) return;
+    let el = this.element as HTMLElement;
+    if (el.localName !== 'grid-let' || inUse.has(el)) { // so that a host's `grid-let { … }` CSS works in any element
+      el = document.createElement('grid-let'); managed.add(el);
+      this.element.append(el);
+      this.#host = el;
+    }
+    inUse.add(el);
+    const root = el.shadowRoot ?? el.attachShadow({ mode: 'open' });
+    root.replaceChildren();
+    const session = this.#session!;
+    const stage: Stage = {
+      ask: async r => this.#finished(await (r.ask === 'load' ? this.#load(r.book, r.trusted) : this.#send(r, 'user'))),
+      select: at => this.#emit('select', at),
+      outline: async () => (await session.known()).outline,
+      status: () => this.status,
+      takeOver: () => this.takeOver(),
+    };
+    this.#view = this.options.view();
+    this.#view.mount(root, stage);
+  }
+
+  // ---- asking
+
+  #send(r: Request, by: 'user' | 'api', pass = false): Promise<Result> {
+    if (this.#gone && !pass) return Promise.reject(new GridletError('destroyed', words.destroyed));
+    if (this.options.readOnly && !['window', 'read', 'save', 'stop'].includes(r.ask)) return Promise.reject(new GridletError('read_only', words.hostReadOnly));
+    return this.#session!.ask(r, by, pass);
+  }
+  #finished = ({ done, saved }: Result): Finished => ({ ...(done.tx === undefined ? {} : { tx: done.tx }), saved });
+
+  /** Finds a place and sends what `f` makes of it, with nothing in between. */
+  async #placed(f: (book: Book) => Request | Promise<Request>): Promise<Result> {
+    if (this.#gone) throw new GridletError('destroyed', words.destroyed);
+    const { answer } = await this.#session!.exclusive(async () => {
+      const request = await f((await this.#session!.known()).outline);
+      const answer = this.#send(request, 'api', true);
+      answer.catch(() => {}); // reported below
+      return { answer }; // wrapped, so that `exclusive` doesn't wait for it
+    });
+    return answer;
+  }
+  #tx(ops: Op[], label = ''): Request {
+    // The mark keeps ids apart after a reload and between tabs.
+    return { ask: 'apply', tx: { id: `h${this.#mark}-${++this.#txs}`, by: 'api', label, ops, now: localDays(new Date()), seed: newSeed() } };
+  }
+
+  async get(place: string): Promise<Plain> {
+    let one = false;
+    const values = await this.#values(place, p => { one = p; });
+    return one ? (values[0] as Plain[])[0]! : values as Plain;
+  }
+  read(place: string): Promise<Plain[]> { return this.#values(place); }
+  async #values(text: string, note?: (one: boolean) => void): Promise<Plain[]> {
+    let column = false, skip = 0;
+    const { done } = await this.#placed(book => {
+      const p = findPlace(book, text);
+      if (p.is === 'cells') { note?.(p.one); return { ask: 'read', at: p.at }; }
+      column = true; skip = p.sheet.headings;
+      return { ask: 'read', at: { sheet: p.sheet.id, row: 0, col: p.col, rows: null, cols: 1 } };
+    });
+    const rows = done.values ?? [];
+    return column ? rows.slice(skip).map(r => toPlain(r[0]!)) : rows.map(r => r.map(toPlain));
+  }
+
+  async set(place: string | RowPlace, value: Writable | readonly (readonly Writable[])[]): Promise<Finished> {
+    const cells: Content[][] = Array.isArray(value) ? value.map((r: readonly Writable[]) => r.map(toContent)) : [[toContent(value as Writable)]];
+    return this.#finished(await this.#placed(async book => {
+      if (typeof place !== 'string') return this.#tx([{ op: 'set', at: await this.#row(book, place), cells }]);
+      const p = findPlace(book, place);
+      if (p.is === 'column' || p.at.rows === null || p.at.cols === null) throw new GridletError('bad_range', words.limited);
+      if (!p.one && !Array.isArray(value)) throw new GridletError('bad_range', words.oneCell);
+      return this.#tx([{ op: 'set', at: p.at, cells }]);
+    }));
+  }
+  /** Reads the key column as it is now, because rows may have moved or been typed over. */
+  async #row(book: Book, { key, column, sheet: name }: RowPlace): Promise<Range> {
+    const rowKey = this.options.rowKey, none = () => new GridletError('no_key', words.noKeyColumn);
+    if (rowKey === undefined) throw none();
+    const sheet = name === undefined ? book.sheets.find(s => findColumn(s, rowKey) >= 0) : findSheet(book, name);
+    const keys = sheet ? findColumn(sheet, rowKey) : -1;
+    if (!sheet || keys < 0) throw none();
+    const col = findColumn(sheet, column);
+    if (col < 0) throw new GridletError('unknown', words.noColumn(column));
+    const { done } = await this.#send({ ask: 'read', at: { sheet: sheet.id, row: 0, col: keys, rows: null, cols: 1 } }, 'api', true);
+    const want = String(key), values = done.values ?? [];
+    let row = -1;
+    for (let i = sheet.headings; i < values.length; i++) if (keyOf(values[i]![0]) === want) {
+      if (row >= 0) throw new GridletError('bad_value', words.twoKeys(want)); // better than changing the wrong record
+      row = i;
+    }
+    if (row < 0) throw new GridletError('unknown', words.noKey(want));
+    return { sheet: sheet.id, row, col, rows: 1, cols: 1 };
+  }
+
+  async type(place: string, text: string): Promise<Finished> {
+    return this.#finished(await this.#placed(book => ({ ask: 'type', at: this.#cell(book, place), text })));
+  }
+  #cell(book: Book, place: string): CellRef {
+    const p = findPlace(book, place);
+    if (p.is !== 'cells' || !p.one) throw new GridletError('bad_range', words.oneCell);
+    return { sheet: p.at.sheet, row: p.at.row, col: p.at.col };
+  }
+  async apply({ label, ops }: { label?: string; ops: readonly HostOp[] }): Promise<Finished> {
+    return this.#finished(await this.#placed(book => {
+      const range = (text: string): Range => {
+        const p = findPlace(book, text);
+        return p.is === 'cells' ? p.at : { sheet: p.sheet.id, row: 0, col: p.col, rows: null, cols: 1 };
+      };
+      return this.#tx(ops.map(op => {
+        const o: Record<string, unknown> = { ...op };
+        if (typeof o.at === 'string') o.at = range(o.at);
+        if (op.op === 'move') {
+          if (typeof o.from === 'string') o.from = range(o.from);
+          if (typeof o.to === 'string') o.to = this.#cell(book, o.to);
+        }
+        return o as Op;
+      }), label);
+    }));
+  }
+  async undo(): Promise<Finished> { return this.#finished(await this.#send({ ask: 'undo' }, 'api')); }
+  async redo(): Promise<Finished> { return this.#finished(await this.#send({ ask: 'redo' }, 'api')); }
+
+  async load(book: Book | Rows, { trusted = true }: { trusted?: boolean } = {}): Promise<Finished> {
+    return this.#finished(await this.#load(toBook(book, nearestRegion(this.options.region ?? navigator.language)), trusted));
+  }
+  /** Allowed with `readOnly`: that is about people, and this is the host. */
+  #load(book: Book, trusted: boolean): Promise<Result> {
+    if (this.#gone) return Promise.reject(new GridletError('destroyed', words.destroyed));
+    return this.#session!.replace(book, trusted);
+  }
+  async save(): Promise<Book> { return (await this.#send({ ask: 'save' }, 'api')).done.book!; }
+
+  // ---- telling
+
+  get status(): Status {
+    const j = this.#journal, storage = j?.storage ?? 'off';
+    if (j && !j.editing) return { storage, editing: false, why: 'other_tab', message: words.otherTab };
+    if (this.options.readOnly) return { storage, editing: false, why: 'host', message: words.hostReadOnly };
+    return { storage, editing: true, message: storageWords[storage] };
+  }
+  async takeOver(): Promise<void> {
+    if (this.#gone) throw new GridletError('destroyed', words.destroyed);
+    const j = this.#journal!;
+    if (j.editing) return;
+    await this.#session!.reopen(() => j.takeOver());
+    this.#emit('status', this.status); this.#tell({ news: 'status', status: this.status });
+  }
+  on<K extends keyof Events>(event: K, f: (e: Events[K]) => void): () => void {
+    let set = this.#listeners.get(event);
+    if (!set) this.#listeners.set(event, set = new Set());
+    const one = (e: Events[K]) => f(e); // the same function may be added twice
+    set.add(one);
+    if (event === 'ready' && this.#ready) queueMicrotask(() => { if (set.has(one)) one(undefined as Events[K]); });
+    return () => { set.delete(one); };
+  }
+  #emit<K extends keyof Events>(event: K, e: Events[K]) {
+    for (const f of [...this.#listeners.get(event) ?? []]) try { (f as (e: Events[K]) => void)(e); } catch (x) { reportError(x); }
+  }
+  #tell(news: News) { try { this.#view?.tell?.(news); } catch (x) { reportError(x); } }
+
+  #changed(entry: JournalEntry, source: Transaction | undefined, changes: Change[] | undefined, asked: 'user' | 'api') {
+    if (this.#listeners.get('change')?.size) {
+      const undo = entry.j !== 'do', by = undo ? 'undo' as const : asked === 'api' ? 'api' as const : entry.tx.by;
+      const event: ChangeEvent = { tx: undo ? entry.tx : entry.tx.id, label: source?.label ?? '', by };
+      // Names may need a round trip. In a line, so that events keep the order of the changes.
+      this.#events = this.#events.then(async () => {
+        const known = changes?.length ? await this.#session!.known().catch(() => null) : null;
+        if (changes && (known || !changes.length)) event.cells = changes.map(c => {
+          const sheet = known!.outline.sheets.find(s => s.id === c.sheet), key = known!.keys.get(c.sheet)?.get(c.row);
+          const column = sheet?.columns.find(x => x.id === c.col)?.name ?? (sheet ? letters(positionOf(sheet.colOrder, c.col)) : '');
+          return { sheet: sheet?.name ?? '', ...(key === undefined ? {} : { key }), column, before: toPlain(c.before), after: toPlain(c.after) };
+        });
+        this.#emit('change', event);
+      });
+    }
+    if (this.#gone) return; // `destroy` sends the last one
+    this.#saveTimer ??= setTimeout(() => {
+      this.#saveTimer = undefined; this.#lastSave = performance.now();
+      this.#emit('save', () => this.save());
+    }, Math.max(0, this.#lastSave + 1000 - performance.now()));
+  }
+
+  // ---- the end
+
+  destroy(): Promise<void> {
+    return this.#gone ??= (async () => {
+      await null; // so that `#gone` is set before anything looks at it
+      this.#ends.abort(new GridletError('destroyed', words.destroyed));
+      const waiting = this.#ready;
+      let changed = this.#saveTimer !== undefined;
+      clearTimeout(this.#saveTimer);
+      const stop = this.on('change', () => { changed = true; });
+      await this.#session?.close(waiting ? async () => {
+        await this.#events;
+        if (!changed || !this.#listeners.get('save')?.size) return;
+        const { book } = (await this.#session!.ask({ ask: 'save' }, 'api')).done;
+        this.#emit('save', async () => book!); // the last chance to keep it
+      } : undefined);
+      stop();
+      if (!this.#session) await this.#journal?.close();
+      try { this.#view?.destroy(); } catch (x) { reportError(x); }
+      this.#view = null;
+      this.#host?.remove();
+      if (!this.#host) inUse.delete(this.element);
+      this.#listeners.clear();
+    })();
+  }
+}

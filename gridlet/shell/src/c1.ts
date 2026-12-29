@@ -104,12 +104,16 @@ export type Request =
   | { ask: 'window'; sheet: Id; row: number; col: number; rows: number; cols: number }
   | { ask: 'read'; at: Range }
   | { ask: 'save' }
+  | { ask: 'outline' }
   | { ask: 'run'; script: Id; handler: string }
   | { ask: 'answer'; pause: string; value: Value }
   | { ask: 'stop' };
 export interface Change { sheet: Id; row: RowId; col: ColId; before: Value; after: Value }
+export interface OutlineColumn { at: number; id: ColId; name?: string; px?: number; rule?: Source; total?: Source; keep?: Condition }
+export interface OutlineSheet { id: Id; name: string; headings: number; frozenRows: number; frozenCols: number; dataRows: number; shownRows: number; nextRow: number; nextCol: number; columns: OutlineColumn[]; buttons: Button[] }
+export interface Outline { name: string; region: string; sheets: OutlineSheet[]; names: NamedRange[]; looks: string[]; canUndo: boolean; canRedo: boolean }
 export type Reply =
-  | { say: 'done'; tx?: string; changes?: Change[]; book?: Book; values?: Value[][] }
+  | { say: 'done'; tx?: string; changes?: Change[]; book?: Book; outline?: Outline; values?: Value[][] }
   | { say: 'refused'; why: Refusal; op?: number; message: string }
   | { say: 'journal'; entry: JournalEntry }
   | { say: 'pause'; pause: string; wants: unknown }

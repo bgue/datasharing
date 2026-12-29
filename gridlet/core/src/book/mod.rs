@@ -1,5 +1,27 @@
 //! Packet B. Contract: C1. Holds everything that is saved, and nothing that is calculated.
 use crate::c1::*;
+use std::collections::{HashSet, VecDeque};
+
+mod change;
+mod load;
+mod ops;
+mod order;
+mod refs;
+mod requests;
+mod sheet;
+mod style;
+mod words;
+
+#[doc(hidden)]
+pub use refs::{use_stand_in, StandIn};
+pub use requests::{ops_for_copy, ops_for_fill, ops_for_type_all};
+
+use change::Change;
+use order::runs_of;
+use sheet::{Page, COLS, ROWS};
+
+/// How many steps can be undone.
+const HISTORY: usize = 200;
 
 pub struct Refused { pub why: Refusal, pub op: u32, pub message: String }
 /// What a transaction touched, for recalculation. Cells by sheet id, row id, column id.
@@ -12,39 +34,188 @@ pub struct Touched {
 }
 /// The book with its undo history. Inner structure is up to packet B: fast for 1,000,000 cells and for finding a cell by
 /// position or by id. Never copy the whole book for undo.
-pub struct Live { /* packet B */ }
+pub struct Live {
+    name: String,
+    region: String,
+    pages: Vec<Page>,
+    names: Vec<NamedRange>,
+    looks: Vec<NamedStyle>,
+    scripts: Vec<Script>,
+    ext: Option<std::collections::BTreeMap<String, serde_json::Value>>,
+    next_key: u32,
+    /// Every sheet id there has been, since none may be used twice.
+    used_ids: HashSet<Id>,
+    undos: VecDeque<Step>,
+    redos: Vec<Step>,
+}
+struct Step { id: String, changes: Vec<Change> }
 
 impl Live {
-    pub fn new(_book: Book) -> Result<Live, String> { todo!("packet B") }
-    /// Canonical form, C1 section 1.
-    pub fn save(&self) -> Book { todo!("packet B") }
-    pub fn apply(&mut self, _tx: &Transaction) -> Result<Touched, Refused> { todo!("packet B") }
-    /// The transaction undone, or None if there is none.
-    pub fn undo(&mut self) -> Option<(String, Touched)> { todo!("packet B") }
-    pub fn redo(&mut self) -> Option<(String, Touched)> { todo!("packet B") }
-    pub fn replay(&mut self, _entry: &JournalEntry) -> Result<(), String> { todo!("packet B") }
+    pub fn new(book: Book) -> Result<Live, String> { load::load(book) }
 
-    pub fn sheets(&self) -> Vec<(Id, String)> { todo!("packet B") }
-    pub fn sheet_info(&self, _sheet: &str) -> Option<SheetInfo> { todo!("packet B") }
-    pub fn content(&self, _sheet: &str, _row: u32, _col: u32) -> Option<&Content> { todo!("packet B") }
+    /// Canonical form, C1 section 1.
+    pub fn save(&self) -> Book {
+        let mut names = self.names.clone();
+        names.sort_by_cached_key(|n| (n.name.to_lowercase(), n.name.clone()));
+        let mut looks = self.looks.clone();
+        looks.sort_by_cached_key(|n| (n.name.to_lowercase(), n.name.clone()));
+        Book {
+            gridlet: BookGridlet::V0_1, name: self.name.clone(), region: self.region.clone(),
+            sheets: self.pages.iter().map(save_page).collect(), names, looks, scripts: self.scripts.clone(), ext: self.ext.clone(),
+        }
+    }
+
+    pub fn apply(&mut self, tx: &Transaction) -> Result<Touched, Refused> {
+        let mut log = ops::Log::default();
+        for (i, op) in tx.ops.iter().enumerate() {
+            if let Err((why, message)) = self.op(op, &mut log) {
+                self.roll_back(log);
+                return Err(Refused { why, op: i as u32, message });
+            }
+        }
+        self.redos.clear();
+        if self.undos.len() == HISTORY { self.undos.pop_front(); }
+        self.undos.push_back(Step { id: tx.id.clone(), changes: log.changes });
+        Ok(log.touched)
+    }
+
+    fn roll_back(&mut self, mut log: ops::Log) {
+        let mut ignored = Touched::default();
+        for change in log.changes.iter_mut().rev() { self.swap(change, &mut ignored); }
+        // Ids handed out by a refused transaction were never used: it isn't journalled, so replay must not see them.
+        for &(key, rows, old) in log.nexts.iter().rev() {
+            if let Some(p) = self.pages.iter_mut().find(|p| p.key == key) {
+                if rows { p.next_row = old } else { p.next_col = old }
+            }
+        }
+        for id in &log.new_ids { self.used_ids.remove(id); }
+    }
+
+    /// The transaction undone, or None if there is none.
+    pub fn undo(&mut self) -> Option<(String, Touched)> {
+        let mut step = self.undos.pop_back()?;
+        let mut touched = Touched::default();
+        for change in step.changes.iter_mut().rev() { self.swap(change, &mut touched); }
+        let id = step.id.clone();
+        self.redos.push(step);
+        Some((id, touched))
+    }
+    pub fn redo(&mut self) -> Option<(String, Touched)> {
+        let mut step = self.redos.pop()?;
+        let mut touched = Touched::default();
+        for change in step.changes.iter_mut() { self.swap(change, &mut touched); }
+        let id = step.id.clone();
+        self.undos.push_back(step);
+        Some((id, touched))
+    }
+    pub fn replay(&mut self, entry: &JournalEntry) -> Result<(), String> {
+        match entry {
+            JournalEntry::Do { tx } => self.apply(tx).map(drop).map_err(|r| format!("{} (operation {} of {})", r.message, r.op, tx.id)),
+            // Looked at first, so that a journal that doesn't fit changes nothing.
+            JournalEntry::Undo { tx } => match self.undos.back() {
+                Some(s) if &s.id == tx => { self.undo(); Ok(()) }
+                _ => Err(format!("the journal undoes {tx}, which is not the last step")),
+            },
+            JournalEntry::Redo { tx } => match self.redos.last() {
+                Some(s) if &s.id == tx => { self.redo(); Ok(()) }
+                _ => Err(format!("the journal redoes {tx}, which is not the next step")),
+            },
+        }
+    }
+
+    fn page(&self, sheet: &str) -> Option<&Page> { self.pages.iter().find(|p| p.id == sheet) }
+
+    pub fn sheets(&self) -> Vec<(Id, String)> { self.pages.iter().map(|p| (p.id.clone(), p.name.clone())).collect() }
+    pub fn sheet_info(&self, sheet: &str) -> Option<SheetInfo> {
+        let p = self.page(sheet)?;
+        let mut columns: Vec<(u32, Column)> = p.columns.values()
+            .filter(|c| c.name.is_some() || c.rule.is_some() || c.total.is_some() || c.checks.is_some() || c.keep.is_some())
+            .filter_map(|c| Some((p.cols.pos_of(c.id)?, c.clone()))).collect();
+        columns.sort_unstable_by_key(|c| c.0);
+        Some(SheetInfo {
+            name: p.name.clone(), headings: p.headings, data: p.data(), next_row: p.next_row, next_col: p.next_col,
+            hidden: p.hidden.clone(), whens: p.whens.clone(), columns,
+        })
+    }
+    pub fn content(&self, sheet: &str, row: u32, col: u32) -> Option<&Content> {
+        let p = self.page(sheet)?;
+        if row >= ROWS || col >= COLS { return None; }
+        p.cell(p.rows.id_at(row), p.cols.id_at(col))?.content.as_ref()
+    }
     /// Every cell with content, by position: row, column.
-    pub fn each_content(&self, _sheet: &str, _f: &mut dyn FnMut(u32, u32, &Content)) { todo!("packet B") }
-    pub fn row_id(&self, _sheet: &str, _row: u32) -> Option<RowId> { todo!("packet B") }
-    pub fn row_at(&self, _sheet: &str, _id: RowId) -> Option<u32> { todo!("packet B") }
-    pub fn col_id(&self, _sheet: &str, _col: u32) -> Option<ColId> { todo!("packet B") }
-    pub fn col_at(&self, _sheet: &str, _id: ColId) -> Option<u32> { todo!("packet B") }
+    pub fn each_content(&self, sheet: &str, f: &mut dyn FnMut(u32, u32, &Content)) {
+        let Some(p) = self.page(sheet) else { return };
+        let mut lines: Vec<_> = p.cells.iter().filter_map(|(&r, line)| Some((p.rows.pos_of(r)?, line))).collect();
+        lines.sort_unstable_by_key(|l| l.0);
+        let mut across = Vec::new();
+        for (row, line) in lines {
+            across.clear();
+            across.extend(line.iter().filter_map(|(c, d)| Some((p.cols.pos_of(*c)?, d.content.as_ref()?))));
+            across.sort_unstable_by_key(|c| c.0);
+            for &(col, content) in &across { f(row, col, content); }
+        }
+    }
+    pub fn row_id(&self, sheet: &str, row: u32) -> Option<RowId> { self.page(sheet).filter(|_| row < ROWS).map(|p| p.rows.id_at(row)) }
+    pub fn row_at(&self, sheet: &str, id: RowId) -> Option<u32> { self.page(sheet)?.rows.pos_of(id) }
+    pub fn col_id(&self, sheet: &str, col: u32) -> Option<ColId> { self.page(sheet).filter(|_| col < COLS).map(|p| p.cols.id_at(col)) }
+    pub fn col_at(&self, sheet: &str, id: ColId) -> Option<u32> { self.page(sheet)?.cols.pos_of(id) }
     /// Stored style, all levels combined except host CSS and conditional styles.
-    pub fn style(&self, _sheet: &str, _row: u32, _col: u32) -> Style { todo!("packet B") }
-    pub fn region(&self) -> &str { todo!("packet B") }
-    pub fn names(&self) -> Vec<NamedRange> { todo!("packet B") }
+    pub fn style(&self, sheet: &str, row: u32, col: u32) -> Style {
+        let mut out = style::empty();
+        let Some(p) = self.page(sheet).filter(|_| row < ROWS && col < COLS) else { return out };
+        let (r, c) = (p.rows.id_at(row), p.cols.id_at(col));
+        let levels = [
+            p.style.as_ref(), p.columns.get(&c).and_then(|m| m.style.as_ref()), p.row_meta.get(&r).and_then(|m| m.style.as_ref()),
+            p.cell(r, c).and_then(|d| d.style.as_deref()),
+        ];
+        for level in levels.into_iter().flatten() {
+            if let Some(Some(look)) = &level.look {
+                if let Some(named) = self.look(look) { style::merge(&mut out, &named.style); }
+            }
+            style::merge(&mut out, level);
+        }
+        out.look = None;
+        out
+    }
+    fn look(&self, name: &str) -> Option<&NamedStyle> {
+        let name = name.to_lowercase();
+        self.looks.iter().find(|l| l.name.to_lowercase() == name)
+    }
+    pub fn region(&self) -> &str { &self.region }
+    pub fn names(&self) -> Vec<NamedRange> {
+        let mut names = self.names.clone();
+        names.sort_by_cached_key(|n| (n.name.to_lowercase(), n.name.clone()));
+        names
+    }
 }
+
+fn save_page(p: &Page) -> Sheet {
+    let mut columns: Vec<(u32, &Column)> = p.columns.values().filter_map(|c| Some((p.cols.pos_of(c.id)?, c))).collect();
+    columns.sort_unstable_by_key(|c| c.0);
+    let mut rows: Vec<(u32, &Row)> = p.row_meta.values().filter_map(|r| Some((p.rows.pos_of(r.id)?, r))).collect();
+    rows.sort_unstable_by_key(|r| r.0);
+    let mut lines: Vec<_> = p.cells.iter().filter_map(|(&r, line)| Some((p.rows.pos_of(r)?, r, line))).collect();
+    lines.sort_unstable_by_key(|l| l.0);
+    let mut cells = Vec::new();
+    for (_, row, line) in lines {
+        let mut across: Vec<_> = line.iter().filter_map(|(c, d)| Some((p.cols.pos_of(*c)?, *c, d))).collect();
+        across.sort_unstable_by_key(|c| c.0);
+        cells.extend(across.into_iter().map(|(_, col, d)| Cell {
+            row, col, content: d.content.clone(), style: d.style.as_deref().cloned(), last: None,
+        }));
+    }
+    Sheet {
+        id: p.id.clone(), name: p.name.clone(), rowOrder: p.rows.runs().to_vec(), colOrder: p.cols.runs().to_vec(),
+        nextRow: p.next_row, nextCol: p.next_col, headings: p.headings, frozenRows: p.frozen_rows, frozenCols: p.frozen_cols,
+        style: p.style.clone(), columns: columns.into_iter().map(|c| c.1.clone()).collect(),
+        rows: rows.into_iter().map(|r| r.1.clone()).collect(), hidden: p.hidden.clone(), cells,
+        whens: p.whens.clone(), buttons: p.buttons.clone(),
+    }
+}
+
 pub struct SheetInfo {
     pub name: String, pub headings: u32, /** First data row and how many, C1 section 1. */ pub data: (u32, u32),
     pub next_row: u32, pub next_col: u32, pub hidden: Vec<Run>, pub whens: Vec<When>,
     /// Columns with a name, rule, total, checks or filter, by position.
     pub columns: Vec<(u32, Column)>,
 }
-/// Requests that need no calculated values, C1 section 9: the operations they become.
-pub fn ops_for_copy(_live: &Live, _from: &Range, _to: &CellRef, _what: &str) -> Result<Vec<Op>, Refused> { todo!("packet B") }
-pub fn ops_for_fill(_live: &Live, _from: &Range, _to: &Range) -> Result<Vec<Op>, Refused> { todo!("packet B") }
-pub fn ops_for_type_all(_live: &Live, _at: &[Range], _from: &CellRef, _content: &Content) -> Result<Vec<Op>, Refused> { todo!("packet B") }

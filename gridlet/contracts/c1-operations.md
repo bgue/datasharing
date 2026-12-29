@@ -30,7 +30,7 @@ Types are in [c1-types.json](c1-types.json). This page says what they mean.
 
 - `rows: null` means all rows, and `row` must then be 0. `cols: null` means all columns, and `col` must be 0.
 - A range must fit inside the sheet and have at least one row and column. Otherwise: `bad_range`.
-- An id, look or range name that doesn't exist: `unknown`.
+- An id or range name that doesn't exist: `unknown`. An unknown look inside a style: `bad_value`.
 - If several reasons apply to one operation, the first of these is given: `locked` or `read_only`, `unknown`, `bad_range`, `limit`, `shape`, `bad_name`, `name_taken`, `bad_value`, `not_blank`.
 
 ## 4. What each operation does
@@ -134,6 +134,8 @@ A request is what a person or host asks for; the core turns it into operations.
 - `copy`: hidden rows are left out of the source.
 - `sort_by`: compares calculated values, by C2 section 4. Keys are used in turn. Blanks are always last, even when `down`. Problems come just before blanks. Equal rows keep their order. If a key cell is `waiting`: refused with `waiting`. With no data rows, nothing happens.
 - `filter_by`: works out `hidden` from every column's condition together. A row shows if all hold.
+- `outline`: everything the screen needs besides cells: sheets, column names and widths, buttons. `at` is the column's position, `dataRows` the position after the last data row, `shownRows` how many rows aren't hidden. Quick for any size of book.
+- `read` with `rows: null` gives rows 0 up to the last with content.
 - `window`: from now on, send views of this window whenever it changes. Rows are counted **without hidden rows**.
 
 With hidden rows, a host or the screen sends one operation per visible block for style, clear, set and delete.
