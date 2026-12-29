@@ -55,7 +55,11 @@ export class Editor {
   get input() { return this.open?.via === 'line' ? this.g.line.input : this.box; }
   get inCell() { return this.open?.via === 'cell'; }
 
-  focus() { if (this.g.root.activeElement !== this.box) this.box.focus({ preventScroll: true }); }
+  focus() {
+    if (this.g.root.activeElement !== this.box) return this.box.focus({ preventScroll: true });
+    // Chromium gives focus back when a window closes, but not always the caret, and then letters go nowhere.
+    if (!this.open) this.box.setSelectionRange(0, 0);
+  }
   /** Names the active cell for screen readers. While typing, the box speaks for itself. */
   name(id: string) { if (this.named !== id) { this.named = id; if (!this.open) this.box.setAttribute('aria-activedescendant', id); } }
   /** On touch screens the keyboard must stay away until someone edits. */

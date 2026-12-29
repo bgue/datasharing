@@ -26,7 +26,7 @@ export interface View {
   text(i: number): string;
 }
 
-export interface ColumnInfo { col: number; name?: string; px?: number; total?: { text: string; kind: number } }
+export interface ColumnInfo { col: number; name?: string; px?: number; total?: { text: string; kind: number }; /** It has a condition that hides rows. */ filtered?: boolean }
 
 /** What the screen must know about the sheet that isn't in a view. All rows and columns are positions. */
 export interface Layout {

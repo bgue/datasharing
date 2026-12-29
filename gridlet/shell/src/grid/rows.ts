@@ -248,8 +248,8 @@ export class Rows {
     }
     cols.forEach((col, i) => {
       const h = this.headings[i]!, info = this.names.get(col), name = info?.name ?? '', text = letters(col) + ' ' + name;
-      const css = `left:${side + axis.start(col)}px;width:${axis.size(col)}px;`, cls = 'heading' + (name ? '' : ' only') + (this.numeric.has(col) ? ' num' : '');
-      if (h.text !== text) { h.text = text; h.el.replaceChildren(make('small', '', {}, letters(col)), ' ', make('b', '', {}, name), make('span', 'grip')); if (name) h.el.title = name; else h.el.removeAttribute('title'); }
+      const css = `left:${side + axis.start(col)}px;width:${axis.size(col)}px;`, cls = 'heading' + (name ? '' : ' only') + (this.numeric.has(col) ? ' num' : '') + (info?.filtered ? ' kept' : '');
+      if (h.text !== text) { h.text = text; h.el.replaceChildren(make('small', '', {}, letters(col)), ' ', make('b', '', {}, name), make('span', 'more'), make('span', 'grip')); if (name) h.el.title = name; else h.el.removeAttribute('title'); }
       if (h.cls !== cls) { h.el.className = h.cls = cls; h.el.classList.toggle('in', h.selected); }
       if (h.css !== css) h.el.style.cssText = h.css = css;
       h.el.setAttribute('aria-colindex', String(col + 2));

@@ -3,6 +3,7 @@ import { cellName, letters, type Pos, type Rect, rectName, toRange, toRef, whole
 import type { Grid } from '../grid/grid';
 import { COLS, FLAG, KIND, ROWS } from '../grid/port';
 import { readTabs } from '../edit/clipboard';
+import { showAll } from './filter';
 import { words } from './words';
 
 /** What was pressed. */
@@ -15,6 +16,10 @@ export interface Around {
   buttons(): { label: string; run: () => void }[];
   style(): void;
   name(col: number, was: string): void;
+  filter(sheet: OutlineSheet, col: number, id: ColId): void;
+  /** What can be done with the sheet, and the other sheets to go to. */
+  sheets(): Action[];
+  others(): Action[];
 }
 const MAC = /Mac|iP(hone|ad)/.test(navigator.platform), ctrl = (k: string) => MAC ? `⌘${k}` : `Ctrl ${k}`;
 const AT_ONCE = 5000; // rows looked through at a time
@@ -46,6 +51,7 @@ export async function actions(g: Grid, around: Around): Promise<Action[]> {
     };
     act((text ? words.aToZ : words.smallest)(name), () => sort(false), ['cell', 'column']);
     act((text ? words.zToA : words.biggest)(name), () => sort(true), ['column']);
+    act(words.filter(name), async () => around.filter(s, col, await id(col)), ['column']);
     const total = (src: string | null) => async () => {
       const r = await change(words.labels.total, { op: 'total', sheet, column: await id(col), src: src === null ? null : { text: src, dialect: 'patter' } });
       if (src !== null && r?.say === 'done') g.notes.show(words.totalled, undo);
@@ -81,6 +87,8 @@ export async function actions(g: Grid, around: Around): Promise<Action[]> {
   act(words.paste, () => g.clip.paste(), [], ctrl('V'));
   act(words.undo, () => g.send({ ask: 'undo' }), [], ctrl('Z')); act(words.redo, () => g.send({ ask: 'redo' }), [], ctrl('Y'));
   out.push({ label: words.several, run: () => g.selectSeveral(), safe: true });
+  if (s.columns.some(c => c.keep)) act(words.showAll, () => showAll(g, s));
+  out.push(...around.others().map(a => ({ ...a, safe: true })), ...around.sheets());
   for (const b of around.buttons()) act(words.run(b.label), b.run);
   if (around.scripts) act(words.scripts, around.scripts);
   const { el } = g.line;

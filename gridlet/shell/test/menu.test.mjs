@@ -125,9 +125,47 @@ for (const allowed of [true, false]) test(`cut, copy and paste from the menu, ${
   if (allowed) { await p.evaluate(() => navigator.clipboard.writeText('1\t2\n3\t4')); await s.right(s.cell(7, 0), 'Paste'); await until(() => s.all('a8:b9'), [[1, 2], [3, 4]]); }
 });
 
+test('typing works at once after every window, however it was closed', async t => {
+  const p = await open(t), s = await stall(p), lands = async what => { await s.cell(5, 1).click(); await p.keyboard.type('9'); await s.key('Enter'); await until(async () => (await s.all('b6'))[0][0], 9, what); await s.key('Control+z'); await until(async () => (await s.all('b6'))[0][0], null, what); };
+  const press = name => s.dialog.getByRole('button', { name, exact: true }).click();
+  for (const [what, item, button] of [['style', 'Style…', 'OK'], ['name', 'Name column B…', 'OK'], ['name, cross', 'Name column B…', 'Close'], ['filter', 'Show only some column B…', 'OK'], ['filter, cross', 'Show only some column B…', 'Close']]) {
+    await s.head(1).click({ button: 'right' }); await s.item(item).click(); await press(button); await until(() => s.dialog.count(), 0, what); await lands(what);
+  }
+  await s.root.getByRole('button', { name: 'Do…' }).click(); await press('Close'); await lands('list');
+});
+
 test('read-only: only what changes nothing', async t => {
   const p = await open(t), s = await stall(p, { readOnly: true });
   await s.cell(1, 1).click({ button: 'right' }); await s.menu.waitFor(); assert.deepEqual(await s.menu.getByRole('menuitem').allTextContents(), ['Copy', 'More…']);
+});
+
+test('sheets: add, turn, rename, move, delete, and each keeps its place', async t => {
+  const p = await open(t), s = await stall(p), tab = name => s.root.getByRole('tab', { name, exact: true }), at = () => s.root.locator('.at').textContent(), tabs = want => until(() => s.root.getByRole('tab').allTextContents(), want, 'tabs:');
+  assert.equal(await s.root.locator('.tabs').isVisible(), false); await p.evaluate(() => T.g.apply({ label: 'x', ops: [{ op: 'name', target: { target: 'sheet', sheet: 's1' }, to: 'Shop' }] }));
+  await s.cell(2, 1).click(); await s.act('Add a sheet'); await tabs(['Shop', 'Sheet 2']); await until(at, 'A1'); await until(() => tab('Sheet 2').getAttribute('aria-selected'), 'true');
+  await p.keyboard.type('=Shop!b3*2'); await s.key('Enter'); await until(() => s.cell(0, 0).textContent(), '10'); await shot(p, 'tabs');
+  await tab('Shop').click(); await until(at, 'B3'); await until(() => s.cell(0, 0).textContent(), 'Item'); await p.keyboard.type('7'); await s.key('Enter'); await tab('Sheet 2').click(); await until(at, 'A2'); await until(() => s.cell(0, 0).textContent(), '14');
+  await tab('Sheet 2').click(); await s.item('Rename "Sheet 2"…').click(); await s.dialog.getByRole('textbox').fill('shop'); await s.key('Enter'); await s.dialog.locator('.wrong:not([hidden])').waitFor(); await s.dialog.getByRole('textbox').fill('Sums'); await s.key('Enter'); await tabs(['Shop', 'Sums']);
+  await tab('Sums').click({ button: 'right' }); await s.item('Move this sheet left').click(); await tabs(['Sums', 'Shop']);
+  await tab('Shop').click(); await s.root.getByRole('button', { name: 'Add a sheet' }).click(); await tabs(['Sums', 'Shop', 'Sheet 3']);
+  await tab('Sheet 3').focus(); await s.key('ArrowLeft'); await until(() => tab('Shop').getAttribute('aria-selected'), 'true'); await tab('Shop').click(); await s.item('Delete "Shop"').click(); await tabs(['Sums', 'Sheet 3']);
+  await s.note.getByRole('button', { name: 'Undo' }).click(); await tabs(['Sums', 'Shop', 'Sheet 3']);
+  // Going to another sheet finishes what was being typed.
+  await tab('Sheet 3').click(); await until(at, 'A1'); await p.keyboard.type('hello'); await tab('Shop').click(); await tab('Sheet 3').click(); await until(() => s.cell(0, 0).textContent(), 'hello');
+});
+
+test('filters: by ticking, by number, by text; the strip shows all again', async t => {
+  const p = await open(t), s = await stall(p), strip = s.root.locator('.strip'), rows = want => until(() => p.evaluate(() => [...T.el.querySelector('grid-let').shadowRoot.querySelectorAll('.body .row')].slice(0, 4).map(r => r.children[1].textContent)), want, 'rows:'), ok = () => s.dialog.getByRole('button', { name: 'OK' }).click();
+  await s.right(s.cell(0, 0), 'More…').catch(() => {}); await s.dialog.getByRole('button', { name: 'Keep row 1 on top as headings' }).click();
+  await s.right(s.head(3), 'Add up column D'); const total = s.root.locator('.tots [aria-colindex="5"]'); await until(() => total.textContent(), '21.5');
+  // The little arrow in a selected heading opens the same menu.
+  await s.head(0).locator('.more').click(); await s.item('Show only some column A…').click(); await s.dialog.getByLabel('Jam').uncheck(); await shot(p, 'filter'); await ok();
+  await rows(['Item', 'Tea', 'Ice', '']); assert.match(await strip.textContent(), /^Showing 2 of 3 rows\./); await until(() => total.textContent(), '21.5'); await shot(p, 'filtered');
+  await s.head(1).click({ button: 'right' }); await s.item('Show only some column B…').click(); await s.dialog.getByRole('combobox').selectOption('more'); await ok(); await until(() => s.dialog.locator('.wrong').textContent(), 'Fill this in first.');
+  await s.dialog.getByRole('textbox').fill('2'); await ok(); await rows(['Item', 'Tea', '', '']); await s.cell(1, 1).click(); await p.keyboard.type('1'); await s.key('Enter'); await strip.getByRole('button', { name: 'Check again' }).click(); await until(async () => /^Showing 0 of 3/.test(await strip.textContent()), true);
+  await strip.getByRole('button', { name: 'Show all' }).click(); await rows(['Item', 'Tea', 'Jam', 'Ice']); assert.equal(await strip.isVisible(), false); await s.key('Control+z'); await until(async () => /^Showing 0 of 3/.test(await strip.textContent()), true); await strip.getByRole('button', { name: 'Show all' }).click();
+  await s.head(0).click({ button: 'right' }); await s.item('Show only some column A…').click(); await s.dialog.getByRole('combobox').selectOption('contains'); await s.dialog.getByRole('textbox').fill('E'); await ok(); await rows(['Item', 'Tea', 'Ice', '']);
+  await s.head(0).click({ button: 'right' }); await s.item('Show only some column A…').click(); assert.equal(await s.dialog.getByRole('textbox').inputValue(), 'E'); await s.dialog.getByRole('button', { name: 'Show all of them' }).click(); await until(() => strip.isVisible(), false);
 });
 
 for (const device of ['tablet', 'phone']) test(`press and hold on a ${device}`, async t => {
@@ -142,5 +180,6 @@ for (const device of ['tablet', 'phone']) test(`press and hold on a ${device}`, 
   await s.item('Delete this row').tap(); await s.have([TOP, TEA, ICE, NONE]);
   await hold(s.head(1)); await s.item('Sort by column B, biggest first').tap(); await s.have([TOP, TEA, ICE, NONE]);
   await hold(s.cell(1, 1)); await s.item('Style…').tap(); await s.dialog.getByRole('button', { name: 'Yellow' }).tap(); await shot(p, `${device}-style`); await s.dialog.getByRole('button', { name: 'OK' }).tap();
+  await s.act('Add a sheet'); await s.root.getByRole('tab', { name: 'Sheet 2' }).waitFor(); await s.root.getByRole('tab').first().tap(); await until(() => s.cell(0, 0).textContent(), 'Item'); await s.head(1).tap(); await s.head(1).locator('.more').tap(); await s.item('Show only some column B…').tap(); await shot(p, `${device}-filter`); await s.dialog.getByLabel('2.5').tap(); await s.dialog.getByRole('button', { name: 'OK' }).tap(); await s.root.locator('.strip').waitFor(); await shot(p, `${device}-tabs`);
   await s.root.getByRole('button', { name: 'Do…' }).tap(); await s.dialog.getByRole('searchbox').waitFor(); await shot(p, `${device}-do`);
 });

@@ -18,6 +18,8 @@ export function box(within: Element, cls: string, leave: () => void) {
   d.addEventListener('cancel', e => { e.preventDefault(); leave(); });
   // Browsers may close it at a second Escape whatever we say, so Escape never gets that far.
   d.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape' && !e.isComposing) { e.preventDefault(); leave(); } });
+  // Chromium gives focus back to the sheet, but not always the caret, and then letters go nowhere.
+  d.addEventListener('close', () => { const a = (d.getRootNode() as ShadowRoot).activeElement; if (a instanceof HTMLTextAreaElement && !a.value) a.setSelectionRange(0, 0); });
   within.append(d);
   return d;
 }

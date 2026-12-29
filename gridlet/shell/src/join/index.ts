@@ -1,6 +1,6 @@
 import { type Answered, GridletError, type News, type RowFacts, type Shown, type Stage, type View } from '../bridge/index';
 import type { Button, Outline, Request } from '../c1';
-import { letters, rectName, toRange } from '../grid/address';
+import { letters, type Pos, rectName, toRange } from '../grid/address';
 import { Grid, type GridOptions } from '../grid/grid';
 import { COLS, KIND, type Layout, type News as Heard, type Port, type Result } from '../grid/port';
 import { words } from '../grid/words';
@@ -22,10 +22,14 @@ export class GridView implements View {
   /** The layout as last sent to the grid, to leave out news that isn't any. */
   #sent = '';
   #selected = '';
-  #busy = false;
+  #asking: Promise<void> | null = null;
   #again = false;
   /** The storage message the person has closed. */
   #hidden = '';
+  /** The sheet to show next, and where people were on the others. */
+  #next = '';
+  #places = new Map<string, Pos>();
+  #outline!: Outline;
   #gone = false;
 
   constructor(private options: ViewOptions = {}) {}
@@ -52,7 +56,8 @@ export class GridView implements View {
       outline: () => this.#facts(),
       buttons: () => this.#buttons.map(({ label }) => ({ label, run: () => { void this.#player!.run('', `click of [${label}]`, label); } })),
       ...(writer ? { scripts: () => { void writer.open(); } } : {}),
-    });
+    }, { region: () => this.#region, turn: id => this.#turn(id) });
+    this.#tellMenu();
     this.#player.buttons(this.#buttons);
     this.#state();
     this.#refresh(); // for whatever changed while the grid was being made
@@ -69,7 +74,7 @@ export class GridView implements View {
   }
   tell(news: News) {
     switch (news.news) {
-      case 'outline': return this.#refresh();
+      case 'outline': void this.#refresh(); return;
       case 'status': return this.#state();
       case 'pause': return this.#player?.pause(news.pause, news.wants);
       case 'restarted': return this.#hear({ news: 'note', message: news.message });
@@ -106,8 +111,8 @@ export class GridView implements View {
   // ---- what the grid is told
 
   async #learn(): Promise<Layout> {
-    const outline = await this.#stage.outline(), now: Layout | undefined = this.#layout;
-    const sheet = outline.sheets.find(s => s.id === now?.sheet) ?? outline.sheets[0]!;
+    const outline = this.#outline = await this.#stage.outline(), now: Layout | undefined = this.#layout;
+    const sheet = outline.sheets.find(s => s.id === this.#next) ?? outline.sheets.find(s => s.id === now?.sheet) ?? outline.sheets[0]!;
     this.#region = outline.region; this.#buttons = sheet.buttons;
     return layoutOf(sheet, await this.#totals(sheet), await this.#stage.rows(sheet.id), now?.sheet === sheet.id ? now.used.cols : 0);
   }
@@ -124,31 +129,56 @@ export class GridView implements View {
   /** C1 can't say yet what a total comes to, so only the kind that the menu makes is shown: a sum of its own column. */
   async #totals(sheet: Outline['sheets'][number]) {
     const out = new Map<number, string>(), mark = new Intl.NumberFormat(this.#region).format(1.5)[1]!;
+    // As many decimals as the column shows.
+    const places = (t: string) => { const i = t.lastIndexOf(mark); return i < 0 ? 0 : /^\d*/.exec(t.slice(i + 1))![0].length; };
+    const fit = (sum: string, col: number) => {
+      const cell = this.#grid?.rows.peek({ row: sheet.headings, col }), want = cell?.kind === KIND.number ? places(cell.text) : 0, has = places(sum);
+      return /^-?[\d.,\s\u00a0\u202f'’]+$/.test(sum) && want > has ? sum + (has ? '' : mark) + '0'.repeat(want - has) : sum;
+    };
     await Promise.all(sheet.columns.map(async c => {
       const inside = /^\s*=?\s*sum\(\s*(.*?)\s*\)\s*$/i.exec(c.total?.text ?? '')?.[1]?.toLowerCase(), l = letters(c.at).toLowerCase();
       if (inside !== `${l}:${l}` && (!c.name || inside !== c.name.toLowerCase() && inside !== `[${c.name.toLowerCase()}]`)) return;
+      // The core's summary leaves hidden rows out, and `sum` in a cell doesn't, so then it is added up here.
+      if (sheet.hidden.length) {
+        const { values } = await this.#stage.ask({ ask: 'read', at: { sheet: sheet.id, row: 0, col: c.at, rows: null, cols: 1 } });
+        let sum = 0, lost = 0;
+        for (const [v] of values ?? []) if (v?.t === 'number') { const t = sum + v.v; lost += Math.abs(sum) >= Math.abs(v.v) ? sum - t + v.v : v.v - t + sum; sum = t; }
+        out.set(c.at, fit(new Intl.NumberFormat(this.#region, { useGrouping: false, maximumSignificantDigits: 15 }).format(sum + lost), c.at)); return;
+      }
       const { summary } = await this.#stage.ask({ ask: 'summary', at: [{ sheet: sheet.id, row: 0, col: c.at, rows: null, cols: 1 }] }).catch(() => ({ summary: undefined }));
-      let sum = summary?.sum ?? '0';
-      // As many decimals as the column shows.
-      const places = (t: string) => { const i = t.lastIndexOf(mark); return i < 0 ? 0 : /^\d*/.exec(t.slice(i + 1))![0].length; };
-      const cell = this.#grid?.rows.peek({ row: sheet.headings, col: c.at }), want = cell?.kind === KIND.number ? places(cell.text) : 0, has = places(sum);
-      if (/^-?[\d.,\s\u00a0\u202f'’]+$/.test(sum) && want > has) sum += (has ? '' : mark) + '0'.repeat(want - has);
-      out.set(c.at, sum);
+      out.set(c.at, fit(summary?.sum ?? '0', c.at));
     }));
     return out;
   }
+  #tellMenu() {
+    const { sheets } = this.#outline, s = sheets.find(s => s.id === this.#layout.sheet)!, all = Math.max(0, s.dataRows - s.headings);
+    this.#menu?.learn({ all: sheets.map(({ id, name }) => ({ id, name })), now: s.id }, all - s.hidden.reduce((n, h) => n + h.count, 0), all);
+  }
+  /** Shows another sheet, where it was left. */
+  async #turn(id: string) {
+    const grid = this.#grid; if (!grid || id === this.#layout.sheet) return;
+    grid.editor.commit();
+    this.#places.set(this.#layout.sheet, grid.sel.active);
+    this.#next = id;
+    await this.#refresh();
+    if (this.#layout.sheet === id && this.#grid) { grid.go(this.#places.get(id) ?? { row: 0, col: 0 }); }
+  }
   /** One question at a time: while it is out, only the last wish counts. */
-  #refresh() {
-    if (!this.#grid) return;
-    if (this.#busy) { this.#again = true; return; }
-    this.#busy = true; this.#again = false;
-    this.#learn().then(layout => {
-      this.#player?.buttons(this.#buttons);
-      const text = JSON.stringify(layout);
-      if (text === this.#sent || this.#gone) return;
-      this.#layout = layout; this.#sent = text;
-      this.#hear({ news: 'layout', layout });
-    }, () => {}).finally(() => { this.#busy = false; if (this.#again) this.#refresh(); });
+  #refresh(): Promise<void> {
+    if (!this.#grid) return Promise.resolve();
+    this.#again = true;
+    return this.#asking ??= (async () => {
+      while (this.#again && !this.#gone) {
+        this.#again = false;
+        const layout = await this.#learn().catch(() => null); if (!layout || this.#gone) continue;
+        if (this.#next === layout.sheet) this.#next = '';
+        this.#player?.buttons(this.#buttons);
+        const text = JSON.stringify(layout), other = text !== this.#sent;
+        this.#layout = layout; this.#sent = text;
+        this.#tellMenu();
+        if (other) this.#hear({ news: 'layout', layout });
+      }
+    })().finally(() => { this.#asking = null; });
   }
   #state() {
     const { storage, editing, why, message } = this.#stage.status(), failing = storage !== 'kept' && storage !== 'off';
@@ -163,7 +193,7 @@ export class GridView implements View {
 function layoutOf(s: Outline['sheets'][number], totals: Map<number, string>, { hidden, heights }: RowFacts, seen: number): Layout {
   return {
     sheet: s.id, name: s.name, hidden, rows: heights,
-    columns: s.columns.map(({ at, name, px }) => ({ col: at, name, px, ...(totals.has(at) ? { total: { text: totals.get(at)!, kind: KIND.number } } : {}) })),
+    columns: s.columns.map(({ at, name, px, keep }) => ({ col: at, name, px, ...(keep ? { filtered: true } : {}), ...(totals.has(at) ? { total: { text: totals.get(at)!, kind: KIND.number } } : {}) })),
     used: { rows: s.dataRows, cols: Math.max(seen, s.usedCols, ...s.columns.map(c => c.at + 1)), more: true },
   };
 }

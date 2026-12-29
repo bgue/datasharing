@@ -1,10 +1,12 @@
-import type { Op, Style } from '../c1';
+import type { Id, Op, OutlineSheet, Style } from '../c1';
 import { letters } from '../grid/address';
 import type { Grid } from '../grid/grid';
 import { make } from '../grid/rows';
 import { box, button, cross } from '../script/parts';
 import { type Action, actions, area, type Around, elsewhere, placeOf } from './actions';
+import { filterAgain, filterWindow, showAll, Strip } from './filter';
 import { css } from './look';
+import { type Sheets, Tabs } from './tabs';
 import { words } from './words';
 
 const FEW = 6; // besides cut, copy and paste
@@ -20,12 +22,22 @@ export class Menu {
   private dress: HTMLDialogElement;
   private ask: HTMLDialogElement;
   private around: Around;
-  constructor(private g: Grid, around: Omit<Around, 'style' | 'name'>) {
+  private tabs: Tabs;
+  private strip: Strip;
+  private sheets: Sheets = { all: [], now: '' };
+  constructor(private g: Grid, around: Omit<Around, 'style' | 'name' | 'filter' | 'sheets' | 'others'>, private more: { region(): string; turn(id: Id): Promise<void> }) {
     try { const s = new CSSStyleSheet(); s.replaceSync(css); g.root.adoptedStyleSheets.push(s); } catch { g.root.append(make('style', '', {}, css)); }
-    this.around = { ...around, style: () => this.style(), name: (col, was) => this.name(col, was) };
+    this.around = { ...around, style: () => this.style(), name: (col, was) => this.name(col, was),
+      filter: (s, col, id) => { void filterWindow(g, this.ask, more.region(), s, col, id); }, sheets: () => this.tabs.actions(),
+      others: () => this.sheets.all.filter(s => s.id !== this.sheets.now).map(s => ({ label: words.turnTo(s.name), run: () => more.turn(s.id) })) };
+    this.tabs = new Tabs(g, { turn: more.turn, menu: (x, y, list) => { g.focus(); this.drop(x, y, list); }, ask: (...a) => this.naming(...a) });
+    const now = async (f: (g: Grid, s: OutlineSheet) => unknown) => { g.editor.commit(); f(g, (await around.outline()).sheet); };
+    this.strip = new Strip(g, () => { void now(showAll); }, () => { void now(filterAgain); });
     const at = (cls: string, label: string) => { const d = box(g.app, cls, () => d.close()); d.setAttribute('aria-label', label); return outside(d); };
     this.pop = at('pop', words.menu); this.list = at('find', words.all); this.dress = at('dress', words.styleTitle); this.ask = at('', words.nameHint);
   }
+  /** What has become of the sheets and the rows. */
+  learn(sheets: Sheets, seen: number, rows: number) { this.sheets = sheets; this.tabs.show(sheets); this.strip.show(seen, rows); }
   private do(from: HTMLDialogElement, a: Action) { from.close(); this.g.focus(); void a.run(); }
   /** One of the two lists. Asking the core takes a moment, and by then something else may be open. */
   private async all() {
@@ -35,10 +47,12 @@ export class Menu {
 
   async near(x: number, y: number) {
     const all = await this.all(); if (!all) return;
-    const place = placeOf(this.g), item = (a: Action) => button('', a.label, () => this.do(this.pop, a), { role: 'menuitem' });
-    const clips = [words.cut, words.copy, words.paste].flatMap(l => all.filter(a => a.label === l));
-    const few = all.filter(a => a.near?.includes(place)).slice(0, FEW + 2), more = { label: words.more, run: () => this.everything() };
-    const menu = make('div', '', { role: 'menu', tabindex: '-1', 'aria-label': words.menu }, make('div', 'clip', { role: 'none' }, ...clips.map(item)), ...[...few, more].map(item));
+    const place = placeOf(this.g), few = all.filter(a => a.near?.includes(place)).slice(0, FEW + 3);
+    this.drop(x, y, [...few, { label: words.more, run: () => this.everything() }], [words.cut, words.copy, words.paste].flatMap(l => all.filter(a => a.label === l)));
+  }
+  private drop(x: number, y: number, list: Action[], clips: Action[] = []) {
+    const item = (a: Action) => button('', a.label, () => this.do(this.pop, a), { role: 'menuitem' });
+    const menu = make('div', '', { role: 'menu', tabindex: '-1', 'aria-label': words.menu }, ...(clips.length ? [make('div', 'clip', { role: 'none' }, ...clips.map(item))] : []), ...list.map(item));
     const items = [...menu.querySelectorAll('button')];
     menu.addEventListener('keydown', e => {
       const i = items.indexOf(e.target as HTMLButtonElement), by = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
@@ -105,21 +119,26 @@ export class Menu {
   }
 
   private name(col: number, was: string) {
+    void (async () => {
+      const { sheet, id } = await this.around.outline(), column = await id(col);
+      this.naming(words.nameAsk(was || words.column(letters(col))), was, to => ({ op: 'name', target: { target: 'column', sheet: sheet.id, column }, to }), words.labels.name, words.nameHint);
+    })();
+  }
+  private naming(title: string, was: string, op: (to: string) => Op, label: string, hint = '') {
     const { g, ask } = this, field = make('input', '', { type: 'text', part: 'field', 'aria-labelledby': 'naming', autocomplete: 'off', enterkeyhint: 'done' }), wrong = make('p', 'wrong', { role: 'alert', id: 'misnamed' });
     field.value = was; wrong.hidden = true;
     const close = () => { ask.close(); g.focus(); };
-    const form = make('form', 'ask', { novalidate: '' }, make('header', '', {}, make('h2', '', { id: 'naming' }, words.nameAsk(was || words.column(letters(col)))), cross(words.close, close)), field, make('p', 'hint', {}, words.nameHint), wrong,
+    const form = make('form', 'ask', { novalidate: '' }, make('header', '', {}, make('h2', '', { id: 'naming' }, title), cross(words.close, close)), field, ...(hint ? [make('p', 'hint', {}, hint)] : []), wrong,
       make('div', 'foot', {}, make('button', 'key', { type: 'submit', part: 'button' }, words.ok)));
     form.addEventListener('submit', async e => {
       e.preventDefault();
       const to = field.value.trim(); if (!to || to === was) return close();
-      const { sheet, id } = await this.around.outline();
       // Asked directly, so that a refusal is said here and not behind the window.
-      const r = await g.attempt(words.labels.name, [{ op: 'name', target: { target: 'column', sheet: sheet.id, column: await id(col) }, to }]);
+      const r = await g.attempt(label, [op(to)]);
       if (r.say === 'done') return close();
       wrong.textContent = r.message; wrong.hidden = false; field.setAttribute('aria-invalid', 'true'); field.setAttribute('aria-describedby', 'misnamed'); field.select(); field.focus();
     });
-    ask.replaceChildren(form); ask.showModal(); field.focus(); field.select();
+    ask.replaceChildren(form); ask.setAttribute('aria-label', title); ask.showModal(); field.focus(); field.select();
   }
 }
 /** A press outside closes it. The finger that opened it with a long press is still down, and lifting it mustn't press anything. */
