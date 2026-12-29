@@ -205,7 +205,7 @@ async function startCam() {
   photo.hidden = true; source = 'cam'; document.getElementById('msg').hidden = true;
   document.getElementById('camBtn').textContent = '⏹ Camera';
 }
-document.getElementById('camBtn').onclick = () => { core.initAudio(); startCam(); };
+document.getElementById('camBtn').onclick = sonicOnce(() => { core.initAudio(); return startCam(); });
 document.getElementById('file').onchange = (e) => {
   const f = e.target.files && e.target.files[0]; if (!f) return;
   if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; vid.srcObject = null; document.getElementById('camBtn').textContent = '📷 Camera'; }

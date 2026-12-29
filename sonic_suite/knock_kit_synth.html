@@ -182,7 +182,7 @@ function onMotion(e) {
 async function start() {
   const btn = document.getElementById('startBtn');
   if (mic) { mic.close(); mic = null; det = null; btn.textContent = '✊ Start listening'; btn.classList.remove('live'); lastEl.textContent = 'Not listening.'; return; }
-  const ctx = core.initAudio();
+  const ctx = core.initAudio(); btn.disabled = true;   // a second tap would open a second mic
   try {
     if (window.DeviceMotionEvent && typeof DeviceMotionEvent.requestPermission === 'function') await DeviceMotionEvent.requestPermission().catch(() => 'denied');
   } catch (e) {}
@@ -190,6 +190,7 @@ async function start() {
   btn.textContent = 'Starting…';
   try { mic = await SonicMic.open(ctx, { echoCancellation: false, block: 512 }); }
   catch (e) { btn.textContent = '✊ Start listening'; lastEl.textContent = 'Mic blocked: tap the pads instead.'; return; }
+  finally { btn.disabled = false; }
   det = SonicMic.Onsets({ sampleRate: mic.sampleRate, frameSize: FRAME, onOnset, isBusy, refractory: 0.07 });
   mic.onBlock = (s, end) => { if (det) det.push(s, end); pushScope(s); };
   btn.textContent = '■ Listening'; btn.classList.add('live');

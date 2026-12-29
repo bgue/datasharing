@@ -37,6 +37,7 @@
         closed = true; mic.onBlock = null; node.onaudioprocess = null;
         try { src.disconnect(); node.disconnect(); sink.disconnect(); } catch (e) {}
         stream.getTracks().forEach(function (t) { t.stop(); });
+        if (window.sonicMicOff) window.sonicMicOff();   // or an iPhone keeps playing as if it were on a call
       };
       return mic;
     });

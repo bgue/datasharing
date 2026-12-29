@@ -350,7 +350,7 @@ function stopCamera() {
   document.getElementById('camBtn').textContent = '📷 Start camera';
   document.getElementById('stageMsg').textContent = 'Camera off. Tap the drums.';
 }
-document.getElementById('camBtn').onclick = startCamera;
+document.getElementById('camBtn').onclick = sonicOnce(startCamera);
 document.getElementById('leftyToggle').onchange = (e) => { lefty = e.target.checked; core.save(); };
 
 // ---------- Delay readout and measurement ----------
@@ -405,7 +405,7 @@ function stopMeasure() {
   measuring = false;
   if (micNode) { micNode.disconnect(); micNode.onaudioprocess = null; }
   if (micSrc) micSrc.disconnect();
-  if (micStream) micStream.getTracks().forEach(t => t.stop());
+  if (micStream) { micStream.getTracks().forEach(t => t.stop()); if (window.sonicMicOff) sonicMicOff(); }
   micNode = micSrc = micStream = null;
   const btn = document.getElementById('measureBtn'); btn.classList.remove('on'); btn.textContent = '⏱ Measure delay';
   document.getElementById('stageMsg').textContent = measured.length ? `Measured ${measured.length} knocks. Result below.` : 'No knocks matched. Try knocking harder, closer to the phone.';
@@ -417,7 +417,7 @@ function matchMeasure(camT) {
     if (d >= 0 && d < 400) { measured.push(d); onsets.splice(i, 1); core.toast(`Knock ${measured.length}: ${d.toFixed(0)} ms`); return; }
   }
 }
-document.getElementById('measureBtn').onclick = toggleMeasure;
+document.getElementById('measureBtn').onclick = sonicOnce(toggleMeasure);
 
 // ---------- Looper ----------
 core = SonicCore.create({

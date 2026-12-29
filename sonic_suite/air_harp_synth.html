@@ -446,7 +446,7 @@
         }
       });
 
-      document.getElementById('cameraBtn').addEventListener('click', async e => {
+      document.getElementById('cameraBtn').addEventListener('click', sonicOnce(async e => {
         const vid = document.getElementById('camVideo');
         if (!state.cameraOn) {
           try {
@@ -464,7 +464,7 @@
           state.cameraOn = false;
           e.target.textContent = '📷 Wave to strum';
         }
-      });
+      }));
 
       document.getElementById('exportPatchBtn').addEventListener('click', exportPatch);
       document.getElementById('exportMidiBtn').addEventListener('click', exportMidi);

@@ -163,9 +163,10 @@ async function toggleMic() {
   const btn = document.getElementById('micBtn');
   if (mic) { mic.close(); mic = null; teardown(); btn.textContent = '🎤 Start mic'; btn.classList.remove('live'); return; }
   core.initAudio();
-  btn.textContent = 'Starting…';
+  btn.textContent = 'Starting…'; btn.disabled = true;   // a second tap would open a second mic
   try { mic = await SonicMic.open(core.ctx(), { echoCancellation: true, block: 1024 }); }
   catch (e) { btn.textContent = '🎤 Start mic'; core.toast('Microphone blocked: allow it in Settings'); return; }
+  finally { btn.disabled = false; }
   voc = buildVocoder();
   core.ctx().createMediaStreamSource(mic.stream).connect(voc.input);
   btn.textContent = '■ Mic on'; btn.classList.add('live');

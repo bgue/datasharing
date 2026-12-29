@@ -264,7 +264,7 @@ async function startCam() {
     requestAnimationFrame(pump);
   })();
 }
-document.getElementById('camBtn').onclick = startCam;
+document.getElementById('camBtn').onclick = sonicOnce(startCam);
 document.getElementById('calBtn').onclick = () => { base = null; calFrames = []; ctl.open = 0; ctl.wide = 0.5; ctl.tilt = 0.5; ctl.brow = 0; core.toast(camOn ? 'Normal face, please…' : 'Reset'); };
 
 // ---------- XY pad fallback ----------

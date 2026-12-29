@@ -275,9 +275,10 @@ async function toggleMic() {
   const btn = document.getElementById('micBtn');
   if (mic) { mic.close(); mic = null; noteEnd(); holdOff(); cur = null; btn.textContent = '🎤 Start mic'; btn.classList.remove('live'); nowEl.textContent = 'Mic off'; return; }
   const ctx = core.initAudio();
-  btn.textContent = 'Starting…';
+  btn.textContent = 'Starting…'; btn.disabled = true;   // a second tap would open a second mic
   try { mic = await SonicMic.open(ctx, { echoCancellation: true, block: 512 }); }
   catch (e) { btn.textContent = '🎤 Start mic'; nowEl.textContent = 'Mic blocked: tap the notes instead'; return; }
+  finally { btn.disabled = false; }
   mic.onBlock = onBlock;
   btn.textContent = '■ Mic on'; btn.classList.add('live'); nowEl.textContent = 'Listening… hum a note';
 }

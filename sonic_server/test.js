@@ -716,6 +716,16 @@ test('recordings: only real ones, and only heard through a tape', async () => {
   assert.strictEqual((await del(two)).status, 204); assert.strictEqual(await clipIs(id), 404); assert.strictEqual(await clipIs(id, 'HEAD'), 404);   // gone with the last one
 });
 
+test('pages: one of each id, and nothing asked of the core that it does not have', () => {
+  const dir = path.join(__dirname, '..', 'sonic_suite'), src = fs.readFileSync(path.join(dir, 'sonic-core.js'), 'utf8');
+  const has = new Set([...src.matchAll(/core\.([a-zA-Z]+) = /g)].map(m => m[1]).concat(['voice', 'spec', 'dry']));
+  for (const f of fs.readdirSync(dir).filter(f => /\.html$/.test(f))) {
+    const s = fs.readFileSync(path.join(dir, f), 'utf8'), ids = [...s.replace(/<script[\s\S]*?<\/script>/g, '').matchAll(/\sid="([^"]+)"/g)].map(m => m[1]);
+    assert.deepStrictEqual(ids.filter((x, i) => ids.indexOf(x) !== i), [], f);
+    if (s.includes('sonic-core.js')) for (const m of s.matchAll(/\bcore\.([a-zA-Z]+)\(/g)) assert.ok(has.has(m[1]), f + ' core.' + m[1]);
+  }
+});
+
 test('recordings: a hidden tape hides them, an expired one takes them along, and unused ones go', async () => {
   const send = async (k) => { const b = clipWav(1600, k), id = idOf(b); await putClip(id, b); const t = await (await post({ kind: 'link', synth: 'wave_bench_synth.html', hash: 'v=1&pads=1%3A0%3AHm%3A*' + id })).json(); return { id, dir: path.join(DATA, 'tapes', fs.readdirSync(path.join(DATA, 'tapes')).find(s => fs.existsSync(path.join(DATA, 'tapes', s, t.id))), t.id, 'meta.json') }; };
   const edit = (f, o) => fs.writeFileSync(f, JSON.stringify(Object.assign(JSON.parse(fs.readFileSync(f)), o)));

@@ -292,13 +292,16 @@ function onPose(res, t) {
   const J = {}; for (const n in IDX) { const p = lm[IDX[n]]; J[n] = { x: 1 - p.x, y: p.y * ratio, v: p.x > -.05 && p.x < 1.05 && p.y > -.05 && p.y < 1.05 ? (p.visibility == null ? 1 : p.visibility) : 0 }; }
   seen = performance.now(); joints = J; feel(J, t);
 }
+let asking = false;   // a second tap would open a second camera
 async function startCam() {
+  if (asking) return;
   if (source === 'cam') { pick('puppet'); say('Camera off. Drag my hands and feet.'); return; }
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { say('This browser has no camera access. Try holding the phone instead.'); return; }
   if (!window.Pose) { say('The body tracker did not load. Try holding the phone instead.'); return; }
-  core.initAudio(); say('Starting the camera…');
+  core.initAudio(); say('Starting the camera…'); asking = true;
   let s; try { s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false }); }
   catch (e) { say('The camera is blocked. Allow it in Settings, or hold the phone and dance.'); return; }
+  finally { asking = false; }
   pick('cam'); stream = s; vid.srcObject = s; await vid.play().catch(() => {});
   if (source !== 'cam') return;
   ratio = (vid.videoHeight || 3) / (vid.videoWidth || 4); stage.style.aspectRatio = `${vid.videoWidth || 4} / ${vid.videoHeight || 3}`;

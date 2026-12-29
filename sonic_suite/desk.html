@@ -34,7 +34,7 @@
       <ul id="days"></ul>
       <button type="button" id="older" hidden>Show older mornings</button></section>
     <section id="happening"><h2>What's been happening</h2>
-      <div class="row"><select id="what" aria-label="Kind"></select><input id="who" maxlength="3" placeholder="ABC" aria-label="Initials" style="width:5.5em;text-transform:uppercase"><select id="days" aria-label="How far back"><option value="1">Last day</option><option value="7" selected>Last week</option><option value="30">Last 30 days</option><option value="3650">Everything</option></select><button type="button" id="again">Refresh</button></div>
+      <div class="row"><select id="what" aria-label="Kind"></select><input id="who" maxlength="3" placeholder="ABC" aria-label="Initials" style="width:5.5em;text-transform:uppercase"><select id="back" aria-label="How far back"><option value="1">Last day</option><option value="7" selected>Last week</option><option value="30">Last 30 days</option><option value="3650">Everything</option></select><button type="button" id="again">Refresh</button></div>
       <ul id="log"></ul></section>
     <section id="liner"><h2>Liner notes</h2>
       <p>Every card starts open to everyone. Lock one and only the initials you type can read it. Put spaces between them: ABC DEF. Somebody could type another cousin's initials, so don't count on it for real secrets.</p>
@@ -60,7 +60,7 @@ async function api(path, body) {
 function leave() { token = ''; try { sessionStorage.removeItem(KEY); } catch (e) {} $('desk').style.display = 'none'; $('door').hidden = false; $('out').hidden = true; }
 const pageName = (f) => names[f] || String(f || '').replace(/_synth\.html$|\.html$/, '').replace(/_/g, ' ');
 async function log() {
-  const j = await api('events?limit=300&days=' + $('days').value + '&what=' + $('what').value + '&who=' + encodeURIComponent($('who').value.toUpperCase())), was = $('what').value;
+  const j = await api('events?limit=300&days=' + $('back').value + '&what=' + $('what').value + '&who=' + encodeURIComponent($('who').value.toUpperCase())), was = $('what').value;
   $('what').innerHTML = ''; $('what').append(new Option('Everything', ''));
   Object.keys(KINDS).forEach((k) => $('what').append(new Option(KINDS[k] + ' (' + (j.counts[k] || 0) + ')', k))); $('what').value = was;
   $('log').innerHTML = '';
@@ -112,7 +112,7 @@ async function start() {
 $('desk').style.display = 'none';
 $('in').onsubmit = (e) => { e.preventDefault(); token = $('tok').value.trim(); $('tok').value = ''; if (token) start(); };
 $('out').onclick = () => { leave(); say('Signed out.'); };
-['what', 'days'].forEach((i) => { $(i).onchange = () => log().catch((e) => say(e.message)); }); $('who').onchange = () => log().catch((e) => say(e.message)); $('again').onclick = () => Promise.all([log(), mornings()]).catch((e) => say(e.message));
+['what', 'back'].forEach((i) => { $(i).onchange = () => log().catch((e) => say(e.message)); }); $('who').onchange = () => log().catch((e) => say(e.message)); $('again').onclick = () => Promise.all([log(), mornings()]).catch((e) => say(e.message));
 $('lockall').onclick = () => { if (confirm('Lock all ' + cards.length + ' cards? Any that are already locked stay as they are.')) lock('all', true, []); };
 $('openall').onclick = () => { if (confirm('Open every card to everyone? The initials you typed are cleared.')) lock('all', false); };
 names = PAGES();

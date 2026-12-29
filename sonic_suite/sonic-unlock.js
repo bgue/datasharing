@@ -6,6 +6,13 @@
    It also saves battery. With nothing sounding and nobody touching the page, it draws less often after 5 seconds, and
    turns the audio off after four minutes (starting it again takes a phone a moment, so not sooner). The next touch brings both back. A page that is played without touching it
    (by moving the phone, say) sets window.sonicStayUp = true, and one whose sound runs in its drawing loop sets window.sonicFullRate = true. */
+(function () {   // on every page, a synth playing inside a tape too
+  // For a button that opens the camera or microphone: a second tap while it is still opening does nothing, or two would open and only one could be turned off
+  window.sonicOnce = function (fn) {
+    var busy = false;
+    return function (e) { if (busy) return; busy = true; var end = function () { busy = false; }; Promise.resolve(fn.call(this, e)).then(end, function (x) { end(); throw x; }); };
+  };
+})();
 (function () {
   'use strict';
   // Opened by a tape deck (sonic-tape.js) in a hidden frame, to play one layer: borrow the deck's audio, draw nothing.

@@ -944,7 +944,7 @@
       const btn = document.getElementById('micToggleBtn');
       if (micActive) {
         micActive = false;
-        if (micStream) micStream.getTracks().forEach(t => t.stop());
+        if (micStream) { micStream.getTracks().forEach(t => t.stop()); if (window.sonicMicOff) sonicMicOff(); }
         btn.textContent = '🎤 Enable Microphone';
         document.getElementById('micStatusText').textContent = 'Mic: Off';
         return;
@@ -1039,7 +1039,7 @@
       requestAnimationFrame(drawVoiceTrace);
     }
 
-    document.getElementById('micToggleBtn').addEventListener('click', toggleMic);
+    document.getElementById('micToggleBtn').addEventListener('click', sonicOnce(toggleMic));
     document.getElementById('voiceRangeSelect').addEventListener('change', pickNewVoiceTarget);
     document.getElementById('voiceGoalSelect').addEventListener('change', pickNewVoiceTarget);
     document.getElementById('nextVoiceTargetBtn').addEventListener('click', pickNewVoiceTarget);

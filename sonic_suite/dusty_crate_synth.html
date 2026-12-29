@@ -81,7 +81,7 @@ function sound(v, ev, t) {
   else if (a >= 64) { const up = a === 64; P.hiss(t, { f: up ? 700 : 2600, to: up ? 3000 : 600, glide: .13, q: 3.5, peak: .3 * vel, a: .008, hold: .04, r: .1 }); P.osc(t, { type: 'sawtooth', f: up ? 150 : 520, to: up ? 560 : 130, glide: .14, peak: .06 * vel, a: .008, hold: .05, r: .08, lp: 1700 }); }
   else if (a >= 48) { const f = P.hz(a - 48) / 4; P.osc(t, { f: f * 1.02, to: f, glide: .05, peak: .34 * vel, a: .008, hold: .22, r: .38 }); P.osc(t, { type: 'triangle', f, peak: .16 * vel, a: .006, hold: .15, r: .3, lp: 420, lpTo: 130 }); }
   else if (a >= 16) { const f = P.hz(a - 16) * 2; [[1, 0], [1.004, .02]].forEach(([m, d]) => P.osc(t + d, { type: 'sawtooth', f: f * m * .985, to: f * m, glide: .09, peak: .035 * vel, a: .07, hold: .35, r: .5, lp: 1150, lpTo: 700, q: 2.2, vib: [5.2, 11], pan: -.2 })); }
-  else D.tone(KIND[v] || 'keys', t, { f: P.hz(a), vel: vel * .62, len: v === 1 || v === 2 ? 60 / core.bpm() * 4.4 : 3.2, pan: ((a * 3) % 5 - 2) / 6, dark: .35 });
+  else D.tone(KIND[v] || 'keys', t, { f: P.hz(a), vel: vel * .62, len: v === 1 || v === 2 ? core.stepDur() * 17.6 : 3.2, pan: ((a * 3) % 5 - 2) / 6, dark: .35 });
 }
 
 // ---------- What is on the record ----------
