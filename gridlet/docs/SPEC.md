@@ -16,7 +16,7 @@ A spreadsheet that a child can use, that feels instant, and that other applicati
 4. **It is a good guest.** Small, isolated, and controlled by its host.
 5. **Familiar first, better when you want it.** What an Excel user types by habit works. Easier ways are offered, never forced.
 
-**Releases** (ROADMAP section 1): **1** the sheet, embedding and scripts; **2** opening Excel files; **3** forms and offline sending. This document describes all three.
+**Releases** (ROADMAP section 1): **1** the sheet, embedding and scripts; **2** Excel files, opened and saved, as an add-on that loads when needed (built, 9.2); **3** forms and offline sending. This document describes all three.
 
 **Who release 1 is for: children and developers.** Our working picture of day one, to be checked in review round 1:
 
@@ -511,7 +511,7 @@ Extensions change data only through operations, and declare the permissions they
 
 | Pack | Provides | Known limits |
 |---|---|---|
-| **Excel** | Saving `.xlsx`, the full function list, exact edge-case behaviour, serial dates, array formulas in `{ }`. *Opening* `.xlsx` is in release 2 (9.2) | VBA isn't run. It is kept in the file untouched if the book is saved as `.xlsm` |
+| **Excel** | The full function list, exact edge-case behaviour, serial dates, array formulas in `{ }`. Opening and saving `.xlsx` is built (9.2) | VBA isn't run. It is kept in the file untouched if the book is saved as `.xlsm` |
 | **Google Sheets** | Sheets dialect and functions; import by link through the host's own sign-in | Apps Script isn't available. `QUERY` comes after the first release |
 | **LibreOffice** | `.ods` in and out, OpenFormula dialect | Basic macros aren't run |
 | **Apple Numbers** | Through files that Numbers exports as `.xlsx` or CSV | We don't read `.numbers`, which has no published specification |
@@ -521,9 +521,20 @@ Extensions change data only through operations, and declare the permissions they
 - Every import and export ends with a **report** in three groups: kept, changed, and couldn't keep. Nothing is lost without appearing there.
 - "Compatible" means a published pass rate on a fixed set of real files, comparing our results with the values the vendor saved in them. We publish the number and don't claim "full compatibility".
 
-### 9.2 Opening Excel files (release 2)
+### 9.2 Excel files (built)
 
-A separately loaded part of the core product, so it costs nothing until someone opens a file.
+An add-on: `extensions: ['excel']`, or `<grid-let extensions="excel">`. It is one file of 17 KB, `gridlet-excel.js`, fetched the first time someone opens or saves an Excel file. It works in a worker of its own, so a bad file can't stop the page.
+
+```ts
+const { summary, changed, left } = await g.openFile(file);   // replaces the book
+const { file, changed, left } = await g.saveFile();          // an .xlsx File
+```
+
+**Saving** turns column names into a heading row, and our own words into Excel's: `sum(price, where paid is "no")` becomes `SUMIFS(…)`. Where Excel has no match, the answer is saved without its formula, and the report says how many. Formulas and named values that only Excel understands are put back when the file is saved, unless rows, columns or sheets have moved since.
+
+**Not done yet:** marking cells that no longer recalculate, and what depends on them (they are only counted in the report); drop-down lists and simple colour rules; more Excel functions, `SUMPRODUCT` first.
+
+**Opening** in detail:
 
 | Comes in | Doesn't yet, and is listed in the report |
 |---|---|
@@ -533,7 +544,7 @@ A separately loaded part of the core product, so it costs nothing until someone 
 
 - A formula using a function we don't have keeps Excel's saved answer, marked as "not recalculating", with the formula preserved. If something it depends on changes, it and everything built on it are marked out of date rather than left looking right.
 - After opening, every formula is recalculated and compared with the answer saved in the file. Differences are listed.
-- The original file is never changed. Until saving to `.xlsx` arrives, work is saved in our format or as CSV, and the person is told so when they open the file.
+- The original file is never changed.
 - Files are untrusted: size and unzip limits apply, and links to outside workbooks are never followed.
 
 ### 9.3 JavaScript scripts
@@ -557,6 +568,13 @@ on('click', 'Change prices', async sheet => {
 | Where it can't run | Pages whose policy forbids both sandboxed frames and `eval`. There the editor says so, and Patter still works |
 
 **To prove first:** that the sandbox holds in Safari and Firefox, and what a round trip to the core costs for 10,000 rows. If it fails, JavaScript stays with the host (`actions`), which already has it.
+
+**Python and SQL** can follow as add-ons in the same way: a file of their own, off unless the host switches them on, under the same rules.
+
+| | Good for | Cost |
+|---|---|---|
+| **SQL** | Questions across sheets, which are tables already: `select item, sum(price) from Stall group by item`. The answer spills into the sheet. Reading only | A small engine of our own over the column store, or a ready-made one of several hundred KB |
+| **Python** | People and agents who know it, and its libraries | The full one is several MB to download and slow to start; a small one leaves the libraries out. Trial needed |
 
 ### 9.4 Errors that tools and agents can read
 

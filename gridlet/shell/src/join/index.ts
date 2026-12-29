@@ -56,7 +56,7 @@ export class GridView implements View {
       outline: () => this.#facts(),
       buttons: () => this.#buttons.map(({ label }) => ({ label, run: () => { void this.#player!.run('', `click of [${label}]`, label); } })),
       ...(writer ? { scripts: () => { void writer.open(); } } : {}),
-    }, { region: () => this.#region, turn: id => this.#turn(id) });
+    }, { ...(stage.excel ? { excel: stage.excel } : {}), region: () => this.#region, turn: id => this.#turn(id) });
     this.#tellMenu();
     this.#player.buttons(this.#buttons);
     this.#state();

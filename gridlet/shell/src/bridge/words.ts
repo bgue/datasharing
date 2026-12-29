@@ -23,6 +23,7 @@ export const words = {
   noWasm: 'This page\'s security policy does not allow WebAssembly in Gridlet\'s worker.',
   badCore: 'The core file does not fit this version of Gridlet.',
   badBook: 'This is not a Gridlet book.',
+  notOn: 'Excel files are not switched on here. Add extensions: [\'excel\'].', slowFile: 'This Excel file took too long, so it was stopped.',
   noCsv: 'Opening text as a book is not built yet.',
   badPlace: (text: string) => `"${text}" is not a place in a sheet.`,
   noSheet: (name: string) => `There is no sheet called "${name}".`,

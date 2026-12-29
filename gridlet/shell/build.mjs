@@ -7,10 +7,12 @@ import { packed, translated } from './build-core-js.mjs';
 
 const here = f => fileURLToPath(new URL(f, import.meta.url));
 
-/** The page script and the worker, minified, by name. */
+/** The page script, the worker and the extensions, minified, by name. */
 export async function scripts() {
+  const { functions } = JSON.parse(await readFile(here('../contracts/c4-functions.json'), 'utf8'));
   const made = await build({
-    entryPoints: { gridlet: here('src/index.ts'), 'gridlet-worker': here('src/bridge/worker-main.ts') }, outdir: here('dist'),
+    entryPoints: { gridlet: here('src/index.ts'), 'gridlet-worker': here('src/bridge/worker-main.ts'), 'gridlet-excel': here('src/excel/worker.ts') }, outdir: here('dist'),
+    define: { FUNCTIONS: JSON.stringify(Object.fromEntries(functions.map(f => [f.name, f.takes ?? '']))) },
     bundle: true, minify: true, write: false, format: 'esm', target: 'es2022', legalComments: 'none', logLevel: 'warning',
   });
   return Object.fromEntries(made.outputFiles.map(f => [f.path.split(/[\\/]/).at(-1), Buffer.from(f.contents)]));

@@ -44,6 +44,7 @@ dialog.dress:not(.write){margin-top:auto;margin-bottom:12px;width:min(520px,calc
 .in>.more{background:none}
 .heading:hover>.more,.in>.more,.kept>.more{opacity:1}
 .kept{box-shadow:inset 0 -3px 0 var(--ink)}
+.told h3{margin:0;font:inherit;font-weight:600}.told ul{margin:4px 0 0;padding-left:20px;max-height:34dvh;overflow:auto;max-width:52ch}.told li{margin:5px 0}
 dialog select{font:inherit;color:inherit;background:var(--paper);border:1px solid var(--soft);border-radius:7px;padding:10px 12px;width:100%;min-height:44px}
 .ticks{max-height:34dvh}
 .ticks>:has(:checked):not(:hover){background:none;color:inherit}

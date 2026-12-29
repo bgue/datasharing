@@ -1,7 +1,9 @@
 import type { Outline, Range, Reply, Request, Run } from '../c1';
 import type { Shown } from './shown';
 
+import type { Report } from '../excel/worker';
 export { Flag, Shown } from './shown';
+export type { Report };
 
 /** Whether changes are being kept, and whether this tab may make any. */
 export interface Status {
@@ -48,6 +50,8 @@ export interface Stage {
   status(): Status;
   /** Moves editing here from another tab. */
   takeOver(): Promise<void>;
+  /** With the `excel` extension only. */
+  excel?: { open(file: File): Promise<Report>; save(): Promise<Report & { file: File }>; /** Hands a finished file to the person. */ give(file: File): Promise<void> };
 }
 /** The part that people see. The bridge calls `mount` once, when the core is ready, and `destroy` once, last. */
 export interface View {

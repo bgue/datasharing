@@ -3,11 +3,12 @@ import type { Book, CellRef, Change, Content, JournalEntry, Op, Outline, Range, 
 import { nearestRegion, toBook, type Rows } from './books';
 import type { Engine } from './core';
 import { GridletError } from './errors';
+import { type Core, download, openExcel, saveExcel } from './excel';
 import { Journal, storageWords } from './journal';
-import { COLS, findColumn, findPlace, findSheet, letters, positionOf } from './places';
+import { COLS, findColumn, findPlace, findSheet, letters, placer, positionOf } from './places';
 import { Session, keyOf, reads, tuning, type Result, type Tuning } from './session';
 import { localDays, newSeed, toContent, toPlain, type Plain, type Writable } from './values';
-import type { Answered, Finished, News, Stage, Status, View } from './view';
+import type { Answered, Finished, News, Report, Stage, Status, View } from './view';
 import { words } from './words';
 
 export interface Options {
@@ -30,6 +31,10 @@ export interface Options {
   keep?: string;
   /** People may write scripts: there is a Do… button. Buttons that run them work without this. */
   scripts?: boolean;
+  /** What else it can do. Each is a file of its own beside the others, fetched when it is first used. */
+  extensions?: readonly 'excel'[];
+  /** Hands a finished file to the person. If left out, the browser downloads it. */
+  onFile?: (file: File) => void | Promise<void>;
   /** Makes what people see: the grid, if left out. With `null` there is nothing to see, only the calls below. */
   view?: (() => View) | null;
 }
@@ -71,6 +76,10 @@ export interface Gridlet {
   on<K extends keyof Events>(event: K, f: (e: Events[K]) => void): () => void;
   load(book: Book | Rows, options?: { trusted?: boolean }): Promise<Finished>;
   save(): Promise<Book>;
+  /** Replaces the book with an Excel file, and says what couldn't come along. Needs the `excel` extension. */
+  openFile(file: Blob, options?: { name?: string }): Promise<Report>;
+  /** The book as an Excel file. Needs the `excel` extension. */
+  saveFile(): Promise<Report & { file: File }>;
   /** Moves editing here from another tab. */
   takeOver(): Promise<void>;
   readonly status: Status;
@@ -181,6 +190,10 @@ class Grid implements Gridlet {
       rows: sheet => session.rows(sheet),
       status: () => this.status,
       takeOver: () => this.takeOver(),
+      ...(this.options.extensions?.includes('excel') ? { excel: {
+        open: (file: File) => this.openFile(file), save: () => this.saveFile(),
+        give: async (file: File) => { if (this.options.onFile) await this.options.onFile(file); else download(file); },
+      } } : {}),
     };
     this.#view = make(this.options);
     await this.#view.mount(root, stage);
@@ -303,6 +316,20 @@ class Grid implements Gridlet {
   #load(book: Book, trusted: boolean): Promise<Result> {
     if (this.#gone) return Promise.reject(new GridletError('destroyed', words.destroyed));
     return this.#session!.replace(book, trusted);
+  }
+  async openFile(file: Blob, { name = file instanceof File ? file.name : '' }: { name?: string } = {}): Promise<Report> { return openExcel(this.#files(), this.#excel(), file, name); }
+  async saveFile(): Promise<Report & { file: File }> { return saveExcel(this.#files(), this.#excel()); }
+  #excel(): Core {
+    if (this.#gone) throw new GridletError('destroyed', words.destroyed);
+    if (!this.options.extensions?.includes('excel')) throw new GridletError('not_on', words.notOn);
+    const places = new Map<unknown, ReturnType<typeof placer>>();
+    return {
+      region: nearestRegion(this.options.region ?? navigator.language),
+      // An Excel file brings no scripts, so there is nothing in it to distrust.
+      load: book => this.#load(book, true), save: () => this.save(),
+      read: async (sheet, row, col, rows) => (await this.#send({ ask: 'read', at: { sheet, row, col, rows, cols: 1 } }, 'api')).done.values!.map(r => r[0]!),
+      at: (book, sheet, axis, id) => { const s = book.sheets.find(s => s.id === sheet)!, order = axis === 'row' ? s.rowOrder : s.colOrder; let p = places.get(order); if (!p) places.set(order, p = placer(order)); return p.one(id); },
+    };
   }
   async save(): Promise<Book> { return (await this.#send({ ask: 'save' }, 'api')).done.book!; }
 

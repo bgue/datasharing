@@ -98,9 +98,9 @@ Built in this order, so a late part can move to a 1.1 without holding up the res
 
 **After the gate, in 1.1:** JavaScript scripts (SPEC 9.3) and fuller traces for tools and agents (SPEC 9.4). **Gate:** the 100 example programs give the same books in both languages; attempts to leave the sandbox fail in all three browsers; an agent given only the console output repairs 9 of 10 broken scripts.
 
-### M5. Open Excel files
+### M5. Excel files
 
-Reading `.xlsx` as in SPEC 9.2, with the import report.
+**Built early, as an add-on:** opening and saving `.xlsx` with a report (SPEC 9.2). The gate below still has to be passed: so far it has been tried only on files made for the tests by two programs, not on people's real files or in Excel itself.
 
 **Gate:** on a fixed set of files we have the right to use, 90% of formula cells match Excel's saved answers, every mismatch is listed, and nothing is lost without appearing in the report. Damaged and hostile files fail safely.
 
@@ -116,7 +116,7 @@ Form view, checks, `submit`, outbox, conflict choice, offline standalone app, an
 
 ### M7. Excel pack
 
-Saving `.xlsx`, the full function list, exact edge cases.
+The full function list, exact edge cases.
 
 **Gate:** 95% of formula cells match on the fixed set, and the rate is published. A file opened, saved and reopened in Excel loses nothing that the report didn't mention.
 
@@ -126,7 +126,7 @@ Reuses M7's reports and test method. **Gate:** as M7, for each vendor.
 
 ### Later, in no order
 
-Live mode, charts, live collaboration, pivot-style summaries, translated keywords, right-to-left sheets, extension directory.
+SQL and Python add-ons (SPEC 9.3), live mode, charts, live collaboration, pivot-style summaries, translated keywords, right-to-left sheets, extension directory.
 
 ## 4. Building with parallel cheap agents
 

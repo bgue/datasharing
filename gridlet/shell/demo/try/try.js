@@ -24,7 +24,12 @@ element.options = { book: [
   { item: 'Cookies', price: 0.75, quantity: 20 },
   { item: 'Muffins', price: 2, quantity: 9 },
   { item: 'Juice', price: 1.25, quantity: 6 },
-] };
+], async onFile(file) {
+  // On claude.ai a page may not start downloads by itself, and asks for them this way.
+  const downloads = await self.claude?.use('downloads');
+  if (downloads) return downloads.save({ filename: file.name, data: file }).then(() => {}, e => { throw Error(e.code === 'declined' ? 'The file wasn\'t saved.' : e.message); });
+  const url = URL.createObjectURL(file); Object.assign(document.createElement('a'), { href: url, download: file.name }).click(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+} };
 element.addEventListener('problem', e => fail(e.detail));
 element.addEventListener('ready', async ({ detail: grid }) => {
   const tell = () => { $('state').textContent = grid.status.storage === 'kept' ? 'Changes are saved on this device only.' : `Changes aren't being saved here: ${grid.status.message}`; };

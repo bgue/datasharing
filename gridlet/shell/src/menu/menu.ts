@@ -2,9 +2,11 @@ import type { Id, Op, OutlineSheet, Style } from '../c1';
 import { letters } from '../grid/address';
 import type { Grid } from '../grid/grid';
 import { make } from '../grid/rows';
+import type { Stage } from '../bridge/view';
 import { box, button, cross } from '../script/parts';
 import { type Action, actions, area, type Around, elsewhere, placeOf } from './actions';
 import { filterAgain, filterWindow, showAll, Strip } from './filter';
+import { files } from './files';
 import { css } from './look';
 import { type Sheets, Tabs } from './tabs';
 import { words } from './words';
@@ -25,10 +27,10 @@ export class Menu {
   private tabs: Tabs;
   private strip: Strip;
   private sheets: Sheets = { all: [], now: '' };
-  constructor(private g: Grid, around: Omit<Around, 'style' | 'name' | 'filter' | 'sheets' | 'others'>, private more: { region(): string; turn(id: Id): Promise<void> }) {
+  constructor(private g: Grid, around: Omit<Around, 'style' | 'name' | 'filter' | 'sheets' | 'others' | 'files'>, private more: { excel?: Stage['excel']; region(): string; turn(id: Id): Promise<void> }) {
     try { const s = new CSSStyleSheet(); s.replaceSync(css); g.root.adoptedStyleSheets.push(s); } catch { g.root.append(make('style', '', {}, css)); }
     this.around = { ...around, style: () => this.style(), name: (col, was) => this.name(col, was),
-      filter: (s, col, id) => { void filterWindow(g, this.ask, more.region(), s, col, id); }, sheets: () => this.tabs.actions(),
+      filter: (s, col, id) => { void filterWindow(g, this.ask, more.region(), s, col, id); }, sheets: () => this.tabs.actions(), files: () => more.excel ? files(g, this.ask, more.excel) : [],
       others: () => this.sheets.all.filter(s => s.id !== this.sheets.now).map(s => ({ label: words.turnTo(s.name), run: () => more.turn(s.id) })) };
     this.tabs = new Tabs(g, { turn: more.turn, menu: (x, y, list) => { g.focus(); this.drop(x, y, list); }, ask: (...a) => this.naming(...a) });
     const now = async (f: (g: Grid, s: OutlineSheet) => unknown) => { g.editor.commit(); f(g, (await around.outline()).sheet); };

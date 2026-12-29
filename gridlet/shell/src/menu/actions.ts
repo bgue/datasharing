@@ -20,6 +20,7 @@ export interface Around {
   /** What can be done with the sheet, and the other sheets to go to. */
   sheets(): Action[];
   others(): Action[];
+  files(): Action[];
 }
 const MAC = /Mac|iP(hone|ad)/.test(navigator.platform), ctrl = (k: string) => MAC ? `⌘${k}` : `Ctrl ${k}`;
 const AT_ONCE = 5000; // rows looked through at a time
@@ -98,6 +99,7 @@ export async function actions(g: Grid, around: Around): Promise<Action[]> {
   if (s.columns.some(c => c.keep)) act(words.showAll, () => showAll(g, s));
   out.push(...around.others().map(a => ({ ...a, safe: true })), ...around.sheets());
   for (const b of around.buttons()) act(words.run(b.label), b.run);
+  out.push(...around.files());
   if (around.scripts) act(words.scripts, around.scripts);
   const { el } = g.line;
   out.push({ label: el.hidden ? words.showLine : words.hideLine, safe: true, run: () => { el.hidden = !el.hidden; if (el.hidden) g.notes.show(words.hidden, { label: words.undo, run: () => { el.hidden = false; } }); } });

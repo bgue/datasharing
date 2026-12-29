@@ -28,6 +28,9 @@ export const words = {
   styleTitle: 'Style', bold: 'Bold', italic: 'Italic', underline: 'Underline', alignLeft: 'Left', alignCentre: 'Centre', alignRight: 'Right',
   fill: 'Background', ink: 'Text colour', numbers: 'Numbers', letters: 'Text', place: 'Position', plain: 'Plain', reset: 'Remove all styling', noColour: 'No colour',
   colours: { yellow: 'Yellow', green: 'Green', blue: 'Blue', pink: 'Pink', grey: 'Grey', red: 'Red', purple: 'Purple' },
+  openExcel: 'Open an Excel file…', saveExcel: 'Save as an Excel file', opening: (n: string) => `Opening "${n}"…`, saving: 'Making the Excel file…', opened: 'It\'s open.', fileReady: (n: string) => `"${n}" is ready.`,
+  replaceAsk: (n: string) => `Open "${n}"?`, replaceHint: 'It takes the place of what is open now. That can\'t be undone.', saveFirst: 'Save this one first', openIt: 'Open it',
+  changedParts: 'What is different', leftParts: 'What didn\'t come along', couldnt: 'That didn\'t work',
   // Names of steps in the undo list.
   labels: { addSheet: 'Add sheet', nameSheet: 'Rename sheet', moveSheet: 'Move sheet', removeSheet: 'Delete sheet', showAll: 'Show all rows', rows: 'Add rows', columns: 'Add columns', removeRows: 'Delete rows', removeColumns: 'Delete columns', name: 'Name column', total: 'Total', headings: 'Headings', width: 'Change width', style: 'Style' },
 };
