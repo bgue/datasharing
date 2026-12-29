@@ -70,7 +70,8 @@ pub struct Store {
     strings: strings::Strings,
     parts: problem::Parts,
     blank_chunk: u32,
-    columns: BTreeSet<Column>,
+    /// Their addresses, as numbers of the one size the core has ordered sets of.
+    columns: BTreeSet<u64>,
     scratch: Vec<(u32, u32)>,
     top: u32,
     end: u32,
@@ -109,12 +110,12 @@ impl Store {
     pub fn column(&mut self) -> Column {
         let list = self.mem.alloc(4 * CHUNKS);
         for i in 0..CHUNKS { self.mem.write(list + 4 * i, self.blank_chunk) }
-        self.columns.insert(Column(list));
+        self.columns.insert(list.into());
         Column(list)
     }
     pub fn drop_column(&mut self, col: Column) {
         self.clear(col, 0, CHUNKS * CHUNK_ROWS);
-        self.columns.remove(&col);
+        self.columns.remove(&col.0.into());
         self.mem.free(col.0, 4 * CHUNKS);
     }
     fn chunk(&self, col: Column, row: u32) -> u32 { debug_assert!(row < CHUNKS * CHUNK_ROWS); self.mem.read(col.0 + 4 * (row / CHUNK_ROWS)) }
@@ -136,6 +137,7 @@ impl Store {
     }
     /// Takes away uses of table text in these cells.
     fn let_go(&mut self, p: Place, n: u32) {
+        if !self.mem.bytes(p.tags, n).contains(&tag::TEXT) { return }
         for i in 0..n {
             if self.mem.read::<u8>(p.tags + i) == tag::TEXT {
                 self.strings.release(&self.mem, self.mem.read(p.pays + 8 * i));
@@ -280,7 +282,7 @@ impl Store {
         let old = std::mem::take(&mut self.scratch);
         (self.top, self.end, self.used) = (0, 0, 0);
         let mut parts = vec![false; self.parts.size()];
-        for col in self.columns.clone() {
+        for col in self.columns.clone().into_iter().map(|c| Column(c as u32)) {
             for i in 0..CHUNKS {
                 let chunk = self.chunk(col, i * CHUNK_ROWS);
                 if chunk == self.blank_chunk { continue }

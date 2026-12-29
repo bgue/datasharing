@@ -65,7 +65,7 @@ impl Order {
             ById::Dense(table)
         } else {
             let mut list: Vec<(u32, u32)> = self.runs.iter().enumerate().map(|(i, r)| (r.from, i as u32)).collect();
-            list.sort_unstable();
+            crate::sort::by_number(&mut list, |r| r.0.into());
             ById::Runs(list)
         }
     }

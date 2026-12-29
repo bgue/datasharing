@@ -11,16 +11,32 @@ function typescript() {
   for (const [n, d] of Object.entries(C)) s += typeof d === 'string' ? `export type ${n} = ${ts(d)};\n` : d.$tag ? `export type ${n} =\n${Object.entries(d).filter(([k]) => k !== '$tag').map(([k, o]) => `  | { ${[`${d.$tag}: '${k}'`, tsBody(o)].filter(Boolean).join('; ')} }`).join('\n')};\n` : `export interface ${n} { ${tsBody(d)} }\n`;
   return s;
 }
-const R = { u32: 'u32', i32: 'i32', u16: 'u16', number: 'f64', string: 'String', boolean: 'bool', any: 'serde_json::Value' };
+const R = { u32: 'u32', i32: 'i32', u16: 'u16', number: 'f64', string: 'String', boolean: 'bool', any: 'Any' };
 function rust() {
-  let s = '// Generated from contracts/c1-types.json. Do not edit.\nuse serde::{Deserialize, Serialize};\nuse std::collections::BTreeMap;\n\n// A field that may be left out, null, or set.\nfn twice<\'de, T: Deserialize<\'de>, D: serde::Deserializer<\'de>>(d: D) -> Result<Option<Option<T>>, D::Error> { Option::<T>::deserialize(d).map(Some) }\n\n', extra = '';
-  const DER = '#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]\n';
-  const en = (n, ws) => `${DER.replace('Clone', 'Clone, Copy')}pub enum ${n} { ${ws.map(w => `#[serde(rename = "${w}")] ${pascal(w).replace(/[^A-Za-z0-9]/g, '_').replace(/^(\d)/, 'V$1')}`).join(', ')} }\n`;
-  const rs = (t, hint) => { const nul = t.endsWith('|null'); if (nul) t = t.slice(0, -5); let r; const ws = words(t); if (ws) { extra += en(hint, ws); r = hint; } else if (t.endsWith('[]')) r = `Vec<${rs(t.slice(0, -2), hint)}>`; else if (/^map</.test(t)) r = `BTreeMap<String, ${rs(t.slice(4, -1), hint)}>`; else r = R[t] ?? t; return nul ? `Option<${r}>` : r; };
-  const body = (o, hint, pub) => Object.entries(o).map(([k, t]) => { const opt = k.endsWith('?'), name = opt ? k.slice(0, -1) : k; const r = rs(t, hint + pascal(name)), at = []; if (opt) at.push('default', 'skip_serializing_if = "Option::is_none"'); if (opt && t.endsWith('|null')) at.push('deserialize_with = "twice"'); return `${at.length ? `#[serde(${at.join(', ')})] ` : ''}${pub}${['do', 'in', 'type', 'move'].includes(name) ? 'r#' + name : name}: ${opt ? `Option<${r}>` : r}`; }).join(', ');
+  let s = '// Generated from contracts/c1-types.json. Do not edit.\nuse crate::json::{Any, Json, Named, Tape, Writer};\n\n', extra = '';
+  const DER = '#[derive(Clone, Debug, PartialEq)]\n', all = [];
+  const json = (n, read, write) => { all.push(n); return `impl Json for ${n} {\n  fn read(t: &Tape, n: u32) -> Self { ${read} }\n  fn write(&self, w: &mut Writer) { ${write} }\n}\n`; };
+  const list = ws => `[${ws.map(w => `"${w}"`).join(', ')}]`;
+  const en = (n, ws) => { const vs = ws.map(w => pascal(w).replace(/[^A-Za-z0-9]/g, '_').replace(/^(\d)/, 'V$1'));
+    return `${DER.replace('Clone', 'Clone, Copy')}pub enum ${n} { ${vs.join(', ')} }\nimpl ${n} { const WORDS: &'static [&'static str] = &${list(ws)}; }\n`
+      + json(n, `[${vs.map(v => `${n}::${v}`).join(', ')}][t.choice(n, Self::WORDS)]`, 'w.text(Self::WORDS[*self as usize])'); };
+  const rs = (t, hint) => { const nul = t.endsWith('|null'); if (nul) t = t.slice(0, -5); let r; const ws = words(t); if (ws) { extra += en(hint, ws); r = hint; } else if (t.endsWith('[]')) r = `Vec<${rs(t.slice(0, -2), hint)}>`; else if (/^map</.test(t)) r = `Named<${rs(t.slice(4, -1), hint)}>`; else r = R[t] ?? t; return nul ? `Option<${r}>` : r; };
+  // Each field: its name in JSON and in Rust, its type, whether it may be left out, and whether it may also be null.
+  const fields = (o, hint) => Object.entries(o).map(([k, t]) => { const opt = k.endsWith('?'), name = opt ? k.slice(0, -1) : k; return { name, id: ['do', 'in', 'type', 'move'].includes(name) ? 'r#' + name : name, type: rs(t, hint + pascal(name)), opt, twice: opt && t.endsWith('|null') }; });
+  const body = (fs, pub) => fs.map(f => `${pub}${f.id}: ${f.opt ? `Option<${f.type}>` : f.type}`).join(', ');
+  const make = (n, fs) => (fs.length ? `let f = t.fields(n, ${list(fs.map(f => f.name))}); ` : '') + `${n} { ${fs.map((f, i) => `${f.id}: ${f.twice ? 't.twice' : 't.get'}(f[${i}])`).join(', ')} }`;
+  const put = (fs, self) => fs.map(f => `w.${f.opt ? 'maybe' : 'put'}("${f.name}", ${self ? '&self.' : ''}${f.id}); `).join('');
   for (const [n, d] of Object.entries(C)) { const ws = typeof d === 'string' && words(d);
-    s += ws ? en(n, ws) : typeof d === 'string' ? `pub type ${n} = ${rs(d, n)};\n` : d.$tag ? `${DER}#[serde(tag = "${d.$tag}")]\npub enum ${n} {\n${Object.entries(d).filter(([k]) => k !== '$tag').map(([k, o]) => `  #[serde(rename = "${k}")] ${pascal(k)} { ${body(o, n + pascal(k), '')} },`).join('\n')}\n}\n` : `${DER}pub struct ${n} { ${body(d, n, 'pub ')} }\n`; }
-  return s + extra;
+    if (ws) s += en(n, ws);
+    else if (typeof d === 'string') s += `pub type ${n} = ${rs(d, n)};\n`;
+    else if (d.$tag) {
+      const vs = Object.entries(d).filter(([k]) => k !== '$tag').map(([k, o]) => ({ k, id: pascal(k), fs: fields(o, n + pascal(k)) }));
+      s += `${DER}pub enum ${n} {\n${vs.map(v => `  ${v.id} { ${body(v.fs, '')} },`).join('\n')}\n}\n`
+        + json(n, `match t.tag(n, "${d.$tag}", &${list(vs.map(v => v.k))}) {\n${vs.map((v, i) => `    ${i === vs.length - 1 ? '_' : i} => { ${make(`${n}::${v.id}`, v.fs)} }`).join('\n')}\n  }`,
+          `match self {\n${vs.map(v => `    ${n}::${v.id} { ${v.fs.map(f => f.id).join(', ')} } => { w.open("${d.$tag}", "${v.k}"); ${put(v.fs, false)}}`).join('\n')}\n  } w.close() `.trimEnd());
+    } else { const fs = fields(d, n); s += `${DER}pub struct ${n} { ${body(fs, 'pub ')} }\n` + json(n, make(n, fs), `w.open("", ""); ${put(fs, true)}w.close()`); }
+  }
+  return `${s}${extra}#[cfg(not(target_arch = "wasm32"))]\ncrate::json::for_tests!(${all.join(' ')});\n`;
 }
 const which = process.argv[2]; if (!['ts', 'rust'].includes(which)) { console.error('Say ts or rust'); process.exit(1); }
 process.stdout.write(which === 'ts' ? typescript() : rust());

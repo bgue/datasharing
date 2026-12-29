@@ -1,7 +1,7 @@
 //! Problems in 8 bytes, C3 section 3.
 use crate::c1::ProblemCode;
 use crate::values::Trouble;
-use std::collections::HashMap;
+use crate::maps::HashMap;
 
 /// Bits 8 to 49: the problem starts in the cell being worked out, whose place isn't known yet.
 pub const HERE: u64 = ((1 << 42) - 1) << 8;
@@ -17,7 +17,7 @@ pub fn stamp(payload: u64, sheet: u16, row: u32, col: u32) -> u64 { if payload &
 /// The table of `parts`. Index 0 is "none".
 pub(super) struct Parts { list: Vec<Vec<String>>, find: HashMap<Vec<String>, u32>, vacant: Vec<u32> }
 impl Parts {
-    pub fn new() -> Self { Parts { list: vec![vec![]], find: HashMap::new(), vacant: vec![] } }
+    pub fn new() -> Self { Parts { list: vec![vec![]], find: HashMap::default(), vacant: vec![] } }
     fn add(&mut self, parts: &[String]) -> u32 {
         if parts.is_empty() { return 0 }
         if let Some(&i) = self.find.get(parts) { return i }

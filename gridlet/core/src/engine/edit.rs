@@ -2,7 +2,7 @@
 use super::bind::{bind, Block, SheetNames, Spot, World, COLS, ROWS};
 use super::cells::{self, Sheet};
 use super::graph::Graph;
-use super::{calc, Engine, Machine};
+use super::{Engine, Machine};
 use crate::book::{Live, Touched};
 use crate::c1::*;
 use crate::codegen::Use;
@@ -33,31 +33,21 @@ pub(super) fn block_of(sheet: u16, r: &Range) -> Block {
 pub(super) type Before = Vec<(Id, (Vec<u32>, Vec<u32>))>;
 
 impl<M: Machine> Engine<M> {
-    /// Takes a book in place of the one that was open.
-    pub(super) fn open(&mut self, live: Live) {
-        self.interrupt();
-        self.dirty.clear();
-        self.seeds.clear();
-        self.job.again.clear();
-        self.spills.clear();
-        self.graph = Graph::new();
-        self.forms.clear(&mut self.env.store);
-        for s in std::mem::take(&mut self.sheets) { s.drop(&mut self.env.store) }
-        for (id, _) in live.sheets() { if let Some(s) = self.read_sheet(&live, &id) { self.sheets.push(s) } }
-        self.live = Some(live);
-        self.changes = calc::Changes { off: true, ..Default::default() };
-        self.rebuild();
-        self.start();
-    }
-    fn read_sheet(&mut self, live: &Live, id: &str) -> Option<Sheet> {
-        let mut sheet = Sheet::new(live, id)?;
+    /// Puts some more of a sheet's content into the store. False when all of it is there.
+    pub(super) fn read_some(&mut self, live: &Live, sheet: &mut Sheet, at: &mut (usize, usize)) -> bool {
         let store = &mut self.env.store;
-        live.each_content(id, &mut |row, col, content| {
+        let id = sheet.id.clone();
+        live.some_content(&id, at, &mut |row, col, content| {
             let x = sheet.col_mut(store, col);
             x.filled.set(row, true);
             match plain(content) { Some(v) => store.set(x.cells, row, &v), None => x.formula.set(row, true) }
             sheet.used = sheet.used.max(row + 1);
-        });
+        })
+    }
+    fn read_sheet(&mut self, live: &Live, id: &str) -> Option<Sheet> {
+        let mut sheet = Sheet::new(live, id)?;
+        let mut at = (0, 0);
+        while self.read_some(live, &mut sheet, &mut at) {}
         Some(sheet)
     }
 
@@ -213,9 +203,9 @@ impl<M: Machine> Engine<M> {
         for (c, x) in sheet.cols.iter().enumerate() {
             let Some(x) = x.as_ref().filter(|x| x.derived) else { continue };
             let ruled = sheet.ruled(c as u32);
-            x.filled.runs(0, used, false, |a, b| for r in a..b {
-                if !(ruled && r >= first && r < end) && self.env.store.tag(x.cells, r) != tag::BLANK { found.push((r, c as u32)) }
-            });
+            let mut look = |a: u32, b: u32| for r in a..b { if self.env.store.tag(x.cells, r) != tag::BLANK { found.push((r, c as u32)) } };
+            // Rows that a rule fills are as they should be.
+            x.filled.runs(0, used, false, |a, b| if ruled { look(a, b.min(first)); look(a.max(end), b) } else { look(a, b) });
         }
         for (r, c) in found { self.wipe(s, r, c) }
     }

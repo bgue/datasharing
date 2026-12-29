@@ -2,6 +2,7 @@
 use super::convert::{read, show_number, TEXT_MAX};
 use super::{dates, region::region, words, V};
 use crate::c1::ProblemCode;
+use crate::num;
 
 #[derive(Clone, PartialEq)]
 enum Tok {
@@ -155,9 +156,8 @@ fn date(s: &Section, x: f64, region_name: &str) -> Result<String, ProblemCode> {
 
 /// The 15 significant digits of a positive number, and the power of ten of the first.
 fn digits(x: f64) -> (Vec<u8>, i64) {
-    let s = format!("{:.14e}", x.abs());
-    let (m, e) = s.split_once('e').unwrap_or((&s, "0"));
-    (m.bytes().filter(u8::is_ascii_digit).map(|b| b - b'0').collect(), e.parse().unwrap_or(0))
+    let (d, e) = num::digits(x, 15);
+    (d.to_string().bytes().map(|b| b - b'0').collect(), e.into())
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -194,7 +194,7 @@ pub(super) fn round_at(x: f64, places: i64, toward: Toward) -> f64 {
     let d = round_digits(x, 0, places, toward);
     if d.iter().all(|&n| n == 0) { return 0.0; }
     let text: String = d.iter().map(|&n| (b'0' + n) as char).collect();
-    format!("{text}e{}", -places).parse::<f64>().map_or(f64::INFINITY, |r| r.copysign(x))
+    num::parse(format!("{text}e{}", -places).as_bytes()).map_or(f64::INFINITY, |r| r.copysign(x))
 }
 
 fn number(s: &Section, x: f64, mut sign: bool, region_name: &str) -> String {

@@ -1,4 +1,5 @@
-// Translates the compiled core to JavaScript, for browsers without WebAssembly. Used by build.mjs and the tests.
+// Makes the compiled core smaller, and translates it to JavaScript for browsers without WebAssembly. Used by build.mjs and
+// the tests.
 // binaryen's wasm2js does the work. What it gets wrong or slow for us is put right before and after; each step
 // stops the build if it no longer finds what it should change.
 import { execFile } from 'node:child_process';
@@ -12,7 +13,21 @@ import { promisify } from 'node:util';
 import { transform } from 'esbuild';
 
 const tools = join(dirname(createRequire(import.meta.url).resolve('binaryen')), 'bin');
-const run = (tool, ...args) => promisify(execFile)(process.execPath, [join(tools, tool), '--all-features', ...args], { maxBuffer: 1 << 26 });
+const start = (tool, ...args) => promisify(execFile)(process.execPath, [join(tools, tool), ...args], { maxBuffer: 1 << 26 });
+const run = (tool, ...args) => start(tool, '--all-features', ...args);
+
+/** What the Rust compiler uses, and so what browsers must have already. The core must not come to need more. */
+const FEATURES = ['--mvp-features', ...['mutable-globals', 'sign-ext', 'nontrapping-float-to-int', 'bulk-memory', 'reference-types', 'multivalue'].map(f => `--enable-${f}`)];
+/** The same core, a tenth smaller. Nothing is moved into its callers, as that makes it larger to download. */
+export async function packed(wasm) {
+  const dir = await mkdtemp(join(tmpdir(), 'gridlet-'));
+  try {
+    const from = join(dir, 'core.wasm'), to = join(dir, 'packed.wasm');
+    await writeFile(from, wasm);
+    await start('wasm-opt', ...FEATURES, '-O2', '-s', '1', '-ocimfs', '0', '-aimfs', '0', '-fimfs', '0', from, '-o', to);
+    return await readFile(to);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+}
 
 /*
  * wasm2js treats the conversions that stop at the largest integer (Rust's `as`) like those that are undefined there, so

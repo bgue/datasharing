@@ -1,20 +1,27 @@
 //! The calculated cells of each sheet, by position, and which of them hold content of their own.
 use crate::book::{Live, SheetInfo};
+use crate::store::tag::{LOOSE, TEXT};
 use crate::store::{Column, Place, Store};
-use std::collections::HashMap;
-use std::hash::{BuildHasherDefault, Hasher};
 
-/// For small whole numbers of our own making. The usual hasher guards against attacks that can't happen here.
-#[derive(Default)]
-pub struct Quick(u64);
-impl Hasher for Quick {
-    fn finish(&self) -> u64 { self.0 ^ (self.0 >> 32) }
-    fn write(&mut self, bytes: &[u8]) { for &b in bytes { self.write_u64(b.into()) } }
-    fn write_u16(&mut self, n: u16) { self.write_u64(n.into()) }
-    fn write_u32(&mut self, n: u32) { self.write_u64(n.into()) }
-    fn write_u64(&mut self, n: u64) { self.0 = (self.0.rotate_left(5) ^ n).wrapping_mul(0x9E37_79B9_7F4A_7C15) }
+/// A list whose places are looked up all the time. A slice does that by itself, where `Vec` calls a function.
+pub struct Fast<T>(Vec<T>);
+impl<T> Default for Fast<T> { fn default() -> Self { Fast(vec![]) } }
+impl<T> std::ops::Deref for Fast<T> { type Target = [T]; #[inline(always)] fn deref(&self) -> &[T] { self.0.as_slice() } }
+impl<T> std::ops::DerefMut for Fast<T> { #[inline(always)] fn deref_mut(&mut self) -> &mut [T] { self.0.as_mut_slice() } }
+impl<T> Fast<T> {
+    #[inline(always)]
+    pub fn push(&mut self, v: T) { put(&mut self.0, v) }
+    pub fn clear(&mut self) { self.0.clear() }
 }
-pub type Map<K, V> = HashMap<K, V, BuildHasherDefault<Quick>>;
+/// Adds to a list, where `push` calls a function every time.
+#[inline(always)]
+pub fn put<T>(list: &mut Vec<T>, v: T) {
+    let n = list.len();
+    if n == list.capacity() { list.reserve(1) }
+    // There is room for one more, from the line above.
+    unsafe { list.as_mut_ptr().add(n).write(v); list.set_len(n + 1) }
+}
+pub use crate::maps::HashMap as Map;
 
 /// One bit for each row, as far down as needed.
 #[derive(Default, Clone)]
@@ -87,7 +94,7 @@ impl Sheet {
     pub fn refresh_data(&mut self, live: &Live) { if let Some(data) = live.data(&self.id) { self.info.data = data } }
     fn hide(&mut self, live: &Live) {
         self.hidden = self.info.hidden.iter().flat_map(|r| r.from..r.from + r.count).filter_map(|id| live.row_at(&self.id, id)).collect();
-        self.hidden.sort_unstable();
+        crate::sort::numbers(&mut self.hidden);
     }
     pub fn col(&self, c: u32) -> Option<&Col> { self.cols.get(c as usize)?.as_ref() }
     pub fn col_mut(&mut self, store: &mut Store, c: u32) -> &mut Col {
@@ -110,7 +117,7 @@ impl Sheet {
         while lo < hi { let m = (lo + hi) / 2; if self.hidden[m] - m as u32 <= i { lo = m + 1 } else { hi = m } }
         i.saturating_add(lo as u32)
     }
-    pub fn is_hidden(&self, r: u32) -> bool { self.hidden.binary_search(&r).is_ok() }
+    pub fn is_hidden(&self, r: u32) -> bool { !self.hidden.is_empty() && self.hidden.binary_search(&r).is_ok() }
 
     /// Row and column ids by position, to be compared after they have moved.
     pub fn ids(&self, live: &Live) -> (Vec<u32>, Vec<u32>) {
@@ -151,6 +158,7 @@ fn ptr(store: &Store, at: u32) -> *mut u8 { let (base, size) = store.whole(); as
 
 /// A tag and its payload.
 pub type Raw = (u8, u64);
+#[inline(always)]
 pub fn raw(store: &Store, at: Place) -> Raw {
     // SAFETY: `Place`s only come from the store, which keeps their chunk or slot in memory.
     unsafe { (ptr(store, at.tags).read(), (ptr(store, at.pays) as *const u64).read_unaligned()) }
@@ -179,10 +187,19 @@ pub fn tags(store: &Store, at: Place, n: u32) -> &[u8] {
     // SAFETY: as in `raw`.
     unsafe { std::slice::from_raw_parts(ptr(store, at.tags), n as usize) }
 }
+/// The first of the cells from `at` on, starting at number `i`, that isn't bit for bit what it was.
+#[inline(always)]
+pub fn differs(store: &Store, at: Place, tags: &[u8], pays: &[u64], mut i: usize) -> Option<usize> {
+    while i < tags.len() {
+        if raw(store, Place { tags: at.tags + i as u32, pays: at.pays + 8 * i as u32 }) != (tags[i], pays[i]) { return Some(i) }
+        i += 1;
+    }
+    None
+}
 /// Whether two texts, problems or numbers are the same value. Loose text may be the same at another address.
-pub fn same(store: &Store, a: Raw, b: Raw) -> bool {
-    use crate::store::tag::{LOOSE, TEXT};
-    if a == b { return true }
+#[inline(always)]
+pub fn same(store: &Store, a: Raw, b: Raw) -> bool { a == b || matches!(a.0, LOOSE | TEXT) && same_text(store, a, b) }
+fn same_text(store: &Store, a: Raw, b: Raw) -> bool {
     let text = |v: Raw| -> Option<&[u8]> {
         match v.0 {
             // SAFETY: loose text stays until `Store::tidy`, which no comparison spans.
@@ -200,14 +217,18 @@ pub struct Grid { blocks: Map<u64, Box<[u32; 64]>> }
 impl Grid {
     fn key(s: u16, c: u32, r: u32) -> u64 { (s as u64) << 48 | (c as u64) << 24 | (r >> 6) as u64 }
     pub fn get(&self, s: u16, r: u32, c: u32) -> u32 { self.blocks.get(&Self::key(s, c, r)).map_or(0, |b| b[r as usize % 64]) }
-    pub fn slot(&mut self, s: u16, r: u32, c: u32) -> &mut u32 { &mut self.blocks.entry(Self::key(s, c, r)).or_insert_with(|| Box::new([0; 64]))[r as usize % 64] }
+    pub fn slot(&mut self, s: u16, r: u32, c: u32) -> &mut u32 { &mut self.blocks.at(Self::key(s, c, r), || Box::new([0; 64]))[r as usize % 64] }
     /// Those that aren't 0, from row `lo` to `hi`, both included.
     pub fn each(&self, s: u16, c: u32, lo: u32, hi: u32, mut f: impl FnMut(u32, u32)) {
         if self.blocks.is_empty() { return }
-        let mut block = |first: u32, b: &[u32; 64]| for (i, &v) in b.iter().enumerate() { let r = first + i as u32; if v != 0 && r >= lo && r <= hi { f(r, v) } };
+        if lo == hi { let v = self.get(s, lo, c); if v != 0 { f(lo, v) } return }
+        let mut block = |first: u32, b: &[u32; 64]| {
+            let (mut r, end) = (lo.max(first), hi.min(first + 63));
+            while r <= end { let v = b[r as usize % 64]; if v != 0 { f(r, v) } r += 1 }
+        };
         if ((hi >> 6) - (lo >> 6)) as usize > self.blocks.len() {
             let mut keys: Vec<u64> = self.blocks.keys().copied().filter(|k| k >> 24 == Self::key(s, c, 0) >> 24 && (*k as u32 & 0xFF_FFFF) >= lo >> 6 && (*k as u32 & 0xFF_FFFF) <= hi >> 6).collect();
-            keys.sort_unstable();
+            crate::sort::by_number(&mut keys, |&k| k);
             for k in keys { block((k as u32 & 0xFF_FFFF) << 6, &self.blocks[&k]) }
         } else {
             for k in lo >> 6..=hi >> 6 { if let Some(b) = self.blocks.get(&Self::key(s, c, k << 6)) { block(k << 6, b) } }

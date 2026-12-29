@@ -176,7 +176,7 @@ pub fn compare(how: How, a: V, b: V, region_name: &str) -> Out {
     if how == How::Contains {
         let fold = |v| to_text(v, region_name).map(|s| super::fold(&s));
         return match (fold(a), fold(b)) {
-            (Ok(x), Ok(y)) => Out::YesNo(x.contains(&y)),
+            (Ok(x), Ok(y)) => Out::YesNo(super::find::first(&x, &y).is_some()),
             (Err(e), _) | (_, Err(e)) => e,
         };
     }
@@ -246,7 +246,7 @@ impl Pattern {
         if self.0.len() > 255 { // no wildcards, so a plain search
             let needle: String = self.0.iter().filter_map(|p| match p { Piece::Is(c) => Some(*c), _ => None }).collect();
             let hay: String = text.iter().map(|&c| fold_char(c)).collect();
-            return hay.find(&needle).map(|i| hay[..i].chars().count());
+            return super::find::first(&hay, &needle).map(|i| hay[..i].chars().count());
         }
         let text: Vec<char> = text.iter().map(|&c| fold_char(c)).collect();
         let fits = |seg: &[Piece], at: usize| seg.len() <= text.len().saturating_sub(at)

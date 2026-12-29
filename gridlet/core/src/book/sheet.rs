@@ -1,21 +1,13 @@
 //! One sheet as it is held: cells by row id, everything else beside them.
-use super::order::{ids, Order};
+use super::order::Order;
 use crate::c1::*;
-use std::collections::{BTreeSet, HashMap};
-use std::hash::{BuildHasherDefault, Hasher};
+use crate::maps::HashMap;
+use std::collections::BTreeSet;
 
 pub(super) const ROWS: u32 = 1_048_576;
 pub(super) const COLS: u32 = 16_384;
 
-/// Ids are small and ours, so a multiplication spreads them well enough and costs far less than the usual hasher.
-#[derive(Default)]
-pub(super) struct IdHasher(u64);
-impl Hasher for IdHasher {
-    fn finish(&self) -> u64 { self.0 ^ (self.0 >> 32) }
-    fn write(&mut self, bytes: &[u8]) { for &b in bytes { self.write_u32(u32::from(b)); } }
-    fn write_u32(&mut self, n: u32) { self.0 = (self.0.rotate_left(5) ^ u64::from(n)).wrapping_mul(0x9E37_79B9_7F4A_7C15); }
-}
-pub(super) type ById<V> = HashMap<u32, V, BuildHasherDefault<IdHasher>>;
+pub(super) type ById<V> = HashMap<u32, V>;
 
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Data { pub content: Option<Content>, pub style: Option<Box<Style>> }
@@ -23,6 +15,69 @@ impl Data {
     pub fn new(content: Option<Content>, style: Option<Style>) -> Option<Data> {
         (content.is_some() || style.is_some()).then(|| Data { content, style: style.map(Box::new) })
     }
+}
+
+/// The cells by id: for each column that has any, its rows in order, in blocks of 64 ids. A block is one list, so a full
+/// column costs little more than what its cells hold.
+#[derive(Default)]
+pub(super) struct Cells { cols: Vec<(ColId, Vec<Block>)> }
+struct Block { at: u32, cells: Vec<(RowId, Data)> }
+/// How far `Cells::some` has come: column and block, by their places in the lists.
+pub type Cursor = (usize, usize);
+
+impl Cells {
+    fn blocks(&self, col: ColId) -> &[Block] { self.cols.binary_search_by_key(&col, |c| c.0).map_or(&[], |i| &self.cols[i].1) }
+    pub fn get(&self, row: RowId, col: ColId) -> Option<&Data> {
+        let blocks = self.blocks(col);
+        let cells = &blocks[blocks.binary_search_by_key(&(row / 64), |b| b.at).ok()?].cells;
+        cells.binary_search_by_key(&row, |c| c.0).ok().map(|i| &cells[i].1)
+    }
+    pub fn put(&mut self, row: RowId, col: ColId, new: Option<Data>) -> Option<Data> {
+        let c = match self.cols.binary_search_by_key(&col, |c| c.0) {
+            Ok(c) => c,
+            Err(c) => { new.as_ref()?; self.cols.insert(c, (col, vec![])); c }
+        };
+        let blocks = &mut self.cols[c].1;
+        // A book's cells come in order, so the last block is often the one.
+        let b = match blocks.last() {
+            Some(last) if last.at < row / 64 => Err(blocks.len()),
+            Some(last) if last.at == row / 64 => Ok(blocks.len() - 1),
+            _ => blocks.binary_search_by_key(&(row / 64), |b| b.at),
+        };
+        let b = match b { Ok(b) => b, Err(b) => { new.as_ref()?; blocks.insert(b, Block { at: row / 64, cells: vec![] }); b } };
+        let cells = &mut blocks[b].cells;
+        let i = if cells.last().is_none_or(|l| l.0 < row) { Err(cells.len()) } else { cells.binary_search_by_key(&row, |c| c.0) };
+        match (i, new) {
+            (Ok(i), Some(data)) => Some(std::mem::replace(&mut cells[i].1, data)),
+            (Err(i), Some(data)) => { cells.insert(i, (row, data)); None }
+            (Err(_), None) => None,
+            (Ok(i), None) => {
+                let old = cells.remove(i).1;
+                if cells.is_empty() { blocks.remove(b); }
+                if blocks.is_empty() { self.cols.remove(c); }
+                Some(old)
+            }
+        }
+    }
+    pub fn columns(&self) -> impl Iterator<Item = ColId> + '_ { self.cols.iter().map(|c| c.0) }
+    /// The cells of a column with a row id from `from` on, but below `end`.
+    pub fn column(&self, col: ColId, from: RowId, end: RowId) -> impl DoubleEndedIterator<Item = (RowId, &Data)> {
+        let blocks = self.blocks(col);
+        let (a, b) = (blocks.partition_point(|b| b.at < from / 64), blocks.partition_point(|b| b.at < end.div_ceil(64)));
+        blocks[a..b.max(a)].iter().flat_map(|b| &b.cells).filter(move |c| c.0 >= from && c.0 < end).map(|c| (c.0, &c.1))
+    }
+    /// The cells of about 64 blocks from `at` on. False when there are no more.
+    pub fn some(&self, at: &mut Cursor, f: &mut dyn FnMut(RowId, ColId, &Data)) -> bool {
+        for _ in 0..64 {
+            let Some((col, blocks)) = self.cols.get(at.0) else { return false };
+            match blocks.get(at.1) {
+                Some(b) => { for (row, data) in &b.cells { f(*row, *col, data) } at.1 += 1 }
+                None => *at = (at.0 + 1, 0),
+            }
+        }
+        true
+    }
+    pub fn each(&self, f: &mut dyn FnMut(RowId, ColId, &Data)) { let mut at = (0, 0); while self.some(&mut at, f) {} }
 }
 
 pub(super) struct Page {
@@ -41,9 +96,8 @@ pub(super) struct Page {
     pub columns: ById<Column>,
     pub row_meta: ById<Row>,
     pub hidden: Vec<Run>,
-    /// By row id, each row in order of column id.
-    pub cells: ById<Vec<(ColId, Data)>>,
-    pub formulas: BTreeSet<(RowId, ColId)>,
+    pub cells: Cells,
+    formulas: BTreeSet<u64>,
     pub whens: Vec<When>,
     pub buttons: Vec<Button>,
     // The last row with content, if known.
@@ -64,40 +118,21 @@ impl Page {
     pub fn with(key: u32, id: Id, name: String, rows: Order, cols: Order) -> Page {
         Page {
             key, id, name, rows, cols, next_row: ROWS, next_col: COLS, headings: 0, frozen_rows: 0, frozen_cols: 0, style: None,
-            columns: ById::default(), row_meta: ById::default(), hidden: Vec::new(), cells: ById::default(), formulas: BTreeSet::new(),
+            columns: ById::default(), row_meta: ById::default(), hidden: Vec::new(), cells: Cells::default(), formulas: BTreeSet::new(),
             whens: Vec::new(), buttons: Vec::new(), last: std::cell::Cell::new(None),
         }
     }
-    pub fn cell(&self, row: RowId, col: ColId) -> Option<&Data> {
-        let line = self.cells.get(&row)?;
-        line.binary_search_by_key(&col, |c| c.0).ok().map(|i| &line[i].1)
-    }
+    pub fn cell(&self, row: RowId, col: ColId) -> Option<&Data> { self.cells.get(row, col) }
+    /// The cells that hold a formula, by row and then by column.
+    pub fn formulas(&self) -> impl Iterator<Item = (RowId, ColId)> + '_ { self.formulas.iter().map(|&n| ((n >> 32) as u32, n as u32)) }
     /// Stores or removes a cell and returns what was there.
     pub fn put(&mut self, row: RowId, col: ColId, new: Option<Data>) -> Option<Data> {
-        let formula = matches!(new.as_ref().and_then(|d| d.content.as_ref()), Some(Content::Formula { .. }));
+        let is_formula = |d: &Option<Data>| matches!(d.as_ref().and_then(|d| d.content.as_ref()), Some(Content::Formula { .. }));
+        let formula = is_formula(&new);
         let fills = new.as_ref().is_some_and(|d| d.content.is_some());
-        let old = match new {
-            Some(data) => {
-                let line = self.cells.entry(row).or_default();
-                match line.binary_search_by_key(&col, |c| c.0) {
-                    Ok(i) => Some(std::mem::replace(&mut line[i].1, data)),
-                    Err(i) => {
-                        line.reserve_exact(usize::from(line.is_empty()));
-                        line.insert(i, (col, data));
-                        None
-                    }
-                }
-            }
-            None => match self.cells.get_mut(&row) {
-                Some(line) => {
-                    let found = line.binary_search_by_key(&col, |c| c.0).ok().map(|i| line.remove(i).1);
-                    if line.is_empty() { self.cells.remove(&row); }
-                    found
-                }
-                None => None,
-            },
-        };
-        if formula { self.formulas.insert((row, col)); } else { self.formulas.remove(&(row, col)); }
+        let old = self.cells.put(row, col, new);
+        let both = u64::from(row) << 32 | u64::from(col);
+        if formula { self.formulas.insert(both); } else if is_formula(&old) { self.formulas.remove(&both); }
         let filled = old.as_ref().is_some_and(|d| d.content.is_some());
         if let Some(known) = self.last.get() {
             if fills && !filled {
@@ -108,7 +143,7 @@ impl Page {
         }
         old
     }
-    fn row_has_content(&self, row: RowId) -> bool { self.cells.get(&row).is_some_and(|l| l.iter().any(|c| c.1.content.is_some())) }
+    fn row_has_content(&self, row: RowId) -> bool { self.cells.columns().any(|c| self.cells.get(row, c).is_some_and(|d| d.content.is_some())) }
     // Usually the row just above, which saves looking at every row again.
     fn nearby_last(&self, below: u32) -> Option<u32> {
         (below.saturating_sub(64)..below).rev().find(|&p| self.row_has_content(self.rows.id_at(p)))
@@ -116,7 +151,19 @@ impl Page {
     pub fn forget_last(&mut self) { self.last.set(None); }
     pub fn last_content_row(&self) -> Option<u32> {
         if let Some(known) = self.last.get() { return known; }
-        let found = self.cells.iter().filter(|(_, l)| l.iter().any(|c| c.1.content.is_some())).filter_map(|(&r, _)| self.rows.pos_of(r)).max();
+        let runs = self.rows.runs();
+        let mut found = None;
+        if runs.len() <= 64 {
+            // Within a run, a later row has a larger id, so its last cells tell.
+            let mut end = ROWS;
+            for r in runs.iter().rev() {
+                end -= r.count;
+                let last = |c| self.cells.column(c, r.from, r.from + r.count).rev().find(|c| c.1.content.is_some()).map(|c| c.0);
+                if let Some(id) = self.cells.columns().filter_map(last).max() { found = Some(end + (id - r.from)); break; }
+            }
+        } else {
+            self.cells.each(&mut |r, _, d| if d.content.is_some() { found = found.max(self.rows.pos_of(r)) });
+        }
         self.last.set(Some(found));
         found
     }
@@ -128,19 +175,13 @@ impl Page {
         }
     }
     pub fn has_rule(&self, col: ColId) -> bool { self.columns.get(&col).is_some_and(|c| c.rule.is_some()) }
-    /// The stored cells within a block of positions, as ids. Looks at whichever is fewer: the block's rows or all rows.
+    /// The stored cells within a block of positions, as ids.
     pub fn cells_in(&self, row: u32, rows: u32, col: u32, cols: u32) -> Vec<(RowId, ColId)> {
-        let inside = |c: ColId| cols == COLS || self.cols.pos_of(c).is_some_and(|p| p >= col && p - col < cols);
+        let runs = self.rows.slice(row, rows);
         let mut out = Vec::new();
-        let mut take = |r: RowId, line: &[(ColId, Data)]| out.extend(line.iter().filter(|c| inside(c.0)).map(|c| (r, c.0)));
-        if (rows as usize) < self.cells.len() {
-            for r in ids(&self.rows.slice(row, rows)) {
-                if let Some(line) = self.cells.get(&r) { take(r, line); }
-            }
-        } else {
-            for (&r, line) in &self.cells {
-                if rows == ROWS || self.rows.pos_of(r).is_some_and(|p| p >= row && p - row < rows) { take(r, line); }
-            }
+        for c in self.cells.columns() {
+            if !self.cols.pos_of(c).is_some_and(|p| p >= col && p - col < cols) { continue; }
+            for r in &runs { out.extend(self.cells.column(c, r.from, r.from + r.count).map(|x| (x.0, c))); }
         }
         out
     }

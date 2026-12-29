@@ -1,6 +1,6 @@
 //! Steps with their inputs numbered, and what can be known before writing any code.
 use super::{Frame, Input, Source, EMPTY};
-use crate::c1::{ProblemCode, Value};
+use crate::c1::Value;
 use crate::ir::{Axis, How, Step, Steps};
 
 pub type Nodes = Vec<Node>;
@@ -108,23 +108,4 @@ pub fn numeric(nodes: &Nodes, last: bool, inputs: &[Input], marks: &mut [bool]) 
             _ => {}
         }
     }
-}
-
-/// The steps with one fixed value of the same type in place of each constant.
-pub fn without_constants(steps: &Steps) -> Steps {
-    steps.iter().map(|s| match s {
-        Step::Const(v) => Step::Const(match v {
-            Value::Blank {} => Value::Blank {},
-            Value::Number { .. } => Value::Number { v: 0.0 },
-            Value::Text { .. } => Value::Text { v: String::new() },
-            Value::Bool { .. } => Value::Bool { v: false },
-            Value::Date { .. } => Value::Date { v: 0.0 },
-            Value::Problem { .. } => Value::Problem { code: ProblemCode::Div0, from: None, parts: None },
-            Value::Waiting {} => Value::Waiting {},
-            Value::List { .. } => Value::List { rows: 0, cols: 0, v: vec![] },
-        }),
-        Step::Pick { test, yes, no } => Step::Pick { test: *test, yes: without_constants(yes), no: without_constants(no) },
-        Step::Catch { attempt, other, only_none } => Step::Catch { attempt: without_constants(attempt), other: without_constants(other), only_none: *only_none },
-        s => s.clone(),
-    }).collect()
 }

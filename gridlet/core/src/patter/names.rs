@@ -1,5 +1,6 @@
 //! What counts as a name, a cell, a column or a row.
 use super::{Cell, Line};
+use crate::pattern::unicode;
 
 pub const MAX_ROWS: u32 = 1_048_576;
 pub const MAX_COLS: u32 = 16_384;
@@ -13,8 +14,8 @@ pub fn same(a: &str, b: &str) -> bool { a.chars().flat_map(char::to_lowercase).e
 
 fn mark(c: char) -> bool {
     // std can't tell combining marks apart; names in Hindi, Thai and decomposed accents need them.
-    static MARK: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
-    !c.is_ascii() && MARK.get_or_init(|| regex::Regex::new(r"^\p{M}$").unwrap()).is_match(c.encode_utf8(&mut [0; 4]))
+    static MARK: std::sync::OnceLock<unicode::Set> = std::sync::OnceLock::new();
+    !c.is_ascii() && unicode::has(MARK.get_or_init(|| unicode::property(None, "m").unwrap_or_default()), c.into())
 }
 pub fn word_start(c: char) -> bool { c.is_alphabetic() && !mark(c) }
 pub fn word_char(c: char) -> bool { c.is_alphabetic() || c.is_ascii_digit() || c == '_' || mark(c) }

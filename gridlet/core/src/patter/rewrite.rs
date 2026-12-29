@@ -264,7 +264,7 @@ impl Rewriter<'_> {
     fn apply(mut self) -> Option<String> {
         self.edits.retain(|(a, b, new)| &self.text[*a..*b] != new);
         if self.edits.is_empty() { return None; }
-        self.edits.sort_by_key(|e| (e.0, e.1));
+        crate::sort::by_number(&mut self.edits, |e| (e.0 as u64) << 32 | e.1 as u64);
         let mut out = String::with_capacity(self.text.len() + 16);
         let mut done = 0;
         // A new word must not run into the one beside it, as when `if[a b]then` loses its brackets.

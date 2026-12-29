@@ -74,7 +74,7 @@ fn number(s: &str, after_colon: bool) -> (usize, T) {
         let d = digits(&s[n + 1 + sign..]);
         if d > 0 { n += 1 + sign + d; }
     }
-    let value: f64 = s[..n].parse().unwrap_or(f64::INFINITY);
+    let value = crate::num::parse(&s.as_bytes()[..n]).unwrap_or(f64::INFINITY);
     (n, if value.is_finite() { T::Number(value) } else { T::Bad(Why::TooBig) })
 }
 

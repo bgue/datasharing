@@ -6,11 +6,8 @@ enum Item<'a> { Node(u32), Text(&'a str), Quoted(&'a str) }
 /// As JavaScript prints a number.
 fn number(v: f64) -> String {
     if v == 0.0 { return "0".into(); }
-    let e = format!("{:e}", v.abs());
-    let (mantissa, exponent) = e.split_once('e').unwrap_or((&e, "0"));
-    let digits: String = mantissa.chars().filter(|&c| c != '.').collect();
-    let k = digits.len() as i32;
-    let n = exponent.parse::<i32>().unwrap_or(0) + 1;
+    let (digits, ten) = crate::num::shortest(v);
+    let (k, n) = (digits.len() as i32, ten + 1);
     let zeros = |n: i32| "0".repeat(n.max(0) as usize);
     let body = if k <= n && n <= 21 {
         format!("{digits}{}", zeros(n - k))
@@ -25,7 +22,7 @@ fn number(v: f64) -> String {
     if v < 0.0 { format!("-{body}") } else { body }
 }
 
-fn json(s: &str) -> String { serde_json::to_string(s).unwrap_or_default() }
+fn json(s: &str) -> String { String::from_utf8(crate::json::written(&s.to_string())).unwrap_or_default() }
 fn mark(fixed: bool) -> &'static str { if fixed { "$" } else { "" } }
 fn cell(c: Cell) -> String { format!("{}{}{}{}", mark(c.fixed_col), names::column_letters(c.col), mark(c.fixed_row), u64::from(c.row) + 1) }
 fn column(l: Line) -> String { format!("{}{}", mark(l.fixed), names::column_letters(l.at)) }

@@ -17,7 +17,7 @@ use crate::codegen::emit::{self, own as shared, Gen, Tags, COUNTS, KERNEL, LIBRA
 use crate::codegen::{lower::lower, Source, Use};
 use crate::ir::Steps;
 use crate::store::tag;
-use std::collections::{HashMap, HashSet};
+use crate::maps::{HashMap, HashSet};
 use wasm_encoder::{
     BlockType, CodeSection, EntityType, ExportKind, ExportSection, Function, FunctionSection, GlobalType, Ieee64, ImportSection, InstructionSink, MemoryType,
     Module, RefType, TableType, TypeSection, ValType,
@@ -90,12 +90,14 @@ pub fn module(plan: &mut Plan) -> (Vec<u8>, Vec<Layout>) {
     (m.finish(), layouts)
 }
 
+/// Two values with the same text are the same.
+fn key(v: &Value) -> String { String::from_utf8(crate::json::written(v)).unwrap_or_default() }
 struct Consts { list: Vec<Value>, find: HashMap<String, u32> }
 impl Consts {
-    fn new(plan: &Plan) -> Consts { Consts { list: plan.consts.clone(), find: plan.consts.iter().enumerate().map(|(i, v)| (format!("{v:?}"), i as u32)).collect() } }
+    fn new(plan: &Plan) -> Consts { Consts { list: plan.consts.clone(), find: plan.consts.iter().enumerate().map(|(i, v)| (key(v), i as u32)).collect() } }
     fn at(&mut self, v: &Value) -> u32 {
         let next = self.list.len() as u32;
-        let i = *self.find.entry(format!("{v:?}")).or_insert(next);
+        let i = *self.find.at(key(v), || next);
         if i == next { self.list.push(v.clone()) }
         base::CONSTS + 16 * i
     }
@@ -152,7 +154,7 @@ fn m8(at: u32) -> wasm_encoder::MemArg { emit::mem(at, 3) }
 
 impl<'a> Coder<'a> {
     fn new(f: &'a Func, at: Layout, all: &'a [Layout], consts: &'a mut Consts) -> Self {
-        Coder { f, at, all, consts, code: vec![], locals: vec![I32, I32, I32, F64], ints: vec![], floats: vec![], ctl: vec![], plain: HashMap::new(), line: 0, caught: None }
+        Coder { f, at, all, consts, code: vec![], locals: vec![I32, I32, I32, F64], ints: vec![], floats: vec![], ctl: vec![], plain: HashMap::default(), line: 0, caught: None }
     }
     fn s(&mut self) -> InstructionSink<'_> { InstructionSink::new(&mut self.code) }
 

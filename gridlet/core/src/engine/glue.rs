@@ -3,6 +3,7 @@
 use super::{library, Engine, Machine};
 use crate::c1::{Answer, Reply};
 use crate::codegen::HELPERS;
+use crate::json::written;
 use crate::script::{help, HELP, HELPS};
 use std::cell::UnsafeCell;
 
@@ -55,7 +56,7 @@ fn say(bytes: &[u8], view: Option<&[u8]>) {
     unsafe { answer(bytes.as_ptr(), bytes.len(), view.map_or(std::ptr::null(), <[u8]>::as_ptr), view.map_or(0, <[u8]>::len)) }
 }
 fn send() {
-    for (a, view) in engine().answers() { if let Ok(bytes) = serde_json::to_vec(&a) { say(&bytes, view.as_deref()) } }
+    for (a, view) in engine().answers() { say(&written(&a), view.as_deref()) }
 }
 
 /// Compiled code calls each function by its place, so each needs an entry of its own that knows its number.
@@ -74,7 +75,7 @@ pub extern "C" fn gridlet_start() {
     std::panic::set_hook(Box::new(|info| {
         // The page must hear of it, as everything after this moment is lost.
         let reply = Reply::Crashed { message: info.to_string() };
-        if let Ok(bytes) = serde_json::to_vec(&Answer { n: None, reply }) { say(&bytes, None) }
+        say(&written(&Answer { n: None, reply }), None)
     }));
     let count = crate::values::functions().len();
     assert!(count <= FUNCTIONS.as_flattened().len(), "a function has no entry");
@@ -93,9 +94,7 @@ pub extern "C" fn gridlet_alloc(len: usize) -> *mut u8 {
 /// SAFETY: `at` and `len` are from `gridlet_alloc`, and not used again.
 #[no_mangle]
 pub unsafe extern "C" fn gridlet_ask(at: *mut u8, len: usize) {
-    let bytes = Box::from_raw(std::ptr::slice_from_raw_parts_mut(at, len));
-    engine().ask(&bytes);
-    drop(bytes);
+    engine().ask(Box::from_raw(std::ptr::slice_from_raw_parts_mut(at, len)));
     send();
 }
 #[no_mangle]

@@ -7,15 +7,15 @@ use crate::codegen::EMPTY;
 use crate::ir::{Axis, CellAt, How, Step, Steps};
 use crate::patter::{self, BinOp, Cell, Input, Kind, Line, Node, ParseError, Role, Why, N};
 use crate::values::{self, Kind as Takes};
-use std::collections::HashMap;
+use crate::maps::HashMap;
 
 pub const ROWS: u32 = 1_048_576;
 pub const COLS: u32 = 16_384;
 
 /// What names mean. Sheets by position; names in small letters.
-#[derive(Default, Debug)]
+#[derive(Default)]
 pub struct World { pub sheets: Vec<SheetNames>, pub ranges: HashMap<String, Block> }
-#[derive(Default, Debug)]
+#[derive(Default)]
 pub struct SheetNames { pub name: String, pub columns: HashMap<String, u32> }
 /// Cells side by side on one sheet.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

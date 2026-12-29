@@ -6,16 +6,16 @@
 //!
 //! Formulas that depend on what was written are only marked, and worked out when the script reads them, when the screen
 //! shows them, or at the end.
-use super::cells::{self, Quick};
+use super::cells;
 use super::{calc, library, words, Engine, Machine};
 use crate::book::Refused;
 use crate::c1::*;
+use crate::json::{Any, Writer};
 use crate::patter;
 use crate::script::{self, At, Event, Kind, Old, Question, Run, Want};
 use crate::store::{tag, Column, Store};
 use crate::values::Out;
-use std::collections::HashSet;
-use std::hash::BuildHasherDefault;
+use crate::maps::HashSet;
 use std::rc::Rc;
 
 /// How often the screen shows what a script has done so far, in days.
@@ -36,7 +36,7 @@ const VALUE: u8 = 2;
 pub(super) struct Desk {
     home: u16,
     /// Cells that hold a value of the script's instead of the book's.
-    wrote: HashSet<At, BuildHasherDefault<Quick>>,
+    wrote: HashSet<At>,
     /// Texts of its own that it has written over.
     texts: Vec<String>,
     /// The other pair of clock and random numbers. A formula keeps the ones of the last change, or it would give something
@@ -80,13 +80,23 @@ fn heard(v: Value) -> Out {
         _ => Out::Blank,
     }
 }
+fn wanted(what: &str, more: impl FnOnce(&mut Writer)) -> Any {
+    let mut w = Writer::default();
+    w.open("want", what);
+    more(&mut w);
+    w.close();
+    Any(String::from_utf8(w.0).unwrap_or_default())
+}
 /// What the page needs to ask it.
-fn question(q: &Question) -> serde_json::Value {
+fn question(q: &Question) -> Any {
     let kind = match q.kind { Kind::Text => "text", Kind::LongText => "long text", Kind::Number => "number", Kind::Date => "date", Kind::YesNo => "yes no" };
-    let mut w = serde_json::json!({ "want": "ask", "text": q.text, "kind": kind });
-    if let Some(c) = &q.choices { w["choices"] = serde_json::json!(c.iter().map(told).collect::<Vec<_>>()); w["several"] = q.several.into(); }
-    if let Some(s) = &q.start { w["start"] = serde_json::json!(told(s)) }
-    w
+    wanted("ask", |w| {
+        w.put("text", &q.text);
+        w.name("kind");
+        w.text(kind);
+        if let Some(c) = &q.choices { w.put("choices", &c.iter().map(told).collect::<Vec<_>>()); w.put("several", &q.several) }
+        if let Some(s) = &q.start { w.put("start", &told(s)) }
+    })
 }
 
 impl<M: Machine> Engine<M> {
@@ -154,8 +164,8 @@ impl<M: Machine> Engine<M> {
             let Some(want) = self.go() else { return };
             match want {
                 Want::More => {}
-                Want::Tell { text } => return self.pause(serde_json::json!({ "want": "tell", "text": text }), None),
-                Want::Wait { seconds } => return self.pause(serde_json::json!({ "want": "wait", "seconds": seconds }), None),
+                Want::Tell { text } => return self.pause(wanted("tell", |w| w.put("text", &text)), None),
+                Want::Wait { seconds } => return self.pause(wanted("wait", |w| w.put("seconds", &seconds)), None),
                 Want::Ask(q) => return self.pause(question(&q), Some(q.kind)),
                 over => return self.end_script(over),
             }
@@ -189,13 +199,13 @@ impl<M: Machine> Engine<M> {
         };
         self.desk.inside = false;
         self.trade();
-        for text in play.run.notes() { let id = self.pause_id(); self.wants(id, serde_json::json!({ "want": "note", "text": text })) }
+        for text in play.run.notes() { let id = self.pause_id(); self.wants(id, wanted("note", |w| w.put("text", &text))) }
         self.play = Some(play);
         Some(want)
     }
     fn pause_id(&mut self) -> String { self.desk.pauses += 1; format!("p{}", self.desk.pauses) }
-    fn wants(&mut self, pause: String, wants: serde_json::Value) { self.said.push((Answer { n: None, reply: Reply::Pause { pause, wants } }, None)) }
-    fn pause(&mut self, wants: serde_json::Value, kind: Option<Kind>) {
+    fn wants(&mut self, pause: String, wants: Any) { self.said.push((Answer { n: None, reply: Reply::Pause { pause, wants } }, None)) }
+    fn pause(&mut self, wants: Any, kind: Option<Kind>) {
         let id = self.pause_id();
         if let Some(p) = &mut self.play { p.asked = Some((id.clone(), kind)) }
         self.wants(id, wants);
@@ -251,7 +261,7 @@ impl<M: Machine> Engine<M> {
     /// Makes one transaction of what a script changed. False if in the end that is nothing.
     fn keep(&mut self, play: &Play, mut changed: Vec<At>) -> R<bool> {
         let Some(live) = &self.live else { return Ok(false) };
-        changed.sort_unstable_by_key(|a| (a.sheet, a.col, a.row));
+        crate::sort::by_number(&mut changed, |a| u64::from(a.sheet) << 48 | u64::from(a.col) << 24 | u64::from(a.row));
         // Stretches down a column, and then those side by side that are as long as each other.
         let mut blocks: Vec<(At, Vec<Vec<Content>>)> = vec![];
         for &at in &changed {
@@ -265,7 +275,9 @@ impl<M: Machine> Engine<M> {
             }
         }
         if blocks.is_empty() { return Ok(false) }
-        blocks.sort_by_key(|(a, l)| (a.sheet, a.row, l.len(), a.col));
+        // By sheet and row, and there by length and column.
+        crate::sort::by_number(&mut blocks, |(a, l)| (l.len() as u64) << 32 | u64::from(a.col));
+        crate::sort::by_number(&mut blocks, |(a, _)| u64::from(a.sheet) << 32 | u64::from(a.row));
         let mut ops: Vec<Op> = vec![];
         let mut last: Option<(At, Vec<Vec<Content>>)> = None;
         let mut put = |(a, cells): (At, Vec<Vec<Content>>)| {

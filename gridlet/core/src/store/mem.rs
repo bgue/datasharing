@@ -77,10 +77,12 @@ impl Drop for Mem {
 
 // Compiled code writes this memory too, so it is only touched through raw pointers and never borrowed for long.
 impl Mem {
+    #[inline(always)]
     pub fn read<T: Copy>(&self, at: u32) -> T {
         // SAFETY: addresses come from `alloc`, and T is a plain number.
         unsafe { (self.ptr(at) as *const T).read_unaligned() }
     }
+    #[inline(always)]
     pub fn write<T: Copy>(&self, at: u32, v: T) {
         // SAFETY: as in `read`.
         unsafe { (self.ptr(at) as *mut T).write_unaligned(v) }
