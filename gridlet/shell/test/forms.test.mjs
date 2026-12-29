@@ -128,7 +128,7 @@ test('a host can submit rows, sees the counts, and can end the session', async t
 test('only the form, on a phone, with storage switched off', async t => {
   const s = await start(t, { forms: { Orders: { service: 'orders', title: 'Your order', only: true, given: ['status'] } } }, { device: 'phone', behave: () => 'cut', init: () => { IDBFactory.prototype.open = () => { throw new DOMException('no', 'SecurityError'); }; } }), { p, form } = s;
   await until(() => form.locator('h2').textContent(), 'Your order'); assert.equal(await form.getByRole('button', { name: 'Close' }).count(), 0); await p.keyboard.press('Escape'); assert.equal(await form.count(), 1);
-  assert.equal(await form.locator('.label:visible').count(), 4); await shot(p, 'form-phone'); await s.fill('Tea', '2'); await s.press('Submit'); await until(s.state, /couldn't be saved on this device/); await shot(p, 'form-loose');
+  await until(() => form.locator('.label:visible').count(), 4); await shot(p, 'form-phone'); await s.fill('Tea', '2'); await s.press('Submit'); await until(s.state, /couldn't be saved on this device/); await shot(p, 'form-loose');
   service.behave = () => undefined; await until(async () => { await p.evaluate(() => T.g.outbox.send()); return s.state(); }, 'Sent.'); assert.equal(service.taken.size, 1);
   await until(() => form.locator('output:visible').allTextContents(), ['3.00', 'accepted']);
 });
