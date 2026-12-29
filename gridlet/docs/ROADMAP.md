@@ -70,7 +70,7 @@ Plain to look at, but through every real layer: shell, worker, operations, store
 - a comma-decimal region
 - a sort, an insert and an undo, replayed from the journal after a crash, giving an identical book
 
-**Gate:** the thin slice runs inside a host page. Contracts C1 to C5 are revised once from what it taught us, then frozen. The key-to-pixels test runs automatically and passes on the laptop; phone results are recorded.
+**Gate:** the thin slice runs inside a host page. Contracts C1 to C5 are revised once from what it taught us, then frozen. The product owner tries it on a tablet, the first point at which they can. The key-to-pixels test runs automatically and passes on the laptop; phone results are recorded.
 
 ### M2. Everyday sheet
 
@@ -83,6 +83,8 @@ Selection of several areas, editing, undo, copy and paste, fill, sort, filter, f
 Public API, web component, iframe, headless mode, host functions and actions, CSS parts and variables in all modes, style locking, feature switches, documentation with runnable examples.
 
 **Gate:** a developer who hasn't seen it embeds it in an existing app from the documentation alone, and matches it to the app's look using only CSS. Same API tests pass in all three modes. Security review passed. Q7 (licence) answered.
+
+**Optional, after the gate:** the professional style (SPEC 7.4), which removes the child-friendly hints, wording and starter examples from embedded sheets. It can ship in release 1 or a 1.1, and doesn't hold up either. To keep it cheap, all wording lives in one replaceable list from M1 on. **Done when** the same tests pass in both styles, and 8 of 10 office users prefer it for work or see no difference.
 
 ### M4. Scripts
 

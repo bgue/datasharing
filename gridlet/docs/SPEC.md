@@ -335,6 +335,7 @@ const g = await createGridlet(el, {
   book,                                   // saved book, CSV text, or rows
   features: { macros: false, tabs: false, line: true, buttons: true, filter: true, extensions: ['excel'] },
   readOnly: false,
+  style: 'friendly',                      // or 'professional'; see 7.4
   region: 'de-DE',                        // default: the browser's
   rowKey: 'orderId',                      // your own id for each row; see below
   assetBase: '/gridlet/',                 // where you host our files
@@ -413,6 +414,21 @@ A host can lock appearance (`features: { styling: false }`), which ignores level
 - Web fonts are the host's to load. The browser redraws when they arrive, and we list any missing font in the import report.
 - A page's CSS can't cross into an iframe, so iframe mode takes the same CSS as text through the `css` option, limited to the properties above.
 - Books store styles as checked data, never as raw CSS, so a file from a stranger can't restyle or load anything in the host.
+
+### 7.4 Professional style (optional)
+
+Embedded sheets will mostly be used at work. A host can set `style: 'professional'`, which changes the presentation only:
+
+| | Friendly (default) | Professional |
+|---|---|---|
+| Hints and offers | Shown as they become useful | Off, except warnings about losing data |
+| Suggestions in **Do…** | Everyday starters first | Recently used first |
+| Wording | "Can't add "apple", because it isn't a number" | Short, with the familiar code: "#VALUE! Text in a sum" |
+| Function suggestions | Plain names first | Excel names first |
+| Starter examples | Offered in an empty sheet | None |
+| Spacing | Roomy | Compact with a mouse; touch targets stay 44 px |
+
+**It never changes** answers, formulas, scripts, the file, undo, permissions, privacy or accessibility. A book made in one style opens unchanged in the other. It is one word list and a few settings, not a second product.
 
 ## 8. Forms, services and offline
 
@@ -594,6 +610,7 @@ A separately loaded part of the core product, so it costs nothing until someone 
 | D17 | **Settled:** three releases | One large version 1 | Something useful ships early |
 | D18 | **Settled:** scripts are in release 1; opening `.xlsx` is in release 2 | Excel files first | **Changed in draft 4:** buttons and small programs suit children and developers better |
 | D19 | A function name shared with Excel always means the same | Meaning depends on how it's used | No silent wrong answers. Gave us `seek` and `howmany` |
+| D23 | An optional professional style for embedded sheets | One style for everyone, or two products | Embedded use is mostly at work. Same engine and files, so little to maintain |
 | D21 | Scripts pause through our own state machines (was Q5) | The browser's built-in pausing | Same speed, works in older browsers, and paused state can be inspected |
 | D22 | Developers address rows by their own key | By position | Late answers can't hit the wrong row |
 | D20 | **Settled:** release 1 is for children and developers | Office workers first | Decides which features matter most (section 1) |
