@@ -53,6 +53,8 @@ The left column still works where marked ✓.
 ```
 
 - Sheet tabs appear only when there are two or more sheets. The total row appears only once used.
+- **Everything around the grid can be hidden:** the row of buttons, the top line and the tabs, by the user or the host. Actions stay reachable by right-click, long-press or Ctrl/Cmd+K. The button row never appears unless someone has added a button.
+- A form is opened from **Do…**. It gets a button only if someone adds one.
 - Selecting several cells shows their sum, average and count at the right of the line.
 - By default: one typeface, one accent colour, hairline rules, light and dark. A host can restyle all of it with CSS (section 7.3).
 - Nothing moves or animates in response to typing or arrow keys.
@@ -66,6 +68,9 @@ The left column still works where marked ✓.
 | Finish a formula in a column of data | It stays in that cell, with an offer: "*Use for the whole column*". Accepting makes a column rule |
 | Type over a cell in a column with a rule | That cell keeps what you typed, with a small corner mark. The rest of the column is unaffected |
 | Drag the selection's corner | Continues a pattern (1, 2, 3 or Mon, Tue) or copies |
+| Drag, Shift+click, or Ctrl/Cmd+click | Selects several cells, columns or rows, next to each other or not. On touch: **Do… → Select several cells** |
+| Style, clear or change with several selected | Applies to all of them, as one undo step |
+| Type with several selected | Enter changes one cell and offers "*Change all 6 selected*". Ctrl/Cmd+Enter changes all at once |
 | Tap **Do…** or press Ctrl/Cmd+K | Search actions, go to a cell or name, or find text |
 | Right-click or long-press | The five most relevant actions for what was touched |
 | Ctrl/Cmd+Z | Undoes any single action, including a whole import or macro run |
@@ -233,7 +238,7 @@ type Transaction = { id: string; by: 'user' | 'api' | 'macro' | 'extension'; lab
 ```ts
 const g = await createGridlet(el, {
   book,                                   // saved book, CSV text, or rows
-  features: { macros: false, tabs: false, line: true, extensions: ['excel'] },
+  features: { macros: false, tabs: false, line: true, buttons: true, extensions: ['excel'] },
   readOnly: false,
   services: {                                                  // see section 8
     orders: { url: 'https://api.example.com/orders', headers: async () => ({ /* sign-in token */ }) },
