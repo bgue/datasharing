@@ -1,1 +1,107 @@
-//! Packet E, second wave.
+//! Packet E: names, dependencies, recalculation, requests. Contracts: C1 sections 9 and 10, C2 sections 3 to 6.
+//!
+//! - `bind` turns a formula into steps, and `form` gets a compiled kernel for them.
+//! - `cells` holds each sheet's calculated values by position. The book itself is packet B's.
+//! - `graph` knows who depends on whom; `calc` works things out again, a slice at a time; `tangle` sorts out formulas
+//!   that lead back to each other.
+//! - `edit` carries the book's changes over to all of these.
+//! - `ask` answers requests, and `view` makes what the screen shows. `glue` joins this to the page.
+//!
+//! **Nothing here works out a formula itself** (D6): every answer comes from compiled WebAssembly, which a `Machine` runs.
+mod ask;
+pub mod bind;
+mod calc;
+mod cells;
+mod edit;
+pub mod form;
+mod glue;
+mod graph;
+mod library;
+mod message;
+mod tangle;
+mod view;
+mod words;
+
+pub use library::library;
+
+use crate::book::Live;
+use crate::c1::*;
+use crate::store::{Column, Store};
+use bind::World;
+use cells::{Map, Sheet};
+use form::Forms;
+use graph::Graph;
+
+/// What runs compiled modules: the browser, or a WebAssembly runner in tests.
+pub trait Machine {
+    /// Loads a module exporting k0, k1, …, and gives the number of k0; the others follow it. None if it isn't valid.
+    fn compile(&mut self, bytes: &[u8], count: u32) -> Option<u32>;
+    fn release(&mut self, first: u32, count: u32);
+    /// Whether it finished. If not, it has run out of fuel and done nothing.
+    fn call(&mut self, kernel: u32, frame: u32, rows: u32) -> bool;
+    fn refuel(&mut self);
+    /// Days since 1899-12-30 by the clock on the wall.
+    fn now(&self) -> f64;
+    fn seed(&self) -> u32;
+}
+
+/// An answer, and the buffer that goes with a view.
+pub type Said = (Answer, Option<Vec<u8>>);
+
+pub struct Engine<M: Machine> {
+    pub machine: M,
+    env: Box<library::Env>,
+    live: Option<Live>,
+    sheets: Vec<Sheet>,
+    world: World,
+    forms: Forms,
+    graph: Graph,
+    /// Always blank, for columns that hold nothing.
+    blank: Column,
+    /// Always a `gone` problem, for references off the sheet.
+    gone: u32,
+    /// For answers that go in no cell.
+    scratch: Column,
+    spills: Map<u32, calc::Spill>,
+    loops: tangle::Loops,
+    job: calc::Job,
+    /// Cells whose values have changed since their readers were told: sheet, column, first and last row.
+    seeds: Vec<(u16, u32, u32, u32)>,
+    /// Points to work out again.
+    dirty: Vec<u32>,
+    changes: calc::Changes,
+    // For each step that can be undone or redone, the sheets whose rows or columns it moves.
+    undos: std::collections::VecDeque<Vec<Id>>,
+    redos: Vec<Vec<Id>>,
+    /// Transactions made here, for their ids.
+    made: u32,
+    /// Changes whose values are still being worked out.
+    owed: Vec<(u32, Option<String>)>,
+    queue: std::collections::VecDeque<Message>,
+    /// The cells of books still to be opened, by the number of their message.
+    cells: Vec<(u32, Vec<Vec<crate::book::Filled>>)>,
+    window: Option<view::Window>,
+    said: Vec<Said>,
+    /// How long one slice of work may take, in days.
+    pub slice: f64,
+}
+
+impl<M: Machine> Engine<M> {
+    pub fn new(machine: M) -> Engine<M> {
+        let mut store = Store::new();
+        let (blank, scratch, gone) = (store.column(), store.column(), store.alloc(16));
+        store.answer(gone, &crate::values::Out::Problem(crate::values::Trouble { code: ProblemCode::Gone, parts: vec![], from: None }));
+        Engine {
+            machine, env: Box::new(library::Env::new(store)), live: None, sheets: vec![], world: World::default(), forms: Forms::default(), graph: Graph::new(),
+            blank, gone, scratch, spills: Map::default(), loops: Default::default(), job: calc::Job::default(), seeds: vec![], dirty: vec![], changes: calc::Changes::default(),
+            undos: Default::default(), redos: vec![], made: 0, owed: vec![], queue: Default::default(), cells: vec![], window: None, said: vec![],
+            slice: 8.0 / 86_400_000.0,
+        }
+    }
+    /// What has been answered since the last time.
+    pub fn answers(&mut self) -> Vec<Said> { std::mem::take(&mut self.said) }
+    /// How many kernels have been compiled so far, for tests of sharing.
+    pub fn compiled(&self) -> u32 { self.forms.compiled }
+    pub fn store(&mut self) -> &mut Store { &mut self.env.store }
+    fn sheet_at(&self, id: &str) -> Option<u16> { self.sheets.iter().position(|s| s.id == id).map(|i| i as u16) }
+}

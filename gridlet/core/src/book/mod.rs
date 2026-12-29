@@ -32,6 +32,8 @@ pub struct Touched {
     pub meaning: bool,
     pub looks: bool,
 }
+/// A `Cell` that takes little room without a style.
+pub struct Filled { pub row: RowId, pub col: ColId, pub content: Option<Content>, pub style: Option<Box<Style>> }
 /// The book with its undo history. Inner structure is up to packet B: fast for 1,000,000 cells and for finding a cell by
 /// position or by id. Never copy the whole book for undo.
 pub struct Live {
@@ -51,7 +53,9 @@ pub struct Live {
 struct Step { id: String, changes: Vec<Change> }
 
 impl Live {
-    pub fn new(book: Book) -> Result<Live, String> { load::load(book) }
+    pub fn new(book: Book) -> Result<Live, String> { load::load(book, vec![]) }
+    /// The same, with the cells of each sheet beside the book instead of in it.
+    pub fn with_cells(book: Book, cells: Vec<Vec<Filled>>) -> Result<Live, String> { load::load(book, cells) }
 
     /// Canonical form, C1 section 1.
     pub fn save(&self) -> Book {
@@ -137,6 +141,39 @@ impl Live {
             hidden: p.hidden.clone(), whens: p.whens.clone(), columns,
         })
     }
+    /// `SheetInfo::data` alone, which changes with every cell typed below the others.
+    pub fn data(&self, sheet: &str) -> Option<(u32, u32)> { self.page(sheet).map(Page::data) }
+    /// C1 section 9. The caller knows how far to the right there is content.
+    pub fn outline(&self, used_cols: &dyn Fn(&str) -> u32) -> Outline {
+        let sheet = |p: &Page| {
+            let mut columns: Vec<OutlineColumn> = p.columns.values().filter_map(|c| Some(OutlineColumn {
+                at: p.cols.pos_of(c.id)?, id: c.id, name: c.name.clone(), px: c.px, rule: c.rule.clone(), total: c.total.clone(), keep: c.keep.clone(),
+            })).filter(|c| c.name.is_some() || c.px.is_some() || c.rule.is_some() || c.total.is_some() || c.keep.is_some()).collect();
+            columns.sort_unstable_by_key(|c| c.at);
+            let (first, count) = p.data();
+            let mut hidden: Vec<u32> = order::ids(&p.hidden).filter_map(|r| p.rows.pos_of(r)).collect();
+            hidden.sort_unstable();
+            let mut heights: Vec<RowHeight> = p.row_meta.values().filter_map(|r| Some(RowHeight { at: p.rows.pos_of(r.id)?, px: r.px? })).collect();
+            heights.sort_unstable_by_key(|r| r.at);
+            OutlineSheet {
+                id: p.id.clone(), name: p.name.clone(), headings: p.headings, frozenRows: p.frozen_rows, frozenCols: p.frozen_cols,
+                dataRows: first + count, shownRows: ROWS - hidden.len() as u32, nextRow: p.next_row, nextCol: p.next_col,
+                hidden: runs_of(hidden), heights, usedRows: p.last_content_row().map_or(0, |r| r + 1), usedCols: used_cols(&p.id),
+                columns, buttons: p.buttons.clone(),
+            }
+        };
+        let mut looks: Vec<String> = self.looks.iter().map(|l| l.name.clone()).collect();
+        looks.sort_by_cached_key(|n| (n.to_lowercase(), n.clone()));
+        Outline {
+            name: self.name.clone(), region: self.region.clone(), sheets: self.pages.iter().map(sheet).collect(), names: self.names(), looks,
+            canUndo: !self.undos.is_empty(), canRedo: !self.redos.is_empty(),
+        }
+    }
+    /// Puts a conditional style on top of one from `style`.
+    pub fn add_style(&self, into: &mut Style, with: &Style) {
+        if let Some(Some(look)) = &with.look { if let Some(named) = self.look(look) { style::merge(into, &named.style) } }
+        style::merge(into, with);
+    }
     pub fn content(&self, sheet: &str, row: u32, col: u32) -> Option<&Content> {
         let p = self.page(sheet)?;
         if row >= ROWS || col >= COLS { return None; }
@@ -146,7 +183,13 @@ impl Live {
     pub fn each_content(&self, sheet: &str, f: &mut dyn FnMut(u32, u32, &Content)) {
         let Some(p) = self.page(sheet) else { return };
         let mut lines: Vec<_> = p.cells.iter().filter_map(|(&r, line)| Some((p.rows.pos_of(r)?, line))).collect();
-        lines.sort_unstable_by_key(|l| l.0);
+        let end = lines.iter().map(|l| l.0 as usize + 1).max().unwrap_or(0);
+        if end < 4 * lines.len() {
+            // Mostly without gaps, so each has its place, which is quicker than sorting.
+            let mut places = vec![None; end];
+            for (row, line) in lines { places[row as usize] = Some(line); }
+            lines = places.into_iter().enumerate().filter_map(|(row, line)| Some((row as u32, line?))).collect();
+        } else { lines.sort_unstable_by_key(|l| l.0); }
         let mut across = Vec::new();
         for (row, line) in lines {
             across.clear();
@@ -159,7 +202,8 @@ impl Live {
     pub fn row_at(&self, sheet: &str, id: RowId) -> Option<u32> { self.page(sheet)?.rows.pos_of(id) }
     pub fn col_id(&self, sheet: &str, col: u32) -> Option<ColId> { self.page(sheet).filter(|_| col < COLS).map(|p| p.cols.id_at(col)) }
     pub fn col_at(&self, sheet: &str, id: ColId) -> Option<u32> { self.page(sheet)?.cols.pos_of(id) }
-    /// Stored style, all levels combined except host CSS and conditional styles.
+    /// Stored style, all levels combined except host CSS and conditional styles. `look` is the strongest level's, for the
+    /// host's `::part(style-…)` rules.
     pub fn style(&self, sheet: &str, row: u32, col: u32) -> Style {
         let mut out = style::empty();
         let Some(p) = self.page(sheet).filter(|_| row < ROWS && col < COLS) else { return out };
@@ -174,7 +218,6 @@ impl Live {
             }
             style::merge(&mut out, level);
         }
-        out.look = None;
         out
     }
     fn look(&self, name: &str) -> Option<&NamedStyle> {

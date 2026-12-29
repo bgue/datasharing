@@ -1,7 +1,7 @@
 //! From a saved book to the held one. A book that contradicts itself is turned away; what merely says nothing is dropped.
 use super::order::{length, Order};
 use super::sheet::{says_column, says_row, Data, Page, COLS, ROWS};
-use super::{style, Live};
+use super::{style, Filled, Live};
 use crate::c1::*;
 use std::collections::{HashSet, VecDeque};
 
@@ -17,7 +17,9 @@ fn order(runs: Vec<Run>, size: u32, next: &mut u32) -> Result<Order, String> {
 }
 fn cleaned(s: Option<Style>) -> Option<Style> { s.map(|s| style::clean(&s)).filter(|s| !style::is_empty(s)) }
 
-pub(super) fn load(book: Book) -> Result<Live, String> {
+/// `apart` holds each sheet's cells if they were read by themselves; the book then has none.
+pub(super) fn load(book: Book, apart: Vec<Vec<Filled>>) -> Result<Live, String> {
+    let mut apart = apart.into_iter();
     let mut pages = Vec::new();
     let mut used_ids = HashSet::new();
     for (key, s) in book.sheets.into_iter().enumerate() {
@@ -40,11 +42,16 @@ pub(super) fn load(book: Book) -> Result<Live, String> {
             r.style = cleaned(r.style);
             if says_row(&r) { p.row_meta.insert(r.id, r); }
         }
-        for c in s.cells {
+        let apart = apart.next().unwrap_or_default();
+        // Room for each row, so that the table needn't grow over and over: a big book's cells come in order.
+        let ends = apart.last().map(|c| c.row).max(s.cells.last().map(|c| c.row)).map_or(0, |r| r as usize + 1);
+        p.cells.reserve(ends.min(apart.len() + s.cells.len()));
+        let cells = apart.into_iter().chain(s.cells.into_iter().map(|c| Filled { row: c.row, col: c.col, content: c.content, style: c.style.map(Box::new) }));
+        for c in cells {
             if p.rows.pos_of(c.row).is_none() || p.cols.pos_of(c.col).is_none() { return Err("a cell is off the sheet".into()); }
             let ruled = p.has_rule(c.col);
             let content = c.content.filter(|v| ruled || !matches!(v, Content::Blank {}));
-            if let Some(data) = Data::new(content, cleaned(c.style)) { p.put(c.row, c.col, Some(data)); }
+            if let Some(data) = Data::new(content, cleaned(c.style.map(|s| *s))) { p.put(c.row, c.col, Some(data)); }
         }
         let mut hidden: Vec<u32> = Vec::new();
         for r in &s.hidden {

@@ -171,7 +171,7 @@ test('storage that is blocked or full is told above the cells, until closed or p
   await p.evaluate(async () => { await T.g.destroy(); T.el.remove(); globalThis.barred = false; });
   const cdp = await ctx.newCDPSession(p); await cdp.send('Storage.overrideQuotaForOrigin', { origin: site.url, quotaSize: 3e6 });
   await make(p, { keep: 'full' }); assert.equal(await h.banner.isVisible(), false);
-  await p.evaluate(async () => { const noise = () => Array.from(crypto.getRandomValues(new Uint8Array(20000)), x => x.toString(36)).join(''); for (let i = 0; i < 80 && (await T.g.set('b1:b3', [[noise()], [noise()], [noise()]])).saved; i++); });
+  await p.evaluate(async () => { const noise = () => Array.from(crypto.getRandomValues(new Uint8Array(16000)), x => x.toString(36)).join(''); for (let i = 0; i < 80 && (await T.g.set('b1:b3', [[noise()], [noise()], [noise()]])).saved; i++); });
   await h.until(async () => /no room left/.test(await h.banner.textContent()), true); await cdp.send('Storage.overrideQuotaForOrigin', { origin: site.url });
   await p.evaluate(async () => { for (let i = 0; i < 100 && !(await T.g.set('a3', i)).saved; i++) await new Promise(r => setTimeout(r, 50)); });
   await h.until(() => h.banner.isVisible(), false);
