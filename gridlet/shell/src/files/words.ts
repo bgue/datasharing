@@ -9,7 +9,7 @@ export const words = {
   // The window for text files.
   looksWrong: 'Does it look wrong?', separator: 'Between the values', decimal: 'Decimals', dates: 'Dates', names: 'The first row has the names of the columns', preview: 'How it will look',
   separators: { ',': 'Comma', ';': 'Semicolon', '\t': 'Tab', '|': 'Upright line' }, decimals: { '.': 'Point, as in 1.5', ',': 'Comma, as in 1,5' }, orders: { dmy: 'Day first, as in 31/12/2026', mdy: 'Month first, as in 12/31/2026' },
-  unsureDate: (t: string, a: string, b: string) => `"${t}" could be ${a} or ${b}. Is this right?`, unsureNumber: (t: string, a: string, b: string) => `"${t}" could be ${a} or ${b}. Is this right?`,
+  unsureDate: (t: string, a: string, b: string) => `"${t}" could be ${a} or ${b}. Which is right?`, unsureNumber: (t: string, a: string, b: string) => `"${t}" could be ${a} or ${b}. Which is right?`,
   // Reports.
   table: (rows: number, cols: number) => `${many(rows, 'row', 'rows')} and ${many(cols, 'column', 'columns')}.`,
   formulas: (n: number) => `${many(n, 'cell begins', 'cells begin')} with = in the file. ${n === 1 ? 'It is' : 'They are'} here as text, not as ${n === 1 ? 'a formula' : 'formulas'}.`,
