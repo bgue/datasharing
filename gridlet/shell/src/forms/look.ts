@@ -4,8 +4,9 @@ export const css = `
 .form form{max-width:600px;min-height:100%;margin:0 auto;padding:24px 20px 0;display:flex;flex-direction:column;gap:20px}
 .form header{display:flex;align-items:center;gap:4px}
 .form h2{flex:1;margin:0;font-size:24px;font-weight:600;line-height:1.25;overflow-wrap:anywhere}
+.form h2:focus{outline:0}
 .form .where{color:var(--soft);font-size:15px;white-space:nowrap;padding:0 4px}
-.form .x{margin:0 -12px 0 0}.form .go{margin:0;width:40px}
+.form .x{margin:0 -12px 0 0}.form .go{margin:0;width:44px;padding:0 0 4px;font-size:28px;line-height:1}
 .form .go[disabled]{opacity:.3;cursor:default}
 .fields{display:grid;gap:20px}
 .field{display:grid;gap:6px}

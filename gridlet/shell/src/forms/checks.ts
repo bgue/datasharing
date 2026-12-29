@@ -17,7 +17,7 @@ export function checksWindow(kit: Kit, g: Grid, sheet: OutlineSheet, column: Col
   tick.checked = !!find('needed'); kind.value = number ? 'number' : date ? 'date' : list ? 'list' : 'any'; whole.checked = !!number?.whole; items.value = list?.values.join('\n') ?? ''; wrong.hidden = true;
   const wholes = make('label', 'tick', {}, whole, w.whole), lines = make('label', '', {}, w.items, items);
   const draw = () => { numbers.el.hidden = wholes.hidden = kind.value !== 'number'; dates.el.hidden = kind.value !== 'date'; lines.hidden = kind.value !== 'list'; wrong.hidden = true; };
-  kind.addEventListener('change', draw); draw();
+  kind.addEventListener('change', draw); dialog.addEventListener('input', () => { wrong.hidden = true; }); draw();
   const form = make('form', 'ask', { novalidate: '' }, make('header', '', {}, make('h2', '', {}, w.title(name)), cross(words.close, close)), make('label', 'tick', {}, tick, w.needed), make('label', '', {}, w.kind, kind), numbers.el, wholes, dates.el, lines,
     ...others.length ? [make('p', 'hint', {}, w.more)] : [], wrong, make('div', 'foot', {}, make('button', 'key', { type: 'submit', part: 'button' }, w.ok)));
   const no = (text: string, at: HTMLElement) => { wrong.textContent = text; wrong.hidden = false; at.focus(); };

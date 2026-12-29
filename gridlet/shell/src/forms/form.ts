@@ -73,7 +73,7 @@ export class Form {
   }
   private field(f: Field, like?: Value): Shown {
     const id = `f${f.col}`, needed = f.checks.some(c => c.check === 'needed'), list = f.checks.find(c => c.check === 'list'), date = f.checks.some(c => c.check === 'date') || !list && like?.t === 'date', number = f.checks.some(c => c.check === 'number') || like?.t === 'number';
-    const input: Input | null = f.fixed ? null : list ? make('select', '', {}, make('option', '', { value: '' }, words.choose), ...list.values.map(v => make('option', '', { value: v }, v)))
+    const input: Input | null = f.fixed || f.given ? null : list ? make('select', '', {}, make('option', '', { value: '' }, words.choose), ...list.values.map(v => make('option', '', { value: v }, v)))
       : make('input', '', { type: date ? 'date' : 'text', autocomplete: 'off', enterkeyhint: 'next', ...(number && !date ? { inputmode: 'decimal' } : {}) });
     const out = make('output', '', { 'aria-labelledby': id + 'l' }), wrong = make('p', 'wrong', { id: id + 'w' }); wrong.hidden = true; out.hidden = !!input;
     const label = make(input ? 'label' : 'span', 'label', { id: id + 'l' }, f.label), box = make('div', 'field', {}, label, ...input ? [input] : [], out, wrong);
@@ -118,7 +118,7 @@ export class Form {
     const id = rows![0]!.from; if (this.id !== id) { this.id = id; await this.find(); }
     here.forEach((f, i) => {
       const v = values![0]![f.col]!, text = shown[i]; f.out.hidden = text === null;
-      if (text !== null) { f.out.textContent = text!; if (f.input) f.input.hidden = true; }
+      if (text !== null) { f.out.textContent = text!; if (f.input) f.input.hidden = true; else f.box.hidden = !text; }
       else if (f.input) {
         f.input.hidden = false;
         const now = f.date ? v.t === 'date' ? iso(v.v).slice(0, 10) : '' : v.t === 'text' ? v.v : texts[i]!.text!, to = f.input;

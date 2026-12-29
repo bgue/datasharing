@@ -16,7 +16,7 @@ A spreadsheet that a child can use, that feels instant, and that other applicati
 4. **It is a good guest.** Small, isolated, and controlled by its host.
 5. **Familiar first, better when you want it.** What an Excel user types by habit works. Easier ways are offered, never forced.
 
-**Releases** (ROADMAP section 1): **1** the sheet, embedding and scripts; **2** Excel files, opened and saved, as an add-on that loads when needed (built, 9.2); **3** forms and offline sending. This document describes all three.
+**Releases** (ROADMAP section 1): **1** the sheet, embedding and scripts; **2** Excel files, opened and saved, as an add-on that loads when needed (built, 9.2); **3** forms and offline sending, as an add-on (form, checks and outbox built, section 8). This document describes all three.
 
 **Who release 1 is for: children and developers.** Our working picture of day one, to be checked in review round 1:
 
@@ -65,7 +65,7 @@ The left column still works where marked ✓.
 
 - Sheet tabs appear only when there are two or more sheets. The total row appears only once used.
 - **Everything around the grid can be hidden:** the row of buttons, the top line and the tabs, by the user or the host. Actions stay reachable by right-click, long-press or Ctrl/Cmd+K. The button row never appears unless someone has added a button.
-- A form is opened from **Do…**. It gets a button only if someone adds one.
+- A form is opened from **Do…**, **Fill in as a form**. It gets a button only if someone adds one.
 - Selecting several cells shows their sum, average and count at the right of the line.
 - By default: one typeface, one accent colour, hairline rules, light and dark. A host can restyle all of it with CSS (section 7.3).
 - Nothing moves or animates in response to typing or arrow keys.
@@ -409,13 +409,24 @@ Embedded sheets will mostly be used at work. A host can set `style: 'professiona
 
 ## 8. Forms, services and offline
 
+**Built, as the add-on `gridlet-forms.js` (12 KB), off unless the host switches it on:** the form (8.1), checks, the outbox (8.3), and the host's calls. **Not built yet:** `submit`, `call`, `check` and `mark` in scripts; script checks; the live modes; a standalone app that opens offline.
+
+```js
+createGridlet(element, {
+  extensions: ['forms'], user: 'ann',
+  services: { orders: { url: '/orders/new', headers: async () => ({ Authorization: await token() }) } },
+  forms: { Orders: { service: 'orders', version: 4, given: ['status'], only: true } },
+});
+grid.openForm('Orders');  grid.submit('Orders!2:4');  grid.outbox.list();  grid.on('outbox', counts => …);
+```
+
 ### 8.1 Forms
 
-A form is another view of a sheet: one row at a time, one field per column. There is no second data model, so anything true of the sheet is true of the form. **Do… → Make a form** creates one; a host can open straight into it and hide the grid.
+A form is another view of a sheet: one row at a time, one field per column. There is no second data model, so anything true of the sheet is true of the form. **Do… → Fill in as a form** shows any sheet this way, so there is nothing to make first; a host can open straight into it and hide the grid (`only`). Fields are the sheet's own cells: rules work as people type, and a half-filled row is still there after a reload.
 
 **Checks** belong to columns and run as people type, offline too: needed, number between, one of a list, date range, text pattern, or a script. A failed check marks the field with a sentence.
 
-**Buttons** run scripts. *Check* and *Submit* come ready-made, and both can be changed.
+**Submit** checks everything and saves the entry. The host says which service a sheet's entries go to. Changing what Submit does, by script, comes with `submit` in scripts.
 
 ### 8.2 Two ways to use a service
 
@@ -438,7 +449,7 @@ A form is another view of a sheet: one row at a time, one field per column. Ther
 
 ```
 POST /orders/new          Idempotency-Key: 7f3c…
-{ "id": "7f3c…", "form": "Orders", "formVersion": 4, "savedAt": "2026-12-28T10:15:00Z",
+{ "id": "7f3c…", "book": "51b0…", "form": "Orders", "formVersion": 4, "savedAt": "2026-12-28T10:15:00Z",
   "rows": [ { "id": "r81", "values": { "item": "Lemonade", "quantity": 12 } } ] }
 
 200  { "rows": [ { "id": "r81", "values": { "status": "accepted" } } ] }
@@ -452,17 +463,22 @@ POST /orders/new          Idempotency-Key: 7f3c…
 | 409 | "Someone changed this first", showing both versions to choose from |
 | 401 or 403 | Queue pauses until the person signs in again |
 | 408, 429, 5xx or no connection | Tried again, honouring `Retry-After` |
+| 2xx with a page that isn't JSON | Not taken as an answer: it may be a sign-in page. Shown as needing help; trying again uses the same key |
+| A redirect | Not followed, because the request could change on the way. Shown as needing help |
 | Any other 4xx | Stops and shows the entry as needing help. Never dropped |
 
 - Entries leave in the order they were made. One that needs fixing doesn't hold up unrelated rows.
 - Each entry shows one state: *waiting*, *sending*, *sent* or *needs fixing*. The line shows "3 waiting to send".
 - **Undo takes back an entry only before the first attempt to send it.** After that the service may already have it, even if no reply came, so only the service can cancel it.
 - "Saved" appears only when the device confirms the write is complete. If storage is full, blocked or missing, it never appears, and the person is told.
+- `book` is a random name for this book on this device, so `book` and a row's `id` together name a row everywhere. Sending "mine" after a 409 adds `"replace": true`.
+- Dates go as `2027-01-05`, or `2027-01-05T14:30:00`, by the clock on the wall.
+- Values in a reply can only reach the rows that were sent, and never a rule.
 - The key is stored before sending and reused on every attempt. A corrected entry gets a new key.
 - Only one tab sends at a time. After a restart, entries left as *sending* go back to *waiting*.
 - **The service must** store the key and the result together, and keep keys longer than an entry could wait.
 
-`spikes/outbox-crash.mjs` tested this in Chromium with random disconnections, lost replies, closed pages and killed browsers: of 1,003 entries, none was lost and none took effect twice. A real power cut, other browsers and phones are untested.
+`spikes/outbox-crash.mjs` tested this in Chromium with random disconnections, lost replies, closed pages and killed browsers: of 1,003 entries, none was lost and none took effect twice. The outbox as built is tested the same way by `shell/test/forms/crash.mjs`, through the whole sheet (results in ROADMAP, M6). A real power cut, other browsers and phones are untested.
 - An entry keeps the form version it was made with, so the service can handle older ones.
 
 ### 8.4 Working modes
@@ -480,7 +496,7 @@ In live mode, two people changing the same row would give the 409 case above. Th
 ### 8.5 Limits to plan for
 
 - **Sending needs the page open.** Only some browsers can send in the background, so a closed tab sends when next opened.
-- **Browser storage can be cleared** by the user or the browser. We ask for persistent storage and warn when it is refused. Entries made in a private window vanish when it closes. An iframe on another site gets a separate outbox, or none; then the host must hold the outbox through the API.
+- **Browser storage can be cleared** by the user or the browser. We ask for persistent storage and warn when it is refused. Entries made in a private window vanish when it closes. An iframe on another site gets a separate outbox, or none; then entries stay in memory, and the person is told to keep the page open until they are sent.
 - **Opening offline** works in standalone mode, which caches itself. An embedded sheet opens offline only if the host app does.
 - **Services must allow browser calls** (CORS) from the page's address. Otherwise requests go through the host, which can supply its own `send` function.
 - **Checks on the device are a convenience.** The service must check everything again.

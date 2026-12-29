@@ -20,6 +20,8 @@ export interface FormOptions {
   /** Goes with every entry, so that a service can handle older forms. */
   version?: number;
   title?: string;
+  /** Columns that the service fills in, by name. People see them once they hold something, and can't type there. */
+  given?: string[];
   /** Show the form at the start. */
   open?: boolean;
   /** People see only the form, never the sheet behind it. */
@@ -38,7 +40,7 @@ export interface Host {
   counts(c: Counts): void;
   refuse(code: 'not_on' | 'bad_value' | 'bad_range' | 'unknown', message: string): Error;
 }
-export interface Field { col: number; label: string; checks: Check[]; /** A rule fills it. */ fixed: boolean }
+export interface Field { col: number; label: string; checks: Check[]; /** A rule fills it. */ fixed: boolean; /** The service fills it. */ given?: boolean }
 /** Something to fix before an entry can go. `row` counts from 0. */
 export interface Fault { row: number; field?: string; message: string }
 export type Submitted = { id: string; saved: boolean } | { problems: Fault[] };
@@ -135,8 +137,8 @@ export class Kit {
       used.add(label.toLowerCase()); all.push({ col, label, checks: c?.checks ?? [], fixed: !!c?.rule, head: !!head });
     }
     // Where some have a heading, the others are notes in the margin.
-    const some = all.some(f => f.head);
-    return { outline, sheet, fields: all.filter(f => !some || f.head || f.fixed || f.checks.length).map(({ head, ...f }) => f) };
+    const some = all.some(f => f.head), given = this.options(sheet.name).given ?? [];
+    return { outline, sheet, fields: all.filter(f => !some || f.head || f.fixed || f.checks.length).map(({ head, ...f }) => ({ ...f, given: given.some(g => same(g, f.label)) })) };
   }
   say(c: Check, region: string) { return sentence(c, n => new Intl.NumberFormat(region, { maximumFractionDigits: 12 }).format(n), d => new Intl.DateTimeFormat(region, { timeZone: 'UTC' }).format(EPOCH + d * DAY)); }
 
@@ -151,7 +153,7 @@ export class Kit {
       const ids = rows!.flatMap(r => Array.from({ length: r.count }, (_, i) => r.from + i)), label = (col: number) => fields.find(f => f.col === col)?.label;
       values!.forEach((line, i) => {
         const r = row + i, given: Record<string, Json> = {};
-        if (fields.every(f => f.fixed || line[f.col]!.t === 'blank') && !failed!.some(f => f.row === r)) problems.push({ row: r, message: words.blankRow });
+        if (fields.every(f => f.fixed || f.given || line[f.col]!.t === 'blank') && !failed!.some(f => f.row === r)) problems.push({ row: r, message: words.blankRow });
         for (const f of fields) { const v = line[f.col]!, j = toJson(v); if (j === undefined) problems.push({ row: r, field: f.label, message: v.t === 'waiting' ? words.notReady : words.problem }); else given[f.label] = j; }
         out.push({ id: `r${ids[i]}`, values: given });
       });

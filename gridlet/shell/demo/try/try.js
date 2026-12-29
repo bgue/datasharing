@@ -1,14 +1,42 @@
 import { ORDER, PRICES } from './scripts.js';
 const $ = id => document.getElementById(id), element = document.querySelector('grid-let');
-const tabs = ['sheet', 'page'];
+const tabs = ['sheet', 'form', 'page'];
 const open = name => {
   for (const t of tabs) { $(t).hidden = t !== name; $('t-' + t).setAttribute('aria-selected', t === name); $('t-' + t).tabIndex = t === name ? 0 : -1; }
+  if (name === 'form') shop().catch(e => { $('orders').textContent = e.message; });
   if (name === 'page' && !$('page').firstChild) $('page').append(Object.assign(document.createElement('iframe'), { src: 'order.html', title: 'An order form with a sheet in it' }));
 };
 for (const t of tabs) {
   $('t-' + t).onclick = () => open(t);
-  $('t-' + t).onkeydown = e => { if (/^Arrow(Left|Right)$/.test(e.key)) { const to = tabs[1 - tabs.indexOf(t)]; open(to); $('t-' + to).focus(); } };
+  $('t-' + t).onkeydown = e => { if (/^Arrow(Left|Right)$/.test(e.key)) { const to = tabs[(tabs.indexOf(t) + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length]; open(to); $('t-' + to).focus(); } };
 }
+/** The pretend shop. It lives in this page, so nothing is sent anywhere, and it remembers every order by its key, as a real one must. */
+const orders = () => JSON.parse(localStorage.getItem('tryout-shop') ?? '{}');
+const showOrders = () => { const all = Object.values(orders()).reverse(); $('got').replaceChildren(...(all.length ? all.map(o => `${o.quantity} × ${o.item}${o.name ? ` for ${o.name}` : ''}`) : ['Nothing yet.']).map(t => Object.assign(document.createElement('li'), { textContent: t }))); };
+async function receive({ id, body }) {
+  await new Promise(r => setTimeout(r, 500)); if ($('offline').checked) throw Error('no connection');
+  const all = orders(), [row] = JSON.parse(body).rows;
+  if (!all[id]) {
+    if (row.values.quantity > 40) return { status: 422, body: JSON.stringify({ problems: [{ row: row.id, field: 'quantity', message: 'We only have 40 left.' }] }) };
+    all[id] = { ...row.values, number: Object.keys(all).length + 1 }; localStorage.setItem('tryout-shop', JSON.stringify(all)); showOrders();
+  }
+  return { status: 200, body: JSON.stringify({ rows: [{ id: row.id, values: { answer: `Order ${all[id].number} is in` } }] }) };
+}
+let shopping;
+const shop = () => shopping ??= (async () => {
+  showOrders(); const { createGridlet } = await import('./gridlet.js');
+  const names = ['name', 'item', 'quantity', 'price', 'total', 'day', 'answer'], check = [[1, { check: 'needed' }, { check: 'list', values: ['Lemonade', 'Cookies', 'Muffins', 'Juice'] }], [2, { check: 'needed' }, { check: 'number', min: 1, whole: true }], [5, { check: 'date' }]];
+  const grid = await createGridlet($('orders'), { assetBase: './', keep: 'tryout-orders', user: 'shop', extensions: ['forms'], services: { shop: { url: 'https://shop.example/orders', send: receive } }, forms: { Orders: { service: 'shop', title: 'Order from the stall', given: ['answer'] } } });
+  if (!(await grid.save()).sheets[0].columns.some(c => c.name)) {
+    await grid.apply({ ops: [{ op: 'name', target: { target: 'sheet', sheet: 's1' }, to: 'Orders' }, ...names.map((to, column) => ({ op: 'name', target: { target: 'column', sheet: 's1', column }, to })),
+      ...check.map(([column, ...checks]) => ({ op: 'check', sheet: 's1', column, checks })),
+      { op: 'rule', sheet: 's1', column: 3, src: { text: 'if(item is "Lemonade", 1.5, if(item is "Cookies", 0.75, if(item is "Muffins", 2, if(item is "Juice", 1.25, 0))))', dialect: 'patter' } }, { op: 'rule', sheet: 's1', column: 4, src: { text: 'price * quantity', dialect: 'patter' } },
+      ...[3, 4].map(col => ({ op: 'style', at: { sheet: 's1', row: 0, col, rows: null, cols: 1 }, style: { format: '0.00' } }))] });
+    await grid.load(await grid.save());
+  }
+  $('offline').onchange = () => grid.outbox.hold($('offline').checked); if ($('offline').checked) await grid.outbox.hold(true);
+  await grid.openForm('Orders');
+})();
 const help = show => { $('help').hidden = !show; $('tips').setAttribute('aria-expanded', show); };
 $('tips').onclick = () => help($('help').hidden);
 addEventListener('pointerdown', e => { if (!$('help').hidden && !e.composedPath().some(n => n === $('help') || n === $('tips'))) help(false); }, true);
