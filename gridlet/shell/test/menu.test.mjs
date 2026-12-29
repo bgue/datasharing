@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { after, before, test } from 'node:test';
 import { serve } from '../demo/serve.mjs';
 import { buildCore, book, formula, sheet } from './engine/core.mjs';
-import { finger, launch, notWebkit, webkit } from './browser.mjs';
+import { finger, launch, mac, notWebkit } from './browser.mjs';
 
 let browser, site;
 before(async () => {
@@ -61,7 +61,7 @@ test('right-click on a cell: the menu fits the place, and its actions work', asy
   // A press beside the menu closes it and does nothing else.
   await s.cell(2, 0).click({ button: 'right' }); await s.menu.waitFor(); await p.mouse.click(600, 330); await until(() => s.dialog.count(), 0); await s.have(START);
   // The menu key, which Macs don't have, and a corner of the window, where it must still be in view.
-  if (!webkit) await s.key('ContextMenu'); else await s.cell(2, 0).click({ button: 'right' }); await s.menu.waitFor(); await s.key('Escape');
+  if (!mac) await s.key('ContextMenu'); else await s.cell(2, 0).click({ button: 'right' }); await s.menu.waitFor(); await s.key('Escape');
   await s.cell(8, 6).click({ button: 'right' }); const b = await s.menu.boundingBox(), v = p.viewportSize(); assert.ok(b.x + b.width <= v.width && b.y + b.height <= v.height, JSON.stringify(b));
 });
 

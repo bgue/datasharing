@@ -93,9 +93,13 @@ jobs:
       - run: npm test -- --test-concurrency=2
 
   safari:
-    name: Safari's engine
+    # On Linux it runs at once and finds most things. On a Mac it is closest to the real Safari, but one is not always free.
+    name: Safari's engine on ${{ matrix.on }}
     needs: build
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix: { on: [ubuntu-latest, macos-latest] }
+    runs-on: ${{ matrix.on }}
     timeout-minutes: 40
     env: { GRIDLET_BROWSER: webkit }
     steps:
@@ -106,7 +110,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: dist, path: gridlet/shell/dist }
       - run: npm ci
-      - run: npm install --global "playwright@$PLAYWRIGHT" && playwright install webkit
+      - run: npm install --global "playwright@$PLAYWRIGHT" && playwright install --with-deps webkit
       # One file at a time, because all browsers on a Mac share its clipboard.
       - run: npm run test:pages -- --test-concurrency=1
       - run: npm run test:fallback

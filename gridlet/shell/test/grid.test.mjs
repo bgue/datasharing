@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import { build } from 'esbuild';
 import { serve } from './grid-demo/build.mjs';
-import { clipboard, finger, launch, mayCopy, notWebkit, webkit } from './browser.mjs';
+import { clipboard, finger, launch, mac, mayCopy, notWebkit } from './browser.mjs';
 
 let browser, site;
 before(async () => { [browser, site] = await Promise.all([launch(), serve()]); });
@@ -314,7 +314,7 @@ describe('screen readers and keyboard', () => {
     await g.press('Shift+ArrowDown'); assert.match((await g.state()).live, /2 cells selected, B4:B5/); await g.type('5'); assert.equal(await id(), null, 'while typing the box speaks for itself');
   });
   test('Escape then Tab leaves the sheet, by way of any offer; losing focus finishes the edit', async t => {
-    const g = await sheet(t); await g.click(0, 0); await g.press('Shift+ArrowDown'); await g.type('x'); await g.press('Enter'); await g.press('Escape', webkit ? 'Alt+Tab' : 'Tab'); // on a Mac, Tab alone passes buttons by
+    const g = await sheet(t); await g.click(0, 0); await g.press('Shift+ArrowDown'); await g.type('x'); await g.press('Enter'); await g.press('Escape', mac ? 'Alt+Tab' : 'Tab'); // on a Mac, Tab alone passes buttons by
     assert.equal(await g.run(() => grid.root.activeElement.textContent), 'Change all 2 selected'); await g.press('Enter'); await g.calm(); assert.deepEqual([await g.cell(1, 0), (await g.state()).focused], ['x', true]);
     await g.click(5, 0); await g.type('kept'); await g.run(() => { const b = document.createElement('button'); document.body.append(b); b.focus(); }); await g.calm(); assert.equal(await g.cell(5, 0), 'kept');
   });

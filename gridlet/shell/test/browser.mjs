@@ -7,6 +7,8 @@ export let pw; try { pw = require('playwright'); } catch { pw = require(execSync
 export const engine = process.env.GRIDLET_BROWSER || 'chromium';
 if (!['chromium', 'webkit'].includes(engine)) throw Error(`GRIDLET_BROWSER is chromium or webkit, not ${engine}`);
 export const webkit = engine === 'webkit';
+/** Macs have no menu key, and their Tab alone passes buttons by. */
+export const mac = webkit && process.platform === 'darwin';
 export const launch = () => pw[engine].launch();
 /** For a test's options: skips it in Safari's engine, and says why. Only for what the test tool can't do there. */
 export const notWebkit = why => ({ skip: webkit && why });
@@ -16,7 +18,7 @@ export function clipboard(p) {
   if (!webkit) return { read: () => p.evaluate(() => navigator.clipboard.readText()), write: text => p.evaluate(text => navigator.clipboard.writeText(text), text) };
   const via = (text, keys) => p.evaluate(text => { const a = document.createElement('textarea'); a.id = 'clip'; a.style.cssText = 'position:fixed;top:0;left:0;z-index:99'; a.value = text; document.body.append(a); a.focus(); a.select(); }, text)
     .then(() => p.keyboard.press(keys)).then(() => p.evaluate(() => { const a = document.querySelector('#clip'), v = a.value; a.remove(); return v; }));
-  return { read: () => via('', 'Meta+v'), write: async text => { await via(text, 'Meta+c'); } };
+  return { read: () => via('', 'ControlOrMeta+v'), write: async text => { await via(text, 'ControlOrMeta+c'); } };
 }
 /** For newPage and newContext. */
 export const mayCopy = webkit ? {} : { permissions: ['clipboard-read', 'clipboard-write'] };
