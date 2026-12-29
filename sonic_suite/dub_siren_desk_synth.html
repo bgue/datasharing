@@ -2,67 +2,29 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Dub Siren — Sonic Suite</title>
   <script src="sonic-unlock.js"></script><script>window.sonicFullRate = true;</script>
-  <style id="sonic-suite-theme-tokens">
-    :root {
-      --synth-bg: #111315;
-      --synth-panel: #1b1f23;
-      --synth-border: #333940;
-      --synth-accent: #34d399;
-      --synth-accent-2: #f59e0b;
-      --synth-text: #f3f4f6;
-      --synth-muted: #9ca3af;
-      --synth-radius: 14px;
-    }
-    html, body {
-      margin: 0;
-      padding: 0;
-      background: radial-gradient(circle at 50% 0%, #1d2328 0%, #0d0f11 100%);
-      color: var(--synth-text);
-      font-family: Inter, system-ui, -apple-system, sans-serif;
-      overscroll-behavior: none;
-    }
-    #consoleCanvas {
-      display: block;
-      width: 100%;
-      height: 100%;
-      touch-action: none;
-      cursor: grab;
-      user-select: none;
-      -webkit-user-select: none;
-    }
-    #consoleCanvas:active { cursor: grabbing; }
-  </style>
   <link rel="stylesheet" href="vendor/suite.css">
-<link rel="stylesheet" href="sonic-layout.css">
+  <link rel="stylesheet" href="sonic-page.css">
+  <style>
+    body { --accent: #34d399; --bg: #0d0f11; --panel: #1b1f23; --panel2: #2a3036; --dim: #b3b8bf; }
+    .stage.box { height: clamp(500px, 62vh, 620px); } #consoleCanvas { cursor: grab; } #consoleCanvas:active { cursor: grabbing; }
+    @media (min-width: 560px) { .stage.box { height: clamp(430px, 60vh, 600px); } }
+    @media (orientation: landscape) and (max-height: 500px) { main.wrap .stage.box, main.wrap .stage.box canvas { height: 430px !important; } }
+    .even button.b { min-height: 54px; font-size: 15px; }
+  </style>
+  <link rel="stylesheet" href="sonic-layout.css">
 </head>
-<body class="min-h-screen flex flex-col">
+<body>
 <script src="sonic-family.js"></script>
-  <header class="px-4 py-2.5 flex items-center justify-between border-b border-white/10 bg-black/40 backdrop-blur-sm">
-    <div class="flex items-center gap-2.5">
-      <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_10px_#34d399]"></span>
-      <div>
-        <h1 class="text-sm sm:text-base font-bold tracking-wide text-stone-100">Dub Siren <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span></h1>
-        <p class="text-[11px] text-stone-400">Hold FIRE, twist the knobs, kick the springs</p>
-      </div>
-    </div>
-    <div class="flex items-center gap-2">
-      <button id="presetBtn" type="button" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-400/30 hover:bg-amber-500/30 transition">
-        Sound: Classic dub
-      </button>
-      <button id="kickBtn" type="button" class="px-2.5 py-1 rounded-md text-xs font-bold bg-rose-500/20 text-rose-300 border border-rose-400/40 hover:bg-rose-500/30 transition">
-        KICK THE SPRINGS
-      </button>
-    </div>
-  </header>
-
-  <main class="flex-1 flex flex-col items-center justify-center p-2 sm:p-4">
-    <div id="stageWrap" class="w-full max-w-4xl rounded-2xl overflow-hidden shadow-[0_24px_70px_rgba(0,0,0,0.75)] border border-stone-700/70 bg-stone-900" style="aspect-ratio: 16 / 10; min-height: 430px; max-height: 76vh;">
-      <canvas id="consoleCanvas"></canvas>
-    </div>
-  </main>
+<main class="wrap two">
+  <header><h1>Dub Siren <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Hold the red button, twist the knobs, kick the springs</small></h1><div class="row"><span class="badge">#20</span><a class="home" href="index.html">← All synths</a></div></header>
+  <section class="panel">
+    <div class="stage box"><canvas id="consoleCanvas" aria-label="A siren box with five knobs, a red button, two switches and three springs"></canvas></div>
+    <div class="even"><button class="b" id="presetBtn" type="button">Sound: Classic dub</button><button class="b" id="kickBtn" type="button">Kick the springs</button></div>
+  </section>
+</main>
 
   <script>
     // ===== Global Audio & State (TrackDeck v3.1 compatible) =====
@@ -91,7 +53,7 @@
     };
 
     const WAVES = ['SQR', 'RAMP', 'TRI', 'STEP'];
-    const WAVE_LABELS = ['TWO-TONE', 'RISING', 'SMOOTH', 'STEPS'];   // what the switch shows
+    const WAVE_LABELS = ['Two-tone', 'Rising', 'Smooth', 'Steps'];   // what the switch shows
     const PRESETS = [
       { name: 'Classic dub',    pitch: 0.42, lfoRate: 0.36, lfoDepth: 0.55, tapeTime: 0.44, tapeFdbk: 0.58, waveIdx: 0 },
       { name: 'Alarm',pitch: 0.68, lfoRate: 0.62, lfoDepth: 0.78, tapeTime: 0.31, tapeFdbk: 0.66, waveIdx: 1 },
@@ -332,36 +294,36 @@
       const innerX = woodW + 10;
       const innerW = W - (woodW + 10) * 2;
       const topY = 16;
-      const knobRowY = H * 0.255;
-      const knobR = Math.min(W * 0.048, H * 0.092, 38);
+      const small = W < 560, knobRowY = H * 0.225;
+      const knobR = small ? Math.min(W * 0.072, H * 0.056) : Math.min(W * 0.048, H * 0.08, 38);
       const knobKeys = [
-        { key: 'pitch', label: 'PITCH', val: () => Math.round(110 * Math.pow(8.5, state.pitch)) + 'Hz' },
-        { key: 'lfoRate', label: 'WOBBLE SPEED', val: () => (0.45 * Math.pow(36, state.lfoRate)).toFixed(1) + 'Hz' },
-        { key: 'lfoDepth', label: 'WOBBLE', val: () => Math.round(state.lfoDepth * 100) + '%' },
-        { key: 'tapeTime', label: 'ECHO TIME', val: () => Math.round((0.08 + state.tapeTime * 0.62) * 1000) + 'ms' },
-        { key: 'tapeFdbk', label: 'ECHOES', val: () => Math.round(state.tapeFdbk * 100) + '%' }
+        { key: 'pitch', label: 'Pitch', val: () => Math.round(110 * Math.pow(8.5, state.pitch)) + 'Hz' },
+        { key: 'lfoRate', label: 'Wobble speed', val: () => (0.45 * Math.pow(36, state.lfoRate)).toFixed(1) + 'Hz' },
+        { key: 'lfoDepth', label: 'Wobble', val: () => Math.round(state.lfoDepth * 100) + '%' },
+        { key: 'tapeTime', label: 'Echo time', val: () => Math.round((0.08 + state.tapeTime * 0.62) * 1000) + 'ms' },
+        { key: 'tapeFdbk', label: 'Echoes', val: () => Math.round(state.tapeFdbk * 100) + '%' }
       ];
       const knobs = knobKeys.map((k, i) => ({
         ...k,
-        x: innerX + innerW * (0.11 + i * 0.195),
-        y: knobRowY,
+        x: innerX + innerW * (small ? (i < 3 ? 0.17 + i * 0.33 : 0.335 + (i - 3) * 0.33) : 0.11 + i * 0.195),
+        y: small ? H * (i < 3 ? 0.115 : 0.33) : knobRowY,
         r: knobR
       }));
 
-      const midY = H * 0.545;
-      const fireBtn = { x: innerX + innerW * 0.50, y: midY, r: Math.min(W * 0.078, H * 0.135, 56) };
+      const midY = H * (small ? 0.61 : 0.545);
+      const fireBtn = { x: innerX + innerW * 0.50, y: midY, r: small ? Math.min(W * 0.125, 50) : Math.min(W * 0.078, H * 0.105, 56) };
       const waveToggle = { x: innerX + innerW * 0.17, y: midY, w: 54, h: 64 };
       const latchToggle = { x: innerX + innerW * 0.83, y: midY, w: 54, h: 64 };
-      const pilotLamp = { x: innerX + innerW * 0.33, y: midY, r: Math.min(18, W * 0.025) };
+      const pilotLamp = { x: innerX + innerW * (small ? 0.92 : 0.33), y: small ? H * 0.33 : midY, r: small ? 9 : Math.min(18, W * 0.025) };
 
       const tank = {
         x: innerX + 12,
-        y: H * 0.72,
+        y: H * (small ? 0.78 : 0.72),
         w: innerW - 24,
-        h: H * 0.22
+        h: H * (small ? 0.18 : 0.22)
       };
 
-      return { woodW, innerX, innerW, topY, knobs, fireBtn, waveToggle, latchToggle, pilotLamp, tank };
+      return { woodW, innerX, innerW, topY, knobs, fireBtn, waveToggle, latchToggle, pilotLamp, tank, small };
     }
 
     // ===== Drawing Helpers =====
@@ -385,9 +347,9 @@
 
     function drawDymoLabel(x, y, text) {
       ctx.save();
-      ctx.font = `700 ${Math.max(9, Math.min(11, W * 0.014))}px Inter, sans-serif`;
+      ctx.font = '700 12px system-ui, sans-serif';
       const tw = ctx.measureText(text).width + 12;
-      const th = 16;
+      const th = 19;
       ctx.fillStyle = '#0c0d0e';
       ctx.strokeStyle = 'rgba(255,255,255,0.16)';
       ctx.lineWidth = 1;
@@ -462,7 +424,7 @@
 
       drawDymoLabel(k.x, k.y + k.r + 22, k.label);
       ctx.save();
-      ctx.font = '600 10px ui-monospace, monospace';
+      ctx.font = '600 13px system-ui, sans-serif';
       ctx.fillStyle = '#34d399';
       ctx.textAlign = 'center';
       ctx.fillText(k.val(), k.x, k.y - k.r - 12);
@@ -516,7 +478,7 @@
 
       drawDymoLabel(t.x, t.y + 34, label);
       ctx.save();
-      ctx.font = '700 10px ui-monospace, monospace';
+      ctx.font = '700 13px system-ui, sans-serif';
       ctx.fillStyle = '#fbbf24';
       ctx.textAlign = 'center';
       ctx.fillText(activeText, t.x, t.y - 34);
@@ -562,10 +524,10 @@
 
       // Label on cap
       ctx.fillStyle = '#fff5f5';
-      ctx.font = `800 ${Math.max(11, Math.round(b.r * 0.28))}px Inter, sans-serif`;
+      ctx.font = `800 ${Math.max(11, Math.round(b.r * 0.28))}px system-ui, sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(state.firing ? 'SIREN ON' : 'FIRE', b.x, b.y + pressOffset + 2);
+      ctx.fillText(state.firing ? 'On!' : 'Fire', b.x, b.y + pressOffset + 2);
       ctx.restore();
     }
 
@@ -600,7 +562,7 @@
       ctx.fillStyle = j;
       ctx.fill();
       ctx.restore();
-      drawDymoLabel(p.x, p.y + p.r + 18, 'WOBBLE');
+      
     }
 
     function drawSpringTank(tank) {
@@ -654,10 +616,10 @@
       ctx.roundRect(tank.x + 2, tank.y + 2, tank.w - 4, tank.h * 0.45, 6);
       ctx.fill();
 
-      ctx.font = '700 10px ui-monospace, monospace';
+      ctx.font = '700 13px system-ui, sans-serif';
       ctx.fillStyle = 'rgba(255,255,255,0.45)';
       ctx.textAlign = 'center';
-      ctx.fillText('THREE REAL SPRINGS: PLUCK OR SWIPE THEM', tank.x + tank.w / 2, tank.y + tank.h - 7);
+      ctx.fillText('Three springs: pluck or swipe them', tank.x + tank.w / 2, tank.y - 8);
       ctx.restore();
     }
 
@@ -703,8 +665,8 @@
       ctx.strokeStyle = 'rgba(255,255,255,0.12)';
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.moveTo(L.innerX + 12, H * 0.405);
-      ctx.lineTo(L.innerX + L.innerW - 12, H * 0.405);
+      ctx.moveTo(L.innerX + 12, H * (L.small ? 0.465 : 0.405));
+      ctx.lineTo(L.innerX + L.innerW - 12, H * (L.small ? 0.465 : 0.405));
       ctx.stroke();
 
       // Draw knobs
@@ -712,8 +674,8 @@
 
       // Draw toggles, pilot lamp, arcade fire button
       const waveRatio = state.waveIdx % 2 === 0 ? 1 : -1;
-      drawToggleSwitch(L.waveToggle, 'SIREN TYPE', WAVE_LABELS[state.waveIdx], waveRatio);
-      drawToggleSwitch(L.latchToggle, 'PLAYS', state.latch ? 'NON-STOP' : 'WHILE PRESSED', state.latch ? 1 : -1);
+      drawToggleSwitch(L.waveToggle, 'Siren type', WAVE_LABELS[state.waveIdx], waveRatio);
+      drawToggleSwitch(L.latchToggle, 'Plays', state.latch ? 'Non-stop' : 'While held', state.latch ? 1 : -1);
       drawPilotLamp(L.pilotLamp);
       drawFireButton(L.fireBtn);
 

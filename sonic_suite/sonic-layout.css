@@ -9,6 +9,7 @@ header.border-b button, header.border-b select { min-height: 38px; }
 /* phone on its side: the instrument fits the screen, with a strip left over to scroll by */
 @media (orientation: landscape) and (max-height: 500px) {
   .wrap .stage canvas { height: calc(100vh - 56px) !important; }
+  .wrap .stage.box { height: calc(100vh - 56px); }
   .wrap .stage[style*="height"], main [class*="min-h-["], main [style*="min-height: 430px"] { min-height: calc(100vh - 56px) !important; }
   main [style*="min-height: 430px"] { max-height: calc(100vh - 56px) !important; }
   .page-drum .stage { max-width: calc((100vh - 56px) * .75); }

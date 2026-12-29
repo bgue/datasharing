@@ -291,7 +291,7 @@
       ctx.font = '700 13px system-ui, sans-serif';
       ctx.fillStyle = 'rgba(254,243,199,0.85)';
       ctx.textAlign = 'center';
-      ctx.fillText(state.gourdCup > 0.05 ? `Wah ${Math.round(state.gourdCup * 100)}%` : 'Cover for a wah', L.hole.x, L.hole.y + L.hole.r + 16);
+      if (H > 400) ctx.fillText(state.gourdCup > 0.05 ? `Wah ${Math.round(state.gourdCup * 100)}%` : 'Cover for a wah', L.hole.x, L.hole.y + L.hole.r + 16);
 
       // Forged Iron Bridge Bar + Bolts
       ctx.fillStyle = '#27272a';

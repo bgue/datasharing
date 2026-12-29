@@ -2,88 +2,43 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Scratch Deck — Sonic Suite</title>
   <script src="sonic-unlock.js"></script><script>window.sonicFullRate = true;</script>
   <script src="sonic-space.js"></script>
-  <style id="sonic-suite-theme-tokens">
-    :root {
-      --synth-bg: #080a0f;
-      --synth-panel: #121620;
-      --synth-panel-alt: #0c0f17;
-      --synth-border: rgba(148, 163, 184, 0.2);
-      --synth-accent: #f43f5e;
-      --synth-accent-2: #38bdf8;
-      --synth-text: #f8fafc;
-      --synth-muted: #94a3b8;
-      --synth-radius: 14px;
-      --font-ui: 'Inter', system-ui, -apple-system, sans-serif;
-      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
-    }
-    body { font-family: var(--font-ui); background: var(--synth-bg); color: var(--synth-text); }
-    .synth-panel { background: var(--synth-panel); border: 1px solid var(--synth-border); border-radius: var(--synth-radius); }
-    .mono { font-family: var(--font-mono); }
-  </style>
   <link rel="stylesheet" href="vendor/suite.css">
-<link rel="stylesheet" href="sonic-layout.css">
+  <link rel="stylesheet" href="sonic-page.css">
+  <style>
+    body { --accent: #fb7185; --bg: #080a0f; --panel: #121620; --panel2: #1e2534; }
+    .deck canvas { display: block; width: 100%; max-width: min(500px, 56vh); aspect-ratio: 1; margin: 0 auto; border-radius: 50%; touch-action: none; cursor: grab; } .deck canvas:active { cursor: grabbing; }
+    .about { display: flex; justify-content: space-between; gap: 10px; margin: 8px 2px 0; font-size: 13px; color: var(--dim); } .about span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .about span:last-child { font-variant-numeric: tabular-nums; }
+    .cues button.b { border-bottom-width: 4px; min-height: 52px; padding: 6px 2px; font-size: 14px; } #transformBtn { width: 100%; min-height: 54px; margin-top: 8px; font-size: 15px; }
+    #transformBtn:active { background: var(--accent); color: #14101c; }
+    label.load { display: flex; align-items: center; justify-content: center; min-height: 46px; margin-top: 6px; border-radius: 12px; background: var(--panel2); border: 1px solid var(--line); font-size: 14px; font-weight: 700; cursor: pointer; } label.load input { position: absolute; width: 1px; height: 1px; opacity: 0; } label.load:focus-within { outline: 3px solid #60a5fa; }
+    @media (orientation: landscape) and (max-height: 500px) { .deck canvas { max-width: calc(100vh - 56px); } }
+    #space label { flex: 1 1 130px; min-width: 0; min-height: 44px; } #space input { flex: 1; min-width: 0; accent-color: var(--accent) !important; }
+  </style>
+  <link rel="stylesheet" href="sonic-layout.css">
 </head>
-<body class="min-h-screen flex flex-col antialiased">
+<body>
 <script src="sonic-family.js"></script>
-  <header class="border-b border-slate-800/90 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3" style="background: var(--synth-panel-alt);">
-    <div class="flex items-center gap-2.5">
-      <span class="mono text-xs font-bold px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-400/30">#24</span>
-      <div>
-        <h1 class="text-sm sm:text-base font-extrabold text-white">Scratch Deck <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span></h1>
-        <p class="text-[11px] text-slate-400">Grab the record and scratch it, or load a sound from a friend</p>
-      </div>
-    </div>
-    <div class="flex flex-wrap items-center gap-2">
-      <button id="playPlatterBtn" type="button" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-xs font-bold text-white transition">▶ Spin the record</button>
-      <label class="cursor-pointer px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-sky-300 transition">
-        📂 Load a sound
-        <input id="wavInput" type="file" accept="audio/*" class="hidden" />
-      </label>
-    </div>
-  </header>
-
-  <main class="flex-1 max-w-5xl w-full mx-auto p-4 grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
-    <!-- Vinyl Platter -->
-    <section class="md:col-span-7 synth-panel p-5 flex flex-col items-center gap-3">
-      <div class="w-full flex items-center justify-between text-xs text-slate-400">
-        <span id="deckLabel" class="mono text-slate-300">Loaded: Starter beat</span>
-        <span id="speedReadout" class="mono text-rose-300 font-bold">1.00x</span>
-      </div>
-      <canvas id="platterCanvas" width="320" height="320" style="max-width:min(480px,max(300px,52vh))" class="w-full aspect-square rounded-full touch-none cursor-grab active:cursor-grabbing"></canvas>
-      <p class="text-[11px] text-slate-400">Drag the record back and forth to scratch</p>
-    </section>
-
-    <!-- Mixer, Pitch & Hot Cues -->
-    <section class="md:col-span-5 synth-panel p-4 flex flex-col justify-between gap-4">
-      <div class="space-y-3">
-        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">Jump to a spot</h2>
-        <div class="grid grid-cols-2 gap-2" id="cueGrid">
-          <button type="button" data-cue="0" class="cue-btn py-4 rounded-xl bg-slate-800 hover:bg-rose-600 border border-slate-700 text-xs font-extrabold text-white transition">1 · Start</button>
-          <button type="button" data-cue="0.25" class="cue-btn py-4 rounded-xl bg-slate-800 hover:bg-sky-600 border border-slate-700 text-xs font-extrabold text-white transition">2 · Snare</button>
-          <button type="button" data-cue="0.5" class="cue-btn py-4 rounded-xl bg-slate-800 hover:bg-amber-600 border border-slate-700 text-xs font-extrabold text-white transition">3 · Drop</button>
-          <button type="button" data-cue="0.75" class="cue-btn py-4 rounded-xl bg-slate-800 hover:bg-emerald-600 border border-slate-700 text-xs font-extrabold text-white transition">4 · Fill</button>
-        </div>
-      </div>
-
-      <div class="space-y-3 pt-3 border-t border-slate-800">
-        <div>
-          <div class="flex justify-between text-xs mb-1"><span class="text-slate-300">Speed</span><span id="valPitch" class="mono text-sky-300">0%</span></div>
-          <input id="pitchSlider" type="range" min="-16" max="16" value="0" class="w-full accent-sky-400" />
-        </div>
-        <div>
-          <div class="flex justify-between text-xs mb-1"><span class="text-slate-300">Cut the sound</span><span id="valFader" class="mono text-rose-300">OPEN</span></div>
-          <input id="faderSlider" type="range" min="0" max="100" value="100" class="w-full accent-rose-400" />
-        </div>
-        <button id="transformBtn" type="button" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-rose-600 border border-slate-700 text-xs font-extrabold text-white transition">
-          HOLD TO MUTE / STUTTER
-        </button>
-      </div>
-    </section>
-  </main>
+<main class="wrap two">
+  <header><h1>Scratch Deck <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Drag the record to scratch it</small></h1><div class="row"><span class="badge">#24</span><a class="home" href="index.html">← All synths</a></div></header>
+  <section class="panel">
+    <div class="deck"><canvas id="platterCanvas" width="320" height="320" aria-label="A record to drag and scratch"></canvas></div>
+    <div class="about"><span id="deckLabel">Loaded: Starter beat</span><span id="speedReadout">1.00x</span></div>
+    <button class="go-big" id="playPlatterBtn" type="button">▶ Spin the record</button>
+    <button class="b" id="transformBtn" type="button">Hold to mute</button>
+  </section>
+  <section class="panel">
+    <p class="hint" style="margin-top:0">Jump to a spot</p>
+    <div class="even cues" id="cueGrid"><button class="b cue-btn" data-cue="0" type="button" style="border-bottom-color:#f43f5e">Start</button><button class="b cue-btn" data-cue="0.25" type="button" style="border-bottom-color:#38bdf8">Snare</button><button class="b cue-btn" data-cue="0.5" type="button" style="border-bottom-color:#fbbf24">Drop</button><button class="b cue-btn" data-cue="0.75" type="button" style="border-bottom-color:#34d399">Fill</button></div>
+      <label class="slide"><span>Speed</span><input id="pitchSlider" type="range" min="-16" max="16" step="1" value="0" /><b id="valPitch">0%</b></label>
+      <label class="slide"><span>Cut the sound</span><input id="faderSlider" type="range" min="0" max="100" step="1" value="100" /><b id="valFader">Open</b></label>
+    <label class="load">Load a sound<input id="wavInput" type="file" accept="audio/*" /></label>
+  </section>
+  <section class="panel row" id="space"></section>
+</main>
 
   <footer id="synthInteropDock" class="border-t border-slate-800/90 px-4 py-2 text-xs flex flex-wrap items-center justify-between gap-2" style="background: var(--synth-panel-alt);">
     <span class="mono text-[11px] text-rose-300 font-bold">Cut &amp; Scratch Lab #24</span>
@@ -92,7 +47,7 @@
 
   <script>
     const state = { playing: false, pitchPct: 0, fader: 1.0, angle: 0, scratching: false, rate: 1.0 };
-    const space = SonicSpace({ mount: SonicSpace.row(), rev: 0, echo: 0 });
+    const space = SonicSpace({ mount: document.getElementById('space'), rev: 0, echo: 0 });
     let audioCtx = null, loopBuf = null, revBuf = null, srcNode = null, faderGain = null;
     let playPos = 0, lastFrameT = performance.now(), lastDragAngle = 0;
 
@@ -206,8 +161,8 @@
       lg.addColorStop(0, '#fb7185'); lg.addColorStop(1, '#be123c');
       ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(0, 0, 45, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(0, 0, 41, 0, Math.PI * 2); ctx.stroke();
-      ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.font = '900 11px system-ui, sans-serif'; ctx.fillText('CUT & SCRATCH', 0, -18);
-      ctx.font = '600 8px ui-monospace, monospace'; ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.fillText('33⅓ RPM · SIDE A', 0, 24);
+      ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.font = '800 13px system-ui, sans-serif'; ctx.fillText('Scratch', 0, -17);
+      ctx.font = '600 12px system-ui, sans-serif'; ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.fillText('Side A', 0, 24);
       ctx.fillStyle = '#fef08a'; ctx.fillRect(-2, -44, 4, 14);   // cue line on the label
       ctx.restore();
 
@@ -236,7 +191,7 @@
         initAudio();
         state.playing = !state.playing;
         if (state.playing) {
-          e.target.textContent = '⏹ Stop Platter';
+          e.target.textContent = '■ Stop the record';
           startPlayback(playPos, 1 + state.pitchPct / 100);
         } else {
           e.target.textContent = '▶ Spin the record';
@@ -278,7 +233,7 @@
           initAudio();
           playPos = Number(btn.dataset.cue) * loopBuf.duration;
           state.playing = true;
-          document.getElementById('playPlatterBtn').textContent = '⏹ Stop Platter';
+          document.getElementById('playPlatterBtn').textContent = '■ Stop the record';
           startPlayback(playPos, 1 + state.pitchPct / 100);
         });
       });
@@ -294,13 +249,13 @@
 
       document.getElementById('faderSlider').addEventListener('input', e => {
         state.fader = Number(e.target.value) / 100;
-        document.getElementById('valFader').textContent = state.fader < 0.05 ? 'CUT' : 'OPEN';
+        document.getElementById('valFader').textContent = state.fader < 0.05 ? 'Cut' : 'Open';
         if (faderGain) faderGain.gain.value = state.fader;
       });
 
       const muteCut = muted => {
         if (faderGain) faderGain.gain.value = muted ? 0 : state.fader;
-        document.getElementById('valFader').textContent = muted ? 'CUT' : 'OPEN';
+        document.getElementById('valFader').textContent = muted ? 'Cut' : 'Open';
       };
       const tBtn = document.getElementById('transformBtn');
       tBtn.addEventListener('pointerdown', () => muteCut(true));
@@ -319,7 +274,7 @@
           document.getElementById('deckLabel').textContent = `Loaded: ${f.name}`;
           if (state.playing) startPlayback(0, 1 + state.pitchPct / 100);
         } catch {
-          document.getElementById('deckLabel').textContent = 'Could not decode audio file';
+          document.getElementById('deckLabel').textContent = 'That sound would not open';
         }
       });
 

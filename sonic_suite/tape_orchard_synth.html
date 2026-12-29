@@ -2,61 +2,37 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Drift Loops — Sonic Suite</title>
-  <script src="sonic-unlock.js"></script><script>window.sonicFullRate = true;</script>
-  <link rel="stylesheet" href="vendor/fonts.css">
-  <style>
-    body { font-family: 'Inter', sans-serif; background: #0f120d; color: #ecfccb; }
-    .mono { font-family: 'JetBrains Mono', monospace; }
-    input[type="range"] { accent-color: #84cc16; cursor: pointer; }
-    canvas { touch-action: none; }
-  </style>
-  <style id="sonic-suite-theme-tokens">
-    :root {
-      --synth-bg: #080c14;
-      --synth-panel: #101624;
-      --synth-panel-alt: #0c111c;
-      --synth-border: rgba(148, 163, 184, 0.18);
-      --synth-accent: #38bdf8;
-      --synth-accent-2: #a78bfa;
-      --synth-text: #f1f5f9;
-      --synth-muted: #94a3b8;
-      --synth-radius: 14px;
-      --font-ui: 'Inter', system-ui, -apple-system, sans-serif;
-      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
-    }
-  </style>
+  <script src="sonic-unlock.js"></script>
   <link rel="stylesheet" href="vendor/suite.css">
-<link rel="stylesheet" href="sonic-layout.css">
+  <link rel="stylesheet" href="sonic-page.css">
+  <style>
+    body { --accent: #a3e635; --bg: #0c0f0a; --panel: #161c12; --panel2: #262f1f; --line: rgba(163,230,53,.18); --dim: #b6c2a4; }
+    .stage.box { height: clamp(430px, 56vh, 600px); } #orchardCanvas { cursor: pointer; }
+    label.slide span { flex: 0 0 150px; } label.slide b { width: 62px; }
+    .even button.b { min-height: 54px; font-size: 15px; }
+  </style>
+  <link rel="stylesheet" href="sonic-layout.css">
 </head>
-<body class="min-h-screen flex flex-col bg-[#0f120d] text-lime-50">
+<body>
 <script src="sonic-family.js"></script>
-  <header class="border-b border-lime-950/80 bg-[#151a12] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
-    <div class="flex items-center gap-3">
-      <div class="w-9 h-9 rounded-xl bg-lime-500/20 border border-lime-400/50 flex items-center justify-center mono text-xs font-bold text-lime-300">
-        #14
-      </div>
-      <div>
-        <h1 class="text-sm sm:text-base font-bold tracking-tight text-white">Drift Loops <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span></h1>
-        <p class="text-[11px] text-lime-200/60">Four loops of different lengths that never line up the same way twice</p>
-      </div>
-    </div>
-
-    <div class="flex flex-wrap items-center gap-2">
-      <button id="runBtn" class="px-3.5 py-1.5 rounded-lg font-semibold text-xs bg-lime-400 hover:bg-lime-300 text-stone-950 transition shadow-lg shadow-lime-500/20">
-        ▶ Start the reels
-      </button>
-      <button id="seedChordBtn" class="px-3 py-1.5 rounded-lg font-semibold text-xs bg-amber-500/20 border border-amber-400/50 text-amber-300 hover:bg-amber-500/30 transition">
-        🌱 Plant some notes
-      </button>
-      <select id="rootSelect" class="bg-stone-900 border border-lime-900/60 rounded-lg px-2 py-1.5 text-xs text-lime-200">
-        <option value="61.74">Key: B</option>
-        <option value="65.41">Key: C</option>
-        <option value="73.42" selected>Key: D</option>
-        <option value="82.41">Key: E</option>
-      </select>
-      <select id="modeSelect" class="bg-stone-900 border border-lime-900/60 rounded-lg px-2 py-1.5 text-xs text-amber-300">
+<main class="wrap two">
+  <header><h1>Drift Loops <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Four loops that never line up the same way twice</small></h1><div class="row"><span class="badge">#14</span><a class="home" href="index.html">← All synths</a></div></header>
+  <section class="panel">
+    <div class="stage box"><canvas id="orchardCanvas" aria-label="Four tape reels, each a different length"></canvas></div>
+    <button class="go-big" id="runBtn" type="button">▶ Start the reels</button>
+    <div class="even"><button class="b" id="seedChordBtn" type="button">Drop some notes on</button></div>
+    <p class="hint">Tap a reel to drop a note on it. It comes back around, a little softer each time.</p>
+  </section>
+  <section class="panel row">
+    <label class="t">Key <select id="rootSelect">
+        <option value="61.74">B</option>
+        <option value="65.41">C</option>
+        <option value="73.42" selected>D</option>
+        <option value="82.41">E</option>
+      </select></label>
+    <label class="t wide">Notes <select id="modeSelect">
         <optgroup label="Simple">
           <option value="octaves">Octaves (easiest)</option>
           <option value="fifths" selected>Fifths (open &amp; strong)</option>
@@ -78,87 +54,21 @@
           <option value="insen">Moonlit (In Sen)</option>
           <option value="wholetone">Floating (whole tone)</option>
         </optgroup>
-      </select>
-    </div>
-  </header>
-
-  <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3 p-3 max-w-7xl w-full mx-auto">
-    <section class="lg:col-span-8 flex flex-col gap-3">
-      <div id="orchardBox" class="relative rounded-2xl border border-lime-950/80 bg-[#090b08] overflow-hidden shadow-2xl flex-1 min-h-[380px] sm:min-h-[450px]">
-        <canvas id="orchardCanvas" class="w-full h-full block cursor-pointer"></canvas>
-        <div class="absolute top-3 left-3 right-3 pointer-events-none">
-          <span class="text-[11px] mono bg-stone-950/85 border border-lime-900/50 px-2.5 py-1 rounded text-lime-300">
-            Tap a reel to drop a note on it. It comes back around, a little softer each time.
-          </span>
-        </div>
-
-        <!-- 4-Macro Telemetry HUD -->
-        <div class="absolute bottom-3 inset-x-3 hidden sm:grid sm:grid-cols-4 gap-2 pointer-events-none">
-          <div class="bg-stone-950/85 border border-lime-900/40 rounded-lg px-2.5 py-1.5">
-            <div class="flex justify-between text-[10px] uppercase text-lime-200/60"><span>Energy</span><span id="mEnergy" class="mono text-lime-400">0.76</span></div>
-            <div class="w-full h-1 bg-stone-800 rounded mt-1"><div id="bEnergy" class="h-full bg-lime-400 w-3/4"></div></div>
-          </div>
-          <div class="bg-stone-950/85 border border-lime-900/40 rounded-lg px-2.5 py-1.5">
-            <div class="flex justify-between text-[10px] uppercase text-lime-200/60"><span>Wobble</span><span id="mTension" class="mono text-amber-400">0.35</span></div>
-            <div class="w-full h-1 bg-stone-800 rounded mt-1"><div id="bTension" class="h-full bg-amber-400 w-1/3"></div></div>
-          </div>
-          <div class="bg-stone-950/85 border border-lime-900/40 rounded-lg px-2.5 py-1.5">
-            <div class="flex justify-between text-[10px] uppercase text-lime-200/60"><span>Speed</span><span id="mRegister" class="mono text-emerald-400">1.00x</span></div>
-            <div class="w-full h-1 bg-stone-800 rounded mt-1"><div id="bRegister" class="h-full bg-emerald-400 w-1/2"></div></div>
-          </div>
-          <div class="bg-stone-950/85 border border-lime-900/40 rounded-lg px-2.5 py-1.5">
-            <div class="flex justify-between text-[10px] uppercase text-lime-200/60"><span>Fading</span><span id="mBalance" class="mono text-cyan-400">0.82</span></div>
-            <div class="w-full h-1 bg-stone-800 rounded mt-1"><div id="bBalance" class="h-full bg-cyan-400 w-4/5"></div></div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="lg:col-span-4 flex flex-col gap-3">
-      <div class="rounded-xl border border-lime-950/80 bg-[#151a12] p-3.5 flex flex-col gap-2.5">
-        <h2 class="text-xs font-bold uppercase tracking-wider text-lime-400 border-b border-lime-900/40 pb-1.5">1 · The tape</h2>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-lime-100/80"><span>How long notes come back</span><span id="fbVal" class="mono text-lime-400">82%</span></span>
-          <input id="fbSlider" type="range" min="0.4" max="0.94" step="0.01" value="0.82" />
-        </label>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-lime-100/80"><span>Old to new tape</span><span id="ageVal" class="mono text-amber-400">1900 Hz</span></span>
-          <input id="ageSlider" type="range" min="600" max="5000" step="50" value="1900" />
-        </label>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-lime-100/80"><span>Tape speed</span><span id="spdVal" class="mono text-emerald-400">1.00x</span></span>
-          <input id="spdSlider" type="range" min="0.5" max="1.6" step="0.02" value="1.00" />
-        </label>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-lime-100/80"><span>Wobble</span><span id="wowVal" class="mono text-cyan-400">35%</span></span>
-          <input id="wowSlider" type="range" min="0" max="1" step="0.02" value="0.35" />
-        </label>
-      </div>
-
-      <div class="rounded-xl border border-lime-950/80 bg-[#151a12] p-3.5 flex flex-col gap-2.5">
-        <h2 class="text-xs font-bold uppercase tracking-wider text-amber-400 border-b border-lime-900/40 pb-1.5">2 · Plays by itself</h2>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-lime-100/80"><span>How often it adds notes</span><span id="autoVal" class="mono text-amber-400">60%</span></span>
-          <input id="autoSlider" type="range" min="0" max="1" step="0.02" value="0.60" />
-        </label>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-lime-100/80"><span>Volume</span><span id="volVal" class="mono text-white">80%</span></span>
-          <input id="volSlider" type="range" min="0" max="1" step="0.01" value="0.80" />
-        </label>
-      </div>
-
-      <div class="rounded-xl border border-lime-950/80 bg-[#151a12] p-3.5 flex flex-col gap-2.5">
-        <h2 class="text-xs font-bold uppercase tracking-wider text-emerald-400 border-b border-lime-900/40 pb-1.5">3 · Save it</h2>
-        <div class="grid grid-cols-2 gap-2">
-          <button id="exportBtn" class="px-2.5 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 border border-lime-900/50 text-xs font-medium">⬇ Save sound</button>
-          <label class="px-2.5 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 border border-lime-900/50 text-xs font-medium text-center cursor-pointer">
-            ⬆ Load sound
-            <input id="importInput" type="file" accept=".json" class="hidden" />
-          </label>
-        </div>
-      </div>
-    </section>
-  </main>
+      </select></label>
+  </section>
+  <section class="panel">
+      <label class="slide"><span>Notes keep going</span><input id="fbSlider" type="range" min="0.4" max="0.94" step="0.01" value="0.82" /><b id="fbVal">82%</b></label>
+      <label class="slide"><span>Adds its own notes</span><input id="autoSlider" type="range" min="0" max="1" step="0.02" value="0.60" /><b id="autoVal">60%</b></label>
+      <label class="slide"><span>Tape speed</span><input id="spdSlider" type="range" min="0.5" max="1.6" step="0.02" value="1.00" /><b id="spdVal">1.00x</b></label>
+      <label class="slide"><span>Volume</span><input id="volSlider" type="range" min="0" max="1" step="0.01" value="0.80" /><b id="volVal">80%</b></label>
+    <details class="adv"><summary>More</summary>
+      <label class="slide"><span>Old tape to new tape</span><input id="ageSlider" type="range" min="600" max="5000" step="50" value="1900" /><b id="ageVal">1900 Hz</b></label>
+      <label class="slide"><span>Wobble</span><input id="wowSlider" type="range" min="0" max="1" step="0.02" value="0.35" /><b id="wowVal">35%</b></label>
+    </details>
+    <div hidden><button id="exportBtn" type="button">Save sound</button><input id="importInput" type="file" accept=".json" /></div>
+  </section>
+  <div hidden><i id="mEnergy"></i><i id="bEnergy"></i><i id="mTension"></i><i id="bTension"></i><i id="mRegister"></i><i id="bRegister"></i><i id="mBalance"></i><i id="bBalance"></i></div>
+</main>
 
   <script>
     const MODES = {
@@ -180,10 +90,10 @@
     };
 
     const REELS = [
-      { id: 0, label: 'Reel I · 3.7s', period: 3.7, delaySec: 0.74, angle: 0, color: '#84cc16', flash: 0 },
-      { id: 1, label: 'Reel II · 5.3s', period: 5.3, delaySec: 1.06, angle: 1.2, color: '#22d3ee', flash: 0 },
-      { id: 2, label: 'Reel III · 7.9s', period: 7.9, delaySec: 1.58, angle: 2.4, color: '#fbbf24', flash: 0 },
-      { id: 3, label: 'Reel IV · 11.3s', period: 11.3, delaySec: 2.26, angle: 3.8, color: '#a855f7', flash: 0 }
+      { id: 0, label: 'Reel 1, 3.7 seconds', period: 3.7, delaySec: 0.74, angle: 0, color: '#84cc16', flash: 0 },
+      { id: 1, label: 'Reel 2, 5.3 seconds', period: 5.3, delaySec: 1.06, angle: 1.2, color: '#22d3ee', flash: 0 },
+      { id: 2, label: 'Reel 3, 7.9 seconds', period: 7.9, delaySec: 1.58, angle: 2.4, color: '#fbbf24', flash: 0 },
+      { id: 3, label: 'Reel 4, 11.3 seconds', period: 11.3, delaySec: 2.26, angle: 3.8, color: '#a855f7', flash: 0 }
     ];
 
     let rootHz = 73.42;
@@ -395,11 +305,12 @@
       const w = r.width, h = r.height;
       ctx.clearRect(0, 0, w, h);
 
+      const k = Math.min(1.5, w / 380, h / 440);
       reelCenters = [
-        { x: w * 0.25, y: h * 0.36, rad: 56 },
-        { x: w * 0.75, y: h * 0.36, rad: 64 },
-        { x: w * 0.28, y: h * 0.72, rad: 72 },
-        { x: w * 0.72, y: h * 0.72, rad: 82 }
+        { x: w * 0.25, y: h * 0.27, rad: 56 * k },
+        { x: w * 0.74, y: h * 0.27, rad: 64 * k },
+        { x: w * 0.26, y: h * 0.74, rad: 72 * k },
+        { x: w * 0.74, y: h * 0.74, rad: 82 * k }
       ];
 
       // Tape path loop connecting all 4 reels around central capstan
@@ -437,8 +348,8 @@
         }
 
         ctx.fillStyle = '#ecfccb';
-        ctx.font = '600 11px JetBrains Mono, monospace';
-        ctx.fillText(reel.label, rc.x - 42, rc.y - rc.rad - 10);
+        ctx.font = '600 14px system-ui, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(reel.label, rc.x, rc.y - rc.rad - 11);
       });
 
       requestAnimationFrame(draw);
@@ -545,7 +456,8 @@
       }
 
       function getRangeSliders() {
-        return Array.from(document.querySelectorAll('input[type="range"]'));
+        // The order sound links were made with. Keep it, wherever the sliders are on the page
+        return ['fbSlider', 'ageSlider', 'spdSlider', 'wowSlider', 'autoSlider', 'volSlider'].map(id => document.getElementById(id));
       }
 
       function readCurrentControls() {

@@ -2,69 +2,34 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Singing Glass — Sonic Suite</title>
   <script src="sonic-unlock.js"></script><script>window.sonicFullRate = true;</script>
   <script src="sonic-space.js"></script>
-  <style id="sonic-suite-theme-tokens">
-    :root {
-      --synth-bg: #0c1218;
-      --synth-panel: #161f29;
-      --synth-border: #2a3a4a;
-      --synth-accent: #67e8f9;
-      --synth-accent-2: #fbbf24;
-      --synth-text: #f0f9ff;
-      --synth-muted: #94a3b8;
-      --synth-radius: 14px;
-    }
-    html, body {
-      margin: 0;
-      padding: 0;
-      background: radial-gradient(circle at 50% 0%, #172534 0%, #090d12 100%);
-      color: var(--synth-text);
-      font-family: Inter, system-ui, -apple-system, sans-serif;
-      overscroll-behavior: none;
-    }
-    #spindleCanvas {
-      display: block;
-      width: 100%;
-      height: 100%;
-      touch-action: none;
-      user-select: none;
-      -webkit-user-select: none;
-    }
-  </style>
   <link rel="stylesheet" href="vendor/suite.css">
-<link rel="stylesheet" href="sonic-layout.css">
+  <link rel="stylesheet" href="sonic-page.css">
+  <style>
+    body { --accent: #67e8f9; --bg: #090d12; --panel: #131c26; --panel2: #1e2c3a; --line: rgba(103,232,249,.2); --dim: #a5b8c8; }
+    .stage.box { height: clamp(430px, 56vh, 600px); }
+    .even button.b { min-height: 54px; font-size: 15px; }
+    button.b[aria-pressed=true] { background: var(--accent); color: #14101c; border-color: transparent; }
+    #space label { flex: 1 1 130px; min-width: 0; min-height: 44px; } #space input { flex: 1; min-width: 0; accent-color: var(--accent) !important; }
+  </style>
+  <link rel="stylesheet" href="sonic-layout.css">
 </head>
-<body class="min-h-screen flex flex-col">
+<body>
 <script src="sonic-family.js"></script>
-  <header class="px-4 py-2.5 flex items-center justify-between border-b border-cyan-500/20 bg-black/40 backdrop-blur-sm">
-    <div class="flex items-center gap-2.5">
-      <span class="w-2.5 h-2.5 rounded-full bg-cyan-300 shadow-[0_0_12px_#67e8f9]"></span>
-      <div>
-        <h1 class="text-sm sm:text-base font-bold tracking-wide text-cyan-50">Singing Glass <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span></h1>
-        <p class="text-[11px] text-slate-400">Wet your fingers in the water, then rub the spinning glass</p>
-      </div>
-    </div>
-    <div class="flex items-center gap-2">
-      <button id="scaleBtn" type="button" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-cyan-500/15 text-cyan-200 border border-cyan-400/30 hover:bg-cyan-500/25 transition">
-        Notes: Happy (C major)
-      </button>
-      <button id="mistBtn" type="button" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-amber-500/20 text-amber-200 border border-amber-400/30 hover:bg-amber-500/30 transition">
-        Keep fingers wet: OFF
-      </button>
-    </div>
-  </header>
-
-  <main class="flex-1 flex flex-col items-center justify-center p-2 sm:p-4">
-    <div class="w-full max-w-4xl rounded-2xl overflow-hidden shadow-[0_24px_70px_rgba(0,0,0,0.75)] border border-cyan-900/60 bg-slate-950" style="aspect-ratio: 16 / 10; min-height: 430px; max-height: 76vh;">
-      <canvas id="spindleCanvas"></canvas>
-    </div>
-  </main>
+<main class="wrap two">
+  <header><h1>Singing Glass <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Wet your fingers in the water, then rub the spinning glass</small></h1><div class="row"><span class="badge">#18</span><a class="home" href="index.html">← All synths</a></div></header>
+  <section class="panel">
+    <div class="stage box"><canvas id="spindleCanvas" aria-label="Twelve spinning glass bowls over a trough of water"></canvas></div>
+    <div class="even"><button class="b" id="scaleBtn" type="button">Notes: Happy (C major)</button><button class="b" id="mistBtn" type="button" aria-pressed="false">Keep fingers wet: off</button></div>
+  </section>
+  <section class="panel row" id="space"></section>
+</main>
 
   <script>
-    const space = SonicSpace({ mount: SonicSpace.row(), rev: 0, echo: 0.45 });
+    const space = SonicSpace({ mount: document.getElementById('space'), rev: 0, echo: 0.45 });
     let audioCtx = null;
     let masterGain = null;
     let bpm = 96;
@@ -191,20 +156,20 @@
     window.addEventListener('resize', resize);
 
     function getLayout() {
-      const cabX = W * 0.04, cabW = W * 0.78, cabY = H * 0.12, cabH = H * 0.56;
+      const small = W < 500, cabX = small ? 6 : W * 0.04, cabW = W * (small ? 0.8 : 0.78), cabY = H * 0.12, cabH = H * 0.56;
       const spindleY = cabY + cabH * 0.52;
-      const bowlSpanX = cabW - 56;
+      const bowlSpanX = cabW - (small ? 40 : 56);
       const bowls = [];
       for (let i = 0; i < 12; i++) {
         const t = i / 11;
-        const x = cabX + 34 + t * bowlSpanX;
+        const x = cabX + (small ? 22 : 34) + t * bowlSpanX;
         const r = Math.min(cabH * 0.44, 92) * (1.0 - t * 0.42);
         const w = Math.max(16, bowlSpanX / 12.2);
         bowls.push({ idx: i, x, y: spindleY, r, w });
       }
       const wheel = { x: W * 0.90, y: spindleY, r: Math.min(W * 0.08, H * 0.18, 66) };
-      const trough = { x: cabX + 12, y: H * 0.73, w: W * 0.92 - 24, h: H * 0.21 };
-      return { cabX, cabW, cabY, cabH, spindleY, bowls, wheel, trough };
+      const trough = { x: small ? 8 : cabX + 12, y: H * 0.73, w: small ? W - 16 : W * 0.92 - 24, h: H * 0.21 };
+      return { cabX, cabW, cabY, cabH, spindleY, bowls, wheel, trough, small };
     }
 
     const activePointers = new Map(); // pointerId -> { type: 'bowl'|'wheel'|'water', bowlIdx, lastAngle }
@@ -317,7 +282,7 @@
         }
 
         // Note label above bowl
-        ctx.font = '700 10px ui-monospace, monospace';
+        ctx.font = `700 ${W < 360 ? 11 : 13}px system-ui, sans-serif`;
         ctx.fillStyle = glow > 0.1 ? '#67e8f9' : (isGold ? '#fbbf24' : '#cbd5e1');
         ctx.textAlign = 'center';
         ctx.fillText(sc.labels[i], rimX, b.y - b.r - 8);
@@ -357,12 +322,12 @@
       ctx.stroke();
       ctx.restore();
 
-      ctx.font = '700 10px ui-monospace, monospace';
+      ctx.font = `700 ${W < 360 ? 11 : 13}px system-ui, sans-serif`;
       ctx.fillStyle = '#fde68a';
       ctx.textAlign = 'center';
-      ctx.fillText('SPEED WHEEL', L.wheel.x, L.wheel.y + L.wheel.r + 18);
+      ctx.fillText('Speed', L.wheel.x, L.wheel.y + L.wheel.r + 18);
       ctx.fillStyle = '#94a3b8';
-      ctx.fillText(state.spindleRpm < 0.6 ? 'SLOW' : state.spindleRpm > 1.4 ? 'FAST' : 'STEADY', L.wheel.x, L.wheel.y + L.wheel.r + 31);
+      ctx.fillText(state.spindleRpm < 0.6 ? 'slow' : state.spindleRpm > 1.4 ? 'fast' : 'steady', L.wheel.x, L.wheel.y + L.wheel.r + 34);
 
       // Slate-Blue Water Trough at Bottom
       ctx.save();
@@ -393,7 +358,7 @@
 
       // Moisture Meter inside trough
       const barW = Math.min(220, L.trough.w * 0.36);
-      const barX = L.trough.x + 16, barY = L.trough.y + L.trough.h / 2 - 6;
+      const barX = L.trough.x + 16, barY = L.trough.y + L.trough.h / 2 - 6 - (L.small ? 6 : 0);
       ctx.fillStyle = 'rgba(0,0,0,0.45)';
       ctx.beginPath();
       ctx.roundRect(barX, barY, barW, 12, 6);
@@ -403,14 +368,14 @@
       ctx.roundRect(barX, barY, barW * state.moisture, 12, 6);
       ctx.fill();
 
-      ctx.font = '700 11px Inter, sans-serif';
+      ctx.font = '700 13px system-ui, sans-serif';
       ctx.fillStyle = '#e0f2fe';
       ctx.textAlign = 'left';
-      ctx.fillText(`WET FINGERS: ${Math.round(state.moisture * 100)}%`, barX, barY - 7);
+      ctx.fillText(`Wet fingers: ${Math.round(state.moisture * 100)}%`, barX, barY - 7);
 
       ctx.textAlign = 'right';
       ctx.fillStyle = '#7dd3fc';
-      ctx.fillText('TAP THE WATER TO WET YOUR FINGERS', L.trough.x + L.trough.w - 16, L.trough.y + L.trough.h / 2 + 4);
+      if (L.small) { ctx.textAlign = 'left'; ctx.fillText('Tap the water to wet your fingers', barX, barY + 31); } else ctx.fillText('Tap the water to wet your fingers', L.trough.x + L.trough.w - 16, L.trough.y + L.trough.h / 2 + 4);
       ctx.restore();
 
       requestAnimationFrame(render);
@@ -501,7 +466,7 @@
     });
     document.getElementById('mistBtn').addEventListener('click', () => {
       state.autoMist = !state.autoMist;
-      document.getElementById('mistBtn').textContent = 'Keep fingers wet: ' + (state.autoMist ? 'ON' : 'OFF');
+      document.getElementById('mistBtn').textContent = 'Keep fingers wet: ' + (state.autoMist ? 'on' : 'off'); document.getElementById('mistBtn').setAttribute('aria-pressed', state.autoMist);
     });
 
     window.addEventListener('load', () => {

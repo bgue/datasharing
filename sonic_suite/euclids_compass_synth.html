@@ -2,129 +2,59 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Orbit Drums — Sonic Suite</title>
-  <script src="sonic-unlock.js"></script><script>window.sonicFullRate = true;</script>
-  <link rel="stylesheet" href="vendor/fonts.css">
-  <style>
-    body { font-family: 'Inter', sans-serif; background: #0b0f14; color: #e2e8f0; }
-    .mono { font-family: 'JetBrains Mono', monospace; }
-    input[type="range"] { accent-color: #f59e0b; cursor: pointer; }
-    canvas { touch-action: none; }
-  </style>
-  <style id="sonic-suite-theme-tokens">
-    :root {
-      --synth-bg: #080c14;
-      --synth-panel: #101624;
-      --synth-panel-alt: #0c111c;
-      --synth-border: rgba(148, 163, 184, 0.18);
-      --synth-accent: #38bdf8;
-      --synth-accent-2: #a78bfa;
-      --synth-text: #f1f5f9;
-      --synth-muted: #94a3b8;
-      --synth-radius: 14px;
-      --font-ui: 'Inter', system-ui, -apple-system, sans-serif;
-      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
-    }
-  </style>
+  <script src="sonic-unlock.js"></script>
   <link rel="stylesheet" href="vendor/suite.css">
-<link rel="stylesheet" href="sonic-layout.css">
+  <link rel="stylesheet" href="sonic-page.css">
+  <style>
+    body { --accent: #f59e0b; --bg: #0b0f14; --panel: #131b25; --panel2: #202b39; }
+    .stage.box { height: clamp(370px, 48vh, 560px); } #compassCanvas { cursor: pointer; }
+    label.bpm { flex: 1 1 100%; } label.t.bpm input { flex: 1; width: auto; min-width: 0; } label.bpm b { width: 30px; text-align: right; color: var(--text); }
+    .sound { order: 2; } #ringsContainer { order: 1; display: flex; flex-direction: column; gap: 10px; }
+    .scope { height: 56px; border-radius: 10px; overflow: hidden; background: #07090d; margin-bottom: 4px; } .scope canvas { width: 100%; height: 100%; display: block; }
+    .hoop h2 { flex: 1; margin: 0; font-size: 15px; font-weight: 700; } .hoop i { width: 13px; height: 13px; border-radius: 50%; } .hoop button.b { min-height: 44px; }
+    .four { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; margin-top: 8px; } .four label { font-size: 13px; color: var(--dim); min-width: 0; } .four span { display: flex; justify-content: space-between; } .four b { color: var(--text); font-variant-numeric: tabular-nums; } .four input { accent-color: var(--accent); width: 100%; height: 32px; margin: 0; }
+    @media (min-width: 1000px) and (min-height: 501px) and (orientation: landscape) { .wrap.two > header + section { grid-row: 2 / span 11; } }
+    button.b[aria-pressed=true] { background: var(--accent); color: #14101c; border-color: transparent; }
+  </style>
+  <link rel="stylesheet" href="sonic-layout.css">
 </head>
-<body class="min-h-screen flex flex-col bg-[#0b0f14] text-slate-200 selection:bg-amber-500/30">
+<body>
 <script src="sonic-family.js"></script>
-  <!-- Header -->
-  <header class="border-b border-slate-800/80 bg-[#0f151d]/90 backdrop-blur px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-    <div class="flex items-center gap-3">
-      <div class="w-9 h-9 rounded-full border-2 border-amber-400/80 flex items-center justify-center bg-amber-500/10">
-        <svg class="w-5 h-5 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="12" cy="12" r="9" />
-          <polygon points="12,3 19.8,16.5 4.2,16.5" />
-          <circle cx="12" cy="12" r="1.5" fill="currentColor" />
-        </svg>
-      </div>
-      <div>
-        <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-100">Orbit Drums <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span></h1>
-        <p class="text-xs text-slate-400">Three spinning shapes. Every lit corner is a hit.</p>
-      </div>
-    </div>
-
-    <!-- Transport & Global Controls -->
-    <div class="flex flex-wrap items-center gap-2 sm:gap-3">
-      <button id="playBtn" class="px-4 py-2 rounded-lg font-semibold text-sm bg-amber-500 hover:bg-amber-400 text-slate-950 transition shadow-lg shadow-amber-500/20 flex items-center gap-1.5">
-        <span id="playIcon">▶</span> <span id="playLabel">Start</span>
-      </button>
-
-      <div class="flex items-center gap-2 bg-slate-900/90 border border-slate-800 rounded-lg px-3 py-1.5">
-        <span class="text-xs text-slate-400 uppercase tracking-wider">BPM</span>
-        <input id="bpmSlider" type="range" min="20" max="180" value="116" class="w-20 sm:w-24" />
-        <span id="bpmVal" class="mono text-xs font-semibold text-amber-400 w-8 text-right">116</span>
-      </div>
-
-      <select id="rootSelect" class="bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-200 focus:outline-none focus:border-amber-500">
-        <option value="55">Key: A</option>
-        <option value="61.74" selected>Key: B</option>
-        <option value="65.41">Key: C</option>
-        <option value="73.42">Key: D</option>
-        <option value="82.41">Key: E</option>
-        <option value="98.00">Key: G</option>
-      </select>
-
-      <select id="presetSelect" class="bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-200 focus:outline-none focus:border-amber-500">
-        <option value="motorik">Beat: Road trip (4-6-7)</option>
-        <option value="axiomatic">Beat: Skipping (3-5-8)</option>
-        <option value="bells">Beat: Clock tower (5-7-11)</option>
-        <option value="sparse">Beat: Lots of space (4-5-9)</option>
-      </select>
-    </div>
-  </header>
-
-  <!-- Main Workspace -->
-  <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 p-4 max-w-7xl w-full mx-auto">
-    <!-- Left: Interactive Compass Canvas -->
-    <section class="lg:col-span-7 flex flex-col gap-3">
-      <div class="relative rounded-2xl border border-slate-800 bg-[#0d1218] overflow-hidden shadow-2xl flex-1 min-h-[360px] sm:min-h-[460px] flex items-center justify-center">
-        <canvas id="compassCanvas" class="w-full h-full block cursor-pointer"></canvas>
-        <div class="absolute top-3 left-3 pointer-events-none flex flex-col gap-1">
-          <span class="text-[11px] mono uppercase tracking-widest text-amber-400/80 bg-slate-950/70 px-2 py-0.5 rounded border border-slate-800">
-            Tap a corner to turn it on or off. Drag a ring to turn it.
-          </span>
-          <span id="ratioReadout" class="text-[11px] mono text-cyan-300/90 bg-slate-950/70 px-2 py-0.5 rounded border border-slate-800 w-fit">
-            Corners: 4 : 6 : 7
-          </span>
-        </div>
-        <div class="absolute bottom-3 right-3 pointer-events-none flex items-center gap-2 bg-slate-950/80 border border-slate-800 rounded-lg px-2.5 py-1">
-          <span class="text-[10px] uppercase tracking-wider text-slate-400">Zing</span>
-          <span id="crossModVal" class="mono text-xs text-emerald-400 font-semibold">0.00</span>
-        </div>
-      </div>
-
-      <!-- Oscilloscope & Master FX Strip -->
-      <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 bg-[#111821] border border-slate-800 rounded-xl p-3 items-center">
-        <div class="sm:col-span-5 h-14 bg-slate-950 rounded-lg border border-slate-800/90 overflow-hidden">
-          <canvas id="scopeCanvas" class="w-full h-full block"></canvas>
-        </div>
-        <div class="sm:col-span-7 grid grid-cols-3 gap-3">
-          <label class="flex flex-col gap-1 text-xs">
-            <span class="text-slate-400 flex justify-between"><span>Echo</span><span id="delayVal" class="mono text-amber-400">32%</span></span>
-            <input id="delaySlider" type="range" min="0" max="0.75" step="0.01" value="0.32" />
-          </label>
-          <label class="flex flex-col gap-1 text-xs">
-            <span class="text-slate-400 flex justify-between"><span>Zing amount</span><span id="fmSliderVal" class="mono text-cyan-400">45%</span></span>
-            <input id="fmSlider" type="range" min="0" max="1" step="0.01" value="0.45" />
-          </label>
-          <label class="flex flex-col gap-1 text-xs">
-            <span class="text-slate-400 flex justify-between"><span>Volume</span><span id="masterVal" class="mono text-emerald-400">80%</span></span>
-            <input id="masterSlider" type="range" min="0" max="1" step="0.01" value="0.80" />
-          </label>
-        </div>
-      </div>
-    </section>
-
-    <!-- Right: Three Ring Controls -->
-    <section id="ringsContainer" class="lg:col-span-5 flex flex-col gap-3">
-      <!-- Populated dynamically by JS -->
-    </section>
-  </main>
+<main class="wrap two">
+  <header><h1>Orbit Drums <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Spinning shapes. Every lit corner is a hit.</small></h1><div class="row"><span class="badge">#05</span><a class="home" href="index.html">← All synths</a></div></header>
+  <section class="panel">
+    <div class="stage box"><canvas id="compassCanvas" aria-label="Three rings of corners to tap and turn"></canvas></div>
+    <button class="go-big" id="playBtn" type="button"><span id="playIcon">▶</span> <span id="playLabel">Start</span></button>
+    <p class="hint">Tap a corner to turn it on or off. Drag a ring to turn it. <span id="ratioReadout"></span></p>
+  </section>
+  <section class="panel row">
+    <label class="t wide">Beat <select id="presetSelect">
+        <option value="motorik">Road trip (4-6-7)</option>
+        <option value="axiomatic">Skipping (3-5-8)</option>
+        <option value="bells">Clock tower (5-7-11)</option>
+        <option value="sparse">Lots of space (4-5-9)</option>
+      </select></label>
+    <label class="t">Key <select id="rootSelect">
+        <option value="55">A</option>
+        <option value="61.74" selected>B</option>
+        <option value="65.41">C</option>
+        <option value="73.42">D</option>
+        <option value="82.41">E</option>
+        <option value="98.00">G</option>
+      </select></label>
+    <label class="t bpm">BPM <input id="bpmSlider" type="range" min="20" max="180" value="116" /> <b id="bpmVal">116</b></label>
+  </section>
+  <section class="panel sound">
+    <div class="scope"><canvas id="scopeCanvas" aria-hidden="true"></canvas></div>
+      <label class="slide"><span>Echo</span><input id="delaySlider" type="range" min="0" max="0.75" step="0.01" value="0.32" /><b id="delayVal">32%</b></label>
+      <label class="slide"><span>Zing</span><input id="fmSlider" type="range" min="0" max="1" step="0.01" value="0.45" /><b id="fmSliderVal">45%</b></label>
+      <label class="slide"><span>Volume</span><input id="masterSlider" type="range" min="0" max="1" step="0.01" value="0.80" /><b id="masterVal">80%</b></label>
+    <i id="crossModVal" hidden></i>
+  </section>
+  <section id="ringsContainer"></section>
+</main>
 
   <script>
     // --- Audio Engine ---
@@ -145,7 +75,7 @@
     const rings = [
       {
         id: 0,
-        name: 'Outer ring · deep drum',
+        name: 'Outer ring: deep drum',
         color: '#f59e0b',
         sides: 8,
         pulses: 4,
@@ -161,7 +91,7 @@
       },
       {
         id: 1,
-        name: 'Middle ring · pluck',
+        name: 'Middle ring: pluck',
         color: '#38bdf8',
         sides: 6,
         pulses: 4,
@@ -177,7 +107,7 @@
       },
       {
         id: 2,
-        name: 'Inner ring · bell',
+        name: 'Inner ring: bell',
         color: '#34d399',
         sides: 7,
         pulses: 5,
@@ -327,36 +257,16 @@
       ringsContainer.innerHTML = '';
       rings.forEach((ring, idx) => {
         const card = document.createElement('div');
-        card.className = 'rounded-xl border border-slate-800 bg-[#111821] p-3.5 flex flex-col gap-2.5';
+        card.className = 'panel hoop';
         card.innerHTML = `
-          <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2">
-              <span class="w-3 h-3 rounded-full" style="background:${ring.color}"></span>
-              <h2 class="text-sm font-semibold text-slate-100">${ring.name}</h2>
-            </div>
-            <div class="flex items-center gap-1.5">
-              <button data-action="euclid" data-id="${idx}" class="px-2 py-1 text-[11px] font-medium rounded bg-slate-800 hover:bg-slate-700 text-slate-200 transition">Even spread</button>
-              <button data-action="mute" data-id="${idx}" class="px-2 py-1 text-[11px] font-semibold rounded ${ring.muted ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'} transition">${ring.muted ? 'Muted' : 'Active'}</button>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
-            <label class="flex flex-col gap-1">
-              <span class="text-slate-400 flex justify-between"><span>Corners</span><span class="mono font-semibold text-slate-200" id="sidesVal-${idx}">${ring.sides}</span></span>
-              <input type="range" min="3" max="16" step="1" value="${ring.sides}" data-prop="sides" data-id="${idx}" />
-            </label>
-            <label class="flex flex-col gap-1">
-              <span class="text-slate-400 flex justify-between"><span>Hits</span><span class="mono font-semibold text-slate-200" id="pulsesVal-${idx}">${ring.pulses}</span></span>
-              <input type="range" min="0" max="${ring.sides}" step="1" value="${ring.pulses}" data-prop="pulses" data-id="${idx}" />
-            </label>
-            <label class="flex flex-col gap-1">
-              <span class="text-slate-400 flex justify-between"><span>How long it rings</span><span class="mono font-semibold text-slate-200" id="decayVal-${idx}">${Math.round(ring.decay * 1000)}ms</span></span>
-              <input type="range" min="0.06" max="0.9" step="0.01" value="${ring.decay}" data-prop="decay" data-id="${idx}" />
-            </label>
-            <label class="flex flex-col gap-1">
-              <span class="text-slate-400 flex justify-between"><span>Speed</span><span class="mono font-semibold text-slate-200" id="speedVal-${idx}">${ring.speedMult}x</span></span>
-              <input type="range" min="0.5" max="3" step="0.25" value="${ring.speedMult}" data-prop="speedMult" data-id="${idx}" />
-            </label>
+          <div class="row"><i style="background:${ring.color}"></i><h2>${ring.name}</h2>
+            <button class="b" data-action="euclid" data-id="${idx}" type="button">Spread out</button>
+            <button class="b" data-action="mute" data-id="${idx}" type="button" aria-pressed="${!ring.muted}" aria-label="${ring.name}">${ring.muted ? 'Off' : 'On'}</button></div>
+          <div class="four" style="--accent:${ring.color}">
+            <label><span>Corners <b id="sidesVal-${idx}">${ring.sides}</b></span><input type="range" min="3" max="16" step="1" value="${ring.sides}" data-prop="sides" data-id="${idx}" /></label>
+            <label><span>Hits <b id="pulsesVal-${idx}">${ring.pulses}</b></span><input type="range" min="0" max="${ring.sides}" step="1" value="${ring.pulses}" data-prop="pulses" data-id="${idx}" /></label>
+            <label><span>Rings for <b id="decayVal-${idx}">${ring.decay.toFixed(2)}s</b></span><input type="range" min="0.06" max="0.9" step="0.01" value="${ring.decay}" data-prop="decay" data-id="${idx}" /></label>
+            <label><span>Speed <b id="speedVal-${idx}">${ring.speedMult}x</b></span><input type="range" min="0.5" max="3" step="0.25" value="${ring.speedMult}" data-prop="speedMult" data-id="${idx}" /></label>
           </div>
         `;
         ringsContainer.appendChild(card);
@@ -366,7 +276,7 @@
 
     function updateRatioReadout() {
       document.getElementById('ratioReadout').textContent =
-        `Corners: ${rings[0].sides} : ${rings[1].sides} : ${rings[2].sides}`;
+        `Corners now: ${rings[0].sides}, ${rings[1].sides} and ${rings[2].sides}.`;
     }
 
     ringsContainer.addEventListener('input', (e) => {
@@ -380,12 +290,13 @@
       if (prop === 'sides') {
         if (ring.pulses > val) ring.pulses = val;
         ring.steps = generateEuclidean(ring.sides, ring.pulses);
-        renderRingControls();
+        document.getElementById(`sidesVal-${id}`).textContent = val; document.getElementById(`pulsesVal-${id}`).textContent = ring.pulses;   // in place, so the slider stays under your finger
+        const hits = ringsContainer.querySelector(`[data-prop="pulses"][data-id="${id}"]`); hits.max = val; hits.value = ring.pulses;
       } else if (prop === 'pulses') {
         ring.steps = generateEuclidean(ring.sides, ring.pulses);
         document.getElementById(`pulsesVal-${id}`).textContent = val;
       } else if (prop === 'decay') {
-        document.getElementById(`decayVal-${id}`).textContent = `${Math.round(val * 1000)}ms`;
+        document.getElementById(`decayVal-${id}`).textContent = `${val.toFixed(2)}s`;
       } else if (prop === 'speedMult') {
         document.getElementById(`speedVal-${id}`).textContent = `${val}x`;
       }

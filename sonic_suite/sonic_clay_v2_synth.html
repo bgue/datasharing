@@ -2,76 +2,51 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Sound Clay — Sonic Suite</title>
   <script src="sonic-unlock.js"></script>
   <script src="vendor/three.min.js"></script>
   <script src="vendor/mediapipe/hands/hands.js"></script>
-  <link rel="stylesheet" href="vendor/fonts.css">
-  <style>
-    body { font-family: 'Inter', sans-serif; background: #070a10; color: #e2e8f0; overflow-x: hidden; }
-    .mono { font-family: 'JetBrains Mono', monospace; }
-    input[type="range"] { accent-color: #f59e0b; cursor: pointer; }
-    canvas { touch-action: none; }
-  </style>
-  <style id="sonic-suite-theme-tokens">
-    :root {
-      --synth-bg: #080c14;
-      --synth-panel: #101624;
-      --synth-panel-alt: #0c111c;
-      --synth-border: rgba(148, 163, 184, 0.18);
-      --synth-accent: #38bdf8;
-      --synth-accent-2: #a78bfa;
-      --synth-text: #f1f5f9;
-      --synth-muted: #94a3b8;
-      --synth-radius: 14px;
-      --font-ui: 'Inter', system-ui, -apple-system, sans-serif;
-      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
-    }
-  </style>
   <link rel="stylesheet" href="vendor/suite.css">
-<link rel="stylesheet" href="sonic-layout.css">
+  <link rel="stylesheet" href="sonic-page.css">
+  <style>
+    body { --accent: #f59e0b; --bg: #070a10; --panel: #0f1624; --panel2: #1c2638; }
+    .stage.box { height: clamp(430px, 56vh, 620px); background: #05080f; } #clayCanvas { cursor: crosshair; }
+    .pill { position: absolute; z-index: 20; top: 10px; left: 10px; display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 99px; background: rgba(2,6,14,.75); font-size: 14px; font-weight: 600; pointer-events: none; } .pill i { width: 9px; height: 9px; border-radius: 50%; background: #22d3ee; } .pill i.amber { background: #fbbf24; } .pill i.rose { background: #f43f5e; }
+    #audioToggleBtn.on { background: #34d399; } .even button.b { font-size: 14px; padding: 8px 4px; min-height: 50px; }
+    .slots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; } .slots button.b { min-height: 48px; font-size: 16px; } .slots [aria-pressed=true] { background: var(--accent); color: #14101c; border-color: transparent; }
+    label.slide span { flex: 0 0 150px; } .hint b { color: var(--text); }
+    .meters { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; margin: 4px 0 10px; font-size: 13px; color: var(--dim); } .meters span { display: flex; justify-content: space-between; } .meters b { color: var(--text); font-variant-numeric: tabular-nums; } .meters u { display: block; height: 5px; border-radius: 9px; margin-top: 4px; background: var(--panel2); overflow: hidden; } .meters s { display: block; height: 100%; width: 25%; }
+    button.b[aria-pressed=true] { background: var(--accent); color: #14101c; border-color: transparent; }
+  </style>
+  <link rel="stylesheet" href="sonic-layout.css">
 </head>
-<body class="min-h-screen flex flex-col bg-[#070a10] text-slate-100 selection:bg-amber-500/30">
+<body>
 <script src="sonic-family.js"></script>
-  <!-- Top Header -->
-  <header class="border-b border-slate-800/80 bg-[#0c111b]/95 backdrop-blur px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 z-20">
-    <div class="flex items-center gap-3">
-      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 via-orange-500 to-cyan-500 p-0.5 shadow-lg shadow-amber-500/20">
-        <div class="w-full h-full bg-[#0c111b] rounded-[10px] flex items-center justify-center">
-          <span class="text-amber-400 font-bold text-sm mono">SC2</span>
-        </div>
-      </div>
-      <div>
-        <div class="flex items-center gap-2">
-          <h1 class="text-sm sm:text-base font-bold tracking-tight text-white">Sound Clay <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span></h1>
-          <span class="text-[10px] mono uppercase px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">Sing with your hands</span>
-        </div>
-        <p class="text-[11px] text-slate-400">Pull, poke and stretch the clay. The shape is the sound.</p>
-      </div>
+<main class="wrap two">
+  <header><h1>Sound Clay <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Pull, poke and stretch the clay. The shape is the sound.</small></h1><div class="row"><span class="badge">#04</span><a class="home" href="index.html">← All synths</a></div></header>
+  <section class="panel">
+    <div class="stage box">
+      <video id="webcamVideo" autoplay playsinline muted class="hidden absolute inset-0 w-full h-full object-cover opacity-25 grayscale blur-sm scale-x-[-1] pointer-events-none"></video>
+      <canvas id="clayCanvas" class="w-full h-full block relative z-10" aria-label="A lump of clay to pull and push"></canvas>
+      <div class="pill"><i id="stateDot"></i><span id="physicsStateText">Touch the clay to grab it</span></div>
+      <div id="leftTickleGlow" class="absolute inset-y-0 left-0 w-16 z-20 pointer-events-none" style="opacity:0;background:linear-gradient(to right, rgba(245,158,11,.45), rgba(245,158,11,0))"></div>
+      <div id="rightTickleGlow" class="absolute inset-y-0 right-0 w-16 z-20 pointer-events-none" style="opacity:0;background:linear-gradient(to left, rgba(34,211,238,.45), rgba(34,211,238,0))"></div>
+      <div style="display:none" aria-hidden="true"><span id="velReadout"></span><div id="velBar"></div><span id="leftTickleVal"></span><span id="rightTickleVal"></span></div>
     </div>
-
-    <div class="flex flex-wrap items-center gap-2">
-      <button id="audioToggleBtn" class="px-3.5 py-1.5 rounded-lg font-semibold text-xs bg-amber-500 hover:bg-amber-400 text-slate-950 transition shadow-lg shadow-amber-500/20">
-        ▶ Wake it up
-      </button>
-
-      <button id="camToggleBtn" class="px-3 py-1.5 rounded-lg font-medium text-xs bg-slate-800 hover:bg-slate-700 border border-slate-700 text-cyan-300 transition">
-        📷 Use my hands
-      </button>
-
-      <button id="feelBtn" type="button" title="Switch between a bright melodic sound and the deep drone" class="px-3 py-1.5 rounded-lg font-semibold text-xs bg-sky-500 hover:bg-sky-400 text-slate-950 transition">☀️ Melodic</button>
-
-      <select id="rootSelect" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-medium text-amber-200 focus:outline-none">
-        <option value="61.74">Key: B</option>
-        <option value="65.41">Key: C</option>
-        <option value="73.42" selected>Key: D</option>
-        <option value="82.41">Key: E</option>
-        <option value="98.00">Key: G</option>
-        <option value="110.00">Key: A</option>
-      </select>
-
-      <select id="modeSelect" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-medium text-cyan-300 focus:outline-none">
+    <button class="go-big" id="audioToggleBtn" type="button">▶ Wake it up</button>
+    <div class="even"><button class="b" id="feelBtn" type="button">Melodic</button><button class="b" id="camToggleBtn" type="button">Use my hands</button><button class="b" id="resetClayBtn" type="button">Smooth it out</button></div>
+  </section>
+  <section class="panel row">
+    <label class="t">Key <select id="rootSelect">
+        <option value="61.74">B</option>
+        <option value="65.41">C</option>
+        <option value="73.42" selected>D</option>
+        <option value="82.41">E</option>
+        <option value="98.00">G</option>
+        <option value="110.00">A</option>
+      </select></label>
+    <label class="t wide">Notes <select id="modeSelect">
         <optgroup label="Simple">
           <option value="openfifths">Fifths (open &amp; strong)</option>
         </optgroup>
@@ -91,198 +66,41 @@
           <option value="wholetone">Floating (whole tone)</option>
           <option value="just">Pure (natural overtones)</option>
         </optgroup>
-      </select>
-
-      <button id="resetClayBtn" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">
-        Smooth it out
-      </button>
-    </div>
-  </header>
-
-  <!-- Main Workspace -->
-  <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3 p-3 max-w-[1440px] w-full mx-auto">
-    <!-- Left / Center: 3D Sculpture Viewport + Sequencer -->
-    <section class="lg:col-span-8 flex flex-col gap-3">
-      <div class="relative rounded-2xl border border-slate-800 bg-[#05080f] overflow-hidden shadow-2xl flex-1 min-h-[420px] sm:min-h-[500px]">
-        <!-- Optional Blurred Webcam Backdrop -->
-        <video id="webcamVideo" autoplay playsinline muted class="hidden absolute inset-0 w-full h-full object-cover opacity-25 grayscale blur-sm scale-x-[-1] pointer-events-none"></video>
-
-        <!-- Three.js Canvas -->
-        <canvas id="clayCanvas" class="w-full h-full block cursor-crosshair relative z-10"></canvas>
-
-        <!-- Status pill: one short, friendly line -->
-        <div class="absolute top-3 left-3 z-20 pointer-events-none">
-          <div class="flex items-center gap-2 bg-slate-950/70 border border-slate-800 px-3 py-1 rounded-full">
-            <span id="stateDot" class="w-2 h-2 rounded-full bg-cyan-400"></span>
-            <span id="physicsStateText" class="text-xs font-semibold text-slate-200">Touch the clay to grab it</span>
-          </div>
-        </div>
-
-        <!-- Tickle glows on each side (fade in as you tickle that side) -->
-        <div id="leftTickleGlow" class="absolute inset-y-0 left-0 w-16 z-20 pointer-events-none" style="opacity:0;background:linear-gradient(to right, rgba(245,158,11,.45), rgba(245,158,11,0))"></div>
-        <div id="rightTickleGlow" class="absolute inset-y-0 right-0 w-16 z-20 pointer-events-none" style="opacity:0;background:linear-gradient(to left, rgba(34,211,238,.45), rgba(34,211,238,0))"></div>
-
-        <!-- Kept for the readouts the physics code updates; not shown -->
-        <div style="display:none" aria-hidden="true">
-          <span id="velReadout"></span><div id="velBar"></div>
-          <span id="leftTickleVal"></span><span id="rightTickleVal"></span>
-        </div>
-      </div>
-
-      <!-- What the shape is doing to the sound: a slim strip under the clay -->
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 rounded-xl border border-slate-800 bg-[#0d1320] px-3 py-2">
-        <div>
-          <div class="flex justify-between text-[11px] text-slate-400"><span>Stretch → brighter</span><span id="geoCutoffVal" class="mono text-amber-400">1100 Hz</span></div>
-          <div class="w-full h-1 bg-slate-800 rounded-full mt-1 overflow-hidden"><div id="geoCutoffBar" class="h-full bg-amber-400 w-1/4"></div></div>
-        </div>
-        <div>
-          <div class="flex justify-between text-[11px] text-slate-400"><span>Spikes → buzz</span><span id="geoRoughVal" class="mono text-cyan-400">18%</span></div>
-          <div class="w-full h-1 bg-slate-800 rounded-full mt-1 overflow-hidden"><div id="geoRoughBar" class="h-full bg-cyan-400 w-1/5"></div></div>
-        </div>
-        <div>
-          <div class="flex justify-between text-[11px] text-slate-400"><span>Height → shimmer</span><span id="geoStretchVal" class="mono text-emerald-400">1.00x</span></div>
-          <div class="w-full h-1 bg-slate-800 rounded-full mt-1 overflow-hidden"><div id="geoStretchBar" class="h-full bg-emerald-400 w-1/2"></div></div>
-        </div>
-        <div>
-          <div class="flex justify-between text-[11px] text-slate-400"><span>Lean → left/right</span><span id="geoPanVal" class="mono text-purple-400">C 0.00</span></div>
-          <div class="w-full h-1 bg-slate-800 rounded-full mt-1 overflow-hidden"><div id="geoPanBar" class="h-full bg-purple-400 w-1/2"></div></div>
-        </div>
-      </div>
-
-      <!-- 8-Step 3D Morphing Sequencer Bar -->
-      <div class="rounded-xl border border-slate-800 bg-[#0d1320] p-3 flex flex-col gap-2.5">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex items-center gap-2">
-            <button id="seqPlayBtn" class="px-3 py-1 rounded-lg text-xs font-semibold bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 hover:bg-cyan-500/30 transition">
-              ▶ Play my shapes
-            </button>
-            <span class="text-xs text-slate-400">Tap a slot to bring back a shape · press <strong class="text-amber-300">Save</strong> to keep this one</span>
-          </div>
-          <div class="flex items-center gap-2">
-            <button id="snapshotStepBtn" class="px-2.5 py-1 rounded bg-amber-500/20 border border-amber-500/40 text-amber-300 text-xs font-medium hover:bg-amber-500/30">
-              📸 Save this shape
-            </button>
-            <label class="flex items-center gap-1.5 text-xs text-slate-400">
-              <span>Shape-change speed</span>
-              <input id="morphSpeedSlider" type="range" min="30" max="160" value="72" class="w-20" />
-            </label>
-          </div>
-        </div>
-
-        <div id="seqGrid" class="grid grid-cols-4 sm:grid-cols-8 gap-2">
-          <!-- Populated by JS -->
-        </div>
-      </div>
-    </section>
-
-    <!-- Right Column: Magnetic Physics, Tickle Exciter & Harmonic Voicing Controls -->
-    <section class="lg:col-span-4 flex flex-col gap-3">
-      <!-- Card 1: Magnetic Repel / Sticky Latch Physics -->
-      <div class="rounded-xl border border-slate-800 bg-[#0d1320] p-3.5 flex flex-col gap-2.5">
-        <div class="flex items-center justify-between border-b border-slate-800 pb-2">
-          <h2 class="text-xs font-bold uppercase tracking-wider text-amber-400">1 · How the clay feels</h2>
-          <div class="flex gap-1">
-            <button id="modeMagBtn" class="px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-500 text-slate-950">Sticky</button>
-            <button id="modePushBtn" class="px-2 py-0.5 rounded text-[11px] font-medium bg-slate-800 text-slate-300">Push only</button>
-          </div>
-        </div>
-
-        <p class="text-[11px] text-slate-400 leading-relaxed">
-          Come close and the clay shies away. Touch it and it <strong>sticks</strong> to your hand, so you can pull out long spikes. Yank away fast to snap free!
-        </p>
-
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-slate-300"><span>How much it shies away</span><span id="repelVal" class="mono text-amber-400">70%</span></span>
-          <input id="repelSlider" type="range" min="0.1" max="1.5" step="0.05" value="0.70" />
-        </label>
-
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-slate-300"><span>Stickiness</span><span id="stickVal" class="mono text-cyan-400">85%</span></span>
-          <input id="stickSlider" type="range" min="0.2" max="1.5" step="0.05" value="0.85" />
-        </label>
-
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-slate-300"><span>How hard to yank free</span><span id="breakVal" class="mono text-rose-400">1.35</span></span>
-          <input id="breakSlider" type="range" min="0.5" max="2.6" step="0.05" value="1.35" />
-        </label>
-
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-slate-300"><span>Squishy to springy</span><span id="memoryVal" class="mono text-emerald-400">82%</span></span>
-          <input id="memorySlider" type="range" min="0" max="1" step="0.02" value="0.82" />
-        </label>
-      </div>
-
-      <!-- Card 2: Bilateral Tickle & Harmonic Excitation -->
-      <div class="rounded-xl border border-slate-800 bg-[#0d1320] p-3.5 flex flex-col gap-2.5">
-        <div class="flex items-center justify-between border-b border-slate-800 pb-2">
-          <h2 class="text-xs font-bold uppercase tracking-wider text-cyan-400">2 · Tickling</h2>
-          <span class="text-[11px] mono text-slate-400">Tap the sides</span>
-        </div>
-
-        <div class="grid grid-cols-2 gap-2">
-          <button id="testLeftTickleBtn" class="px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-xs font-medium transition">
-            ⚡ Tickle the left (warm)
-          </button>
-          <button id="testRightTickleBtn" class="px-2.5 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 text-cyan-300 text-xs font-medium transition">
-            ✨ Tickle the right (sparkly)
-          </button>
-        </div>
-
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-slate-300"><span>How ticklish</span><span id="tickleSensVal" class="mono text-cyan-400">75%</span></span>
-          <input id="tickleSensSlider" type="range" min="0.1" max="1.5" step="0.05" value="0.75" />
-        </label>
-
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-slate-300"><span>High sparkles</span><span id="octBellVal" class="mono text-amber-400">70%</span></span>
-          <input id="octBellSlider" type="range" min="0" max="1" step="0.02" value="0.70" />
-        </label>
-
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-slate-300"><span>Snappiness</span><span id="attackSnapVal" class="mono text-emerald-400">65%</span></span>
-          <input id="attackSnapSlider" type="range" min="0.1" max="1" step="0.02" value="0.65" />
-        </label>
-      </div>
-
-      <!-- Card 3: Consonant Fifths Drone & Patch I/O -->
-      <div class="rounded-xl border border-slate-800 bg-[#0d1320] p-3.5 flex flex-col gap-2.5">
-        <div class="flex items-center justify-between border-b border-slate-800 pb-2">
-          <h2 class="text-xs font-bold uppercase tracking-wider text-emerald-400">3 · Sound and space</h2>
-          <span id="midiStatus" class="text-[10px] mono text-slate-400">MIDI: Ready</span>
-        </div>
-
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-slate-300"><span>Thin to full</span><span id="fifthsVal" class="mono text-amber-400">80%</span></span>
-          <input id="fifthsSlider" type="range" min="0" max="1" step="0.02" value="0.80" />
-        </label>
-
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-slate-300"><span>How much the shape changes the sound</span><span id="sculptDepthVal" class="mono text-cyan-400">90%</span></span>
-          <input id="sculptDepthSlider" type="range" min="0.2" max="1.5" step="0.05" value="0.90" />
-        </label>
-
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-slate-300"><span>Echo (closet to cathedral)</span><span id="spaceVal" class="mono text-emerald-400">55%</span></span>
-          <input id="spaceSlider" type="range" min="0" max="0.9" step="0.02" value="0.55" />
-        </label>
-
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-slate-300"><span>Volume</span><span id="masterVal" class="mono text-white">80%</span></span>
-          <input id="masterSlider" type="range" min="0" max="1" step="0.01" value="0.80" />
-        </label>
-
-        <div class="grid grid-cols-2 gap-2 pt-1">
-          <button id="exportJsonBtn" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200">
-            ⬇ Save clay
-          </button>
-          <label class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 text-center cursor-pointer">
-            ⬆ Load clay
-            <input id="importJsonInput" type="file" accept=".json" class="hidden" />
-          </label>
-        </div>
-      </div>
-    </section>
-  </main>
+      </select></label>
+  </section>
+  <section class="panel">
+    <div class="slots" id="seqGrid"></div>
+    <div class="even"><button class="b" id="snapshotStepBtn" type="button">Save this shape</button><button class="b" id="seqPlayBtn" type="button">▶ Play my shapes</button></div>
+    <p class="hint">Tap a number, make a shape, then <b>Save this shape</b>. Tap the number again to bring it back.</p>
+      <label class="slide"><span>Shape-change speed</span><input id="morphSpeedSlider" type="range" min="30" max="160" step="1" value="72" /><b id="morphVal"></b></label>
+  </section>
+  <section class="panel">
+    <details class="adv"><summary>How the clay feels</summary>
+      <div class="even"><button class="b" id="modeMagBtn" type="button" aria-pressed="true">Sticky</button><button class="b" id="modePushBtn" type="button" aria-pressed="false">Push only</button></div>
+      <p class="hint">Sticky clay holds on to your hand, so you can pull out long spikes. Pull away fast to snap free.</p>
+      <label class="slide"><span>Shies away</span><input id="repelSlider" type="range" min="0.1" max="1.5" step="0.05" value="0.70" /><b id="repelVal">70%</b></label>
+      <label class="slide"><span>Stickiness</span><input id="stickSlider" type="range" min="0.2" max="1.5" step="0.05" value="0.85" /><b id="stickVal">85%</b></label>
+      <label class="slide"><span>Hard to snap free</span><input id="breakSlider" type="range" min="0.5" max="2.6" step="0.05" value="1.35" /><b id="breakVal">1.35</b></label>
+      <label class="slide"><span>Squishy to springy</span><input id="memorySlider" type="range" min="0" max="1" step="0.02" value="0.82" /><b id="memoryVal">82%</b></label>
+    </details>
+    <details class="adv"><summary>Tickling</summary>
+      <div class="even"><button class="b" id="testLeftTickleBtn" type="button">Tickle the left</button><button class="b" id="testRightTickleBtn" type="button">Tickle the right</button></div>
+      <p class="hint">You can tap the sides of the picture too. The left is warm and the right is sparkly.</p>
+      <label class="slide"><span>How ticklish</span><input id="tickleSensSlider" type="range" min="0.1" max="1.5" step="0.05" value="0.75" /><b id="tickleSensVal">75%</b></label>
+      <label class="slide"><span>High sparkles</span><input id="octBellSlider" type="range" min="0" max="1" step="0.02" value="0.70" /><b id="octBellVal">70%</b></label>
+      <label class="slide"><span>Snappiness</span><input id="attackSnapSlider" type="range" min="0.1" max="1" step="0.02" value="0.65" /><b id="attackSnapVal">65%</b></label>
+    </details>
+    <details class="adv"><summary>Sound</summary>
+      <div class="meters"><div><span>Stretch: brighter <b id="geoCutoffVal"></b></span><u><s id="geoCutoffBar" style="background:#fbbf24"></s></u></div><div><span>Spikes: buzz <b id="geoRoughVal"></b></span><u><s id="geoRoughBar" style="background:#22d3ee"></s></u></div><div><span>Height: shimmer <b id="geoStretchVal"></b></span><u><s id="geoStretchBar" style="background:#34d399"></s></u></div><div><span>Lean: left, right <b id="geoPanVal"></b></span><u><s id="geoPanBar" style="background:#c084fc"></s></u></div></div>
+      <label class="slide"><span>Thin to full</span><input id="fifthsSlider" type="range" min="0" max="1" step="0.02" value="0.80" /><b id="fifthsVal">80%</b></label>
+      <label class="slide"><span>Shape changes sound</span><input id="sculptDepthSlider" type="range" min="0.2" max="1.5" step="0.05" value="0.90" /><b id="sculptDepthVal">90%</b></label>
+      <label class="slide"><span>Echo</span><input id="spaceSlider" type="range" min="0" max="0.9" step="0.02" value="0.55" /><b id="spaceVal">55%</b></label>
+      <p class="hint" id="midiStatus" hidden></p>
+    </details>
+      <label class="slide"><span>Volume</span><input id="masterSlider" type="range" min="0" max="1" step="0.01" value="0.80" /><b id="masterVal">80%</b></label>
+    <div hidden><button id="exportJsonBtn" type="button">Save clay</button><input id="importJsonInput" type="file" accept=".json" /></div>
+  </section>
+</main>
 
   <script>
     // =========================================================================
@@ -565,10 +383,10 @@
       const btn = document.getElementById('audioToggleBtn');
       if (isAudioActive) {
         btn.textContent = '🔊 Playing (tap to mute)';
-        btn.className = 'px-3.5 py-1.5 rounded-lg font-semibold text-xs bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition shadow-lg shadow-emerald-500/20';
+        btn.classList.add('on');
       } else {
         btn.textContent = '▶ Wake it up';
-        btn.className = 'px-3.5 py-1.5 rounded-lg font-semibold text-xs bg-amber-500 hover:bg-amber-400 text-slate-950 transition shadow-lg shadow-amber-500/20';
+        btn.classList.remove('on');
       }
     }
 
@@ -804,10 +622,7 @@
 
     function setFeelBtn() {
       const btn = document.getElementById('feelBtn');
-      btn.textContent = feel === 'melodic' ? '☀️ Melodic' : '🌙 Deep drone';
-      btn.className = feel === 'melodic'
-        ? 'px-3 py-1.5 rounded-lg font-semibold text-xs bg-sky-500 hover:bg-sky-400 text-slate-950 transition'
-        : 'px-3 py-1.5 rounded-lg font-semibold text-xs bg-slate-800 hover:bg-slate-700 text-violet-300 border border-slate-700 transition';
+      btn.textContent = feel === 'melodic' ? 'Sound: melodic' : 'Sound: deep drone';
     }
     setFeelBtn();
     function applyFeel() {
@@ -830,7 +645,7 @@
         const outs = Array.from(access.outputs.values());
         if (outs.length > 0) {
           midiOut = outs[0];
-          document.getElementById('midiStatus').textContent = `MIDI: ${midiOut.name.slice(0, 12)}`;
+          document.getElementById('midiStatus').hidden = false; document.getElementById('midiStatus').textContent = `MIDI: ${midiOut.name.slice(0, 12)}`;
         }
       }).catch(() => {});
     }
@@ -1157,13 +972,13 @@
       const nowMs = performance.now();
       if (color === 'rose') snapShownUntil = nowMs + 900;
       else if (nowMs < snapShownUntil) return;
-      const msg = color === 'amber' ? 'Got it! Pull to stretch · flick to let go'
+      const msg = color === 'amber' ? 'Got it! Pull to stretch, flick to let go'
         : color === 'rose' ? 'Snap!'
         : (magneticLatchEnabled ? 'Touch the clay to grab it' : 'Wave over the clay to push it');
       const dot = document.getElementById('stateDot');
       const label = document.getElementById('physicsStateText');
       if (label.textContent !== msg) label.textContent = msg;
-      dot.className = 'w-2 h-2 rounded-full ' + (color === 'amber' ? 'bg-amber-400' : color === 'rose' ? 'bg-rose-500' : 'bg-cyan-400');
+      dot.className = color === 'amber' || color === 'rose' ? color : '';
     }
 
     // Physics Step per frame
@@ -1363,12 +1178,7 @@
       seqSlots.forEach((slot, idx) => {
         const btn = document.createElement('button');
         const isCurrent = idx === activeSlot;
-        btn.className = `px-2 py-2 rounded-lg border text-xs mono font-semibold transition flex flex-col items-center gap-0.5 ${
-          isCurrent
-            ? 'bg-amber-500/25 border-amber-400 text-amber-200 shadow-md shadow-amber-500/10'
-            : 'bg-slate-900/90 border-slate-800 text-slate-400 hover:bg-slate-800 hover:text-slate-200'
-        }`;
-        btn.innerHTML = `<span>#${idx + 1}</span><span class="text-[10px] font-normal opacity-80">Shape</span>`;
+        btn.type = 'button'; btn.className = 'b'; btn.setAttribute('aria-pressed', isCurrent); btn.setAttribute('aria-label', 'Shape ' + (idx + 1)); btn.textContent = idx + 1;
         btn.addEventListener('click', (e) => {
           activeSlot = idx;
           if (e.shiftKey) {
@@ -1413,7 +1223,7 @@
           videoEl.srcObject.getTracks().forEach(t => t.stop());
           videoEl.srcObject = null;
         }
-        btn.textContent = '📷 Use my hands';
+        btn.textContent = 'Use my hands';
         return;
       }
       try {
@@ -1421,7 +1231,7 @@
         videoEl.srcObject = stream;
         videoEl.classList.remove('hidden');
         camActive = true;
-        btn.textContent = '📷 Camera on';
+        btn.textContent = 'Camera: on';
 
         if (!handsDetector && window.Hands) {
           handsDetector = new window.Hands({
@@ -1492,17 +1302,16 @@
       }
     });
 
+    function setMode() { document.getElementById('modeMagBtn').setAttribute('aria-pressed', magneticLatchEnabled); document.getElementById('modePushBtn').setAttribute('aria-pressed', !magneticLatchEnabled); }
     document.getElementById('modeMagBtn').addEventListener('click', () => {
       magneticLatchEnabled = true;
-      document.getElementById('modeMagBtn').className = 'px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-500 text-slate-950';
-      document.getElementById('modePushBtn').className = 'px-2 py-0.5 rounded text-[11px] font-medium bg-slate-800 text-slate-300';
+      setMode();
     });
 
     document.getElementById('modePushBtn').addEventListener('click', () => {
       magneticLatchEnabled = false;
       releaseLatch(false);
-      document.getElementById('modePushBtn').className = 'px-2 py-0.5 rounded text-[11px] font-semibold bg-cyan-400 text-slate-950';
-      document.getElementById('modeMagBtn').className = 'px-2 py-0.5 rounded text-[11px] font-medium bg-slate-800 text-slate-300';
+      setMode();
     });
 
     document.getElementById('repelSlider').addEventListener('input', (e) => {
@@ -1703,6 +1512,7 @@
       const rect = canvas.parentElement.getBoundingClientRect();
       renderer.setSize(rect.width, rect.height, false);
       camera.aspect = rect.width / Math.max(1, rect.height);
+      camera.position.z = 4.3 * Math.max(1, 0.93 / camera.aspect);   // further back when the picture is narrow, so the whole lump fits
       camera.updateProjectionMatrix();
     }
     window.addEventListener('resize', resizeRenderer);
@@ -1862,7 +1672,8 @@
       }
 
       function getRangeSliders() {
-        return Array.from(document.querySelectorAll('input[type="range"]'));
+        // The order sound links were made with. Keep it, wherever the sliders are on the page
+        return ['morphSpeedSlider', 'repelSlider', 'stickSlider', 'breakSlider', 'memorySlider', 'tickleSensSlider', 'octBellSlider', 'attackSnapSlider', 'fifthsSlider', 'sculptDepthSlider', 'spaceSlider', 'masterSlider'].map(id => document.getElementById(id));
       }
 
       function readCurrentControls() {

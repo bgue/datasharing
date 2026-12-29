@@ -7,83 +7,37 @@
 <title>Handpan — Sonic Suite</title>
   <script src="sonic-unlock.js"></script>
   <script src="sonic-space.js"></script>
+<link rel="stylesheet" href="sonic-page.css">
 <style>
-  :root {
-    --bg: #0d0f14; --panel: #161a23; --panel2: #1f2430; --line: rgba(203,213,225,.16);
-    --text: #f1f5f9; --dim: #94a3b8; --accent: #f59e0b; --rec: #f43f5e; --warm: #fde68a;
-  }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; background: radial-gradient(ellipse at top, #1b1f2b, var(--bg) 60%); color: var(--text); font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; -webkit-tap-highlight-color: transparent; min-height: 100%; }
-  body { padding: env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + 8px); }
-  .wrap { max-width: 980px; margin: 0 auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; }
-  header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
-  h1 { font-size: 18px; margin: 0; }
-  h1 small { display: block; font-size: 11px; color: var(--dim); font-weight: 500; }
-  .badge { font: 600 11px ui-monospace, Menlo, monospace; padding: 3px 8px; border-radius: 999px; background: rgba(245,158,11,.15); color: var(--accent); border: 1px solid rgba(245,158,11,.35); }
-  a.home { color: var(--dim); font-size: 12px; text-decoration: none; }
-  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 10px; }
-  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-  label.ctl { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dim); background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; }
-  select, input[type=range] { accent-color: var(--accent); }
-  select { background: transparent; color: var(--text); border: 0; font-size: 13px; font-weight: 600; outline: none; }
-  select option { background: #111827; }
-  .mood { font-size: 11px; color: var(--warm); font-weight: 600; }
-  button { font: inherit; cursor: pointer; border-radius: 12px; padding: 10px 14px; font-weight: 700; font-size: 14px; color: var(--text); background: var(--panel2); border: 1px solid var(--line); touch-action: manipulation; }
-  button:active { transform: scale(.97); }
-  button:disabled { opacity: .45; }
-  #recBtn { background: var(--rec); border-color: transparent; }
-  #recBtn.armed { animation: blink .5s steps(2) infinite; }
-  #recBtn.rolling { background: #be123c; box-shadow: 0 0 0 3px rgba(244,63,94,.35); }
-  #playBtn { background: #059669; border-color: transparent; }
-  #clipBtn { background: #db2777; border-color: transparent; }
-  @keyframes blink { 50% { opacity: .55; } }
-  .voices { display: flex; gap: 6px; flex-wrap: wrap; }
-  .voices button { padding: 8px 12px; font-size: 13px; }
-  .voices button.on { outline: 2px solid var(--accent); background: rgba(245,158,11,.16); }
-  .stage { display: flex; justify-content: center; }
-  #pan { width: min(92vw, 540px); height: min(92vw, 540px); touch-action: none; user-select: none; -webkit-user-select: none; display: block; }
-  .hint { font-size: 12px; color: var(--dim); margin: 0; }
-  #toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: #111827; border: 1px solid var(--line); padding: 10px 16px; border-radius: 12px; font-size: 13px; opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 50; }
-  #toast.show { opacity: 1; }
-  /* TrackDeck (audio tape) bar */
-  #trackDeckBar { font-size: 12px; }
-  #trackDeckBar button { padding: 6px 10px; font-size: 12px; border-radius: 9px; }
-  #tdRecBtn { background: #9f1239; } #tdPlayBtn { background: #065f46; } #tdShareBtn { background: #1d4ed8; }
+  body { --accent: #f59e0b; --bg: #0d0f14; --panel: #161a23; --panel2: #232936; }
+  .voices#voiceRow { grid-template-columns: repeat(3, minmax(0, 1fr)); } #voiceRow button { padding: 6px 2px; font-size: 14px; }
+  .stage.pan { background: none; display: flex; justify-content: center; } #pan { width: min(100%, 540px, 60vh); height: auto; aspect-ratio: 1; }
   .hidden { display: none !important; }
-  #tdLayersRow { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-  #tdLayersRow > div { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 99px; background: var(--panel2); border: 1px solid var(--line); font-size: 11px; }
-  #tdLayersRow > div > span:first-child { width: 8px; height: 8px; border-radius: 99px; display: inline-block; }
-  #tdLayersRow button { padding: 1px 6px; font-size: 10px; border-radius: 6px; }
-  .tdlabel { font-weight: 800; color: var(--warm); text-transform: uppercase; letter-spacing: .06em; font-size: 10px; }
-  .filebtn { display: inline-block; padding: 6px 10px; border-radius: 9px; background: var(--panel2); border: 1px solid var(--line); font-weight: 700; cursor: pointer; }
-  @media (max-width: 560px) {
-  }
+  .voices { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; width: 100%; } .voices button { font: inherit; font-size: 15px; font-weight: 700; min-height: 48px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); cursor: pointer; touch-action: manipulation; } .voices button.on { background: var(--accent); color: #14101c; border-color: transparent; }
+  .keys { display: none; } @media (hover: hover) and (min-width: 700px) { .keys { display: block; } }
+  label.bpm { flex: 1 1 100%; } label.t.bpm input { flex: 1; width: auto; min-width: 0; } label.bpm b { width: 30px; text-align: right; color: var(--text); }
+  #tuneRow .sp-ctl { flex: 1 1 130px; min-width: 0; min-height: 44px; } #tuneRow .sp-ctl input { flex: 1; min-width: 0; accent-color: var(--accent) !important; }
+  #toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: #111827; border: 1px solid var(--line); padding: 10px 16px; border-radius: 12px; font-size: 14px; opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 50; } #toast.show { opacity: 1; }
 </style>
 <link rel="stylesheet" href="sonic-layout.css">
 </head>
 <body>
 <script src="sonic-family.js"></script>
 <div class="wrap two">
-  <header>
-    <h1>Handpan <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Every note is in the scale. Tap notes, slap the shell, loop it, send it.</small></h1>
-    <div class="row"><span class="badge">#29</span><a class="home" href="index.html">← All synths</a></div>
-  </header>
-
+  <header><h1>Handpan <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Tap the notes and slap the shell</small></h1><div class="row"><span class="badge">#29</span><a class="home" href="index.html">← All synths</a></div></header>
 
   <section class="panel">
-    <div class="row" style="justify-content: space-between; margin-bottom: 6px;">
-      <div class="voices" id="voiceRow"></div>
-      <p class="hint">Note center = full tone, edge = soft. Rim: left doum, right tak.</p>
-    </div>
-    <div class="stage"><canvas id="pan" aria-label="Handpan: tap the notes and the rim"></canvas></div>
+    <div class="stage pan"><canvas id="pan" aria-label="Handpan: tap the notes and the rim"></canvas></div>
+    <p class="hint">Tap the middle of a note for a full sound, or its edge for a soft one. Slap the rim: the left is low and the right is high.</p>
+    <div class="voices" id="voiceRow" style="margin-top:10px"></div>
   </section>
 
   <section class="panel row" aria-label="Key, scale and tempo" id="tuneRow">
-    <label class="ctl">Key <select id="rootSelect"></select></label>
-    <label class="ctl">Scale <select id="scaleSelect"></select> <span id="moodLabel" class="mood" hidden></span></label>
-    <label class="ctl">Tuning <select id="tuneSelect"><option value="equal">Piano</option><option value="just">Pure</option></select></label>
-    <label class="ctl">BPM <input id="bpmSlider" type="range" min="20" max="140" value="90" /> <b id="bpmVal">90</b></label>
-    <button id="shareBtn" class="sc-setup" type="button">🔗 Send this</button>
+    <label class="t">Key <select id="rootSelect"></select></label>
+    <label class="t wide">Notes <select id="scaleSelect"></select><i id="moodLabel" hidden></i></label>
+    <label class="t">Tuning <select id="tuneSelect"><option value="equal">Piano</option><option value="just">Pure</option></select></label>
+    <label class="t bpm">BPM <input id="bpmSlider" type="range" min="20" max="140" value="90" /> <b id="bpmVal">90</b></label>
+    <button id="shareBtn" class="b sc-setup" type="button">🔗 Send this</button>
   </section>
 
 <script src="sonic-export.js"></script>
@@ -328,8 +282,8 @@ function drawPan() {
   c.fillStyle = metal; c.beginPath(); c.arc(cx, cy, R * 0.98, 0, Math.PI * 2); c.fill();
   c.strokeStyle = 'rgba(255,255,255,.10)'; c.lineWidth = R * 0.03; c.beginPath(); c.arc(cx, cy, R * 0.9, 0, Math.PI * 2); c.stroke();
   // rim labels
-  c.fillStyle = 'rgba(255,255,255,.35)'; c.font = `600 ${Math.round(R * 0.06)}px system-ui`; c.textAlign = 'center';
-  c.fillText('doum', cx - R * 0.88, cy + R * 0.02); c.fillText('tak', cx + R * 0.88, cy + R * 0.02);
+  c.fillStyle = 'rgba(255,255,255,.75)'; c.font = `600 ${Math.max(13, Math.round(R * 0.06))}px system-ui`; c.textAlign = 'center';
+  c.fillText('low', cx - R * 0.85, cy + R * 0.02); c.fillText('high', cx + R * 0.84, cy + R * 0.02);
   // note fields
   const now = performance.now();
   for (let f = 0; f <= 8; f++) {
@@ -340,9 +294,9 @@ function drawPan() {
     c.strokeStyle = 'rgba(0,0,0,.45)'; c.lineWidth = 2; c.stroke();
     // dimple
     c.fillStyle = 'rgba(0,0,0,.18)'; c.beginPath(); c.ellipse(x, y, rr * 0.38, rr * 0.33, 0, 0, Math.PI * 2); c.fill();
-    c.fillStyle = 'rgba(255,255,255,.88)'; c.font = `700 ${Math.round(rr * 0.42)}px system-ui`;
+    c.fillStyle = 'rgba(255,255,255,.88)'; c.font = `700 ${Math.max(15, Math.round(rr * 0.42))}px system-ui`;
     c.fillText(fieldName(f), x, y - rr * 0.48 + rr * 0.15);
-    c.fillStyle = 'rgba(255,255,255,.45)'; c.font = `600 ${Math.round(rr * 0.26)}px system-ui`;
+    c.fillStyle = 'rgba(255,255,255,.75)'; c.font = `600 ${Math.max(12, Math.round(rr * 0.26))}px system-ui`;
     c.fillText(f === 0 ? 'ding' : String(f), x, y + rr * 0.72);
   }
   // ripples
@@ -386,7 +340,7 @@ function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add
 function buildVoices() {
   const row = $('voiceRow'); row.innerHTML = '';
   VOICES.forEach((v, i) => {
-    const b = document.createElement('button'); b.type = 'button'; b.textContent = v.name; b.className = i === state.voice ? 'on' : '';
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = v.name; b.className = i === state.voice ? 'on' : ''; b.setAttribute('aria-pressed', i === state.voice);
     b.onclick = () => { state.voice = i; buildVoices(); hit(FIELD_DING, 0.8); };
     row.appendChild(b);
   });
