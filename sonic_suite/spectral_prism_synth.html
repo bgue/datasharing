@@ -2,58 +2,39 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Rainbow Pipes — Sonic Suite</title>
   <script src="sonic-unlock.js"></script>
-  <link rel="stylesheet" href="vendor/fonts.css">
-  <style>
-    body { font-family: 'Inter', sans-serif; background: #070910; color: #f8fafc; }
-    .mono { font-family: 'JetBrains Mono', monospace; }
-    input[type="range"] { accent-color: #a855f7; cursor: pointer; }
-    canvas { touch-action: none; }
-  </style>
-  <style id="sonic-suite-theme-tokens">
-    :root {
-      --synth-bg: #080c14;
-      --synth-panel: #101624;
-      --synth-panel-alt: #0c111c;
-      --synth-border: rgba(148, 163, 184, 0.18);
-      --synth-accent: #38bdf8;
-      --synth-accent-2: #a78bfa;
-      --synth-text: #f1f5f9;
-      --synth-muted: #94a3b8;
-      --synth-radius: 14px;
-      --font-ui: 'Inter', system-ui, -apple-system, sans-serif;
-      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
-    }
-  </style>
   <link rel="stylesheet" href="vendor/suite.css">
-<link rel="stylesheet" href="sonic-layout.css">
+  <link rel="stylesheet" href="sonic-page.css">
+  <style>
+    body { --accent: #c084fc; --bg: #070910; --panel: #0d101b; --panel2: #1a1f33; }
+    .pads { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin-top: 10px; } @media (min-width: 640px) { .pads { grid-template-columns: repeat(12, minmax(0, 1fr)); } }
+    .pads button { min-height: 48px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); font: 700 16px system-ui, sans-serif; cursor: pointer; touch-action: manipulation; } .pads button.on { background: var(--accent); color: #14101c; }
+    .four { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .four button.b { min-height: 46px; font-size: 14px; }
+  </style>
+  <link rel="stylesheet" href="sonic-layout.css">
 </head>
-<body class="min-h-screen flex flex-col bg-[#070910] text-slate-100">
+<body>
 <script src="sonic-family.js"></script>
-  <header class="border-b border-slate-800 bg-[#0d101b] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
-    <div class="flex items-center gap-3">
-      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-rose-500 via-amber-400 to-cyan-400 p-0.5">
-        <div class="w-full h-full bg-[#0d101b] rounded-[10px] flex items-center justify-center mono text-xs font-bold text-white">#16</div>
-      </div>
-      <div>
-        <h1 class="text-sm sm:text-base font-bold tracking-tight text-white">Rainbow Pipes <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span></h1>
-        <p class="text-[11px] text-slate-400">Every sound is a stack of simple tones. Paint the stack.</p>
-      </div>
-    </div>
-
-    <div class="flex flex-wrap items-center gap-2">
-      <button id="organBtn" class="px-3.5 py-1.5 rounded-lg font-semibold text-xs bg-purple-500 hover:bg-purple-400 text-white transition shadow-lg shadow-purple-500/20">
-        ▶ Play
-      </button>
-      <select id="rootSelect" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-amber-200">
-        <option value="55">Key: A (low)</option>
-        <option value="65.41">Key: C</option>
-        <option value="73.42" selected>Key: D</option>
-        <option value="110.00">Key: A (high)</option>
-      </select>
-      <select id="tuningSelect" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-cyan-300">
+<main class="wrap two">
+  <header><h1>Rainbow Pipes <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Every sound is a stack of simple tones. Paint the stack.</small></h1><div class="row"><span class="badge">#16</span><a class="home" href="index.html">← All synths</a></div></header>
+  <section class="panel">
+    <div class="stage box"><canvas id="prismCanvas" aria-label="Sixteen pipes. Drag to change how loud each one is"></canvas></div>
+    <button class="go-big" id="organBtn" type="button">▶ Play</button>
+    <div id="degreePadRow" class="pads" role="group" aria-label="Notes"></div>
+  </section>
+  <section class="panel four" aria-label="Sounds to start from">
+    <button data-spec="organ" class="spec-btn b" type="button">Church organ</button><button data-spec="hollow" class="spec-btn b" type="button">Clarinet</button><button data-spec="saw" class="spec-btn b" type="button">Buzzy choir</button><button data-spec="bell" class="spec-btn b" type="button">Bell</button>
+  </section>
+  <section class="panel row">
+    <label class="t">Key <select id="rootSelect">
+        <option value="55">A (low)</option>
+        <option value="65.41">C</option>
+        <option value="73.42" selected>D</option>
+        <option value="110.00">A (high)</option>
+      </select></label>
+    <label class="t wide">Notes <select id="tuningSelect">
         <optgroup label="Simple">
           <option value="fifths">Fifths (open &amp; strong)</option>
           <option value="majchord">One happy chord (major)</option>
@@ -70,84 +51,19 @@
           <option value="31tet">Tiny steps (31 notes per octave)</option>
           <option value="bohlen">Alien (Bohlen-Pierce)</option>
         </optgroup>
-      </select>
-    </div>
-  </header>
-
-  <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3 p-3 max-w-7xl w-full mx-auto">
-    <section class="lg:col-span-8 flex flex-col gap-3">
-      <div class="relative rounded-2xl border border-slate-800 bg-[#04050a] overflow-hidden shadow-2xl flex-1 min-h-[380px] sm:min-h-[450px]">
-        <canvas id="prismCanvas" class="w-full h-full block cursor-crosshair"></canvas>
-        <div class="absolute top-3 left-3 pointer-events-none flex flex-col gap-1" style="display:none">
-          <span class="text-[11px] mono bg-slate-950/85 border border-slate-800 px-2.5 py-1 rounded text-purple-300">
-            Paint the rainbow bars to shape the sound. Tap the pads below to change the note.
-          </span>
-          <span id="centsReadout" class="text-[11px] mono bg-slate-950/85 border border-slate-800 px-2.5 py-0.5 rounded text-emerald-300 w-fit">
-            On a piano key
-          </span>
-        </div>
-
-        <!-- 4-Macro Telemetry HUD -->
-        <div style="display:none" class="absolute bottom-3 inset-x-3 grid grid-cols-2 sm:grid-cols-4 gap-2 pointer-events-none">
-          <div class="bg-slate-950/85 border border-slate-800 rounded-lg px-2.5 py-1.5">
-            <div class="flex justify-between text-[10px] uppercase text-slate-400"><span>Brightness</span><span id="mEnergy" class="mono text-purple-400">0.65</span></div>
-            <div class="w-full h-1 bg-slate-800 rounded mt-1"><div id="bEnergy" class="h-full bg-purple-400 w-2/3"></div></div>
-          </div>
-          <div class="bg-slate-950/85 border border-slate-800 rounded-lg px-2.5 py-1.5">
-            <div class="flex justify-between text-[10px] uppercase text-slate-400"><span>Bell-ness</span><span id="mTension" class="mono text-amber-400">0.00</span></div>
-            <div class="w-full h-1 bg-slate-800 rounded mt-1"><div id="bTension" class="h-full bg-amber-400 w-0"></div></div>
-          </div>
-          <div class="bg-slate-950/85 border border-slate-800 rounded-lg px-2.5 py-1.5">
-            <div class="flex justify-between text-[10px] uppercase text-slate-400"><span>Height</span><span id="mRegister" class="mono text-cyan-400">1.00x</span></div>
-            <div class="w-full h-1 bg-slate-800 rounded mt-1"><div id="bRegister" class="h-full bg-cyan-400 w-1/3"></div></div>
-          </div>
-          <div class="bg-slate-950/85 border border-slate-800 rounded-lg px-2.5 py-1.5">
-            <div class="flex justify-between text-[10px] uppercase text-slate-400"><span>Hollow / full</span><span id="mBalance" class="mono text-emerald-400">0.00</span></div>
-            <div class="w-full h-1 bg-slate-800 rounded mt-1"><div id="bBalance" class="h-full bg-emerald-400 w-1/2"></div></div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 12-Pad Playable Degree Strip -->
-      <div id="degreePadRow" class="grid grid-cols-6 sm:grid-cols-12 gap-1.5 bg-[#0d101b] border border-slate-800 rounded-xl p-2.5"></div>
-    </section>
-
-    <section class="lg:col-span-4 flex flex-col gap-3">
-      <div class="rounded-xl border border-slate-800 bg-[#0d101b] p-3.5 flex flex-col gap-2.5">
-        <h2 class="text-xs font-bold uppercase tracking-wider text-purple-400 border-b border-slate-800 pb-1.5">1 · Shape the sound</h2>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-slate-300"><span>Dark to bright</span><span id="tiltVal" class="mono text-purple-400">65%</span></span>
-          <input id="tiltSlider" type="range" min="0.1" max="1" step="0.02" value="0.65" />
-        </label>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-slate-300"><span>Organ to bell</span><span id="stretchVal" class="mono text-amber-400">0%</span></span>
-          <input id="stretchSlider" type="range" min="0" max="0.35" step="0.01" value="0" />
-        </label>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-slate-300"><span>Mouth shape (U O A E I)</span><span id="vowelVal" class="mono text-cyan-400">A</span></span>
-          <input id="vowelSlider" type="range" min="0" max="4" step="0.02" value="2.0" />
-        </label>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-slate-300"><span>Echo</span><span id="spaceVal" class="mono text-emerald-400">50%</span></span>
-          <input id="spaceSlider" type="range" min="0" max="0.85" step="0.02" value="0.50" />
-        </label>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-slate-300"><span>Volume</span><span id="volVal" class="mono text-white">80%</span></span>
-          <input id="volSlider" type="range" min="0" max="1" step="0.01" value="0.80" />
-        </label>
-      </div>
-
-      <div class="rounded-xl border border-slate-800 bg-[#0d101b] p-3.5 flex flex-col gap-2">
-        <h2 class="text-xs font-bold uppercase tracking-wider text-cyan-400 border-b border-slate-800 pb-1.5">2 · Ready-made sounds</h2>
-        <div class="grid grid-cols-2 gap-2">
-          <button data-spec="organ" class="spec-btn px-2.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-xs font-medium text-amber-300">Church organ</button>
-          <button data-spec="hollow" class="spec-btn px-2.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-xs font-medium text-cyan-300">Clarinet</button>
-          <button data-spec="saw" class="spec-btn px-2.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-xs font-medium text-purple-300">Buzzy choir</button>
-          <button data-spec="bell" class="spec-btn px-2.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-xs font-medium text-emerald-300">Bell</button>
-        </div>
-      </div>
-    </section>
-  </main>
+      </select></label>
+  </section>
+  <section class="panel">
+      <label class="sl"><span>Dark to bright</span><input id="tiltSlider" type="range" min="0.1" max="1" step="0.02" value="0.65" /><b id="tiltVal">65%</b></label>
+      <label class="sl"><span>Organ to bell</span><input id="stretchSlider" type="range" min="0" max="0.35" step="0.01" value="0" /><b id="stretchVal">0%</b></label>
+    <details class="adv"><summary>More</summary>
+      <label class="sl"><span>Mouth shape</span><input id="vowelSlider" type="range" min="0" max="4" step="0.02" value="2.0" /><b id="vowelVal">A</b></label>
+      <label class="sl"><span>Echo</span><input id="spaceSlider" type="range" min="0" max="0.85" step="0.02" value="0.50" /><b id="spaceVal">50%</b></label>
+      <label class="sl"><span>Volume</span><input id="volSlider" type="range" min="0" max="1" step="0.01" value="0.80" /><b id="volVal">80%</b></label>
+    </details>
+  </section>
+  <div hidden><span id="centsReadout"></span></div><div hidden><i id="mEnergy"></i><i id="bEnergy"></i><i id="mTension"></i><i id="bTension"></i><i id="mRegister"></i><i id="bRegister"></i><i id="mBalance"></i><i id="bBalance"></i></div>
+</main>
 
   <script>
     const VOWELS = [
@@ -253,9 +169,7 @@
       row.innerHTML = '';
       for (let d = 0; d < 12; d++) {
         const btn = document.createElement('button');
-        btn.className = `py-2 rounded-lg text-xs mono font-semibold border transition ${
-          d === stepIndex ? 'bg-purple-500 border-purple-300 text-white' : 'bg-slate-900 border-slate-800 text-slate-300 hover:bg-slate-800'
-        }`;
+        btn.type = 'button'; btn.className = d === stepIndex ? 'on' : '';
         btn.textContent = String(d + 1);
         btn.addEventListener('click', () => {
           initAudio();
@@ -430,7 +344,7 @@
         ctx.beginPath(); ctx.moveTo(px + pw * 0.22, my + 10); ctx.lineTo(px + pw * 0.78, my + 10); ctx.lineTo(px + pw * 0.68, my); ctx.lineTo(px + pw * 0.32, my); ctx.closePath(); ctx.fill();
         // harmonic number
         ctx.fillStyle = 'rgba(255,240,220,0.75)';
-        ctx.font = '700 10px system-ui, sans-serif'; ctx.textAlign = 'center';
+        ctx.font = '700 12px system-ui, sans-serif'; ctx.textAlign = 'center';
         ctx.fillText(String(i + 1), px + pw / 2, floorY + 17);
         // breath motes rising from loud pipes
         if (level > 0.15 && Math.random() < level * 0.25) motes.push({ x: px + pw / 2 + (Math.random() - 0.5) * pw * 0.5, y: topY - 4, hue, life: 1 });

@@ -2,62 +2,35 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Bounce Box — Sonic Suite</title>
   <script src="sonic-unlock.js"></script><script>window.sonicFullRate = true;</script>
-  <link rel="stylesheet" href="vendor/fonts.css">
-  <style>
-    body { font-family: 'Inter', sans-serif; background: #080b14; color: #f1f5f9; }
-    .mono { font-family: 'JetBrains Mono', monospace; }
-    input[type="range"] { accent-color: #ec4899; cursor: pointer; }
-    canvas { touch-action: none; }
-  </style>
-  <style id="sonic-suite-theme-tokens">
-    :root {
-      --synth-bg: #080c14;
-      --synth-panel: #101624;
-      --synth-panel-alt: #0c111c;
-      --synth-border: rgba(148, 163, 184, 0.18);
-      --synth-accent: #38bdf8;
-      --synth-accent-2: #a78bfa;
-      --synth-text: #f1f5f9;
-      --synth-muted: #94a3b8;
-      --synth-radius: 14px;
-      --font-ui: 'Inter', system-ui, -apple-system, sans-serif;
-      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
-    }
-  </style>
   <link rel="stylesheet" href="vendor/suite.css">
-<link rel="stylesheet" href="sonic-layout.css">
+  <link rel="stylesheet" href="sonic-page.css">
+  <style>
+    body { --accent: #f472b6; --bg: #080b14; --panel: #0e1322; --panel2: #1a2136; }
+    .count { position: absolute; right: 10px; top: 10px; padding: 4px 10px; border-radius: 10px; background: rgba(8,11,20,.78); font-size: 13px; pointer-events: none; }
+  </style>
+  <link rel="stylesheet" href="sonic-layout.css">
 </head>
-<body class="min-h-screen flex flex-col bg-[#080b14] text-slate-100">
+<body>
 <script src="sonic-family.js"></script>
-  <header class="border-b border-slate-800 bg-[#0e1322] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
-    <div class="flex items-center gap-3">
-      <div class="w-9 h-9 rounded-xl bg-pink-500/20 border border-pink-400/60 flex items-center justify-center mono text-xs font-bold text-pink-300">
-        #15
-      </div>
-      <div>
-        <h1 class="text-sm sm:text-base font-bold tracking-tight text-white">Bounce Box <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span></h1>
-        <p class="text-[11px] text-slate-400">Draw trampolines, drop balls, hear every bounce</p>
-      </div>
-    </div>
-
-    <div class="flex flex-wrap items-center gap-2">
-      <button id="dropBallBtn" class="px-3.5 py-1.5 rounded-lg font-semibold text-xs bg-pink-500 hover:bg-pink-400 text-white transition shadow-lg shadow-pink-500/20">
-        ● Drop Ball
-      </button>
-      <button id="clearWallsBtn" class="px-3 py-1.5 rounded-lg font-medium text-xs bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200">
-        Start over
-      </button>
-      <select id="rootSelect" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-amber-200">
-        <option value="61.74">Key: B</option>
-        <option value="65.41">Key: C</option>
-        <option value="73.42" selected>Key: D</option>
-        <option value="82.41">Key: E</option>
-        <option value="98.00">Key: G</option>
-      </select>
-      <select id="modeSelect" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-cyan-300">
+<main class="wrap two">
+  <header><h1>Bounce Box <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Draw trampolines, drop balls, hear every bounce</small></h1><div class="row"><span class="badge">#15</span><a class="home" href="index.html">← All synths</a></div></header>
+  <section class="panel">
+    <div class="stage box"><canvas id="arenaCanvas" aria-label="Balls and trampolines"></canvas><span class="count">Balls: <span id="ballCount">2</span> · Bounces: <span id="hitCount">0</span></span><div class="note">Drag to draw a trampoline</div></div>
+    <button class="go-big" id="dropBallBtn" type="button">● Drop a ball</button>
+    <div class="even"><button class="b" id="add3BallsBtn" type="button">+3 balls</button><button class="b" id="clearBallsBtn" type="button">Keep 1 ball</button><button class="b" id="clearWallsBtn" type="button">Start over</button></div>
+  </section>
+  <section class="panel row">
+    <label class="t">Key <select id="rootSelect">
+        <option value="61.74">B</option>
+        <option value="65.41">C</option>
+        <option value="73.42" selected>D</option>
+        <option value="82.41">E</option>
+        <option value="98.00">G</option>
+      </select></label>
+    <label class="t wide">Notes <select id="modeSelect">
         <optgroup label="Simple">
           <option value="octaves">Octaves (easiest)</option>
           <option value="fifths">Fifths (open &amp; strong)</option>
@@ -82,76 +55,19 @@
           <option value="wholetone">Floating (whole tone)</option>
           <option value="hungarian">Mysterious (Hungarian minor)</option>
         </optgroup>
-      </select>
-    </div>
-  </header>
-
-  <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3 p-3 max-w-7xl w-full mx-auto">
-    <section class="lg:col-span-8 flex flex-col gap-3">
-      <div class="relative rounded-2xl border border-slate-800 bg-[#050810] overflow-hidden shadow-2xl flex-1 min-h-[390px] sm:min-h-[460px]">
-        <canvas id="arenaCanvas" class="w-full h-full block cursor-crosshair"></canvas>
-        <!-- One wrapping row, so the hint and the counter can never overlap -->
-        <div class="absolute top-3 inset-x-3 pointer-events-none" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:6px">
-          <span class="text-[11px] mono bg-slate-950/85 border border-slate-800 px-2.5 py-1 rounded text-pink-300" style="white-space:nowrap">Drag to draw a trampoline</span>
-          <span class="bg-slate-950/85 border border-slate-800 px-2.5 py-1 rounded text-xs mono text-cyan-300" style="white-space:nowrap">Balls: <span id="ballCount">2</span> · Bounces: <span id="hitCount">0</span></span>
-        </div>
-
-        <!-- 4-Macro Telemetry HUD -->
-        <div class="absolute bottom-3 inset-x-3 hidden sm:grid sm:grid-cols-4 gap-2 pointer-events-none">
-          <div class="bg-slate-950/85 border border-slate-800 rounded-lg px-2.5 py-1.5">
-            <div class="flex justify-between text-[10px] uppercase text-slate-400"><span>Speed</span><span id="mEnergy" class="mono text-pink-400">0.60</span></div>
-            <div class="w-full h-1 bg-slate-800 rounded mt-1"><div id="bEnergy" class="h-full bg-pink-400 w-3/5"></div></div>
-          </div>
-          <div class="bg-slate-950/85 border border-slate-800 rounded-lg px-2.5 py-1.5">
-            <div class="flex justify-between text-[10px] uppercase text-slate-400"><span>Gravity</span><span id="mTension" class="mono text-amber-400">0.45</span></div>
-            <div class="w-full h-1 bg-slate-800 rounded mt-1"><div id="bTension" class="h-full bg-amber-400 w-2/5"></div></div>
-          </div>
-          <div class="bg-slate-950/85 border border-slate-800 rounded-lg px-2.5 py-1.5">
-            <div class="flex justify-between text-[10px] uppercase text-slate-400"><span>Height</span><span id="mRegister" class="mono text-cyan-400">1.20x</span></div>
-            <div class="w-full h-1 bg-slate-800 rounded mt-1"><div id="bRegister" class="h-full bg-cyan-400 w-1/2"></div></div>
-          </div>
-          <div class="bg-slate-950/85 border border-slate-800 rounded-lg px-2.5 py-1.5">
-            <div class="flex justify-between text-[10px] uppercase text-slate-400"><span>Left / right</span><span id="mBalance" class="mono text-emerald-400">0.00</span></div>
-            <div class="w-full h-1 bg-slate-800 rounded mt-1"><div id="bBalance" class="h-full bg-emerald-400 w-1/2"></div></div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="lg:col-span-4 flex flex-col gap-3">
-      <div class="rounded-xl border border-slate-800 bg-[#0e1322] p-3.5 flex flex-col gap-2.5">
-        <h2 class="text-xs font-bold uppercase tracking-wider text-pink-400 border-b border-slate-800 pb-1.5">1 · How it bounces</h2>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-slate-300"><span>Gravity</span><span id="gravVal" class="mono text-amber-400">45%</span></span>
-          <input id="gravSlider" type="range" min="0.15" max="1.2" step="0.02" value="0.45" />
-        </label>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-slate-300"><span>Bounciness</span><span id="bounceVal" class="mono text-pink-400">96%</span></span>
-          <input id="bounceSlider" type="range" min="0.65" max="1.08" step="0.01" value="0.96" />
-        </label>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-slate-300"><span>Soft to bright</span><span id="brightVal" class="mono text-cyan-400">65%</span></span>
-          <input id="brightSlider" type="range" min="0.1" max="1" step="0.02" value="0.65" />
-        </label>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-slate-300"><span>Echo</span><span id="echoVal" class="mono text-emerald-400">38%</span></span>
-          <input id="echoSlider" type="range" min="0" max="0.75" step="0.02" value="0.38" />
-        </label>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-slate-300"><span>Volume</span><span id="volVal" class="mono text-white">80%</span></span>
-          <input id="volSlider" type="range" min="0" max="1" step="0.01" value="0.80" />
-        </label>
-      </div>
-
-      <div class="rounded-xl border border-slate-800 bg-[#0e1322] p-3.5 flex flex-col gap-2">
-        <h2 class="text-xs font-bold uppercase tracking-wider text-cyan-400 border-b border-slate-800 pb-1.5">2 · Balls</h2>
-        <div class="grid grid-cols-2 gap-2">
-          <button id="add3BallsBtn" class="px-2.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-xs font-medium text-pink-300">+3 balls</button>
-          <button id="clearBallsBtn" class="px-2.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-300">Keep 1 Ball</button>
-        </div>
-      </div>
-    </section>
-  </main>
+      </select></label>
+  </section>
+  <section class="panel">
+      <label class="sl"><span>Gravity</span><input id="gravSlider" type="range" min="0.15" max="1.2" step="0.02" value="0.45" /><b id="gravVal">45%</b></label>
+      <label class="sl"><span>Bounciness</span><input id="bounceSlider" type="range" min="0.65" max="1.08" step="0.01" value="0.96" /><b id="bounceVal">96%</b></label>
+    <details class="adv"><summary>More</summary>
+      <label class="sl"><span>Soft to bright</span><input id="brightSlider" type="range" min="0.1" max="1" step="0.02" value="0.65" /><b id="brightVal">65%</b></label>
+      <label class="sl"><span>Echo</span><input id="echoSlider" type="range" min="0" max="0.75" step="0.02" value="0.38" /><b id="echoVal">38%</b></label>
+      <label class="sl"><span>Volume</span><input id="volSlider" type="range" min="0" max="1" step="0.01" value="0.80" /><b id="volVal">80%</b></label>
+    </details>
+  </section>
+  <div hidden><i id="mEnergy"></i><i id="bEnergy"></i><i id="mTension"></i><i id="bTension"></i><i id="mRegister"></i><i id="bRegister"></i><i id="mBalance"></i><i id="bBalance"></i></div>
+</main>
 
   <script>
     const MODES = {

@@ -7,6 +7,9 @@
    turns the audio off after four minutes (starting it again takes a phone a moment, so not sooner). The next touch brings both back. A page that is played without touching it
    (by moving the phone, say) sets window.sonicStayUp = true, and one whose sound runs in its drawing loop sets window.sonicFullRate = true. */
 (function () {   // on every page, a synth playing inside a tape too
+  // iPhones before iOS 16 have no roundRect
+  var C2 = window.CanvasRenderingContext2D && CanvasRenderingContext2D.prototype;
+  if (C2 && !C2.roundRect) C2.roundRect = function (x, y, w, h, r) { r = Math.min(typeof r === 'number' ? r : r && r[0] || 0, Math.abs(w) / 2, Math.abs(h) / 2); this.moveTo(x + r, y); this.arcTo(x + w, y, x + w, y + h, r); this.arcTo(x + w, y + h, x, y + h, r); this.arcTo(x, y + h, x, y, r); this.arcTo(x, y, x + w, y, r); this.closePath(); };
   // For a button that opens the camera or microphone: a second tap while it is still opening does nothing, or two would open and only one could be turned off
   window.sonicOnce = function (fn) {
     var busy = false;

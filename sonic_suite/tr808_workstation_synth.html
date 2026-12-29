@@ -2,132 +2,60 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>808 Grid — Sonic Suite</title>
   <script src="sonic-unlock.js"></script>
-  <link rel="stylesheet" href="vendor/fonts.css">
-  <style>
-    body { font-family: 'Inter', sans-serif; transition: background-color 0.2s, color 0.2s; }
-    .mono { font-family: 'JetBrains Mono', monospace; }
-    input[type="range"] { accent-color: #f97316; cursor: pointer; }
-    body.skin-daw { background: #0a0e17; color: #e2e8f0; }
-    body.skin-tr808 { background: #1c1917; color: #fef3c7; }
-    body.skin-rookie { background: #0f172a; color: #f0fdf4; }
-    /* Playhead: the column that is sounding right now */
-    .step-now { outline: 2px solid #fde68a; outline-offset: -2px; filter: brightness(1.45); transform: scaleY(1.12); box-shadow: 0 0 10px rgba(253, 230, 138, 0.55); }
-    .step-now.step-off { background: rgba(253, 230, 138, 0.28) !important; }
-    .bar-playing::after { content: ''; display: inline-block; width: 6px; height: 6px; margin-left: 5px; border-radius: 9999px; background: #fde68a; vertical-align: middle; animation: barPulse 0.5s ease-in-out infinite alternate; }
-    @keyframes barPulse { from { opacity: 0.35; } to { opacity: 1; } }
-    #beatLights span { width: 10px; height: 10px; border-radius: 9999px; background: #292524; transition: background 0.05s; }
-    #beatLights span.on { background: #f97316; box-shadow: 0 0 8px #f97316; }
-    /* Step grid: always fits the screen, never scrolls sideways */
-    html, body { overflow-x: hidden; }
-    .seq-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
-    .seq-label { flex: 0 0 7rem; font-size: 11px; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .seq-label .s { display: none; }
-    .seq-cells { flex: 1 1 0; min-width: 0; display: grid; gap: 4px; }
-    .seq-cells button { min-width: 0; height: 28px; padding: 0; overflow: hidden; }
-    .seq-cells button.beat1 { box-shadow: inset 2px 0 0 rgba(253, 230, 138, .22); }
-    @media (max-width: 639px) {
-      .seq-row { gap: 6px; }
-      .seq-label { flex-basis: 1.9rem; font-weight: 700; }
-      .seq-label .s { display: inline; } .seq-label .l { display: none; }
-      .seq-cells { gap: 2px; }
-      .seq-cells button { height: 34px; font-size: 0; }
-      .seq-cells button.beat1, .seq-cells button.on { font-size: 9px; }
-    }
-    #beatLights span.on.down { background: #fde68a; box-shadow: 0 0 10px #fde68a; }
-  </style>
-  <style id="sonic-suite-theme-tokens">
-    :root {
-      --synth-bg: #080c14;
-      --synth-panel: #101624;
-      --synth-panel-alt: #0c111c;
-      --synth-border: rgba(148, 163, 184, 0.18);
-      --synth-accent: #38bdf8;
-      --synth-accent-2: #a78bfa;
-      --synth-text: #f1f5f9;
-      --synth-muted: #94a3b8;
-      --synth-radius: 14px;
-      --font-ui: 'Inter', system-ui, -apple-system, sans-serif;
-      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
-    }
-  </style>
   <link rel="stylesheet" href="vendor/suite.css">
-<link rel="stylesheet" href="sonic-layout.css">
+  <link rel="stylesheet" href="sonic-page.css">
+  <style>
+    body { --accent: #fb923c; --bg: #1c1917; --panel: #141210; --panel2: #2a2521; --line: rgba(251,191,36,.18); --text: #fef3c7; --dim: #cdbfa3; }
+    body.skin-daw { --bg: #0a0e17; --panel: #101624; --panel2: #1c2436; --line: rgba(148,163,184,.2); --text: #e2e8f0; --dim: #a3b1c6; } body.skin-rookie { --bg: #0f172a; --panel: #172342; --panel2: #263660; --line: rgba(148,163,184,.3); --text: #f0fdf4; --dim: #b9c9e0; }
+    body { background: var(--bg); color: var(--text); }
+    .strip { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; } .strip .scope { flex: 1; min-width: 0; height: 40px; border-radius: 10px; background: #0a0908; overflow: hidden; } .strip canvas { width: 100%; height: 100%; display: block; } #stepReadout { min-width: 28px; text-align: right; font-size: 14px; font-variant-numeric: tabular-nums; }
+    #beatLights { display: flex; gap: 5px; } #beatLights span { width: 12px; height: 12px; border-radius: 50%; background: #3a332d; } #beatLights span.on { background: var(--accent); } #beatLights span.down { background: #fde68a; }
+    .tabs { display: flex; gap: 6px; margin-bottom: 10px; } .tabs button.b { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 4px; white-space: nowrap; font-size: 14px; } .tabs #dropBarBtn { flex: 0 0 44px; } .tabs button.on { outline: 0; background: var(--accent); color: #14101c; }
+    .halves { display: none; }
+    .playing::after { content: ""; display: inline-block; width: 8px; height: 8px; margin-left: 6px; border-radius: 50%; background: #fde68a; border: 1px solid #14101c; }
+    h2 { margin: 0 0 8px; font-size: 15px; font-weight: 700; } h2 small { font-weight: 400; font-size: 13px; color: var(--dim); }
+    .seq { display: flex; flex-direction: column; gap: 5px; } .seq-row { display: flex; align-items: center; gap: 8px; min-width: 0; } .seq-label { flex: 0 0 68px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+    .seq-cells { flex: 1 1 0; min-width: 0; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 4px; }
+    .seq-cells button { min-width: 0; height: 44px; padding: 0; border: 0; border-radius: 8px; background: var(--panel2); color: var(--dim); font: 600 13px system-ui, sans-serif; cursor: pointer; touch-action: manipulation; opacity: .75; } .seq-cells button.beat1 { opacity: 1; box-shadow: inset 3px 0 0 rgba(253,230,138,.4); }
+    .seq-cells button.on { background: var(--c); color: #14101c; font-weight: 800; opacity: 1; } .seq-cells button.step-now { outline: 2px solid #fde68a; outline-offset: -2px; } .seq-cells button.step-now.step-off { background: rgba(253,230,138,.28); }
+    /* a phone shows half the bar at a time, so each square is big enough to hit */
+    @media (max-width: 639px) { .halves { display: flex; } .seq-label { flex-basis: 62px; } .seq-cells { grid-template-columns: repeat(8, minmax(0, 1fr)); } .half0 .seq-cells button:nth-child(n+9), .half1 .seq-cells button:nth-child(-n+8) { display: none; } }
+    @media (min-width: 1000px) and (min-height: 501px) and (orientation: landscape) { .seq-cells { gap: 3px; } }
+  </style>
+  <link rel="stylesheet" href="sonic-layout.css">
 </head>
-<body class="skin-tr808 min-h-screen flex flex-col">
+<body class="skin-tr808">
 <script src="sonic-family.js"></script>
-  <!-- Slide-out Hamburger Engine Drawer -->
-  <aside id="engineDrawer" class="fixed inset-y-0 left-0 w-72 bg-[#11151f] border-r border-slate-800 z-50 transform -translate-x-full transition-transform duration-200 p-4 flex flex-col gap-3 shadow-2xl">
-    <div class="flex items-center justify-between border-b border-slate-800 pb-2">
-      <h2 class="text-xs font-bold uppercase tracking-wider text-orange-400">Sound settings</h2>
-      <button id="closeDrawerBtn" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs text-slate-300">✕</button>
-    </div>
-    <label class="flex flex-col gap-1 text-xs">
-      <span class="flex justify-between text-slate-300"><span>Crunch</span><span id="driveVal" class="mono text-orange-400">25%</span></span>
-      <input id="driveSlider" type="range" min="0" max="1" step="0.02" value="0.25" />
-    </label>
-    <label class="flex flex-col gap-1 text-xs">
-      <span class="flex justify-between text-slate-300"><span>Brightness</span><span id="toneVal" class="mono text-amber-400">65%</span></span>
-      <input id="toneSlider" type="range" min="0.1" max="1" step="0.02" value="0.65" />
-    </label>
-    <label class="flex flex-col gap-1 text-xs">
-      <span class="flex justify-between text-slate-300"><span>How long drums ring</span><span id="decayVal" class="mono text-emerald-400">55%</span></span>
-      <input id="decaySlider" type="range" min="0.2" max="1.2" step="0.02" value="0.55" />
-    </label>
-    <label class="flex flex-col gap-1 text-xs">
-      <span class="flex justify-between text-slate-300"><span>Echo</span><span id="revVal" class="mono text-cyan-400">30%</span></span>
-      <input id="revSlider" type="range" min="0" max="0.8" step="0.02" value="0.30" />
-    </label>
-    <label class="flex flex-col gap-1 text-xs">
-      <span class="flex justify-between text-slate-300"><span>Volume</span><span id="masterVal" class="mono text-white">82%</span></span>
-      <input id="masterSlider" type="range" min="0" max="1" step="0.01" value="0.82" />
-    </label>
-    <div class="mt-auto text-[11px] text-slate-400 mono border-t border-slate-800 pt-2">
-      The volume guard is always on, so go wild.
-    </div>
-  </aside>
-
-  <!-- Top Header -->
-  <header class="border-b border-stone-800 bg-[#141210]/95 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
-    <div class="flex items-center gap-3">
-      <button id="openDrawerBtn" class="px-2.5 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 border border-stone-700 text-sm text-orange-400">☰</button>
-      <div class="w-9 h-9 rounded-xl bg-orange-500/20 border border-orange-400/60 flex items-center justify-center mono text-xs font-bold text-orange-300">
-        #01
-      </div>
-      <div>
-        <h1 class="text-sm sm:text-base font-bold tracking-tight">808 Grid <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span></h1>
-        <p class="text-[11px] opacity-70">Light up squares to build a beat, then add notes on top</p>
-      </div>
-    </div>
-
-    <div class="flex flex-wrap items-center gap-2">
-      <button id="playBtn" class="px-4 py-1.5 rounded-lg font-semibold text-xs bg-orange-500 hover:bg-orange-400 text-stone-950 transition shadow-lg shadow-orange-500/20">
-        ▶ Play
-      </button>
-
-      <div class="flex items-center gap-1.5 bg-black/40 border border-stone-700 rounded-lg px-2.5 py-1">
-        <span class="text-[10px] uppercase opacity-70">BPM</span>
-        <input id="bpmSlider" type="range" min="20" max="180" value="122" class="w-16 sm:w-20" />
-        <span id="bpmVal" class="mono text-xs text-orange-400 font-semibold w-7 text-right">122</span>
-      </div>
-
-      <select id="timeSigSelect" class="bg-stone-900 border border-stone-700 rounded-lg px-2 py-1.5 text-xs text-amber-200">
-        <option value="16" selected>Count in 4</option>
-        <option value="12">Count in 3 (waltz)</option>
-        <option value="12_68">Count in 6 (sway)</option>
-      </select>
-
-      <select id="rootSelect" class="bg-stone-900 border border-stone-700 rounded-lg px-2 py-1.5 text-xs text-amber-200">
-        <option value="55">Key: A</option>
-        <option value="61.74">Key: B</option>
-        <option value="65.41">Key: C</option>
-        <option value="73.42" selected>Key: D</option>
-        <option value="82.41">Key: E</option>
-      </select>
-
-      <select id="modeSelect" class="bg-stone-900 border border-stone-700 rounded-lg px-2 py-1.5 text-xs text-cyan-300">
+<main class="wrap two">
+  <header><h1>808 Grid <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Light up squares to build a beat, then add notes on top</small></h1><div class="row"><span class="badge">#01</span><a class="home" href="index.html">← All synths</a></div></header>
+  <section class="panel">
+    <div class="strip"><div class="scope"><canvas id="scopeCanvas" aria-hidden="true"></canvas></div><span id="beatLights" aria-hidden="true"><span></span><span></span><span></span><span></span></span><b id="stepReadout" aria-label="Step">1</b></div>
+    <div class="tabs"><button class="b" id="bar1Btn" type="button">Bar 1</button><button class="b" id="bar2Btn" type="button">+ Bar 2</button><button class="b" id="dropBarBtn" type="button" style="display:none" title="Back to one bar" aria-label="Remove bar 2">−</button><button class="b" id="clearBtn" type="button">Clear</button></div>
+    <div class="tabs halves" role="group" aria-label="Which squares to show"><button class="b" id="half0Btn" type="button">Squares 1 to 8</button><button class="b" id="half1Btn" type="button">9 to 16</button></div>
+    <h2>Drums <small>Tap a square to turn it on</small></h2>
+    <div id="drumGrid" class="seq half0"></div>
+    <button class="go-big" id="playBtn" type="button">▶ Play</button>
+    <h2 style="margin-top:16px">Notes <small>Keep tapping to change the note</small></h2>
+    <div id="synthGrid" class="seq half0"></div>
+  </section>
+  <section class="panel row">
+    <label class="t wide">Beat <select id="presetSelect">
+        <option value="lcd">Cowbell party</option>
+        <option value="kraftwerk">Robot highway</option>
+        <option value="daftpunk">Disco night</option>
+      </select></label>
+    <label class="t">BPM <input id="bpmSlider" type="range" min="20" max="180" value="122" /> <b id="bpmVal">122</b></label>
+    <label class="t">Key <select id="rootSelect">
+        <option value="55">A</option>
+        <option value="61.74">B</option>
+        <option value="65.41">C</option>
+        <option value="73.42" selected>D</option>
+        <option value="82.41">E</option>
+      </select></label>
+    <label class="t wide">Notes <select id="modeSelect">
         <optgroup label="Simple">
           <option value="octaves">Octaves (easiest)</option>
           <option value="fifths" selected>Fifths (open &amp; strong)</option>
@@ -152,52 +80,29 @@
           <option value="wholetone">Floating (whole tone)</option>
           <option value="hungarian">Mysterious (Hungarian minor)</option>
         </optgroup>
-      </select>
-
-      <select id="presetSelect" class="bg-stone-900 border border-stone-700 rounded-lg px-2 py-1.5 text-xs text-emerald-300">
-        <option value="lcd">Beat: Cowbell party</option>
-        <option value="kraftwerk">Beat: Robot highway</option>
-        <option value="daftpunk">Beat: Disco night</option>
-      </select>
-
-      <select id="skinSelect" class="bg-stone-900 border border-stone-700 rounded-lg px-2 py-1.5 text-xs text-slate-200">
-        <option value="skin-tr808" selected>Look: Vintage</option>
-        <option value="skin-daw">Look: Studio</option>
-        <option value="skin-rookie">Look: Bright</option>
-      </select>
-    </div>
-  </header>
-
-  <!-- Main Grid -->
-  <main class="flex-1 flex flex-col gap-3 p-3 max-w-7xl w-full mx-auto">
-    <!-- Float32 Oscilloscope & Bar Indicator -->
-    <section id="scopeRow" class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center bg-black/30 border border-stone-800 rounded-xl p-2.5">
-      <div class="sm:col-span-8 h-12 bg-black/70 rounded-lg border border-stone-800 overflow-hidden">
-        <canvas id="scopeCanvas" class="w-full h-full block"></canvas>
-      </div>
-      <div class="sm:col-span-4 flex items-center justify-between gap-2 px-2">
-        <span class="flex items-center gap-2"><span class="text-xs mono opacity-75" style="white-space:nowrap">Step: <strong id="stepReadout" class="text-orange-400">1</strong></span><span id="beatLights" class="flex gap-1" aria-hidden="true"><span></span><span></span><span></span><span></span></span></span>
-        <div class="flex gap-1">
-          <button id="bar1Btn" style="white-space:nowrap" class="px-2 py-1 rounded text-xs font-semibold bg-orange-500 text-stone-950">Bar 1</button>
-          <button id="bar2Btn" style="white-space:nowrap" class="px-2 py-1 rounded text-xs font-medium bg-stone-800 text-stone-300">+ Bar 2</button>
-          <button id="dropBarBtn" class="px-2 py-1 rounded text-xs font-medium bg-stone-800 text-stone-300" style="display:none" title="Back to one bar" aria-label="Remove bar 2">−</button>
-          <button id="clearBtn" class="px-2 py-1 rounded text-xs font-medium bg-rose-950/60 text-rose-300 border border-rose-500/30">Clear</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- 808 Drum Tracks -->
-    <section class="rounded-xl border border-stone-800 bg-black/30 p-3 flex flex-col gap-2">
-      <h2 class="text-xs font-bold uppercase tracking-wider text-orange-400">Drums · tap a square to turn it on</h2>
-      <div id="drumGrid" class="flex flex-col gap-1.5"></div>
-    </section>
-
-    <!-- 4-Track Melodic Synth Lanes -->
-    <section class="rounded-xl border border-stone-800 bg-black/30 p-3 flex flex-col gap-2">
-      <h2 class="text-xs font-bold uppercase tracking-wider text-cyan-400">Notes · tap a square to pick a note</h2>
-      <div id="synthGrid" class="flex flex-col gap-1.5"></div>
-    </section>
-  </main>
+      </select></label>
+  </section>
+  <section class="panel">
+      <label class="sl"><span>Crunch</span><input id="driveSlider" type="range" min="0" max="1" step="0.02" value="0.25" /><b id="driveVal">25%</b></label>
+      <label class="sl"><span>Drum length</span><input id="decaySlider" type="range" min="0.2" max="1.2" step="0.02" value="0.55" /><b id="decayVal">55%</b></label>
+    <details class="adv"><summary>More</summary>
+      <label class="sl"><span>Brightness</span><input id="toneSlider" type="range" min="0.1" max="1" step="0.02" value="0.65" /><b id="toneVal">65%</b></label>
+      <label class="sl"><span>Echo</span><input id="revSlider" type="range" min="0" max="0.8" step="0.02" value="0.30" /><b id="revVal">30%</b></label>
+      <label class="sl"><span>Volume</span><input id="masterSlider" type="range" min="0" max="1" step="0.01" value="0.82" /><b id="masterVal">82%</b></label>
+      <div class="row"><label class="t">Count <select id="timeSigSelect">
+        <option value="16" selected>In 4</option>
+        <option value="12">In 3 (waltz)</option>
+        <option value="12_68">In 6 (sway)</option>
+      </select></label>
+<label class="t">Look <select id="skinSelect">
+        <option value="skin-tr808" selected>Vintage</option>
+        <option value="skin-daw">Studio</option>
+        <option value="skin-rookie">Bright</option>
+      </select></label>
+</div>
+    </details>
+  </section>
+</main>
 
   <script src="sonic-stage.js"></script>
   <script>
@@ -223,12 +128,12 @@
     };
 
     const DRUM_TRACKS = [
-      { id: 'kick', name: 'Kick', short: 'KIK', color: 'bg-red-500', vol: 0.9 },
-      { id: 'snare', name: 'Snare', short: 'SNR', color: 'bg-orange-400', vol: 0.8 },
-      { id: 'clap', name: 'Clap', short: 'CLP', color: 'bg-amber-400', vol: 0.7 },
-      { id: 'ch', name: 'Hi-hat', short: 'HAT', color: 'bg-yellow-300', vol: 0.65 },
-      { id: 'oh', name: 'Open hat', short: 'OPN', color: 'bg-lime-400', vol: 0.6 },
-      { id: 'cow', name: 'Cowbell', short: 'COW', color: 'bg-cyan-400', vol: 0.55 }
+      { id: 'kick', name: 'Kick', short: 'KIK', color: '#ef4444', vol: 0.9 },
+      { id: 'snare', name: 'Snare', short: 'SNR', color: '#fb923c', vol: 0.8 },
+      { id: 'clap', name: 'Clap', short: 'CLP', color: '#fbbf24', vol: 0.7 },
+      { id: 'ch', name: 'Hi-hat', short: 'HAT', color: '#fde047', vol: 0.65 },
+      { id: 'oh', name: 'Open hat', short: 'OPN', color: '#a3e635', vol: 0.6 },
+      { id: 'cow', name: 'Cowbell', short: 'COW', color: '#22d3ee', vol: 0.55 }
     ];
 
     const SYNTH_TRACKS = [
@@ -495,12 +400,17 @@
       [0, 1].forEach(i => {
         const b = document.getElementById(i === 0 ? 'bar1Btn' : 'bar2Btn');
         const sel = i === currentBar && barCount > 1;
-        b.className = 'px-2 py-1 rounded text-xs ' + (sel || (i === 0 && barCount === 1) ? 'font-semibold bg-orange-500 text-stone-950' : 'font-medium bg-stone-800 text-stone-300') + (isPlaying && barCount > 1 && i === playBar ? ' bar-playing' : '');
+        b.className = 'b' + (sel ? ' on' : '') + (isPlaying && barCount > 1 && i === playBar ? ' playing' : '');
       });
       document.getElementById('bar2Btn').textContent = barCount > 1 ? 'Bar 2' : '+ Bar 2';
       document.getElementById('bar1Btn').textContent = barCount > 1 ? 'Bar 1' : '1 Bar';
       document.getElementById('dropBarBtn').style.display = barCount > 1 ? '' : 'none';
+      [0, 1].forEach(i => { const b = document.getElementById('half' + i + 'Btn'); b.className = 'b' + (i === half ? ' on' : '') + (isPlaying && playBar === currentBar && playStep >= 0 && playStep >> 3 === i ? ' playing' : ''); b.setAttribute('aria-pressed', i === half); });
+      document.getElementById('half1Btn').textContent = '9 to ' + stepCount;
     }
+    let half = 0;   // on a phone: which eight squares are showing
+    function showHalf(i) { half = i; ['drumGrid', 'synthGrid'].forEach(id => { document.getElementById(id).className = 'seq half' + i; }); syncBarButtons(); }
+    [0, 1].forEach(i => { document.getElementById('half' + i + 'Btn').onclick = () => showHalf(i); });
 
     const NOTE_NAMES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
     function noteName(deg) { const sc = MODES[currentMode] || MODES.fifths; return NOTE_NAMES[((Math.round(69 + 12 * Math.log2(rootHz * sc[deg % sc.length] / 440)) % 12) + 12) % 12]; }
@@ -513,24 +423,21 @@
         const row = document.createElement('div');
         row.className = 'seq-row';
         const label = document.createElement('span');
-        label.className = 'seq-label mono';
+        label.className = 'seq-label';
         label.title = tr.name;
-        label.innerHTML = '<span class="l"></span><span class="s"></span>';
-        label.firstChild.textContent = tr.name; label.lastChild.textContent = tr.short;
+        label.textContent = tr.name;
         row.appendChild(label);
 
         const cells = document.createElement('div');
         cells.className = 'seq-cells';
-        cells.style.gridTemplateColumns = `repeat(${stepCount}, minmax(0, 1fr))`;
+        cells.style.setProperty('--n', stepCount); cells.style.setProperty('--c', tr.color);
 
         for (let s = 0; s < stepCount; s++) {
           const active = drumPatterns[currentBar][tIdx][s];
           const btn = document.createElement('button');
-          btn.className = `h-7 rounded text-[10px] mono transition ${
-            active ? tr.color + ' text-slate-950 font-bold' : (s % 4 === 0 ? 'bg-stone-800/90 hover:bg-stone-700' : 'bg-stone-900/90 hover:bg-stone-800')
-          }`;
+          btn.type = 'button';
           btn.textContent = s + 1;
-          btn.dataset.step = s;
+          btn.dataset.step = s; btn.setAttribute('aria-label', tr.name + ' ' + (s + 1));
           if (s % 4 === 0) btn.classList.add('beat1');
           if (!active) btn.classList.add('step-off'); else btn.classList.add('on');
           btn.addEventListener('click', () => {
@@ -549,24 +456,21 @@
         const row = document.createElement('div');
         row.className = 'seq-row';
         const label = document.createElement('span');
-        label.className = 'seq-label mono';
+        label.className = 'seq-label';
         label.title = tr.name;
-        label.innerHTML = '<span class="l"></span><span class="s"></span>';
-        label.firstChild.textContent = tr.name; label.lastChild.textContent = tr.short;
+        label.textContent = tr.name;
         row.appendChild(label);
 
         const cells = document.createElement('div');
         cells.className = 'seq-cells';
-        cells.style.gridTemplateColumns = `repeat(${stepCount}, minmax(0, 1fr))`;
+        cells.style.setProperty('--n', stepCount); cells.style.setProperty('--c', '#22d3ee');
 
         for (let s = 0; s < stepCount; s++) {
           const deg = synthPatterns[currentBar][tIdx][s];
           const btn = document.createElement('button');
-          btn.className = `h-7 rounded text-[10px] mono transition ${
-            deg >= 0 ? 'bg-cyan-400 text-slate-950 font-bold' : (s % 4 === 0 ? 'bg-stone-800/90 hover:bg-stone-700' : 'bg-stone-900/90 hover:bg-stone-800')
-          }`;
+          btn.type = 'button';
           btn.textContent = deg >= 0 ? noteName(deg) : '·';
-          btn.dataset.step = s;
+          btn.dataset.step = s; btn.setAttribute('aria-label', tr.name + ' ' + (s + 1));
           if (s % 4 === 0) btn.classList.add('beat1');
           if (deg < 0) btn.classList.add('step-off'); else btn.classList.add('on');
           btn.addEventListener('click', () => {
@@ -582,13 +486,6 @@
     }
 
     // Controls
-    document.getElementById('openDrawerBtn').addEventListener('click', () => {
-      document.getElementById('engineDrawer').classList.remove('-translate-x-full');
-    });
-    document.getElementById('closeDrawerBtn').addEventListener('click', () => {
-      document.getElementById('engineDrawer').classList.add('-translate-x-full');
-    });
-
     document.getElementById('playBtn').addEventListener('click', (e) => {
       initAudio();
       isPlaying = !isPlaying;
@@ -610,7 +507,7 @@
     document.getElementById('modeSelect').addEventListener('change', (e) => { currentMode = e.target.value; renderGrids(); });
     document.getElementById('presetSelect').addEventListener('change', (e) => { loadPreset(e.target.value); });
     document.getElementById('skinSelect').addEventListener('change', (e) => {
-      document.body.className = `${e.target.value} min-h-screen flex flex-col`;
+      document.body.className = e.target.value;
     });
 
     document.getElementById('bar1Btn').addEventListener('click', () => { currentBar = 0; followBar = false; renderGrids(); });
