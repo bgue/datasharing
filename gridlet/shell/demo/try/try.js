@@ -1,3 +1,4 @@
+import { ORDER, PRICES } from './scripts.js';
 const $ = id => document.getElementById(id), element = document.querySelector('grid-let');
 const tabs = ['sheet', 'page'];
 const open = name => {
@@ -29,13 +30,20 @@ element.addEventListener('ready', async ({ detail: grid }) => {
   const tell = () => { $('state').textContent = grid.status.storage === 'kept' ? 'Changes are saved on this device only.' : `Changes aren't being saved here: ${grid.status.message}`; };
   tell(); grid.on('status', tell);
   try {
-    if (await grid.get('d1') !== null || !grid.status.editing) return; // picked up from last time
-    await grid.apply({ label: 'Totals', ops: [
+    if (!grid.status.editing) return;
+    const fresh = await grid.get('d1') === null, { scripts } = await grid.save();
+    if (fresh) await grid.apply({ label: 'Totals', ops: [
       { op: 'name', target: { target: 'column', sheet: 's1', column: 3 }, to: 'total' },
       { op: 'set', at: 'd1:d4', cells: [1, 2, 3, 4].map(r => [{ t: 'formula', src: { text: `b${r} * c${r}`, dialect: 'patter' } }]) },
       ...['b1:b4', 'd1:d4'].map(at => ({ op: 'style', at, style: { format: '0.00' } })),
     ] });
-    await grid.load(await grid.save()); // a loaded book has no history, so nobody can undo the setting up
+    // Sheets kept from before there were scripts get them too, with everything typed in them left as it is.
+    if (!scripts.length && !localStorage.getItem('tryout-scripts')) await grid.apply({ label: 'Add scripts', ops: [
+      { op: 'name', target: { target: 'sheet', sheet: 's1' }, to: 'Stall' },
+      ...[['prices', 'Change prices', PRICES], ['order', 'Big order', ORDER]].flatMap(([id, label, source]) => [{ op: 'button', sheet: 's1', id, label }, { op: 'script', id, source }]),
+    ] });
+    localStorage.setItem('tryout-scripts', '1');
+    if (fresh) await grid.load(await grid.save()); // a loaded book has no history, so nobody can undo the setting up
   } catch (e) { fail(e); }
 });
 // Last, because an element already in the page starts as soon as the package is loaded.

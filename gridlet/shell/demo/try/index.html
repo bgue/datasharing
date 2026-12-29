@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Gridlet try-out</title>
-<meta name="claude:search" content="A try-out of Gridlet, a small, fast spreadsheet. One tab holds a lemonade stand sheet to type in, with formulas, undo and saving on the device. The other shows the same sheet inside an ordinary order form.">
+<meta name="claude:search" content="A try-out of Gridlet, a small, fast spreadsheet. One tab holds a lemonade stand sheet to type in, with formulas, small scripts, undo and saving on the device. The other shows the same sheet inside an ordinary order form.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#d8d8d4,#30302d);--ink:light-dark(#161615,#f2f2ee);--paper:light-dark(#fff,#1d1d1b)}
@@ -38,6 +38,8 @@ iframe{display:block;width:100%;height:100%;border:0;border-radius:10px;backgrou
   <ul>
     <li>Tap a price twice, change it, and watch its total.</li>
     <li>In B6, type <b>=sum(price)</b> or <b>=B1+B2</b>.</li>
+    <li>Press <b>Change prices</b> and answer the question. Then undo it.</li>
+    <li>Press <b>Do…</b> to read the scripts, change one, and run it.</li>
     <li>Drag the small black square at the corner of a cell to fill the cells below.</li>
     <li>Press the curved arrows to undo and redo.</li>
     <li>Close this page and open it again. Your changes should still be there.</li>
@@ -47,7 +49,7 @@ iframe{display:block;width:100%;height:100%;border:0;border-radius:10px;backgrou
   <p id="state">Starting…</p>
 </div>
 <main>
-  <section id="sheet" role="tabpanel" aria-labelledby="t-sheet"><grid-let keep="tryout" asset-base="./"></grid-let></section>
+  <section id="sheet" role="tabpanel" aria-labelledby="t-sheet"><grid-let keep="tryout" asset-base="./" scripts></grid-let></section>
   <section id="page" role="tabpanel" aria-labelledby="t-page" hidden></section>
 </main>
 <script type="module" src="try.js"></script>
