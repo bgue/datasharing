@@ -7,6 +7,7 @@
      SonicRecords.loop(R)         four bars for Keys and Steps: { pads: { pad: [kind, note or notes, name, colour, how loud, rings] }, beat: [pad][step], tune: [step] }
    Two bars of drums, four bars of everything else. bass: [step, scale step up from the root, loudness]. tune: [step 0-63, scale step].
    kit: kick [from Hz, to Hz, seconds], snare [Hz, noise Hz, seconds, loudness], hat [Hz, seconds]. In a drum line: x a hit, g a quiet one, o an open hat.
+   lazy: how much Swing, 0-10. back: how much Lazy (see sonic-feel.js), 0 when it isn't there.
    clap and bell: two more drum lines. cow: a line the 808 plays on its cowbell, because it has no rim. */
 (function () {
   'use strict';
@@ -41,11 +42,11 @@
       kick: ['x.....x.x.......', 'x..x....x.....x.'], snare: ['....x.......x...'], hat: ['..x...x...x...x.', '..x..xx...x...x.'], rim: ['................'],
       roots: [0, 5, 3, 1], bass: [[[0, 0, 25], [8, 0, 18]]], chord: [0], tune: [[0, 9], [6, 8], [12, 7], [22, 9], [32, 11], [38, 9], [44, 8], [54, 6]],
       say: 'Like the music from an old school science film, a bit out of tune on purpose.', hear: 'Roygbiv, 1998' },
-    { name: 'J Dilla', bpm: 94, key: 8, scale: 'major', stack: [2, 4, 6, 8], v: 0, lazy: 9, dust: 6, echo: 12, ring: 2, gap: 3, lead: 'horn', leadName: 'Horn',
+    { name: 'J Dilla', bpm: 94, key: 8, scale: 'major', stack: [2, 4, 6, 8], v: 0, lazy: 9, back: 6, dust: 6, echo: 12, ring: 2, gap: 3, lead: 'horn', leadName: 'Horn',
       kit: { kick: [125, 46, .22], snare: [240, 2100, .13, .6], hat: [7000, .045] },
       kick: ['x..x...x..x.....', 'x......x.xx....x'], snare: ['....x.......x...'], hat: ['x.xxx.x.x.xxx.x.', 'x.x.x.xxx.x.xxx.'], rim: ['................', '..............x.'],
       roots: [0, 3, 1, 4], bass: [[[0, 0, 27], [3, 0, 20], [7, 4, 20], [10, 2, 22]], [[0, 0, 27], [7, 0, 21], [9, 2, 19], [11, 4, 20], [15, -1, 17]]], chord: [0, 7], tune: [[4, 9], [7, 8], [10, 7], [36, 11], [42, 9]],
-      say: 'The beat trips and catches itself. Turn Lazy down to 0 to hear it stand up straight.', hear: 'the album Donuts, 2006' },
+      say: 'The beat trips and catches itself. Turn Swing and Lazy down to 0 to hear it played straight.', hear: 'the album Donuts, 2006' },
     { name: 'Nujabes', bpm: 98, key: 2, scale: 'dorian', stack: [0, 2, 6, 8], v: 0, lazy: 5, dust: 5, echo: 18, ring: 3, gap: 3, lead: 'flute', leadName: 'Flute',
       kit: { kick: [120, 48, .22], snare: [200, 1800, .17, .42], hat: [7400, .04] },
       kick: ['x......x..x.....', 'x..x...x..x.....'], snare: ['....x.......x...', '....x.......x..g'], hat: ['x.x.x.x.x.x.x.x.', 'x.x.x.x.x.x.x.o.'], rim: ['...x......x.....', '................'],

@@ -36,13 +36,13 @@
     </div>
     <p class="hint" id="about"></p>
     <div class="row" style="margin-top:8px"><button class="b" id="own" type="button" hidden></button></div>
-    <div class="pair" id="feel"><label class="t">Lazy <input id="lazy" type="range" min="0" max="10" /></label><label class="t">Dust <input id="dust" type="range" min="0" max="10" /></label></div>
+    <div class="pair" id="feel"><label class="t">Swing <input id="swing" type="range" min="0" max="10" /></label><label class="t">Lazy <input id="lazy" type="range" min="0" max="10" /></label><label class="t">Dust <input id="dust" type="range" min="0" max="10" /></label></div>
     <div class="row" id="parts" style="margin-top:8px"></div>
     <div class="echo"><b>Scratch moves</b><div id="moves"></div><div id="how"><canvas id="shape" aria-hidden="true"></canvas><p class="hint" id="howto"></p></div></div>
     <div class="echo"><b>Echo</b><div class="pair" id="echoRow"><label class="t">Repeats <input id="ring" type="range" min="0" max="10" /></label><label class="t">Timing <select><option value="2">Quick</option><option value="3">Bouncy</option><option value="4">Even</option><option value="6">Slow</option></select></label><button class="b" id="throw" type="button">Echo burst</button></div></div>
     <div class="row" id="sleep" style="margin-top:8px"></div>
     <div class="row" id="seats" style="margin-top:8px"></div>
-    <p class="hint">Hold the mute button, or the letter M, while you rub the record to chop the sound. Tap a part to take it out and tap again to bring it back. Lazy pushes every other note a little late. In the scratch pictures, up is forward, down is back, and a gap means the sound is cut. Tap Echo burst just after a snare or a note to hear it repeat.</p>
+    <p class="hint">Hold the mute button, or the letter M, while you rub the record to chop the sound. Tap a part to take it out and tap again to bring it back. Swing plays every other step late, so it bounces. Lazy keeps the kick on time and lets the snare and hats drag behind it. In the scratch pictures, up is forward, down is back, and a gap means the sound is cut. Tap Echo burst just after a snare or a note to hear it repeat.</p>
   </section>
 </div>
 
@@ -53,6 +53,7 @@
 <script src="sonic-stage.js"></script>
 <script src="sonic-drift.js"></script>
 <script src="sonic-records.js"></script>
+<script src="sonic-feel.js"></script>
 <script src="sonic-vinyl.js"></script>
 <script>
 /* ============================================================
@@ -68,7 +69,7 @@
 const $ = (id) => document.getElementById(id), clamp = SonicPage.clamp, rr = SonicPage.rr;
 const VOICES = [{ name: '🎹 Electric piano', color: '#fbbf24' }, { name: '🎻 Strings', color: '#fda4af' }, { name: '🗣 Voices', color: '#c4b5fd' }, { name: '🥂 Vibes', color: '#7dd3fc' }];
 const KIND = ['keys', 'pad', 'choir', 'glass'], PARTS = ['Drums', 'Bass', 'Chords', 'Horn', 'Scratches'], DRUMS = ['kick', 'snare', 'hat', 'rim', 'openhat'];
-let side = 33, parts = 31, lazy = 5, dust = 4, spin = 0, spun = 0, push = 0, thump = 0, lit = [0, 0, 0, 0, 0], horn = Array(8).fill(0), pat = null, now16 = 0, rec = 0, ring = 3, gap = 3;
+let side = 33, parts = 31, swung = 5, lazy = 0, dust = 4, spin = 0, spun = 0, push = 0, thump = 0, lit = [0, 0, 0, 0, 0], horn = Array(8).fill(0), pat = null, now16 = 0, rec = 0, ring = 3, gap = 3;
 const recSel = document.querySelector('#main ~ .row label select'), gapSel = document.querySelector('#echoRow select');
 
 const RECORDS = SonicRecords.list;   // the named ones, in sonic-records.js
@@ -99,7 +100,7 @@ function scratchMove(k, vel, t) {
 }
 const part = (i) => i === 3 && rec ? RECORDS[rec - 1].leadName : PARTS[i];
 const on1 = (list, bar) => list[bar % list.length];
-const swing = () => lazy * .032;   // how late every other sixteenth is, in steps
+const swing = () => swung * .032;   // how late every other sixteenth is, in steps
 
 const P = SonicPage({
   id: 'crate', accent: '#fbbf24', voices: VOICES, bpm: 78, bars: 4, reverb: .24, reverbSeconds: 2.6, echo: .16, scale: 'dorian', key: 2, low: 48, selfPlaying: true,
@@ -110,8 +111,8 @@ const P = SonicPage({
   midi: (v, ev) => { const late = ev.step % 2 ? swing() : 0, vol = ev.b / 31; return ev.a >= 64 ? [] : ev.a >= 48 ? [{ n: P.midi(ev.a - 48) - 24, len: 3, v: vol, p: 33, late }] : ev.a >= 32 ? [{ drum: true, n: DRUMS[ev.a - 32] || 'hat', v: vol, late }] : ev.a >= 16 ? [{ n: P.midi(ev.a - 16) + 12, len: 5, v: vol, p: 59, late }] : [{ n: P.midi(ev.a), len: v === 0 || v === 3 ? 6 : 14, v: vol, late }]; },
   onPlayed: (v, ev) => seen(ev.a),
   params: {
-    get: () => ({ side, parts, lazy, dust, rec, ring, gap }),
-    set: (p) => { const n = (k, a, b, d) => { if (!p.has(k)) return d; const x = Math.round(+p.get(k)); return x === x ? clamp(x, a, b) : d; }; side = n('side', 1, 9999, side); parts = n('parts', 0, 31, parts); lazy = n('lazy', 0, 10, lazy); dust = n('dust', 0, 10, dust); rec = n('rec', 0, RECORDS.length, 0); ring = n('ring', 0, 10, 3); gap = n('gap', 2, 6, 3); pat = null; }
+    get: () => ({ side, parts, lazy: swung, lz: lazy, dust, rec, ring, gap }),
+    set: (p) => { const n = (k, a, b, d) => { if (!p.has(k)) return d; const x = Math.round(+p.get(k)); return x === x ? clamp(x, a, b) : d; }; side = n('side', 1, 9999, side); parts = n('parts', 0, 31, parts); swung = n('lazy', 0, 10, swung); lazy = n('lz', 0, 10, 0);   /* in a link, lazy means Swing, from before there were two sliders */ dust = n('dust', 0, 10, dust); rec = n('rec', 0, RECORDS.length, 0); ring = n('ring', 0, 10, 3); gap = n('gap', 2, 6, 3); pat = null; }
   },
   onLoad: () => sync(), preview: () => { [0, 2, 4, 6].forEach(d => P.now(d, 20)); }, shareText: () => 'Put this record on.'
 });
@@ -181,7 +182,7 @@ function step(abs, t) {
   if (song || abs < 0 || !D.running() || !P.live()) return; if (!pat) press();
   const s = abs % 16, bar = Math.floor(abs / 16), on = playing(bar).map((x, i) => x && !!(parts & 1 << i)), n = P.scale().length, root = pat.roots[bar % 4], late = s % 2 ? swing() * core.stepDur() : 0, r = D.rng(pat.seed + abs * 31), last = bar % 8 === 7;
   const is = (p, c) => (pat.named ? on1(p, bar) : p)[s] === c;
-  const put = (a, b, more) => { const at = t + late + (more || 0); P.put(a, clamp(Math.round(b), 1, 31), at); D.show(at, () => seen(a)); };
+  const put = (a, b, more) => { const at = t + late + (more || 0) + SonicFeel.lazy({ 33: 'back', 34: 'top', 35: 'back', 36: 'top' }[a], lazy, core.stepDur()); P.put(a, clamp(Math.round(b), 1, 31), at); D.show(at, () => seen(a)); };
   if (on[0]) {
     if (is(pat.kick, 'x') && !(last && s > 8)) put(32, 27); if (is(pat.snare, 'x')) put(33, 25); else if (is(pat.snare, 'g')) put(33, 7);
     if (is(pat.hat, 'o')) put(36, 17); else if (is(pat.hat, 'x')) put(!pat.named && s === 14 && bar % 2 ? 36 : 34, (s % 4 ? 12 : 19) + r() * 6); if (is(pat.rim, 'x')) put(35, 15); if (last && s === 15) put(33, 13);
@@ -238,10 +239,10 @@ P.canvas(cv, (c, w, h, dt, now) => {
 
 // ---------- Controls ----------
 PARTS.forEach((_, i) => { const b = document.createElement('button'); b.className = 'b'; b.type = 'button'; b.textContent = part(i); b.onclick = () => { parts ^= 1 << i; sync(); core.save(); }; $('parts').appendChild(b); });
-function sync() { $('lazy').value = lazy; $('dust').value = dust; $('sidev').textContent = 'No. ' + side; $('sidev').hidden = !!rec; recSel.value = rec; $('ring').value = ring; gapSel.value = String(gap); if (!gapSel.value) { gap = 3; gapSel.value = '3'; } core.echo(gap, ring * .075 + .025);
+function sync() { $('swing').value = swung; $('lazy').value = lazy; $('dust').value = dust; $('sidev').textContent = 'No. ' + side; $('sidev').hidden = !!rec; recSel.value = rec; $('ring').value = ring; gapSel.value = String(gap); if (!gapSel.value) { gap = 3; gapSel.value = '3'; } core.echo(gap, ring * .075 + .025);
   const R = RECORDS[rec - 1]; if (song) return; $('about').textContent = R ? `${tuning(R.bpm, R.key, R.scale)}. ${R.say} To hear the real thing, look for ${R.hear}.` : 'A beat made up from its number. The same number always plays the same beat.';
   [...$('parts').children].forEach((b, i) => { const v = !!(parts & 1 << i); b.textContent = part(i); b.classList.toggle('on', v); b.setAttribute('aria-pressed', String(v)); }); }
-$('lazy').oninput = () => { lazy = +$('lazy').value; core.save(); }; $('dust').oninput = () => { dust = +$('dust').value; D.level(); core.save(); };
+$('swing').oninput = () => { swung = +$('swing').value; core.save(); }; $('lazy').oninput = () => { lazy = +$('lazy').value; core.save(); }; $('dust').oninput = () => { dust = +$('dust').value; D.level(); core.save(); };
 recSel.add(new Option('A made-up one', 0)); { const g = document.createElement('optgroup'); g.label = 'In the style of'; RECORDS.forEach((R, i) => g.appendChild(new Option(R.name, i + 1))); recSel.appendChild(g); }
 $('echoRow').insertBefore($('spEcho').parentNode, $('ring').parentNode); $('spEcho').previousSibling.textContent = 'Amount ';   // the shared Echo slider, up here with the rest
 function slide(id, v) { const e = $(id); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }
@@ -257,7 +258,7 @@ document.addEventListener('input', drift); document.addEventListener('change', d
 function putOn(i) {
   eject(); const R = RECORDS[i - 1], T = window.SonicTape, busy = T && (T.recording() || T.layers().length); rec = i; pat = null;
   if (R) {
-    lazy = R.lazy; dust = R.dust; ring = R.ring; gap = R.gap; slide('spEcho', R.echo); P.setVoice(R.v); D.level();
+    swung = R.lazy; lazy = R.back || 0; dust = R.dust; ring = R.ring; gap = R.gap; slide('spEcho', R.echo); P.setVoice(R.v); D.level();
     ownTune();
     tell(busy && tapeSpeed() !== R.bpm ? 'Your tape runs at ' + tapeSpeed() + ' BPM and this record at ' + R.bpm + '.' : D.running() ? '' : R.name + ' style. Drop the needle.');
   }

@@ -40,7 +40,9 @@
   </section>
   <section class="panel" aria-label="Beat">
     <label class="t wide" style="max-width:none">Beat <select id="beat"></select></label>
-    <label class="slide" style="margin-top:6px"><span>Shuffle</span><input id="swing" type="range" min="0" max="10" value="0"><b id="swingV">0</b></label>
+    <label class="slide" style="margin-top:6px"><span>Swing</span><input id="swing" type="range" min="0" max="10" value="0"><b id="swingV">0</b></label>
+    <label class="slide"><span>Lazy</span><input id="lazy" type="range" min="0" max="10" value="0"><b id="lazyV">0</b></label>
+    <p class="hint">Swing plays every other step late, so it bounces. Lazy keeps the kick on time and lets the snare and hats drag behind it.</p>
     <p class="hint" id="say" aria-live="polite">Tap a step once for a hit, again for a loud one, and again to clear it. The dots are the other drums.</p>
   </section>
 </div>
@@ -50,6 +52,7 @@
 <script src="sonic-core.js"></script>
 <script src="sonic-page.js"></script>
 <script src="sonic-stage.js"></script>
+<script src="sonic-feel.js"></script>
 <script>
 /* ============================================================
    House Drums 909 — Sonic Suite #64
@@ -73,7 +76,7 @@ const BEATS = [   // x a hit, X a loud one
   { name: 'Aphex Twin', bpm: 114, sw: 2, kn: { 0: [6, 14], 4: [6, 9], 5: [5, 12], 1: [8, 6] }, d: { 0: 'X.....x...x.....', 1: '....x..x....x...', 4: 'x.xxx.x.x.xxx.x.', 5: '......x.......x.' }, say: 'Soft drums with the shine taken off. Turn Reverb up.', hear: 'Xtal, 1992' }
 ];
 const KN = () => DRUMS.map(() => [10, 10]).concat([10]);
-let pat, knobs = KN(), sel = 0, muted = 0, swing = 0, beat = 1, on = false, filling = false, fillN = 0, drop = false, nowStep = -1, back = null;
+let pat, knobs = KN(), sel = 0, muted = 0, swing = 0, lazy = 0, beat = 1, on = false, filling = false, fillN = 0, drop = false, nowStep = -1, back = null;
 const lines = (B) => DRUMS.map((_, i) => (B.d[i] || '').padEnd(16, '.').split('').map((c) => c === 'X' ? 2 : c === 'x' ? 1 : 0));
 pat = lines(BEATS[0]); swing = BEATS[0].sw;
 const wr = () => pat.map((r) => [1, 2].map((v) => r.reduce((n, x, i) => n + ((v === 1 ? x > 0 : x > 1) ? 1 << i : 0), 0).toString(16).padStart(4, '0')).join('')).join('');
@@ -87,10 +90,10 @@ const P = SonicPage({
   play: sound, onStep: step, midiPrograms: [0], midi: (v, ev) => [{ n: DRUMS[ev.a & 7][2], len: 1, v: ev.b / 31, drum: true }],
   onPlayed: (v, ev) => flash(ev.a & 7),
   params: {
-    get: () => ({ q: wr(), kn: knobs.slice(0, 8).map((x) => x[0].toString(36) + x[1].toString(36)).join('') + knobs[8].toString(36), mu: muted, sw: swing, bt: beat }),
+    get: () => ({ q: wr(), kn: knobs.slice(0, 8).map((x) => x[0].toString(36) + x[1].toString(36)).join('') + knobs[8].toString(36), mu: muted, sw: swing, lz: lazy, bt: beat }),
     set: (p) => {
       if (p.has('q')) { rd(p.get('q')); beat = 0; } const k = p.get('kn') || ''; if (/^[0-9a-k]{17}$/.test(k)) knobs = DRUMS.map((_, i) => [k36(k[i * 2]), k36(k[i * 2 + 1])]).concat([k36(k[16])]);
-      if (p.has('mu')) muted = (+p.get('mu') || 0) & 255; if (p.has('sw')) swing = clamp(Math.round(+p.get('sw')) || 0, 0, 10); if (p.has('bt')) beat = clamp(Math.round(+p.get('bt')) || 0, 0, BEATS.length);
+      if (p.has('mu')) muted = (+p.get('mu') || 0) & 255; if (p.has('sw')) swing = clamp(Math.round(+p.get('sw')) || 0, 0, 10); if (p.has('q')) lazy = clamp(Math.round(+p.get('lz')) || 0, 0, 10); if (p.has('bt')) beat = clamp(Math.round(+p.get('bt')) || 0, 0, BEATS.length);
     }
   },
   onLoad: () => show(), shareText: () => 'I made this beat. Press Play.'
@@ -136,7 +139,8 @@ function sound(v, ev, t) {
 
 // ---------- The beat ----------
 const LOUD = [0, 21, 31];
-function put(d, b, t) { P.put(d, b, t); setTimeout(() => flash(d), Math.max(0, (t - core.ctx().currentTime) * 1000)); }
+const PART = ['low', 'back', 'back', 'back', 'top', 'top', 'top', 'low'];   // for Lazy
+function put(d, b, t) { t += SonicFeel.lazy(PART[d], lazy, core.stepDur()); P.put(d, b, t); setTimeout(() => flash(d), Math.max(0, (t - core.ctx().currentTime) * 1000)); }
 function step(abs, t) {
   if (abs < 0 || !on || !P.live()) return; const s = abs % 16, sd = 15 / core.state.bpm; if (s % 2) t += swing * .04 * sd;
   if (filling) {   // a snare roll that gets louder, over the hats, with the kick out
@@ -161,7 +165,7 @@ DRUMS.forEach(([name, c], d) => {
 });
 function hit(d) { P.wake(); P.now(d, 26); flash(d); if (sel !== d) { sel = d; show(); } }
 for (let i = 0; i < 16; i++) { const b = document.createElement('button'); b.type = 'button'; b.className = 'step' + (i % 4 ? '' : ' beat'); b.onclick = () => { P.wake(); keep(); pat[sel][i] = (pat[sel][i] + 1) % 3; if (pat[sel][i] && !on) P.now(sel, LOUD[pat[sel][i]]); mine(); }; $('steps').appendChild(b); cells.push(b); }
-function keep() { back = { pat: pat.map((r) => r.slice()), knobs: JSON.parse(JSON.stringify(knobs)), swing, beat, muted, bpm: core.state.bpm }; }
+function keep() { back = { pat: pat.map((r) => r.slice()), knobs: JSON.parse(JSON.stringify(knobs)), swing, lazy, beat, muted, bpm: core.state.bpm }; }
 function mine() { beat = 0; core.save(); show(); }
 function dot() { cells.forEach((b, i) => b.classList.toggle('now', i === nowStep)); }
 function sync() { $('go').textContent = on ? '■ Stop' : '▶ Play'; $('fill').classList.toggle('on', filling); }
@@ -175,15 +179,16 @@ function show() {
     const row = document.createElement('i'); pat.forEach((r, d) => { if (d !== sel && r[i]) { const u = document.createElement('u'); u.style.background = DRUMS[d][1]; row.appendChild(u); } }); b.appendChild(row);
   });
   $('knobs').innerHTML = ''; slide('Tune', knobs[sel][0], (v) => { knobs[sel][0] = v; }); slide('Length', knobs[sel][1], (v) => { knobs[sel][1] = v; }); if (!sel) slide('Punch', knobs[8], (v) => { knobs[8] = v; });
-  $('mute').textContent = (off ? 'Unmute ' : 'Mute ') + name.toLowerCase(); $('mute').setAttribute('aria-pressed', String(!!off)); $('mute').classList.toggle('on', !!off); $('swing').value = swing; $('swingV').textContent = swing; $('beat').value = beat; sync(); dot();
+  $('mute').textContent = (off ? 'Unmute ' : 'Mute ') + name.toLowerCase(); $('mute').setAttribute('aria-pressed', String(!!off)); $('mute').classList.toggle('on', !!off); $('swing').value = swing; $('swingV').textContent = swing; $('lazy').value = lazy; $('lazyV').textContent = lazy; $('beat').value = beat; sync(); dot();
 }
 $('beat').appendChild(new Option('My own', 0)); { const g = ['House and techno', 'In the style of'].map((w) => { const x = document.createElement('optgroup'); x.label = w; $('beat').appendChild(x); return x; }); BEATS.forEach((B, i) => g[i < 6 ? 0 : 1].appendChild(new Option(B.name, i + 1))); }
-$('beat').onchange = () => { const i = +$('beat').value, B = BEATS[i - 1]; if (!B) { beat = 0; core.save(); return; } keep(); pat = lines(B); knobs = KN(); Object.keys(B.kn || {}).forEach((k) => { knobs[k] = B.kn[k].slice(); }); if (B.pu) knobs[8] = B.pu; swing = B.sw; muted = 0; beat = i; core.setTempo(B.bpm); core.save(); show(); $('say').textContent = B.say + ' To hear the real thing, look for ' + B.hear + '.'; };
+$('beat').onchange = () => { const i = +$('beat').value, B = BEATS[i - 1]; if (!B) { beat = 0; core.save(); return; } keep(); pat = lines(B); knobs = KN(); Object.keys(B.kn || {}).forEach((k) => { knobs[k] = B.kn[k].slice(); }); if (B.pu) knobs[8] = B.pu; swing = B.sw; lazy = 0; muted = 0; beat = i; core.setTempo(B.bpm); core.save(); show(); $('say').textContent = B.say + ' To hear the real thing, look for ' + B.hear + '.'; };
 $('swing').oninput = () => { swing = +$('swing').value; $('swingV').textContent = swing; core.save(); };
+$('lazy').oninput = () => { lazy = +$('lazy').value; $('lazyV').textContent = lazy; core.save(); };
 $('go').onclick = () => { if (on) stop(); else start(); };
 $('mute').onclick = () => { muted ^= 1 << sel; core.save(); show(); };
 $('clear').onclick = () => { keep(); pat[sel] = Array(16).fill(0); mine(); }; $('clearAll').onclick = () => { keep(); pat = DRUMS.map(() => Array(16).fill(0)); mine(); };
-$('undo').onclick = () => { if (!back) { $('say').textContent = 'Nothing to undo.'; return; } const b = back; keep(); ({ pat, knobs, swing, beat, muted } = b); if (b.bpm !== core.state.bpm) core.setTempo(b.bpm); core.save(); show(); };
+$('undo').onclick = () => { if (!back) { $('say').textContent = 'Nothing to undo.'; return; } const b = back; keep(); ({ pat, knobs, swing, lazy, beat, muted } = b); if (b.bpm !== core.state.bpm) core.setTempo(b.bpm); core.save(); show(); };
 { const f = $('fill'), go = () => { if (filling) return; if (!on) start(); filling = true; fillN = 0; sync(); }, end = () => { if (!filling) return; filling = false; drop = true; sync(); };
   f.style.touchAction = 'none'; f.addEventListener('pointerdown', (e) => { e.preventDefault(); try { f.setPointerCapture(e.pointerId); } catch (x) {} go(); }); ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((n) => f.addEventListener(n, end)); f.addEventListener('contextmenu', (e) => e.preventDefault());
   f.addEventListener('keydown', (e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); go(); } }); f.addEventListener('keyup', end); f.addEventListener('blur', end); }

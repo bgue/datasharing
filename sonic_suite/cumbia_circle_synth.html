@@ -31,6 +31,9 @@
   <section class="panel" aria-label="The players">
     <div class="row"><label class="t wide">You play <select id="seat"></select></label><label class="t">Shaker <select id="shaker"><option value="0">Maracas</option><option value="1">Scraper</option></select></label></div>
     <label class="slide" style="margin-top:6px"><span>Busy</span><input id="busy" type="range" min="0" max="3" value="1"><b id="busyV" style="min-width:52px"></b></label>
+    <label class="slide"><span>Swing</span><input id="swing" type="range" min="0" max="10" value="0"><b id="swingV" style="min-width:52px"></b></label>
+    <label class="slide"><span>Lazy</span><input id="lazy" type="range" min="0" max="10" value="0"><b id="lazyV" style="min-width:52px"></b></label>
+    <p class="hint" style="margin-top:2px">Swing plays every other step late, so it bounces. Lazy keeps the big drum and the caller on time and lets the others drag behind them.</p>
     <p class="hint" style="margin-top:2px">Tap a player here to mute them.</p>
     <div class="mutes" id="mutes" role="group" aria-label="Mute a player"></div>
   </section>
@@ -41,6 +44,7 @@
 <script src="sonic-core.js"></script>
 <script src="sonic-page.js"></script>
 <script src="sonic-stage.js"></script>
+<script src="sonic-feel.js"></script>
 <script>
 /* ============================================================
    Cumbia Circle — Sonic Suite #65
@@ -67,7 +71,7 @@ const PLAYS = [
   [['L...L...L...L...'], ['L.hhL.hhL.hhL.hh'], ['L.HhL.HhL.HhL.Hh'], ['LhHhLhHhLhHhLhHh']]
 ];
 const LOW = 'LHS', BUSY = ['Bare', 'Easy', 'Lively', 'Party'];
-let me = 1, muted = 0, busy = 1, scraper = 0, turns = false, on = false, idle = 0;
+let me = 1, muted = 0, busy = 1, swing = 0, lazy = 0, scraper = 0, turns = false, on = false, idle = 0;
 const glow = [0, 0, 0, 0], told = [0, 0, 0, 0];
 
 const P = SonicPage({
@@ -77,8 +81,8 @@ const P = SonicPage({
   midiPrograms: [0], midi: (v, ev) => [{ n: [['congahi', 'congahi', 62], ['conga', 'congahi', 62], ['floor', 'rim', 'rim'], ['shaker', 'shaker', 73, 74]][ev.a >> 2 & 3][ev.a & 3] || 'conga', len: 1, v: ev.b / 31, drum: true }],
   onPlayed: (v, ev) => lit(ev.a, ev.b),
   params: {
-    get: () => ({ pl: me, mu: muted, bz: busy, sc: scraper, tt: turns ? 1 : 0 }),
-    set: (p) => { const n = (k, d, m) => p.has(k) ? clamp(Math.round(+p.get(k)) || 0, 0, m) : d; me = n('pl', me, 4); muted = n('mu', muted, 15); busy = n('bz', busy, 3); scraper = n('sc', scraper, 1); turns = !!n('tt', turns ? 1 : 0, 1); }
+    get: () => ({ pl: me, mu: muted, bz: busy, sc: scraper, tt: turns ? 1 : 0, sw: swing, lz: lazy }),
+    set: (p) => { const n = (k, d, m) => p.has(k) ? clamp(Math.round(+p.get(k)) || 0, 0, m) : d; me = n('pl', me, 4); muted = n('mu', muted, 15); busy = n('bz', busy, 3); swing = n('sw', swing, 10); lazy = n('lz', lazy, 10); scraper = n('sc', scraper, 1); turns = !!n('tt', turns ? 1 : 0, 1); }
   },
   onLoad: () => show(), shareText: () => 'I made this with a cumbia band. Press Play.'
 });
@@ -105,7 +109,7 @@ const stroke = (who, k) => who === 3 && scraper ? who * 4 + (k ? 2 : 3) : who * 
 
 // ---------- The band ----------
 let clock = null, heard = [], reply = null;   // heard: what you played in your two bars, [16th, stroke]
-function put(who, k, b, t) { const a = stroke(who, k); P.put(a, b, t); setTimeout(() => lit(a, b), Math.max(0, (t - core.ctx().currentTime) * 1000)); }
+function put(who, k, b, t) { t += SonicFeel.lazy(['low', 'back', 'low', 'top'][who], lazy, core.stepDur()); const a = stroke(who, k); P.put(a, b, t); setTimeout(() => lit(a, b), Math.max(0, (t - core.ctx().currentTime) * 1000)); }
 function answer() {   // your rhythm back again with low and high swapped round, a few more hits if the band is busy, and two slaps to finish
   if (!heard.length) return null; const out = {}; heard.forEach(([s, k]) => { out[s] = k === 2 ? 2 : 1 - k; });
   for (let s = 0; s < 32; s++) if (out[s] == null && out[s - 1] != null && out[s + 1] == null && Math.random() < busy * .13) out[s] = 3;   // 3: a quiet one just after yours
@@ -115,6 +119,7 @@ function step(abs, t) {
   if (abs < 0 || !on || !P.live()) return; clock = [abs, t]; const s = abs % 16, bar = abs >> 4, spot = abs % 64;
   if (turns && spot === 0) { heard = heard.filter((x) => x[2] >= abs - 1); reply = null; say(me === 4 ? 'Pick somebody to play first.' : 'Your turn. Two bars.', t); }
   if (turns && spot === 32) { reply = answer() || {}; say(Object.keys(reply).length ? 'Now listen. The lead drum plays it back its own way.' : 'You didn’t play, so the lead drum does its own thing.', t); if (!Object.keys(reply).length) reply = null; }
+  if (s % 2) t += swing * .032 * core.stepDur();
   WHO.forEach((w, who) => {
     const lead = who === 1, theirs = turns && lead && spot >= 32; if (muted >> who & 1) return;
     if (turns && lead && spot < 32) return; if (who === me && !theirs) return;
@@ -182,11 +187,12 @@ WHO.forEach((w, i) => {
   $('seat').appendChild(new Option(w.full, i)); const b = document.createElement('button'); b.type = 'button'; b.style.setProperty('--c', w.color); b.onclick = () => { muted ^= 1 << i; core.save(); show(); }; $('mutes').appendChild(b);
 }); $('seat').appendChild(new Option('Nobody, just listen', 4)); $('seat').value = me;
 $('seat').onchange = () => sit(+$('seat').value); $('shaker').onchange = () => { scraper = +$('shaker').value; core.save(); show(); };
-$('busy').oninput = () => { busy = +$('busy').value; core.save(); show(); }; $('go').onclick = () => { if (on) stop(); else start(); };
+$('busy').oninput = () => { busy = +$('busy').value; core.save(); show(); }; $('swing').oninput = () => { swing = +$('swing').value; core.save(); show(); }; $('lazy').oninput = () => { lazy = +$('lazy').value; core.save(); show(); };
+$('go').onclick = () => { if (on) stop(); else start(); };
 $('turns').onclick = () => { turns = !turns; heard = []; reply = null; core.save(); show(); if (turns) { if (me > 3) sit(1); say('You get two bars, then the lead drum answers with two.' + (on ? '' : ' Press Play.')); } };
 function show() {
   if (window.__sonicGuest || !$('mutes').children.length) return;
-  $('go').textContent = on ? '■ Stop' : '▶ Play'; $('turns').classList.toggle('on', turns); $('turns').setAttribute('aria-pressed', String(turns)); $('seat').options[3].text = nameOf(3); $('seat').value = me; $('shaker').value = scraper; $('busy').value = busy; $('busyV').textContent = BUSY[busy];
+  $('go').textContent = on ? '■ Stop' : '▶ Play'; $('turns').classList.toggle('on', turns); $('turns').setAttribute('aria-pressed', String(turns)); $('seat').options[3].text = nameOf(3); $('seat').value = me; $('shaker').value = scraper; $('busy').value = busy; $('busyV').textContent = BUSY[busy]; $('swing').value = $('swingV').textContent = swing; $('lazy').value = $('lazyV').textContent = lazy;
   [...$('mutes').children].forEach((b, i) => { const off = !!(muted >> i & 1); b.classList.toggle('off', off); b.textContent = nameOf(i); b.setAttribute('aria-label', (off ? 'Unmute ' : 'Mute ') + nameOf(i)); b.setAttribute('aria-pressed', String(off)); });
   if (!(on && turns)) tip();
 }
