@@ -41,7 +41,7 @@
     });
   }
   // ---------- this instrument's page of the liner notes, opened over the synth ----------
-  var NOTES = { 'tr808_workstation_synth.html': 1, 'cellular_groovebox_synth.html': 8, 'cut_scratch_lab_synth.html': 24, 'beatbox_machine_synth.html': 27, 'keys_steps_synth.html': 58, 'ambient_eno_synth.html': 59, 'big_synth_synth.html': 60, 'squelch_bass_synth.html': 61, 'warm_synth_synth.html': 62, 'bell_piano_synth.html': 63, 'house_drums_synth.html': 64 }, n = NOTES[location.pathname.split('/').pop()];
+  var NOTES = { 'tr808_workstation_synth.html': 1, 'cellular_groovebox_synth.html': 8, 'cut_scratch_lab_synth.html': 24, 'beatbox_machine_synth.html': 27, 'keys_steps_synth.html': 58, 'ambient_eno_synth.html': 59, 'big_synth_synth.html': 60, 'squelch_bass_synth.html': 61, 'warm_synth_synth.html': 62, 'bell_piano_synth.html': 63, 'house_drums_synth.html': 64, 'cumbia_circle_synth.html': 65 }, n = NOTES[location.pathname.split('/').pop()];
   function notes(from) {
     var go = function () {
       var d = LINER.filter(function (x) { return x.n === n; })[0], c = document.createElement('div'), box = document.createElement('div'); c.className = 'hf-card hf-notes'; c.setAttribute('role', 'dialog'); c.setAttribute('aria-modal', 'true'); c.setAttribute('aria-label', 'Liner notes');

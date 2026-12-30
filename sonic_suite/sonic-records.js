@@ -1,7 +1,7 @@
 /* sonic-records.js: beats in the style of eight records. New beats, not copies of the real ones.
    Dusty Crate (#52) plays them as they are. 808 Grid (#01) and Keys and Steps (#58) turn them into their own kind of loop:
      SonicRecords.list            the eight records
-     SonicRecords.all             those, then eight drum beats (BEATS) for the 808 and the pads. Links hold the place in this list, so only ever add to the end
+     SonicRecords.all             those, then the drum beats (BEATS) for the 808 and the pads. Links hold the place in this list, so only ever add to the end
      SonicRecords.key(R)          'A sharp', say
      SonicRecords.grid(R, scale)  two bars for the 808: { drums: [bar][kick, snare, clap, hat, open hat, cowbell][step], notes: [bar][bass, pluck, pad, bell][step] }. scale: the five semitones a square can have
      SonicRecords.loop(R)         four bars for Keys and Steps: { pads: { pad: [kind, note or notes, name, colour, how loud, rings] }, beat: [pad][step], tune: [step] }
@@ -90,7 +90,32 @@
     { name: 'Drum and bass', bpm: 172, key: 9, scale: 'minor', stack: [0, 2, 4, 6], lazy: 0, lead: 'flute', two: [0, 5], snd: ['sstrings', 'flute'],
       kick: ['x.........x.....', 'x.x.......x..x..'], snare: ['....x..g.g..x...', '....x..g.g..x..g'], hat: ['x.x.x.x.x.x.x.x.', 'x.x.x.x.x.x.x.o.'], rim: NO,
       roots: [0, 0, 5, 5], bass: [[[0, 0], [10, 0]], [[6, 4], [10, 2]]], chord: [0], tune: [[0, 11], [16, 9], [24, 8], [32, 9], [48, 7]],
-      say: 'Fast drums under slow chords. Count it at half the speed and it feels calm.', hear: 'Horizons by LTJ Bukem, 1995' }
+      say: 'Fast drums under slow chords. Count it at half the speed and it feels calm.', hear: 'Horizons by LTJ Bukem, 1995' },
+    // low: the bass is played on something else, [sound, name]. pad: another drum on one of the Keys and Steps pads, pad: [drum, name]
+    { name: 'Cumbia', bpm: 90, key: 9, scale: 'minor', stack: [0, 2, 4], lazy: 0, lead: 'pluck', two: [0, 4], snd: ['saccord', 'sclarinet'], pad: { 2: [44, 'Scraper'], 3: [46, 'Long scrape'], 5: [50, 'Caller drum'] },
+      kick: ['x.......x.......', 'x.......x..x....'], snare: NO, hat: ['x.xxx.xxx.xxx.xx'], rim: ['..x...x...x...x.'], cow: ['..x...x...x...x.'],
+      roots: [0, 0, 4, 0], bass: [[[0, 0], [4, 2], [6, 4], [8, 0], [12, 2], [14, 4]]], chord: [2, 6, 10, 14], tune: [[0, 11], [3, 11], [6, 10], [8, 9], [12, 8], [14, 9], [32, 8], [35, 8], [38, 9], [40, 10], [44, 8], [48, 7]],
+      say: 'From the Caribbean coast of Colombia. The small drum always lands between the beats.', hear: 'El Pescador by Totó la Momposina, 1993' },
+    { name: 'Champeta', bpm: 130, key: 7, scale: 'major', stack: [0, 2, 4], lazy: 0, lead: 'pluck', two: [0, 4], snd: ['v1', 'ssteelgtr'],
+      kick: ['x..x..x.x..x..x.', 'x..x..x.x..x.xx.'], snare: ['....x..g....x..g', '....x..g..x.x.x.'], hat: ['x.x.x.x.x.x.x.x.'], rim: ['...x..x....x..x.'],
+      roots: [0, 3, 4, 3], bass: [[[0, 0], [3, 0], [6, 2], [8, 4], [11, 4], [14, 2]]], chord: [2, 6, 10, 14], tune: [[0, 9], [2, 11], [4, 12], [6, 11], [8, 9], [10, 11], [16, 10], [18, 12], [20, 14], [22, 12], [32, 11], [34, 13], [36, 11], [38, 10], [48, 10], [52, 9], [56, 7]],
+      say: 'Party music from Cartagena, in Colombia. It grew out of records that came in from Africa on ships.', hear: 'the collection Palenque Palenque, 1975 to 1991' },
+    { name: 'Afrobeat', bpm: 108, key: 7, scale: 'dorian', stack: [0, 2, 6], lazy: 1, lead: 'horn', two: [0, 0], snd: ['v1', 'ssax'],
+      kick: ['x.....x.x.....x.', 'x..x....x.x...x.'], snare: ['...g.g..x..g.g..', '.g...g..x..g..x.'], hat: ['x.x.x.x.x.x.x.o.', 'x.xxx.x.x.xxx.o.'], rim: NO,
+      roots: [0, 0, 0, 0], bass: [[[0, 0], [3, 0], [6, 2], [10, 4], [12, 3]], [[2, 0], [4, 2], [7, 0], [11, 6], [14, 7]]], chord: [3, 6, 11], tune: [[0, 11], [3, 11], [6, 13], [10, 11], [14, 9], [32, 9], [35, 11], [38, 10], [42, 9], [46, 7]],
+      say: 'From Nigeria. The drums keep moving and the snare has quiet hits in the gaps.', hear: 'the album Secret Agent by Tony Allen, 2009' },
+    { name: 'Highlife', bpm: 112, key: 0, scale: 'major', stack: [0, 2, 4], lazy: 0, lead: 'pluck', two: [0, 4], snd: ['snylon', 'strumpet'], pad: { 7: [56, 'Bell'] },
+      kick: ['x.......x.......', 'x.......x.....x.'], snare: ['......g.......g.'], hat: ['x.xxx.xxx.xxx.xx'], rim: NO, bell: ['x..x..x...x.x...'],
+      roots: [0, 3, 4, 0], bass: [[[0, 0], [6, 2], [8, 4], [12, 2]]], chord: [2, 4, 7, 10, 12, 15], tune: [[0, 9], [3, 11], [6, 11], [10, 10], [12, 9], [16, 10], [19, 12], [22, 12], [26, 11], [28, 10], [32, 11], [35, 10], [38, 8], [42, 9], [48, 7]],
+      say: 'From Ghana. The bell plays one pattern the whole way and everybody listens to it.', hear: 'All For You by E. T. Mensah and the Tempos' },
+    { name: 'Soukous', bpm: 126, key: 2, scale: 'major', stack: [0, 2, 4], lazy: 0, lead: 'pluck', two: [0, 3], snd: ['snylon', 'ssteelgtr'],
+      kick: ['x...x...x...x...'], snare: ['x..x..x...x.x...', 'x..x..x...x.xxx.'], hat: ['x.xxx.xxx.xxx.xx'], rim: NO,
+      roots: [0, 3, 4, 3], bass: [[[0, 0], [3, 2], [6, 4], [10, 4], [12, 2], [14, 0]]], chord: [2, 6, 10, 14], tune: [[0, 14], [2, 13], [4, 11], [6, 13], [8, 14], [10, 13], [12, 11], [14, 9], [16, 12], [18, 14], [20, 12], [22, 10], [32, 13], [34, 11], [36, 13], [38, 15], [48, 12], [50, 10], [52, 12], [54, 14]],
+      say: 'Fast guitar music from the Congo. The snare plays the pattern that the bell has in Highlife.', hear: 'the album Kwassa Kwassa by Kanda Bongo Man, 1989' },
+    { name: 'Amapiano', bpm: 112, key: 5, scale: 'minor', stack: [0, 2, 4, 6], lazy: 3, lead: 'flute', two: [0, 5], snd: ['sepiano', 'sflute'], low: ['smarimba', 'Log'],
+      kick: ['x...x...x...x...'], snare: NO, hat: ['x.xxx.xxx.xxx.xx'], rim: ['....x..x....x...', '....x..x....x.x.'],
+      roots: [0, 0, 5, 4], bass: [[[3, 0], [6, 0], [10, 4], [13, 0]], [[3, 0], [6, 7], [8, 4], [10, 0], [13, 4], [14, 2]]], chord: [0, 7], tune: [[4, 11], [10, 9], [20, 8], [36, 9], [42, 7], [52, 8]],
+      say: 'Slow house music from South Africa. The log drum plays the bass line, and it stays away from the count of 1.', hear: 'the album Amukelani by Kelvin Momo, 2022' }
   ];
   const SCALE = { mixo: [0, 2, 4, 5, 7, 9, 10], spooky: [0, 2, 3, 5, 7, 8, 11], minor: [0, 2, 3, 5, 7, 8, 10], dorian: [0, 2, 3, 5, 7, 9, 10], major: [0, 2, 4, 5, 7, 9, 11] };
   const NAMES = ['C', 'C sharp', 'D', 'E flat', 'E', 'F', 'F sharp', 'G', 'G sharp', 'A', 'B flat', 'B'], on = (list, bar) => list[bar % list.length];
@@ -109,11 +134,12 @@
     const beat = Array.from({ length: 16 }, () => Array(64).fill(0)), pads = { 0: ['d', 36, 'Kick', 0, 6, 1], 1: ['d', 38, 'Snare', 1, 5, 1], 2: ['d', 42, 'Hat', 2, 2, 1], 3: ['d', 46, 'Open hat', 2, 2, 1], 5: ['d', 37, 'Rim', 1, 2, 1] }, n = 7;
     if (R.snare.join('').indexOf('g') >= 0) pads[4] = ['d', 38, 'Soft snare', 1, 0, 1];
     if (R.clap) pads[6] = ['d', 39, 'Clap', 1, 5, 1]; if (R.bell) pads[7] = ['d', 56, 'Cowbell', 3, 2, 1];
+    Object.keys(R.pad || {}).forEach((k) => { pads[k][1] = R.pad[k][0]; pads[k][2] = R.pad[k][1]; }); const under = R.low || ['sbassgtr', 'Bass'];
     for (let i = 0; i < 64; i++) { const bar = i >> 4, s = i & 15, c = (p) => on(p, bar)[s], h = c(R.hat); if (c(R.kick) === 'x') beat[0][i] = 1; if (c(R.snare) === 'x') beat[1][i] = 1; if (c(R.snare) === 'g') beat[4][i] = 1; if (h === 'x') beat[2][i] = s % 4 ? 1 : 2; if (h === 'o') beat[3][i] = 1; if (c(R.rim) === 'x') beat[5][i] = 1; if (R.clap && c(R.clap) === 'x') beat[6][i] = 1; if (R.bell && c(R.bell) === 'x') beat[7][i] = 1; }
     // Four pads of bass: the notes it plays most. One that has no pad goes to the closest.
     let low = 24 + R.key; if (low < 28) low += 12; const hits = [], count = {}; R.roots.forEach((r, bar) => on(R.bass, bar).forEach(([at, d]) => { const x = low + semi(R, r + d < 0 ? r + d + n : r + d); hits.push([bar * 16 + at, x]); count[x] = (count[x] || 0) + 1; }));
     const most = Object.keys(count).map(Number).sort((a, b) => count[b] - count[a]).slice(0, 4); [4, 2, 6, 3].forEach((d) => { const x = low + semi(R, d); if (most.length < 4 && most.indexOf(x) < 0) most.push(x); }); most.sort((a, b) => a - b);
-    most.forEach((x, k) => { pads[8 + k] = ['n', [x], 'Bass ' + NAMES[x % 12], 4, 3, 4, 'sbassgtr']; }); hits.forEach(([at, x]) => { let k = 0; most.forEach((y, j) => { if (Math.abs(y - x) < Math.abs(most[k] - x)) k = j; }); beat[8 + k][at] = 1; });
+    most.forEach((x, k) => { pads[8 + k] = ['n', [x], under[1] + ' ' + NAMES[x % 12], 4, 3, 4, under[0]]; }); hits.forEach(([at, x]) => { let k = 0; most.forEach((y, j) => { if (Math.abs(y - x) < Math.abs(most[k] - x)) k = j; }); beat[8 + k][at] = 1; });
     // Four pads of chords
     const roots = R.roots.filter((r, k, a) => a.indexOf(r) === k); [4, 3, 5, 1].forEach((r) => { if (roots.length < 4 && roots.indexOf(r) < 0) roots.push(r); });
     roots.forEach((r, k) => { const x = R.key + semi(R, r), third = semi(R, r + 2) - semi(R, r); pads[12 + k] = ['n', R.stack.map((d) => 48 + R.key + semi(R, r + d)).filter((v, j, a) => a.indexOf(v) === j).sort((a, b) => a - b), NAMES[x % 12] + (third === 3 ? ' minor' : ''), 6, 0, R.chord.length > 1 ? 6 : 14, R.snd[0]]; });

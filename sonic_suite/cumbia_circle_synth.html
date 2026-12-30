@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>Cumbia Circle — Sonic Suite</title>
+  <script src="sonic-unlock.js"></script>
+<link rel="stylesheet" href="sonic-page.css" />
+<style>
+  :root { --bg: #100c0a; --panel: #1c1613; --panel2: #2c231d; --accent: #fbbf24; }
+  .mutes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
+  .mutes button { min-width: 0; min-height: 44px; padding: 4px 2px; border-radius: 10px; border: 2px solid var(--c); background: var(--panel2); color: var(--text); font: 700 12px/1.2 system-ui, sans-serif; touch-action: manipulation; cursor: pointer; }
+  .mutes button.off { opacity: .5; border-style: dashed; text-decoration: line-through; }
+  @media (max-height: 500px) { .wrap .panel .stage.box { height: calc(100vh - 124px); min-height: 200px; } }
+</style>
+<link rel="stylesheet" href="sonic-layout.css">
+</head>
+<body>
+<script src="sonic-family.js"></script>
+<div class="wrap two">
+  <header>
+    <h1>Cumbia Circle <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Three players keep the beat. You play the fourth.</small></h1>
+    <div class="row"><span class="badge">#65</span><a class="home" href="index.html">← All synths</a></div>
+  </header>
+  <section class="panel">
+    <div class="stage box"><canvas id="cv" aria-label="Your drum at the bottom, and the other players above it. Tap one to change places."></canvas></div>
+    <p class="hint" id="say" aria-live="polite" style="min-height:38px"></p>
+    <div class="even"><button class="b go" id="go" type="button">▶ Play</button><button class="b" id="turns" type="button" aria-pressed="false">Take turns</button></div>
+  </section>
+  <section class="panel" aria-label="The players">
+    <div class="row"><label class="t wide">You play <select id="seat"></select></label><label class="t">Shaker <select id="shaker"><option value="0">Maracas</option><option value="1">Scraper</option></select></label></div>
+    <label class="slide" style="margin-top:6px"><span>Busy</span><input id="busy" type="range" min="0" max="3" value="1"><b id="busyV" style="min-width:52px"></b></label>
+    <p class="hint" style="margin-top:2px">Tap a player here to mute them.</p>
+    <div class="mutes" id="mutes" role="group" aria-label="Mute a player"></div>
+  </section>
+</div>
+
+<script src="sonic-export.js"></script>
+<script src="sonic-space.js"></script>
+<script src="sonic-core.js"></script>
+<script src="sonic-page.js"></script>
+<script src="sonic-stage.js"></script>
+<script>
+/* ============================================================
+   Cumbia Circle — Sonic Suite #65
+   Four players from the Caribbean coast of Colombia. Three play by themselves and you play the fourth.
+     llamador   the small drum, one steady hit between the beats. It never does anything fancy
+     alegre     the lead drum, which answers and shows off
+     tambora    the big one: the skin in the middle, sticks on the wooden rim at the edge
+     maracas    or a guacharaca, which is a scraper
+   Loop event: a = player * 4 + stroke (0 low, 1 high, 2 slap), b = loudness 1-31. Scraper: player 3 with stroke 3 for a long one, 2 for a short one.
+   Links: pl = who you are (4 = just listening), mu = muted players, bz = busy, sc = scraper, tt = taking turns.
+   ============================================================ */
+const $ = (id) => document.getElementById(id), clamp = SonicPage.clamp, SPAN = Math.PI * 2;
+const WHO = [
+  { name: 'Caller', full: 'Caller (llamador)', color: '#5eead4', size: .8, tip: 'One steady hit, in between the beats. That’s the whole job, and everybody else leans on it.' },
+  { name: 'Lead', full: 'Lead (alegre)', color: '#fbbf24', size: 1, tip: 'The middle is low and the edge is high. Put a second finger down for a slap.' },
+  { name: 'Big drum', full: 'Big drum (tambora)', color: '#fb7185', size: 1.15, tip: 'The middle is the skin and the edge is sticks on the wood. Leave lots of room.' },
+  { name: 'Shaker', full: 'Shaker', color: '#c4b5fd', size: .8, tip: 'A long one on the beat, then two short ones. The middle is long and the edge is short.' }
+];
+// One bar each. L low, H high, S slap, small letters are quiet. Four lists: from hardly anything to very busy.
+const PLAYS = [
+  [['..H...H...H...H.'], ['..H...H...H...H.'], ['..H...H...H...H.'], ['..H...H...H...H.']],
+  [['H.......H.......', 'H.....H.L.......'], ['H..L..H.H..L....', 'H..L..H.H.h.S...', 'H..L..H.H..L..L.', 'H.hhS.H.H..L.S..'], ['H.hL.hH.H.hL.hS.', 'H.hL.hH.S.hhS.L.', 'S..H..S.H.hL.hH.', 'H.hL.hH.hhhhS.S.'], ['H.hLh.HhH.hLh.SS', 'HhhLHhhLHhhLS.S.', 'S.hhS.hhS.hhSSL.', 'hhhhHhhhSSS.L.L.']],
+  [['L.......L.......'], ['L..H..H.L..H....', 'L..H..H.L..H..L.'], ['L.hH.hH.L.hH.hL.', 'L.hH.hH.L..LH.L.'], ['LhhH.hHhLhhHLhL.', 'L.hHLhH.LhLhH.LL']],
+  [['L...L...L...L...'], ['L.hhL.hhL.hhL.hh'], ['L.HhL.HhL.HhL.Hh'], ['LhHhLhHhLhHhLhHh']]
+];
+const LOW = 'LHS', BUSY = ['Bare', 'Easy', 'Lively', 'Party'];
+let me = 1, muted = 0, busy = 1, scraper = 0, turns = false, on = false, idle = 0;
+const glow = [0, 0, 0, 0], told = [0, 0, 0, 0];
+
+const P = SonicPage({
+  id: 'cumbia', accent: '#fbbf24', voices: [{ name: 'Cumbia', color: '#fbbf24' }], scale: null, bpm: 90, bars: 4, reverb: .14, echo: 0, selfPlaying: true,
+  hello: 'Press Play, then tap Record to keep it.', play: sound, onStep: step,
+  stage: WHO.map((w, i) => ({ name: w.name, color: w.color, a: [31, 0, 5, 9][i] })), seat: (v, ev) => [ev.a >> 2 & 3, .5],
+  midiPrograms: [0], midi: (v, ev) => [{ n: [['congahi', 'congahi', 62], ['conga', 'congahi', 62], ['floor', 'rim', 'rim'], ['shaker', 'shaker', 73, 74]][ev.a >> 2 & 3][ev.a & 3] || 'conga', len: 1, v: ev.b / 31, drum: true }],
+  onPlayed: (v, ev) => lit(ev.a, ev.b),
+  params: {
+    get: () => ({ pl: me, mu: muted, bz: busy, sc: scraper, tt: turns ? 1 : 0 }),
+    set: (p) => { const n = (k, d, m) => p.has(k) ? clamp(Math.round(+p.get(k)) || 0, 0, m) : d; me = n('pl', me, 4); muted = n('mu', muted, 15); busy = n('bz', busy, 3); scraper = n('sc', scraper, 1); turns = !!n('tt', turns ? 1 : 0, 1); }
+  },
+  onLoad: () => show(), shareText: () => 'I made this with a cumbia band. Press Play.'
+});
+const core = P.core;
+function lit(a, b) { glow[a >> 2 & 3] = Math.max(.35, b / 31); told[a >> 2 & 3] = a & 3; }
+
+// ---------- The sounds ----------
+function skin(t, f, bend, len, peak, vel, click) {   // a hand on a drum: the note drops a little, with a second ring above it
+  P.osc(t, { f: f * bend, to: f, glide: .035, peak: peak * vel, a: .0015, hold: .008, r: len }); P.osc(t, { f: f * 1.59 * bend, to: f * 1.59, glide: .03, peak: peak * .3 * vel, a: .001, r: len * .45 });
+  P.hiss(t, { f: click, q: .9, peak: peak * .45 * vel, a: .0008, r: .016 });
+}
+function sound(v, ev, t) {
+  const who = ev.a >> 2 & 3, k = ev.a & 3, vel = clamp(ev.b, 1, 31) / 31; t = Math.max(t, core.ctx().currentTime);
+  if (who === 0) return k === 2 ? slap(t, 1500, vel * .8) : skin(t, 318, 1.12, .13, .3, vel, 2300);
+  if (who === 1) return k === 0 ? skin(t, 88, 1.35, .3, .52, vel, 700) : k === 1 ? skin(t, 208, 1.14, .24, .36, vel, 1700) : slap(t, 1150, vel);
+  if (who === 2) { if (k === 0) return skin(t, 61, 1.45, .42, .56, vel, 420); [[1180, .2, .05], [1910, .13, .035], [790, .1, .06]].forEach(([f, p, r]) => P.osc(t, { type: 'triangle', f, peak: p * vel, a: .0006, r })); return P.hiss(t, { f: 2600, q: 1.2, peak: .16 * vel, a: .0005, r: .012 }); }
+  if (k >= 2) {   // the scraper: a wire fork over ridges, so lots of small ticks close together
+    const n = k === 3 ? 13 : 6, gap = k === 3 ? .0105 : .0085; for (let i = 0; i < n; i++) P.hiss(t + i * gap, { f: 2700 + i * (k === 3 ? 130 : 60), q: 2.2, peak: .34 * vel * (.55 + .45 * Math.sin(Math.PI * (i + 1) / (n + 1))), a: .0008, r: .0075 }); return;
+  }
+  P.hiss(t, { ft: 'highpass', f: 5200, peak: .17 * vel, a: k ? .004 : .012, hold: k ? 0 : .012, r: k ? .035 : .075 });
+}
+function slap(t, f, vel) { P.hiss(t, { f, q: 1.3, peak: .75 * vel, a: .0006, r: .045 }); P.hiss(t, { ft: 'highpass', f: 2600, peak: .2 * vel, a: .0005, r: .02 }); P.osc(t, { type: 'triangle', f: f * .34, to: f * .27, glide: .03, peak: .22 * vel, a: .001, r: .06 }); }
+const stroke = (who, k) => who === 3 && scraper ? who * 4 + (k ? 2 : 3) : who * 4 + (who === 3 && k > 1 ? 1 : k);
+
+// ---------- The band ----------
+let clock = null, heard = [], reply = null;   // heard: what you played in your two bars, [16th, stroke]
+function put(who, k, b, t) { const a = stroke(who, k); P.put(a, b, t); setTimeout(() => lit(a, b), Math.max(0, (t - core.ctx().currentTime) * 1000)); }
+function answer() {   // your rhythm back again with low and high swapped round, a few more hits if the band is busy, and two slaps to finish
+  if (!heard.length) return null; const out = {}; heard.forEach(([s, k]) => { out[s] = k === 2 ? 2 : 1 - k; });
+  for (let s = 0; s < 32; s++) if (out[s] == null && out[s - 1] != null && out[s + 1] == null && Math.random() < busy * .13) out[s] = 3;   // 3: a quiet one just after yours
+  out[28] = out[30] = 2; delete out[29]; delete out[31]; return out;
+}
+function step(abs, t) {
+  if (abs < 0 || !on || !P.live()) return; clock = [abs, t]; const s = abs % 16, bar = abs >> 4, spot = abs % 64;
+  if (turns && spot === 0) { heard = heard.filter((x) => x[2] >= abs - 1); reply = null; say(me === 4 ? 'Pick somebody to play first.' : 'Your turn. Two bars.', t); }
+  if (turns && spot === 32) { reply = answer() || {}; say(Object.keys(reply).length ? 'Now listen. The lead drum plays it back its own way.' : 'You didn’t play, so the lead drum does its own thing.', t); if (!Object.keys(reply).length) reply = null; }
+  WHO.forEach((w, who) => {
+    const lead = who === 1, theirs = turns && lead && spot >= 32; if (muted >> who & 1) return;
+    if (turns && lead && spot < 32) return; if (who === me && !theirs) return;
+    if (theirs && reply) { const k = reply[spot - 32]; if (k != null) put(1, k === 3 ? 1 : k, k === 3 ? 11 : 27, t); return; }
+    const list = PLAYS[who][busy], c = (lead && bar % 4 === 3 ? list[list.length - 1] : list[bar % Math.max(1, list.length - (lead && list.length > 2 ? 1 : 0))])[s]; if (c === '.') return;
+    const k = LOW.indexOf(c.toUpperCase()), quiet = c !== c.toUpperCase(); put(who, k, clamp(Math.round((quiet ? 12 : who === 3 ? 22 : 26) + (s % 8 ? 0 : 3) + (Math.random() * 3 - 1.5)), 1, 31), t);
+  });
+}
+function start() { P.wake(); core.initAudio(); on = true; heard = []; reply = null; if (!core.isPlaying()) core.play(); show(); }
+function quiet() { on = false; clock = null; reply = null; heard = []; show(); }
+function stop() { quiet(); core.stop(); }
+core.afterTake = quiet;   // the tape has it now
+setInterval(() => { idle = on && !core.isPlaying() ? idle + 1 : 0; if (idle > 960 / core.state.bpm + 8) quiet(); }, 250);   // the clock stops for a moment during a count-in
+
+// ---------- You ----------
+function mine(k, b) {
+  if (me > 3) return; const a = stroke(me, k); P.wake(); P.now(a, b); lit(a, b);
+  if (on && turns && clock) { const at = clock[0] + Math.round((core.ctx().currentTime - clock[1]) / core.stepDur()), s = at % 64; if (s < 32 || s === 63) heard.push([s === 63 ? 0 : s, k, at]); }
+}
+let fingers = 0; const flash = [];
+P.touch($('cv'), {
+  down: (p) => {
+    const g = places(p.w, p.h), other = g.find((x) => x.who !== me && Math.hypot(p.x - x.x, p.y - x.y) < Math.max(34, x.r * 1.35)); if (other && !fingers) { sit(other.who); return null; }
+    const d = g.find((x) => x.who === me); if (!d) return null; const q = Math.hypot(p.x - d.x, p.y - d.y) / d.r; if (q > 1.3) return null;
+    const k = fingers++ ? 2 : q < .52 ? 0 : 1; mine(k, k === 2 ? 30 : 27); flash.push({ x: p.x, y: p.y, life: 1, k }); return 1;
+  }, move: () => {}, up: (p) => { if (p.data) fingers = Math.max(0, fingers - 1); }
+});
+addEventListener('keydown', (e) => { if (e.repeat || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return; const k = { z: 0, x: 1, c: 2 }[e.key.toLowerCase()]; if (k != null && !e.metaKey && !e.ctrlKey) mine(k, 27); });
+
+// ---------- The screen ----------
+function places(w, h) {   // yours is big at the bottom, the rest sit in a half circle above it
+  const rest = [0, 1, 2, 3].filter((i) => i !== me), out = [], u = Math.min(w / 3.6, h / 3.3);
+  if (me > 3) return rest.map((who, i) => ({ who, x: w / 2 + [-1, 0, 1, 0][i] * u * 1.05, y: h / 2 + [0, -1, 0, 1][i] * u * .95, r: u * .42 * WHO[who].size }));
+  rest.forEach((who, i) => out.push({ who, x: w / 2 + (i - 1) * Math.min(w * .32, u * 1.5), y: h * (i === 1 ? .17 : .25), r: u * .36 * WHO[who].size })); out.push({ who: me, x: w / 2, y: h - u * .98 - 8, r: u * .92 }); return out;
+}
+const nameOf = (who) => who === 3 ? (scraper ? 'Scraper' : 'Maracas') : WHO[who].name;
+let ring = 0;
+P.canvas($('cv'), (c, w, h, dt, t) => {
+  c.clearRect(0, 0, w, h); const g = places(w, h); ring += dt * (on ? .25 : .05);
+  c.strokeStyle = 'rgba(251,191,36,.28)'; c.lineWidth = 2; c.setLineDash([3, 11]); c.lineDashOffset = -ring * 60; c.beginPath(); c.ellipse(w / 2, h * .5, Math.min(w * .44, h * .62), h * .37, 0, 0, SPAN); c.stroke(); c.setLineDash([]);
+  g.forEach((d) => {
+    const W = WHO[d.who], hot = glow[d.who], you = d.who === me, off = muted >> d.who & 1 && !you; glow[d.who] *= Math.exp(-dt / .13); c.save(); c.translate(d.x, d.y); c.globalAlpha = off ? .3 : 1; const z = 1 + hot * .07; c.scale(z, z);
+    if (d.who === 3) shaker(c, d.r, hot, W.color, you); else {
+      c.fillStyle = '#3b2a1f'; c.strokeStyle = W.color; c.lineWidth = you ? 5 : 3; c.beginPath(); c.arc(0, 0, d.r, 0, SPAN); c.fill(); c.stroke();
+      for (let i = 0; i < 8; i++) { const a = i / 8 * SPAN + .2; c.fillStyle = W.color; c.beginPath(); c.arc(Math.cos(a) * d.r, Math.sin(a) * d.r, Math.max(2.5, d.r * .05), 0, SPAN); c.fill(); }   // the pegs that keep it tight
+      c.fillStyle = '#ead9bd'; c.beginPath(); c.arc(0, 0, d.r * .84, 0, SPAN); c.fill(); if (you) { c.fillStyle = 'rgba(120,72,32,.24)'; c.beginPath(); c.arc(0, 0, d.r * .52, 0, SPAN); c.fill(); }
+      if (hot > .03) { c.globalAlpha = hot * .75; c.fillStyle = W.color; c.beginPath(); c.arc(0, 0, d.r * (told[d.who] ? .84 : .5), 0, SPAN); c.fill(); }
+    }
+    c.restore(); c.globalAlpha = off ? .5 : 1; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = you ? '#2a1a10' : '#f8fafc'; c.font = '700 ' + (you ? 15 : 13) + 'px system-ui,sans-serif';
+    if (you) { const [lo, hi] = d.who === 0 ? ['', ''] : d.who === 1 ? ['low', 'high'] : d.who === 2 ? ['skin', 'wood'] : ['long', 'short']; if (d.who === 3) c.fillStyle = '#f8fafc'; if (lo) { c.fillText(lo, d.x, d.y); c.fillText(hi, d.x, d.y - d.r * .68); } } else c.fillText(nameOf(d.who) + (off ? ' (off)' : ''), d.x, d.y + d.r + 15); c.globalAlpha = 1;
+  });
+  for (let i = flash.length - 1; i >= 0; i--) { const f = flash[i]; f.life -= dt * 3.4; if (f.life <= 0) { flash.splice(i, 1); continue; } c.globalAlpha = f.life; c.strokeStyle = '#fff'; c.lineWidth = f.k === 2 ? 6 : 3; c.beginPath(); c.arc(f.x, f.y, 14 + (1 - f.life) * 42, 0, SPAN); c.stroke(); c.globalAlpha = 1; }
+});
+function shaker(c, r, hot, col, you) {
+  c.strokeStyle = col; c.lineWidth = you ? 5 : 3; c.fillStyle = '#3b2a1f';
+  if (you) { c.beginPath(); c.arc(0, 0, r, 0, SPAN); c.fill(); c.stroke(); c.fillStyle = 'rgba(196,181,253,.14)'; c.beginPath(); c.arc(0, 0, r * .52, 0, SPAN); c.fill(); if (hot > .03) { c.globalAlpha = hot * .5; c.fillStyle = col; c.beginPath(); c.arc(0, 0, r * (told[3] === 0 || told[3] === 3 ? .52 : .97), 0, SPAN); c.fill(); } return; }
+  c.rotate(-.5 + hot * .5);
+  if (scraper) { const w = r * .34; c.beginPath(); c.moveTo(-w, -r); c.lineTo(w, -r); c.lineTo(w, r); c.lineTo(-w, r); c.closePath(); c.fill(); c.stroke(); c.lineWidth = 2; for (let i = -4; i <= 4; i++) { c.beginPath(); c.moveTo(-w, i * r * .2); c.lineTo(w, i * r * .2); c.stroke(); } return; }
+  [-1, 1].forEach((s) => { c.save(); c.rotate(s * .38); c.beginPath(); c.moveTo(0, 0); c.lineTo(0, r); c.stroke(); c.beginPath(); c.ellipse(0, -r * .4, r * .4, r * .52, 0, 0, SPAN); c.fillStyle = hot > .1 ? col : '#3b2a1f'; c.fill(); c.stroke(); c.restore(); });
+}
+function say(m, t) { const go = () => { if ($('say').textContent !== m) $('say').textContent = m; }; if (t) setTimeout(() => { if (on) go(); }, Math.max(0, (t - core.ctx().currentTime) * 1000)); else go(); }
+function tip() { say(me > 3 ? 'All four are playing and you’re listening. Tap one to take its place.' : WHO[me].tip); }
+function sit(who) { me = who; fingers = 0; heard = []; core.save(); show(); }
+WHO.forEach((w, i) => {
+  $('seat').appendChild(new Option(w.full, i)); const b = document.createElement('button'); b.type = 'button'; b.style.setProperty('--c', w.color); b.onclick = () => { muted ^= 1 << i; core.save(); show(); }; $('mutes').appendChild(b);
+}); $('seat').appendChild(new Option('Nobody, just listen', 4)); $('seat').value = me;
+$('seat').onchange = () => sit(+$('seat').value); $('shaker').onchange = () => { scraper = +$('shaker').value; core.save(); show(); };
+$('busy').oninput = () => { busy = +$('busy').value; core.save(); show(); }; $('go').onclick = () => { if (on) stop(); else start(); };
+$('turns').onclick = () => { turns = !turns; heard = []; reply = null; core.save(); show(); if (turns) { if (me > 3) sit(1); say('You get two bars, then the lead drum answers with two.' + (on ? '' : ' Press Play.')); } };
+function show() {
+  if (window.__sonicGuest || !$('mutes').children.length) return;
+  $('go').textContent = on ? '■ Stop' : '▶ Play'; $('turns').classList.toggle('on', turns); $('turns').setAttribute('aria-pressed', String(turns)); $('seat').options[3].text = nameOf(3); $('seat').value = me; $('shaker').value = scraper; $('busy').value = busy; $('busyV').textContent = BUSY[busy];
+  [...$('mutes').children].forEach((b, i) => { const off = !!(muted >> i & 1); b.classList.toggle('off', off); b.textContent = nameOf(i); b.setAttribute('aria-label', (off ? 'Unmute ' : 'Mute ') + nameOf(i)); b.setAttribute('aria-pressed', String(off)); });
+  if (!(on && turns)) tip();
+}
+show();
+</script>
+<script src="sonic-tape-synths.js"></script>
+<script src="sonic-shelf.js"></script>
+<script src="sonic-tape.js"></script>
+</body>
+</html>

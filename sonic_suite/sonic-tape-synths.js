@@ -80,6 +80,7 @@
 
   window.SonicTapeSynths = {
     big_synth_synth: classic('Big Synth Moog', '#f59e0b', 81),
+    cumbia_circle_synth: core12('Cumbia Circle', '#fbbf24', 0),
     house_drums_synth: core12('House Drums 909', '#fb923c', 0),
     squelch_bass_synth: classic('Squelch Bass 303', '#a3e635', 38),
     warm_synth_synth: classic('Warm Synth Juno', '#38bdf8', 89),
