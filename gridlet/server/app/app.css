@@ -1,0 +1,26 @@
+:root{color-scheme:light dark;--bg:light-dark(#ecece8,#30302d);--ink:light-dark(#161615,#f2f2ee);--paper:light-dark(#fff,#1d1d1b);--lines:light-dark(#d9d9d4,#44443f);--soft:light-dark(#5c5c57,#a9a9a2)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 "Helvetica Neue",Arial,sans-serif}
+body.form{height:100dvh;display:flex;flex-direction:column}
+body.form main{flex:1;min-height:0;width:100%;max-width:760px;margin:0 auto}
+grid-let{display:block;height:100%}
+#note{position:fixed;inset:40% 20px auto;text-align:center;margin:0}
+[hidden]{display:none!important}
+.owner{max-width:760px;margin:0 auto;padding:28px 20px 60px;display:grid;gap:22px}
+.owner h1{font-size:26px;margin:0}.owner h2{font-size:19px;margin:0}
+.card{background:var(--paper);border-radius:12px;padding:18px 20px;display:grid;gap:12px;min-width:0}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.owner p,.owner ul{margin:0}.card ul{padding-left:20px}
+label{display:grid;gap:6px;font-weight:600}
+input,select{font:inherit;color:inherit;min-height:46px;padding:9px 12px;border:1px solid var(--soft);border-radius:8px;background:var(--paper);width:100%;min-width:0}
+button{font:inherit;min-height:44px;padding:0 16px;border:1px solid var(--soft);border-radius:8px;background:none;color:inherit;cursor:pointer}
+button.key{background:#ffe600;color:#161615;border-color:#ffe600;font-weight:600}
+button.quiet{border:0;text-decoration:underline;padding:0 6px;color:var(--soft)}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.soft{color:var(--soft);font-size:15px}.bad{color:light-dark(#b3261e,#ffb4ab)}
+.sheet{height:min(60vh,480px)}
+#more{display:grid;gap:16px}#look{display:grid;gap:10px}#look ul{display:grid;gap:4px}
+#news:empty{display:none}
+input::file-selector-button{font:inherit;color:inherit;background:none;border:0;text-decoration:underline;padding:0 10px 0 0}
+label input,label select{font-weight:400}
+.owner .soft{color:var(--soft)}

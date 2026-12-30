@@ -576,8 +576,8 @@ choices Sizes.name
 
 | It does | How |
 |---|---|
-| Receives forms | Checks every entry again with the same engine, remembers keys, adds a row |
-| Shares a form | A link that opens in collecting mode |
+| Receives forms (built) | Checks every entry again with the same engine, in a thread that is ended after 5 seconds. Keeps the entry and its key in one step, on disk before it answers |
+| Shares a form (built) | A link that opens in collecting mode. Only the questions go out, and the parts of other sheets that they need, which the owner is told of first. Answers already in the sheet and scripts stay behind |
 | Shares a sheet | A link to a copy as it was then, read-only, which others can copy. The link is long and random, can end by date and can be withdrawn. Scripts in it are off until allowed |
 | Passes entries on | Adds each to Google Sheets or an Excel file in Microsoft 365, from its own queue |
 

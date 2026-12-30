@@ -4,7 +4,7 @@ import type { Edge, Style } from '../c1';
 // rules for the element, which is what lets a host restyle the sheet.
 // `light-dark` follows the page's `color-scheme`, so a sheet in a light-only page stays light on a dark device.
 export const css = `
-:host{display:block;position:relative;height:480px;min-width:0;
+:host{display:block;position:relative;height:480px;min-width:0;contain:inline-size;contain-intrinsic-inline-size:320px;
   --ink:#161615;--paper:#fff;--soft:#5d5d58;--lines:#e3e3df;--bad:#b3261e;--accent:#ffe600;--on-accent:#161615;
   --size:15px;--row-height:36px;--corner:10px}
 @supports (color:light-dark(#000,#fff)){:host{--ink:light-dark(#161615,#f3f3ef);--paper:light-dark(#fff,#1f1f1d);

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Your forms</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/app/app.css">
+<script type="module" src="/app/owner.js"></script>
+</head>
+<body>
+<main class="owner">
+  <h1>Your forms</h1>
+  <form class="card" id="enter"><label>Your key <input id="key" type="password" autocomplete="current-password" required></label><div class="row"><button class="key">Open</button></div></form>
+  <p id="news" role="status"></p>
+  <section id="inside" hidden>
+    <form class="card" id="new">
+      <h2>Share a form</h2>
+      <label>A file saved by Gridlet <input type="file" id="file" accept=".gridlet,.json,application/json"></label>
+      <div id="more" hidden><label>Which sheet <select id="which"></select></label><label>Title <input id="title" maxlength="200"></label><label>Open until (if left empty, until you close it) <input id="ends" type="date"></label><div id="look"></div><div class="row"><button class="key" id="share">Make a link</button></div></div>
+    </form>
+    <div id="list"></div>
+  </section>
+</main>
+</body>
+</html>

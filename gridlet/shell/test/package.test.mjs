@@ -63,3 +63,11 @@ test('TypeScript knows the package', async () => {
   try { execFileSync(process.execPath, [fileURLToPath(new URL('../node_modules/typescript/bin/tsc', import.meta.url)), '--noEmit', '--strict', '--target', 'es2022', '--module', 'es2022', '--moduleResolution', 'bundler', '--lib', 'es2023,dom,dom.iterable', use], { cwd: out }); }
   catch (e) { assert.fail(String(e.stdout)); }
 });
+
+test('it can stand in any layout without growing for ever', async t => {
+  await Promise.all(Object.entries({ grid: '#o{display:grid}', flex: '#o{display:flex}', inline: '#o{display:inline-block}', float: '#m{float:left}', direct: '#m{display:grid}', table: '#o{display:table}' }).map(async ([name, css]) => {
+    const p = await open(t, '/blank'), width = () => p.evaluate(() => Math.round(document.querySelector('grid-let').getBoundingClientRect().width));
+    await p.evaluate(async css => { document.body.innerHTML = `<style>${css}#g{height:300px}</style><div id=o><div id=m><div id=g></div></div></div>`; const { createGridlet } = await import('/files/gridlet.js'); await createGridlet(document.getElementById('g'), { book: [{ name: 'Ann' }] }); }, css);
+    await p.locator('grid-let').getByText('Ann').first().waitFor(); const before = await width(); await p.waitForTimeout(400); assert.equal(await width(), before, name); assert.ok(before >= 300 && before <= 1280, `${name}: ${before}`);
+  }));
+});

@@ -1,4 +1,6 @@
+import { called, cell, DATE, type Field, fieldsOf, listOf, same, say, toJson } from './fields';
 import { find, fromIso, iso, numeral, several } from './plain';
+export { called, fromIso, iso, listOf, numeral, several, type Field };
 import type { Answered } from '../bridge/view';
 import type { CellRef, Check, ColId, Content, Id, Listen, Op, Outline, OutlineSheet, Range, Request, Value } from '../c1';
 import { readTabs } from '../edit/clipboard';
@@ -12,7 +14,7 @@ import { Form } from './form';
 import { css } from './look';
 import { type Counts, type Entry, type Json, key, Outbox, type RowValues, safe, type Service } from './outbox';
 import { queueWindow } from './queue';
-import { sentence, words } from './words';
+import { words } from './words';
 
 /** The file `gridlet-forms.js`: forms, checks and the outbox. Fetched only where the host switches them on. */
 export interface FormOptions {
@@ -54,29 +56,10 @@ export interface Host {
   counts(c: Counts): void;
   refuse(code: 'not_on' | 'bad_value' | 'bad_range' | 'unknown', message: string): Error;
 }
-export interface Field { col: number; label: string; checks: Check[]; /** A rule fills it. */ fixed: boolean; /** The service fills it. */ given?: boolean; /** What entries call it, if not by its label. */ name?: string; /** Questions are on, and this is what people see instead of the name. */ ask?: string; long?: boolean; help?: string; from?: string[] }
 /** Something to fix before an entry can go. `row` counts from 0. */
 export interface Fault { row: number; field?: string; message: string }
 export type Submitted = { id: string; saved: boolean } | { problems: Fault[] };
 
-const DAY = 864e5, EPOCH = Date.UTC(1899, 11, 30), DATE = /^\d{4}-\d\d-\d\d(T\d\d:\d\d(:\d\d(\.\d+)?)?)?$/;
-export { fromIso, iso, numeral, several };
-function toJson(v: Value): Json | undefined {
-  switch (v.t) {
-    case 'blank': return null;
-    case 'date': return iso(v.v);
-    case 'list': return v.v.map(x => toJson(x) ?? null);
-    case 'problem': case 'waiting': return undefined;
-    default: return v.v;
-  }
-}
-/** The list that a column's values come from. */
-export const listOf = (checks: Check[]) => checks.find((c): c is Check & { check: 'list' } => c.check === 'list');
-/** Whether a service means this field. */
-export const called = (f: Field, name = '') => same(f.label, name) || !!f.name && same(f.name, name);
-const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
-
-const cell = (f: Field, v: Json, dated = f.checks.some(c => c.check === 'date')): Content => v === null ? { t: 'blank' } : typeof v === 'number' ? { t: 'number', v } : typeof v === 'boolean' ? { t: 'bool', v } : dated && typeof v === 'string' && DATE.test(v) ? { t: 'date', v: fromIso(v) } : { t: 'text', v: Array.isArray(v) ? v.join(', ') : String(v) };
 /** For a row that won't stay. No two are the same, on any device, so a service never takes one for another. */
 export const anyRow = () => { const [a, b] = crypto.getRandomValues(new Uint32Array(2)); return (a! & 0xfffff) * 2 ** 32 + b!; };
 
@@ -166,16 +149,7 @@ export class Kit {
   /** What a sheet asks for, a field for each column that has a name or a heading. */
   async fields(id: Id): Promise<{ outline: Outline; sheet: OutlineSheet; fields: Field[] }> {
     const outline = (await this.host.ask({ ask: 'outline' })).outline!, sheet = outline.sheets.find(s => s.id === id); if (!sheet) throw this.host.refuse('unknown', 'That sheet isn\'t there any more.');
-    const cols = Math.max(sheet.usedCols, ...sheet.columns.filter(c => c.name || c.rule || c.checks).map(c => c.at + 1)), at = { sheet: id, row: sheet.headings - 1, col: 0, rows: 1, cols };
-    const heads = sheet.headings && cols ? readTabs((await this.host.ask({ ask: 'text_of', at })).text ?? '')[0] ?? [] : [], all: (Field & { head: boolean })[] = [], used = new Set<string>();
-    for (let col = 0; col < cols; col++) {
-      const c = sheet.columns.find(c => c.at === col), head = c?.name ?? heads[col]?.trim(), label = head && !used.has(head.toLowerCase()) ? head : words.column(letters(col));
-      const told = c?.checks?.find(c => c.check === 'question');
-      used.add(label.toLowerCase()); all.push({ col, label, checks: c?.checks ?? [], ...(told?.name ? { name: told.name } : {}), fixed: !!c?.rule, head: !!head });
-    }
-    // Where some have a heading, the others are notes in the margin.
-    const some = all.some(f => f.head), given = this.options(sheet.name).given ?? [];
-    return { outline, sheet, fields: all.filter(f => !some || f.head || f.fixed || f.checks.length).map(({ head, ...f }) => ({ ...f, given: given.some(g => called(f, g)) })) };
+    return { outline, sheet, fields: await fieldsOf(sheet, r => this.host.ask(r), this.options(sheet.name).given) };
   }
   /** What another column holds, once each. */
   async choices(outline: Outline, from: { sheet: Id; column: ColId }): Promise<string[] | undefined> {
@@ -185,7 +159,7 @@ export class Kit {
     const { values } = await this.host.ask({ ask: 'read', at: { sheet: s.id, row: s.headings, col, rows, cols: 1 } });
     return [...new Set(values!.map(r => toJson(r[0]!)).filter(v => v !== null && v !== undefined && v !== '').map(String))];
   }
-  say(c: Check, region: string) { return sentence(c, n => new Intl.NumberFormat(region, { maximumFractionDigits: 12 }).format(n), d => new Intl.DateTimeFormat(region, { timeZone: 'UTC' }).format(EPOCH + d * DAY)); }
+  say(c: Check, region: string) { return say(c, region); }
 
   /** Checks rows and saves them in the outbox as one entry. `instead`: it takes the place of what someone else wrote. */
   submit(id: Id, row: number, count: number, instead = false, /** What the row is called, in a form that only collects. */ as?: number): Promise<Submitted> {
