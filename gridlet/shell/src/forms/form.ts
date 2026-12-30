@@ -4,7 +4,7 @@ import { Still } from '../edit/still';
 import { make } from '../grid/rows';
 import { button, cross } from '../script/parts';
 import type { Field, FormOptions, Kit } from './index';
-import { called, fromIso, iso, listOf, numeral, several } from './index';
+import { anyRow, called, fromIso, iso, listOf, numeral, several } from './index';
 import type { Entry } from './outbox';
 import { words } from './words';
 
@@ -48,9 +48,18 @@ export class Form {
   private asked = false;
   private gone = false;
   private still = new Still(this.el);
+  // For a form that only collects:
+  private collect: boolean;
+  /** Something may have been typed that the next person mustn't see. */
+  private dirty = true;
+  /** The entry that this form was handed in as, or came back from. */
+  private handed: string | null = null;
+  /** It has been handed in, and nothing of it is here any more. */
+  private over = false;
+  private mine: RowId = -1;
 
   constructor(private kit: Kit, private g: Grid, private sheet: Id, private options: FormOptions, private closed: () => void) {
-    const form = make('form', '', { novalidate: '' });
+    this.collect = !!options.mode; const form = make('form', '', { novalidate: '' });
     this.back = button('x go', '‹', () => { void this.go(this.row - 1); }, { 'aria-label': words.before, title: words.before }); this.on = button('x go', '›', () => { void this.go(this.row + 1); }, { 'aria-label': words.after, title: words.after });
     this.back.hidden = this.on.hidden = this.where.hidden = !!options.one;
     form.append(make('header', '', {}, this.head, this.back, this.where, this.on, ...options.only ? [] : [cross(words.close, () => { void this.leave(); })]), this.body, this.foot);
@@ -74,10 +83,11 @@ export class Form {
   }
   private async leave() { this.save(); await this.work; this.close(); this.g.go({ row: this.row, col: 0 }); this.g.focus(); }
 
-  /** Shows a row; null is a new one under the last. */
-  async go(row: number | null) {
+  /** Shows a row; null is a new one under the last. `from`: what someone handed in, and has to change. */
+  async go(row: number | null, from?: Entry) {
     // Until the other row is there, nothing may be typed: it would go into this one.
     this.save(); this.body.inert = true; await this.work;
+    if (this.collect) { await this.wipe(); this.over = false; this.handed = from?.id ?? null; this.mine = from?.rows[0] ?? anyRow(); if (this.gone) return; }
     const { outline, sheet, fields } = await this.kit.fields(this.sheet); if (this.gone) return;
     this.first = sheet.headings; this.rows = Math.max(0, sheet.dataRows - sheet.headings); this.region = outline.region;
     this.row = row === null ? sheet.headings + this.rows : Math.max(this.first, Math.min(row, this.first + this.rows));
@@ -88,12 +98,15 @@ export class Form {
     }));
     const width = Math.max(1, ...fields.map(f => f.col + 1)), like = this.rows ? (await this.kit.host.ask({ ask: 'read', at: { sheet: this.sheet, row: this.first, col: 0, rows: 1, cols: width } })).values![0]! : [];
     this.fields = fields.map(f => this.field(f, like[f.col])); this.body.replaceChildren(...this.fields.map(f => f.box));
-    this.tried = this.edited = false; this.note = ''; this.entry = null; this.id = -1;
+    this.tried = this.edited = false; this.note = ''; this.entry = null; this.id = this.collect ? this.mine : -1;
+    if (from) { this.dirty = true; await this.kit.refill(from, this.sheet, this.row); await this.find(); if (this.gone) return; }
     await this.read(); if (this.gone) return;
     this.body.inert = false; this.el.scrollTop = 0;
     // On touch screens the keyboard would cover the form before it has been seen.
     const input = this.fields.find(f => f.input)?.input; if (input && !matchMedia('(pointer: coarse)').matches) input.focus(); else this.head.focus();
   }
+  /** Leaves nothing of what was typed, in the sheet or its history. */
+  private async wipe() { if (this.dirty) { await this.kit.host.fresh(); this.dirty = false; } }
   private field(f: Field, like?: Value): Shown {
     const id = `f${f.col}`, needed = f.checks.some(c => c.check === 'needed' && !c.when), own = listOf(f.checks), list = f.from ?? own?.values, date = f.checks.some(c => c.check === 'date') || !list && like?.t === 'date', number = f.checks.some(c => c.check === 'number') || like?.t === 'number';
     const input: Input | null = f.fixed || f.given ? null : own?.many && !f.from ? ticks(own.values, own.texts ?? []) : list ? make('select', '', {}, make('option', '', { value: '' }, words.choose), ...list.map((v, i) => make('option', '', { value: v }, !f.from && own?.texts?.[i] || v)))
@@ -115,7 +128,7 @@ export class Form {
     const at = (f: Shown) => ({ sheet: this.sheet, row: this.row, col: f.col });
     for (const f of last ? [...this.fields.filter(f => f !== last), last] : this.fields) {
       const text = f.input?.value; if (text === undefined || text === f.was) continue;
-      f.was = text; f.touched = true; this.edited = true; f.said = ''; this.note = '';
+      f.was = text; f.touched = true; this.edited = this.dirty = true; f.said = ''; this.note = '';
       const day = f.date && text ? fromIso(text) : NaN, listed = !f.text && listOf(f.checks)?.values.includes(text), number = listed ? numeral(text) : null;
       // At once, because the grid may be about to close.
       this.run(async () => {
@@ -142,7 +155,7 @@ export class Form {
     const is = (f: Field) => asked.find(a => a.col === f.col)?.is;
     const shown = await Promise.all(here.map((f, i) => !f.input || is(f) === 'fixed' || texts[i]!.text![0] === '=' ? host.ask({ ask: 'text_of', at: { ...at, col: f.col, cols: 1 } }).then(r => r.text ?? '') : null));
     if (this.gone || this.fields !== here || this.row !== row || this.still.busy(() => this.refresh())) return;
-    const id = rows![0]!.from; if (this.id !== id) { this.id = id; await this.find(); }
+    const id = this.collect ? this.mine : rows![0]!.from; if (this.id !== id) { this.id = id; await this.find(); }
     here.forEach((f, i) => {
       const v = values![0]![f.col]!, text = shown[i], now = is(f); f.out.hidden = text === null; f.box.hidden = now === 'hidden';
       if (f.checks.some(c => c.check === 'needed' && c.when)) f.input?.setAttribute('aria-required', String(now === 'needed'));
@@ -165,24 +178,34 @@ export class Form {
   /** The entry this row was last handed in with. */
   private async find() {
     const all = await this.kit.outbox.list(), { home } = this.kit.host, was = this.entry;
-    this.entry = all.findLast(e => e.home === home && e.sheet === this.sheet && e.rows.includes(this.id)) ?? null;
+    this.entry = this.collect ? all.find(e => e.id === this.handed) ?? null : all.findLast(e => e.home === home && e.sheet === this.sheet && e.rows.includes(this.id)) ?? null;
     if (this.entry && this.entry.state === 'fix' && (was?.id !== this.entry.id || was.state !== 'fix')) for (const p of this.entry.problems ?? []) {
       if (p.row && p.row !== `r${this.id}`) continue;
       const f = this.fields.find(f => called(f, p.field)); if (f) { f.said = p.message; this.mark(f, p.message); } else this.note = p.message;
     }
   }
   /** The outbox has news. */
-  told() { if (!this.gone) void this.find().then(() => { if (!this.gone) this.draw(); }); }
+  told() {
+    if (!this.gone) void this.find().then(() => {
+      if (this.gone) return;
+      // The answer came while they were still there.
+      if (this.over && this.entry?.state === 'fix') void this.go(null, this.entry).catch(this.failed); else this.draw();
+    });
+  }
 
   private async submit() {
     if (this.busy || !this.options.service) return;
     this.busy = true; this.save(); this.tried = true; this.note = ''; for (const f of this.fields) f.said = ''; this.draw();
     await this.work;
     try {
-      const r = await this.kit.submit(this.sheet, this.row, 1, this.entry?.state === 'clash');
+      const r = await this.kit.submit(this.sheet, this.row, 1, this.entry?.state === 'clash', this.collect ? this.mine : undefined);
       if ('problems' in r) {
         for (const p of r.problems) { const f = this.fields.find(f => f.label === p.field); if (f) this.mark(f, p.message); }
         const marked = this.fields.find(f => !f.wrong.hidden); this.note = marked ? words.fixFirst(r.problems.length) : r.problems[0]!.message; marked?.input?.focus();
+      } else if (this.collect) {
+        this.handed = r.id; this.over = true; this.edited = false; this.fields = []; this.body.replaceChildren(); this.head.textContent = words.thanks; this.el.scrollTop = 0;
+        await this.wipe(); await this.find();
+        if (this.entry?.state === 'fix') { this.busy = false; await this.go(null, this.entry); return; }
       } else { this.edited = false; await this.find(); }
     } catch (e) { this.note = (e as Error).message; }
     this.busy = false; if (this.gone) return;
@@ -205,14 +228,22 @@ export class Form {
       if (e.state === 'waiting' || e.state === 'sending') {
         text = outbox.loose(e.id) ? s.loose : outbox.needsSignIn(e.service) ? s.signIn : e.state === 'sending' ? s.sending : outbox.offline ? s.offline : e.tries ? s.later : s.waiting; bad = outbox.loose(e.id);
         if (outbox.needsSignIn(e.service)) act(words.signedIn, () => outbox.send());
-        if (e.state === 'waiting' && !e.tries) act(words.takeBack, async () => { this.note = await outbox.remove(e.id) ? s.takenBack : s.tooLate; await this.find(); this.edited = true; this.draw(); });
-      } else if (e.state === 'help') { bad = true; text = s.help(explain(e.message)); act(words.retry, () => outbox.retry(e.id)); act(words.drop, async () => { await outbox.remove(e.id); await this.find(); this.edited = true; this.draw(); }); }
+        if (e.state === 'waiting' && !e.tries && !this.collect) act(words.takeBack, async () => { this.note = await outbox.remove(e.id) ? s.takenBack : s.tooLate; await this.find(); this.edited = true; this.draw(); });
+      } else if (e.state === 'help') { bad = true; text = s.help(explain(e.message)); if (!this.collect) { act(words.retry, () => outbox.retry(e.id)); act(words.drop, async () => { await outbox.remove(e.id); await this.find(); this.edited = true; this.draw(); }); } }
       else { text = e.state === 'fix' && e.message ? e.message : s[e.state]; bad = e.state === 'fix' || e.state === 'clash'; }
+    }
+    if (this.collect) {
+      if (this.over && !text) text = words.states.sent;
+      const { waiting, attention } = this.kit.left, more = attention - +(e?.state === 'fix'), rest = waiting - +(!!e && (e.state === 'waiting' || e.state === 'sending'));
+      if (more > 0 || rest > 0) act(more > 0 ? words.toFix(more) : words.toSend(rest), () => this.kit.queue(this.el));
+      if (!this.over && (this.edited || this.handed)) {
+        const b = button('quiet', words.again, () => { if (b.textContent === words.again) b.textContent = words.sureAgain; else void this.go(null).catch(this.failed); }); extra.push(b);
+      }
     }
     if (this.busy) { text = words.saving; bad = false; }
     const go = () => this.options.one && !this.options.only ? button('key', words.done, () => { void this.leave(); }) : button('key', words.another, () => { void this.go(null); }), send = (label: string) => { const b = make('button', 'key', { type: 'submit', part: 'button' }, label); if (this.busy) b.setAttribute('aria-disabled', 'true'); return b; };
     this.foot.querySelector('.two')?.remove();
-    if (!this.options.service) main = go();
+    if (!this.options.service || this.over) main = go();
     else if (e?.state === 'clash') { this.clash(e, extra); main = send(words.keepMine); }
     else if (!e || this.edited || e.state === 'fix') main = send(e && e.state !== 'fix' ? words.submitAgain : words.submit);
     else main = go();

@@ -24,6 +24,8 @@ export interface Entry {
   problems?: Problem[]; reply?: RowValues[]; message?: string;
   /** All that the service said, for `on reply from …`. Gone once that has run. */
   data?: string;
+  /** From a form that only collects: once the service has it, nothing of it stays here. */
+  collect?: boolean;
 }
 export interface Counts { waiting: number; /** Need a person. */ attention: number; /** Waiting until someone signs in again. */ signIn: boolean }
 export interface Hooks {
@@ -187,7 +189,7 @@ export class Outbox {
 
   named() { return this.#store.named(this.hooks.home); }
   /** Whether it is on this device. Entries for the same rows that are of no use any more go at the same time. */
-  async add(e: Pick<Entry, 'id' | 'service' | 'path' | 'form' | 'sheet' | 'rows' | 'body' | 'savedAt'>): Promise<boolean> {
+  async add(e: Pick<Entry, 'id' | 'service' | 'path' | 'form' | 'sheet' | 'rows' | 'body' | 'savedAt' | 'collect'>): Promise<boolean> {
     const { home, user } = this.hooks;
     const kept = await this.#store.add({ ...e, home, user, state: 'waiting', tries: 0 }, old => old.path === e.path && !(old.state === 'sending' || old.state === 'accepted' || old.state === 'waiting' && old.tries > 0));
     // Browsers clear what isn't persistent when they need room. Some ask the person, so once is enough.
@@ -278,9 +280,12 @@ export class Outbox {
       this.#tell();
       const told = await this.#post(mine); if (this.#closed) return;
       if (told.to === 'signIn') { this.#out.add(e.service); stopped.add(e.service); } else if (told.to === 'again') stopped.add(e.service);
-      await this.#store.change(e.id, ({ after, told: _, ...e }): Entry => {
+      await this.#store.change(e.id, ({ after, told: _, ...e }): Entry | null => {
         if (told.to === 'signIn') return { ...e, state: 'waiting' };
         if (told.to === 'again') return { ...e, state: 'waiting', after: Date.now() + (told.after ?? Math.min(LONGEST, FIRST * 2 ** (e.tries - 1)) * (.8 + Math.random() * .4)), ...(told.after === undefined ? {} : { told: true }) };
+        // Nothing here to compare with, so someone has to look.
+        if (e.collect && told.to === 'accepted') return null;
+        if (e.collect && told.to === 'clash') return { ...e, state: 'help', message: told.message ?? '409' };
         const { to, ...rest } = told; return { ...e, state: to, ...rest, ...(to === 'accepted' ? { body: '' } : {}) };
       });
       this.#tell();

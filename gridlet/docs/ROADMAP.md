@@ -135,7 +135,7 @@ In this order, each useful alone. SPEC 8.7 has the shape of each.
 
 | | What | Size | Why here |
 |---|---|---|---|
-| 1 | **Collecting only** | Small | Asked for; the main use of offline forms |
+| 1 | **Collecting only** | **Built** (SPEC 8.7) | Asked for; the main use of offline forms |
 | 2 | **Help, titles, `show if`, choices from a sheet** | Medium | **Built**, as the optional `questions` extension (SPEC 8.6b). Needed before any other format can be read well |
 | 3 | **Steps an entry goes through** (a state machine for each kind of form, with comments and a history) | Medium | Works today with sheets and a script, also offline (LANGUAGE, "Steps an entry goes through"; `shell/demo/quote.html`, where the page draws the chart and the pretend service checks each step). Built since: `user()` in scripts, and sheets that only scripts write to (the `lock` operation). Different questions at each step are built too, as the optional `questions` extension (SPEC 8.6b) |
 | 4 | **SurveyJS**: plain answers, then opening forms, then saving them | Small, then medium | **Built**, as the optional `survey` extension (SPEC 8.7). Existing endpoints work unchanged. 78 public forms open, and ask the same questions as SurveyJS does |

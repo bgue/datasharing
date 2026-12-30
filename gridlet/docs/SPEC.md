@@ -558,7 +558,18 @@ choices Sizes.name
 - Choosing several: `list.many`. The cell holds them with commas, `Ham, Egg`; a plain entry sends an array.
 - **Tested against the real thing.** Random conditions, and 78 forms from SurveyJS's public examples with random answers, are asked of both engines: the same questions must be shown, needed and locked. The public forms aren't ours to include, so only the random ones are in the repository.
 
-**Collecting only** (`mode: 'collect'`). One blank form after another. There is no going back to earlier entries, no sheet behind the form and no way to change what was handed in; an entry can still be fixed while the service says it needs that. Once accepted, its values are removed from the device, because a shared tablet shouldn't show one person's answers to the next. This guides people; it isn't security. The service must refuse changes itself.
+**Collecting only. Built**, part of `forms`: `forms: { Visits: { service: 'clinic', mode: 'collect' } }`. For a tablet that people share: one blank form after another, a "Thank you" between them, no sheet behind the form and no way back to earlier entries.
+
+| Where answers could stay | What happens |
+|---|---|
+| The sheet, its history and the journal | A grid with such a form never keeps its book on the device, even with `keep`, and gives no `save` events. After each entry the book goes back to how it was, history and all. What the host changed meanwhile is put back |
+| The outbox | Holds the entry until the service accepts it (it must, to send it later). Then the whole record is deleted, with the service's remarks |
+| The screen | Fields are removed as soon as the entry is saved. **Start again** clears a form that someone left, after asking |
+
+- An entry the service wants changed (422) comes back at once if the person is still there. If someone else is typing by then, the form shows "1 needs fixing" instead, and whoever looks after the tablet opens it. So that entry's answers can be seen until it is fixed or dropped.
+- A half-filled form doesn't survive a reload. Elsewhere it does; here that would leave it on the device.
+- Rows get random ids, because the same blank row is used over and over. `on reply from …` doesn't run, as there is no row to put anything in, and a 409 needs someone to look.
+- **Limits:** a browser deletes from its database, but bytes may stay on the disk until it tidies up, as with anything it stores. Host pages see entries in `change` events, and what they do with them is theirs. This guides people; it isn't security. The service must refuse changes itself.
 
 **A small server, optional.** Nothing in Gridlet needs it. One program that a school or company can run itself, also the reference for C6.
 

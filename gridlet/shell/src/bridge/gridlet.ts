@@ -67,7 +67,7 @@ export interface Events {
   ready: void;
   change: ChangeEvent;
   select: Range;
-  /** At most once a second. The function gives the book. */
+  /** At most once a second. The function gives the book. Never where a form only collects. */
   save: () => Promise<Book>;
   /** How many entries are waiting to be sent, or need someone. */
   outbox: Counts;
@@ -176,7 +176,7 @@ class Grid implements Gridlet {
       const ended = new Promise<never>((_, no) => this.#ends.signal.addEventListener('abort', () => no(this.#ends.signal.reason as Error)));
       ended.catch(() => {});
       const csv = typeof options.book === 'string' ? options.book : null; let book = toBook(csv === null ? options.book as Book | Rows | undefined : undefined, this.#region());
-      const journal = this.#journal = new Journal(options.keep ?? null);
+      const journal = this.#journal = new Journal(this.#collects ? null : options.keep ?? null);
       await Promise.race([journal.open(), ended]);
       check();
       if (!journal.base) {
@@ -362,13 +362,26 @@ class Grid implements Gridlet {
   /** Allowed with `readOnly`: that is about people, and this is the host. */
   #load(book: Book, trusted: boolean): Promise<Result> {
     if (this.#gone) return Promise.reject(new GridletError('destroyed', words.destroyed));
-    return this.#session!.replace(book, trusted);
+    return this.#session!.replace(book, trusted).then(r => { if (this.#clean) { this.#clean = book; this.#since = []; } return r; });
   }
   async openFile(file: Blob, options: Opening = {}): Promise<Report & More> { this.#alive(); return (await this.#fileKit()).open(this.#filing(), file, { name: file instanceof File ? file.name : '', ...options }); }
   async saveFile(options?: Saving): Promise<Report & More & { file: File }> { this.#alive(); return (await this.#fileKit()).save(this.#filing(), options); }
   #alive() { if (this.#gone) throw new GridletError('destroyed', words.destroyed); }
   /** Questions are part of forms, so they bring those too, and SurveyJS forms bring both. */
   #has(e: 'files' | 'excel' | 'forms' | 'questions' | 'survey') { const all = this.options.extensions; return !!all?.includes(e) || e === 'forms' && !!all?.includes('questions') || (e === 'forms' || e === 'questions') && !!all?.includes('survey'); }
+  /** A form that only collects: people share the device, so nothing they type into the book may stay on it. */
+  get #collects() { return this.#has('forms') && Object.values(this.options.forms ?? {}).some(f => typeof f !== 'string' && f.mode === 'collect'); }
+  /** The book without anyone's entry, and what the host has changed in it since. */
+  #clean: Book | null = null;
+  #since: Op[][] = [];
+  async #fresh() {
+    if (this.#clean) {
+      await this.#session!.replace(this.#clean, this.#journal!.trusted);
+      const all = this.#since; this.#since = []; if (!all.length) return;
+      for (const ops of all) await this.#send(this.#tx(ops), 'api').catch((e: Error) => { console.warn(`Gridlet: a change made while someone filled in a form couldn't be kept. ${e.message}`); });
+    }
+    this.#clean = await this.save(); this.#since = [];
+  }
   #region() { return nearestRegion(this.options.region ?? navigator.language); }
   #fileKit(): Promise<Files> { return loadFiles(this.#files()); }
   async #csv(text: string): Promise<Book> { return (await this.#fileKit()).book(text, this.#region(), refuse); }
@@ -387,13 +400,14 @@ class Grid implements Gridlet {
     if (!this.#has('forms')) return Promise.reject(new GridletError('not_on', words.formsOff));
     const { keep, user = '', services = {}, forms = {} } = this.options, session = this.#session!;
     return this.#kit ??= loadForms(this.#files(), {
-      home: keep === undefined ? passing() : 'k:' + keep, user, services, forms: Object.fromEntries(Object.entries(forms).map(([n, f]) => [n, typeof f === 'string' ? { service: f } : f])),
+      home: keep === undefined ? this.#collects ? 'c:' + location.pathname : passing() : 'k:' + keep, user, services, forms: Object.fromEntries(Object.entries(forms).map(([n, f]) => [n, typeof f === 'string' ? { service: f } : f])),
       ask: async r => this.#answered(await this.#send(r, 'user', r.ask === 'run')),
       still: f => session.exclusive(f),
       change: async (label, f, by = 'api') => {
         await this.#placed(async book => { const ops = await f(book); return ops ? this.#tx(ops, label, by) : { ask: 'outline' }; }); // that changes nothing
       },
       ...(this.#has('questions') ? { questions: () => part<typeof import('../questions/index')>(this.#files(), 'gridlet-questions.js') } : {}),
+      fresh: () => this.#fresh(),
       editing: () => this.status.editing,
       counts: c => this.#emit('outbox', c),
       refuse: (code, message) => new GridletError(code, message),
@@ -446,6 +460,8 @@ class Grid implements Gridlet {
   #tell(news: News) { try { this.#view?.tell?.(news); } catch (x) { reportError(x); } }
 
   #changed(entry: JournalEntry, source: Transaction | undefined, changes: Change[] | undefined, asked: 'user' | 'api') {
+    // All but what a form puts in for someone.
+    if (this.#clean && asked === 'api' && entry.j === 'do' && !(entry.tx.by === 'user' && entry.tx.id.startsWith('h' + this.#mark))) this.#since.push(entry.tx.ops);
     if (this.#listeners.get('change')?.size) {
       const undo = entry.j !== 'do', by = undo ? 'undo' as const : asked === 'api' ? 'api' as const : entry.tx.by;
       const event: ChangeEvent = { tx: undo ? entry.tx : entry.tx.id, label: source?.label ?? '', by };
@@ -464,7 +480,7 @@ class Grid implements Gridlet {
         this.#emit('change', event);
       });
     }
-    if (this.#gone) return; // `destroy` sends the last one
+    if (this.#gone || this.#collects) return; // `destroy` sends the last one
     this.#saveTimer ??= setTimeout(() => {
       this.#saveTimer = undefined; this.#lastSave = performance.now();
       this.#emit('save', () => this.save());
@@ -485,7 +501,7 @@ class Grid implements Gridlet {
       const stop = this.on('change', () => { changed = true; });
       await this.#session?.close(waiting ? async () => {
         await this.#events;
-        if (!changed || !this.#listeners.get('save')?.size) return;
+        if (!changed || this.#collects || !this.#listeners.get('save')?.size) return;
         const { book } = (await this.#session!.ask({ ask: 'save' }, 'api')).done;
         this.#emit('save', async () => book!); // the last chance to keep it
       } : undefined);

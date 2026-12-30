@@ -29,6 +29,8 @@ export interface FormOptions {
   one?: boolean;
   /** People see only the form, never the sheet behind it. */
   only?: boolean;
+  /** One blank form after another, for a tablet that people share. Nobody sees earlier entries or the sheet, the book isn't kept on the device, and an entry is forgotten once the service has accepted it. Needs `service`. */
+  mode?: 'collect';
 }
 export interface Host {
   home: string; user: string; services: Record<string, Service>;
@@ -42,6 +44,8 @@ export interface Host {
   change(label: string, f: (book: Outline) => Promise<Op[] | null>, /** Left out: the service. */ by?: 'user' | 'api'): Promise<void>;
   /** Questions are switched on: rules about when to ask, and the part of the window where they are set. */
   questions?: () => Promise<typeof import('../questions/index')>;
+  /** The book as it was before anyone filled in a form, history and all. The first call only remembers it. */
+  fresh(): Promise<void>;
   editing(): boolean;
   counts(c: Counts): void;
   refuse(code: 'not_on' | 'bad_value' | 'bad_range' | 'unknown', message: string): Error;
@@ -68,6 +72,10 @@ export const listOf = (checks: Check[]) => checks.find((c): c is Check & { check
 export const called = (f: Field, name = '') => same(f.label, name) || !!f.name && same(f.name, name);
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
+const cell = (f: Field, v: Json, dated = f.checks.some(c => c.check === 'date')): Content => v === null ? { t: 'blank' } : typeof v === 'number' ? { t: 'number', v } : typeof v === 'boolean' ? { t: 'bool', v } : dated && typeof v === 'string' && DATE.test(v) ? { t: 'date', v: fromIso(v) } : { t: 'text', v: Array.isArray(v) ? v.join(', ') : String(v) };
+/** For a row that won't stay. No two are the same, on any device, so a service never takes one for another. */
+export const anyRow = () => { const [a, b] = crypto.getRandomValues(new Uint32Array(2)); return (a! & 0xfffff) * 2 ** 32 + b!; };
+
 export class Kit {
   readonly outbox: Outbox;
   private g: Grid | null = null;
@@ -76,6 +84,7 @@ export class Kit {
   private out = button('out', '', () => { void this.queue(); });
   private book: Promise<string> | null = null;
   private counting = 0;
+  left: Counts = { waiting: 0, attention: 0, signIn: false };
   /** What a script has submitted, until its changes are kept. */
   private held: Parameters<Outbox['add']>[0][] = [];
   private start: (script: Id, handler: string, at: CellRef, reply: string) => void = () => {};
@@ -95,7 +104,7 @@ export class Kit {
     try { const s = new CSSStyleSheet(); s.replaceSync(css); g.root.adoptedStyleSheets.push(s); } catch { g.root.append(make('style', '', {}, css)); }
     this.out.hidden = true; g.line.el.insertBefore(this.out, g.line.el.querySelector('.do'));
     void this.count();
-    const first = Object.entries(this.host.forms).find(([, f]) => f.open || f.only);
+    const first = Object.entries(this.host.forms).find(([, f]) => f.open || f.only || f.mode);
     if (first) void this.open(first[0]).catch(e => g.notes.show((e as Error).message));
   }
   finish() { this.form?.finish(); }
@@ -111,26 +120,37 @@ export class Kit {
     ];
   }
   /** Opens the form of a sheet, at a row or at a new one. */
-  async open(name: string, row?: number) {
+  async open(name: string, row?: number, entry?: Entry) {
     const g = this.g; if (!g) return;
     const { outline } = await this.host.ask({ ask: 'outline' }), s = outline!.sheets.find(s => same(s.name, name));
     if (!s) throw this.host.refuse('unknown', `There is no sheet called "${name}".`);
+    const { mode, service } = this.options(s.name);
+    if (mode && !service) throw this.host.refuse('unknown', words.noTarget(s.name));
+    if (mode && row !== undefined) throw this.host.refuse('bad_range', words.onlyNew(s.name));
     await this.turn(s.id); this.form?.close();
     this.form = new Form(this, g, s.id, this.options(s.name), () => { this.form = null; });
+    if (mode) return this.form.go(null, entry);
     await this.form.go(this.options(s.name).one ? s.headings : row === undefined || row < s.headings || row >= s.dataRows ? null : row);
   }
   async openEntry(e: Entry) {
+    if (e.collect) { await this.open(e.form, undefined, e); return true; }
     const { places } = await this.host.ask({ ask: 'find_rows', sheet: e.sheet, ids: e.rows }).catch(() => ({ places: undefined })), at = places?.[0] ?? -1;
     if (at < 0) return false;
     const { outline } = await this.host.ask({ ask: 'outline' }); await this.open(outline!.sheets.find(s => s.id === e.sheet)!.name, at); return true;
   }
-  private queue() { return queueWindow(this, this.g!); }
-  options(sheet: string): FormOptions { return Object.entries(this.host.forms).find(([n]) => same(n, sheet))?.[1] ?? {}; }
+  /** `over`: what it opens from, if not the grid. */
+  queue(over?: HTMLElement) { return queueWindow(this, this.g!, over); }
+  options(sheet: string): FormOptions { const o = Object.entries(this.host.forms).find(([n]) => same(n, sheet))?.[1] ?? {}; return o.mode ? { ...o, only: true, one: true } : o; }
+  /** What an entry holds, as cells of a row. */
+  async refill(e: Entry, sheet: Id, row: number) {
+    const body = JSON.parse(e.body) as { rows: RowValues[] }, values = this.host.services[e.service]?.answers === 'plain' ? body as unknown as RowValues['values'] : body.rows[0]!.values, { fields } = await this.fields(sheet);
+    await this.host.change(words.fillIn, async () => Object.entries(values).flatMap(([name, v]): Op[] => { const f = fields.find(f => called(f, name)); return f && !f.fixed ? [{ op: 'set', at: { sheet, row, col: f.col, rows: 1, cols: 1 }, cells: [[cell(f, v)]] }] : []; }), 'user');
+  }
   /** Several changes at once are counted once. */
   private async count() {
     const n = ++this.counting; await Promise.resolve(); if (n !== this.counting) return;
     const c = await this.outbox.counts(); if (n !== this.counting) return;
-    this.host.counts(c);
+    this.left = c; this.host.counts(c);
     this.out.hidden = !c.waiting && !c.attention; this.out.classList.toggle('bad', !!c.attention);
     this.out.textContent = c.attention ? words.toFix(c.attention) : words.toSend(c.waiting);
     this.form?.told(); this.redraw?.();
@@ -163,9 +183,9 @@ export class Kit {
   say(c: Check, region: string) { return sentence(c, n => new Intl.NumberFormat(region, { maximumFractionDigits: 12 }).format(n), d => new Intl.DateTimeFormat(region, { timeZone: 'UTC' }).format(EPOCH + d * DAY)); }
 
   /** Checks rows and saves them in the outbox as one entry. `instead`: it takes the place of what someone else wrote. */
-  submit(id: Id, row: number, count: number, instead = false): Promise<Submitted> {
+  submit(id: Id, row: number, count: number, instead = false, /** What the row is called, in a form that only collects. */ as?: number): Promise<Submitted> {
     return this.host.still(async () => {
-      const r = await this.prepare(id, row, count, null, instead);
+      const r = await this.prepare(id, row, count, null, instead, as);
       return 'problems' in r ? r : { id: r.id, saved: await this.outbox.add(r) };
     });
   }
@@ -188,15 +208,15 @@ export class Kit {
     for (const l of heard) this.start(l.script, l.handler, { sheet: e.sheet, row, col: 0 }, `{"data":${e.data ?? 'null'}}`);
   }
   /** Checks rows and makes the entry. `to`: a service, '' for none, or null for the one that the host gave the sheet. */
-  private async prepare(id: Id, row: number, count: number, to: string | null, instead: boolean): Promise<Parameters<Outbox['add']>[0] | { problems: Fault[] }> {
-    const { host } = this, { outline, sheet, fields } = await this.fields(id), { service: own, version } = this.options(sheet.name), name = to ?? own;
+  private async prepare(id: Id, row: number, count: number, to: string | null, instead: boolean, as?: number): Promise<Parameters<Outbox['add']>[0] | { problems: Fault[] }> {
+    const { host } = this, { outline, sheet, fields } = await this.fields(id), { service: own, version, mode } = this.options(sheet.name), name = to ?? own;
     if (name === undefined) throw host.refuse('unknown', words.noTarget(sheet.name));
     const target = name ? find(host.services, name) : null, flat = target?.service.answers === 'plain', service = target?.name ?? '', path = target?.path;
     if (name && !target) throw host.refuse('unknown', words.noService(name));
     if (flat && count > 1) throw host.refuse('bad_range', words.oneRow(name));
     const width = Math.max(1, ...fields.map(f => f.col + 1)), at = { sheet: id, row, col: 0, rows: count, cols: width };
     const [{ failed, rows, asked = [] }, { values }] = await Promise.all([host.ask({ ask: 'check', at }), host.ask({ ask: 'read', at })]), problems: Fault[] = [], out: RowValues[] = [];
-    const ids = rows!.flatMap(r => Array.from({ length: r.count }, (_, i) => r.from + i)), label = (col: number) => fields.find(f => f.col === col)?.label;
+    const ids = mode ? Array.from({ length: count }, () => as ?? anyRow()) : rows!.flatMap(r => Array.from({ length: r.count }, (_, i) => r.from + i)), label = (col: number) => fields.find(f => f.col === col)?.label;
     values!.forEach((line, i) => {
       // What isn't asked isn't sent, though the sheet keeps it.
       const r = row + i, given: Record<string, Json> = {}, asks = fields.filter(f => !asked.some(a => a.is === 'hidden' && a.row === r && a.col === f.col));
@@ -211,7 +231,7 @@ export class Kit {
       for (const m of marks) { const field = m.col === undefined ? undefined : label(m.col); if (!problems.some(p => p.row === m.row && p.field === field)) problems.push({ row: m.row, ...(field === undefined ? {} : { field }), message: m.text }); }
     }
     if (problems.length) return { problems: problems.sort((a, b) => a.row - b.row) };
-    const entry = { id: key(), savedAt: new Date().toISOString(), form: sheet.name, service, ...(path ? { path } : {}), sheet: id, rows: ids };
+    const entry = { id: key(), savedAt: new Date().toISOString(), form: sheet.name, service, ...(path ? { path } : {}), ...(mode ? { collect: true } : {}), sheet: id, rows: ids };
     const body = JSON.stringify(flat ? out[0]!.values : { id: entry.id, book: await (this.book ??= this.outbox.named()), form: entry.form, ...(version === undefined ? {} : { formVersion: version }), savedAt: entry.savedAt, ...(instead ? { replace: true } : {}), rows: out });
     return { ...entry, body };
   }
@@ -228,8 +248,7 @@ export class Kit {
             const f = fields.find(f => called(f, name)); if (!f || f.fixed) continue;
             const at = { sheet: e.sheet, row, col: f.col, rows: 1, cols: 1 };
             const dated = typeof v === 'string' && DATE.test(v) && (f.checks.some(c => c.check === 'date') || (await host.ask({ ask: 'read', at })).values![0]![0]!.t === 'date');
-            const cell: Content = v === null ? { t: 'blank' } : typeof v === 'number' ? { t: 'number', v } : typeof v === 'boolean' ? { t: 'bool', v } : dated ? { t: 'date', v: fromIso(v as string) } : { t: 'text', v: Array.isArray(v) ? v.join(', ') : String(v) };
-            ops.push({ op: 'set', at, cells: [[cell]] });
+            ops.push({ op: 'set', at, cells: [[cell(f, v, dated)]] });
           }
         }
         return ops.length ? ops : null;

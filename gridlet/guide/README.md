@@ -128,6 +128,7 @@ Other parts are `cell`, `row-number`, `total`, `selection`, `line`, `button`, `m
 | `scripts: true` | People can write scripts, put dialogs together, and give them buttons |
 | `services` | Your web addresses that scripts and forms may use |
 | `extensions: ['files', 'excel', 'forms']` | People can open and save files; Excel files; forms that wait while offline. Each is downloaded when first used |
+| `forms: { Visits: { service: 'clinic', mode: 'collect' } }` | A shared tablet: one blank form after another. Nobody sees earlier entries, and each is forgotten once your service accepts it |
 | `extensions: ['survey']` | People can also open and save SurveyJS forms. Brings `forms` and `questions` |
 | `services: { shop: { url, answers: 'plain', accept: 'any' } }` | Sends what SurveyJS would send: one flat object for each entry, and any 2xx answer is a yes |
 | `trusted: false` | For a book from a stranger: its scripts stay off |

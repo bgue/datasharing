@@ -26,7 +26,8 @@ let shopping;
 const shop = () => shopping ??= (async () => {
   showOrders(); const { createGridlet } = await import('./gridlet.js');
   const names = ['name', 'item', 'quantity', 'price', 'total', 'day', 'answer'], check = [[1, { check: 'needed' }, { check: 'list', values: ['Lemonade', 'Cookies', 'Muffins', 'Juice'] }], [2, { check: 'needed' }, { check: 'number', min: 1, whole: true }], [5, { check: 'date' }]];
-  const grid = await createGridlet($('orders'), { assetBase: './', keep: 'tryout-orders', user: 'shop', extensions: ['forms', 'questions'], services: { shop: { url: 'https://shop.example/orders', send: receive } }, forms: { Orders: { service: 'shop', title: 'Order from the stall', given: ['answer'] } } });
+  const options = { assetBase: './', keep: 'tryout-orders', user: 'shop', extensions: ['forms', 'questions'], services: { shop: { url: 'https://shop.example/orders', send: receive } }, forms: { Orders: { service: 'shop', title: 'Order from the stall', given: ['answer'] } } };
+  let grid = await createGridlet($('orders'), options);
   if (!(await grid.save()).sheets[0].columns.some(c => c.name)) {
     await grid.apply({ ops: [{ op: 'name', target: { target: 'sheet', sheet: 's1' }, to: 'Orders' }, ...names.map((to, column) => ({ op: 'name', target: { target: 'column', sheet: 's1', column }, to })),
       ...check.map(([column, ...checks]) => ({ op: 'check', sheet: 's1', column, checks })),
@@ -36,6 +37,13 @@ const shop = () => shopping ??= (async () => {
   }
   $('offline').onchange = () => grid.outbox.hold($('offline').checked); if ($('offline').checked) await grid.outbox.hold(true);
   await grid.openForm('Orders');
+  // The same form for a tablet that people share. It starts from a copy without anyone's orders.
+  $('collect').onchange = async () => {
+    $('collect').disabled = true; const on = $('collect').checked, book = await grid.save(); book.sheets[0].cells = []; await grid.destroy();
+    grid = await createGridlet($('orders'), on ? { ...options, book, forms: { Orders: { ...options.forms.Orders, mode: 'collect' } } } : options);
+    if ($('offline').checked) await grid.outbox.hold(true); if (!on) await grid.openForm('Orders'); $('collect').disabled = false;
+  };
+  $('collect').disabled = false;
 })();
 const help = show => { $('help').hidden = !show; $('tips').setAttribute('aria-expanded', show); };
 $('tips').onclick = () => help($('help').hidden);
