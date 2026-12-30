@@ -12,7 +12,7 @@
   .mutes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
   .mutes button { min-width: 0; min-height: 44px; padding: 4px 2px; border-radius: 10px; border: 2px solid var(--c); background: var(--panel2); color: var(--text); font: 700 12px/1.2 system-ui, sans-serif; touch-action: manipulation; cursor: pointer; }
   .mutes button.off { opacity: .5; border-style: dashed; text-decoration: line-through; }
-  @media (max-height: 500px) { .wrap .panel .stage.box { height: calc(100vh - 124px); min-height: 200px; } }
+  @media (max-height: 500px) { .wrap .panel .stage.box, .wrap .panel .stage.box canvas#cv { height: calc(100vh - 124px) !important; min-height: 200px !important; } }
 </style>
 <link rel="stylesheet" href="sonic-layout.css">
 </head>
