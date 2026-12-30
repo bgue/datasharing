@@ -52,6 +52,7 @@
 <script src="sonic-page.js"></script>
 <script src="sonic-stage.js"></script>
 <script src="sonic-drift.js"></script>
+<script src="sonic-records.js"></script>
 <script src="sonic-vinyl.js"></script>
 <script>
 /* ============================================================
@@ -70,51 +71,7 @@ const KIND = ['keys', 'pad', 'choir', 'glass'], PARTS = ['Drums', 'Bass', 'Chord
 let side = 33, parts = 31, lazy = 5, dust = 4, spin = 0, spun = 0, push = 0, thump = 0, lit = [0, 0, 0, 0, 0], horn = Array(8).fill(0), pat = null, now16 = 0, rec = 0, ring = 3, gap = 3;
 const recSel = document.querySelector('#main ~ .row label select'), gapSel = document.querySelector('#echoRow select');
 
-// ---------- The named records ----------
-// Two bars of drums, four bars of everything else. bass: [step, scale step up from the root, loudness]. tune: [step 0-63, scale step].
-// kit: kick [from Hz, to Hz, seconds], snare [Hz, noise Hz, seconds, loudness], hat [Hz, seconds]
-const RECORDS = [
-  { name: 'Massive Attack', bpm: 77, key: 9, scale: 'mixo', stack: [0, 4, 8], v: 0, lazy: 2, dust: 3, echo: 34, ring: 5, gap: 3, lead: 'pluck', leadName: 'Harpsichord',
-    kit: { kick: [98, 41, .42], snare: [180, 1500, .2, .4], hat: [6800, .035] },
-    kick: ['x.......x.......', 'x......xx.......'], snare: ['....x.......x...', '....x.......x..g'], hat: ['..x...x...x...x.', '..x...x...x.x.x.'], rim: ['..........x.....', '......x.........'],
-    roots: [0, 0, 3, 6], bass: [[[0, 0, 27], [6, 0, 18], [11, 2, 20]], [[0, 0, 27], [10, 0, 20], [14, -1, 18]]], chord: [0], tune: [[4, 9], [8, 7], [14, 8], [36, 9], [40, 7], [46, 4], [52, 5]],
-    say: 'Slow and heavy, with a bass line that leaves big gaps.', hear: 'Teardrop, 1998' },
-  { name: 'Portishead', bpm: 70, key: 9, scale: 'spooky', stack: [0, 2, 4, 8], v: 0, lazy: 4, dust: 9, echo: 22, ring: 3, gap: 4, lead: 'saw', leadName: 'Theremin',
-    kit: { kick: [140, 52, .24], snare: [232, 2300, .17, .55], hat: [7200, .05] },
-    kick: ['x.....x...x.....', 'x..x......x..x..'], snare: ['....x.......x...', '....x..g....x...'], hat: ['x.x.x.x.x.x.x.x.'], rim: ['................'],
-    roots: [0, 3, 0, 4], bass: [[[0, 0, 26], [3, 0, 16], [8, 2, 20], [14, 1, 17]]], chord: [0, 8], tune: [[8, 7], [16, 9], [24, 8], [40, 7], [48, 6], [56, 7]],
-    say: 'Like a spy film on a worn-out record. The high wobbly part copies a theremin.', hear: 'Roads, 1994' },
-  { name: 'Björk', bpm: 73, key: 1, scale: 'minor', stack: [0, 4, 7, 9], v: 1, lazy: 0, dust: 0, echo: 26, ring: 4, gap: 3, lead: 'bell', leadName: 'Music box',
-    kit: { kick: [170, 38, .5], snare: [320, 4200, .07, .5], hat: [9800, .02] },
-    kick: ['x..x......x..x..', 'x.....x..x......'], snare: ['....x..g.g..x...', '....x.g.....x.gg'], hat: ['..xx..x...x..xx.', 'x.x...xxx...x...'], rim: ['.x...x.....x....', '...x....x.x...x.'],
-    roots: [0, 4, 1, 5], bass: [[[0, 0, 27], [10, 0, 18]]], chord: [0], tune: [[2, 9], [5, 11], [8, 8], [21, 9], [24, 13], [34, 11], [37, 9], [40, 12], [56, 8]],
-    say: 'Big warm strings over a small, crunchy, broken-up beat.', hear: 'Jóga, 1997' },
-  { name: 'DJ Shadow', bpm: 80, key: 7, scale: 'minor', stack: [0, 2, 4], v: 2, lazy: 3, dust: 8, echo: 20, ring: 3, gap: 3, lead: 'pluck', leadName: 'Plucked strings',
-    kit: { kick: [150, 58, .2], snare: [205, 2000, .24, .62], hat: [6400, .07] },
-    kick: ['x.x.......xx....', 'x.x....x..x..x..'], snare: ['....x..g.g..x...', '....x..g.g..x.g.'], hat: ['x.x.x.x.x.x.x.x.', 'x.x.x.xxx.x.x.o.'], rim: ['................'],
-    roots: [0, 5, 2, 6], bass: [[[0, 0, 26], [2, 0, 18], [10, 4, 21], [13, 2, 18]]], chord: [0, 10], tune: [[0, 7], [6, 9], [12, 11], [32, 7], [38, 9], [44, 8], [50, 6]],
-    say: 'Busy, loud drums, the sort you find on old funk records.', hear: 'Midnight in a Perfect World, 1996' },
-  { name: 'Air', bpm: 79, key: 11, scale: 'dorian', stack: [0, 2, 4, 6], v: 0, lazy: 3, dust: 2, echo: 28, ring: 4, gap: 4, lead: 'flute', leadName: 'Flute',
-    kit: { kick: [118, 50, .2], snare: [190, 1700, .13, .32], hat: [8200, .04] },
-    kick: ['x.....x.x.......', 'x.....x.x..x....'], snare: ['....x.......x...'], hat: ['x.xxx.xxx.xxx.xx', 'x.xxx.xxx.xxx.o.'], rim: ['................'],
-    roots: [0, 0, 6, 3], bass: [[[0, 0, 27], [3, 4, 19], [6, 7, 20], [8, 0, 24], [11, 2, 18], [14, 4, 19]], [[0, 0, 27], [6, 4, 19], [8, 7, 21], [10, 6, 18], [12, 4, 20]]], chord: [2, 10], tune: [[0, 11], [12, 9], [16, 8], [32, 7], [40, 9], [44, 11], [48, 10]],
-    say: 'Soft and sunny. The bass guitar has the tune most of the time.', hear: 'La femme d\'argent, 1998' },
-  { name: 'Boards of Canada', bpm: 84, key: 9, scale: 'mixo', stack: [0, 3, 4, 7], v: 1, lazy: 1, dust: 7, echo: 32, ring: 6, gap: 6, lead: 'wobble', leadName: 'Old synth',
-    kit: { kick: [130, 48, .26], snare: [210, 1300, .16, .42], hat: [5200, .05] },
-    kick: ['x.....x.x.......', 'x..x....x.....x.'], snare: ['....x.......x...'], hat: ['..x...x...x...x.', '..x..xx...x...x.'], rim: ['................'],
-    roots: [0, 5, 3, 1], bass: [[[0, 0, 25], [8, 0, 18]]], chord: [0], tune: [[0, 9], [6, 8], [12, 7], [22, 9], [32, 11], [38, 9], [44, 8], [54, 6]],
-    say: 'Like the music from an old school science film, a bit out of tune on purpose.', hear: 'Roygbiv, 1998' },
-  { name: 'J Dilla', bpm: 94, key: 8, scale: 'major', stack: [2, 4, 6, 8], v: 0, lazy: 9, dust: 6, echo: 12, ring: 2, gap: 3, lead: 'horn', leadName: 'Horn',
-    kit: { kick: [125, 46, .22], snare: [240, 2100, .13, .6], hat: [7000, .045] },
-    kick: ['x..x...x..x.....', 'x......x.xx....x'], snare: ['....x.......x...'], hat: ['x.xxx.x.x.xxx.x.', 'x.x.x.xxx.x.xxx.'], rim: ['................', '..............x.'],
-    roots: [0, 3, 1, 4], bass: [[[0, 0, 27], [3, 0, 20], [7, 4, 20], [10, 2, 22]], [[0, 0, 27], [7, 0, 21], [9, 2, 19], [11, 4, 20], [15, -1, 17]]], chord: [0, 7], tune: [[4, 9], [7, 8], [10, 7], [36, 11], [42, 9]],
-    say: 'The beat trips and catches itself. Turn Lazy down to 0 to hear it stand up straight.', hear: 'the album Donuts, 2006' },
-  { name: 'Nujabes', bpm: 98, key: 2, scale: 'dorian', stack: [0, 2, 6, 8], v: 0, lazy: 5, dust: 5, echo: 18, ring: 3, gap: 3, lead: 'flute', leadName: 'Flute',
-    kit: { kick: [120, 48, .22], snare: [200, 1800, .17, .42], hat: [7400, .04] },
-    kick: ['x......x..x.....', 'x..x...x..x.....'], snare: ['....x.......x...', '....x.......x..g'], hat: ['x.x.x.x.x.x.x.x.', 'x.x.x.x.x.x.x.o.'], rim: ['...x......x.....', '................'],
-    roots: [1, 4, 0, 0], bass: [[[0, 0, 26], [7, 4, 18], [10, 0, 22], [14, 2, 18]]], chord: [0, 6, 11], tune: [[0, 7], [3, 8], [6, 9], [12, 11], [18, 9], [24, 7], [38, 8], [44, 9], [50, 7]],
-    say: 'Jazz piano and flute over a hip hop beat. A lot of study beats come from here.', hear: 'Aruarian Dance, 2004' }
-];
+const RECORDS = SonicRecords.list;   // the named ones, in sonic-records.js
 // ---------- Scratch moves ----------
 // Each push of the record: [starts at, lasts, 1 forward or -1 back, the bits where the sound is on (0 to 1 of the push)]. In 16ths.
 const ON = [[0, 1]], chop = (n, w) => Array.from({ length: n }, (_, i) => [i / n, (i + w) / n]);

@@ -1,0 +1,87 @@
+/* sonic-records.js: beats in the style of eight records. New beats, not copies of the real ones.
+   Dusty Crate (#52) plays them as they are. 808 Grid (#01) and Keys and Steps (#58) turn them into their own kind of loop:
+     SonicRecords.list
+     SonicRecords.key(R)          'A sharp', say
+     SonicRecords.grid(R, scale)  two bars for the 808: { drums: [bar][kick, snare, clap, hat, open hat, cowbell][step], notes: [bar][bass, pluck, pad, bell][step] }. scale: the five semitones a square can have
+     SonicRecords.loop(R)         four bars for Keys and Steps: { pads: { pad: [kind, note or notes, name, colour, how loud, rings] }, beat: [pad][step], tune: [step] }
+   Two bars of drums, four bars of everything else. bass: [step, scale step up from the root, loudness]. tune: [step 0-63, scale step].
+   kit: kick [from Hz, to Hz, seconds], snare [Hz, noise Hz, seconds, loudness], hat [Hz, seconds]. In a drum line: x a hit, g a quiet one, o an open hat. */
+(function () {
+  'use strict';
+  const RECORDS = [
+    { name: 'Massive Attack', bpm: 77, key: 9, scale: 'mixo', stack: [0, 4, 8], v: 0, lazy: 2, dust: 3, echo: 34, ring: 5, gap: 3, lead: 'pluck', leadName: 'Harpsichord',
+      kit: { kick: [98, 41, .42], snare: [180, 1500, .2, .4], hat: [6800, .035] },
+      kick: ['x.......x.......', 'x......xx.......'], snare: ['....x.......x...', '....x.......x..g'], hat: ['..x...x...x...x.', '..x...x...x.x.x.'], rim: ['..........x.....', '......x.........'],
+      roots: [0, 0, 3, 6], bass: [[[0, 0, 27], [6, 0, 18], [11, 2, 20]], [[0, 0, 27], [10, 0, 20], [14, -1, 18]]], chord: [0], tune: [[4, 9], [8, 7], [14, 8], [36, 9], [40, 7], [46, 4], [52, 5]],
+      say: 'Slow and heavy, with a bass line that leaves big gaps.', hear: 'Teardrop, 1998' },
+    { name: 'Portishead', bpm: 70, key: 9, scale: 'spooky', stack: [0, 2, 4, 8], v: 0, lazy: 4, dust: 9, echo: 22, ring: 3, gap: 4, lead: 'saw', leadName: 'Theremin',
+      kit: { kick: [140, 52, .24], snare: [232, 2300, .17, .55], hat: [7200, .05] },
+      kick: ['x.....x...x.....', 'x..x......x..x..'], snare: ['....x.......x...', '....x..g....x...'], hat: ['x.x.x.x.x.x.x.x.'], rim: ['................'],
+      roots: [0, 3, 0, 4], bass: [[[0, 0, 26], [3, 0, 16], [8, 2, 20], [14, 1, 17]]], chord: [0, 8], tune: [[8, 7], [16, 9], [24, 8], [40, 7], [48, 6], [56, 7]],
+      say: 'Like a spy film on a worn-out record. The high wobbly part copies a theremin.', hear: 'Roads, 1994' },
+    { name: 'Björk', bpm: 73, key: 1, scale: 'minor', stack: [0, 4, 7, 9], v: 1, lazy: 0, dust: 0, echo: 26, ring: 4, gap: 3, lead: 'bell', leadName: 'Music box',
+      kit: { kick: [170, 38, .5], snare: [320, 4200, .07, .5], hat: [9800, .02] },
+      kick: ['x..x......x..x..', 'x.....x..x......'], snare: ['....x..g.g..x...', '....x.g.....x.gg'], hat: ['..xx..x...x..xx.', 'x.x...xxx...x...'], rim: ['.x...x.....x....', '...x....x.x...x.'],
+      roots: [0, 4, 1, 5], bass: [[[0, 0, 27], [10, 0, 18]]], chord: [0], tune: [[2, 9], [5, 11], [8, 8], [21, 9], [24, 13], [34, 11], [37, 9], [40, 12], [56, 8]],
+      say: 'Big warm strings over a small, crunchy, broken-up beat.', hear: 'Jóga, 1997' },
+    { name: 'DJ Shadow', bpm: 80, key: 7, scale: 'minor', stack: [0, 2, 4], v: 2, lazy: 3, dust: 8, echo: 20, ring: 3, gap: 3, lead: 'pluck', leadName: 'Plucked strings',
+      kit: { kick: [150, 58, .2], snare: [205, 2000, .24, .62], hat: [6400, .07] },
+      kick: ['x.x.......xx....', 'x.x....x..x..x..'], snare: ['....x..g.g..x...', '....x..g.g..x.g.'], hat: ['x.x.x.x.x.x.x.x.', 'x.x.x.xxx.x.x.o.'], rim: ['................'],
+      roots: [0, 5, 2, 6], bass: [[[0, 0, 26], [2, 0, 18], [10, 4, 21], [13, 2, 18]]], chord: [0, 10], tune: [[0, 7], [6, 9], [12, 11], [32, 7], [38, 9], [44, 8], [50, 6]],
+      say: 'Busy, loud drums, the sort you find on old funk records.', hear: 'Midnight in a Perfect World, 1996' },
+    { name: 'Air', bpm: 79, key: 11, scale: 'dorian', stack: [0, 2, 4, 6], v: 0, lazy: 3, dust: 2, echo: 28, ring: 4, gap: 4, lead: 'flute', leadName: 'Flute',
+      kit: { kick: [118, 50, .2], snare: [190, 1700, .13, .32], hat: [8200, .04] },
+      kick: ['x.....x.x.......', 'x.....x.x..x....'], snare: ['....x.......x...'], hat: ['x.xxx.xxx.xxx.xx', 'x.xxx.xxx.xxx.o.'], rim: ['................'],
+      roots: [0, 0, 6, 3], bass: [[[0, 0, 27], [3, 4, 19], [6, 7, 20], [8, 0, 24], [11, 2, 18], [14, 4, 19]], [[0, 0, 27], [6, 4, 19], [8, 7, 21], [10, 6, 18], [12, 4, 20]]], chord: [2, 10], tune: [[0, 11], [12, 9], [16, 8], [32, 7], [40, 9], [44, 11], [48, 10]],
+      say: 'Soft and sunny. The bass guitar has the tune most of the time.', hear: 'La femme d\'argent, 1998' },
+    { name: 'Boards of Canada', bpm: 84, key: 9, scale: 'mixo', stack: [0, 3, 4, 7], v: 1, lazy: 1, dust: 7, echo: 32, ring: 6, gap: 6, lead: 'wobble', leadName: 'Old synth',
+      kit: { kick: [130, 48, .26], snare: [210, 1300, .16, .42], hat: [5200, .05] },
+      kick: ['x.....x.x.......', 'x..x....x.....x.'], snare: ['....x.......x...'], hat: ['..x...x...x...x.', '..x..xx...x...x.'], rim: ['................'],
+      roots: [0, 5, 3, 1], bass: [[[0, 0, 25], [8, 0, 18]]], chord: [0], tune: [[0, 9], [6, 8], [12, 7], [22, 9], [32, 11], [38, 9], [44, 8], [54, 6]],
+      say: 'Like the music from an old school science film, a bit out of tune on purpose.', hear: 'Roygbiv, 1998' },
+    { name: 'J Dilla', bpm: 94, key: 8, scale: 'major', stack: [2, 4, 6, 8], v: 0, lazy: 9, dust: 6, echo: 12, ring: 2, gap: 3, lead: 'horn', leadName: 'Horn',
+      kit: { kick: [125, 46, .22], snare: [240, 2100, .13, .6], hat: [7000, .045] },
+      kick: ['x..x...x..x.....', 'x......x.xx....x'], snare: ['....x.......x...'], hat: ['x.xxx.x.x.xxx.x.', 'x.x.x.xxx.x.xxx.'], rim: ['................', '..............x.'],
+      roots: [0, 3, 1, 4], bass: [[[0, 0, 27], [3, 0, 20], [7, 4, 20], [10, 2, 22]], [[0, 0, 27], [7, 0, 21], [9, 2, 19], [11, 4, 20], [15, -1, 17]]], chord: [0, 7], tune: [[4, 9], [7, 8], [10, 7], [36, 11], [42, 9]],
+      say: 'The beat trips and catches itself. Turn Lazy down to 0 to hear it stand up straight.', hear: 'the album Donuts, 2006' },
+    { name: 'Nujabes', bpm: 98, key: 2, scale: 'dorian', stack: [0, 2, 6, 8], v: 0, lazy: 5, dust: 5, echo: 18, ring: 3, gap: 3, lead: 'flute', leadName: 'Flute',
+      kit: { kick: [120, 48, .22], snare: [200, 1800, .17, .42], hat: [7400, .04] },
+      kick: ['x......x..x.....', 'x..x...x..x.....'], snare: ['....x.......x...', '....x.......x..g'], hat: ['x.x.x.x.x.x.x.x.', 'x.x.x.x.x.x.x.o.'], rim: ['...x......x.....', '................'],
+      roots: [1, 4, 0, 0], bass: [[[0, 0, 26], [7, 4, 18], [10, 0, 22], [14, 2, 18]]], chord: [0, 6, 11], tune: [[0, 7], [3, 8], [6, 9], [12, 11], [18, 9], [24, 7], [38, 8], [44, 9], [50, 7]],
+      say: 'Jazz piano and flute over a hip hop beat. A lot of study beats come from here.', hear: 'Aruarian Dance, 2004' }
+  ];
+  // For the other two pages.  two: the roots of the 808's two bars, picked so their notes are among the five it has.  snd: the sounds on Keys and Steps [chords, tune]
+  const MORE = [
+    { two: [0, 6], snd: ['sepiano', 'harpsi'] }, { two: [0, 4], snd: ['sepiano', 'v3'] }, { two: [0, 4], snd: ['sstrings', 'musicbox'] }, { two: [0, 5], snd: ['schoir', 'pizz'] },
+    { two: [0, 0], snd: ['sepiano', 'flute'] }, { two: [0, 5], snd: ['sstrings', 'v3'] }, { two: [0, 3], snd: ['sepiano', 'trumpet'] }, { two: [0, 4], snd: ['sepiano', 'flute'] }];
+  RECORDS.forEach((R, i) => Object.assign(R, MORE[i]));
+  const SCALE = { mixo: [0, 2, 4, 5, 7, 9, 10], spooky: [0, 2, 3, 5, 7, 8, 11], minor: [0, 2, 3, 5, 7, 8, 10], dorian: [0, 2, 3, 5, 7, 9, 10], major: [0, 2, 4, 5, 7, 9, 11] };
+  const NAMES = ['C', 'C sharp', 'D', 'E flat', 'E', 'F', 'F sharp', 'G', 'G sharp', 'A', 'B flat', 'B'], on = (list, bar) => list[bar % list.length];
+  const semi = (R, d) => { const s = SCALE[R.scale], o = Math.floor(d / 7); return s[d - o * 7] + 12 * o; };   // scale step -> semitones up from the key
+  function grid(R, five) {
+    const near = (d) => { const x = ((semi(R, d) % 12) + 12) % 12; let best = 0; five.forEach((v, i) => { const q = (y) => { const k = Math.abs(((y % 12) + 12) % 12 - x); return Math.min(k, 12 - k); }; if (q(v) < q(five[best])) best = i; }); return best; };
+    const out = { drums: [], notes: [] };
+    [0, 1].forEach((bar) => {
+      const line = (p, c) => on(p, bar).split('').map((x) => c.indexOf(x) >= 0), none = () => Array(16).fill(-1), bass = none(), tune = none(), pad = none(), root = R.two[bar];
+      on(R.bass, bar).forEach(([at, d]) => { bass[at] = near(root + d); }); R.chord.forEach((at) => { pad[at] = near(root + 2); }); R.tune.forEach(([at, d]) => { if (at >> 4 === bar * 2) tune[at & 15] = near(d); });
+      out.drums.push([line(R.kick, 'x'), line(R.snare, 'x'), Array(16).fill(false), line(R.hat, 'x'), line(R.hat, 'o'), Array(16).fill(false)]); out.notes.push(R.lead === 'bell' || R.lead === 'wobble' ? [bass, none(), pad, tune] : [bass, tune, pad, none()]);
+    });
+    return out;
+  }
+  function loop(R) {
+    const beat = Array.from({ length: 16 }, () => Array(64).fill(0)), pads = { 0: ['d', 36, 'Kick', 0, 6, 1], 1: ['d', 38, 'Snare', 1, 5, 1], 2: ['d', 42, 'Hat', 2, 2, 1], 3: ['d', 46, 'Open hat', 2, 2, 1], 5: ['d', 37, 'Rim', 1, 2, 1] }, n = 7;
+    if (R.snare.join('').indexOf('g') >= 0) pads[4] = ['d', 38, 'Soft snare', 1, 0, 1];
+    for (let i = 0; i < 64; i++) { const bar = i >> 4, s = i & 15, c = (p) => on(p, bar)[s], h = c(R.hat); if (c(R.kick) === 'x') beat[0][i] = 1; if (c(R.snare) === 'x') beat[1][i] = 1; if (c(R.snare) === 'g') beat[4][i] = 1; if (h === 'x') beat[2][i] = s % 4 ? 1 : 2; if (h === 'o') beat[3][i] = 1; if (c(R.rim) === 'x') beat[5][i] = 1; }
+    // Four pads of bass: the notes it plays most. One that has no pad goes to the closest.
+    let low = 24 + R.key; if (low < 28) low += 12; const hits = [], count = {}; R.roots.forEach((r, bar) => on(R.bass, bar).forEach(([at, d]) => { const x = low + semi(R, r + d < 0 ? r + d + n : r + d); hits.push([bar * 16 + at, x]); count[x] = (count[x] || 0) + 1; }));
+    const most = Object.keys(count).map(Number).sort((a, b) => count[b] - count[a]).slice(0, 4); [4, 2, 6, 3].forEach((d) => { const x = low + semi(R, d); if (most.length < 4 && most.indexOf(x) < 0) most.push(x); }); most.sort((a, b) => a - b);
+    most.forEach((x, k) => { pads[8 + k] = ['n', [x], 'Bass ' + NAMES[x % 12], 4, 3, 4, 'sbassgtr']; }); hits.forEach(([at, x]) => { let k = 0; most.forEach((y, j) => { if (Math.abs(y - x) < Math.abs(most[k] - x)) k = j; }); beat[8 + k][at] = 1; });
+    // Four pads of chords
+    const roots = R.roots.filter((r, k, a) => a.indexOf(r) === k); [4, 3, 5, 1].forEach((r) => { if (roots.length < 4 && roots.indexOf(r) < 0) roots.push(r); });
+    roots.forEach((r, k) => { const x = R.key + semi(R, r), third = semi(R, r + 2) - semi(R, r); pads[12 + k] = ['n', R.stack.map((d) => 48 + R.key + semi(R, r + d)).filter((v, j, a) => a.indexOf(v) === j).sort((a, b) => a - b), NAMES[x % 12] + (third === 3 ? ' minor' : ''), 6, 0, R.chord.length > 1 ? 6 : 14, R.snd[0]]; });
+    R.roots.forEach((r, bar) => R.chord.forEach((at) => { beat[12 + roots.indexOf(r)][bar * 16 + at] = 1; }));
+    const tune = Array(64).fill(0); const top = R.key + Math.max.apply(null, R.tune.map((x) => semi(R, x[1]))), down = top > 26 ? 12 : 0; R.tune.forEach(([at, d], k) => { const next = k + 1 < R.tune.length ? R.tune[k + 1][0] : 64; tune[at] = { n: 60 + R.key + semi(R, d) - down, s: false, a: false }; for (let i = at + 1; i < Math.min(next, at + 6); i++) tune[i] = -1; });
+    return { pads, beat, tune };
+  }
+  window.SonicRecords = { list: RECORDS, key: (R) => NAMES[R.key], grid, loop };
+})();

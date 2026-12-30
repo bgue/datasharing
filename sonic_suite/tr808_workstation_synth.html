@@ -46,14 +46,22 @@
         <option value="lcd">Cowbell party</option>
         <option value="kraftwerk">Robot highway</option>
         <option value="daftpunk">Disco night</option>
+        <optgroup label="In the style of" id="styles"></optgroup>
       </select></label>
     <label class="t">BPM <input id="bpmSlider" type="range" min="20" max="180" value="122" /> <b id="bpmVal">122</b></label>
     <label class="t">Key <select id="rootSelect">
+        <option value="49">G</option>
+        <option value="51.91">G♯</option>
         <option value="55">A</option>
+        <option value="58.27">B♭</option>
         <option value="61.74">B</option>
         <option value="65.41">C</option>
+        <option value="69.3">C♯</option>
         <option value="73.42" selected>D</option>
+        <option value="77.78">E♭</option>
         <option value="82.41">E</option>
+        <option value="87.31">F</option>
+        <option value="92.5">F♯</option>
       </select></label>
     <label class="t wide">Notes <select id="modeSelect">
         <optgroup label="Simple">
@@ -81,6 +89,7 @@
           <option value="hungarian">Mysterious (Hungarian minor)</option>
         </optgroup>
       </select></label>
+    <p class="hint" id="presetSay" aria-live="polite" style="flex:1 1 100%" hidden></p>
   </section>
   <section class="panel">
       <label class="slide"><span>Crunch</span><input id="driveSlider" type="range" min="0" max="1" step="0.02" value="0.25" /><b id="driveVal">25%</b></label>
@@ -105,6 +114,7 @@
 </main>
 
   <script src="sonic-stage.js"></script>
+  <script src="sonic-records.js"></script>
   <script>
     const MODES = {
       fifths: [1, 1.5, 2.0, 2.25, 3.0],
@@ -505,7 +515,21 @@
     });
     document.getElementById('rootSelect').addEventListener('change', (e) => { rootHz = Number(e.target.value); renderGrids(); });
     document.getElementById('modeSelect').addEventListener('change', (e) => { currentMode = e.target.value; renderGrids(); });
-    document.getElementById('presetSelect').addEventListener('change', (e) => { loadPreset(e.target.value); });
+    // The beats Dusty Crate has, on this grid: two bars, with their own speed, key and notes
+    SonicRecords.list.forEach((R, i) => document.getElementById('styles').appendChild(new Option(R.name, 'r' + (i + 1))));
+    let styled = false;
+    function setTo(id, v) { const e = document.getElementById(id); if (e.value === String(v)) return; e.value = v; e.dispatchEvent(new Event(e.type === 'range' ? 'input' : 'change', { bubbles: true })); }
+    function loadStyle(R) {
+      const root = { 1: 69.3, 2: 73.42, 7: 49, 8: 51.91, 9: 55, 11: 61.74 }[R.key], mode = { mixo: 'mixolydian', spooky: 'harmminor' }[R.scale] || R.scale, g = SonicRecords.grid(R, MODES[mode].map((r) => Math.round(12 * Math.log2(r))));
+      setTo('bpmSlider', R.bpm); setTo('rootSelect', root); setTo('modeSelect', mode); if (stepCount !== 16) setTo('timeSigSelect', 16);
+      g.drums.forEach((b, k) => b.forEach((row, i) => { drumPatterns[k][i] = row; })); g.notes.forEach((b, k) => b.forEach((row, i) => { synthPatterns[k][i] = row; })); accentPattern.forEach((b) => b.fill(false));
+      barCount = 2; currentBar = 0; followBar = true; styled = true; renderGrids();
+    }
+    document.getElementById('presetSelect').addEventListener('change', (e) => {
+      if (window.__sonicGuest) return; const R = SonicRecords.list[+(/^r(\d+)$/.exec(e.target.value) || [])[1] - 1], say = document.getElementById('presetSay'); say.hidden = !R;
+      if (!R) { if (styled) { setTo('bpmSlider', 122); setTo('rootSelect', 73.42); setTo('modeSelect', 'fifths'); styled = false; } return loadPreset(e.target.value); }
+      loadStyle(R); say.textContent = `Two bars at ${R.bpm} BPM. ${R.lazy > 7 ? 'The beat trips and catches itself. This grid plays it straight, so try it on Keys and Steps too.' : R.say} To hear the real thing, look for ${R.hear}.`;
+    });
     document.getElementById('skinSelect').addEventListener('change', (e) => {
       document.body.className = e.target.value;
     });
