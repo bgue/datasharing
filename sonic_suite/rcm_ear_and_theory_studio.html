@@ -837,7 +837,7 @@
       store('sonic-initials', nm); saveGym(); refreshBoard();
     });
     $('nameOff').addEventListener('click', async () => {
-      if (!confirm('Take your initials and scores off the board? Your count stays on this phone.')) return;
+      if (!confirm('Take the scores you made on this phone off the board? Your count stays on this phone.')) return;
       try { const x = await api('DELETE', '/api/scores', { name: gym.name }); if (!x.ok && x.status !== 404) { $('boardMsg').textContent = x.j.message || 'That didn’t work. Try again in a moment.'; return; } }
       catch (e) { $('boardMsg').textContent = 'No connection. Try again in a moment.'; return; }
       gym.name = ''; saveGym(); setInitials(''); refreshBoard();

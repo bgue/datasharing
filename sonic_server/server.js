@@ -594,7 +594,8 @@ function loadScores() {
 }
 function saveScores() { scoreSave = scoreSave.catch(() => {}).then(() => writeJsonAtomic(SCORES_FILE(), scores)); return scoreSave; }
 const cleanName = (n) => { const s = typeof n === 'string' ? n.normalize('NFC').trim().replace(/\s+/g, ' ') : ''; return NAME_RE.test(s) ? s : null; };
-// Initials (1 to 3 capitals), like an arcade machine. Two people can have the same ones, so they belong to a phone.
+// Initials (1 to 3 capitals), like an arcade machine. Each phone keeps its own row in scores.json, and people() adds up
+// the rows with the same initials, because one person plays on more than one machine.
 const isInitials = (n) => /^[A-Z]{1,3}$/.test(n);
 const RUDE = new Set('ASS CUM FAG FAP FUC FUK FUQ FUX FCK COK COC DIK DIC DIX KKK KYS JIZ JAP NIG NGR PIS POO SEX SHT SLT TIT TWT VAG WTF CNT CUN'.split(' '));
 const foldName = (n) => n.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
@@ -608,20 +609,27 @@ function nameOwner(name, device) {
   const e = all.find(x => !isInitials(x.name) && foldName(x.name) === foldName(name));
   return e ? { e, free: !keys.serialOfDevice(e.device) } : null;
 }
+const rowsOf = (name) => loadScores().entries.filter(x => x.name === name);   // everything one person has, on every machine
+// One line a person: { name, at, you, rows }
+function people(device) {
+  const by = new Map();
+  for (const e of loadScores().entries) { const p = by.get(e.name) || { name: e.name, at: e.at, you: false, rows: [] }; p.rows.push(e); p.at = Math.min(p.at, e.at); if (device && e.device === device) p.you = true; by.set(e.name, p); }
+  return [...by.values()];
+}
+const total = (rows, f) => rows.reduce((n, e) => n + (f(e) || 0), 0), at0 = (a, i) => a ? a[i] : 0;
+const ranked = (list, make) => list.map((p, i) => Object.assign({ rank: i + 1, name: p.name }, make(p), p.you ? { you: true } : {})).filter((x, i) => i < SCORE.show || x.you);
 function boardsFor(device) {
   const out = {};
   for (let L = 1; L <= SCORE.levels; L++) {
-    const rows = loadScores().entries.filter(e => e.levels[L] && e.levels[L][0] > 0).sort((a, b) => b.levels[L][0] - a.levels[L][0] || b.levels[L][1] - a.levels[L][1] || a.at - b.at)
-      .map((e, i) => Object.assign({ rank: i + 1, name: e.name, fielded: e.levels[L][0], right: e.levels[L][1] }, e.device === device ? { you: true } : {}));
-    out[L] = rows.filter((x, i) => i < SCORE.show || x.you);
+    const n = (p, i) => total(p.rows, e => at0(e.levels[L], i));
+    out[L] = ranked(people(device).filter(p => n(p, 0) > 0).sort((a, b) => n(b, 0) - n(a, 0) || n(b, 1) - n(a, 1) || a.at - b.at), p => ({ fielded: n(p, 0), right: n(p, 1) }));
   }
   return out;
 }
 // Pass the Loop, by bars written in loops that got finished. The server counts these itself.
 function loopBoard(device) {
-  const rows = loadScores().entries.filter(e => e.loops && e.loops[0] > 0).sort((a, b) => b.loops[0] - a.loops[0] || a.at - b.at)
-    .map((e, i) => Object.assign({ rank: i + 1, name: e.name, bars: e.loops[0], loops: e.loops[1] }, e.device === device ? { you: true } : {}));
-  return rows.filter((x, i) => i < SCORE.show || x.you);
+  const n = (p, i) => total(p.rows, e => at0(e.loops, i));
+  return ranked(people(device).filter(p => n(p, 0) > 0).sort((a, b) => n(b, 0) - n(a, 0) || a.at - b.at), p => ({ bars: n(p, 0), loops: n(p, 1) }));
 }
 // The row for these initials on this phone, made if need be. null: the phone has its four names, or the board is full.
 function rowFor(device, name) {
@@ -634,33 +642,35 @@ function rowFor(device, name) {
 }
 // Tapes sent, by the initials put on them. Sending the same tape twice in a row counts once.
 function tapeBoard(device) {
-  const rows = loadScores().entries.filter(e => e.tapes > 0).sort((a, b) => b.tapes - a.tapes || a.at - b.at)
-    .map((e, i) => Object.assign({ rank: i + 1, name: e.name, tapes: e.tapes }, e.device === device ? { you: true } : {}));
-  return rows.filter((x, i) => i < SCORE.show || x.you);
+  const n = (p) => total(p.rows, e => e.tapes);
+  return ranked(people(device).filter(p => n(p) > 0).sort((a, b) => n(b) - n(a) || a.at - b.at), p => ({ tapes: n(p) }));
 }
 async function creditTape(device, name, hash, prizes) {
   const e = rowFor(device, name); if (!e) return null;
-  if (e.lastTape !== hash) { e.tapes = (e.tapes || 0) + 1; e.lastTape = hash; }
+  if (!rowsOf(name).some(x => x.lastTape === hash)) { e.tapes = (e.tapes || 0) + 1; e.lastTape = hash; }
   const got = award(e, prizes); await saveScores(); return got;
 }
-// Prizes: once each for every set of initials on a phone. -> { points, got: [the new ones] }
+// Prizes: once each for every set of initials, whichever machine they're on. -> { points, got: [the new ones] }
 const SAVE = { points: 10, words: 'Tape saved', aDay: 5 };
-const pointsOf = (e) => Object.keys(e.prizes || {}).reduce((n, k) => n + (PRIZES[k] ? PRIZES[k].points : 0), 0) + (e.saved || 0) * SAVE.points;
+const prizesOf = (name) => Object.assign({}, ...rowsOf(name).map(e => e.prizes || {}));
+const savedOf = (name) => total(rowsOf(name), e => e.saved);
+const pointsOf = (name) => Object.keys(prizesOf(name)).reduce((n, k) => n + (PRIZES[k] ? PRIZES[k].points : 0), 0) + savedOf(name) * SAVE.points;
 // A new tape in My tapes. The page's word for it, so only a few count in a day, and the same tape counts once.
 function creditSave(e, key) {
   const day = Math.floor(Date.now() / 86400e3), s = e.saves && e.saves.day === day ? e.saves : { day, n: 0, ids: (e.saves && e.saves.ids) || [] };
-  if (s.n >= SAVE.aDay || s.ids.includes(key)) return false;
+  const all = rowsOf(e.name).map(x => x === e ? s : x.saves).filter(Boolean);   // five a day for the person, not for each machine
+  if (total(all, x => x.day === day ? x.n : 0) >= SAVE.aDay || all.some(x => (x.ids || []).includes(key))) return false;
   s.n++; s.ids = s.ids.concat(key).slice(-20); e.saves = s; e.saved = (e.saved || 0) + 1; e.at = e.at || Date.now(); return true;
 }
 function award(e, ids) {
-  const got = ids.filter(k => PRIZES[k] && !(e.prizes && e.prizes[k]));
+  const had = prizesOf(e.name), got = ids.filter(k => PRIZES[k] && !had[k]);
   got.forEach(k => { e.prizes = e.prizes || {}; e.prizes[k] = Date.now(); register.write('prize', { who: e.name, device: e.device, name: PRIZES[k].words }); });
-  return { points: pointsOf(e), got: got.map(k => PRIZES[k]) };
+  return { points: pointsOf(e.name), got: got.map(k => PRIZES[k]) };
 }
 function pointsBoard(device) {
-  const rows = loadScores().entries.filter(e => pointsOf(e) > 0).sort((a, b) => pointsOf(b) - pointsOf(a) || Math.max(0, ...Object.values(a.prizes || {})) - Math.max(0, ...Object.values(b.prizes || {})))
-    .map((e, i) => Object.assign({ rank: i + 1, name: e.name, points: pointsOf(e), prizes: Object.keys(e.prizes || {}).filter(k => PRIZES[k]).map(k => PRIZES[k].words).concat(e.saved ? e.saved + (e.saved === 1 ? ' tape saved' : ' tapes saved') : []) }, e.device === device ? { you: true } : {}));
-  return rows.filter((x, i) => i < SCORE.show || x.you);
+  const last = (p) => Math.max(0, ...Object.values(p.prizes));
+  const list = people(device).map(p => Object.assign(p, { points: pointsOf(p.name), prizes: prizesOf(p.name), saved: savedOf(p.name) })).filter(p => p.points > 0).sort((a, b) => b.points - a.points || last(a) - last(b));
+  return ranked(list, p => ({ points: p.points, prizes: Object.keys(p.prizes).filter(k => PRIZES[k]).map(k => PRIZES[k].words).concat(p.saved ? p.saved + (p.saved === 1 ? ' tape saved' : ' tapes saved') : []) }));
 }
 const layerKey = (L) => JSON.stringify([L.y, L.e, L.n]);
 // Somebody else's tape with at least one of their layers still on it and at least one new one
@@ -728,9 +738,9 @@ async function eventsApi(req, res) {
   if (!d || !who) return send(res, 200, {});
   const due = [], mine = Array.isArray(b.opened) ? new Set(b.opened.slice(0, 100).filter(f => /_synth\.html$/.test(f) && page(f))) : new Set();
   if (b.sent > 0) due.push('share'); if (mine.size >= 10) due.push('ten');
-  const old = loadScores().entries.find(x => x.device === d.id && x.name === who);
+  const had = prizesOf(who);
   const key = b.what === 'save' && typeof b.key === 'string' && /^[A-Za-z0-9_-]{4,64}$/.test(b.key) ? b.key : '';
-  if (!key && !due.some(k => !(old && old.prizes && old.prizes[k]))) return send(res, 200, { points: old ? pointsOf(old) : 0, got: [] });
+  if (!key && !due.some(k => !had[k])) return send(res, 200, { points: pointsOf(who), got: [] });
   const e = rowFor(d.id, who); if (!e) return send(res, 200, {});
   const plus = key && creditSave(e, key), out = award(e, due); if (plus) out.got.push({ points: SAVE.points, words: SAVE.words }); await saveScores(); send(res, 200, out);
 }
@@ -768,7 +778,7 @@ async function creditLoop(writers) {
     if (!w.device) continue;
     const e = rowFor(w.device, w.name); if (!e) continue;
     e.loops = e.loops || [0, 0]; e.loops[0]++; any = true;
-    if (!once.has(e.id)) { once.add(e.id); e.loops[1]++; }
+    if (!once.has(e.name)) { once.add(e.name); e.loops[1]++; }
   }
   if (any) await saveScores();
 }
@@ -947,7 +957,7 @@ async function admin(req, res, p) {
     await saveFixes();
     return send(res, 200, { fix: +m[1], is: req.method === 'DELETE' ? 'deleted' : body.done !== false ? 'fixed' : 'open' });
   }
-  if (p === '/api/admin/scores' && req.method === 'GET') return send(res, 200, { entries: loadScores().entries.map(e => ({ id: e.id, name: e.name, serial: keys.serialOfDevice(e.device), levels: e.levels, tapes: e.tapes, loops: e.loops, points: pointsOf(e), prizes: e.prizes })) });
+  if (p === '/api/admin/scores' && req.method === 'GET') return send(res, 200, { entries: loadScores().entries.map(e => ({ id: e.id, name: e.name, serial: keys.serialOfDevice(e.device), levels: e.levels, tapes: e.tapes, loops: e.loops, points: pointsOf(e.name), prizes: e.prizes })) });
   if ((m = /^\/api\/admin\/scores\/([A-Za-z0-9_-]{8})$/.exec(p)) && req.method === 'DELETE') {
     const db = loadScores(), i = db.entries.findIndex(e => e.id === m[1]);
     if (i < 0) return err(res, 404, 'not_found', 'No such entry.');

@@ -458,21 +458,22 @@ test('leaderboard: a tape sent with initials counts once, and carries them', asy
   assert.deepStrictEqual(rows.map(x => [x.tapes, x.you]), [[2, true]]);
 });
 
-test('leaderboard: two phones can share initials, and each keeps its own row', async () => {
+test('leaderboard: the same initials on two phones are one person', async () => {
   const S = async (method, body, token, p = '/api/scores') => { const r = await fetch(base + p, { method, headers: { 'Content-Type': 'application/json', Origin: base, Authorization: 'Bearer ' + token }, body: body && JSON.stringify(body) }); return { status: r.status, j: await r.json() }; };
   const a = freshToken(), b = freshToken(), row = async (t) => (await S('GET', null, t)).j.levels[4].map(x => [x.name, x.fielded, !!x.you]);
   assert.strictEqual((await S('POST', { name: 'JB', level: 4, fielded: 9, right: 5 }, a)).status, 200);
   assert.strictEqual((await S('POST', { name: 'JB', level: 4, fielded: 4, right: 4 }, b)).status, 200);
   assert.strictEqual((await S('POST', { name: 'JB', level: 4, fielded: 1, right: 1 }, b)).j.fielded, 5);
-  assert.deepStrictEqual(await row(b), [['JB', 9, false], ['JB', 5, true]]);
+  assert.deepStrictEqual(await row(b), [['JB', 14, true]]); assert.deepStrictEqual(await row(a), [['JB', 14, true]]);
   assert.strictEqual((await S('POST', { from: 'JB', to: 'JBX' }, b, '/api/scores/rename')).status, 200);
   assert.strictEqual((await S('POST', { from: 'JBX', to: 'JB' }, b, '/api/scores/rename')).status, 200, 'changing to initials someone else has');
+  assert.deepStrictEqual(await row(b), [['JB', 14, true]]);
   assert.strictEqual((await S('POST', { name: 'QQ', level: 4, fielded: 1, right: 1 }, b)).status, 200);
   assert.strictEqual((await S('POST', { from: 'QQ', to: 'JB' }, b, '/api/scores/rename')).status, 409, 'one row per phone for the same initials');
   assert.strictEqual((await S('POST', { name: 'FUK', level: 4, fielded: 1, right: 1 }, b)).status, 400);
   assert.strictEqual((await S('POST', { from: 'QQ', to: 'KKK' }, b, '/api/scores/rename')).status, 400);
   assert.strictEqual((await S('DELETE', { name: 'JB' }, a)).status, 200);
-  assert.deepStrictEqual(await row(a), [['JB', 5, false], ['QQ', 1, false]], 'only your own row goes');
+  assert.deepStrictEqual(await row(a), [['JB', 5, false], ['QQ', 1, false]], 'only what this phone scored goes');
 });
 
 // Keep this last: it empties the disk of tapes.
@@ -577,6 +578,13 @@ test('the register, prizes, tape names and locked liner notes', async () => {
   assert.deepStrictEqual(await save('tape1'), { points: 10, got: [{ points: 10, words: 'Tape saved' }] }); assert.deepStrictEqual(await save('tape1'), { points: 10, got: [] });
   for (let i = 2; i < 9; i++) await save('tape' + i);
   assert.strictEqual((await save('tape9')).points, 50); assert.strictEqual((await save('<bad>')).points, 50);
+  // the same person on another machine: the points add up, but first prizes, the five a day and the same tape count once
+  assert.deepStrictEqual(await save('tape9', 'SAV', t2), { points: 50, got: [] });
+  assert.deepStrictEqual(await save('tape9', 'TWO'), { points: 10, got: [{ points: 10, words: 'Tape saved' }] }); assert.strictEqual((await save('tape9', 'TWO', t2)).points, 10); assert.strictEqual((await save('tapeB', 'TWO', t2)).points, 20);
+  const t3 = freshToken(), again = await up({ by: 'PRZ', tape: tape([L(1)], ' Rainy\n <b>bus ' + 'x'.repeat(60)) }, t3); assert.deepStrictEqual(again.prizes, { points: 200, got: [] });
+  assert.deepStrictEqual((await ev(ten, t3))[1], { points: 200, got: [] });
+  const both = await (await fetch(base + '/api/scores', { headers: H(t3) })).json(); assert.deepStrictEqual(both.points.filter(x => /PRZ|TWO/.test(x.name)).map(x => [x.name, x.points, !!x.you]), [['PRZ', 200, true], ['TWO', 20, false]]);
+  assert.deepStrictEqual(both.tapes.filter(x => x.name === 'PRZ').length, 1);
   // the register
   assert.strictEqual((await fetch(base + '/api/admin/events')).status, 401);
   const reg = await (await fetch(base + '/api/admin/events?who=PRZ', { headers: ADMIN })).json();

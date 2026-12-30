@@ -137,7 +137,7 @@ node admin.js lock all           # lock the rest too; the ones already locked ke
 node admin.js unlock 12
 ```
 
-Prizes are 100 points each, once for each set of initials on a phone: first share, first remix (someone else's tape with a new layer, sent on) and 10 synths opened. They are in the `PRIZES` list in `register.js`. The server checks tapes and remixes itself. It takes the phone's word for set-up links and synths opened.
+Prizes are 100 points each, once for each set of initials on all their machines together: first share, first remix (someone else's tape with a new layer, sent on) and 10 synths opened. They are in the `PRIZES` list in `register.js`. The server checks tapes and remixes itself. It takes the phone's word for set-up links and synths opened.
 
 Magpie Run (`bird_game.html`) opens on a phone that has sent 3 things. That count lives on the phone.
 
@@ -190,7 +190,7 @@ A short link's manifest is `{ "kind": "link", "synth": "say_it_again_synth.html"
 
 **Tapes** counts tapes sent with initials on them. The phone asks for initials when somebody taps Send, keeps them, and shows them to check next time. The server counts a tape when its link is made (`by` in `POST /api/tapes`). The same tape twice in a row counts once. **Pass the Loop** counts bars in finished loops. The rest is the Ear Gym:
 
-`scores.json` in the data folder holds initials (one to three letters), counts per level and which phone they came from. Two people can have the same initials; each phone keeps its own row and sees it outlined. A short list of rude ones is refused (`RUDE` in `server.js`). Nicknames from before still work. A phone can have four names, and only people with a card can see the board. The game runs in the browser, so someone determined could send made-up answers. The server limits that: a phone earns room for one more question every 1.5 seconds, with 200 saved up at most and 1,000 a day.
+`scores.json` in the data folder holds initials (one to three letters), counts per level and which phone they came from. Each phone keeps its own row in the file, and the boards add up every row with the same initials (`people()` in `server.js`), so somebody who plays on a phone and a tablet is on there once. Two cousins with the same initials would be added together too, so one of them needs a third letter. Taking your initials off, or changing them, only touches the scores made on that phone. A short list of rude ones is refused (`RUDE` in `server.js`). Nicknames from before still work. A phone can have four names, and only people with a card can see the board. The game runs in the browser, so someone determined could send made-up answers. The server limits that: a phone earns room for one more question every 1.5 seconds, with 200 saved up at most and 1,000 a day.
 
 ### Rules
 
