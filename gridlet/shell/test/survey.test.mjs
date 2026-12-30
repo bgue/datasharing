@@ -95,3 +95,8 @@ test('files that are damaged or hostile give a form or a sentence, never a crash
   assert.ok(opened > 1000); assert.throws(() => read({ elements: [{ type: 'matrix', name: 'x' }, { type: 'file', name: 'y' }] }), /, only matrix, file\./);
   assert.ok(F.isSurvey({ pages: [{ elements: [] }] })); for (const no of [null, [], { gridlet: '0.1', elements: [{ type: 'text' }] }, { pages: 3 }, { elements: ['x'] }]) assert.ok(!F.isSurvey(no));
 });
+
+test('a question for a picture is one for a photo, both ways', async () => {
+  const r = one({ type: 'file', acceptedTypes: 'image/*', isRequired: true }); assert.deepEqual(r.columns[0].checks, [{ check: 'photo' }, { check: 'needed' }]); const { survey } = await write(r.book), [q] = survey.elements ?? survey.pages[0].elements; assert.deepEqual([q.type, q.acceptedTypes, q.isRequired], ['file', 'image/*', true]);
+  assert.match(read({ elements: [{ type: 'file', name: 'cv' }, { type: 'text', name: 'x' }] }).report.left.join(' '), /file/);
+});

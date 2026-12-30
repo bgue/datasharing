@@ -545,6 +545,13 @@ choices Sizes.name
 - `show if` is one formula in the language people already use, not a script: it is worked out as they type and can be drawn, tested and translated to other formats. Scripts stay for what a formula can't say.
 - A hidden question isn't checked and its value isn't sent. What was typed stays in the row, so showing it again loses nothing.
 
+**Photos (built, part of `forms`).** A column can ask for one: **It must be: A photo**, `{ check: 'photo' }`.
+
+- **The device makes it small**: 1,600 pixels on its longest side (`photoSize: 400` for another), turned the right way up, and at most 1 MB. The full picture is never kept or sent.
+- Drawing it anew also leaves out what cameras write into a file, such as where it was taken.
+- The cell holds only a name, such as `photo-3f9c….jpg`. The picture is on the page until it is handed in, then in the outbox, offline too, until the service has it. After a reload before that it must be added again.
+- An entry brings them beside its rows: `"files": { "photo-3f9c….jpg": "<base64 of a JPEG>" }`. With `answers: 'plain'` they go as SurveyJS sends files. All of an entry is 30 MB at most.
+
 **SurveyJS, both ways. Built, as the add-on `gridlet-survey.js` (10 KB), off unless the host asks:** `extensions: ['survey']`, which brings questions and forms too. Our own shape stays the native one, because it carries what sending offline needs.
 
 | | What | Notes |
@@ -577,8 +584,8 @@ choices Sizes.name
 | It does | How |
 |---|---|
 | Receives forms (built) | Checks every entry again with the same engine, in a thread that is ended after 5 seconds. Keeps the entry and its key in one step, on disk before it answers |
-| Shares a form (built) | A link that opens in collecting mode. Only the questions go out, and the parts of other sheets that they need, which the owner is told of first. Answers already in the sheet and scripts stay behind |
-| Shares a sheet | A link to a copy as it was then, read-only, which others can copy. The link is long and random, can end by date and can be withdrawn. Scripts in it are off until allowed |
+| Shares a form (built) | A link that opens in collecting mode. Only the questions go out, and the parts of other sheets that they need, which the owner is told of first. Answers already in the sheet and scripts stay behind. Photos are kept beside the entry, after a look that they are JPEGs |
+| Shares a sheet (built) | A link to a copy as it was then, read-only, which others can keep a copy of. One sheet or the whole file. The link is long and random, can end by date and can be withdrawn. Scripts and buttons are left out |
 | Passes entries on | Adds each to Google Sheets or an Excel file in Microsoft 365, from its own queue |
 
 - Anyone with a link can open it, so sharing says so in plain words, and sharing is off unless the host allows it.

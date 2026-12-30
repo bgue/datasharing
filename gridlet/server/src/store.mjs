@@ -11,14 +11,19 @@ export class Store {
     db.exec(`PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA foreign_keys = ON; PRAGMA secure_delete = ON; PRAGMA busy_timeout = 5000;
       CREATE TABLE IF NOT EXISTS facts (name TEXT PRIMARY KEY, value BLOB) STRICT;
       CREATE TABLE IF NOT EXISTS forms (id TEXT PRIMARY KEY, title TEXT NOT NULL, sheet TEXT NOT NULL, book TEXT NOT NULL, questions TEXT NOT NULL, notes TEXT NOT NULL, made INTEGER NOT NULL, ends INTEGER, closed INTEGER NOT NULL DEFAULT 0) STRICT;
-      CREATE TABLE IF NOT EXISTS entries (n INTEGER PRIMARY KEY AUTOINCREMENT, form TEXT NOT NULL REFERENCES forms(id) ON DELETE CASCADE, key TEXT NOT NULL, came INTEGER NOT NULL, saved TEXT NOT NULL, row_ids TEXT NOT NULL, rows TEXT NOT NULL, UNIQUE (form, key)) STRICT;`);
+      CREATE TABLE IF NOT EXISTS entries (n INTEGER PRIMARY KEY AUTOINCREMENT, form TEXT NOT NULL REFERENCES forms(id) ON DELETE CASCADE, key TEXT NOT NULL, came INTEGER NOT NULL, saved TEXT NOT NULL, row_ids TEXT NOT NULL, rows TEXT NOT NULL, UNIQUE (form, key)) STRICT;
+      CREATE TABLE IF NOT EXISTS photos (entry INTEGER NOT NULL REFERENCES entries(n) ON DELETE CASCADE, name TEXT NOT NULL, data BLOB NOT NULL, PRIMARY KEY (entry, name)) STRICT;
+      CREATE TABLE IF NOT EXISTS sheets (id TEXT PRIMARY KEY, title TEXT NOT NULL, notes TEXT NOT NULL, size INTEGER NOT NULL, data BLOB NOT NULL, made INTEGER NOT NULL, ends INTEGER, closed INTEGER NOT NULL DEFAULT 0) STRICT;`);
     const q = sql => db.prepare(sql);
     this.q = {
       fact: q('SELECT value FROM facts WHERE name = ?'), know: q('INSERT INTO facts VALUES (?, ?) ON CONFLICT (name) DO UPDATE SET value = excluded.value'),
       form: q('SELECT * FROM forms WHERE id = ?'), forms: q('SELECT id, title, questions, notes, made, ends, closed, (SELECT count(*) FROM entries WHERE form = forms.id) AS entries, (SELECT max(came) FROM entries WHERE form = forms.id) AS latest FROM forms ORDER BY made DESC, rowid DESC'),
       share: q('INSERT INTO forms (id, title, sheet, book, questions, notes, made, ends) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'), set: q('UPDATE forms SET closed = ?, ends = ? WHERE id = ?'), drop: q('DELETE FROM forms WHERE id = ?'),
       has: q('SELECT row_ids FROM entries WHERE form = ? AND key = ?'), add: q('INSERT INTO entries (form, key, came, saved, row_ids, rows) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (form, key) DO NOTHING'),
-      held: q('SELECT count(*) AS n, coalesce(sum(length(CAST(rows AS BLOB))), 0) AS bytes FROM entries WHERE form = ?'), list: q('SELECT n, came, saved, rows FROM entries WHERE form = ? AND n > ? ORDER BY n LIMIT ?'), forget: q('DELETE FROM entries WHERE form = ? AND n = ?'),
+      held: q('SELECT count(*) AS n, coalesce(sum(length(CAST(rows AS BLOB))), 0) + (SELECT coalesce(sum(length(data)), 0) FROM photos WHERE entry IN (SELECT n FROM entries WHERE form = ?1)) AS bytes FROM entries WHERE form = ?1'), list: q('SELECT n, came, saved, rows FROM entries WHERE form = ? AND n > ? ORDER BY n LIMIT ?'), forget: q('DELETE FROM entries WHERE form = ? AND n = ?'),
+      snap: q('INSERT INTO photos VALUES (?, ?, ?)'), photo: q('SELECT data FROM photos WHERE entry = ? AND name = ? AND entry IN (SELECT n FROM entries WHERE form = ?)'),
+      lay: q('INSERT INTO sheets (id, title, notes, size, data, made, ends) VALUES (?, ?, ?, ?, ?, ?, ?)'), sheet: q('SELECT id, title, size, made, ends, closed FROM sheets WHERE id = ?'), data: q('SELECT data FROM sheets WHERE id = ?'),
+      sheets: q('SELECT id, title, notes, size, made, ends, closed FROM sheets ORDER BY made DESC, rowid DESC'), setSheet: q('UPDATE sheets SET closed = ?, ends = ? WHERE id = ?'), dropSheet: q('DELETE FROM sheets WHERE id = ?'),
     };
   }
   /** The owner's key, once: only what it hashes to is kept. */
@@ -32,9 +37,15 @@ export class Store {
   drop(id) { this.#held.delete(id); return this.q.drop.run(id).changes > 0; }
   /** The ids of the rows it came with, if this key was taken before. */
   has(form, key) { const e = this.q.has.get(form, key); return e && JSON.parse(e.row_ids); }
-  add(form, key, saved, rows) {
+  /** `photos`: bytes by name. All of it or nothing. */
+  add(form, key, saved, rows, photos = new Map()) {
     const text = JSON.stringify(rows.map(r => r.values)), held = this.held(form);
-    if (this.q.add.run(form, key, Date.now(), saved, JSON.stringify(rows.map(r => r.id)), text).changes) { held.n++; held.bytes += Buffer.byteLength(text); }
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      const { changes, lastInsertRowid: n } = this.q.add.run(form, key, Date.now(), saved, JSON.stringify(rows.map(r => r.id)), text);
+      if (changes) for (const [name, data] of photos) this.q.snap.run(n, name, data);
+      this.db.exec('COMMIT'); if (changes) { held.n++; held.bytes += Buffer.byteLength(text); for (const d of photos.values()) held.bytes += d.length; }
+    } catch (e) { try { this.db.exec('ROLLBACK'); } catch { /* it was over already */ } throw e; }
   }
   /** How much a form holds: counted once, then kept up. */
   #held = new Map();
@@ -43,5 +54,14 @@ export class Store {
   entries(form, after = 0, bytes = 4e6) { const out = []; let size = 0; for (const e of this.q.list.iterate(form, after, 1000)) { size += e.rows.length; out.push({ ...e, rows: JSON.parse(e.rows) }); if (size > bytes) break; } return out; }
   *all(form) { for (let n = 0, some; (some = this.entries(form, n)).length; n = some.at(-1).n) yield* some; }
   forget(form, n) { this.#held.delete(form); return this.q.forget.run(form, n).changes > 0; }
+  photo(form, n, name) { const p = this.q.photo.get(n, name, form); return p && Buffer.from(p.data.buffer, p.data.byteOffset, p.data.byteLength); }
+
+  /** A sheet to read. `data` is its book, compressed. */
+  lay({ title, notes, size, data, ends }) { const id = random(); this.q.lay.run(id, title, JSON.stringify(notes), size, data, Date.now(), ends ?? null); return id; }
+  sheet(id) { const s = this.q.sheet.get(id); return s && { ...s, closed: !!s.closed }; }
+  sheetData(id) { const d = this.q.data.get(id).data; return Buffer.from(d.buffer, d.byteOffset, d.byteLength); }
+  sheets() { return this.q.sheets.all().map(s => ({ ...s, notes: JSON.parse(s.notes), closed: !!s.closed })); }
+  setSheet(id, closed, ends) { return this.q.setSheet.run(+closed, ends ?? null, id).changes > 0; }
+  dropSheet(id) { return this.q.dropSheet.run(id).changes > 0; }
   close() { this.db.close(); }
 }

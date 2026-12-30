@@ -1,4 +1,4 @@
-import type { Book, Cell, Content, Reply, Request, Run, Sheet, Source } from '../../shell/src/c1';
+import type { Book, Cell, Content, Reply, Request, Run, Sheet, Source, Value } from '../../shell/src/c1';
 import { type Core } from '../../shell/src/bridge/core';
 import { loadWasmCore } from '../../shell/src/bridge/wasm-core';
 import { called, cell, type Field, fieldsOf, listOf, say, toJson } from '../../shell/src/forms/fields';
@@ -8,7 +8,8 @@ import { words } from '../../shell/src/forms/words';
 /** What the server does with the engine that also runs in the page: decides what of a book goes out with a form, and checks what comes in. */
 export interface Problem { row: string; field?: string; message: string }
 export interface RowIn { id: string; values: Record<string, Json> }
-export type Checked = { problems: Problem[] } | { rows: RowIn[] };
+/** `photos`: the names of those that the rows speak of, and where. */
+export type Checked = { problems: Problem[] } | { rows: RowIn[]; photos: { row: string; field: string; name: string }[] };
 export class Bad extends Error {}
 
 type Done = Extract<Reply, { say: 'done' }>;
@@ -41,7 +42,7 @@ export class Engine {
   async check(book: Book, id: string, rows: RowIn[], now: number): Promise<Checked> {
     // The book is opened afresh each time, so nothing of one entry can reach the next.
     this.load(book);
-    const outline = this.ask({ ask: 'outline' }).outline!, sheet = outline.sheets.find(s => s.id === id)!, fields = await fieldsOf(sheet, this.ask), problems: Problem[] = [], ops: { row: number; f: Field; content: Content }[] = [];
+    const outline = this.ask({ ask: 'outline' }).outline!, sheet = outline.sheets.find(s => s.id === id)!, fields = await fieldsOf(sheet, this.ask), problems: Problem[] = [], photos: { row: string; field: string; name: string }[] = [], ops: { row: number; f: Field; content: Content }[] = [];
     rows.forEach((r, i) => {
       for (const [name, v] of Object.entries(r.values)) {
         const f = fields.find(f => called(f, name));
@@ -61,21 +62,53 @@ export class Engine {
       for (const f of asks) {
         const v = line[f.col]!, list = listOf(f.checks), j = toJson(v);
         if (j === undefined) { problems.push({ row: r.id, field: f.name ?? f.label, message: words.problem }); continue; }
+        if (typeof j === 'string' && j && f.checks.some(c => c.check === 'photo')) photos.push({ row: r.id, field: f.name ?? f.label, name: j });
         kept[f.name ?? f.label] = list?.many && j !== null ? several(String(j), list.values)?.map(t => numeral(t) ?? t) ?? j : j;
       }
       out.push({ id: r.id, values: kept });
     });
-    return problems.length ? { problems } : { rows: out };
+    return problems.length ? { problems } : { rows: out, photos };
+  }
+  /** A book for people to read, as it is now: one sheet of it, or null for all. Goes through the engine, so nothing that it doesn't know goes out. */
+  async copy(book: Book, name: string | null): Promise<{ book: Book; notes: string[] }> {
+    valid(book); this.load(book); const notes: string[] = [], tell = (yes: boolean, note: string) => { if (yes) notes.push(note); };
+    const whole = this.ask({ ask: 'save' }).book!, plain = (s: Sheet): Sheet => ({ ...s, buttons: [], columns: s.columns.map(c => ({ ...c, ...(c.checks ? { checks: c.checks.filter(k => k.check !== 'script') } : {}) })), cells: s.cells.map(({ last: _, ...c }) => c) });
+    let sheets = whole.sheets, names = whole.names;
+    if (name !== null) {
+      const s = named(whole, name), others = whole.sheets.filter(o => o !== s), words = [...others.map(o => o.name), ...whole.names.filter(n => n.at.sheet !== s.id).map(n => n.name)].map(w => w.toLowerCase());
+      // Whatever a text might mean by another sheet's name or a named place goes as what it came to.
+      const away = (t?: string) => !!t && words.some(w => t.toLowerCase().includes(w)), outline = this.ask({ ask: 'outline' }).outline!.sheets.find(o => o.id === s.id)!, still = (v: Value): Content => v.t === 'text' || v.t === 'number' || v.t === 'date' || v.t === 'bool' ? v : { t: 'blank' };
+      const value = (row: number, col: number, rows = 1) => this.ask({ ask: 'read', at: { sheet: s.id, row, col, rows, cols: 1 } }).values!.map(r => still(r[0]!)); let some = false, rules = false;
+      const cells = s.cells.map(c => { if (c.content?.t !== 'formula' || !away(c.content.src.text)) return c; some = true; return { ...c, content: value(place(s.rowOrder, c.row), place(s.colOrder, c.col))[0]! }; });
+      const columns = s.columns.map(c => {
+        let { rule, total, checks, ...rest } = c;
+        if (away(rule?.text) && outline.dataRows > s.headings) { some = true; const col = place(s.colOrder, c.id); value(s.headings, col, outline.dataRows - s.headings).forEach((content, i) => { const row = idAt(s.rowOrder, s.headings + i), had = cells.find(x => x.row === row && x.col === c.id); if (had) had.content ??= content; else cells.push({ row, col: c.id, content }); }); }
+        if (away(rule?.text)) { rule = undefined; some = true; } if (away(total?.text)) { total = undefined; rules = true; }
+        const kept = checks?.filter(k => k.check !== 'from' && !('when' in k && away(k.when?.text))); if (kept?.length !== checks?.length) rules = true;
+        return { ...rest, ...(rule ? { rule } : {}), ...(total ? { total } : {}), ...(kept?.length ? { checks: kept } : {}) };
+      });
+      const whens = s.whens.filter(w => !away(JSON.stringify(w.test))); if (whens.length < s.whens.length) rules = true;
+      // The engine wants cells in the order of their places.
+      const rank = new Map<number, number>(); const at = (id: number) => { let p = rank.get(id); if (p === undefined) rank.set(id, p = place(s.rowOrder, id)); return p; };
+      sheets = [{ ...s, columns, whens, cells: cells.sort((a, b) => at(a.row) - at(b.row) || place(s.colOrder, a.col) - place(s.colOrder, b.col)) }]; names = names.filter(n => n.at.sheet === s.id);
+      tell(others.length > 0, others.length === 1 ? `"${others[0]!.name}" stays with you.` : `The other ${others.length} sheets stay with you.`); tell(some, 'What is worked out from them goes along as it is now, without its formula.'); tell(rules, 'Totals, checks and colours that depend on them are left out.');
+    }
+    tell(sheets.some(s => s.hidden.length > 0), 'Some rows are hidden by a filter. Everyone can show them, so take out what isn\'t meant for others.');
+    tell(whole.scripts.length > 0 || sheets.some(s => s.buttons.length > 0), 'Scripts and buttons are left out.');
+    const out: Book = { gridlet: '0.1', name: name === null ? whole.name : sheets[0]!.name, region: whole.region, sheets: sheets.map(plain), names, looks: whole.looks, scripts: [] };
+    this.load(out); return { book: this.ask({ ask: 'save' }).book!, notes };
   }
 }
 
 export interface Outgoing { book: Book; sheet: string; /** For the owner to read before anyone gets the link. */ notes: string[] }
 const all = (n: number): Run[] => [{ from: 0, count: n }];
 const place = (order: Run[], id: number) => { let at = 0; for (const r of order) { if (id >= r.from && id < r.from + r.count) return at + id - r.from; at += r.count; } return -1; };
+const idAt = (order: Run[], at: number) => { for (const r of order) { if (at < r.count) return r.from + at; at -= r.count; } return -1; };
+function valid(book: Book) { if (book?.gridlet !== '0.1' || !Array.isArray(book.sheets) || !book.sheets.every(s => s && typeof s.name === 'string' && [s.cells, s.columns, s.rowOrder, s.colOrder].every(Array.isArray))) throw new Bad('This isn\'t a file saved by Gridlet.'); }
+const named = (book: Book, name: string) => { const s = book.sheets.find(s => s.name.toLowerCase() === name.toLowerCase()); if (!s) throw new Bad(`There is no sheet called "${name}" in it.`); return s; };
 /** A book that holds the questions of one sheet and only what they need. The answers that are in the sheet already never go out. */
 export function outgoing(book: Book, name: string): Outgoing {
-  if (book?.gridlet !== '0.1' || !Array.isArray(book.sheets) || !book.sheets.every(s => s && typeof s.name === 'string' && [s.cells, s.columns, s.rowOrder, s.colOrder].every(Array.isArray))) throw new Bad('This isn\'t a file saved by Gridlet.');
-  const form = book.sheets.find(s => s.name.toLowerCase() === name.toLowerCase()); if (!form) throw new Bad(`There is no sheet called "${name}" in it.`);
+  valid(book); const form = named(book, name);
   const notes: string[] = [], whole = new Set<Sheet>(), part = new Map<Sheet, Set<number>>(), others = book.sheets.filter(s => s !== form), names = Array.isArray(book.names) ? book.names : [];
   const heads = form.cells.filter(c => { const p = place(form.rowOrder, c.row); return p >= 0 && p < form.headings; });
   // Whatever a text might mean by a sheet's name or a named place, that sheet goes along whole, and its owner is told.

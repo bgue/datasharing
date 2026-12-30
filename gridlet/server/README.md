@@ -2,12 +2,13 @@
 
 Optional. Gridlet works without it.
 
-It does two things:
+It does three things:
 
 | | |
 |---|---|
 | **Shares a form by link** | Anyone who has the link can fill it in. Nobody can see what others wrote. |
-| **Keeps what is handed in** | You see it as a sheet, or download it as CSV. |
+| **Shares a sheet by link** | Anyone who has the link can read it and keep a copy. Nobody can change yours. |
+| **Keeps what is handed in** | You see it as a sheet with its photos, or download it as CSV. |
 
 ## Start it
 
@@ -35,6 +36,12 @@ The first time, it shows **your key**. Write it down: it isn't shown again. Open
 
 The questions, and what they need. The answers already in the sheet stay with you. If choices or rules use another sheet, that part goes out too, and the page tells you which before you make the link.
 
+**A sheet to read** is a copy of that moment: what you change later isn't in it. Share one sheet, and the others stay with you: what is worked out from them goes along as plain results. Scripts and buttons are always left out. Rows that a filter hides do go along, and the page warns you.
+
+## Photos
+
+A form can ask for a photo. The device makes it small (1,600 pixels, 1 MB at most) before it is sent, and leaves out where it was taken. The server keeps only JPEGs that a question asked for.
+
 ## What it promises
 
 - **Every entry is checked again here**, by the same engine as in the page. What a rule works out is worked out again.
@@ -46,15 +53,16 @@ The questions, and what they need. The answers already in the sheet stay with yo
 
 | | |
 |---|---|
-| One entry | 256 KB, 50 rows |
-| One form | 100,000 entries or 200 MB of them, a 4 MB file |
+| One entry with its photos | 30 MB, of which the answers 256 KB. 50 rows |
+| One photo | 2 MB, though Gridlet sends 1 MB at most |
+| A file you share | 30 MB. What a form needs of other sheets, 4 MB |
+| One form | 100,000 entries, or 2 GB of them |
 | From one address | 120 entries a minute, 120 times opening a form, 10 wrong keys a minute |
 | Working out one entry | 5 seconds |
 
 ## Not there yet
 
 - One key for everything: no accounts for several owners.
-- Sharing a sheet as a link to read.
 - Passing entries on to Google Sheets or Microsoft 365.
 - Checks made by scripts are left out.
 - The page of a form needs a connection to open. Once open, entries wait on the device until there is one.
@@ -72,4 +80,6 @@ A form is also an ordinary service. `POST /f/<form>/entries` takes the messages 
 | `DELETE /api/forms/<form>` | With all its entries |
 | `GET /api/forms/<form>/entries?after=<n>` | Up to 1,000 at a time, fewer if they are big. Ask on, from the last `n`, until none come |
 | `DELETE /api/forms/<form>/entries/<n>` | One entry |
+| `GET /api/forms/<form>/entries/<n>/<photo>` | One photo |
 | `GET /api/forms/<form>/csv` | |
+| `GET`, `POST /api/sheets`, `POST`, `DELETE /api/sheets/<sheet>` | The same for sheets to read. `sheet: null` shares the whole file |

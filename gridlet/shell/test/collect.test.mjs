@@ -6,6 +6,7 @@ import { serve } from '../demo/serve.mjs';
 import { buildCore } from './engine/core.mjs';
 import { makeService } from './forms/service.mjs';
 import { launch } from './browser.mjs';
+import { camera, HIDDEN, seen } from './photo.mjs';
 
 let browser, site; const service = makeService();
 before(async () => {
@@ -94,6 +95,33 @@ test('what is being typed stays when the sheet changes', async t => {
   const s = await start(t), { p, field } = s; await s.blank(); await field('name').click(); await p.keyboard.type('Zeb');
   await p.evaluate(() => T.g.set('Count!b2', 'kept')); await p.waitForTimeout(300); assert.equal(await field('name').inputValue(), 'Zeb'); await p.keyboard.type('edee');
   await s.press('Submit'); await until(s.state, 'Sent.'); assert.equal(service.requests[0].entry.rows[0].values.name, 'Zebedee');
+});
+const PHOTOS = { ...BOOK, sheets: [sheet('s1', 'Visits', [{ id: 0, name: 'name', checks: [{ check: 'needed' }] }, { id: 1, name: 'photo', checks: [{ check: 'needed' }, { check: 'photo' }] }])] };
+test('a photo is made small here, and nothing of the big one is sent or kept', async t => {
+  const s = await start(t, { book: PHOTOS }), { p, form, field } = s, pick = form.locator('input[type=file]'), big = await camera(p); assert.ok(big.length > 1.2e6, String(big.length)); assert.ok(big.includes(HIDDEN));
+  await field('name').fill('Zebedee'); await s.press('Submit'); await until(s.state, 'One thing needs fixing.'); assert.equal(await form.locator('.wrong:visible').textContent(), 'Fill this in.');
+  await pick.setInputFiles({ name: 'notes.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('not a picture') }); await until(() => form.locator('.wrong:visible').textContent(), 'This picture can\'t be opened. Try another.');
+  // Handed in at once: it waits for the picture.
+  await pick.setInputFiles({ name: 'IMG_1.jpg', mimeType: 'image/jpeg', buffer: big }); await s.press('Submit'); await until(s.state, 'Sent.'); const { entry } = service.requests.at(-1), name = entry.rows[0].values.photo; assert.match(name, /^photo-[0-9a-f]{32}\.jpg$/); assert.deepEqual(Object.keys(entry.files), [name]);
+  const small = Buffer.from(entry.files[name], 'base64'); assert.ok(small.length <= 1e6, String(small.length)); assert.ok(!small.includes(HIDDEN) && !small.includes('Exif')); assert.deepEqual(await seen(p, entry.files[name]), [1200, 1600, 'red', 'blue']); assert.ok(!(await everywhere(p)).includes(entry.files[name].slice(5000, 5040)));
+  await s.press('New entry'); await until(() => form.locator('canvas').count(), 0); await field('name').fill('Yolanda'); await pick.setInputFiles({ name: 'a.jpg', mimeType: 'image/jpeg', buffer: big }); await form.locator('canvas').waitFor(); await s.shot('photo'); await s.press('Remove'); await until(() => form.locator('canvas').count(), 0); await s.press('Submit'); await until(s.state, 'One thing needs fixing.');
+});
+test('a photo waits offline, comes back to be fixed, and its size can be set', async t => {
+  const small = { book: PHOTOS, forms: { Visits: { service: 'clinic', mode: 'collect', photoSize: 400 } } }; let bad = true; const s = await start(t, small, { behave: () => bad ? [422, { problems: [{ field: 'name', message: 'Who?' }] }] : undefined }), { p, form, field } = s, big = await camera(p, 1600, 1200);
+  await p.evaluate(() => T.g.outbox.hold(true)); await field('name').fill('Zebedee'); await form.locator('input[type=file]').setInputFiles({ name: 'a.jpg', mimeType: 'image/jpeg', buffer: big }); await form.locator('canvas').waitFor(); await s.press('Submit'); await until(s.state, /^Saved on this device/);
+  await p.evaluate(() => T.g.outbox.hold(false)); await until(() => form.locator('.wrong:visible').allTextContents(), ['Who?']); await form.locator('canvas').waitFor(); bad = false; await field('name').fill('Yolanda'); await s.press('Submit'); await until(s.state, 'Sent.');
+  const [a, b] = service.requests.map(r => r.entry); assert.deepEqual(a.files, b.files); assert.deepEqual((await seen(p, Object.values(b.files)[0])).slice(0, 2), [300, 400]);
+  await p.evaluate(b => T.make({ extensions: ['forms'], book: b, services: { c: { url: '/service/c' } }, forms: { Visits: { service: 'c', mode: 'collect', photoSize: 9 } } }, 'b'), PHOTOS); assert.match(await p.evaluate(() => T.g.openForm('Visits').then(() => '', e => e.message)), /^photoSize must be/);
+});
+test('a photo in a sheet that people also see: set by hand, sent as SurveyJS does, and asked for again if it is gone', async t => {
+  const { p } = await start(t), make = () => p.evaluate(() => T.make({ keep: 'photos', extensions: ['forms'], services: { c: { url: '/service/c', answers: 'plain' } }, forms: { Visits: { service: 'c' } }, book: [{ name: 'Ann', photo: '' }] }, 'b')), root = p.locator('#b'), dialog = root.getByRole('dialog'), form = root.locator('.form'), act = async n => { await root.getByRole('button', { name: 'Do…' }).click(); await dialog.getByRole('button', { name: n, exact: true }).click(); }; service.behave = () => [200, {}];
+  await make(); await p.evaluate(() => T.g.apply({ ops: [{ op: 'name', target: { target: 'sheet', sheet: 's1' }, to: 'Visits' }] })); await root.locator('[aria-rowindex="2"] > [aria-colindex="3"]').click(); await act('Check what goes in photo…'); await dialog.getByLabel('It must be', { exact: true }).selectOption('A photo'); await dialog.getByRole('button', { name: 'OK' }).click(); await until(() => dialog.count(), 0);
+  assert.deepEqual(await p.evaluate(async () => (await T.g.save()).sheets[0].columns[1].checks), [{ check: 'photo' }]); await p.evaluate(() => T.g.openForm('Visits', 1)); const pick = form.locator('input[type=file]'), big = { name: 'a.jpg', mimeType: 'image/jpeg', buffer: await camera(p, 800, 600) }, state = () => form.locator('.state').textContent(), send = () => form.getByRole('button', { name: /^Submit/ }).click();
+  await pick.setInputFiles(big); await form.locator('canvas').waitFor(); const name = await p.evaluate(() => T.g.get('Visits!b1')); assert.match(name, /^photo-/);
+  await p.reload(); await p.waitForFunction(() => !!globalThis.T); await make(); await p.evaluate(() => T.g.openForm('Visits', 1)); await until(() => form.getByText('Another photo').count(), 1); await send(); await until(state, 'One thing needs fixing.'); assert.match(await form.locator('.wrong:visible').textContent(), /isn't on this page any more/);
+  await pick.setInputFiles(big); await form.locator('canvas').waitFor(); await send(); await until(state, 'Sent.'); const { photo: [sent], ...rest } = service.requests.at(-1).entry; assert.deepEqual(rest, { name: 'Ann' }); assert.equal(sent.type, 'image/jpeg'); assert.match(sent.content, /^data:image\/jpeg;base64,\/9j\//);
+  // It has arrived, so changing something else later doesn't need it again.
+  await p.reload(); await p.waitForFunction(() => !!globalThis.T); await make(); await p.evaluate(() => T.g.openForm('Visits', 1)); await form.locator('input').first().fill('Bo'); await form.locator('input').first().blur(); await send(); await until(state, 'Sent.'); assert.deepEqual(service.requests.at(-1).entry, { name: 'Bo', photo: sent.name });
 });
 test('earlier rows can\'t be opened, and it needs a service', async t => {
   const s = await start(t), say = f => s.p.evaluate(f); assert.match(await say(() => T.g.openForm('Visits', 2).then(() => '', e => `${e.code} ${e.message}`)), /^bad_range "Visits" only collects new entries/);

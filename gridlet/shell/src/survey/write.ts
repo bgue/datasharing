@@ -26,7 +26,7 @@ export async function write(host: Host, book: Book, sheet: Sheet): Promise<{ sur
     if (c.rule) { out.type = 'expression'; rule('expression', c.rule, true); if (!out.expression) { elements.pop(); left.pop(); add('worked', name); } continue; }
     const change = find(checks, 'change')?.when; if (change?.text === 'no') out.readOnly = true; else rule('enableIf', change);
     if (find(checks, 'needed', c => !c.when)) out.isRequired = true; else rule('requiredIf', find(checks, 'needed')?.when, true);
-    if (q?.long) out.type = 'comment';
+    if (q?.long) out.type = 'comment'; if (find(checks, 'photo')) { out.type = 'file'; out.acceptedTypes = 'image/*'; }
     const list = find(checks, 'list'), number = find(checks, 'number'), date = find(checks, 'date'), from = find(checks, 'from'), validators: Any[] = [];
     if (list && !list.many && yesNo(list.values)) { out.type = 'boolean'; if (list.texts && list.texts.join() !== 'Yes,No') [out.labelTrue, out.labelFalse] = list.texts; }
     else if (list) { out.type = list.many ? 'checkbox' : list.values.length > 5 ? 'dropdown' : 'radiogroup'; out.choices = list.values.map((v, i) => { const value = numeral(v) ?? v, text = list.texts?.[i]; return text && text !== v ? { value, text } : value; }); }

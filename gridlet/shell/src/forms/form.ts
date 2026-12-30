@@ -5,8 +5,9 @@ import { make } from '../grid/rows';
 import { button, cross } from '../script/parts';
 import { Idle } from './idle';
 import type { Field, FormOptions, Kit } from './index';
-import { anyRow, called, fromIso, iso, listOf, numeral, several } from './index';
+import { anyRow, called, fromIso, iso, key, listOf, numeral, several } from './index';
 import type { Entry } from './outbox';
+import { photoInput, shrink } from './photo';
 import { words } from './words';
 
 type Input = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
@@ -72,7 +73,7 @@ export class Form {
       if (e.key === 'Escape' && !options.only) { e.preventDefault(); void this.leave(); }
       // Enter goes on to the next field, and submits from the last.
       const from = this.fields.findIndex(f => !!f.input?.contains(e.target as Node));
-      if (e.key === 'Enter' && from >= 0 && !(e.target instanceof HTMLTextAreaElement)) { e.preventDefault(); void this.enter(from); }
+      if (e.key === 'Enter' && from >= 0 && !(e.target instanceof HTMLTextAreaElement) && !(e.target as Element).closest('.photo')) { e.preventDefault(); void this.enter(from); }
     });
     g.editor.commit(); g.notes.hide(); g.app.inert = true; g.root.append(this.el);
     const { clearAfter: after = 5, clearWarning: warning = 30 } = options;
@@ -112,20 +113,29 @@ export class Form {
     const input = this.fields.find(f => f.input)?.input; if (input && !matchMedia('(pointer: coarse)').matches) input.focus(); else this.head.focus();
   }
   /** Leaves nothing of what was typed, in the sheet or its history. */
-  private async wipe() { if (this.dirty) { await this.kit.host.fresh(); this.dirty = false; } }
+  private async wipe() { this.kit.photos.clear(); if (this.dirty) { await this.kit.host.fresh(); this.dirty = false; } }
   private field(f: Field, like?: Value): Shown {
     const id = `f${f.col}`, needed = f.checks.some(c => c.check === 'needed' && !c.when), own = listOf(f.checks), list = f.from ?? own?.values, date = f.checks.some(c => c.check === 'date') || !list && like?.t === 'date', number = f.checks.some(c => c.check === 'number') || like?.t === 'number';
-    const input: Input | null = f.fixed || f.given ? null : own?.many && !f.from ? ticks(own.values, own.texts ?? []) : list ? make('select', '', {}, make('option', '', { value: '' }, words.choose), ...list.map((v, i) => make('option', '', { value: v }, !f.from && own?.texts?.[i] || v)))
+    const photo = f.checks.some(c => c.check === 'photo'), input: Input | null = f.fixed || f.given ? null : photo ? photoInput(this.kit.photos, (file, done) => this.take(shown, file, done)) as unknown as Input : own?.many && !f.from ? ticks(own.values, own.texts ?? []) : list ? make('select', '', {}, make('option', '', { value: '' }, words.choose), ...list.map((v, i) => make('option', '', { value: v }, !f.from && own?.texts?.[i] || v)))
       : f.long ? make('textarea', '', { rows: '4' })
       : make('input', '', { type: date ? 'date' : 'text', autocomplete: 'off', enterkeyhint: 'next', ...(number && !date ? { inputmode: 'decimal' } : {}) });
     const out = make('output', '', { 'aria-labelledby': id + 'l' }), wrong = make('p', 'wrong', { id: id + 'w' }), help = f.help ? [make('p', 'hint', { id: id + 'h' }, f.help)] : []; wrong.hidden = true; out.hidden = !!input;
     const group = input?.getAttribute('role') === 'group', label = make(input && !group ? 'label' : 'span', 'label', { id: id + 'l' }, f.ask ?? f.label), box = make('div', 'field', {}, label, ...help, ...input ? [input] : [], out, wrong);
-    const shown: Shown = { ...f, box, input, was: '', out, wrong, touched: false, said: '', date, text: !!f.long || !!own?.many || f.checks.some(c => c.check === 'pattern') };
+    const shown: Shown = { ...f, box, input, was: '', out, wrong, touched: false, said: '', date, text: photo || !!f.long || !!own?.many || f.checks.some(c => c.check === 'pattern') };
     if (input) {
       input.id = id; if (group) input.setAttribute('aria-labelledby', id + 'l'); else label.setAttribute('for', id); input.setAttribute('aria-describedby', (f.help ? id + 'h ' : '') + id + 'w'); input.setAttribute('part', 'field'); if (needed) input.setAttribute('aria-required', 'true');
       input.addEventListener('input', () => { this.mark(shown, ''); }); input.addEventListener('change', () => this.save(shown));
     }
     return shown;
+  }
+  /** A chosen picture, made small before anything else. */
+  private take(f: Shown, file: File, done: (name: string) => void): Promise<void> {
+    this.mark(f, ''); this.run(async () => {
+      let data = ''; try { data = await shrink(file, this.options.photoSize ?? 1600); } catch { /* not a picture, or one that this browser can't read */ }
+      if (this.gone || !this.fields.includes(f)) return;
+      if (!data) { done(''); this.mark(f, f.said = words.badPhoto); return; }
+      const name = `photo-${key()}.jpg`; this.kit.photos.set(name, data); done(name); this.save(f);
+    }); return this.work.then(() => {});
   }
   private mark(f: Shown, text: string) { f.wrong.textContent = text; f.wrong.hidden = !text; if (text) f.input?.setAttribute('aria-invalid', 'true'); else f.input?.removeAttribute('aria-invalid'); }
 
@@ -202,7 +212,8 @@ export class Form {
   private async submit() {
     if (this.busy || !this.options.service) return;
     this.busy = true; this.save(); this.tried = true; this.note = ''; for (const f of this.fields) f.said = ''; this.draw();
-    await this.work;
+    // A picture on its way makes more work when it is ready.
+    for (let w; w !== this.work;) await (w = this.work);
     try {
       const r = await this.kit.submit(this.sheet, this.row, 1, this.entry?.state === 'clash', this.collect ? this.mine : undefined);
       if ('problems' in r) {

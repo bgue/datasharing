@@ -15,6 +15,10 @@ export const css = `
 .field textarea{resize:vertical}
 .ticks{display:grid}.field .ticks[hidden]{display:none}.field .ticks .tick{display:flex;align-items:center;gap:12px;min-height:44px;font-weight:400;cursor:pointer}
 .ticks input{flex:none;width:22px;height:22px;margin:0;accent-color:var(--ink)}
+.photo{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}.photo .look{flex-basis:100%}.photo .look:empty{display:none}
+.photo canvas{display:block;max-width:100%;max-height:260px;border-radius:8px}
+.photo .pick{position:relative;display:flex;align-items:center;min-height:48px;padding:0 16px;border:1px solid var(--soft);border-radius:8px;cursor:pointer;overflow:hidden}
+.field .photo input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.pick:focus-within{outline:2px solid var(--ink);outline-offset:-1px}
 .field :is(input:not([type=checkbox]),select,textarea):focus{outline:2px solid var(--ink);outline-offset:-1px}
 .field [aria-invalid=true]{border:2px solid var(--bad)}
 .field output{min-height:28px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}

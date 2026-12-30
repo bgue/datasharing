@@ -167,9 +167,10 @@ pub enum Check {
   Show { when: Source },
   Change { when: Source },
   Question { text: Option<String>, help: Option<String>, name: Option<String>, long: Option<bool> },
+  Photo {  },
 }
 impl Json for Check {
-  fn read(t: &Tape, n: u32) -> Self { match t.tag(n, "check", &["needed", "number", "date", "list", "pattern", "script", "from", "show", "change", "question"]) {
+  fn read(t: &Tape, n: u32) -> Self { match t.tag(n, "check", &["needed", "number", "date", "list", "pattern", "script", "from", "show", "change", "question", "photo"]) {
     0 => { let f = t.fields(n, ["when"]); Check::Needed { when: t.get(f[0]) } }
     1 => { let f = t.fields(n, ["min", "max", "whole"]); Check::Number { min: t.get(f[0]), max: t.get(f[1]), whole: t.get(f[2]) } }
     2 => { let f = t.fields(n, ["min", "max"]); Check::Date { min: t.get(f[0]), max: t.get(f[1]) } }
@@ -179,7 +180,8 @@ impl Json for Check {
     6 => { let f = t.fields(n, ["sheet", "column"]); Check::From { sheet: t.get(f[0]), column: t.get(f[1]) } }
     7 => { let f = t.fields(n, ["when"]); Check::Show { when: t.get(f[0]) } }
     8 => { let f = t.fields(n, ["when"]); Check::Change { when: t.get(f[0]) } }
-    _ => { let f = t.fields(n, ["text", "help", "name", "long"]); Check::Question { text: t.get(f[0]), help: t.get(f[1]), name: t.get(f[2]), long: t.get(f[3]) } }
+    9 => { let f = t.fields(n, ["text", "help", "name", "long"]); Check::Question { text: t.get(f[0]), help: t.get(f[1]), name: t.get(f[2]), long: t.get(f[3]) } }
+    _ => { Check::Photo {  } }
   } }
   fn write(&self, w: &mut Writer) { match self {
     Check::Needed { when } => { w.open("check", "needed"); w.maybe("when", when); }
@@ -192,6 +194,7 @@ impl Json for Check {
     Check::Show { when } => { w.open("check", "show"); w.put("when", when); }
     Check::Change { when } => { w.open("check", "change"); w.put("when", when); }
     Check::Question { text, help, name, long } => { w.open("check", "question"); w.maybe("text", text); w.maybe("help", help); w.maybe("name", name); w.maybe("long", long); }
+    Check::Photo {  } => { w.open("check", "photo"); }
   } w.close() }
 }
 #[derive(Clone, Debug, PartialEq)]

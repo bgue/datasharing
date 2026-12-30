@@ -233,7 +233,7 @@ fn all_of(l: &HashSet<String>, mut t: &str) -> bool {
         t = &t[end + 1..];
     }
 }
-pub(super) enum Checked { Needed, Number(Option<f64>, Option<f64>, bool), Date(Option<f64>, Option<f64>), List(HashSet<String>, /** Several may be chosen. */ bool), Pattern(Option<Pattern>), Script }
+pub(super) enum Checked { Needed, Number(Option<f64>, Option<f64>, bool), Date(Option<f64>, Option<f64>), List(HashSet<String>, /** Several may be chosen. */ bool), Pattern(Option<Pattern>), Photo, Script }
 impl Checked {
     pub(super) fn new(c: &Check) -> Checked {
         match c {
@@ -242,6 +242,7 @@ impl Checked {
             Check::Date { min, max } => Checked::Date(*min, *max),
             Check::List { values, many, .. } => Checked::List(values.iter().map(|v| values::fold(v)).collect(), many.unwrap_or(false)),
             Check::Pattern { regex } => Checked::Pattern(Pattern::new(&format!("^(?:{regex})$"))),
+            Check::Photo { .. } => Checked::Photo,
             _ => Checked::Script,
         }
     }
@@ -257,6 +258,7 @@ impl Checked {
             // A list writes 1.5 with a point, whatever the region.
             Checked::List(l, many) => [region, "en-US"].iter().any(|r| matches!(values::text(v, r), Out::Text(t) if { let t = values::fold(&t); l.contains(&t) || *many && all_of(l, &t) })),
             Checked::Pattern(p) => match values::text(v, region) { Out::Text(t) => p.as_ref().is_none_or(|p| p.is_match(&t)), _ => false },
+            Checked::Photo => matches!(v, V::Text(t) if t.strip_prefix("photo-").and_then(|t| t.strip_suffix(".jpg")).is_some_and(|t| t.len() == 32 && t.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')))),
             Checked::Needed | Checked::Script => true,
         }
     }

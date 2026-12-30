@@ -8,18 +8,19 @@ async function ask(path, method = 'GET', body) {
 /** Runs what a button does, and says so if it fails. */
 const doing = f => async e => { e?.preventDefault?.(); news(''); try { await f(e); } catch (x) { news(x.message, true); } };
 function out() { key = ''; sessionStorage.removeItem('key'); $('inside').hidden = true; $('enter').hidden = false; }
+const size = n => n < 1e5 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`, kind = () => document.querySelector('[name=kind]:checked').value, ALL = '\0';
 const day = t => new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(t), time = t => new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(t);
 
 async function show() {
-  const { forms } = await (await ask('forms')).json(); $('enter').hidden = true; $('inside').hidden = false;
-  $('list').replaceChildren(...forms.map(card)); $('list').style.display = 'grid'; $('list').style.gap = '14px'; $('inside').style.display = $('inside').hidden ? '' : 'grid'; $('inside').style.gap = '22px';
+  const [{ forms }, { sheets }] = await Promise.all(['forms', 'sheets'].map(async k => (await ask(k)).json())), all = [...forms, ...sheets.map(s => ({ ...s, read: true }))].sort((a, b) => b.made - a.made); $('enter').hidden = true; $('inside').hidden = false;
+  $('list').replaceChildren(...all.map(card)); $('list').style.display = 'grid'; $('list').style.gap = '14px'; $('inside').style.display = $('inside').hidden ? '' : 'grid'; $('inside').style.gap = '22px';
 }
 function card(f) {
-  const link = `${location.origin}/f/${f.id}`, over = f.ends !== null && f.ends < Date.now(), state = f.closed ? 'Closed' : over ? `Ended ${day(f.ends)}` : f.ends === null ? 'Open' : `Open until ${day(f.ends)}`, c = make('section', '', { className: 'card' }), rows = make('div');
+  const link = `${location.origin}/${f.read ? 's' : 'f'}/${f.id}`, path = `${f.read ? 'sheets' : 'forms'}/${f.id}`, over = f.ends !== null && f.ends < Date.now(), state = f.closed ? 'Closed' : over ? `Ended ${day(f.ends)}` : f.ends === null ? 'Open' : `Open until ${day(f.ends)}`, c = make('section', '', { className: 'card' }), rows = make('div');
   const sure = (label, really, f) => { const b = make('button', label, { type: 'button', className: 'quiet' }); b.onclick = doing(async () => { if (b.textContent === label) { b.textContent = really; return; } await f(); await show(); }); return b; }, act = (label, f) => make('button', label, { type: 'button', onclick: doing(f) });
-  c.append(make('h2', f.title), make('p', `${state}. ${f.entries === 1 ? '1 entry' : `${f.entries.toLocaleString()} entries`}${f.latest ? `, the last ${time(f.latest)}` : ''}.`, { className: 'soft' }), make('label', 'Link', {}, make('input', '', { value: link, readOnly: true, onfocus: e => e.target.select() })),
-    make('div', '', { className: 'row' }, act('Copy the link', async () => { await navigator.clipboard.writeText(link); news('Copied. Anyone who has the link can fill in the form.'); }), act('See the entries', () => entries(f, rows)), act('Download as CSV', async () => { const url = URL.createObjectURL(await (await ask(`forms/${f.id}/csv`)).blob()); make('a', '', { href: url, download: `${f.title.replace(/[^\p{L}\p{N} _-]+/gu, ' ').trim() || 'entries'}.csv` }).click(); setTimeout(() => URL.revokeObjectURL(url), 60_000); })),
-    make('div', '', { className: 'row' }, act(f.closed || over ? 'Open it again' : 'Close it', async () => { await ask(`forms/${f.id}`, 'POST', f.closed || over ? { closed: false, ends: null } : { closed: true }); await show(); }), sure('Delete', `Delete it and ${f.entries === 1 ? 'its entry' : `all ${f.entries.toLocaleString()} entries`}?`, () => ask(`forms/${f.id}`, 'DELETE'))), rows);
+  c.append(make('h2', f.title), make('p', f.read ? `A sheet to read. ${state}. A copy from ${time(f.made)}, ${size(f.size)}.` : `A form. ${state}. ${f.entries === 1 ? '1 entry' : `${f.entries.toLocaleString()} entries`}${f.latest ? `, the last ${time(f.latest)}` : ''}.`, { className: 'soft' }), make('label', 'Link', {}, make('input', '', { value: link, readOnly: true, onfocus: e => e.target.select() })),
+    make('div', '', { className: 'row' }, act('Copy the link', async () => { await navigator.clipboard.writeText(link); news(`Copied. Anyone who has the link can ${f.read ? 'read the sheet' : 'fill in the form'}.`); }), ...f.read ? [] : [act('See the entries', () => entries(f, rows)), act('Download as CSV', async () => { const url = URL.createObjectURL(await (await ask(`forms/${f.id}/csv`)).blob()); make('a', '', { href: url, download: `${f.title.replace(/[^\p{L}\p{N} _-]+/gu, ' ').trim() || 'entries'}.csv` }).click(); setTimeout(() => URL.revokeObjectURL(url), 60_000); })]),
+    make('div', '', { className: 'row' }, act(f.closed || over ? 'Open it again' : 'Close it', async () => { await ask(path, 'POST', f.closed || over ? { closed: false, ends: null } : { closed: true }); await show(); }), sure('Delete', f.read ? 'Delete it?' : `Delete it and ${f.entries === 1 ? 'its entry' : `all ${f.entries.toLocaleString()} entries`}?`, () => ask(path, 'DELETE'))), rows);
   return c;
 }
 /** In a sheet that can be read, sorted and copied. */
@@ -28,22 +29,28 @@ async function entries(f, el) {
   const all = []; let questions = f.questions; for (let after = 0; all.length < 20_000;) { const r = await (await ask(`forms/${f.id}/entries?after=${after}`)).json(); questions = r.questions; if (!r.entries.length) break; all.push(...r.entries); after = r.entries.at(-1).n; }
   if (!all.length) return news('Nobody has filled it in yet.');
   const { createGridlet } = await import('/files/gridlet.js'), box = make('div', '', { className: 'sheet' }); el.append(box);
+  const pics = all.flatMap(e => e.rows.flatMap(r => Object.entries(r).filter(([, v]) => /^photo-[0-9a-f]{32}\.jpg$/.test(v)).map(([field, name]) => ({ n: e.n, came: e.came, field, name })))), wall = make('div', '', { className: 'photos' }), row = make('div', '', { className: 'row' }); if (pics.length) el.append(wall, row);
+  const some = doing(async () => { const now = pics.splice(0, 24); row.replaceChildren(...pics.length ? [make('button', `More photos (${pics.length.toLocaleString()})`, { type: 'button', onclick: some })] : []); for (const p of now) { const src = URL.createObjectURL(await (await ask(`forms/${f.id}/entries/${p.n}/${p.name}`)).blob()); wall.append(make('a', '', { href: src, download: p.name }, make('img', '', { src, alt: `${p.field}, ${time(p.came)}` }), make('span', `${p.field}, ${time(p.came)}`))); } }); void some();
   const names = ['handed in', ...questions], text = v => Array.isArray(v) ? v.join(', ') : v ?? null;
   await createGridlet(box, { assetBase: '/files/', readOnly: true, book: all.flatMap(e => e.rows.map(r => Object.fromEntries(names.map((n, i) => [n, i ? text(r[n]) : time(e.came)])))) });
 }
 
 $('enter').onsubmit = doing(async () => { key = $('key').value.trim(); await show(); sessionStorage.setItem('key', key); $('key').value = ''; });
+/** The choices for what is being shared. */
+function sheets() { const now = $('which').value; $('which').replaceChildren(...kind() === 'sheets' && book.sheets.length > 1 ? [make('option', 'All of them', { value: ALL })] : [], ...book.sheets.map(s => make('option', s.name, { value: s.name }))); if ([...$('which').options].some(o => o.value === now)) $('which').value = now; }
+const which = () => $('which').value === ALL ? null : $('which').value;
+let looks = 0;
 async function look() {
-  const r = await (await ask('forms', 'POST', { look: true, book, sheet: $('which').value })).json(); $('title').value = r.title;
-  $('look').replaceChildren(make('p', `It asks for: ${r.questions.join(', ')}.`), ...(r.notes.length ? [make('ul', '', {}, ...r.notes.map(n => make('li', n)))] : []), make('p', 'What is already in the sheet stays with you. Anyone who has the link can fill in the form.', { className: 'soft' })); $('share').disabled = false;
+  $('share').disabled = true; $('look').replaceChildren(make('p', 'Looking at what goes out…')); const n = ++looks, read = kind() === 'sheets', r = await ask(kind(), 'POST', { look: true, book, sheet: which() }).then(r => r.json(), e => { if (n === looks) $('look').replaceChildren(); throw e; }); if (n !== looks) return; $('title').value = r.title;
+  $('look').replaceChildren(make('p', read ? `Anyone who has the link can read it and keep a copy. It is a copy of now: what you change later isn't in it. ${size(r.size)}.` : `It asks for: ${r.questions.join(', ')}.`), ...(r.notes.length ? [make('ul', '', {}, ...r.notes.map(n => make('li', n)))] : []), ...read ? [] : [make('p', 'What is already in the sheet stays with you. Anyone who has the link can fill in the form.', { className: 'soft' })]); $('share').disabled = false;
 }
 $('file').onchange = doing(async () => {
-  $('more').hidden = true; const f = $('file').files[0]; if (!f) return; try { book = JSON.parse(await f.text()); $('which').replaceChildren(...book.sheets.map(s => make('option', s.name, { value: s.name }))); } catch { throw Error('This isn\'t a file saved by Gridlet. Open it there and choose "Save a copy".'); }
+  $('more').hidden = true; const f = $('file').files[0]; if (!f) return; try { book = JSON.parse(await f.text()); sheets(); } catch { throw Error('This isn\'t a file saved by Gridlet. Open it there and choose "Save a copy".'); }
   $('share').disabled = true; $('more').hidden = false; await look();
 });
-$('which').onchange = doing(async () => { $('share').disabled = true; $('look').replaceChildren(); await look(); });
+$('which').onchange = doing(look); for (const k of document.querySelectorAll('[name=kind]')) k.onchange = doing(async () => { sheets(); await look(); });
 $('new').onsubmit = doing(async () => {
-  const d = $('ends').value, ends = d ? new Date(`${d}T23:59:59`).getTime() : null; await ask('forms', 'POST', { book, sheet: $('which').value, title: $('title').value, ends });
+  const d = $('ends').value, ends = d ? new Date(`${d}T23:59:59`).getTime() : null; await ask(kind(), 'POST', { book, sheet: which(), title: $('title').value, ends });
   $('new').reset(); $('more').hidden = true; await show(); news('Your link is ready. Copy it below.');
 });
 if (key) show().catch(() => out());

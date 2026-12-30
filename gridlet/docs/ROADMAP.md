@@ -148,7 +148,8 @@ In this order, each useful alone. SPEC 8.7 has the shape of each.
 | | What | Size |
 |---|---|---|
 | 1 | Receives forms, shares a form by link | Built (`server/`), with its [guide](../server/README.md) |
-| 2 | Shares a copy of a sheet by link | Small after 1, plus a safety review |
+| 2 | Shares a copy of a sheet by link | Built |
+| 2b | Photos in forms, made small on the device | Built, in the page and the server |
 | 3 | Adds entries to Google Sheets, then Microsoft 365 | Medium each |
 | 4 | Two-way sync | Large; only with real demand |
 

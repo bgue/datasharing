@@ -24,3 +24,8 @@ button.quiet{border:0;text-decoration:underline;padding:0 6px;color:var(--soft)}
 input::file-selector-button{font:inherit;color:inherit;background:none;border:0;text-decoration:underline;padding:0 10px 0 0}
 label input,label select{font-weight:400}
 .owner .soft{color:var(--soft)}
+body.read{height:100dvh;display:flex;flex-direction:column}
+.read header{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 14px;padding:12px 16px}.read h1{font-size:20px;margin:0;overflow-wrap:anywhere}.read header p{margin:0;color:var(--soft);font-size:15px}
+.read main{flex:1;min-height:0}.read grid-let{--corner:0px}
+.kinds{display:grid;gap:4px;border:0;margin:0;padding:0}.kinds label{display:flex;align-items:center;gap:12px;min-height:44px;font-weight:400}.kinds input{width:22px;min-height:22px;height:22px;margin:0;padding:0;accent-color:var(--ink)}
+.photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px;margin-top:14px}.photos a{display:grid;gap:4px;color:inherit;font-size:14px;overflow-wrap:anywhere}.photos img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;background:var(--bg)}

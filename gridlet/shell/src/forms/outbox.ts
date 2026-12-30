@@ -38,6 +38,7 @@ export interface Hooks {
   changed(): void;
 }
 
+/** Longer for photos: at least 20 KB a second. */
 const TIMEOUT = 30_000, FIRST = 2000, LONGEST = 300_000, DAY = 864e5, KEEP_SENT = 500, OUTSIDE = 1e15, MOST_DATA = 1e6;
 const UNSENT: State[] = ['waiting', 'sending'], ATTENTION: State[] = ['fix', 'clash', 'help'];
 const unsent = (e: Entry) => UNSENT.includes(e.state);
@@ -304,7 +305,7 @@ export class Outbox {
     const s = this.hooks.services[e.service]!, url = below(s.url, e.path);
     let headers: Record<string, string>;
     try { headers = { ...await s.headers?.(), 'Content-Type': 'application/json', 'Idempotency-Key': e.id }; } catch { return { to: 'signIn' }; }
-    const end = new AbortController(), timer = setTimeout(() => end.abort(), TIMEOUT), stop = () => end.abort(); this.#stop.signal.addEventListener('abort', stop);
+    const end = new AbortController(), timer = setTimeout(() => end.abort(), TIMEOUT + e.body.length / 20), stop = () => end.abort(); this.#stop.signal.addEventListener('abort', stop);
     try {
       if (s.send) { const r = await Promise.race([s.send({ url, id: e.id, method: 'POST', headers, body: e.body, signal: end.signal }), new Promise<never>((_, no) => { end.signal.addEventListener('abort', () => no(Error('late'))); })]); return understood(r.status, r.body, r.retryAfter === undefined ? undefined : r.retryAfter * 1000, s.accept === 'any'); }
       // Following a redirect could turn this into a GET of some sign-in page, which would then look like success.

@@ -3,6 +3,7 @@ import type { Check } from '../c1';
 export const words = {
   fillIn: 'Fill in as a form', checkColumn: (n: string) => `Check what goes in ${n}…`, outbox: 'What is waiting to be sent',
   column: (l: string) => `Column ${l}`, close: 'Close', row: (n: number, of: number) => `${n} of ${of}`, newRow: 'New', before: 'The one before', after: 'The next one', another: 'New entry', done: 'Done', thanks: 'Thank you', again: 'Start again', sureAgain: 'Clear everything?', there: 'Are you still there?', soon: (n: number) => n === 1 ? 'This form clears itself in 1 second.' : `This form clears itself in ${n} seconds.`, here: 'I\'m still here', badTime: (k: string) => `${k} must be a number above 0, and at most 1440${k === 'clearAfter' ? ', or false' : ''}.`, onlyNew: (n: string) => `"${n}" only collects new entries.`,
+  addPhoto: 'Take or choose a photo', otherPhoto: 'Another photo', removePhoto: 'Remove', yourPhoto: 'Your photo', shrinking: 'Making it smaller…', badPhoto: 'This picture can\'t be opened. Try another.', photoGone: 'This photo isn\'t on this page any more. Add it again.', photosBig: 'The photos are too big together. Remove one.', badSize: 'photoSize must be from 200 to 4096.',
   submit: 'Submit', submitAgain: 'Submit again', retry: 'Try again', takeBack: 'Take back', drop: 'Don\'t send', show: 'Show', signedIn: 'I\'ve signed in', choose: 'Choose one',
   saving: 'Saving…',
   states: {
@@ -18,7 +19,7 @@ export const words = {
   wrongRow: (n: number, field: string | undefined, m: string) => field ? `Row ${n}, ${field}: ${m}` : `Row ${n}: ${m}`, andMore: (n: number) => n === 1 ? 'One more thing needs fixing.' : `${n} more things need fixing.`,
   notOn: 'Forms are not switched on here. Add extensions: [\'forms\'].', noService: (n: string) => `There is no service called "${n}".`, badUrl: (n: string) => `The address of "${n}" must begin with https.`, noTarget: (n: string) => `No service is set for "${n}". Add it to forms.`, oneRow: (n: string) => `"${n}" takes plain answers, so hand in one row at a time.`, noRows: 'Give one or more whole rows, such as Orders!2:4.',
   answer: 'Answer from the service', theirsLabel: 'Use their version', checkLabel: 'Check a column',
-  checks: { title: (n: string) => `What may go in ${n}?`, needed: 'It must be filled in', kind: 'It must be', any: 'Anything', number: 'A number', date: 'A date', list: 'One of a list', many: 'They can choose several', from: 'From', to: 'To', whole: 'Whole numbers only', items: 'The list, one on each line', ok: 'OK', badNumber: 'That needs a number, such as 10.', badOrder: '"From" must come before "To".', noItems: 'Write at least one.', more: 'Other checks on this column stay as they are.' },
+  checks: { title: (n: string) => `What may go in ${n}?`, needed: 'It must be filled in', kind: 'It must be', any: 'Anything', number: 'A number', date: 'A date', list: 'One of a list', photo: 'A photo', many: 'They can choose several', from: 'From', to: 'To', whole: 'Whole numbers only', items: 'The list, one on each line', ok: 'OK', badNumber: 'That needs a number, such as 10.', badOrder: '"From" must come before "To".', noItems: 'Write at least one.', more: 'Other checks on this column stay as they are.' },
 };
 /** What to say about a check that fails. */
 export function sentence(c: Check, number: (n: number) => string, date: (n: number) => string): string {
@@ -27,6 +28,7 @@ export function sentence(c: Check, number: (n: number) => string, date: (n: numb
     case 'needed': return 'Fill this in.';
     case 'number': return `This needs a ${c.whole ? 'whole ' : ''}number${between(c.min === undefined ? undefined : number(c.min), c.max === undefined ? undefined : number(c.max))}.`;
     case 'date': return c.min !== undefined && c.max !== undefined ? `This needs a date from ${date(c.min)} to ${date(c.max)}.` : c.min !== undefined ? `This needs a date, ${date(c.min)} or later.` : c.max !== undefined ? `This needs a date, ${date(c.max)} or earlier.` : 'This needs a date.';
+    case 'photo': return 'This needs a photo.';
     case 'from': return 'Choose one from the list.';
     case 'list': if (c.many) return 'Choose one or more from the list.'; return c.values.length <= 5 ? `Choose ${(c.texts ?? c.values).join(', ').replace(/, ([^,]*)$/, ' or $1')}.` : 'Choose one from the list.';
     default: return 'This isn\'t written the right way.';

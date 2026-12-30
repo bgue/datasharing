@@ -1,5 +1,6 @@
 import { called, cell, DATE, type Field, fieldsOf, listOf, same, say, toJson } from './fields';
 import { find, fromIso, here, iso, numeral, several } from './plain';
+export { key } from './plain';
 export { called, fromIso, iso, listOf, numeral, several, type Field };
 import type { Answered } from '../bridge/view';
 import type { CellRef, Check, ColId, Content, Id, Listen, Op, Outline, OutlineSheet, Range, Request, Value } from '../c1';
@@ -13,6 +14,7 @@ import { checksWindow } from './checks';
 import { Form } from './form';
 import { css } from './look';
 import { type Counts, type Entry, type Json, key, Outbox, type RowValues, safe, type Service } from './outbox';
+import { PHOTO, ROOM } from './photo';
 import { queueWindow } from './queue';
 import { words } from './words';
 
@@ -37,6 +39,8 @@ export interface FormOptions {
   clearAfter?: number | false;
   /** For how many seconds before that it asks whether someone is still there. 30 if left out, and never more than half the time. */
   clearWarning?: number;
+  /** The longest side of a photo in pixels, 1600 if left out. Photos are made smaller on the device, and the full ones never leave it. */
+  photoSize?: number;
 }
 export interface Host {
   home: string; user: string; services: Record<string, Service>;
@@ -65,6 +69,8 @@ export const anyRow = () => { const [a, b] = crypto.getRandomValues(new Uint32Ar
 
 export class Kit {
   readonly outbox: Outbox;
+  /** The photos that this page has, by the name that the sheet holds. They are never in the book. */
+  readonly photos = new Map<string, string>();
   private g: Grid | null = null;
   private turn: (id: Id) => Promise<void> = async () => {};
   private form: Form | null = null;
@@ -114,6 +120,7 @@ export class Kit {
     const { mode, service } = this.options(s.name);
     if (mode && !service) throw this.host.refuse('unknown', words.noTarget(s.name));
     for (const k of ['clearAfter', 'clearWarning'] as const) { const n: unknown = this.options(s.name)[k]; if (mode && n !== undefined && !(k === 'clearAfter' && n === false) && !(typeof n === 'number' && n > 0 && n <= 1440)) throw this.host.refuse('bad_value', words.badTime(k)); }
+    const { photoSize: size = 1600 } = this.options(s.name); if (!(typeof size === 'number' && size >= 200 && size <= 4096)) throw this.host.refuse('bad_value', words.badSize);
     if (mode && row !== undefined) throw this.host.refuse('bad_range', words.onlyNew(s.name));
     await this.turn(s.id); this.form?.close();
     this.form = new Form(this, g, s.id, this.options(s.name), () => { this.form = null; });
@@ -131,7 +138,9 @@ export class Kit {
   options(sheet: string): FormOptions { const o = Object.entries(this.host.forms).find(([n]) => same(n, sheet))?.[1] ?? {}; return o.mode ? { ...o, only: true, one: true } : o; }
   /** What an entry holds, as cells of a row. */
   async refill(e: Entry, sheet: Id, row: number) {
-    const body = JSON.parse(e.body) as { rows: RowValues[] }, values = this.host.services[e.service]?.answers === 'plain' ? body as unknown as RowValues['values'] : body.rows[0]!.values, { fields } = await this.fields(sheet);
+    const body = JSON.parse(e.body) as { rows: RowValues[]; files?: Record<string, string> }, values = this.host.services[e.service]?.answers === 'plain' ? body as unknown as RowValues['values'] : body.rows[0]!.values, { fields } = await this.fields(sheet);
+    for (const [name, data] of Object.entries(body.files ?? {})) this.photos.set(name, data);
+    for (const [k, v] of Object.entries(values)) { const p = Array.isArray(v) ? v[0] as unknown as { name?: string; content?: string } | undefined : undefined; if (p?.content && PHOTO.test(p.name ?? '')) { this.photos.set(p.name!, p.content.split(',')[1]!); values[k] = p.name!; } }
     await this.host.change(words.fillIn, async () => Object.entries(values).flatMap(([name, v]): Op[] => { const f = fields.find(f => called(f, name)); return f && !f.fixed ? [{ op: 'set', at: { sheet, row, col: f.col, rows: 1, cols: 1 }, cells: [[cell(f, v)]] }] : []; }), 'user');
   }
   /** Several changes at once are counted once. */
@@ -194,7 +203,7 @@ export class Kit {
     if (name && !target) throw host.refuse('unknown', words.noService(name));
     if (flat && count > 1) throw host.refuse('bad_range', words.oneRow(name));
     const width = Math.max(1, ...fields.map(f => f.col + 1)), at = { sheet: id, row, col: 0, rows: count, cols: width };
-    const [{ failed, rows, asked = [] }, { values }] = await Promise.all([host.ask({ ask: 'check', at }), host.ask({ ask: 'read', at })]), problems: Fault[] = [], out: RowValues[] = [];
+    const [{ failed, rows, asked = [] }, { values }] = await Promise.all([host.ask({ ask: 'check', at }), host.ask({ ask: 'read', at })]), problems: Fault[] = [], out: RowValues[] = [], files: Record<string, string> = {};
     const ids = mode ? Array.from({ length: count }, () => as ?? anyRow()) : rows!.flatMap(r => Array.from({ length: r.count }, (_, i) => r.from + i)), label = (col: number) => fields.find(f => f.col === col)?.label;
     values!.forEach((line, i) => {
       // What isn't asked isn't sent, though the sheet keeps it.
@@ -203,6 +212,12 @@ export class Kit {
       for (const f of asks) { const v = line[f.col]!, list = listOf(f.checks), j = list?.many && v.t !== 'blank' ? several(v.t === 'text' ? v.v : String(toJson(v) ?? ''), list.values)?.map(t => numeral(t) ?? t) ?? toJson(v) : toJson(v); if (j === undefined) problems.push({ row: r, field: f.label, message: v.t === 'waiting' ? words.notReady : words.problem }); else if (!flat || !f.given && j !== null && j !== '') given[f.name ?? f.label] = j; }
       out.push({ id: `r${ids[i]}`, values: given });
     });
+    for (const [i, r] of out.entries()) for (const f of fields) if (f.checks.some(c => c.check === 'photo')) {
+      const k = f.name ?? f.label, name = r.values[k]; if (typeof name !== 'string' || !PHOTO.test(name)) continue; const data = this.photos.get(name);
+      if (data) { if (flat) r.values[k] = [{ name, type: 'image/jpeg', content: `data:image/jpeg;base64,${data}` }] as unknown as Json; else files[name] = data; }
+      // One that was sent before is with the service already.
+      else if (!(await this.outbox.list()).some(e => e.state === 'sent' && e.home === host.home && e.sheet === id && e.rows.includes(ids[i]!))) problems.push({ row: row + i, field: f.label, message: words.photoGone });
+    }
     for (const f of failed!) if (!problems.some(p => p.row === f.row && p.field === label(f.col))) problems.push({ row: f.row, ...(label(f.col) ? { field: label(f.col)! } : {}), message: this.say(f.check, outline.region) });
     // Scripts may know more. One row at a time, as they are written for one.
     for (const l of this.listens(outline, 'check')) for (let r = row; r < row + count; r++) {
@@ -211,7 +226,8 @@ export class Kit {
     }
     if (problems.length) return { problems: problems.sort((a, b) => a.row - b.row) };
     const entry = { id: key(), savedAt: new Date().toISOString(), form: sheet.name, service, ...(path ? { path } : {}), ...(mode ? { collect: true } : {}), sheet: id, rows: ids };
-    const body = JSON.stringify(flat ? out[0]!.values : { id: entry.id, book: await (this.book ??= this.outbox.named()), form: entry.form, ...(version === undefined ? {} : { formVersion: version }), savedAt: here(), ...(instead ? { replace: true } : {}), rows: out });
+    const body = JSON.stringify(flat ? out[0]!.values : { id: entry.id, book: await (this.book ??= this.outbox.named()), form: entry.form, ...(version === undefined ? {} : { formVersion: version }), savedAt: here(), ...(instead ? { replace: true } : {}), rows: out, ...(Object.keys(files).length ? { files } : {}) });
+    if (body.length > ROOM) return { problems: [{ row, message: words.photosBig }] };
     return { ...entry, body };
   }
   /** A service's answer, into the rows it is about. */

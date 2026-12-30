@@ -17,7 +17,7 @@ const COMMON = 'type name title description valueName isRequired requiredIf visi
 const PICK = 'choices choicesMin choicesMax choicesStep showNoneItem hasNone noneText showOtherItem hasOther otherText otherErrorText otherPlaceholder otherPlaceHolder'.split(' ');
 const KINDS: Record<string, string[]> = {
   text: ['inputType', 'min', 'max', 'maxLength', 'minErrorText', 'maxErrorText'], comment: ['maxLength'], dropdown: PICK, radiogroup: PICK, checkbox: PICK, tagbox: PICK, imagepicker: [...PICK, 'multiSelect'],
-  boolean: ['labelTrue', 'labelFalse', 'valueTrue', 'valueFalse'], rating: ['rateMin', 'rateMax', 'rateStep', 'rateCount', 'rateValues', 'autoGenerate', 'minRateDescription', 'maxRateDescription'], expression: ['expression'],
+  boolean: ['labelTrue', 'labelFalse', 'valueTrue', 'valueFalse'], rating: ['rateMin', 'rateMax', 'rateStep', 'rateCount', 'rateValues', 'autoGenerate', 'minRateDescription', 'maxRateDescription'], expression: ['expression'], file: ['acceptedTypes', 'storeDataAsText', 'waitForUpload', 'allowMultiple', 'maxSize', 'sourceType', 'allowImagesPreview'],
 };
 const AS_TEXT = new Set(['datetime-local', 'datetime', 'time', 'month', 'week', 'color', 'password']);
 
@@ -51,7 +51,7 @@ export function read(survey: Any, region: string, file: string): { book: Book; r
       if (!is(el)) continue; const type = typeof el.type === 'string' ? el.type : '', name = typeof el.name === 'string' && el.name.trim() ? el.name.trim() : typeof el.name === 'number' ? String(el.name) : `question${all.length + 1}`;
       const shows = [...show, ...typeof el.visibleIf === 'string' && el.visibleIf.trim() ? [el.visibleIf] : el.visible === false ? ['false'] : []], changes = [...change, ...typeof el.enableIf === 'string' && el.enableIf.trim() ? [el.enableIf] : el.readOnly === true ? ['false'] : []];
       if (type === 'panel' && deep < DEEP) { rest(el, ['type', 'name', 'elements', 'questions', 'visible', 'visibleIf', 'readOnly', 'enableIf', 'title', 'description'], name); if (say(el.title) || say(el.description)) add(groups, 'headings', say(el.title) ?? name); walk(el.elements, shows, changes, deep + 1); continue; }
-      if (!Object.hasOwn(KINDS, type)) { add(settings, `kind:${type || '?'}`, name); continue; }
+      if (!Object.hasOwn(KINDS, type) || type === 'file' && !/image|jpe?g/i.test(String(el.acceptedTypes))) { add(settings, `kind:${type || '?'}`, name); continue; }
       const key = typeof el.valueName === 'string' && el.valueName.trim() ? el.valueName.trim() : name;
       if (all.some(q => q.name === key)) { add(groups, 'twice', name); continue; }
       if (all.length >= Math.min(MOST, COLS)) throw new TooMany(words.tooMany);
@@ -83,7 +83,7 @@ export function read(survey: Any, region: string, file: string): { book: Book; r
     if (q.type === 'rating' && values.length) for (const [k, i] of [['minRateDescription', 0], ['maxRateDescription', values.length - 1]] as const) { const t = say(el[k]); if (t) texts[i] = `${texts[i]}: ${t}`; }
     return { values, texts, numerals };
   };
-  const chosen = all.map(q => Object.hasOwn(KINDS, q.type) && !['text', 'comment', 'expression'].includes(q.type) ? picks(q) : null), severalOf = (q: Question) => q.type === 'checkbox' || q.type === 'tagbox' || q.type === 'imagepicker' && q.el.multiSelect === true;
+  const chosen = all.map(q => Object.hasOwn(KINDS, q.type) && !['text', 'comment', 'expression', 'file'].includes(q.type) ? picks(q) : null), severalOf = (q: Question) => q.type === 'checkbox' || q.type === 'tagbox' || q.type === 'imagepicker' && q.el.multiSelect === true;
   const kept = all.map(q => q.type === 'comment' || list(q.el.validators).some(v => is(v) && ['regex', 'email', 'text'].includes(String(v.type))) || (num(q.el.maxLength) ?? 0) > 0);
   const known = new Map<string, Known>(all.map((q, i) => [q.name.toLowerCase(), { to: names[i]!, ...(severalOf(q) ? { many: chosen[i]!.values } : {}), ...(kept[i] ? { text: true } : {}), ...(q.type === 'boolean' && chosen[i]!.values.join() === 'true,false' ? { yes: true } : {}), ...(q.type === 'text' && q.el.inputType === 'date' ? { date: true } : {}) }]));
   const find: Find = n => known.get(n.toLowerCase()) ?? null;
@@ -104,6 +104,7 @@ export function read(survey: Any, region: string, file: string): { book: Book; r
       let rule: string | null = null; if (typeof el.expression === 'string') try { rule = ours(el.expression, find); } catch (e) { if (!(e instanceof Cannot)) throw e; left.push(words.never('expression', name, el.expression)); }
       return { ...base, ...(rule ? { rule: source(rule) } : {}), ...(checks.length ? { checks } : {}) };
     }
+    if (type === 'file') { checks.push({ check: 'photo' }); if (el.allowMultiple === true) add(settings, 'allowMultiple', name); }
     if (change) checks.push({ check: 'change', when: source(change) });
     if (el.isRequired === true) checks.push({ check: 'needed' }); else if (typeof el.requiredIf === 'string' && el.requiredIf.trim()) { const w = when('requiredIf', q, [el.requiredIf], true); if (w) checks.push({ check: 'needed', when: source(w) }); }
     if (chosen[i]) {

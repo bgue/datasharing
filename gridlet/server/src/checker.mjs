@@ -2,9 +2,9 @@ import { Worker } from 'node:worker_threads';
 /** Asks the engine in its own thread, and ends that thread if it takes too long. */
 export class Checker {
   #w = null; #n = 0; #waiting = new Map();
-  constructor(engine, files, most = 5000) { this.engine = engine; this.files = files; this.most = most; }
+  constructor(engine, files, most = 5000, memory = 256) { this.memory = memory; this.engine = engine; this.files = files; this.most = most; }
   #start() {
-    const w = this.#w = new Worker(this.engine, { workerData: { files: this.files.href }, resourceLimits: { maxOldGenerationSizeMb: 256 } });
+    const w = this.#w = new Worker(this.engine, { workerData: { files: this.files.href }, resourceLimits: { maxOldGenerationSizeMb: this.memory } });
     w.on('message', ({ n, ...m }) => { const x = this.#waiting.get(n); if (!x) return; this.#waiting.delete(n); clearTimeout(x.timer); x.ok(m); this.#next(); });
     const over = () => { if (this.#w === w) this.#end('The engine stopped.'); }; w.on('error', over); w.on('exit', over);
   }
