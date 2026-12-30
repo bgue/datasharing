@@ -31,10 +31,14 @@ export class Engine {
   /** The questions of a sheet, by what entries call them. Throws `Bad` if it can't be a form. */
   async questions(book: Book, id: string): Promise<string[]> {
     this.load(book); const sheet = this.ask({ ask: 'outline' }).outline!.sheets.find(s => s.id === id)!;
-    return (await fieldsOf(sheet, this.ask)).map(f => f.name ?? f.label);
+    const fields = await fieldsOf(sheet, this.ask), flat = (t: string) => t.trim().toLowerCase();
+    // Entries go by name, so two of one name would become one.
+    for (const [i, f] of fields.entries()) { const other = fields.find((g, j) => j !== i && (called(g, f.name) || flat(g.name ?? g.label) === flat(f.name ?? f.label))); if (other) throw new Bad(`"${f.label}" and "${other.label}" have the same name in entries. Give one of them another name.`); }
+    return fields.map(f => f.name ?? f.label);
   }
-  /** Works out and checks rows as the form did. Nothing in them is trusted: hidden answers are dropped, and what a rule fills is worked out again. */
-  async check(book: Book, id: string, rows: RowIn[]): Promise<Checked> {
+  /** `now`: the clock on the wall where it was filled in, in days, for `today()`.
+   * Works out and checks rows as the form did. Nothing in them is trusted: hidden answers are dropped, and what a rule fills is worked out again. */
+  async check(book: Book, id: string, rows: RowIn[], now: number): Promise<Checked> {
     // The book is opened afresh each time, so nothing of one entry can reach the next.
     this.load(book);
     const outline = this.ask({ ask: 'outline' }).outline!, sheet = outline.sheets.find(s => s.id === id)!, fields = await fieldsOf(sheet, this.ask), problems: Problem[] = [], ops: { row: number; f: Field; content: Content }[] = [];
@@ -48,15 +52,16 @@ export class Engine {
     });
     if (problems.length) return { problems };
     const width = Math.max(1, ...fields.map(f => f.col + 1)), at = { sheet: id, row: sheet.headings, col: 0, rows: rows.length, cols: width };
-    if (ops.length) this.ask({ ask: 'apply', tx: { id: 'e', by: 'api', label: '', now: 0, seed: 1, ops: ops.map(o => ({ op: 'set', at: { sheet: id, row: o.row, col: o.f.col, rows: 1, cols: 1 }, cells: [[o.content]] })) } });
+    if (ops.length) this.ask({ ask: 'apply', tx: { id: 'e', by: 'api', label: '', now, seed: 1, ops: ops.map(o => ({ op: 'set', at: { sheet: id, row: o.row, col: o.f.col, rows: 1, cols: 1 }, cells: [[o.content]] })) } });
     const { failed = [], asked = [] } = this.ask({ ask: 'check', at }), { values } = this.ask({ ask: 'read', at }), out: RowIn[] = [];
     rows.forEach((r, i) => {
-      const row = sheet.headings + i, line = values![i]!, asks = fields.filter(f => !asked.some(a => a.is === 'hidden' && a.row === row && a.col === f.col)), kept: Record<string, Json> = {}, wrong = failed.filter(f => f.row === row);
+      const row = sheet.headings + i, line = values![i]!, asks = fields.filter(f => !asked.some(a => a.is === 'hidden' && a.row === row && a.col === f.col)), kept: Record<string, Json> = Object.create(null), wrong = failed.filter(f => f.row === row);
       if (!wrong.length && asks.every(f => f.fixed || line[f.col]!.t === 'blank')) problems.push({ row: r.id, message: words.blankRow });
       for (const x of wrong) { const f = fields.find(f => f.col === x.col); problems.push({ row: r.id, ...(f ? { field: f.name ?? f.label } : {}), message: say(x.check, outline.region) }); }
       for (const f of asks) {
         const v = line[f.col]!, list = listOf(f.checks), j = toJson(v);
-        kept[f.name ?? f.label] = j === undefined ? null : list?.many && j !== null ? several(String(j), list.values)?.map(t => numeral(t) ?? t) ?? j : j;
+        if (j === undefined) { problems.push({ row: r.id, field: f.name ?? f.label, message: words.problem }); continue; }
+        kept[f.name ?? f.label] = list?.many && j !== null ? several(String(j), list.values)?.map(t => numeral(t) ?? t) ?? j : j;
       }
       out.push({ id: r.id, values: kept });
     });
@@ -81,14 +86,15 @@ export function outgoing(book: Book, name: string): Outgoing {
     for (const c of s === form ? heads : s.cells) if (c.content?.t === 'formula') src(c.content.src);
     mention(texts);
   }
-  const bare = (s: Sheet, cells: Cell[], columns: Sheet['columns']): Sheet => ({ ...s, columns, cells, rows: [], hidden: [], whens: [], buttons: [] });
+  // Without what formulas came to: that may tell of answers that stay here.
+  const bare = (s: Sheet, cells: Cell[], columns: Sheet['columns']): Sheet => ({ ...s, columns: columns.map(({ keep: _, ...c }) => c), cells: cells.map(({ last: _, ...c }) => c), rows: [], hidden: [], whens: [], buttons: [] });
   const sheets: Sheet[] = [{
-    ...bare(form, heads.map(c => ({ ...c, row: place(form.rowOrder, c.row) })), form.columns.map(({ total: _, keep: __, ...c }) => ({ ...c, ...(c.checks ? { checks: c.checks.filter(k => k.check !== 'script') } : {}) }))), rowOrder: all(ROWS), nextRow: ROWS,
+    ...bare(form, heads.map(c => ({ ...c, row: place(form.rowOrder, c.row) })), form.columns.map(({ total: _, ...c }) => ({ ...c, ...(c.checks ? { checks: c.checks.filter(k => k.check !== 'script') } : {}) }))), rowOrder: all(ROWS), nextRow: ROWS,
   }];
   for (const s of others) if (whole.has(s)) { sheets.push(bare(s, s.cells, s.columns)); notes.push(`Anyone with the link can also read everything in "${s.name}", because the form works things out with it.`); }
     else if (part.has(s)) {
       const cols = part.get(s)!, title = (id: number) => s.columns.find(c => c.id === id)?.name ?? 'one column';
-      sheets.push(bare(s, s.cells.filter(c => cols.has(c.col) && c.content?.t !== 'formula').concat(s.cells.filter(c => cols.has(c.col) && c.content?.t === 'formula').map(c => ({ ...c, content: still(c) }))), s.columns.filter(c => cols.has(c.id)).map(({ rule: _, total: __, ...c }) => c)));
+      sheets.push(bare(s, s.cells.filter(c => cols.has(c.col) && c.content?.t !== 'formula').concat(s.cells.filter(c => cols.has(c.col) && c.content?.t === 'formula').map(c => ({ ...c, content: still(c) }))), s.columns.filter(c => cols.has(c.id)).map(({ id, name, px }) => ({ id, ...(name === undefined ? {} : { name }), ...(px === undefined ? {} : { px }) }))));
       notes.push(`Anyone with the link can also read "${[...cols].map(title).join('", "')}" in "${s.name}", because the choices come from there.`);
     }
   if (form.columns.some(c => c.checks?.some(k => k.check === 'script'))) notes.push('Checks made by scripts are left out. The server can\'t repeat them.');

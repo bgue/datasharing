@@ -37,6 +37,13 @@ export function below(address: string, path = ''): string {
 const DAY = 864e5, EPOCH = Date.UTC(1899, 11, 30);
 /** Dates as services see them: the clock on the wall, with no time zone. */
 export const iso = (days: number) => { const t = new Date(EPOCH + Math.round(days * DAY)).toISOString(); return days % 1 ? t.slice(0, 19) : t.slice(0, 10); };
+/** This moment by the clock on the wall, and how far that is from UTC: `2026-12-28T10:15:00+01:00`. */
+export function here(t = new Date()): string {
+  const off = -t.getTimezoneOffset(), two = (n: number) => String(Math.trunc(n)).padStart(2, '0'), far = Math.abs(off);
+  return new Date(t.getTime() + off * 6e4).toISOString().slice(0, 19) + (off < 0 ? '-' : '+') + two(far / 60) + ':' + two(far % 60);
+}
+/** Whether there is such a day: not 31 February. */
+export const real = (t: string) => { const d = Date.parse(t.slice(0, 10)); return !Number.isNaN(fromIso(t)) && new Date(d).toISOString().slice(0, 10) === t.slice(0, 10); };
 export const fromIso = (t: string) => (Date.parse(t.length > 10 ? t + 'Z' : t) - EPOCH) / DAY;
 
 /** The things from a list that a text such as `Tea, Milk` holds, or null if there is anything else in it. They may have commas in them, so the longest that fits comes first, as in the core. */

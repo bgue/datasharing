@@ -3,10 +3,12 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import http from 'node:http';
+import net from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { build } from 'esbuild';
 import { make } from '../../server/build.mjs';
 import { launch } from './browser.mjs';
 
@@ -21,6 +23,8 @@ const BOOK = { gridlet: '0.1', name: 'Club', region: 'en-GB', looks: [], names: 
     [{ row: 1, col: 0, content: T('SECRET Zebedee') }, { row: 1, col: 1, content: N(77) }]),
   sheet('s2', 'Teams', [{ id: 0, name: 'team' }, { id: 1, name: 'coach' }], [{ row: 1, col: 0, content: T('Red') }, { row: 2, col: 0, content: T('Blue') }, { row: 1, col: 1, content: T('SECRET coach') }]),
   sheet('s3', 'Money', [], [{ row: 0, col: 0, content: N(20) }], { headings: 0 }), sheet('s4', 'Diary', [{ id: 0, name: 'x' }], [{ row: 1, col: 0, content: T('SECRET diary') }])] };
+/** The part that decides what goes out, by itself. */
+const entriesModule = async () => { const f = join(dir, 'entries.mjs'); await build({ entryPoints: [fileURLToPath(new URL('../../server/src/entries.ts', import.meta.url))], outfile: f, bundle: true, platform: 'node', format: 'esm', logLevel: 'warning' }); return f; };
 let n = 0; const id = () => `test-key-${String(++n).padStart(10, '0')}`;
 async function up(t, options = {}) {
   const said = [], data = join(dir, 'd' + ++n), s = await start({ data, port: 0, say: x => said.push(x), ...options }); t.after(() => s.close()); const key = /\n\n {4}(\S+)\n/.exec(said[0])[1], base = `http://127.0.0.1:${s.port}`;
@@ -75,7 +79,7 @@ test('requests that mean harm', async t => {
   for (const rows of [undefined, [], {}, [null], [{ id: 'x', values: {} }], [{ id: 'r1', values: [] }], [{ id: 'r1', values: { name: { a: 1 } } }], [{ id: 'r1', values: { name: [[1]] } }], [{ id: 'r1', values: GOOD }, { id: 'r1', values: GOOD }], Array.from({ length: 51 }, (_, i) => ({ id: 'r' + i, values: GOOD }))]) assert.equal(await send(E, P({ id: k, rows }, H)), 400, JSON.stringify(rows)?.slice(0, 80));
   assert.equal(await send(E, P('"' + 'x'.repeat(300 * 1024), H)).catch(() => 413), 413); assert.equal(await send(E), 405); assert.equal(await send(`/f/${f}`, { method: 'DELETE' }), 405);
   // Paths outside its own files. Sent by hand, as fetch would tidy them.
-  const raw = path => new Promise((ok, no) => http.get({ host: '127.0.0.1', port: s.port, path }, r => { r.resume(); ok(r.statusCode); }).on('error', no)); for (const p of ['/files/../main.mjs', '/files/%2e%2e/main.mjs', '/app/../../d1/gridlet.db', '/gridlet.db', '//etc/passwd', '/files/', '/app/owner.html/', '/f/' + 'A'.repeat(22) + '/book', '/f/__proto__/book']) assert.equal(await raw(p), 404, p);
+  const raw = path => new Promise((ok, no) => http.get({ host: '127.0.0.1', port: s.port, path }, r => { r.resume(); ok(r.statusCode); }).on('error', no)); for (const p of ['/files/../main.mjs', '/files/%2e%2e/main.mjs', '/app/../../d1/gridlet.db', '/gridlet.db', '//etc/passwd', '/files/', '/app/owner.html/', '/f/' + 'A'.repeat(22) + '/book', '/f/__proto__/book']) assert.equal(await raw(p), 404, p); for (const p of ['//', 'http://[']) assert.equal(await raw(p), 400, p);
   // Nothing of the owner's without the key, and guessing gets slow.
   for (const path of ['forms', `forms/${f}/entries`, `forms/${f}/csv`]) assert.equal(await send('/api/' + path), 401); assert.equal((await api('forms/' + 'A'.repeat(22))).status, 404); const seen = []; for (let i = 0; i < 12; i++) seen.push(await send('/api/forms', { headers: { Authorization: 'Bearer guess' + i } })); assert.equal(seen.at(-1), 429); assert.equal((await api('forms')).status, 200);
   const page = await fetch(`${base}/f/${f}`); assert.match(page.headers.get('content-security-policy'), /default-src 'none'.*frame-ancestors 'none'/); assert.equal(page.headers.get('access-control-allow-origin'), null); assert.match(page.headers.get('x-robots-tag'), /noindex/); assert.ok(!(await readFile(join(s.store.db.location()))).includes(key));
@@ -84,14 +88,39 @@ test('requests that mean harm', async t => {
   const cells = [], heavy = structuredClone(BOOK); for (let r = 0; r < 3000; r++) cells.push({ row: r, col: 0, content: { t: 'formula', src: src('sum(B1:B1048576) + sum(B1:B900000)') } }, { row: r, col: 1, content: N(r) }); heavy.sheets[2].cells = cells;
   const [slow, fine] = await Promise.all([api('forms', 'POST', { book: heavy, sheet: 'Members' }), api('forms', 'POST', { book: BOOK, sheet: 'Members' })]); assert.ok([201, 422].includes(slow.status)); t.diagnostic(`a heavy book: ${slow.status} ${slow.body.message ?? ''}`); assert.equal(fine.status, 201);
 });
+test('today is the day where the form was filled in', async t => {
+  const book = { ...BOOK, names: [], sheets: [sheet('s1', 'F', [{ id: 0, name: 'born', checks: [{ check: 'date' }] }, { id: 1, name: 'parent', checks: [{ check: 'needed' }, { check: 'show', when: src('born > today() - 6570') }] }, { id: 2, name: 'day', rule: src('today()') }])] };
+  const { api, post, entries } = await up(t), f = (await api('forms', 'POST', { book, sheet: 'F' })).body.id, r = await post(f, { born: '1980-01-01' }, { savedAt: '2026-12-01T23:30:00-05:00' }); assert.deepEqual([r.status, r.body.problems], [200, undefined]); assert.equal((await post(f, { born: '2020-01-01' })).body.problems?.[0].field, 'parent');
+  assert.equal((await post(f, { born: '1980-01-01' }, { savedAt: '2099-01-01T00:00:00Z' })).status, 200); const [a, b] = await entries(f); assert.equal(a.day, '2026-12-01'); assert.equal(b.day, new Date().toISOString().slice(0, 10));
+});
+test('nothing that formulas came to, and no filter, goes out', async t => {
+  const book = structuredClone(BOOK); book.sheets[0].cells.push({ row: 0, col: 0, content: { t: 'formula', src: src('"Paid so far: " & sum(B2:B9)') }, last: T('Paid so far: LEAK1') }); delete book.sheets[0].columns[0].name;
+  book.sheets[1].columns[0] = { ...book.sheets[1].columns[0], keep: { any: 'LEAK2' }, rule: undefined, total: src('"LEAK3"'), checks: [{ check: 'list', values: ['LEAK4'] }] }; book.sheets[0].columns[1].keep = { any: 'LEAK5' };
+  const { outgoing } = await import(pathToFileURL(await entriesModule())); assert.doesNotMatch(JSON.stringify(outgoing(book, 'Members')), /LEAK/);
+});
+test('two questions of one name are refused, and days that don\'t exist', async t => {
+  const { api, share, post } = await up(t), two = structuredClone(BOOK); two.sheets[0].columns[5].checks.push({ check: 'question', name: 'Age' }); const r = await api('forms', 'POST', { book: two, sheet: 'Members' }); assert.equal(r.status, 422); assert.match(r.body.message, /"age" and "likes" have the same name|"likes" and "age"/);
+  const f = await share(); for (const day of ['2026-02-31', '2026-99-99', '2026-02-29T10:00', '2026-01-01T99:00']) { const r = await post(f, { ...GOOD, day }); assert.equal(r.status, 422, day); assert.deepEqual(r.body.problems.map(p => p.field), ['day']); } assert.equal((await post(f, { ...GOOD, day: '2028-02-29' })).status, 200);
+  const far = { ...BOOK, names: [], sheets: [sheet('s1', 'F', [{ id: 0, name: 'n' }, { id: 1, name: 'd', checks: [{ check: 'date' }] }, { id: 2, name: 'due', rule: src('d + n') }])] }, g = (await api('forms', 'POST', { book: far, sheet: 'F' })).body.id; for (const n of [1e9, -1e9, 1e300]) { const r = await post(g, { n, d: '2026-01-01' }); assert.equal(r.status, 422, String(n)); assert.equal(r.body.problems[0].field, 'due'); }
+});
+test('much of everything: big forms, big entries, and nobody reading', async t => {
+  const big = structuredClone(BOOK); big.sheets[1].cells = Array.from({ length: 20_000 }, (_, i) => ({ row: i + 1, col: 0, content: T(`Team ${i} ${'x'.repeat(60)}`) }));
+  const { s, base, share, post, api } = await up(t, { limits: { held: 6e6, idle: 1500 } }), f = await share({ book: big }), before = process.memoryUsage().rss, socks = Array.from({ length: 4 }, () => { const k = net.connect(s.port, '127.0.0.1'); k.on('error', () => {}); k.pause(); k.write(`GET /f/${f}/book HTTP/1.1\r\nHost: x\r\n\r\n`.repeat(400)); return k; });
+  t.after(() => socks.forEach(k => k.destroy())); await new Promise(r => setTimeout(r, 1200)); const grew = (process.memoryUsage().rss - before) / 1e6; t.diagnostic(`1,600 unread requests took ${grew.toFixed(0)} MB`); assert.ok(grew < 200, `${grew} MB`); await until(async () => s.connections(), 0);
+  const g = await share(), rows = n => Array.from({ length: 20 }, (_, i) => ({ id: 'r' + i, values: { ...GOOD, name: `${n} ${'y'.repeat(9900)}` } })); let last, taken = 0; for (let i = 0; i < 60; i++) { last = await post(g, {}, { rows: rows(i) }); if (last.status !== 200) break; taken++; } assert.equal(last.status, 410); assert.equal(last.body.message, 'This form is full.');
+  let got = 0, pages = 0; for (let after = 0; ;) { const { entries } = (await api(`forms/${g}/entries?after=${after}`)).body; if (!entries.length) break; pages++; got += entries.length; after = entries.at(-1).n; } assert.equal(got, taken); assert.ok(pages > 1); assert.equal((await api(`forms/${g}/csv`)).body.trimEnd().split('\r\n').length, 1 + taken * 20);
+});
+test('one home is one address', async () => {
+  const { home } = await import(pathToFileURL(out + 'server.mjs')); for (const [a, b] of [['8.8.8.8:1234', '8.8.8.8'], ['8.8.8.8', '8.8.8.8'], ['::ffff:8.8.8.8', '8.8.8.8'], ['2001:db8:1:2:3:4:5:6', '2001:db8:1:2'], ['[2001:0db8:1:2::9]:443', '2001:db8:1:2'], ['2001:db8::1', '2001:db8:0:0'], ['::1', '0:0:0:0'], ['fe80::1%eth0', 'fe80:0:0:0']]) assert.equal(home(a), b, a);
+});
 test('a form that never finishes is given up, and the others are still answered', async t => {
   const { Checker } = await import(pathToFileURL(out + 'checker.mjs')), engine = join(dir, 'slow.mjs'); await writeFile(engine, "import { parentPort } from 'node:worker_threads'; parentPort.on('message', m => { if (m.ask === 'hang') for (;;); if (m.ask === 'die') process.exit(1); parentPort.postMessage({ n: m.n, done: m.ask }); });");
   const c = new Checker(pathToFileURL(engine), new URL('file:///'), 400); t.after(() => c.close()); const all = ['a', 'hang', 'b', 'die', 'c', 'hang', 'd'], got = await Promise.all(all.map(ask => c.ask({ ask })));
   assert.deepEqual(got.map(g => g.done ?? g.message), ['a', 'This took too long to work out.', 'b', 'The engine stopped.', 'c', 'This took too long to work out.', 'd']); assert.equal(c.busy, 0); assert.equal((await c.ask({ ask: 'e' })).done, 'e');
 });
 test('nothing in the CSV can run in Excel', async t => {
-  const { share, post, api } = await up(t), f = await share(); for (const name of ['=cmd|1', '+1', '-1', '@x', '\tx', 'a,"b"\nc']) assert.equal((await post(f, { ...GOOD, name })).status, 200);
-  const { body } = await api(`forms/${f}/csv`); for (const x of [",'=cmd|1,", ",'+1,", ",'-1,", ",'@x,", ",'\tx,", ',"a,""b""\nc",']) assert.ok(body.includes(x), x);
+  const { share, post, api } = await up(t), f = await share(); for (const name of ['=cmd|1', '+1', '-1', '@x', '\tx', 'a,"b"\nc', 'x;=1+1;', 'x\t=1+1', 'x\n =1+1', 'x;"=1+1"']) assert.equal((await post(f, { ...GOOD, name })).status, 200);
+  const { body } = await api(`forms/${f}/csv`); for (const x of [",'=cmd|1,", ",'+1,", ",'-1,", ",'@x,", ",'\tx,", ',"a,""b""\nc",', ",x;'=1+1;,", ",x\t'=1+1,", `"x\n '=1+1"`, `"x;""'=1+1"""`]) assert.ok(body.includes(x), x);
 });
 test('killed again and again, it loses nothing and keeps nothing twice', async t => {
   const data = join(dir, 'killed'), port = 20000 + Math.floor(Math.random() * 20000), base = `http://127.0.0.1:${port}`; let child, key = '', over = false, kills = 0;

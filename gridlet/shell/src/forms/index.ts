@@ -1,5 +1,5 @@
 import { called, cell, DATE, type Field, fieldsOf, listOf, same, say, toJson } from './fields';
-import { find, fromIso, iso, numeral, several } from './plain';
+import { find, fromIso, here, iso, numeral, several } from './plain';
 export { called, fromIso, iso, listOf, numeral, several, type Field };
 import type { Answered } from '../bridge/view';
 import type { CellRef, Check, ColId, Content, Id, Listen, Op, Outline, OutlineSheet, Range, Request, Value } from '../c1';
@@ -211,7 +211,7 @@ export class Kit {
     }
     if (problems.length) return { problems: problems.sort((a, b) => a.row - b.row) };
     const entry = { id: key(), savedAt: new Date().toISOString(), form: sheet.name, service, ...(path ? { path } : {}), ...(mode ? { collect: true } : {}), sheet: id, rows: ids };
-    const body = JSON.stringify(flat ? out[0]!.values : { id: entry.id, book: await (this.book ??= this.outbox.named()), form: entry.form, ...(version === undefined ? {} : { formVersion: version }), savedAt: entry.savedAt, ...(instead ? { replace: true } : {}), rows: out });
+    const body = JSON.stringify(flat ? out[0]!.values : { id: entry.id, book: await (this.book ??= this.outbox.named()), form: entry.form, ...(version === undefined ? {} : { formVersion: version }), savedAt: here(), ...(instead ? { replace: true } : {}), rows: out });
     return { ...entry, body };
   }
   /** A service's answer, into the rows it is about. */

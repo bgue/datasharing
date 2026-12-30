@@ -451,7 +451,7 @@ A form is another view of a sheet: one row at a time, one field per column. Ther
 
 ```
 POST /orders/new          Idempotency-Key: 7f3c…
-{ "id": "7f3c…", "book": "51b0…", "form": "Orders", "formVersion": 4, "savedAt": "2026-12-28T10:15:00Z",
+{ "id": "7f3c…", "book": "51b0…", "form": "Orders", "formVersion": 4, "savedAt": "2026-12-28T10:15:00+01:00",
   "rows": [ { "id": "r81", "values": { "item": "Lemonade", "quantity": 12 } } ] }
 
 200  { "rows": [ { "id": "r81", "values": { "status": "accepted" } } ] }

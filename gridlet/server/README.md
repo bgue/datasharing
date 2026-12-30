@@ -39,7 +39,7 @@ The questions, and what they need. The answers already in the sheet stay with yo
 
 - **Every entry is checked again here**, by the same engine as in the page. What a rule works out is worked out again.
 - **An entry is kept once**, even if a tablet sends it many times. The entry is on the disk before the tablet is told so.
-- **A closed form takes nothing new**, except entries that say they were made before it ended by date, for two weeks after. A tablet may have been offline.
+- **A closed form takes nothing new**, except entries that say they were made before it ended by date, for two weeks after. A tablet may have been offline. Somebody who knows how could claim that; close the form by hand to stop everything at once.
 - **CSV files are safe to open in Excel**: a text can't turn into a formula.
 
 ## Limits
@@ -47,8 +47,8 @@ The questions, and what they need. The answers already in the sheet stay with yo
 | | |
 |---|---|
 | One entry | 256 KB, 50 rows |
-| One form | 100,000 entries, a 4 MB file |
-| From one address | 120 entries a minute, 10 wrong keys a minute |
+| One form | 100,000 entries or 200 MB of them, a 4 MB file |
+| From one address | 120 entries a minute, 120 times opening a form, 10 wrong keys a minute |
 | Working out one entry | 5 seconds |
 
 ## Not there yet
@@ -70,6 +70,6 @@ A form is also an ordinary service. `POST /f/<form>/entries` takes the messages 
 | `POST /api/forms` | `{ book, sheet, title?, ends?, look? }`. With `look: true` it only tells what would go out |
 | `POST /api/forms/<form>` | `{ closed?, ends? }`, `ends` in milliseconds or `null` |
 | `DELETE /api/forms/<form>` | With all its entries |
-| `GET /api/forms/<form>/entries?after=<n>` | Up to 1,000 at a time |
+| `GET /api/forms/<form>/entries?after=<n>` | Up to 1,000 at a time, fewer if they are big. Ask on, from the last `n`, until none come |
 | `DELETE /api/forms/<form>/entries/<n>` | One entry |
 | `GET /api/forms/<form>/csv` | |
