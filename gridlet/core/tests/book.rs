@@ -694,7 +694,7 @@ fn random_op(r: &mut Random, l: &Live) -> Op {
             id: r.pick(&["w1", "w2", "w3"]).into(), at: r.chance(60).then(|| some_range(r, l, true)),
             test: r.chance(60).then(|| Condition::Equal { to: content(r) }), style: r.chance(80).then(|| some_style(r)),
         },
-        20 => Op::Check { sheet, column, checks: if r.chance(60) { vec![Check::Needed {}, Check::Pattern { regex: r.pick(&["a+", "("]).into() }] } else { vec![] } },
+        20 => Op::Check { sheet, column, checks: if r.chance(60) { vec![Check::Needed { when: None }, Check::Pattern { regex: r.pick(&["a+", "("]).into() }] } else { vec![] } },
         21 => Op::Button { sheet, id: r.pick(&["b1", "b2", "b3"]).into(), label: r.chance(70).then(|| r.pick(&["Go", "Stop"]).into()), to: r.chance(40).then(|| r.up_to(3)) },
         22 => Op::Script { id: r.pick(&["m1", "m2", "m3"]).into(), source: r.chance(70).then(|| r.pick(&["say 1", "say 2"]).into()) },
         _ => {

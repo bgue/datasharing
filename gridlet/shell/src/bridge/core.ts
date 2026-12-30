@@ -22,10 +22,10 @@ export interface CoreOut {
 }
 /** Whether the book has scripts, or may get some. */
 export type Scripts = 'now' | 'soon';
-/** Whether this brings scripts into the book. */
+/** Whether this needs the second part: it brings scripts into the book, or questions are on. */
 export function bringsScripts(r: Request): boolean {
   const has = (tx: Transaction) => tx.ops.some(o => o.op === 'script' && o.source !== null);
-  return r.ask === 'apply' ? has(r.tx) : r.ask === 'load' && (r.book.scripts.length > 0 || r.journal.some(e => 'tx' in e && typeof e.tx === 'object' && has(e.tx)));
+  return r.ask === 'apply' ? has(r.tx) : r.ask === 'load' && (!!r.questions || r.book.scripts.length > 0 || r.journal.some(e => 'tx' in e && typeof e.tx === 'object' && has(e.tx)));
 }
 /** `url` is where gridlet_core.wasm is served. `only` asks for one way of running it. */
 export type MakeCore = (out: CoreOut, url: string, only?: 'js', scripts?: Scripts) => Core | Promise<Core>;

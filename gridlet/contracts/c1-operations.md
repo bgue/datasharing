@@ -55,7 +55,7 @@ Types are in [c1-types.json](c1-types.json). This page says what they mean.
 | `sheet` | `add` puts a blank sheet at `to`, or last. `remove`. `reorder` moves it to `to`, counted after taking it out | `add` without a good name: `bad_name`, `name_taken`. Id in use now, or used by a sheet earlier in this journal: `bad_value`. `remove` also removes named ranges and conditional styles on it. Removing the last sheet, or more than 256 sheets: `limit` |
 | `looks` | Creates, changes (merges) or removes a named style. Removing one also removes `look` fields using it | |
 | `when` | Creates or replaces a conditional style; `style: null` removes it. Later ones win | `bad_value`: `at` or `test` missing when creating |
-| `check` | Replaces the column's checks | `bad_value`: the pattern isn't valid. Patterns use the syntax of Rust's `regex` crate and must match the whole text |
+| `check` | Replaces the column's checks | `bad_value`: the pattern isn't valid. Patterns use the syntax of Rust's `regex` crate and must match the whole text. `needed` with `when`, `from`, `show`, `change` and `question` count only while questions are on, below |
 | `button` | Creates, renames, moves (`to`) or removes a button | |
 | `script` | Creates, replaces or removes a script. It is stored even if it doesn't parse | `limit`: over 1,000,000 characters |
 | `setting` | Book name or region | `bad_value`: a region not in section 11 |
@@ -145,6 +145,10 @@ A request is what a person or host asks for; the core turns it into operations.
 - `text_of`: answers `text`, what the range displays, as lines with tabs between cells and hidden rows left out. A cell holding a tab, line break or `"` is put in `"`, with `"` doubled.
 - `paste`: reads each text as `type` does, starting at `at` and skipping hidden rows. An empty text clears. One undo step.
 - `check`: answers `failed`, the first check that each cell fails, by position and row by row, up to 1,000 cells. Rows below the data count too when they are asked for, so a new row can be checked before anything is typed; `rows: null` is the data rows only. Script checks never fail here. Also `rows`, the ids of the rows looked at, as runs in order.
+- **Questions** are on only if `load` said `questions: true`. Otherwise `needed` with `when`, `from`, `show`, `change` and `question` are kept in the book and do nothing. A `when` is a formula as in a column rule, worked out for each row; if it has a problem it doesn't count: the cell is shown, may be changed and isn't needed.
+  - `show`: while it gives no, the cell isn't asked for, so none of its checks fail. `needed` with `when`: only while it gives yes. `from`: one of the texts in another column, of its first 10,000 data rows; if there are more, or that column is gone, anything goes.
+  - `change`: while it gives no, `set`, `clear`, `move` and deleting the row are refused with `locked` when the transaction is `by: 'user'`. Scripts, the host and undo aren't held back. A `when` that can't be read is refused with `bad_value`, also only for `user`.
+  - The answer to `check` then has `asked`: the cells that are `hidden`, `fixed` or `needed` because of a `when`.
 - `find_rows`: answers `places`, the position of each row id, or -1 where the row has gone.
 - `read` with `rows: null` gives rows 0 up to the last with content.
 - `window`: from now on, send views of this window whenever it changes. Rows are counted **without hidden rows**.

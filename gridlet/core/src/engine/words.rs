@@ -1,4 +1,6 @@
 //! Everything in this packet that a person can see.
+pub(super) fn fixed(name: Option<&str>) -> String { format!("{} can't be changed at the moment.", name.unwrap_or("This column")) }
+pub(super) fn unread(part: &str) -> String { format!("Gridlet doesn't understand {part} here. Use the names of columns, such as state is \"new\".") }
 pub(super) const NOTHING_OPEN: &str = "No book is open.";
 pub(super) const UNREADABLE: &str = "That request couldn't be read.";
 pub(super) const WAITING: &str = "Some values aren't ready yet.";

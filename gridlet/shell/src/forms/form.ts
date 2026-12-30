@@ -41,6 +41,7 @@ export class Form {
   constructor(private kit: Kit, private g: Grid, private sheet: Id, private options: FormOptions, private closed: () => void) {
     const form = make('form', '', { novalidate: '' });
     this.back = button('x go', '‹', () => { void this.go(this.row - 1); }, { 'aria-label': words.before, title: words.before }); this.on = button('x go', '›', () => { void this.go(this.row + 1); }, { 'aria-label': words.after, title: words.after });
+    this.back.hidden = this.on.hidden = this.where.hidden = !!options.one;
     form.append(make('header', '', {}, this.head, this.back, this.where, this.on, ...options.only ? [] : [cross(words.close, () => { void this.leave(); })]), this.body, this.foot);
     form.addEventListener('submit', e => { e.preventDefault(); void this.submit(); });
     this.el.append(form);
@@ -48,12 +49,18 @@ export class Form {
       e.stopPropagation(); if (e.isComposing) return;
       if (e.key === 'Escape' && !options.only) { e.preventDefault(); void this.leave(); }
       // Enter goes on to the next field, and submits from the last.
-      const all = this.fields.flatMap(f => f.input ?? []), at = all.indexOf(e.target as Input);
-      if (e.key === 'Enter' && at >= 0) { e.preventDefault(); const next = all[at + 1]; if (next) next.focus(); else void (options.service ? this.submit() : this.go(null)); }
+      const from = this.fields.findIndex(f => f.input === e.target);
+      if (e.key === 'Enter' && from >= 0) { e.preventDefault(); void this.enter(from); }
     });
     g.editor.commit(); g.notes.hide(); g.app.inert = true; g.root.append(this.el);
   }
   close() { if (this.gone) return; this.gone = true; this.g.app.inert = false; this.el.remove(); this.closed(); }
+  private async enter(from: number) {
+    // The answer may be what brings up the next question.
+    if (this.kit.host.questions) { this.save(); await this.work; if (this.gone) return; }
+    const next = this.fields.slice(from + 1).find(f => f.input && !f.input.hidden && !f.box.hidden)?.input;
+    if (next) next.focus(); else if (this.options.service) void this.submit(); else this.foot.querySelector<HTMLElement>('.key')?.click();
+  }
   private async leave() { this.save(); await this.work; this.close(); this.g.go({ row: this.row, col: 0 }); this.g.focus(); }
 
   /** Shows a row; null is a new one under the last. */
@@ -65,6 +72,9 @@ export class Form {
     this.row = row === null ? sheet.headings + this.rows : Math.max(this.first, Math.min(row, this.first + this.rows));
     this.head.textContent = this.options.title ?? sheet.name; this.el.setAttribute('aria-label', this.head.textContent);
     // What the first row holds says what its keyboard should be.
+    if (this.kit.host.questions) await Promise.all(fields.map(async f => {
+      for (const c of f.checks) if (c.check === 'question') { f.ask = c.text; f.help = c.help; } else if (c.check === 'from') f.from = await this.kit.choices(outline, c);
+    }));
     const width = Math.max(1, ...fields.map(f => f.col + 1)), like = this.rows ? (await this.kit.host.ask({ ask: 'read', at: { sheet: this.sheet, row: this.first, col: 0, rows: 1, cols: width } })).values![0]! : [];
     this.fields = fields.map(f => this.field(f, like[f.col])); this.body.replaceChildren(...this.fields.map(f => f.box));
     this.tried = this.edited = false; this.note = ''; this.entry = null; this.id = -1;
@@ -74,24 +84,24 @@ export class Form {
     const input = this.fields.find(f => f.input)?.input; if (input && !matchMedia('(pointer: coarse)').matches) input.focus(); else this.head.focus();
   }
   private field(f: Field, like?: Value): Shown {
-    const id = `f${f.col}`, needed = f.checks.some(c => c.check === 'needed'), list = f.checks.find(c => c.check === 'list'), date = f.checks.some(c => c.check === 'date') || !list && like?.t === 'date', number = f.checks.some(c => c.check === 'number') || like?.t === 'number';
-    const input: Input | null = f.fixed || f.given ? null : list ? make('select', '', {}, make('option', '', { value: '' }, words.choose), ...list.values.map(v => make('option', '', { value: v }, v)))
+    const id = `f${f.col}`, needed = f.checks.some(c => c.check === 'needed' && !c.when), list = f.from ?? f.checks.find(c => c.check === 'list')?.values, date = f.checks.some(c => c.check === 'date') || !list && like?.t === 'date', number = f.checks.some(c => c.check === 'number') || like?.t === 'number';
+    const input: Input | null = f.fixed || f.given ? null : list ? make('select', '', {}, make('option', '', { value: '' }, words.choose), ...list.map(v => make('option', '', { value: v }, v)))
       : make('input', '', { type: date ? 'date' : 'text', autocomplete: 'off', enterkeyhint: 'next', ...(number && !date ? { inputmode: 'decimal' } : {}) });
-    const out = make('output', '', { 'aria-labelledby': id + 'l' }), wrong = make('p', 'wrong', { id: id + 'w' }); wrong.hidden = true; out.hidden = !!input;
-    const label = make(input ? 'label' : 'span', 'label', { id: id + 'l' }, f.label), box = make('div', 'field', {}, label, ...input ? [input] : [], out, wrong);
+    const out = make('output', '', { 'aria-labelledby': id + 'l' }), wrong = make('p', 'wrong', { id: id + 'w' }), help = f.help ? [make('p', 'hint', { id: id + 'h' }, f.help)] : []; wrong.hidden = true; out.hidden = !!input;
+    const label = make(input ? 'label' : 'span', 'label', { id: id + 'l' }, f.ask ?? f.label), box = make('div', 'field', {}, label, ...help, ...input ? [input] : [], out, wrong);
     const shown: Shown = { ...f, box, input, was: '', out, wrong, touched: false, said: '', date, text: f.checks.some(c => c.check === 'pattern') };
     if (input) {
-      input.id = id; label.setAttribute('for', id); input.setAttribute('aria-describedby', id + 'w'); input.setAttribute('part', 'field'); if (needed) input.setAttribute('aria-required', 'true');
-      input.addEventListener('input', () => { this.mark(shown, ''); }); input.addEventListener('change', () => this.save());
+      input.id = id; label.setAttribute('for', id); input.setAttribute('aria-describedby', (f.help ? id + 'h ' : '') + id + 'w'); input.setAttribute('part', 'field'); if (needed) input.setAttribute('aria-required', 'true');
+      input.addEventListener('input', () => { this.mark(shown, ''); }); input.addEventListener('change', () => this.save(shown));
     }
     return shown;
   }
   private mark(f: Shown, text: string) { f.wrong.textContent = text; f.wrong.hidden = !text; if (text) f.input?.setAttribute('aria-invalid', 'true'); else f.input?.removeAttribute('aria-invalid'); }
 
-  /** Sends to the sheet whatever was typed since. */
-  private save() {
+  /** Sends to the sheet whatever was typed since. `last`: the newest, which may decide whether the others can still change. */
+  private save(last?: Shown) {
     const at = (f: Shown) => ({ sheet: this.sheet, row: this.row, col: f.col });
-    for (const f of this.fields) {
+    for (const f of last ? [...this.fields.filter(f => f !== last), last] : this.fields) {
       const text = f.input?.value; if (text === undefined || text === f.was) continue;
       f.was = text; f.touched = true; this.edited = true; f.said = ''; this.note = '';
       const day = f.date && text ? fromIso(text) : NaN;
@@ -114,13 +124,15 @@ export class Form {
   finish() { this.save(); }
   private async read() {
     const { host } = this.kit, width = Math.max(1, ...this.fields.map(f => f.col + 1)), at = { sheet: this.sheet, row: this.row, col: 0, rows: 1, cols: width }, here = this.fields, row = this.row;
-    const [{ failed, rows }, { values }, ...texts] = await Promise.all([host.ask({ ask: 'check', at }), host.ask({ ask: 'read', at }), ...here.map(f => host.ask({ ask: 'source', at: { sheet: this.sheet, row, col: f.col } }))]);
-    const shown = await Promise.all(here.map((f, i) => !f.input || texts[i]!.text![0] === '=' ? host.ask({ ask: 'text_of', at: { ...at, col: f.col, cols: 1 } }).then(r => r.text ?? '') : null));
+    const [{ failed, rows, asked = [] }, { values }, ...texts] = await Promise.all([host.ask({ ask: 'check', at }), host.ask({ ask: 'read', at }), ...here.map(f => host.ask({ ask: 'source', at: { sheet: this.sheet, row, col: f.col } }))]);
+    const is = (f: Field) => asked.find(a => a.col === f.col)?.is;
+    const shown = await Promise.all(here.map((f, i) => !f.input || is(f) === 'fixed' || texts[i]!.text![0] === '=' ? host.ask({ ask: 'text_of', at: { ...at, col: f.col, cols: 1 } }).then(r => r.text ?? '') : null));
     if (this.gone || this.fields !== here || this.row !== row || this.still.busy(() => this.refresh())) return;
     const id = rows![0]!.from; if (this.id !== id) { this.id = id; await this.find(); }
     here.forEach((f, i) => {
-      const v = values![0]![f.col]!, text = shown[i]; f.out.hidden = text === null;
-      if (text !== null) { f.out.textContent = text!; if (f.input) f.input.hidden = true; else f.box.hidden = !text; }
+      const v = values![0]![f.col]!, text = shown[i], now = is(f); f.out.hidden = text === null; f.box.hidden = now === 'hidden';
+      if (f.checks.some(c => c.check === 'needed' && c.when)) f.input?.setAttribute('aria-required', String(now === 'needed'));
+      if (text !== null) { f.out.textContent = text!; if (f.input) f.input.hidden = true; else f.box.hidden ||= !text; }
       else if (f.input) {
         f.input.hidden = false;
         const now = f.date ? v.t === 'date' ? iso(v.v).slice(0, 10) : '' : v.t === 'text' ? v.v : texts[i]!.text!, to = f.input;
@@ -184,7 +196,7 @@ export class Form {
       else { text = e.state === 'fix' && e.message ? e.message : s[e.state]; bad = e.state === 'fix' || e.state === 'clash'; }
     }
     if (this.busy) { text = words.saving; bad = false; }
-    const go = () => button('key', words.another, () => { void this.go(null); }), send = (label: string) => { const b = make('button', 'key', { type: 'submit', part: 'button' }, label); if (this.busy) b.setAttribute('aria-disabled', 'true'); return b; };
+    const go = () => this.options.one && !this.options.only ? button('key', words.done, () => { void this.leave(); }) : button('key', words.another, () => { void this.go(null); }), send = (label: string) => { const b = make('button', 'key', { type: 'submit', part: 'button' }, label); if (this.busy) b.setAttribute('aria-disabled', 'true'); return b; };
     this.foot.querySelector('.two')?.remove();
     if (!this.options.service) main = go();
     else if (e?.state === 'clash') { this.clash(e, extra); main = send(words.keepMine); }

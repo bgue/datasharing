@@ -15,7 +15,7 @@ export const css = `
 .field input:focus,.field select:focus{outline:2px solid var(--ink);outline-offset:-1px}
 .field [aria-invalid=true]{border:2px solid var(--bad)}
 .field output{min-height:28px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
-.field .wrong{margin:0}
+.field .wrong,.field .hint{margin:0}
 .form .foot{position:sticky;bottom:0;margin-top:auto;padding:12px 0 max(16px,env(safe-area-inset-bottom));background:var(--paper);flex-wrap:wrap;border-top:1px solid var(--lines)}
 .form .key{min-height:48px;font-size:17px}
 .form .key[aria-disabled=true]{opacity:.45}
@@ -32,6 +32,9 @@ export const css = `
 .out.bad{color:var(--bad);box-shadow:inset 0 0 0 1px var(--bad);font-weight:600}
 @media (pointer:coarse){.out{min-height:44px}}
 .narrow .out{order:2}
+.checks summary{min-height:44px;display:list-item;padding:10px 0;font-weight:600;cursor:pointer}
+.checks details>div{display:grid;gap:14px}
+.checks .hint{margin:0}
 .checks .pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .checks label{display:grid;gap:6px}
 .checks .tick{display:flex;align-items:center;gap:12px;min-height:44px}

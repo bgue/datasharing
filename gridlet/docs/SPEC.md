@@ -511,9 +511,29 @@ In live mode, two people changing the same row would give the 409 case above. Th
 - The outbox isn't encrypted, so it is not suitable for sensitive personal data. The host documentation says so plainly.
 - The outbox is kept per signed-in user, and is cleared on `signOut()` after a warning if entries are waiting.
 
+### 8.6b Questions (built, optional)
+
+**Off unless the host asks for it:** `extensions: ['questions']`, which brings forms too. Without it nothing changes: a form shows every column, the rules stay in the book unread, and nothing extra is fetched. With it, a column only behaves differently once it has been given a rule. The code is `gridlet-questions.js` (1 KB) and the second part of the engine, which sheets with scripts fetch anyway.
+
+People set these in **Check what goes in…**, under **More about this question**. In a book they are checks of the column:
+
+| In the window | In the book | What it does |
+|---|---|---|
+| Ask it only if | `{ check: 'show', when }` | Otherwise the form leaves it out, and none of the column's checks count. The sheet keeps the answer, but it isn't sent |
+| It must be filled in if | `{ check: 'needed', when }` | |
+| It can be changed only if | `{ check: 'change', when }` | Otherwise people can only read it, in the form and in the grid. Buttons, scripts and the host may still change it |
+| One of a column in another sheet | `{ check: 'from', sheet, column }` | A list to choose from, up to 10,000 rows |
+| What the form asks, Help under the question | `{ check: 'question', text, help }` | Entries still use the column's name |
+
+- `when` is a formula, such as `{ text: 'state is "approved"', dialect: 'patter' }`. A name is that column in the same row. If it has a problem the question is asked, isn't needed and can be changed, so nothing disappears by mistake.
+- Rules read what the sheet holds, hidden answers included. A question that depends on a hidden one should repeat its condition.
+- In a new row other cells are still blank, so `state is "draft"` is no. Write `state is "draft" or isblank(state)` where a new row should be open.
+- It keeps forms tidy. It isn't secrecy: whoever can open the sheet can read everything in it. The service must check entries itself.
+- `forms: { Delivery: { one: true } }` is for a sheet with a single row: no paging, and **Done** closes the form.
+
 ### 8.7 Next for forms (a direction, not built)
 
-**One question, richer.** A column can also hold a title, a line of help, a `show if` and choices that come from a column of another sheet:
+**One question, richer (built, 8.6b, though set in a window and not yet in this text form).** A column can also hold a title, a line of help, a `show if` and choices that come from a column of another sheet:
 
 ```
 title   What size?

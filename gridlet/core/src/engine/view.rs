@@ -47,7 +47,7 @@ impl<M: Machine> Engine<M> {
         Tested { test }
     }
     /// What a form gives at a cell, without touching the cell.
-    fn ask_form(&mut self, form: u32, home: (u16, u32, u32)) -> Out {
+    pub(super) fn ask_form(&mut self, form: u32, home: (u16, u32, u32)) -> Out {
         let busy = std::mem::replace(&mut self.job.active, false);
         self.run(form, home, None, self.scratch, 0, 1);
         self.job.active = busy;
@@ -102,12 +102,13 @@ impl<M: Machine> Engine<M> {
             let b = block_of(s, &x.at);
             rows.iter().any(|r| *r >= b.row && r - b.row < b.rows) && cols.iter().any(|c| *c >= b.col && c - b.col < b.cols)
         }).cloned().collect();
-        let checks: Vec<Option<Vec<Checked>>> = cols.iter().map(|c| {
+        let checks: Vec<Option<Vec<Check>>> = cols.iter().map(|c| {
             let i = sheet.info.columns.binary_search_by_key(c, |x| x.0).ok()?;
-            Some(sheet.info.columns[i].1.checks.as_ref()?.iter().map(Checked::new).collect())
+            sheet.info.columns[i].1.checks.clone()
         }).collect();
         let whens: Vec<(super::bind::Block, Tested, Style)> = whens.into_iter().map(|x| (block_of(s, &x.at), self.condition(&x.test, s, x.at.row, x.at.col), x.style)).collect();
 
+        let checks: Vec<Option<Asks>> = cols.iter().zip(checks).map(|(&c, l)| Some(self.asks(s, c, &l?))).collect();
         let (mut ends, mut index, mut kinds, mut flags) = (Vec::with_capacity(4 * n), Vec::with_capacity(2 * n), Vec::with_capacity(n), Vec::with_capacity(n));
         let (mut text, mut styles): (String, Vec<Style>) = (String::new(), vec![]);
         let mut ids = Vec::with_capacity(rows.len());
@@ -121,6 +122,7 @@ impl<M: Machine> Engine<M> {
                 let i = if styles.get(before) == Some(&style) { before } else { styles.iter().position(|x| *x == style).unwrap_or_else(|| { if styles.len() < 0xFFFF { styles.push(style.clone()) } styles.len() - 1 }) };
                 before = i;
                 index.extend_from_slice(&(i as u16).to_le_bytes());
+                let failed = r >= data.0 && r < data.1 && checks.as_ref().is_some_and(|l| self.fails(l, (s, r, c)).is_some());
                 let reader = Reader::new(&self.env.store);
                 let v = reader.cell(at);
                 let kind = cells::raw(&self.env.store, at).0;
@@ -135,7 +137,7 @@ impl<M: Machine> Engine<M> {
                 if self.stale(s, r, c) { f |= 2 }
                 if x.is_some_and(|x| x.formula.get(r)) || !filled && ruled && in_data { f |= 4 }
                 if !filled && !(ruled && in_data) && kind != tag::BLANK { f |= 8 }
-                if in_data && checks.as_ref().is_some_and(|l| l.iter().any(|k| !k.passes(v, &self.env.region))) { f |= 16 }
+                if failed { f |= 16 }
                 flags.push(f);
             }
         }
@@ -148,6 +150,19 @@ impl<M: Machine> Engine<M> {
         out.extend_from_slice(&styles);
         out.extend_from_slice(text.as_bytes());
         (Reply::View { sheet: w.sheet.clone(), row: w.row, col: w.col, rows: rows.len() as u32, cols: cols.len() as u32 }, out)
+    }
+    /// The checks of a column, ready to be tried.
+    pub(super) fn asks(&mut self, s: u16, col: u32, checks: &[Check]) -> Asks {
+        if self.questions { return self.asks_when(s, col, checks) }
+        Asks { show: None, change: None, list: checks.iter().map(|c| (Checked::new(c), None)).collect() }
+    }
+    /// The first check that fails, by its place in the list.
+    pub(super) fn fails(&mut self, a: &Asks, home: (u16, u32, u32)) -> Option<usize> {
+        if self.questions { return self.fails_when(a, home) }
+        a.list.iter().position(|(k, _)| self.misses(k, home))
+    }
+    pub(super) fn misses(&self, k: &Checked, home: (u16, u32, u32)) -> bool {
+        !k.passes(Reader::new(&self.env.store).cell(self.env.store.input(self.column(home.0, home.2), home.1)), &self.env.region)
     }
     fn style_at(&mut self, id: &str, whens: &[(super::bind::Block, Tested, Style)], home: (u16, u32, u32)) -> Style {
         let mut style = self.live.as_ref().map(|l| l.style(id, home.1, home.2)).unwrap_or_else(nothing);
@@ -203,17 +218,19 @@ pub(super) fn borrow(v: &Out) -> V<'_> {
     }
 }
 
+/// The checks of a column, and the formulas that say when they count.
+pub(super) struct Asks { pub(super) show: Option<u32>, pub(super) change: Option<u32>, pub(super) list: Vec<(Checked, Option<u32>)> }
 /// A check ready to be tried.
 pub(super) enum Checked { Needed, Number(Option<f64>, Option<f64>, bool), Date(Option<f64>, Option<f64>), List(HashSet<String>), Pattern(Option<Pattern>), Script }
 impl Checked {
     pub(super) fn new(c: &Check) -> Checked {
         match c {
-            Check::Needed {} => Checked::Needed,
+            Check::Needed { when: None } => Checked::Needed,
             Check::Number { min, max, whole } => Checked::Number(*min, *max, whole.unwrap_or(false)),
             Check::Date { min, max } => Checked::Date(*min, *max),
             Check::List { values } => Checked::List(values.iter().map(|v| values::fold(v)).collect()),
             Check::Pattern { regex } => Checked::Pattern(Pattern::new(&format!("^(?:{regex})$"))),
-            Check::Script { .. } => Checked::Script,
+            _ => Checked::Script,
         }
     }
     /// A blank cell only fails `needed`, and nothing fails while it is still being worked out.

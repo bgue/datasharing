@@ -37,7 +37,7 @@ export interface Options {
   /** People may write scripts: there is a Do… button. Buttons that run them work without this. */
   scripts?: boolean;
   /** What else it can do. Each is a file of its own beside the others, fetched when it is first used. */
-  extensions?: readonly ('files' | 'excel' | 'forms')[];
+  extensions?: readonly ('files' | 'excel' | 'forms' | 'questions')[];
   /** Your services, by name: scripts can call them, and forms can send entries to them. */
   services?: Record<string, Service>;
   /** Other sites that scripts may call, as `https://api.example.com`. `ask` asks the person about each. None if left out. */
@@ -191,7 +191,7 @@ class Grid implements Gridlet {
         restarted: () => this.#tell({ news: 'restarted', message: words.restarted }),
         problem: (code, message) => { this.#emit('problem', { code, message }); this.#tell({ news: 'problem', code, message }); },
         pause: (pause, wants) => this.#tell({ news: 'pause', pause, wants }),
-      }, options.rowKey, { ...this.tune, only: options.engine, scripts: options.scripts, user: options.user });
+      }, options.rowKey, { ...this.tune, only: options.engine, scripts: options.scripts, user: options.user, questions: this.#has('questions') });
       const status = () => { this.#emit('status', this.status); this.#tell({ news: 'status', status: this.status }); };
       journal.onstatus = status;
       journal.onlost = () => { status(); void session.reopen(() => journal.reread()); };
@@ -201,7 +201,7 @@ class Grid implements Gridlet {
       check();
       this.#ready = true;
       this.#emit('ready', undefined);
-      if (options.extensions?.includes('forms')) this.#forms().catch(reportError); // entries from last time may be waiting
+      if (this.#has('forms')) this.#forms().catch(reportError); // entries from last time may be waiting
       return this;
     } catch (e) {
       if (!this.#gone) await this.destroy();
@@ -231,7 +231,7 @@ class Grid implements Gridlet {
       outline: () => session.outline(),
       rows: sheet => session.rows(sheet),
       status: () => this.status,
-      ...(this.options.extensions?.includes('forms') ? { forms: () => this.#forms() } : {}),
+      ...(this.#has('forms') ? { forms: () => this.#forms() } : {}),
       dialog: (d, acts) => { let show: ((d: HostDialog | null) => void) | undefined; this.#emit('dialog', { ...d, take: f => { show = f; return acts; } }); return show; },
       takeOver: () => this.takeOver(),
       reach: { services: this.options.services ?? {}, sites: this.options.sites ?? [] },
@@ -366,7 +366,8 @@ class Grid implements Gridlet {
   async openFile(file: Blob, options: Opening = {}): Promise<Report & More> { this.#alive(); return (await this.#fileKit()).open(this.#filing(), file, { name: file instanceof File ? file.name : '', ...options }); }
   async saveFile(options?: Saving): Promise<Report & More & { file: File }> { this.#alive(); return (await this.#fileKit()).save(this.#filing(), options); }
   #alive() { if (this.#gone) throw new GridletError('destroyed', words.destroyed); }
-  #has(e: 'files' | 'excel' | 'forms') { return !!this.options.extensions?.includes(e); }
+  /** Questions are part of forms, so they bring those too. */
+  #has(e: 'files' | 'excel' | 'forms' | 'questions') { const all = this.options.extensions; return !!all?.includes(e) || e === 'forms' && !!all?.includes('questions'); }
   #region() { return nearestRegion(this.options.region ?? navigator.language); }
   #fileKit(): Promise<Files> { return loadFiles(this.#files()); }
   async #csv(text: string): Promise<Book> { return (await this.#fileKit()).book(text, this.#region(), refuse); }
@@ -381,7 +382,7 @@ class Grid implements Gridlet {
   }
   #forms(): Promise<Kit> {
     if (this.#gone) return Promise.reject(new GridletError('destroyed', words.destroyed));
-    if (!this.options.extensions?.includes('forms')) return Promise.reject(new GridletError('not_on', words.formsOff));
+    if (!this.#has('forms')) return Promise.reject(new GridletError('not_on', words.formsOff));
     const { keep, user = '', services = {}, forms = {} } = this.options, session = this.#session!;
     return this.#kit ??= loadForms(this.#files(), {
       home: keep === undefined ? passing() : 'k:' + keep, user, services, forms: Object.fromEntries(Object.entries(forms).map(([n, f]) => [n, typeof f === 'string' ? { service: f } : f])),
@@ -390,6 +391,7 @@ class Grid implements Gridlet {
       change: async (label, f, by = 'api') => {
         await this.#placed(async book => { const ops = await f(book); return ops ? this.#tx(ops, label, by) : { ask: 'outline' }; }); // that changes nothing
       },
+      ...(this.#has('questions') ? { questions: () => part<typeof import('../questions/index')>(this.#files(), 'gridlet-questions.js') } : {}),
       editing: () => this.status.editing,
       counts: c => this.#emit('outbox', c),
       refuse: (code, message) => new GridletError(code, message),

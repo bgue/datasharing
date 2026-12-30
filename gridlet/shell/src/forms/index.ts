@@ -25,6 +25,8 @@ export interface FormOptions {
   given?: string[];
   /** Show the form at the start. */
   open?: boolean;
+  /** The sheet holds a single row, such as the details of one order: nothing to page through, and Done closes the form. */
+  one?: boolean;
   /** People see only the form, never the sheet behind it. */
   only?: boolean;
 }
@@ -38,11 +40,13 @@ export interface Host {
   still<T>(f: () => Promise<T>): Promise<T>;
   /** One step made of what `f` gives; nothing if that is null. */
   change(label: string, f: (book: Outline) => Promise<Op[] | null>, /** Left out: the service. */ by?: 'user' | 'api'): Promise<void>;
+  /** Questions are switched on: rules about when to ask, and the part of the window where they are set. */
+  questions?: () => Promise<typeof import('../questions/index')>;
   editing(): boolean;
   counts(c: Counts): void;
   refuse(code: 'not_on' | 'bad_value' | 'bad_range' | 'unknown', message: string): Error;
 }
-export interface Field { col: number; label: string; checks: Check[]; /** A rule fills it. */ fixed: boolean; /** The service fills it. */ given?: boolean }
+export interface Field { col: number; label: string; checks: Check[]; /** A rule fills it. */ fixed: boolean; /** The service fills it. */ given?: boolean; /** Questions are on, and this is what people see instead of the name. */ ask?: string; help?: string; from?: string[] }
 /** Something to fix before an entry can go. `row` counts from 0. */
 export interface Fault { row: number; field?: string; message: string }
 export type Submitted = { id: string; saved: boolean } | { problems: Fault[] };
@@ -110,7 +114,7 @@ export class Kit {
     if (!s) throw this.host.refuse('unknown', `There is no sheet called "${name}".`);
     await this.turn(s.id); this.form?.close();
     this.form = new Form(this, g, s.id, this.options(s.name), () => { this.form = null; });
-    await this.form.go(row === undefined || row < s.headings || row >= s.dataRows ? null : row);
+    await this.form.go(this.options(s.name).one ? s.headings : row === undefined || row < s.headings || row >= s.dataRows ? null : row);
   }
   async openEntry(e: Entry) {
     const { places } = await this.host.ask({ ask: 'find_rows', sheet: e.sheet, ids: e.rows }).catch(() => ({ places: undefined })), at = places?.[0] ?? -1;
@@ -143,6 +147,14 @@ export class Kit {
     // Where some have a heading, the others are notes in the margin.
     const some = all.some(f => f.head), given = this.options(sheet.name).given ?? [];
     return { outline, sheet, fields: all.filter(f => !some || f.head || f.fixed || f.checks.length).map(({ head, ...f }) => ({ ...f, given: given.some(g => same(g, f.label)) })) };
+  }
+  /** What another column holds, once each. */
+  async choices(outline: Outline, from: { sheet: Id; column: ColId }): Promise<string[] | undefined> {
+    const s = outline.sheets.find(s => s.id === from.sheet), col = s?.columns.find(c => c.id === from.column)?.at, rows = s ? s.dataRows - s.headings : 0;
+    if (!s || col === undefined || rows > 10_000) return undefined;
+    if (rows < 1) return [];
+    const { values } = await this.host.ask({ ask: 'read', at: { sheet: s.id, row: s.headings, col, rows, cols: 1 } });
+    return [...new Set(values!.map(r => toJson(r[0]!)).filter(v => v !== null && v !== undefined && v !== '').map(String))];
   }
   say(c: Check, region: string) { return sentence(c, n => new Intl.NumberFormat(region, { maximumFractionDigits: 12 }).format(n), d => new Intl.DateTimeFormat(region, { timeZone: 'UTC' }).format(EPOCH + d * DAY)); }
 
@@ -178,12 +190,13 @@ export class Kit {
     const target = name ? find(host.services, name) : null, service = target?.name ?? '', path = target?.path;
     if (name && !target) throw host.refuse('unknown', words.noService(name));
     const width = Math.max(1, ...fields.map(f => f.col + 1)), at = { sheet: id, row, col: 0, rows: count, cols: width };
-    const [{ failed, rows }, { values }] = await Promise.all([host.ask({ ask: 'check', at }), host.ask({ ask: 'read', at })]), problems: Fault[] = [], out: RowValues[] = [];
+    const [{ failed, rows, asked = [] }, { values }] = await Promise.all([host.ask({ ask: 'check', at }), host.ask({ ask: 'read', at })]), problems: Fault[] = [], out: RowValues[] = [];
     const ids = rows!.flatMap(r => Array.from({ length: r.count }, (_, i) => r.from + i)), label = (col: number) => fields.find(f => f.col === col)?.label;
     values!.forEach((line, i) => {
-      const r = row + i, given: Record<string, Json> = {};
-      if (fields.every(f => f.fixed || f.given || line[f.col]!.t === 'blank') && !failed!.some(f => f.row === r)) problems.push({ row: r, message: words.blankRow });
-      for (const f of fields) { const v = line[f.col]!, j = toJson(v); if (j === undefined) problems.push({ row: r, field: f.label, message: v.t === 'waiting' ? words.notReady : words.problem }); else given[f.label] = j; }
+      // What isn't asked isn't sent, though the sheet keeps it.
+      const r = row + i, given: Record<string, Json> = {}, asks = fields.filter(f => !asked.some(a => a.is === 'hidden' && a.row === r && a.col === f.col));
+      if (asks.every(f => f.fixed || f.given || line[f.col]!.t === 'blank') && !failed!.some(f => f.row === r)) problems.push({ row: r, message: words.blankRow });
+      for (const f of asks) { const v = line[f.col]!, j = toJson(v); if (j === undefined) problems.push({ row: r, field: f.label, message: v.t === 'waiting' ? words.notReady : words.problem }); else given[f.label] = j; }
       out.push({ id: `r${ids[i]}`, values: given });
     });
     for (const f of failed!) if (!problems.some(p => p.row === f.row && p.field === label(f.col))) problems.push({ row: f.row, ...(label(f.col) ? { field: label(f.col)! } : {}), message: this.say(f.check, outline.region) });

@@ -27,6 +27,7 @@ export function sentence(c: Check, number: (n: number) => string, date: (n: numb
     case 'needed': return 'Fill this in.';
     case 'number': return `This needs a ${c.whole ? 'whole ' : ''}number${between(c.min === undefined ? undefined : number(c.min), c.max === undefined ? undefined : number(c.max))}.`;
     case 'date': return c.min !== undefined && c.max !== undefined ? `This needs a date from ${date(c.min)} to ${date(c.max)}.` : c.min !== undefined ? `This needs a date, ${date(c.min)} or later.` : c.max !== undefined ? `This needs a date, ${date(c.max)} or earlier.` : 'This needs a date.';
+    case 'from': return 'Choose one from the list.';
     case 'list': return c.values.length <= 5 ? `Choose ${c.values.join(', ').replace(/, ([^,]*)$/, ' or $1')}.` : 'Choose one from the list.';
     default: return 'This isn\'t written the right way.';
   }

@@ -40,12 +40,16 @@ export type Condition =
   | { is: 'problem' }
   | { is: 'formula'; src: Source };
 export type Check =
-  | { check: 'needed' }
+  | { check: 'needed'; when?: Source }
   | { check: 'number'; min?: number; max?: number; whole?: boolean }
   | { check: 'date'; min?: number; max?: number }
   | { check: 'list'; values: string[] }
   | { check: 'pattern'; regex: string }
-  | { check: 'script'; event: string };
+  | { check: 'script'; event: string }
+  | { check: 'from'; sheet: Id; column: ColId }
+  | { check: 'show'; when: Source }
+  | { check: 'change'; when: Source }
+  | { check: 'question'; text?: string; help?: string };
 export interface SortKey { column: ColId; down?: boolean }
 export type Target =
   | { target: 'sheet'; sheet: Id }
@@ -92,7 +96,7 @@ export interface Script { id: Id; source: string }
 export interface Book { gridlet: '0.1'; name: string; region: string; sheets: Sheet[]; names: NamedRange[]; looks: NamedStyle[]; scripts: Script[]; ext?: Record<string, unknown> }
 export type Refusal = 'bad_range' | 'shape' | 'bad_name' | 'name_taken' | 'not_blank' | 'unknown' | 'limit' | 'waiting' | 'locked' | 'read_only' | 'bad_value';
 export type Request =
-  | { ask: 'load'; book: Book; journal: JournalEntry[]; trusted: boolean; user?: string }
+  | { ask: 'load'; book: Book; journal: JournalEntry[]; trusted: boolean; user?: string; questions?: boolean }
   | { ask: 'apply'; tx: Transaction }
   | { ask: 'type'; at: CellRef; text: string }
   | { ask: 'type_all'; at: Range[]; from: CellRef; text: string }
@@ -118,6 +122,7 @@ export type Request =
   | { ask: 'find_rows'; sheet: Id; ids: RowId[] };
 export interface Mark { row: number; col?: number; text: string }
 export interface Failed { row: number; col: number; check: Check }
+export interface Asked { row: number; col: number; is: 'hidden' | 'fixed' | 'needed' }
 export interface Change { sheet: Id; row: RowId; col: ColId; before: Value; after: Value }
 export interface OutlineColumn { at: number; id: ColId; name?: string; px?: number; rule?: Source; total?: Source; checks?: Check[]; keep?: Condition }
 export interface RowHeight { at: number; px: number }
@@ -126,7 +131,7 @@ export interface Outline { name: string; region: string; sheets: OutlineSheet[];
 export interface Listen { script: Id; handler: string }
 export interface Summary { count: number; numbers: number; sum?: string; average?: string }
 export type Reply =
-  | { say: 'done'; tx?: string; changes?: Change[]; book?: Book; outline?: Outline; values?: Value[][]; text?: string; summary?: Summary; cell?: CellRef; failed?: Failed[]; rows?: Run[]; places?: number[]; marks?: Mark[] }
+  | { say: 'done'; tx?: string; changes?: Change[]; book?: Book; outline?: Outline; values?: Value[][]; text?: string; summary?: Summary; cell?: CellRef; failed?: Failed[]; asked?: Asked[]; rows?: Run[]; places?: number[]; marks?: Mark[] }
   | { say: 'refused'; why: Refusal; op?: number; message: string }
   | { say: 'journal'; entry: JournalEntry }
   | { say: 'pause'; pause: string; wants: unknown }

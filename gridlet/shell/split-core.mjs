@@ -1,5 +1,5 @@
 // Cuts the compiled core in two: what every sheet needs, and what only scripts need. The second file is fetched for books
-// with scripts. Works on binaryen's text form, one instruction to a line.
+// with scripts, and where questions are switched on. Works on binaryen's text form, one instruction to a line.
 //
 // The first file keeps a stub for each function that moved and is still called from it. A stub first calls host.rest() if the
 // second file isn't there yet, and then goes through the table, where the second file puts its functions. So a
@@ -10,6 +10,7 @@ import { createHash } from 'node:crypto';
 const DOORS = [
   /6engine4playINt\w*E(12begin_script|13answer_script|10end_script|8seek_due|7play_on)B/,
   /6engine4playINt\w*6script4Book/,
+  /6engine9questionsINt/, // only where questions are switched on
   /_RNvNtCs\w+_12gridlet_core6script(7listens|9on_change|5event|7compile|7handler|7nowhere|6parsed|4area)$/,
   /_12gridlet_core6script3run4help$/,
   /6script3runNtB\w*_3Run(4stop|2go|6answer|4give|7done_in|5reply|5start)$/,

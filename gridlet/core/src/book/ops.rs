@@ -90,6 +90,8 @@ fn sources(c: &mut Condition) -> Vec<&mut Source> {
         _ => Vec::new(),
     }
 }
+/// The formula of a check that has one.
+fn asked(c: &mut Check) -> Option<&mut Source> { match c { Check::Needed { when: Some(s) } | Check::Show { when: s } | Check::Change { when: s } => Some(s), _ => None } }
 /// The rule every name keeps. It is all a sheet's name or a named style's has to keep.
 fn plain_name(n: &str) -> bool {
     !n.is_empty() && n.chars().count() <= 100 && !n.contains(['[', ']', '"', '!', '\'', '\n', '\r']) && n.trim() == n
@@ -206,12 +208,15 @@ impl Live {
                 }
             }
             for (&id, column) in p.columns.iter() {
-                if column.rule.is_none() && column.total.is_none() && column.keep.is_none() { continue; }
+                if column.rule.is_none() && column.total.is_none() && column.keep.is_none() && column.checks.is_none() { continue; }
                 let col = p.cols.pos_of(id).unwrap_or(0);
                 let mut new = column.clone();
                 for (slot, in_rule) in [(&mut new.rule, true), (&mut new.total, false)] {
                     let changed = slot.as_ref().and_then(|s| run(s, Spot::Column, p.headings, col, in_rule));
                     if changed.is_some() { *slot = changed; }
+                }
+                for s in new.checks.iter_mut().flatten().filter_map(asked) {
+                    if let Some(changed) = run(s, Spot::Column, p.headings, col, false) { *s = changed; }
                 }
                 if let Some(keep) = &mut new.keep {
                     for s in sources(keep) {
@@ -305,6 +310,7 @@ impl Live {
             Op::Check { sheet, column, checks } => {
                 let i = self.column(sheet, *column)?;
                 for c in checks {
+                    if let Check::Needed { when: Some(s) } | Check::Show { when: s } | Check::Change { when: s } = c { check_source(s)?; }
                     if let Check::Pattern { regex } = c {
                         // Alone first, so that brackets can't close the anchoring group early.
                         let good = Pattern::new(regex).is_some() && Pattern::new(&format!("^(?:{regex})$")).is_some();

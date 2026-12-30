@@ -26,7 +26,7 @@ let shopping;
 const shop = () => shopping ??= (async () => {
   showOrders(); const { createGridlet } = await import('./gridlet.js');
   const names = ['name', 'item', 'quantity', 'price', 'total', 'day', 'answer'], check = [[1, { check: 'needed' }, { check: 'list', values: ['Lemonade', 'Cookies', 'Muffins', 'Juice'] }], [2, { check: 'needed' }, { check: 'number', min: 1, whole: true }], [5, { check: 'date' }]];
-  const grid = await createGridlet($('orders'), { assetBase: './', keep: 'tryout-orders', user: 'shop', extensions: ['forms'], services: { shop: { url: 'https://shop.example/orders', send: receive } }, forms: { Orders: { service: 'shop', title: 'Order from the stall', given: ['answer'] } } });
+  const grid = await createGridlet($('orders'), { assetBase: './', keep: 'tryout-orders', user: 'shop', extensions: ['forms', 'questions'], services: { shop: { url: 'https://shop.example/orders', send: receive } }, forms: { Orders: { service: 'shop', title: 'Order from the stall', given: ['answer'] } } });
   if (!(await grid.save()).sheets[0].columns.some(c => c.name)) {
     await grid.apply({ ops: [{ op: 'name', target: { target: 'sheet', sheet: 's1' }, to: 'Orders' }, ...names.map((to, column) => ({ op: 'name', target: { target: 'column', sheet: 's1', column }, to })),
       ...check.map(([column, ...checks]) => ({ op: 'check', sheet: 's1', column, checks })),

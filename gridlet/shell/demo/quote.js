@@ -1,6 +1,6 @@
 // A quote in a small office system: the page around the sheet knows nothing about prices or steps, it only listens.
 import { createGridlet } from '/gridlet/gridlet.js';
-import { ASKED, DISCOUNT, GUARD, STEPS } from './quote-scripts.js';
+import { ASKED, DISCOUNT, STEPS } from './quote-scripts.js';
 
 const $ = id => document.getElementById(id);
 const sheet = (id, name, names, rows, rules = {}) => ({
@@ -8,23 +8,31 @@ const sheet = (id, name, names, rows, rules = {}) => ({
   columns: names.map((n, i) => ({ id: i, name: n, ...rules[n] })), rows: [], hidden: [], whens: [], buttons: [],
   cells: rows.flatMap((r, row) => r.map((v, col) => ({ row, col, content: { t: typeof v === 'number' ? 'number' : 'text', v } }))),
 });
+// Rules about when, written like formulas. Only the questions extension reads them.
+const when = (check, text) => ({ check, when: { text, dialect: 'patter' } }), draft = when('change', 'Quote!b1 is "draft"');
 const money = { style: { format: '0.00' } };
-const book = () => ({ gridlet: '0.1', name: 'Quote 118', region: 'en-US', names: [], looks: [], scripts: [{ id: 'steps', source: STEPS }, { id: 'guard', source: GUARD }], sheets: [
+const book = () => ({ gridlet: '0.1', name: 'Quote 118', region: 'en-US', names: [], looks: [], scripts: [{ id: 'steps', source: STEPS }], sheets: [
   { ...sheet('lines', 'Lines', ['id', 'item', 'price', 'quantity', 'total'], [['L1', 'Lavender', 3.25, 30], ['L2', 'Rosemary', 2.4, 24], ['L3', 'Compost, bags', 6.5, 12], ['L4', 'Planting, hours', 38, 5]],
-    { id: { px: 90 }, item: { px: 170 }, price: money, total: { ...money, rule: { text: 'price * quantity', dialect: 'patter' } } }), buttons: [{ id: 'next', label: 'Next step' }] },
+    { id: { px: 90 }, item: { px: 170, checks: [draft] }, price: { ...money, checks: [draft] }, quantity: { checks: [draft] }, total: { ...money, rule: { text: 'price * quantity', dialect: 'patter' } } }), buttons: [{ id: 'next', label: 'Next step' }] },
+  { ...sheet('delivery', 'Delivery', ['contact', 'date', 'order number'], [['Mrs Okafor, school office']], {
+    contact: { px: 220, checks: [{ check: 'question', text: 'Who do we talk to?' }, draft] },
+    date: { px: 130, checks: [{ check: 'question', text: 'When should we deliver?', help: 'Agree this with the customer before you send the quote.' }, { check: 'date' }, when('show', 'Quote!b1 is not "draft" and Quote!b1 is not "waiting"'), when('needed', 'Quote!b1 is "approved"'), when('change', 'Quote!b1 is "approved"')] },
+    'order number': { px: 130, checks: [{ check: 'question', text: 'What is their order number?', help: 'If the customer gave one.' }, when('show', 'Quote!b1 is "sent" or Quote!b1 is "accepted"')] },
+  }), buttons: [{ id: 'next2', label: 'Next step' }] },
   sheet('steps', 'Steps', ['from', 'who', 'action', 'to'], [['draft', 'Ann', 'ask Ben to check it', 'waiting'], ['waiting', 'Ben', 'approve it', 'approved'], ['waiting', 'Ben', 'send it back', 'draft'], ['approved', 'Ann', 'send it to the customer', 'sent'], ['sent', 'Ann', 'the customer said yes', 'accepted'], ['sent', 'Ann', 'the customer wants changes', 'draft']], { action: { px: 220 } }),
   { ...sheet('history', 'History', ['step', 'from', 'to', 'author', 'comment', 'when', 'saved'], [], { comment: { px: 220 }, when: { px: 150 } }), locked: true },
   { ...sheet('quote', 'Quote', ['number', 'state'], [[118, 'draft']]), locked: true },
 ] });
 
 /** The pretend office system. It keeps its own idea of where the quote is, and checks every step against it. */
-const office = { state: 'draft', steps: new Map(), lines: null };
+const office = { state: 'draft', steps: new Map(), lines: null, delivery: null };
 const answer = (status, body) => ({ status, body: JSON.stringify(body) });
 async function receive({ id, url, body }) {
   await new Promise(r => setTimeout(r, 400));
   if ($('offline').checked) throw Error('no connection');
   const { rows } = JSON.parse(body);
   if (url.endsWith('/lines')) { office.lines = rows.filter(r => r.values.item).length; show(); return answer(200, {}); }
+  if (url.endsWith('/delivery')) { office.delivery = rows[0].values; show(); return answer(200, {}); }
   const [{ id: row, values: v }] = rows;
   if (!office.steps.has(id)) { // the same step may come twice
     if (v.from !== office.state) return answer(422, { problems: [{ row, field: 'from', message: `Here the quote is ${office.state}.` }] });
@@ -39,7 +47,7 @@ const fill = (id, lines, none) => $(id).replaceChildren(...(lines.length ? lines
   return li;
 }));
 function show() {
-  fill('got', [...office.steps.values()].reverse().map(v => [`Step ${v.step}: ${v.to}`, v.to === 'sent' ? `with ${office.lines} lines` : '']), 'Nothing yet.');
+  fill('got', [...office.steps.values()].reverse().map(v => [`Step ${v.step}: ${v.to}`, v.to === 'accepted' && office.delivery?.['order number'] ? `their order number is ${office.delivery['order number']}` : v.to === 'sent' ? `with ${office.lines} lines${office.delivery ? `, delivery on ${office.delivery.date}` : ''}` : '']), 'Nothing yet.');
 }
 
 const heard = [];
@@ -64,8 +72,8 @@ let grid, person = 'Ann';
 /** A sheet for whoever is signed in. Scripts know the name as `user()`, and each person's entries wait apart. */
 async function signIn(user, book) {
   grid = await createGridlet($('quote'), {
-    assetBase: '/gridlet/', book, rowKey: 'id', extensions: ['forms'], user,
-    services: { quotes: { url: 'https://office.example/quotes', send: receive } }, forms: { Lines: { title: 'Lines of the quote' } },
+    assetBase: '/gridlet/', book, rowKey: 'id', extensions: ['questions'], user,
+    services: { quotes: { url: 'https://office.example/quotes', send: receive } }, forms: { Lines: { title: 'Lines of the quote' }, Delivery: { one: true } },
   });
   await grid.outbox.signOut({ anyway: true }); // what is left from an earlier visit: the pretend office starts afresh too
   if ($('offline').checked) await grid.outbox.hold(true);
@@ -87,6 +95,7 @@ $('who').onchange = async () => {
   const book = await grid.save(); await grid.destroy(); await signIn(person, book); $('who').disabled = false;
 };
 $('offline').onchange = () => void grid.outbox.hold($('offline').checked);
+$('delivery').onclick = () => void grid.openForm('Delivery');
 $('form').onclick = () => void grid.openForm('Lines', 1);
 $('again').onclick = () => location.reload();
 $('asked').textContent = ASKED; $('script').textContent = DISCOUNT;

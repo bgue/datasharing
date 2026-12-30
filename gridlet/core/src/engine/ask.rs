@@ -11,7 +11,7 @@ use super::{calc, words, Engine, Machine};
 use crate::book::{self, Live, Refused, Touched};
 use crate::c1::*;
 use crate::patter;
-use crate::store::{tag, Reader, CHUNK_ROWS};
+use crate::store::{tag, CHUNK_ROWS};
 use crate::values::{self, Out, V};
 use std::cmp::Ordering;
 
@@ -22,9 +22,9 @@ const MANY: u64 = 1_000_000;
 /// The steps the book keeps for undo.
 pub(super) const HISTORY: usize = 200;
 
-type R<T> = Result<T, Refused>;
+pub(super) type R<T> = Result<T, Refused>;
 fn no<T>(why: Refusal, message: &str) -> R<T> { Err(Refused { why, op: 0, message: message.into() }) }
-pub(super) fn done() -> Reply { Reply::Done { tx: None, changes: None, book: None, outline: None, values: None, text: None, summary: None, cell: None, failed: None, rows: None, places: None, marks: None } }
+pub(super) fn done() -> Reply { Reply::Done { tx: None, changes: None, book: None, outline: None, values: None, text: None, summary: None, cell: None, failed: None, asked: None, rows: None, places: None, marks: None } }
 fn one(at: &CellRef) -> Range { Range { sheet: at.sheet.clone(), row: at.row, col: at.col, rows: Some(1), cols: Some(1) } }
 /// Sorted ids as runs, joined where they can be.
 pub(super) fn runs(ids: impl Iterator<Item = u32>) -> Vec<Run> {
@@ -87,7 +87,7 @@ impl<M: Machine> Engine<M> {
             if window { self.show() }
         }
     }
-    fn live(&self) -> R<&Live> { self.live.as_ref().map_or_else(|| no(Refusal::Unknown, words::NOTHING_OPEN), Ok) }
+    pub(super) fn live(&self) -> R<&Live> { self.live.as_ref().map_or_else(|| no(Refusal::Unknown, words::NOTHING_OPEN), Ok) }
 
     /// None if the answer comes when the values are ready.
     fn answer(&mut self, n: u32, request: Request) -> R<Option<Reply>> {
@@ -98,7 +98,7 @@ impl<M: Machine> Engine<M> {
             if matches!(request, Q::Apply { .. } | Q::Type { .. } | Q::TypeAll { .. } | Q::Fill { .. } | Q::Copy { .. } | Q::Paste { .. } | Q::SortBy { .. } | Q::FilterBy { .. } | Q::Undo {} | Q::Redo {} | Q::Run { .. }) && !self.may_check(&request) { return no(Refusal::Locked, words::IN_USE) }
         }
         match request {
-            Request::Load { book, journal, trusted, user } => { self.user = user.unwrap_or_default(); self.load(n, book, journal, trusted); Ok(None) }
+            Request::Load { book, journal, trusted, user, questions } => { self.questions = questions == Some(true); self.user = user.unwrap_or_default(); self.load(n, book, journal, trusted); Ok(None) }
             Request::Apply { tx } => self.apply(n, tx),
             Request::Type { at, text } => {
                 self.place(&at)?;
@@ -145,7 +145,7 @@ impl<M: Machine> Engine<M> {
             Request::Run { script, handler, at, with } => self.begin_script(n, &script, &handler, at, with),
             Request::Answer { pause, value } => self.answer_script(&pause, value),
             Request::Stop {} => Ok(Some(done())),
-            Request::Check { at } => { let (l, ids) = self.failing(&at)?; Ok(Some(with(|r| if let Reply::Done { failed, rows, .. } = r { (*failed, *rows) = (Some(l), Some(ids)) }))) }
+            Request::Check { at } => { let (l, ids, a) = self.failing(&at)?; Ok(Some(with(|r| if let Reply::Done { failed, rows, asked, .. } = r { (*failed, *rows, *asked) = (Some(l), Some(ids), (!a.is_empty()).then_some(a)) }))) }
             Request::FindRows { sheet, ids } => {
                 if self.sheet_at(&sheet).is_none() { return no(Refusal::Unknown, words::UNKNOWN) }
                 let live = self.live()?;
@@ -166,6 +166,7 @@ impl<M: Machine> Engine<M> {
         self.apply(n, Transaction { id: format!("{seed:08x}-{}", self.made), by: By::User, label: label.into(), ops, now: self.machine.now(), seed })
     }
     pub(super) fn apply(&mut self, n: u32, tx: Transaction) -> R<Option<Reply>> {
+        if self.questions && tx.by == By::User { self.may(&tx)? }
         let moves = moving(&tx);
         let before = self.before(&moves);
         let Some(live) = &mut self.live else { return no(Refusal::Unknown, words::NOTHING_OPEN) };
@@ -313,7 +314,7 @@ impl<M: Machine> Engine<M> {
         if at.row < ROWS && at.col < COLS { Ok(s) } else { no(Refusal::BadRange, words::OFF_SHEET) }
     }
     /// The cells of a range, whole rows and columns included.
-    fn area(&self, r: &Range) -> R<Block> {
+    pub(super) fn area(&self, r: &Range) -> R<Block> {
         let Some(s) = self.sheet_at(&r.sheet) else { return no(Refusal::Unknown, words::UNKNOWN) };
         let side = |at: u32, n: Option<u32>, max: u32| match n { None => at == 0, Some(n) => n > 0 && at as u64 + n as u64 <= max as u64 };
         if side(r.row, r.rows, ROWS) && side(r.col, r.cols, COLS) { Ok(block_of(s, r)) } else { no(Refusal::BadRange, words::OFF_SHEET) }
@@ -328,26 +329,29 @@ impl<M: Machine> Engine<M> {
         Ok(b)
     }
     /// The first check that each cell fails, and the ids of the rows.
-    fn failing(&self, at: &Range) -> R<(Vec<Failed>, Vec<Run>)> {
+    fn failing(&mut self, at: &Range) -> R<(Vec<Failed>, Vec<Run>, Vec<Asked>)> {
         let mut b = self.area(at)?;
-        let sheet = &self.sheets[b.sheet as usize];
-        if at.rows.is_none() { let (first, end) = sheet.data(); (b.row, b.rows) = (first, end - first) }
-        let checks: Vec<(u32, &[Check])> = sheet.info.columns.iter().filter(|c| c.0 >= b.col && c.0 - b.col < b.cols).filter_map(|c| Some((c.0, c.1.checks.as_deref()?))).collect();
+        if at.rows.is_none() { let (first, end) = self.sheets[b.sheet as usize].data(); (b.row, b.rows) = (first, end - first) }
+        let checks = self.checks(&b);
         if b.rows as u64 * checks.len() as u64 > MANY { return no(Refusal::Limit, words::TOO_MUCH) }
-        let ready: Vec<Vec<super::view::Checked>> = checks.iter().map(|c| c.1.iter().map(super::view::Checked::new).collect()).collect();
         let live = self.live()?;
         let ids = runs((b.row..b.row + b.rows).filter_map(|r| live.row_id(&at.sheet, r)));
-        let mut out = vec![];
+        let ready: Vec<_> = checks.iter().map(|(c, l)| self.asks(b.sheet, *c, l)).collect();
+        let (mut out, mut asked) = (vec![], vec![]);
         for row in b.row..b.row + b.rows {
-            for (&(col, list), ready) in checks.iter().zip(&ready) {
-                let reader = Reader::new(&self.env.store);
-                let v = reader.cell(self.env.store.input(self.column(b.sheet, col), row));
-                let Some(i) = ready.iter().position(|k| !k.passes(v, &self.env.region)) else { continue };
-                out.push(Failed { row, col, check: list[i].clone() });
-                if out.len() == FAILED { return Ok((out, ids)) }
+            for ((col, list), ready) in checks.iter().zip(&ready) {
+                let home = (b.sheet, row, *col);
+                if let Some(is) = if self.questions { self.asked(ready, home) } else { None } { asked.push(Asked { row, col: *col, is }) }
+                let Some(i) = self.fails(ready, home) else { continue };
+                out.push(Failed { row, col: *col, check: list[i].clone() });
+                if out.len() == FAILED { return Ok((out, ids, asked)) }
             }
         }
-        Ok((out, ids))
+        Ok((out, ids, asked))
+    }
+    /// The columns of an area that have checks.
+    pub(super) fn checks(&self, b: &Block) -> Vec<(u32, Vec<Check>)> {
+        self.sheets[b.sheet as usize].info.columns.iter().filter(|c| c.0 >= b.col && c.0 - b.col < b.cols).filter_map(|c| Some((c.0, c.1.checks.clone()?))).collect()
     }
     pub(super) fn cell_value(&self, s: u16, row: u32, col: u32) -> Value { self.value_of(cells::raw(&self.env.store, self.env.store.input(self.column(s, col), row))) }
     fn values(&self, at: &Range) -> R<Vec<Vec<Value>>> {

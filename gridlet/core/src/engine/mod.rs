@@ -20,6 +20,7 @@ mod graph;
 mod library;
 mod open;
 mod play;
+mod questions;
 mod tangle;
 mod view;
 mod words;
@@ -99,6 +100,8 @@ pub struct Engine<M: Machine> {
     desk: play::Desk,
     /// Scripts of a book from someone else stay off.
     trusted: bool,
+    /// Checks that depend on other cells count.
+    questions: bool,
     /// Who is signed in, for scripts.
     user: String,
     queue: std::collections::VecDeque<Message>,
@@ -122,7 +125,7 @@ impl<M: Machine> Engine<M> {
         Engine {
             machine, env: Box::new(library::Env::new(store)), seed: 0, live: None, sheets: vec![], world: World::default(), forms: Forms::default(), graph: Graph::new(),
             blank, gone, scratch, spills: Map::default(), loops: Default::default(), job: calc::Job::default(), seeds: vec![], dirty: vec![], changes: calc::Changes::default(),
-            undos: Default::default(), redos: vec![], made: 0, owed: vec![], play: None, under: None, typed: None, due: Default::default(), latest: String::new(), desk: Default::default(), user: String::new(), trusted: true, queue: Default::default(), cells: vec![], reading: None, later: Default::default(), opening: None, window: None, said: vec![],
+            undos: Default::default(), redos: vec![], made: 0, owed: vec![], play: None, under: None, typed: None, due: Default::default(), latest: String::new(), desk: Default::default(), questions: false, user: String::new(), trusted: true, queue: Default::default(), cells: vec![], reading: None, later: Default::default(), opening: None, window: None, said: vec![],
             slice: 8.0 / 86_400_000.0,
         }
     }

@@ -33,24 +33,23 @@ on click of [Next step]
       set after to s.to
     end
   end
+  if after is "sent" and isblank(Delivery!b1) then
+    tell "First fill in when to deliver. Press Delivery details."
+    stop
+  end
   set Quote!b1 to after
   set step to howmany(History.step) + 1
   insert row in History with step: step, from: before, to: after, author: user(), comment: answer.comment, when: now()
   if after is "sent" then
     submit Lines to quotes.lines
   end
+  if after is "sent" or after is "accepted" then
+    submit Delivery to quotes.delivery
+  end
   repeat for each h in History
     if h.step = step then
       submit h to quotes.steps
     end
-  end
-end
-`;
-export const GUARD = `# A quote that isn't a draft stays as it is. The sheets Quote and History are locked: only scripts can write there.
-on change of Lines!b:d
-  if Quote!b1 is not "draft" then
-    tell "This quote is " & Quote!b1 & ", so it can't be changed."
-    undo
   end
 end
 `;

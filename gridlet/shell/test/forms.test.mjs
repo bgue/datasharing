@@ -192,3 +192,59 @@ test('a locked sheet is only for reading, as a form too', async t => {
   await until(() => s.p.getByText('Only buttons and scripts can change this sheet.').count().then(n => n > 0), true);
   if (process.env.FORM_SHOTS) await shot(s.p, 'form-locked');
 });
+
+/** A visit: allergies, and only then which; a product from another sheet; a price that can change while it is new. */
+const src = text => ({ text, dialect: 'patter' }), visit = extensions => ({ extensions, forms: { Orders: { service: 'orders' }, Visit: { service: 'orders' } }, user: 'ann' });
+async function visits(t, extensions) {
+  const s = await start(t, visit(extensions)), { p } = s;
+  await p.evaluate(async src => {
+    const s = await T.g.save(), one = s.sheets[0], { checks, ...blank } = one; void checks;
+    const of = (id, name, columns, cells) => ({ ...blank, id, name, headings: 0, columns: columns.map((c, id) => ({ id, ...c })), cells: cells.flatMap((r, row) => r.map((v, col) => ({ row, col, content: { t: 'text', v } }))) });
+    await T.g.load({ ...s, scripts: [{ id: 'x', source: 'on change of Visit!c:c\n  set Visit!f1 to user()\nend' }], sheets: [one, of('s2', 'Visit', [
+      { name: 'allergies', checks: [{ check: 'list', values: ['yes', 'no'] }, { check: 'needed' }, { check: 'question', text: 'Any allergies?' }] },
+      { name: 'which', checks: [{ check: 'show', when: { ...src, text: 'allergies is "yes"' } }, { check: 'needed' }, { check: 'question', text: 'Which ones?', help: 'Such as nuts' }] },
+      { name: 'drink', checks: [{ check: 'from', sheet: 's3', column: 0 }] },
+      { name: 'note', checks: [{ check: 'needed', when: { ...src, text: 'drink is "Other"' } }, { check: 'change', when: { ...src, text: 'drink is not "Water"' } }] }], []),
+      of('s3', 'Drinks', [{ name: 'name' }], [['Water'], ['Tea'], ['Other'], ['Tea']])] });
+  }, src(''));
+  await p.evaluate(() => T.g.openForm('Visit')); return s;
+}
+const shownFields = s => s.form.locator('.field:visible .label').allTextContents();
+
+test('questions: a form asks only for what matters, and sends only that', async t => {
+  const s = await visits(t, ['questions']), { form, p, field: by } = s;
+  assert.deepEqual(await shownFields(s), ['Any allergies?', 'drink', 'note']);
+  assert.deepEqual(await by('drink').locator('option').allTextContents(), ['Choose one', 'Water', 'Tea', 'Other']);
+  // Enter goes to the question that the answer brought up.
+  await by('Any allergies?').selectOption('yes'); await by('Any allergies?').press('Enter'); await until(() => by('Which ones?').evaluate(e => e === e.getRootNode().activeElement), true);
+  assert.equal(await form.getByText('Such as nuts').isVisible(), true); await by('drink').selectOption('Other'); await s.press('Submit');
+  await until(() => form.locator('.wrong:visible').allTextContents(), ['Fill this in.', 'Fill this in.']); assert.equal(await by('note').getAttribute('aria-required'), 'true');
+  await by('Which ones?').fill('nuts'); await by('Any allergies?').selectOption('no'); await until(() => shownFields(s), ['Any allergies?', 'drink', 'note']);
+  await by('note').fill('Juice'); await by('drink').selectOption('Water'); await until(() => by('note').isVisible(), false); await shot(p, 'form-questions');
+  await s.press('Submit'); await until(s.state, 'Sent.');
+  // The sheet keeps the hidden answer, but it isn't sent.
+  assert.deepEqual(service.entries().at(-1).rows[0].values, { allergies: 'no', drink: 'Water', note: 'Juice' }); assert.deepEqual(await s.read('Visit!a1:d1'), [['no', 'nuts', 'Water', 'Juice']]);
+  await until(() => s.read('Visit!f1:f1'), [['ann']]); // who is signed in stays so when a book is loaded
+});
+
+test('questions are optional: without them a form asks for everything, and the book keeps the rules', async t => {
+  const s = await visits(t, ['forms']);
+  assert.deepEqual(await shownFields(s), ['allergies', 'which', 'drink', 'note']);
+  const loaded = await s.p.evaluate(() => performance.getEntriesByType('resource').some(e => e.name.includes('gridlet-questions'))); assert.equal(loaded, false);
+  await s.form.getByRole('button', { name: 'Close' }).click(); const checks = () => s.p.evaluate(async () => (await T.g.save()).sheets[1].columns[1].checks.map(c => c.check));
+  await s.p.getByRole('button', { name: 'Do…' }).click(); await s.p.getByRole('button', { name: /^Check what goes in/ }).click();
+  const w = s.p.getByRole('dialog'); await w.waitFor(); assert.equal(await w.getByText('More about this question').count(), 0); await w.getByRole('button', { name: 'OK' }).click(); await w.waitFor({ state: 'detached' });
+  assert.deepEqual(await checks(), ['show', 'needed', 'question']);
+});
+
+test('questions are set in the window for checks', async t => {
+  const s = await visits(t, ['questions']), { p } = s; await s.form.getByRole('button', { name: 'Close' }).click();
+  await p.getByRole('gridcell').nth(2).click();
+  const open = async () => { await p.getByRole('button', { name: 'Do…' }).click(); await p.getByRole('button', { name: /^Check what goes in/ }).click(); await w.waitFor(); }, w = p.getByRole('dialog'), by = n => w.getByLabel(n, { exact: true });
+  await open(); assert.equal(await by('It must be').inputValue(), 'from'); assert.equal(await by('Which column').locator('option:checked').textContent(), 'Drinks: name');
+  await w.getByText('More about this question').click(); await by('What the form asks').fill('What to drink?'); await by('Ask it only if').fill('alergies is "no"'); await shot(p, 'questions-window');
+  await w.getByRole('button', { name: 'OK' }).click(); await w.getByText('Gridlet doesn\'t understand alergies here.').waitFor();
+  await by('Ask it only if').fill('= allergies is \u201cno\u201d'); await w.getByRole('button', { name: 'OK' }).click(); await w.waitFor({ state: 'detached' });
+  assert.deepEqual(await p.evaluate(async () => (await T.g.save()).sheets[1].columns[2].checks), [{ check: 'from', sheet: 's3', column: 0 }, { check: 'show', when: { text: 'allergies is "no"', dialect: 'patter' } }, { check: 'question', text: 'What to drink?' }]);
+  await open(); assert.equal(await by('Ask it only if').inputValue(), 'allergies is "no"');
+});

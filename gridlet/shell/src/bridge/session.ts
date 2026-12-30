@@ -19,7 +19,7 @@ export interface Hooks {
   problem(code: 'set_aside' | 'crashed', message: string): void;
   pause(pause: string, wants: unknown): void;
 }
-export interface Tuning { /** Move the base forward when this many entries can go. */ foldAt: number; /** This many ms after a change. */ foldWait: number; /** A core that ignores `stop` this long is ended. */ stopWait: number; /** The `engine` option. */ only?: 'js'; /** People may write scripts. */ scripts?: boolean; /** Who is signed in. */ user?: string }
+export interface Tuning { /** Move the base forward when this many entries can go. */ foldAt: number; /** This many ms after a change. */ foldWait: number; /** A core that ignores `stop` this long is ended. */ stopWait: number; /** The `engine` option. */ only?: 'js'; /** People may write scripts. */ scripts?: boolean; /** Who is signed in. */ user?: string; /** Checks that depend on other cells count. */ questions?: boolean }
 export const tuning: Tuning = { foldAt: 200, foldWait: 1000, stopWait: 2000 };
 
 interface Waiting {
@@ -134,11 +134,15 @@ export class Session {
     return run;
   }
 
+  #opening(book: Book, journal: JournalEntry[], trusted: boolean): Request {
+    const { user, questions } = this.tune;
+    return { ask: 'load', book, journal, trusted, ...(user ? { user } : {}), ...(questions ? { questions } : {}) };
+  }
   /** Replaces the book. If it can't be opened, the old one stays. */
   replace(book: Book, trusted: boolean): Promise<Result> {
     return this.exclusive(async () => {
       for (const w of this.#waiting.values()) await w.settled;
-      return this.ask({ ask: 'load', book, journal: [], trusted }, 'api', true);
+      return this.ask(this.#opening(book, [], trusted), 'api', true);
     });
   }
 
@@ -350,7 +354,7 @@ export class Session {
   }
   async #load(base: Book, trusted: boolean, rows: readonly Numbered[]): Promise<Loaded> {
     let link: Link;
-    try { link = new Link(this.files, this.tune.only, bringsScripts({ ask: 'load', book: base, journal: rows.map(r => r.entry), trusted }) ? 'now' : this.tune.scripts ? 'soon' : undefined); } catch (e) { return { error: e as GridletError }; }
+    try { link = new Link(this.files, this.tune.only, bringsScripts(this.#opening(base, rows.map(r => r.entry), trusted)) ? 'now' : this.tune.scripts ? 'soon' : undefined); } catch (e) { return { error: e as GridletError }; }
     this.#side.add(link);
     const got = await new Promise<Loaded>(r => {
       link.oncrash = m => r({ crashed: m });
@@ -359,7 +363,7 @@ export class Session {
         if (reply.say === 'refused') r({ refused: reply.message });
       };
       link.ready.then(
-        () => link.send({ n: ++this.#n, request: { ask: 'load', book: base, journal: rows.map(x => x.entry), trusted, ...(this.tune.user ? { user: this.tune.user } : {}) } }),
+        () => link.send({ n: ++this.#n, request: this.#opening(base, rows.map(x => x.entry), trusted) }),
         (e: GridletError) => r(e.code === 'crashed' ? { crashed: e.message } : { error: e }));
     });
     if (!('link' in got)) { this.#side.delete(link); link.kill(); }

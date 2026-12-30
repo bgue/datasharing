@@ -18,7 +18,7 @@ export class GridLetElement extends HTMLElement {
     const given: Options = { assetBase: text('asset-base'), keep: text('keep'), region: text('region'), rowKey: text('row-key') };
     if (this.hasAttribute('read-only')) given.readOnly = true;
     const more = this.getAttribute('extensions')?.split(/\s+/) ?? [];
-    if (more.length) given.extensions = (['files', 'excel', 'forms'] as const).filter(e => more.includes(e));
+    if (more.length) given.extensions = (['files', 'excel', 'forms', 'questions'] as const).filter(e => more.includes(e));
     if (this.hasAttribute('scripts')) given.scripts = true;
     for (const k of Object.keys(given) as (keyof Options)[]) if (given[k] === undefined) delete given[k];
     const starting = this.#starting = createGridlet(this, { ...given, ...this.options });
