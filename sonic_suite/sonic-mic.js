@@ -4,6 +4,7 @@
      mic.close()
      mic.sampleRate
    SonicMic.pitch(buf, sampleRate, minHz, maxHz) -> { hz, clarity } | null   (YIN)
+   SonicMic.tune(buf, sampleRate, minHz, maxHz) -> { hz, clarity, rms } | null   slower and much more exact, for a tuner. Hears quieter sounds too
    SonicMic.fft(re, im)   in-place radix-2 FFT (length a power of two)
    SonicMic.Onsets(opts) -> detector; det.push(samples, endTime) calls opts.onOnset({ time, peak, frame })
      where frame is a Float32Array of opts.frameSize samples starting at the onset.
@@ -68,6 +69,22 @@
     return { hz: sr / (best + shift), clarity: 1 - b, rms: rms };
   }
 
+  // The same idea as pitch(), then checked again over two, four, eight and more waves in a row: an error of one part of a sample is shared out between them all.
+  function tune(buf, sr, minHz, maxHz) {
+    var n = buf.length, half = n >> 1, i, mean = 0, rms = 0; for (i = 0; i < n; i++) mean += buf[i]; mean /= n; for (i = 0; i < n; i++) rms += (buf[i] - mean) * (buf[i] - mean); rms = Math.sqrt(rms / n); if (rms < 0.0015) return null;
+    var lo = Math.max(2, Math.floor(sr / maxHz)), hi = Math.min(half - 2, Math.ceil(sr / minHz)), d = new Float32Array(hi + 2), sum = 0, best = -1, tau, j, x, s; d[0] = 1;
+    for (tau = 1; tau <= hi + 1; tau++) { s = 0; for (j = 0; j < half; j += 2) { x = buf[j] - buf[j + tau]; s += x * x; } sum += s; d[tau] = sum ? s * tau / sum : 1; }
+    for (tau = lo; tau <= hi; tau++) if (d[tau] < 0.12) { while (tau < hi && d[tau + 1] < d[tau]) tau++; best = tau; break; }
+    if (best < 0) { best = lo; for (tau = lo; tau <= hi; tau++) if (d[tau] < d[best]) best = tau; if (d[best] > 0.3 || best <= lo || best >= hi) return null; }
+    var clear = 1 - d[best], dip = function (a, b, c) { var q = a + c - 2 * b; return q > 0 ? Math.max(-0.5, Math.min(0.5, (a - c) / (2 * q))) : 0; }, per = best + dip(d[best - 1], d[best], d[best + 1]);
+    for (var m = 1; ; m = m * 2) {
+      var at = Math.round(per * m), len = n - at - 4; if (len < 900 || len < per || at < 4) break; len = Math.floor(Math.floor(len / per) * per);
+      var e = [], low = 0; for (var k = -3; k <= 3; k++) { s = 0; for (j = 0; j < len; j++) { x = buf[j] - buf[j + at + k]; s += x * x; } e.push(s / len); if (s / len < e[low]) low = k + 3; }
+      if (low < 1 || low > 5 || e[low] > rms * rms * 0.8) break; per = (at + low - 3 + dip(e[low - 1], e[low], e[low + 1])) / m;
+    }
+    return { hz: sr / per, clarity: clear, rms: rms };
+  }
+
   function fft(re, im) {
     var n = re.length, i, j = 0, k, m, t;
     for (i = 1; i < n; i++) {
@@ -125,5 +142,5 @@
     return det;
   }
 
-  window.SonicMic = { open: open, pitch: pitch, fft: fft, Onsets: Onsets };
+  window.SonicMic = { open: open, pitch: pitch, tune: tune, fft: fft, Onsets: Onsets };
 })();

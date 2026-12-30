@@ -397,6 +397,16 @@ function padSheet(i) {   // everything about one pad. The same sheet as Wave Ben
   }
   paint(); c.querySelector('.hd .b').focus({ preventScroll: true });
 }
+// A sound or a recording that Wave Bench sent here. Name it, then tap the pad it goes on
+function landing(x) {
+  const s = el('div', 'st-sheet'), c = el('div', 'ps'), hd = el('div', 'hd'), nm = el('input'), hear = el('button', 'b', '▶ Play'), g = el('div', 'grid'), end = el('button', 'b shut', 'Not now'), make = (i) => Object.assign({ c: pads[i].c, v: pads[i].v, name: clean(nm.value) || clean(x.name) || 'Sound' }, x.k === 'c' ? { k: 'c', id: x.id } : { k: 'n', s: 'w' + x.g, n: [x.n], r: 4 });
+  const shelve = (name) => { if (x.k === 'c') { C.name(x.id, name); return; } try { const k = 'sonic-bench-sounds', a = JSON.parse(localStorage.getItem(k)) || []; localStorage.setItem(k, JSON.stringify([{ name, g: x.g }].concat(a.filter((q) => q.g !== x.g)).slice(0, 12))); } catch (e) {} };
+  const shut = () => { if (!s.parentNode) return; s.remove(); shelve(make(0).name); picked(core.voice); };
+  s.setAttribute('role', 'dialog'); s.setAttribute('aria-modal', 'true'); s.setAttribute('aria-label', 'Pick a pad'); nm.type = 'text'; nm.maxLength = 14; nm.autocomplete = 'off'; nm.value = clean(x.name) || 'Sound'; nm.setAttribute('aria-label', 'What it’s called'); hd.append(nm, hear);
+  hear.onclick = () => { P.wake(); const p = make(0); needs(p).then(() => { const t = core.initAudio().currentTime; if (p.k === 'c') C.play(p.id, core.ctx(), P.stage.seat(1), t, 1); else padSound(p, false, t); }); };
+  for (let k = 0; k < 16; k++) { const i = 12 - (k >> 2) * 4 + (k & 3), b = el('button', 'b', pads[i].name); b.style.borderBottom = '3px solid ' + COLORS[pads[i].c]; b.setAttribute('aria-label', 'Put it where ' + pads[i].name + ' is'); b.onclick = () => { const was = copyPad(pads[i]), T = was.k === 't' && media[was.id], p = make(i); shut(); cur = i; show('pads'); swap(i, p, null).then(() => { changed(i, was, T); tap(i); }); }; g.appendChild(b); }
+  end.onclick = shut; s.onkeydown = (e) => { if (e.key === 'Escape') shut(); }; c.append(el('h2', '', 'Which pad does it go on?'), hd, el('p', '', 'Tap the pad you want it on. You can undo it.'), g, end); hd.style.marginTop = '10px'; s.appendChild(c); document.body.appendChild(s); g.querySelector('button').focus({ preventScroll: true });
+}
 const plain = (T) => ({ kind: T.kind, at: T.at, bpm: T.bpm, bars: T.bars, loop: T.loop, rate: T.rate, pcm: T.pcm });
 
 // ---------- changing the steps ----------
@@ -431,7 +441,7 @@ function help() {
   const P1 = part === 'pads', p = pads[cur]; $('oops').hidden = !(said && said.back); $('oops').onclick = said && said.back ? () => { const f = said.back; said = null; f(); } : null; if (said) return tell(said.m);
   tell(P1 && pads.some((x) => x.k === 'd') && !SS.ready('drums') ? 'Getting the drums…' : filling ? (both() ? 'Play along on the pads or the keys. What you play goes in the loop, and you can add more each time round.' : P1 ? 'Hit the pads in time. Every hit goes in the loop, and you can add more each time round.' : 'Play along. Your notes go in the loop, one at a time.') + ' Tap Adding when you’re done.' :
     P1 ? (edit ? 'Pick a pad. ' + (HAND(p.k) ? 'A tape starts and stops when you tap it, so it has no steps.' : 'Then tap the squares for when it plays: once for a hit, again for a loud one, again to take it out.') : both() ? 'Play the pads and the keys together. To change what they do, tap Edit.' : 'Play the pads. To change what they do, tap Edit. Turn the phone sideways to get the pads and the keys together.') :
-    core.voice === MINE && !shelf().length ? 'Nothing from Wave Bench yet. Make a sound there and put it on a pad, and it shows up here.' : sel != null ? 'Play a key to put it in step ' + (sel % 16 + 1) + '. Hold makes the note before it longer. Slide bends up or down from the note before.' : edit ? 'Tap a square, then a key.' : 'Press Play and your beat goes on behind you. Tap Add to loop to keep what you play.');
+    core.voice === MINE && !shelf().length ? 'Nothing from Wave Bench yet. Make a sound there, tap Send to a pad, and it shows up here.' : sel != null ? 'Play a key to put it in step ' + (sel % 16 + 1) + '. Hold makes the note before it longer. Slide bends up or down from the note before.' : edit ? 'Tap a square, then a key.' : 'Press Play and your beat goes on behind you. Tap Add to loop to keep what you play.');
 }
 $('aRest').onclick = () => put(0); $('aHold').onclick = () => put(-1); $('aDone').onclick = () => { sel = null; draw(); };
 $('aSlide').onclick = () => { snap(); steps[sel] = Object.assign({}, steps[sel], { s: !steps[sel].s }); edited(); }; $('aLoud').onclick = () => { snap(); steps[sel] = Object.assign({}, steps[sel], { a: !steps[sel].a }); edited(); };
@@ -463,6 +473,7 @@ function picked(v) {
 kc('snd').onchange = () => { const v = kc('snd').value; if (v[0] === 's') { smp = v.slice(1); P.setVoice(SAMP); } else if (v[0] === 'w') { mine = shelf().filter((s) => 'w' + s.g === v)[0] || mine; P.setVoice(MINE); } else P.setVoice(+v[1]); };
 P.controls.remove();
 if (voiceIn != null) { P.setVoice(voiceIn); voiceIn = null; } names(); picked(core.voice); show(part); if (!GUEST) addEventListener('load', () => setTimeout(fetchAll, 350));
+if (!GUEST) { let x = null; try { x = JSON.parse(localStorage.getItem('sonic-pad-send')); localStorage.removeItem('sonic-pad-send'); } catch (e) {} if (x && Date.now() - x.at < 6e5) { if (x.k === 'c' && C.is(x.id)) C.load(x.id).then((ok) => { if (ok) { media[x.id] = { clip: 1 }; landing(x); } }); else if (x.k === 'n' && B.read(x.g) && x.n >= 24 && x.n <= 96) landing(x); } }
 </script>
 <script src="sonic-tape-synths.js"></script>
 <script src="sonic-shelf.js"></script>

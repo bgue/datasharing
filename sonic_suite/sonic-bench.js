@@ -133,16 +133,16 @@
     var R = { form: form(G), G: G, end: end,
       // len: seconds, or null to hold it until off(t)
       note: function (hz, t, len, how) {
-        var mine = {}, voice = { off: off, done: 0 }, hold = 0, drum = true, any = false, a = ctx.currentTime; t = Math.max(t, a);
+        var N = G.n.slice(), ups = {}, mine = {}, voice = { off: off, done: 0 }, hold = 0, drum = true, any = false, a = ctx.currentTime; t = Math.max(t, a);
         G.n.forEach(function (n, i) { if (!one[i] && (heard[i] || taps.length)) { var c = Object.assign({}, n, { once: true }, how); mine[i] = part(ctx, c, hz, t); } });
         G.e.forEach(function (e) { if (mine[e[0]] && (e[1] < 0 || mine[e[1]] || one[e[1]])) mine[e[0]].out.connect(e[1] < 0 ? end : (mine[e[1]] || one[e[1]]).in); });
         taps.forEach(function (x) { if (mine[x[0]]) mine[x[0]].out.connect(x[1]); });
-        var each = function (f) { Object.keys(mine).forEach(function (i) { f(mine[i], G.n[i], +i); }); }, envs = [];
+        var each = function (f) { Object.keys(mine).forEach(function (i) { f(mine[i], N[i], +i); }); }, envs = [];
         G.n.forEach(function (n, i) { if (n.k === 'e' && one[i]) one[i].on(t); }); each(function (p) { p.on(t); });
-        G.n.forEach(function (n, i) { if (n.k !== 'w' || !mine[i]) return; any = true; var u = under(i); envs = envs.concat(u); if (!u.some(function (q) { return q.v[1] < 2; })) drum = false; });
+        G.n.forEach(function (n, i) { if (n.k !== 'w' || !mine[i]) return; any = true; var u = ups[i] = under(i); envs = envs.concat(u); if (!u.some(function (q) { return q.v[1] < 2; })) drum = false; });
         function off(at) {
-          if (voice.done) return; at = Math.max(at, t + 0.02, ctx.currentTime); var stop = at; G.n.forEach(function (n, i) { if (n.k === 'e' && one[i] && live[live.length - 1] === voice) one[i].off(at); });
-          each(function (p, n, i) { if (n.k === 'e') p.off(at); if (n.k === 'w') { var u = under(i), s = at + (u.length ? Math.max.apply(null, u.map(function (q) { return secs.fade(q.v[2]); })) * 1.3 : 0); stop = Math.max(stop, s); p.off(s); } });
+          if (voice.done) return; at = Math.max(at, t + 0.02, ctx.currentTime); var stop = at; N.forEach(function (n, i) { if (n.k === 'e' && one[i] && live[live.length - 1] === voice) one[i].off(at); });
+          each(function (p, n, i) { if (n.k === 'e') p.off(at); if (n.k === 'w') { var u = ups[i] || [], s = at + (u.length ? Math.max.apply(null, u.map(function (q) { return secs.fade(q.v[2]); })) * 1.3 : 0); stop = Math.max(stop, s); p.off(s); } });
           each(function (p) { p.free(stop + 0.1); }); voice.done = stop + 0.2; last = Math.max(last, stop);
         }
         voice.mine = mine; live.push(voice); last = Math.max(last, t);

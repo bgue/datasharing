@@ -11,14 +11,14 @@
   :root { --bg: #0b0f14; --panel: #121821; --panel2: #1c2531; --accent: #facc15; }
   #scope { height: 128px; background: #070a0e; touch-action: none; }
   #main.mic #scope { height: min(54vh, 440px); touch-action: pan-y; }
-  .scope-only > .panel:not(#main):not(.has-tape) { display: none; }
+  .scope-only > .panel:not(#main):not(.has-tape) { display: none; } .wrap.whole > #main { grid-column: 1 / -1; }
   #listen { margin-top: 10px; } #listen button { min-height: 44px; } #listen label { flex: 1 1 130px; min-height: 44px; } #listen label input { flex: 1; min-width: 0; width: 60px; }
   .next { display: block; width: 100%; margin-top: 10px; text-align: left; min-height: 48px !important; }
   #shapes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 10px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   #shapes button { min-width: 0; padding: 6px 2px; border-radius: 12px; border: 2px solid var(--line); background: var(--panel2); color: var(--text); font: 700 13px system-ui, sans-serif; touch-action: none; cursor: pointer; } #shapes svg { display: block; width: 100%; height: 30px; margin-bottom: 4px; }
   #shapes button[aria-pressed=true] { border-color: var(--c); } #shapes button.lit { background: var(--c); color: #0b0f14; }
   #waves label { margin-top: 8px; } #waves label input { flex: 1; }
-  .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
   .tabs button, .modes button { font: 700 14px system-ui, sans-serif; min-height: 42px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); touch-action: manipulation; cursor: pointer; }
   .tabs button[aria-selected=true] { background: var(--accent); color: #14101c; }
   #board { height: 264px; background: #0a0e13; }
@@ -28,7 +28,8 @@
   .pad.cur { box-shadow: 0 0 0 2px #0b0f14, 0 0 0 4px #f8fafc; } .pad.lit { background: radial-gradient(circle at 50% 45%, #fff 25%, rgba(255,255,255,.35)), var(--c); box-shadow: 0 0 26px 5px var(--c); }
   .pad i { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: #0b0f14; transform: scaleX(0); transform-origin: left; }
   #edit { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; } #edit span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #edit em { font-style: normal; color: var(--accent); }
-  #tabs { margin-bottom: 10px; } .building #tabs { display: none; }
+  #tabs { margin-bottom: 10px; } .frompad #tabs { display: none; } .tabs button { padding: 4px 2px; } #tuner, #clip { min-width: 0; } .hearing > .stage, .taking #clip { display: none; }
+  #touch summary { margin: 0; } #touch #pads { margin: 8px 0 0; } #touch .pad { min-height: 50px; }
   #rec { width: 100%; min-height: 56px; margin-top: 10px; font-size: 17px; background: #be123c; color: #fff; border-color: transparent; }
   .knobs { display: grid; gap: 8px; margin-top: 8px; }
   .knobs label { display: grid; grid-template-columns: 62px 1fr 48px; align-items: center; gap: 8px; font-size: 14px; }
@@ -60,13 +61,15 @@
 <script src="sonic-family.js"></script>
 <div class="wrap two">
   <header>
-    <h1>Wave Bench <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>See the shape of any sound the phone can hear.</small></h1>
+    <h1>Wave Bench <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>See a sound, tune an instrument, or make a sound of your own.</small></h1>
     <div class="row"><span class="badge">#54</span><a class="home" href="index.html">← All synths</a></div>
   </header>
   <section class="panel mic" id="main">
-    <div class="tabs" id="tabs" role="tablist"><button type="button" role="tab" id="tabScope">Scope</button><button type="button" role="tab" id="tabPlay">Pads</button></div>
+    <div class="tabs" id="tabs" role="tablist"><button type="button" role="tab" id="tabScope">Scope</button><button type="button" role="tab" id="tabTune">Tuner</button><button type="button" role="tab" id="tabClip">Clip</button><button type="button" role="tab" id="tabMake">Make</button><button type="button" role="tab" id="tabPlay" hidden>Pads</button></div>
     <div class="stage"><canvas id="scope" role="img" aria-label="The sound the microphone hears, drawn as a wave"></canvas></div>
     <div id="taker" hidden></div>
+    <div id="tuner" hidden></div>
+    <div id="clip" hidden></div>
     <div id="look">
       <button class="b" id="rec" type="button">● Record</button>
       <div class="row" id="listen"><button class="b go" id="mic" type="button">Turn on the mic</button><button class="b" id="freeze" type="button" aria-pressed="false">Freeze</button><label class="t">Zoom <input id="zoom" type="range" min="0" max="100" value="50"></label><button class="b on" id="fit" type="button" aria-pressed="true">Fit</button></div>
@@ -82,12 +85,13 @@
     <div id="play">
       <div id="pads" role="group" aria-label="16 pads"></div>
       <button class="b next" id="edit" type="button"></button>
-      <div class="row"><button class="b" id="asPads" type="button">Sounds</button><button class="b" id="asNotes" type="button">Notes</button></div>
+      <p class="hint">New pads are on Keys and Steps now. These ones still play here, and you can send any of them over from Change.</p>
     </div>
     <div id="build" hidden>
       <div id="mine"><button class="b" id="back" type="button">Cancel</button><span id="mineName"></span><button class="b go" id="done" type="button">Done</button></div>
       <div class="stage"><canvas id="board" aria-label="The boxes your sound goes through. Use the buttons below to pick one."></canvas></div>
-      <div class="row" style="margin-top:8px"><button class="b go" id="go" type="button" aria-pressed="false">▶ Play</button><select id="how" aria-label="What Play plays"><option value="tune">A tune</option><option value="beat">A beat</option><option value="long">One long note</option></select><button class="b" id="add" type="button">+ Box</button><button class="b" id="keep" type="button">Put on another pad</button><button class="b" id="new" type="button">Draw a new one</button></div>
+      <div class="row" style="margin-top:8px"><button class="b go" id="go" type="button" aria-pressed="false">▶ Play</button><select id="how" aria-label="What Play plays"><option value="tune">A tune</option><option value="beat">A beat</option><option value="long">One long note</option></select><button class="b" id="add" type="button">+ Box</button><button class="b" id="keep" type="button">Put on another pad</button><button class="b" id="new" type="button">Draw a new one</button><button class="b" id="open" type="button">Open a sound</button></div>
+      <details class="adv" id="touch"><summary>Play it yourself</summary></details>
       <div id="box"></div>
       <div id="kinds" role="group" aria-label="The shape of this wave"></div>
       <div id="pen"><canvas id="ink" role="img" aria-label="Draw one wave here with your finger or the mouse"></canvas><div class="row"><button class="b" id="penUndo" type="button">Undo</button><button class="b" id="penSoft" type="button">Smooth it out</button><button class="b" id="penFlat" type="button">Rub it out</button></div></div>
@@ -105,11 +109,14 @@
 <script src="sonic-bench.js"></script>
 <script src="sonic-mic.js"></script>
 <script src="sonic-clips.js"></script>
+<script src="sonic-tuner.js"></script>
+<script src="sonic-look.js"></script>
 <script>
 /* ============================================================
    Wave Bench — Sonic Suite #54
-   It opens as an oscilloscope: the microphone, drawn big. Common waves adds five to compare it with. Design is the rest:
-   Build: boxes joined by lines (sonic-bench.js makes the sound). Play: 16 pads.
+   It opens as an oscilloscope: the microphone, drawn big. Common waves adds five to compare it with.
+   Tuner is sonic-tuner.js. Clip is sonic-look.js. Make: boxes joined by lines (sonic-bench.js makes the sound). "Send to a pad" hands a sound or a recording to Keys and Steps (#58).
+   The 16 pads that used to be here only show when there's something on them: an old link, or pads this phone still has. Tapes made with them always play.
    A pad has a sound of its own, a recording (sonic-clips.js, its g is *<id>), or a whole tape turned into plain sound. "Mine" is the sound that is open in Build. Play there goes straight to the sound, so it is never recorded.
    Event: a = 0-15 a pad, 16-31 a note of the scale with "mine", 48 up a common wave (48 + 16 x which + note).   b = length in sixteenths.
    Recordings go with a link or a tape when it's sent. Tapes on pads stay on this phone (IndexedDB) and don't.
@@ -149,7 +156,7 @@ const dirty = () => pads.map((p, i) => p.g === FACTORY[i].g && p.name === FACTOR
 
 const P = SonicPage({
   id: 'bench', accent: '#facc15', voices: [{ name: 'Bench', color: '#facc15' }], bpm: 100, bars: 2, reverb: 0, echo: 0, scale: 'mpent', low: 36,
-  hello: 'Record what you play on the pads, then add another synth.',
+  hello: 'Record what you play, then add another synth.',
   play: sound, midiPrograms: [80], stage: [['Row 1', '#fb7185', 0], ['Row 2', '#facc15', 18], ['Row 3', '#34d399', 30], ['Row 4', '#60a5fa', 6], ['My sound', '#f8fafc', 3], ['Common waves', '#22d3ee', 33]].map(([name, color, a]) => ({ name, color, a })),
   midi: (v, ev) => { if (ev.a > 47) return ev.a >> 4 === 7 ? [] : [{ n: P.midi(ev.a & 15), v: .7, len: Math.max(1, ev.b), p: 80 }]; const k = ev.a & 15; if (ev.a < 16 && isClip(pads[k].g)) return [{ n: 39, v: .75, len: Math.max(1, C.secs(pads[k].g) / core.stepDur() || 1), drum: true }]; const d = ev.a >> 4 ? null : ['kick', 'snare', 'hat'][k]; return ev.a > 31 ? [] : [k < 3 && d && /^(Kick|Snare|Hat)$/.test(pads[k].name) ? { n: d, v: .8, len: 1, drum: true } : { n: P.midi(ev.a >> 4 ? k : pads[k].n), v: .75, len: Math.max(1, ev.b) }]; },
   onPlayed: (v, ev) => light(ev.a),
@@ -208,7 +215,7 @@ let db = null; const store = (mode, f) => new Promise((ok) => {
   if (db) return go(); try { const q = indexedDB.open('sonic-bench', 1); q.onupgradeneeded = () => q.result.createObjectStore('tapes'); q.onsuccess = () => { db = q.result; go(); }; q.onerror = q.onblocked = () => ok(null); } catch (e) { ok(null); }
 });
 function bufOf(T) { if (!T.buf) { T.buf = core.ctx().createBuffer(2, T.pcm[0].length, T.rate); T.pcm.forEach((d, c) => { const o = T.buf.getChannelData(c); for (let i = 0; i < d.length; i++) o[i] = d[i] / 32767; }); } return T.buf; }
-if (!GUEST) store('readonly', (s) => s.getAllKeys()).then((ks) => { (Array.isArray(ks) ? ks : []).forEach((k) => store('readonly', (s) => s.get(k)).then((T) => { if (T && T.pcm && k >= 0 && k < 16 && !tapes[k]) { tapes[k] = T; drawPads(); } })); });
+if (!GUEST) store('readonly', (s) => s.getAllKeys()).then((ks) => { (Array.isArray(ks) ? ks : []).forEach((k) => store('readonly', (s) => s.get(k)).then((T) => { if (T && T.pcm && k >= 0 && k < 16 && !tapes[k]) { tapes[k] = T; $('tabPlay').hidden = false; drawPads(); } })); });
 const goes = () => tapes.filter((T) => T && T.src);
 function toggleTape(i) {
   const T = tapes[i], c = core.initAudio(), now = c.currentTime; if (T.src) return halt(T);
@@ -244,7 +251,6 @@ function drawPads() {
     if (T) { const s = document.createElement('small'); s.textContent = (T.by ? 'from ' + T.by + ', ' : '') + T.bpm + (T.loop ? ' ↻' : ''); b.append(s, document.createElement('i')); b.setAttribute('aria-pressed', String(!!T.src)); } else b.removeAttribute('aria-pressed');
     b.classList.toggle('cur', !notes && i === cur); b.setAttribute('aria-label', (notes ? 'Note ' + P.name(i) + ' ' + (P.midi(i) / 12 - 1 | 0) : (T ? 'Tape: ' : isClip(pads[i].g) ? 'Recording: ' : '') + (T || pads[i]).name));
   });
-  $('asPads').className = 'b' + (notes ? '' : ' on'); $('asNotes').className = 'b' + (notes ? ' on' : ''); $('asPads').setAttribute('aria-pressed', !notes); $('asNotes').setAttribute('aria-pressed', notes);
   const e = $('edit'), n = document.createElement('span'), m = document.createElement('em'); n.textContent = (tapes[cur] || pads[cur]).name; m.textContent = 'Change ⋯'; e.textContent = ''; e.append(n, m); e.style.display = notes ? 'none' : ''; e.setAttribute('aria-label', 'Change ' + n.textContent);
 }
 const byPad = (i) => $('pads').querySelector('[data-i="' + i + '"]');
@@ -270,7 +276,7 @@ function shelve(p) { try { const k = 'sonic-bench-sounds', a = JSON.parse(localS
 function mineNow() { return { g: B.write(mine), name: mineName, n: lastNote, from }; }
 function setMine(m) { mine = B.read(m.g); mineName = m.name; lastNote = m.n; from = m.from == null ? null : m.from; sel = 0; line = null; joining = null; fresh(); core.save(); picture(); knobs(); }
 function setPad(i, p, msg) {   // anything goes on a pad, and Undo takes it off again
-  const T = tapes[i], was = Object.assign({}, pads[i]); if (T) offPad(i); pads[i] = p; cur = i; core.save(); notes = false; drawPads(); knobs(); shine(i);
+  const T = tapes[i], was = Object.assign({}, pads[i]); if (T) offPad(i); pads[i] = p; cur = i; core.save(); drawPads(); knobs(); shine(i);
   tell(msg || (!T && p.name === was.name ? p.name + ' is changed.' : '') || p.name + ' is on the pad, where ' + (T ? '“' + T.name + '”' : was.name) + ' was.', () => { pads[i] = was; if (T) { tapes[i] = T; store('readwrite', (s) => s.put(plain(T), i)); } core.save(); drawPads(); knobs(); tell('Put back.'); });
 }
 function shine(i) { if (tab !== 'play' || view !== 'design') return; const b = byPad(i); b.classList.remove('just'); void b.offsetWidth; b.classList.add('just'); }
@@ -301,7 +307,8 @@ function padSheet(i) {   // everything about one pad
     go(T.loop ? 'Play it once' : 'Play it round and round', T.loop ? 'It loops now.' : 'It stops at the end now.', () => { T.loop = T.loop ? 0 : 1; if (T.src) halt(T); store('readwrite', (s) => s.put(plain(T), i)); drawPads(); });
     if (r && r.rev !== T.rev) go('Use the newest version', 'You’ve changed this tape since you put it here.', () => tapeOnPad(i, fromShelf(r)));
     go('Take the tape off', 'The tape itself stays where it is. ' + p.name + ' comes back.', () => { offPad(i); tell(p.name + ' is back.', () => { tapes[i] = T; store('readwrite', (s) => s.put(plain(T), i)); drawPads(); tell('Put back.'); }); });
-  } else if (clip) { if (C.has(p.g)) go('Trim it', 'Cut the start or the end off.', () => trimOn(i)); } else go('Change this sound', 'Draw its wave, or change how it starts, stops and echoes.', () => openIn(i));
+  } else if (clip) { if (C.has(p.g)) go('Send to Keys and Steps', 'Put it on a pad there.', () => sendOn({ k: 'c', id: p.g, name: p.name })); if (C.has(p.g)) go('Trim it', 'Cut the start or the end off.', () => trimOn(i)); } else go('Change this sound', 'Draw its wave, or change how it starts, stops and echoes.', () => openIn(i));
+  if (!T && !clip) go('Send to Keys and Steps', 'Put it on a pad there.', () => sendOn({ k: 'n', g: p.g, n: P.midi(p.n), name: p.name }));
   if (!T && (p.g !== FACTORY[i].g || p.name !== FACTORY[i].name)) go('Back to ' + FACTORY[i].name, 'The sound this pad came with.', () => setPad(i, Object.assign({}, FACTORY[i]), FACTORY[i].name + ' is back.'));
   hear.focus({ preventScroll: true });
 }
@@ -337,7 +344,15 @@ function saved() { try { const a = JSON.parse(localStorage.getItem('sonic-bench-
 const fromShelf = (r) => ({ name: SonicShelf.label(r), id: r.id, rev: r.rev, tape: r.tape });
 
 $('edit').onclick = () => padSheet(cur);
-$('asPads').onclick = () => { notes = false; drawPads(); tell(''); }; $('asNotes').onclick = () => { notes = true; drawPads(); tell('Low notes at the bottom. They play ' + mineName + ', the last sound you built.'); };
+async function sendOn(x) {   // Keys and Steps picks this up as it opens, and asks which pad. A tape that's open comes along too
+  if (window.SonicTape && SonicTape.recording()) return core.toast('You’re recording a tape. Try again when it’s done.');
+  if (x.k === 'c' && !(await C.list()).some((c) => c.ref === x.id)) return core.toast('This browser won’t save recordings, so it can’t go to another page.');
+  x.at = Date.now(); try { localStorage.setItem('sonic-pad-send', JSON.stringify(x)); } catch (e) { return core.toast('This browser won’t save it, so it can’t go to another page.'); } core.save(); location.href = 'keys_steps_synth.html';
+}
+function openSheet() {   // something to start from
+  const use = (x) => () => { const was = mineNow(), lost = !same(was.g); setMine({ g: x.g, name: x.name, n: x.n == null ? 5 : x.n, from: null }); show('build'); tell(x.name + ' is open. Change anything you like.', lost ? () => { setMine(was); tell(was.name + ' is back.'); } : null); hearPad({ g: x.g, n: lastNote }, 0); };
+  sheet('Open a sound', '', saved().map((x) => [clean(x.name) || 'Sound', use(x), 'You made this one.']).concat(FACTORY.map((f) => [f.name, use(f)])));
+}
 
 // ---------- the board ----------
 const BW = 54, BH = 46, EDGE = 44, SPK = { w: 34, h: 58 };
@@ -437,7 +452,7 @@ KINDS.w.p[0][2].forEach((name, v) => {   // six pictures to pick from
 const words = (n, k, v) => n.k === 'w' && k === 1 ? (B.semis(v) > 0 ? '+' : '') + B.semis(v) : n.k === 't' && k === 0 ? (0.04 + v / 63 * .8).toFixed(2) + ' s' : n.k === 'f' && k === 1 ? (() => { const f = 60 * Math.pow(2, v / 63 * 8); return f < 1000 ? Math.round(f) + ' Hz' : (f / 1000).toFixed(1) + ' k'; })() : Math.round(v / 63 * 100) + '%';
 function button(row, t, f, cls) { const b = document.createElement('button'); b.type = 'button'; b.className = 'b' + (cls || ''); b.textContent = t; b.onclick = f; row.appendChild(b); return b; }
 function knobs() {
-  $('mineName').textContent = mineName; $('back').textContent = from == null ? '‹ Pads' : 'Cancel'; $('done').textContent = from == null ? 'Put on a pad' : 'Done'; $('keep').hidden = from == null; $('kinds').hidden = !isWave(); $('kinds').style.display = isWave() ? '' : 'none'; $('pen').hidden = !drawing(); $('main').classList.toggle('penning', drawing()); if (isWave()) Array.from($('kinds').children).forEach((b, v) => b.setAttribute('aria-pressed', String(mine.n[sel].v[0] === v))); $('penUndo').disabled = !strokes.some((q) => q.n === mine.n[sel]);
+  $('mineName').textContent = mineName; $('main').classList.toggle('frompad', from != null && tab === 'build' && view === 'design'); $('back').hidden = $('keep').hidden = from == null; $('done').textContent = from == null ? 'Send to a pad' : 'Done'; $('kinds').hidden = !isWave(); $('kinds').style.display = isWave() ? '' : 'none'; $('pen').hidden = !drawing(); $('main').classList.toggle('penning', drawing()); if (isWave()) Array.from($('kinds').children).forEach((b, v) => b.setAttribute('aria-pressed', String(mine.n[sel].v[0] === v))); $('penUndo').disabled = !strokes.some((q) => q.n === mine.n[sel]);
   $('box').parentNode.insertBefore($('box'), isWave() ? null : $('kinds'));   // a wave's picture comes first, then its sliders
   const box = $('box'), row = document.createElement('div'), t = document.createElement('p'); box.innerHTML = ''; row.className = 'row'; row.style.marginTop = '8px'; t.className = 'hint'; if (sel != null && sel >= mine.n.length) sel = 0;
   if (line) { t.textContent = 'This line goes from ' + KINDS[mine.n[line[0]].k].name + ' to ' + (line[1] < 0 ? 'the speaker' : KINDS[mine.n[line[1]].k].name) + '. The screen shows the sound at this point.'; button(row, 'Add a box here', addSheet); button(row, 'Remove line', () => { mine.e = mine.e.filter((e) => e !== line); line = null; sel = 0; changed(true); knobs(); }); box.append(t, row); return; }
@@ -451,7 +466,7 @@ function knobs() {
     g.appendChild(l);
   });
   if (mine.n.length > 1) button(row, 'Next box', () => pickBox((sel + 1) % mine.n.length)); button(row, joining === sel ? 'Tap a box to join' : 'Join to…', () => { joining = joining === sel ? null : sel; tell(joining == null ? '' : 'Tap the box it should go into, or the speaker.'); knobs(); }, joining === sel ? ' on' : ''); if (mine.n.length > 1) button(row, 'Remove ' + K.name, () => { B.cut(mine, sel); sel = 0; changed(true); knobs(); }); button(row, 'Tidy up', () => { B.tidy(mine); core.save(); });
-  if (mine.n.length < 2) button(row, 'Start with ' + FACTORY[4].name, () => openIn(4)); box.append(t, g, row);
+  if (mine.n.length < 2) button(row, 'Start from another sound', openSheet); box.append(t, g, row);
 }
 function addSheet() {
   if (mine.n.length >= B.MAX) return tell('Ten boxes is as many as fit. Take one out first.');
@@ -467,10 +482,11 @@ function drawNew() {
   const was = mineNow(), lost = !same(was.g); setMine({ g: blank(), name: 'My wave', n: 5 }); show('build');
   tell('Draw in the yellow box, then press Play.', lost ? () => { setMine(was); tell(was.name + ' is back.'); } : null); setTimeout(() => $('pen').scrollIntoView({ block: innerWidth < 700 ? 'center' : 'nearest' }), 60);
 }
-function show(t) { tab = t; $('main').classList.toggle('building', t === 'build'); if (t === 'play') halt2(); fresh(); $('play').hidden = t !== 'play'; $('build').hidden = t === 'play'; (t === 'play' ? $('play') : $('go').parentNode).after(document.querySelector('.tellrow'));   // what it says, and Undo, go where you're looking
+function show(t) { tab = t; $('main').classList.toggle('building', t === 'build'); if (t === 'play') halt2(); fresh(); notes = t !== 'play'; (notes ? $('touch') : $('play')).insertBefore($('pads'), notes ? null : $('edit')); $('play').hidden = t !== 'play'; $('build').hidden = t === 'play'; tabs(); (t === 'play' ? $('play') : $('go').parentNode).after(document.querySelector('.tellrow'));   // what it says, and Undo, go where you're looking
   drawPads(); knobs(); picture(); tell(t === 'play' ? 'Tap a pad to play it. To record or change its sound, tap Change. ' + (matchMedia('(pointer:fine)').matches ? 'The keys 1 to 4 and the rows below them work too.' : '') : 'The sound goes left to right, from the wave to the speaker. Tap a box to change it. Pull from an arrow to join it to another.' + (matchMedia('(pointer:fine)').matches ? ' The letter keys play it.' : '')); }
-$('tabPlay').onclick = () => look('design'); $('tabScope').onclick = () => { if (view !== 'mic') look('mic'); }; $('add').onclick = addSheet; $('keep').onclick = () => whichPad({ name: mineName, put: (i, n) => { show('play'); putOn(i, n); } });
-$('done').onclick = () => { if (from == null) return $('keep').onclick(); const i = from, q = !tapes[i] && pads[i], g = B.write(mine); show('play'); if (q && q.g === g) tell(q.name + ' is how it was.'); else putOn(i, mineName); };
+$('tabPlay').onclick = () => { tab = 'play'; look('design'); }; $('tabMake').onclick = () => { if (view === 'design' && tab === 'build') return; tab = 'build'; if (from != null) from = null; look('design'); }; [['tabScope', 'mic'], ['tabTune', 'tuner'], ['tabClip', 'clip']].forEach(([id, v]) => { $(id).onclick = () => { if (view !== v) look(v); }; }); $('open').onclick = openSheet;
+function tabs() { [['tabScope', 'mic'], ['tabTune', 'tuner'], ['tabClip', 'clip']].forEach(([id, v]) => $(id).setAttribute('aria-selected', String(view === v))); $('tabMake').setAttribute('aria-selected', String(view === 'design' && tab === 'build')); $('tabPlay').setAttribute('aria-selected', String(view === 'design' && tab === 'play')); } $('add').onclick = addSheet; $('keep').onclick = () => whichPad({ name: mineName, put: (i, n) => { show('play'); putOn(i, n); } });
+$('done').onclick = () => { if (from == null) { halt2(); return sendOn({ k: 'n', g: B.write(mine), n: P.midi(lastNote), name: mineName }); } const i = from, q = !tapes[i] && pads[i], g = B.write(mine); show('play'); if (q && q.g === g) tell(q.name + ' is how it was.'); else putOn(i, mineName); };
 $('back').onclick = () => { const i = from, open = mineNow(), g = B.write(mine); show('play'); if (i != null && g !== pads[i].g) { setMine({ g: pads[i].g, name: pads[i].name, n: pads[i].n, from: i }); tell(pads[i].name + ' is how it was.', () => { setMine(open); show('build'); }); } };
 $('new').onclick = drawNew;
 
@@ -491,6 +507,7 @@ function halt2() { const q = playing; if (!q) return; playing = null; clearInter
 $('go').onclick = () => playing ? halt2() : go2(); $('how').onchange = () => { if (playing) { playing.i = 0; } }; window.addEventListener('pagehide', halt2);
 
 // ---------- the oscilloscope ----------
+const ears = () => view === 'mic' || view === 'tuner';
 let mic = null, micSays = '', asking = false, wanted = true, frozen = false, fit = true, pick = null, top1 = .1, note = null, noteAt = 0, lastLoud = 0;
 const wave = new Float32Array(8192), tail = new Float32Array(2048);
 async function micOn() {
@@ -498,7 +515,7 @@ async function micOn() {
   asking = true; wanted = true; micSays = 'Say yes to the microphone to see your sound'; listen(); let st = null; core.initAudio();
   try { st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); } catch (e) { micSays = e && e.name === 'NotFoundError' ? 'There’s no microphone here.' : 'The microphone is off for this page. Tap Turn on the mic, or allow it in your browser’s settings.'; if (window.sonicMicOff) sonicMicOff(); }
   asking = false; if (!st) return listen(); micSays = '';
-  if (view !== 'mic' || document.hidden || !wanted) { st.getTracks().forEach((t) => t.stop()); if (window.sonicMicOff) sonicMicOff(); return listen(); }
+  if (!ears() || document.hidden || !wanted) { st.getTracks().forEach((t) => t.stop()); if (window.sonicMicOff) sonicMicOff(); return listen(); }
   const c = core.initAudio(), src = c.createMediaStreamSource(st), an = c.createAnalyser(), z = c.createGain(); an.fftSize = 8192; an.smoothingTimeConstant = 0; z.gain.value = 0; src.connect(an); an.connect(z); z.connect(c.destination);
   mic = { an, src, off: () => { st.getTracks().forEach((t) => t.stop()); src.disconnect(); an.disconnect(); z.disconnect(); } }; st.getTracks().forEach((t) => { t.onended = () => { if (mic) micOff(true); }; });
   lastLoud = performance.now(); frozen = false; listen();
@@ -510,7 +527,7 @@ function listen() {   // the buttons under the screen
 }
 $('mic').onclick = () => { P.wake(); if (mic) micOff(); else { frozen = false; micOn(); } }; $('freeze').onclick = () => { frozen = !frozen; if (!frozen && !mic) micOn(); listen(); };
 $('zoom').oninput = () => { fit = false; listen(); }; $('fit').onclick = () => { fit = true; listen(); };
-document.addEventListener('visibilitychange', () => { if (document.hidden) { if (mic) micOff(true); } else if (view === 'mic' && wanted && !micSays && !frozen) micOn(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (mic) micOff(true); } else if (ears() && wanted && !micSays && (!frozen || view === 'tuner')) micOn(); });
 function trace(c, w, h) {
   const ctx = core.ctx(), rate = ctx ? ctx.sampleRate : 48000, now = performance.now(), mid = h / 2, N = wave.length; let peak = 0, k;
   if (mic && !frozen) {
@@ -544,25 +561,35 @@ SHAPES.forEach((S, w) => {
 $('wPitch').oninput = () => { if (pick == null) return; const id = 'p'; lift(id); press(id, 48 + pick * 16 + +$('wPitch').value); clearTimeout($('wPitch').t); $('wPitch').t = setTimeout(() => lift(id), 350); };
 $('moreWaves').onclick = () => { const on = $('waves').hidden; if (!on) { pick = null; Array.from($('shapes').children).forEach((x) => x.setAttribute('aria-pressed', 'false')); } unfold(on); };
 function unfold(on) { $('waves').hidden = !on; $('moreWaves').textContent = 'Common waves ' + (on ? '▾' : '▸'); $('moreWaves').setAttribute('aria-expanded', String(on)); tidy(); }
-function tidy() { document.querySelector('.wrap').classList.toggle('scope-only', view === 'mic' && $('waves').hidden); const d = $('trackDeckBar'); if (d) d.classList.toggle('has-tape', !!(window.SonicTape && SonicTape.layers().length)); }
+function tidy() { document.querySelector('.wrap').classList.toggle('scope-only', view === 'tuner' || view === 'clip' || (view === 'mic' && $('waves').hidden)); const d = $('trackDeckBar'), t = !!(window.SonicTape && SonicTape.layers().length), w = document.querySelector('.wrap'); if (d) d.classList.toggle('has-tape', t); w.classList.toggle('whole', !t && w.classList.contains('scope-only')); }
 let take = null;   // the record and trim controls, when they're in the oscilloscope's place
 $('rec').onclick = () => {
   const no = canRecord(); if (no) { micSays = no; return; } P.wake(); core.initAudio(); if (asking) return; const live = mic; if (live) mic = null;   // hand over the mic that's already on
-  placed = false; $('main').classList.add('taking'); $('taker').hidden = false;
-  take = maker($('taker'), { big: true, start: true, source: live && live.src, done: live && (() => { live.off(); if (window.sonicMicOff) sonicMicOff(); }), use: 'Put on a pad',
-    onAgain: () => { untake(); $('rec').onclick(); }, onState: (s) => { if (s === 'idle') setTimeout(() => { if (take && take.state() === 'idle') { const m = $('taker').querySelector('p').textContent; untake(); micOn(); if (m) { micSays = ''; saidAt = performance.now(); saidWhat = m; } } }, 0); },
-    onUse: (ref, name, ok) => whichPad({ name: clean(name), put: (i, n) => { C.name(ref, n); placed = true; untake(); look('design'); setPad(i, { name: n, n: pads[i].n, g: ref }, n + ' is on the pad.' + kept(ok)); hearPad(pads[i], i); } }) });
+  $('main').classList.add('taking'); $('taker').hidden = false;
+  take = maker($('taker'), { big: true, start: true, source: live && live.src, done: live && (() => { live.off(); if (window.sonicMicOff) sonicMicOff(); }), use: 'See what’s in it',
+    onAgain: () => { untake(); $('rec').onclick(); }, onState: (s) => { if (s === 'idle') setTimeout(() => { if (take && take.state() === 'idle') { const m = $('taker').querySelector('p').textContent; untake(); if (ears()) micOn(); if (m) core.toast(m); } }, 0); },
+    onUse: (ref, name) => { untake(); if (view !== 'clip') look('clip'); clip.show(ref, name); } });
 };
-let placed = false, saidAt = -1e9, saidWhat = '';
+let saidAt = -1e9, saidWhat = '';
 function untake() { const t = take; take = null; if (t) t.close(); $('taker').hidden = true; $('main').classList.remove('taking'); }
 function look(v) {   // 'mic': the oscilloscope. 'design': the pads and the boxes
-  if (take) { if (v !== 'mic' && !placed) take.keep().then((ok) => { if (ok) tell('Your recording is saved. To put it on a pad, tap Change, then Choose a sound.'); }); untake(); } hush(); view = v; $('main').classList.toggle('building', v !== 'mic' && tab === 'build'); $('tabScope').setAttribute('aria-selected', v === 'mic'); $('tabPlay').setAttribute('aria-selected', v !== 'mic'); halt2(); Object.keys(down).forEach(lift); $('main').classList.toggle('mic', v === 'mic'); $('look').hidden = v !== 'mic'; $('design').hidden = v === 'mic'; $('scope').setAttribute('aria-label', v === 'mic' ? 'The sound the microphone hears, drawn as a wave' : 'The wave on the left, and its overtones on the right'); tidy();
-  if (v === 'mic') { fresh(); micOn(); } else { if (mic) micOff(true); show(tab); }
+  if (take) { take.keep().then((ok) => { if (ok) { core.toast('Your recording is saved. It’s on the Clip page.'); clip.list(); } }); untake(); } if (clip) clip.quiet(); hush(); view = v; $('main').classList.toggle('building', v !== 'mic' && tab === 'build'); $('main').classList.toggle('frompad', false); tabs(); halt2(); Object.keys(down).forEach(lift); $('main').classList.toggle('mic', v === 'mic'); $('main').classList.toggle('hearing', v === 'tuner' || v === 'clip'); $('look').hidden = v !== 'mic'; $('design').hidden = v !== 'design'; $('tuner').hidden = v !== 'tuner'; $('clip').hidden = v !== 'clip'; stay(v === 'tuner'); $('scope').setAttribute('aria-label', v === 'mic' ? 'The sound the microphone hears, drawn as a wave' : 'The wave on the left, and its overtones on the right'); tidy();
+  if (ears()) { fresh(); if (!mic) micOn(); } else if (mic) micOff(true); if (tuner) tuner.go(v === 'tuner'); if (v === 'design') show(tab);
 }
-$('drawOwn').onclick = () => { look('design'); drawNew(); };
+// ---------- the tuner and the clip ----------
+let awake = null; function stay(on) { window.sonicStayUp = on; if (awake) { awake.release().catch(() => {}); awake = null; } if (on && navigator.wakeLock) navigator.wakeLock.request('screen').then((l) => { if (view === 'tuner') awake = l; else l.release(); }, () => {}); }   // your hands are on the guitar, so the phone mustn't go to sleep
+document.addEventListener('visibilitychange', () => { if (!document.hidden && view === 'tuner') stay(true); });
+const tuner = GUEST ? null : SonicTuner($('tuner'), {
+  ctx: () => core.initAudio(), out: () => core.out(), canvas: P.canvas, read: (b) => { if (!mic) return false; if (b.length < 8192) { mic.an.getFloatTimeDomainData(wave); b.set(wave.subarray(8192 - b.length)); } else mic.an.getFloatTimeDomainData(b); return true; },
+  ready: () => { const c = core.ctx(); return mic ? c && c.state !== 'running' ? 'Tap here to start' : '' : asking ? 'Say yes to the microphone' : micSays ? micSays.replace('Tap Turn on the mic, or allow', 'Tap here to ask again, or allow') : 'Tap here to turn on the mic'; }
+});
+if (tuner) $('tuner').addEventListener('click', (e) => { P.wake(); if (!mic && !e.target.closest('select,input,label,summary,button')) micOn(); });
+const clip = GUEST ? null : SonicLook($('clip'), { ctx: () => core.initAudio(), out: () => core.out(), canvas: P.canvas, touch: P.touch, before: halt2, record: () => $('rec').onclick(), send: (id, name) => sendOn({ k: 'c', id, name }) });
+$('touch').ontoggle = () => { if ($('touch').open) tell('Low notes at the bottom. These go on a tape when you’re recording one.'); };
+$('drawOwn').onclick = () => { tab = 'build'; look('design'); drawNew(); };
 if (!GUEST) {
-  setTimeout(fetchClips, 0); const own = core.fromLink && ![blank(), FACTORY[4].g].includes(B.write(mine)), set = core.fromLink && !!dirty(); if (own || set || /[?&]design\b/.test(location.search)) { tab = own && !set ? 'build' : 'play'; look('design'); } else { listen(); look('mic'); }
-  addEventListener('load', () => { if (window.SonicTape && SonicTape.layers().length && view === 'mic') look('design'); tidy(); });   // a tape came along, so they're here to add to it
+  setTimeout(fetchClips, 0); const own = core.fromLink && ![blank(), FACTORY[4].g].includes(B.write(mine)), set = core.fromLink && !!dirty(); $('tabPlay').hidden = !dirty(); const q = /[?&](design|tuner|clip)\b/.exec(location.search); tab = set ? 'play' : 'build'; if (own || set || (q && q[1] === 'design')) look('design'); else { listen(); look(q ? q[1] : 'mic'); }
+  addEventListener('load', () => { if (window.SonicTape && SonicTape.layers().length && view === 'mic') { look('design'); $('touch').open = tab === 'build'; } tidy(); });   // a tape came along, so they're here to add to it
 }
 </script>
 <script src="sonic-tape-synths.js"></script>

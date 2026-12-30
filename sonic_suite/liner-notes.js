@@ -515,15 +515,15 @@ const LINER = [
   tryit: "Open Split and tap Start over. Cut the bar in 2, then keep cutting the last piece until it hums. Then rub Erase down to six squares.",
   listen: [["Karlheinz Stockhausen","Kontakte","1960, start at 17 minutes"],["Ryoji Ikeda","+/-","1996, a whole album"],["Basic Channel","Quadrant Dub","1994"]] },
 
-{ n: 54, name: "Wave Bench", who: "Oscilloscopes, patch cords and pads, 1897 to now",
+{ n: 54, name: "Wave Bench", who: "Oscilloscopes, tuners and patch cords, 1897 to now",
   from: ["An oscilloscope draws electricity on a screen, so you can see how it goes up and down. The first ones were built in 1897, to look at electric current. Plug in a microphone and you can see sound.",
     "In the 1960s the first synthesizers you could buy were cupboards full of separate boxes. One made a wave, one filtered it, one faded it out. You joined them up with cables, and if you left a cable out you got nothing."],
   did: ["The theme from Doctor Who was made in 1963 before there was a synthesizer to make it on. They recorded single notes from test equipment and stuck the bits of tape together by hand.",
-    "Pads in four rows of four came in on drum machines in the 1980s. You could put any sound on any pad, and people started using them to play pieces of old records."],
+    "Before there were electronic tuners, people tuned to a tuning fork. A trumpet player named John Shore made the first one in 1711. You hit it, hold it near your ear and match your string to it. Most forks today play the A above middle C, which is 440 waves a second."],
   fig: {"t":"grid","rows":[["Smooth","x..............."],["Square","x.x.x.x.x.x.x.x."],["Saw","xxxxxxxxxxxxxxxx"]],"cap":"Which overtones are in each wave, counting from the note itself on the left. Higher ones are quieter."},
   theory: ["Every steady note is a stack of smooth waves. The lowest one is the note you hear. The rest are overtones, at two times the speed, three times, four times and so on. The bars on the right of the screen show how loud each one is.",
     "A square wave only has the odd ones, which is why it sounds hollow. A saw has all of them, so it buzzes, and that gives a filter plenty to take away."],
-  tryit: "Tap Common waves, then Draw your own. Draw one smooth hump up and one down, and press Play. Now add some sharp corners while it plays. Listen to it get buzzier, and watch the bars on the right grow.",
+  tryit: "Open the tuner and hum one note. Try to hold the needle in the green for half a second. Then go back to Scope, tap Common waves, then Draw your own. Draw one smooth hump up and one down, and press Play. Now add some sharp corners while it plays. Listen to it get buzzier, and watch the bars on the right grow.",
   listen: [["Delia Derbyshire","Doctor Who theme","1963"],["Wendy Carlos","Switched-On Bach","1968, a whole album"],["DJ Shadow","Building Steam with a Grain of Salt","1996, played on 16 pads"]] },
 
 { n: 55, name: "Long Drone", who: "Bagpipes, tanpuras and long notes, a very long time ago to now",
