@@ -16,7 +16,7 @@ parentPort!.on('message', (m: Ask) => {
       const e = await engine;
       if (m.ask === 'check') return parentPort!.postMessage({ n: m.n, done: await e.check(m.book, m.sheet, m.rows, m.now) });
       if (m.ask === 'copy') { const { book, notes } = await e.copy(m.book, m.sheet), text = JSON.stringify(book); return parentPort!.postMessage({ n: m.n, done: { title: book.name, notes, size: Buffer.byteLength(text), data: brotliCompressSync(text, { params: { [constants.BROTLI_PARAM_QUALITY]: 5 } }) } }); }
-      const out = outgoing(m.book, m.sheet), questions = await e.questions(out.book, out.sheet); if (!questions.length) throw new Bad('That sheet has no named columns, so there is nothing to ask.'); if (JSON.stringify(out.book).length > FORM) throw new Bad('The other sheets that this form needs are too big. A form may bring 4 MB.');
+      const out = outgoing(m.book, m.sheet); out.book = e.clean(out.book); const questions = await e.questions(out.book, out.sheet); if (!questions.length) throw new Bad('That sheet has no named columns, so there is nothing to ask.'); if (JSON.stringify(out.book).length > FORM) throw new Bad('The other sheets that this form needs are too big. A form may bring 4 MB.');
       parentPort!.postMessage({ n: m.n, done: { ...out, questions } });
     } catch (x) { parentPort!.postMessage({ n: m.n, bad: x instanceof Bad, message: (x as Error).message }); }
   });

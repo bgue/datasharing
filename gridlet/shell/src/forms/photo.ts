@@ -12,6 +12,12 @@ const drawn = (from: ImageBitmap, side: number): HTMLCanvasElement => {
   const by = Math.min(1, side / Math.max(from.width, from.height)), c = make('canvas'), g = c.getContext('2d')!; c.width = Math.max(1, Math.round(from.width * by)); c.height = Math.max(1, Math.round(from.height * by));
   g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingQuality = 'high'; g.drawImage(from, 0, 0, c.width, c.height); return c;
 };
+/** Without the notes that some browsers write into it as well: Safari on a Mac does. Only what is needed to draw it stays. */
+export function bare(b: Uint8Array): Blob {
+  const parts = [b.slice(0, 2)]; let at = 2;
+  while (b[at] === 0xff && b[at + 1] !== 0xda && at + 4 <= b.length) { const kind = b[at + 1]!, next = at + 2 + b[at + 2]! * 256 + b[at + 3]!; if (kind !== 0xfe && (kind <= 0xe0 || kind > 0xef || kind === 0xee)) parts.push(b.slice(at, next)); at = next; }
+  return new Blob([...parts, b.slice(at)] as BlobPart[], { type: 'image/jpeg' });
+}
 /** Turned the way it was taken. Older browsers do that by themselves, and don't know the setting. */
 const opened = (b: Blob) => createImageBitmap(b, { imageOrientation: 'from-image' }).catch(() => createImageBitmap(b));
 /** Its longest side becomes `side` pixels at most. Gives a JPEG as base64. */
@@ -20,7 +26,7 @@ export async function shrink(file: Blob, side: number): Promise<string> {
   try {
     for (let quality = .8; ; quality > .5 ? quality -= .15 : side *= .75) {
       const small = await new Promise<Blob | null>(ok => drawn(from, side).toBlob(ok, 'image/jpeg', quality)); if (!small || small.type !== 'image/jpeg') throw Error('no JPEG');
-      if (small.size <= MOST) return await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok((r.result as string).split(',')[1]!); r.onerror = () => no(r.error); r.readAsDataURL(small); });
+      if (small.size <= MOST) { const clean = bare(new Uint8Array(await small.arrayBuffer())); return await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok((r.result as string).split(',')[1]!); r.onerror = () => no(r.error); r.readAsDataURL(clean); }); }
     }
   } finally { from.close(); }
 }

@@ -14,8 +14,8 @@ export class Checker {
     for (const x of rest) this.#send(x);
   }
   #send(x) { if (!this.#w) this.#start(); const n = ++this.#n; this.#waiting.set(n, x); this.#w.postMessage({ n, ...x.ask }); if (this.#waiting.size === 1) this.#next(); }
-  /** The clock runs only for the one being worked on. */
-  #next() { const x = this.#waiting.values().next().value; if (x) x.timer = setTimeout(() => this.#end('This took too long to work out.'), this.most); }
+  /** The clock runs only for the one being worked on. An answer that is here already, unread because this thread was busy, still counts. */
+  #next() { const x = this.#waiting.values().next().value; if (x) x.timer = setTimeout(() => setImmediate(() => { if (this.#waiting.values().next().value === x) this.#end('This took too long to work out.'); }), this.most); }
   get busy() { return this.#waiting.size; }
   /** Gives `{ done }` or `{ bad, message }`. */
   ask(ask) { return new Promise(ok => this.#send({ ask, ok, timer: undefined })); }

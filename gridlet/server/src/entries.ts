@@ -75,28 +75,47 @@ export class Engine {
     const whole = this.ask({ ask: 'save' }).book!, plain = (s: Sheet): Sheet => ({ ...s, buttons: [], columns: s.columns.map(c => ({ ...c, ...(c.checks ? { checks: c.checks.filter(k => k.check !== 'script') } : {}) })), cells: s.cells.map(({ last: _, ...c }) => c) });
     let sheets = whole.sheets, names = whole.names;
     if (name !== null) {
-      const s = named(whole, name), others = whole.sheets.filter(o => o !== s), words = [...others.map(o => o.name), ...whole.names.filter(n => n.at.sheet !== s.id).map(n => n.name)].map(w => w.toLowerCase());
+      const s = named(whole, name), others = whole.sheets.filter(o => o !== s), words = [...others.map(o => o.name), ...whole.names.filter(n => n.at.sheet !== s.id).map(n => n.name)].map(fold);
+      const away = (x: unknown) => mentions(x, words), outline = this.ask({ ask: 'outline' }).outline!.sheets.find(o => o.id === s.id)!, height = Math.max(outline.dataRows, outline.usedRows), width = Math.max(1, outline.usedCols, ...s.columns.map(c => c.rule ? place(s.colOrder, c.id) + 1 : 0));
+      const works = s.cells.some(c => c.content?.t === 'formula') || s.columns.some(c => c.rule), look = () => works ? this.grid(s.id, height, width) : []; let some = false, rules = false;
+      const was = look(), cells = new Map(s.cells.map(c => [c.row * COLS + c.col, c])), done = new Set<number>(), rowIds = Array.from({ length: works ? height : 0 }, (_, i) => idAt(s.rowOrder, i)), colIds = Array.from({ length: width }, (_, i) => idAt(s.colOrder, i));
+      const fix = (row: number, col: number) => { const at = rowIds[row]! * COLS + colIds[col]!, content = still(was[row]![col]!); some = true; done.add(row * COLS + col); cells.set(at, { ...(cells.get(at) ?? { row: rowIds[row]!, col: colIds[col]! }), content }); };
       // Whatever a text might mean by another sheet's name or a named place goes as what it came to.
-      const away = (t?: string) => !!t && words.some(w => t.toLowerCase().includes(w)), outline = this.ask({ ask: 'outline' }).outline!.sheets.find(o => o.id === s.id)!, still = (v: Value): Content => v.t === 'text' || v.t === 'number' || v.t === 'date' || v.t === 'bool' ? v : { t: 'blank' };
-      const value = (row: number, col: number, rows = 1) => this.ask({ ask: 'read', at: { sheet: s.id, row, col, rows, cols: 1 } }).values!.map(r => still(r[0]!)); let some = false, rules = false;
-      const cells = s.cells.map(c => { if (c.content?.t !== 'formula' || !away(c.content.src.text)) return c; some = true; return { ...c, content: value(place(s.rowOrder, c.row), place(s.colOrder, c.col))[0]! }; });
+      if (works) for (const c of s.cells) if (c.content?.t === 'formula' && away(c.content.src)) fix(place(s.rowOrder, c.row), place(s.colOrder, c.col));
       const columns = s.columns.map(c => {
-        let { rule, total, checks, ...rest } = c;
-        if (away(rule?.text) && outline.dataRows > s.headings) { some = true; const col = place(s.colOrder, c.id); value(s.headings, col, outline.dataRows - s.headings).forEach((content, i) => { const row = idAt(s.rowOrder, s.headings + i), had = cells.find(x => x.row === row && x.col === c.id); if (had) had.content ??= content; else cells.push({ row, col: c.id, content }); }); }
-        if (away(rule?.text)) { rule = undefined; some = true; } if (away(total?.text)) { total = undefined; rules = true; }
-        const kept = checks?.filter(k => k.check !== 'from' && !('when' in k && away(k.when?.text))); if (kept?.length !== checks?.length) rules = true;
-        return { ...rest, ...(rule ? { rule } : {}), ...(total ? { total } : {}), ...(kept?.length ? { checks: kept } : {}) };
+        let { rule, total, checks, keep, ...rest } = c;
+        if (away(rule)) { rule = undefined; some = true; const col = place(s.colOrder, c.id); for (let row = s.headings; row < outline.dataRows; row++) if (!cells.get(rowIds[row]! * COLS + c.id)?.content) fix(row, col); }
+        if (away(total)) { total = undefined; rules = true; } if (away(keep)) { keep = undefined; rules = true; }
+        const kept = checks?.filter(k => k.check !== 'from' && !('when' in k && away(k.when))); if (kept?.length !== checks?.length) rules = true;
+        return { ...rest, ...(rule ? { rule } : {}), ...(total ? { total } : {}), ...(kept?.length ? { checks: kept } : {}), ...(keep ? { keep } : {}) };
       });
-      const whens = s.whens.filter(w => !away(JSON.stringify(w.test))); if (whens.length < s.whens.length) rules = true;
+      const whens = s.whens.filter(w => !away(w.test)); if (whens.length < s.whens.length) rules = true;
       // The engine wants cells in the order of their places.
-      const rank = new Map<number, number>(); const at = (id: number) => { let p = rank.get(id); if (p === undefined) rank.set(id, p = place(s.rowOrder, id)); return p; };
-      sheets = [{ ...s, columns, whens, cells: cells.sort((a, b) => at(a.row) - at(b.row) || place(s.colOrder, a.col) - place(s.colOrder, b.col)) }]; names = names.filter(n => n.at.sheet === s.id);
-      tell(others.length > 0, others.length === 1 ? `"${others[0]!.name}" stays with you.` : `The other ${others.length} sheets stay with you.`); tell(some, 'What is worked out from them goes along as it is now, without its formula.'); tell(rules, 'Totals, checks and colours that depend on them are left out.');
+      const rows = new Map<number, number>(), at = (id: number) => { let p = rows.get(id); if (p === undefined) rows.set(id, p = place(s.rowOrder, id)); return p; };
+      const now = () => { sheets = [{ ...s, columns, whens, cells: [...cells.values()].sort((a, b) => at(a.row) - at(b.row) || place(s.colOrder, a.col) - place(s.colOrder, b.col)) }]; }; names = names.filter(n => n.at.sheet === s.id); now();
+      // Worked out again without the others, everything must come to the same. What doesn't goes as what it was.
+      for (let turn = 0; works; turn++) {
+        this.load({ ...whole, sheets: sheets.map(plain), names, scripts: [] }); const is = look(), off: [number, number][] = [];
+        for (let r = 0; r < height; r++) for (let c = 0; c < width; c++) if (!done.has(r * COLS + c) && !same(was[r]![c]!, is[r]![c]!)) off.push([r, c]);
+        // First what a formula filled besides its own cell. That may put the others right, and then they stay formulas.
+        const bare = off.filter(([r, c]) => !cells.get(rowIds[r]! * COLS + colIds[c]!)?.content && !(r >= s.headings && columns.some(x => x.id === colIds[c] && x.rule)));
+        for (const [r, c] of bare.length ? bare : off) fix(r, c); if (!off.length) break; if (turn > 20) throw new Bad(`"${s.name}" needs the other sheets too much to go without them. Share all of them.`); now();
+      }
+      tell(others.length > 0, others.length === 1 ? `"${others[0]!.name}" stays with you.` : `The other ${others.length} sheets stay with you.`); tell(some, 'What is worked out from them goes along as it is now, without its formula.'); tell(rules, 'Totals, checks, filters and colours that depend on them are left out.');
     }
     tell(sheets.some(s => s.hidden.length > 0), 'Some rows are hidden by a filter. Everyone can show them, so take out what isn\'t meant for others.');
     tell(whole.scripts.length > 0 || sheets.some(s => s.buttons.length > 0), 'Scripts and buttons are left out.');
     const out: Book = { gridlet: '0.1', name: name === null ? whole.name : sheets[0]!.name, region: whole.region, sheets: sheets.map(plain), names, looks: whole.looks, scripts: [] };
-    this.load(out); return { book: this.ask({ ask: 'save' }).book!, notes };
+    return { book: this.clean(out), notes };
+  }
+  /** Only what the engine knows, and only the looks in use. */
+  clean(book: Book): Book {
+    this.load(book); const b = this.ask({ ask: 'save' }).book!, used = new Set<string>(), find = (x: unknown) => { JSON.stringify(x, (k, v) => { if (k === 'look' && typeof v === 'string' && !used.has(fold(v))) { used.add(fold(v)); find(b.looks.find(l => fold(l.name) === fold(v))); } return v; }); };
+    find(b.sheets); return { ...b, looks: b.looks.filter(l => used.has(fold(l.name))) };
+  }
+  private grid(sheet: string, rows: number, cols: number): Value[][] {
+    if (rows * cols > 3e6) throw new Bad('This sheet is too big to go without the others. Share all of them.');
+    const out: Value[][] = [], step = Math.max(1, Math.floor(50_000 / cols)); for (let row = 0; row < rows; row += step) for (const r of this.ask({ ask: 'read', at: { sheet, row, col: 0, rows: Math.min(step, rows - row), cols } }).values!) out.push(r); return out;
   }
 }
 
@@ -112,7 +131,7 @@ export function outgoing(book: Book, name: string): Outgoing {
   const notes: string[] = [], whole = new Set<Sheet>(), part = new Map<Sheet, Set<number>>(), others = book.sheets.filter(s => s !== form), names = Array.isArray(book.names) ? book.names : [];
   const heads = form.cells.filter(c => { const p = place(form.rowOrder, c.row); return p >= 0 && p < form.headings; });
   // Whatever a text might mean by a sheet's name or a named place, that sheet goes along whole, and its owner is told.
-  const look = [form]; const mention = (texts: string[]) => { for (const t of texts.map(t => t.toLowerCase())) for (const s of others) if (!whole.has(s) && (t.includes(s.name.toLowerCase()) || names.some(n => n.at.sheet === s.id && t.includes(n.name.toLowerCase())))) { whole.add(s); look.push(s); } };
+  const look = [form]; const mention = (texts: string[]) => { for (const s of others) if (!whole.has(s) && mentions(texts, [s.name, ...names.filter(n => n.at.sheet === s.id).map(n => n.name)].map(fold))) { whole.add(s); look.push(s); } };
   while (look.length) {
     const s = look.pop()!, texts: string[] = [], src = (x?: Source) => { if (x) texts.push(x.text); };
     for (const c of s.columns) { src(c.rule); if (s !== form) src(c.total); for (const k of c.checks ?? []) { if ('when' in k) src(k.when); if (k.check === 'from' && s === form) { const f = others.find(o => o.id === k.sheet); if (f) part.set(f, (part.get(f) ?? new Set()).add(k.column)); } } }
@@ -127,7 +146,7 @@ export function outgoing(book: Book, name: string): Outgoing {
   for (const s of others) if (whole.has(s)) { sheets.push(bare(s, s.cells, s.columns)); notes.push(`Anyone with the link can also read everything in "${s.name}", because the form works things out with it.`); }
     else if (part.has(s)) {
       const cols = part.get(s)!, title = (id: number) => s.columns.find(c => c.id === id)?.name ?? 'one column';
-      sheets.push(bare(s, s.cells.filter(c => cols.has(c.col) && c.content?.t !== 'formula').concat(s.cells.filter(c => cols.has(c.col) && c.content?.t === 'formula').map(c => ({ ...c, content: still(c) }))), s.columns.filter(c => cols.has(c.id)).map(({ id, name, px }) => ({ id, ...(name === undefined ? {} : { name }), ...(px === undefined ? {} : { px }) }))));
+      sheets.push(bare(s, s.cells.filter(c => cols.has(c.col) && c.content?.t !== 'formula').concat(s.cells.filter(c => cols.has(c.col) && c.content?.t === 'formula').map(c => ({ ...c, content: still(c.last) }))), s.columns.filter(c => cols.has(c.id)).map(({ id, name, px }) => ({ id, ...(name === undefined ? {} : { name }), ...(px === undefined ? {} : { px }) }))));
       notes.push(`Anyone with the link can also read "${[...cols].map(title).join('", "')}" in "${s.name}", because the choices come from there.`);
     }
   if (form.columns.some(c => c.checks?.some(k => k.check === 'script'))) notes.push('Checks made by scripts are left out. The server can\'t repeat them.');
@@ -135,5 +154,11 @@ export function outgoing(book: Book, name: string): Outgoing {
   const kept = new Set(sheets.map(s => s.id));
   return { sheet: form.id, notes, book: { gridlet: '0.1', name: form.name, region: String(book.region), sheets, names: names.filter(n => kept.has(n.at.sheet)), looks: Array.isArray(book.looks) ? book.looks : [], scripts: [] } };
 }
-/** What a formula came to, as a value of its own. */
-function still(c: Cell): Content { const v = c.last; return v && (v.t === 'text' || v.t === 'number' || v.t === 'date' || v.t === 'bool') ? v : { t: 'blank' }; }
+const COLS = 16384, PROBLEMS: Record<string, string> = { div0: '#DIV/0!', name: '#NAME?', function: '#NAME?', gone: '#REF!', none: '#N/A', number: '#NUM!', stale: '#N/A' };
+/** What a formula came to, as a value of its own. A problem goes as its sign, so that nobody takes it for nothing. */
+function still(v: Value | undefined): Content { return !v || v.t === 'blank' || v.t === 'waiting' ? { t: 'blank' } : v.t === 'problem' ? { t: 'text', v: PROBLEMS[v.code] ?? '#VALUE!' } : v.t === 'list' ? still(v.v[0]) : v; }
+const same = (a: Value, b: Value) => a.t === b.t && ('v' in a && a.t !== 'list' ? a.v === (b as typeof a).v : a.t === 'problem' ? a.code === (b as typeof a).code : JSON.stringify(a) === JSON.stringify(b));
+/** For finding names however they are written: Greek has two small letters for one capital, and a quote in a quoted name is doubled. */
+const fold = (t: string) => [...t.toUpperCase()].map(c => c.toLowerCase()).join('').replaceAll("''", "'");
+/** Whether any text in it might mean one of these. */
+const mentions = (x: unknown, words: string[]): boolean => typeof x === 'string' ? (t => words.some(w => t.includes(w)))(fold(x)) : !!x && typeof x === 'object' && Object.values(x).some(y => mentions(y, words));

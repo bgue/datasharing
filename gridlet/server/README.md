@@ -55,8 +55,9 @@ A form can ask for a photo. The device makes it small (1,600 pixels, 1 MB at mos
 |---|---|
 | One entry with its photos | 30 MB, of which the answers 256 KB. 50 rows |
 | One photo | 2 MB, though Gridlet sends 1 MB at most |
+| Photos from one address | 300 MB an hour. More wait on the device and go later |
 | A file you share | 30 MB. What a form needs of other sheets, 4 MB |
-| One form | 100,000 entries, or 2 GB of them |
+| One form | 100,000 entries, or 2 GB of them. Then new ones wait on people's devices until you make room: **Delete some…** takes out all that came between two times |
 | From one address | 120 entries a minute, 120 times opening a form, 10 wrong keys a minute |
 | Working out one entry | 5 seconds |
 
@@ -81,5 +82,6 @@ A form is also an ordinary service. `POST /f/<form>/entries` takes the messages 
 | `GET /api/forms/<form>/entries?after=<n>` | Up to 1,000 at a time, fewer if they are big. Ask on, from the last `n`, until none come |
 | `DELETE /api/forms/<form>/entries/<n>` | One entry |
 | `GET /api/forms/<form>/entries/<n>/<photo>` | One photo |
+| `DELETE /api/forms/<form>/entries?from=<ms>&to=<ms>` | All that came in this time |
 | `GET /api/forms/<form>/csv` | |
 | `GET`, `POST /api/sheets`, `POST`, `DELETE /api/sheets/<sheet>` | The same for sheets to read. `sheet: null` shares the whole file |

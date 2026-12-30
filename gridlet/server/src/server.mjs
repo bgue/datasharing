@@ -18,18 +18,18 @@ const POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; img-src
 /** Entries made before a form ended still count if they come soon after: a tablet may have been offline. */
 const LATE = 14 * 864e5;
 const MB = 1024 * 1024;
-/** `answers`: an entry without its photos. `held`: all entries of one form. `coming`: what is on its way in at one time, from everyone and from one address. */
-export const LIMITS = { entry: 30 * MB, answers: 256 * 1024, photo: 2 * MB, book: 30 * MB, coming: 300 * MB, each: 120 * MB, rows: 50, entries: 100_000, held: 2048 * MB, connections: 1000, idle: 60_000, life: 30 * 60_000, waiting: 200, perMinute: 120, tries: 10 };
+/** `answers`: an entry without its photos. `held`: all entries of one form. `coming`, `each`: what is on its way in at one time, from everyone and from one address. `sent`: photos from one address in an hour. */
+export const LIMITS = { entry: 30 * MB, answers: 256 * 1024, photo: 2 * MB, book: 30 * MB, coming: 300 * MB, each: 120 * MB, sent: 300 * MB, rows: 50, entries: 100_000, held: 2048 * MB, connections: 1000, idle: 60_000, life: 30 * 60_000, waiting: 200, perMinute: 120, tries: 10 };
 
 class Say extends Error { constructor(status, body, headers = {}) { super(String(status)); Object.assign(this, { status, body: typeof body === 'string' ? { message: body } : body, headers }); } }
-/** So many a minute for each address, and as many at once. */
+/** So many a minute (or another span) for each address, and as many at once. */
 class Pace {
-  #seen = new Map(); constructor(most) { this.most = most; }
+  #seen = new Map(); constructor(most, span = 60_000) { this.most = most; this.span = span; }
   /** Seconds to wait, or 0. */
-  take(who, now = Date.now()) {
-    if (this.#seen.size > 10_000) for (const [k, x] of this.#seen) if (now - x.at > 60_000) this.#seen.delete(k);
-    const x = this.#seen.get(who) ?? { left: this.most, at: now }; x.left = Math.min(this.most, x.left + (now - x.at) / 60_000 * this.most); x.at = now; this.#seen.set(who, x);
-    if (x.left < 1) return Math.ceil((1 - x.left) / this.most * 60); x.left--; return 0;
+  take(who, much = 1, now = Date.now()) {
+    if (this.#seen.size > 10_000) for (const [k, x] of this.#seen) if (now - x.at > this.span) this.#seen.delete(k);
+    const x = this.#seen.get(who) ?? { left: this.most, at: now }; x.left = Math.min(this.most, x.left + (now - x.at) / this.span * this.most); x.at = now; this.#seen.set(who, x);
+    if (x.left < much) return Math.ceil((much - x.left) / this.most * this.span / 1000); x.left -= much; return 0;
   }
 }
 /** One home is one address: a home with IPv6 has a whole range of them. Some proxies add a port. */
@@ -45,6 +45,16 @@ function moment(text) {
   const [, wall, zone] = typeof text === 'string' && TIME.exec(text) || [], now = Date.now(), at = Date.parse(wall + zone), local = Date.parse(wall + 'Z');
   return Number.isNaN(at) || at > now + 864e5 ? { at: now, day: (now - EPOCH) / 864e5 } : { at, day: (local - EPOCH) / 864e5 };
 }
+/** Whether what isn't a photo, or something as plain, stays within this. Looked at before it is taken apart: 30 MB of tiny things would take seconds and a gigabyte. */
+function lean(b, most) {
+  let rest = 0, at = 0; for (let q; rest <= most && (q = b.indexOf(34, at)) >= 0; at = q + 1) if (q - at < 1000 || !/^[\w+/=\\-]*$/.test(b.latin1Slice(at, q))) rest += q + 1 - at;
+  return rest + (rest > most ? 0 : b.length - at) <= most;
+}
+/** Whether it is a JPEG, and not one that would open to something enormous. */
+function jpeg(b) {
+  if (b.length < 100 || b.readUInt16BE(0) !== 0xffd8) return false;
+  for (let i = 2; i + 9 < b.length && b[i] === 0xff;) { const m = b[i + 1]; if (m === 0xff) { i++; continue; } if (m >= 0xc0 && m <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(m)) return [b.readUInt16BE(i + 5), b.readUInt16BE(i + 7)].every(n => n > 0 && n <= 8192); i += 2 + b.readUInt16BE(i + 2); } return false;
+}
 const PHOTO = /^photo-[0-9a-f]{32}\.jpg$/;
 const plain = v => v === null || ['string', 'boolean'].includes(typeof v) || typeof v === 'number' && Number.isFinite(v), json = v => plain(v) || Array.isArray(v) && v.length <= 1000 && v.every(x => plain(x) && x !== null);
 const thing = v => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -58,7 +68,7 @@ export async function start({ data, port = 8080, host = '127.0.0.1', proxy = fal
   if (!store.hasKey()) say(`Your key, shown only now. Keep it safe:\n\n    ${store.newKey()}\n`);
   const served = new Map();
   for (const [folder, names] of [['files/', FILES], ['app/', APP]]) for (const n of names) { const bytes = await readFile(new URL(folder + n, here)); served.set(folder + n, { bytes, small: null, type: TYPES[n.split('.').pop()], tag: `"${createHash('sha256').update(bytes).digest('base64url').slice(0, 22)}"` }); }
-  const pace = new Pace(most.perMinute), opening = new Pace(most.perMinute), books = new Map(), tries = new Pace(most.tries), taking = new Map();
+  const pace = new Pace(most.perMinute), opening = new Pace(most.perMinute), sent = new Pace(most.sent, 3600_000), books = new Map(), tries = new Pace(most.tries), taking = new Map();
 
   const who = q => home(proxy && q.headers['x-forwarded-for'] ? String(q.headers['x-forwarded-for']).split(',').at(-1) : q.socket.remoteAddress ?? '');
   /** What the page of a form fetches. The same bytes for everyone, so that many who ask at once take no more memory. */
@@ -74,49 +84,64 @@ export async function start({ data, port = 8080, host = '127.0.0.1', proxy = fal
     if (/\bbr\b/.test(q.headers['accept-encoding'] ?? '')) { f.small ??= brotliCompressSync(f.bytes, { params: { [constants.BROTLI_PARAM_QUALITY]: 7, [constants.BROTLI_PARAM_SIZE_HINT]: f.bytes.length } }); return send(q, a, status, f.small, { ...headers, 'Content-Encoding': 'br' }); }
     send(q, a, status, f.bytes, headers);
   };
-  /** What came with requests that aren't answered yet. */
-  let coming = 0; const from = new Map(), release = q => { if (!q.held) return; const { ip, bytes } = q.held, left = from.get(ip) - bytes; q.held = null; coming -= bytes; if (left > 0) from.set(ip, left); else from.delete(ip); };
-  const body = async (q, limit) => {
-    // Another site's page can't send this type without asking first, and it is never told yes.
-    if (!/^application\/json\b/i.test(q.headers['content-type'] ?? '')) throw new Say(415, 'Send JSON.');
-    const parts = [], ip = who(q); let n = 0;
-    for await (const c of q) {
-      if ((n += c.length) > limit) throw new Say(413, `This is too big. ${limit >= MB ? `${limit / MB} MB` : `${Math.ceil(limit / 1024)} KB`} is the most.`, { Connection: 'close' });
-      q.held = { ip, bytes: n }; coming += c.length; const mine = (from.get(ip) ?? 0) + c.length; from.set(ip, mine); if (coming > most.coming || mine > most.each) throw new Say(503, 'Busy.', { 'Retry-After': '10', Connection: 'close' }); parts.push(c);
-    }
-    const text = Buffer.concat(parts).toString('utf8');
-    try { const v = JSON.parse(text); if (thing(v)) return v; } catch { /* below */ } throw new Say(400, 'That isn\'t JSON.');
+  /** What came with big requests that aren't answered yet, by address. Small ones don't count, nor do the owner's: those always get through. */
+  let coming = 0; const from = new Map(), release = q => { if (!q.held) return; const h = from.get(q.ip); coming -= q.held; h.bytes -= q.held; h.all.delete(q); q.held = 0; if (!h.all.size) from.delete(q.ip); };
+  /** When there is no room, whoever takes the most of it makes way, not whoever came last. */
+  const room = q => {
+    const busy = () => { throw new Say(503, 'Busy.', { 'Retry-After': '10', Connection: 'close' }); }; if (from.get(q.ip).bytes > most.each) busy();
+    while (coming > most.coming) { const [h] = [...from.values()].sort((a, b) => b.bytes - a.bytes), v = [...h.all].filter(x => x.reading).sort((a, b) => b.held - a.held)[0]; if (!v || v === q || h === from.get(q.ip)) busy(); v.cut = true; release(v); v.destroy(); }
   };
+  const read = async (q, limit, owner) => {
+    const parts = []; let n = 0; q.reading = true;
+    try {
+      for await (const c of q) {
+        if (q.cut) break; if ((n += c.length) > limit) throw new Say(413, `This is too big. ${limit >= MB ? `${limit / MB} MB` : `${Math.ceil(limit / 1024)} KB`} is the most.`, { Connection: 'close' }); parts.push(c);
+        if (!owner && n > most.answers) { q.ip ??= who(q); let h = from.get(q.ip); if (!h) from.set(q.ip, h = { bytes: 0, all: new Set() }); const more = n - (q.held ?? 0); h.all.add(q); h.bytes += more; coming += more; q.held = n; room(q); }
+      }
+    } catch (e) { if (e instanceof Say) throw e; q.cut = true; } finally { q.reading = false; }
+    if (q.cut) throw new Say(400, 'It stopped on the way.'); return Buffer.concat(parts);
+  };
+  const typed = q => { if (!/^application\/json\b/i.test(q.headers['content-type'] ?? '')) throw new Say(415, 'Send JSON.'); }; // Another site's page can't send this type without asking first, and it is never told yes.
+  const body = async (q, limit, owner = true) => {
+    typed(q); const bytes = await read(q, limit, owner); if (!owner && !lean(bytes, most.answers + 64 * 1024)) throw new Say(413, `The answers are too long. ${most.answers / 1024} KB is the most.`);
+    try { const v = JSON.parse(bytes.toString('utf8')); if (thing(v)) return v; } catch { /* below */ } throw new Say(400, 'That isn\'t JSON.');
+  };
+  /** Takes the rest and keeps none of it. A browser that is answered while it still sends may never see the answer. */
+  const skip = async q => { let n = 0; try { for await (const c of q) if ((n += c.length) > most.entry) break; } catch { /* it left */ } };
   const slow = wait => new Say(429, 'Too many at once. Wait a little.', { 'Retry-After': String(wait) });
   const over = f => f.closed || f.ends !== null && f.ends < Date.now();
 
   /** SPEC 8.3. The key and the entry go in together, so the same entry is recorded once however often it comes. */
   async function entry(q, a, f) {
     const wait = pace.take(who(q)); if (wait) throw slow(wait);
-    const { files = {}, ...e } = await body(q, most.entry), key = q.headers['idempotency-key'];
+    typed(q); const key = q.headers['idempotency-key'], taken = ids => send(q, a, 200, { rows: ids.map(id => ({ id, values: {} })) }), before = typeof key === 'string' && store.has(f.id, key);
+    // What can be said without reading it is said without reading it. There may be room again once the owner has made some, so nothing is lost.
+    if (before) { await skip(q); return taken(before); } const closed = () => new Say(410, 'This form is closed.'), full = () => { const held = store.held(f.id); return (held.n >= most.entries || held.bytes >= most.held) && new Say(503, 'This form is full.', { 'Retry-After': '3600' }); };
+    if (f.closed || f.ends !== null && Date.now() > f.ends + LATE) { await skip(q); throw closed(); } if (full()) { await skip(q); throw full(); }
+    const { files = {}, ...e } = await body(q, most.entry, false);
     if (typeof key !== 'string' || !/^[\w-]{16,100}$/.test(key) || e.id !== key) throw new Say(400, 'An entry needs an Idempotency-Key, the same as its id.');
     const rows = e.rows; if (!Array.isArray(rows) || !rows.length || rows.length > most.rows || !rows.every(r => thing(r) && typeof r.id === 'string' && /^r\d{1,16}$/.test(r.id) && thing(r.values) && Object.keys(r.values).length <= 2000 && Object.values(r.values).every(json)) || new Set(rows.map(r => r.id)).size < rows.length) throw new Say(400, 'These aren\'t rows of a form.');
     if (!thing(files) || !Object.entries(files).every(([k, v]) => PHOTO.test(k) && typeof v === 'string')) throw new Say(400, 'These aren\'t photos.'); if (JSON.stringify(rows).length > most.answers) throw new Say(413, `The answers are too long. ${most.answers / 1024} KB is the most.`);
-    const { at: saved, day: now } = moment(e.savedAt), taken = ids => send(q, a, 200, { rows: ids.map(id => ({ id, values: {} })) });
-    const before = store.has(f.id, key); if (before) return taken(before);
+    const { at: saved, day: now } = moment(e.savedAt);
     // It may be on its way in at this moment, sent again by someone who couldn't wait.
     const name = `${f.id} ${key}`, same = taking.get(name); if (same) { await same; const done = store.has(f.id, key); if (done) return taken(done); }
-    if (f.closed || f.ends !== null && f.ends < Date.now() && (saved > f.ends || Date.now() > f.ends + LATE)) throw new Say(410, 'This form is closed.');
-    const held = store.held(f.id); if (held.n >= most.entries || held.bytes >= most.held) throw new Say(410, 'This form is full.');
+    const since = store.has(f.id, key); if (since) return taken(since); // taken while this one was read
+    if (f.ends !== null && f.ends < Date.now() && saved > f.ends) throw closed(); if (full()) throw full();
     if (checker.busy >= most.waiting) throw new Say(503, 'Busy.', { 'Retry-After': '5' });
     const work = checker.ask({ ask: 'check', book: JSON.parse(f.book), sheet: f.sheet, rows: rows.map(({ id, values }) => ({ id, values })), now }); taking.set(name, work);
     const got = await work; if (taking.get(name) === work) taking.delete(name);
-    if (!got.done) { if (got.bad) throw new Say(422, { problems: [], message: got.message }); throw Error(got.message); }
+    if (got.slow) throw new Say(503, 'Busy.', { 'Retry-After': '60' }); if (!got.done) { if (got.bad) throw new Say(422, { problems: [], message: got.message }); throw Error(got.message); }
     if (got.done.problems) throw new Say(422, { problems: got.done.problems });
     // Only those that a question asked for, and that really are pictures.
     const photos = new Map(), wrong = [];
     for (const { row, field, name } of got.done.photos) {
       if (photos.has(name)) continue; const text = Object.hasOwn(files, name) ? files[name] : '', bytes = text.length * .75 <= most.photo + 3 ? Buffer.from(text, 'base64') : null;
       if (!text) wrong.push({ row, field, message: 'The photo didn\'t come along. Add it again.' }); else if (!bytes) wrong.push({ row, field, message: `This photo is too big. ${most.photo / MB} MB is the most.` });
-      else if (bytes.length < 100 || bytes.readUIntBE(0, 3) !== 0xffd8ff) wrong.push({ row, field, message: 'This isn\'t a photo.' }); else photos.set(name, bytes);
+      else if (!jpeg(bytes)) wrong.push({ row, field, message: 'This isn\'t a photo.' }); else photos.set(name, bytes);
     }
     if (wrong.length) throw new Say(422, { problems: wrong });
     if (!store.form(f.id)) throw new Say(404, 'There is no such form.'); // withdrawn meanwhile
+    if (photos.size) { let much = 0; for (const p of photos.values()) much += p.length; const wait = sent.take(who(q), much); if (wait) throw slow(wait); }
     store.add(f.id, key, new Date(saved).toISOString(), got.done.rows, photos); taken(rows.map(r => r.id));
   }
 
@@ -153,6 +178,9 @@ export async function start({ data, port = 8080, host = '127.0.0.1', proxy = fal
     }
     if (what === 'csv' && q.method === 'GET') { a.writeHead(200, { 'Cache-Control': 'no-store', 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="entries.csv"' }); return pipeline(Readable.from(csv(f.questions, store.all(id))), a).catch(() => a.destroy()); }
     const pic = /\/(\d+)\/(photo-[0-9a-f]{32}\.jpg)$/.exec(path); if (pic) { const p = q.method === 'GET' && what === 'entries' && store.photo(id, +pic[1], pic[2]); if (!p) throw new Say(404, 'It isn\'t there.'); return send(q, a, 200, p, { 'Content-Type': 'image/jpeg' }); }
+    if (what === 'entries' && q.method === 'DELETE' && path.endsWith('entries')) {
+      const [first, last] = ['from', 'to'].map(k => Number(url.searchParams.get(k) || NaN)); if (!Number.isSafeInteger(first) || !Number.isSafeInteger(last)) throw new Say(400, 'Say from when and to when.'); return send(q, a, 200, { gone: store.forgetMany(id, first, last) });
+    }
     if (what === 'entries') {
       const n = Number(path.split('/')[3] ?? NaN); if (q.method === 'DELETE' && n) { if (!store.forget(id, n)) throw new Say(404, 'It isn\'t there.'); return send(q, a, 200, {}); }
       if (q.method !== 'GET') throw new Say(405, 'Not that.'); return send(q, a, 200, { questions: f.questions, entries: store.entries(id, Math.max(0, Math.trunc(Number(url.searchParams.get('after'))) || 0)) });

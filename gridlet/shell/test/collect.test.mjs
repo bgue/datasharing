@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { after, before, test } from 'node:test';
+import { build } from 'esbuild';
 import { serve } from '../demo/serve.mjs';
 import { buildCore } from './engine/core.mjs';
 import { makeService } from './forms/service.mjs';
@@ -105,6 +106,10 @@ test('a photo is made small here, and nothing of the big one is sent or kept', a
   await pick.setInputFiles({ name: 'IMG_1.jpg', mimeType: 'image/jpeg', buffer: big }); await s.press('Submit'); await until(s.state, 'Sent.'); const { entry } = service.requests.at(-1), name = entry.rows[0].values.photo; assert.match(name, /^photo-[0-9a-f]{32}\.jpg$/); assert.deepEqual(Object.keys(entry.files), [name]);
   const small = Buffer.from(entry.files[name], 'base64'); assert.ok(small.length <= 1e6, String(small.length)); assert.ok(!small.includes(HIDDEN) && !small.includes('Exif')); assert.deepEqual(await seen(p, entry.files[name]), [1200, 1600, 'red', 'blue']); assert.ok(!(await everywhere(p)).includes(entry.files[name].slice(5000, 5040)));
   await s.press('New entry'); await until(() => form.locator('canvas').count(), 0); await field('name').fill('Yolanda'); await pick.setInputFiles({ name: 'a.jpg', mimeType: 'image/jpeg', buffer: big }); await form.locator('canvas').waitFor(); await s.shot('photo'); await s.press('Remove'); await until(() => form.locator('canvas').count(), 0); await s.press('Submit'); await until(s.state, 'One thing needs fixing.');
+});
+test('whatever else a browser writes into a photo is taken out', async () => {
+  const { outputFiles: [js] } = await build({ entryPoints: [new URL('../src/forms/photo.ts', import.meta.url).pathname], bundle: true, write: false, format: 'esm' }), { bare } = await import('data:text/javascript;base64,' + Buffer.from(js.contents).toString('base64')), seg = (kind, text) => { const b = Buffer.from(text), h = Buffer.from([0xff, kind, 0, 0]); h.writeUInt16BE(b.length + 2, 2); return Buffer.concat([h, b]); }, top = Buffer.from([0xff, 0xd8]), keep = [seg(0xe0, 'JFIF'), seg(0xee, 'Adobe'), seg(0xdb, 'table'), seg(0xc0, 'frame')], end = Buffer.concat([seg(0xda, 'scan'), Buffer.from([1, 2, 0xff, 0, 0xff, 0xe1, 3, 0xff, 0xd9])]);
+  const out = Buffer.from(await bare(new Uint8Array(Buffer.concat([top, keep[0], seg(0xe1, 'Exif place'), seg(0xe2, 'ICC'), keep[1], seg(0xfe, 'a comment'), seg(0xed, 'IPTC'), keep[2], keep[3], end]))).arrayBuffer()); assert.deepEqual(out, Buffer.concat([top, ...keep, end]));
 });
 test('a photo waits offline, comes back to be fixed, and its size can be set', async t => {
   const small = { book: PHOTOS, forms: { Visits: { service: 'clinic', mode: 'collect', photoSize: 400 } } }; let bad = true; const s = await start(t, small, { behave: () => bad ? [422, { problems: [{ field: 'name', message: 'Who?' }] }] : undefined }), { p, form, field } = s, big = await camera(p, 1600, 1200);

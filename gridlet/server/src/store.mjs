@@ -20,7 +20,7 @@ export class Store {
       form: q('SELECT * FROM forms WHERE id = ?'), forms: q('SELECT id, title, questions, notes, made, ends, closed, (SELECT count(*) FROM entries WHERE form = forms.id) AS entries, (SELECT max(came) FROM entries WHERE form = forms.id) AS latest FROM forms ORDER BY made DESC, rowid DESC'),
       share: q('INSERT INTO forms (id, title, sheet, book, questions, notes, made, ends) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'), set: q('UPDATE forms SET closed = ?, ends = ? WHERE id = ?'), drop: q('DELETE FROM forms WHERE id = ?'),
       has: q('SELECT row_ids FROM entries WHERE form = ? AND key = ?'), add: q('INSERT INTO entries (form, key, came, saved, row_ids, rows) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (form, key) DO NOTHING'),
-      held: q('SELECT count(*) AS n, coalesce(sum(length(CAST(rows AS BLOB))), 0) + (SELECT coalesce(sum(length(data)), 0) FROM photos WHERE entry IN (SELECT n FROM entries WHERE form = ?1)) AS bytes FROM entries WHERE form = ?1'), list: q('SELECT n, came, saved, rows FROM entries WHERE form = ? AND n > ? ORDER BY n LIMIT ?'), forget: q('DELETE FROM entries WHERE form = ? AND n = ?'),
+      held: q('SELECT count(*) AS n, coalesce(sum(length(CAST(rows AS BLOB))), 0) + (SELECT coalesce(sum(length(data)), 0) FROM photos WHERE entry IN (SELECT n FROM entries WHERE form = ?1)) AS bytes FROM entries WHERE form = ?1'), list: q('SELECT n, came, saved, rows FROM entries WHERE form = ? AND n > ? ORDER BY n LIMIT ?'), forget: q('DELETE FROM entries WHERE form = ? AND n = ?'), forgetMany: q('DELETE FROM entries WHERE form = ? AND came BETWEEN ? AND ?'),
       snap: q('INSERT INTO photos VALUES (?, ?, ?)'), photo: q('SELECT data FROM photos WHERE entry = ? AND name = ? AND entry IN (SELECT n FROM entries WHERE form = ?)'),
       lay: q('INSERT INTO sheets (id, title, notes, size, data, made, ends) VALUES (?, ?, ?, ?, ?, ?, ?)'), sheet: q('SELECT id, title, size, made, ends, closed FROM sheets WHERE id = ?'), data: q('SELECT data FROM sheets WHERE id = ?'),
       sheets: q('SELECT id, title, notes, size, made, ends, closed FROM sheets ORDER BY made DESC, rowid DESC'), setSheet: q('UPDATE sheets SET closed = ?, ends = ? WHERE id = ?'), dropSheet: q('DELETE FROM sheets WHERE id = ?'),
@@ -34,7 +34,9 @@ export class Store {
   forms() { return this.q.forms.all().map(f => ({ ...f, questions: JSON.parse(f.questions), notes: JSON.parse(f.notes), closed: !!f.closed })); }
   share({ title, sheet, book, questions, notes, ends }) { const id = random(); this.q.share.run(id, title, sheet, JSON.stringify(book), JSON.stringify(questions), JSON.stringify(notes), Date.now(), ends ?? null); return id; }
   set(id, closed, ends) { return this.q.set.run(+closed, ends ?? null, id).changes > 0; }
-  drop(id) { this.#held.delete(id); return this.q.drop.run(id).changes > 0; }
+  drop(id) { this.#held.delete(id); return this.#gone(this.q.drop.run(id)) > 0; }
+  /** Deleted is gone from the disk too, not only from the lists: the log beside the file still held it. */
+  #gone({ changes }) { if (changes) this.db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); return changes; }
   /** The ids of the rows it came with, if this key was taken before. */
   has(form, key) { const e = this.q.has.get(form, key); return e && JSON.parse(e.row_ids); }
   /** `photos`: bytes by name. All of it or nothing. */
@@ -53,7 +55,9 @@ export class Store {
   /** Some of them, in order: up to 1,000, and fewer if they are big. */
   entries(form, after = 0, bytes = 4e6) { const out = []; let size = 0; for (const e of this.q.list.iterate(form, after, 1000)) { size += e.rows.length; out.push({ ...e, rows: JSON.parse(e.rows) }); if (size > bytes) break; } return out; }
   *all(form) { for (let n = 0, some; (some = this.entries(form, n)).length; n = some.at(-1).n) yield* some; }
-  forget(form, n) { this.#held.delete(form); return this.q.forget.run(form, n).changes > 0; }
+  forget(form, n) { this.#held.delete(form); return this.#gone(this.q.forget.run(form, n)) > 0; }
+  /** Those that came in this time, both ends included. Says how many. */
+  forgetMany(form, from, to) { this.#held.delete(form); return this.#gone(this.q.forgetMany.run(form, from, to)); }
   photo(form, n, name) { const p = this.q.photo.get(n, name, form); return p && Buffer.from(p.data.buffer, p.data.byteOffset, p.data.byteLength); }
 
   /** A sheet to read. `data` is its book, compressed. */
@@ -62,6 +66,6 @@ export class Store {
   sheetData(id) { const d = this.q.data.get(id).data; return Buffer.from(d.buffer, d.byteOffset, d.byteLength); }
   sheets() { return this.q.sheets.all().map(s => ({ ...s, notes: JSON.parse(s.notes), closed: !!s.closed })); }
   setSheet(id, closed, ends) { return this.q.setSheet.run(+closed, ends ?? null, id).changes > 0; }
-  dropSheet(id) { return this.q.dropSheet.run(id).changes > 0; }
+  dropSheet(id) { return this.#gone(this.q.dropSheet.run(id)) > 0; }
   close() { this.db.close(); }
 }
