@@ -1,7 +1,9 @@
 /* sonic-records.js: beats in the style of eight records. New beats, not copies of the real ones.
    Dusty Crate (#52) plays them as they are. 808 Grid (#01) and Keys and Steps (#58) turn them into their own kind of loop:
      SonicRecords.list            the eight records
-     SonicRecords.all             those, then the drum beats (BEATS) for the 808 and the pads. Links hold the place in this list, so only ever add to the end
+     SonicRecords.lofi            the four lo-fi beats, last in both lists below
+     SonicRecords.crate           those and the lo-fi beats, for Dusty Crate. Only ever add to the end here too
+     SonicRecords.all             the eight, then the drum beats (BEATS) for the 808 and the pads. Links hold the place in this list, so only ever add to the end
      SonicRecords.key(R)          'A sharp', say
      SonicRecords.grid(R, scale)  two bars for the 808: { drums: [bar][kick, snare, clap, hat, open hat, cowbell][step], notes: [bar][bass, pluck, pad, bell][step] }. scale: the five semitones a square can have
      SonicRecords.loop(R)         four bars for Keys and Steps: { pads: { pad: [kind, note or notes, name, colour, how loud, rings] }, beat: [pad][step], tune: [step] }
@@ -93,30 +95,53 @@
       roots: [0, 0, 5, 5], bass: [[[0, 0], [10, 0]], [[6, 4], [10, 2]]], chord: [0], tune: [[0, 11], [16, 9], [24, 8], [32, 9], [48, 7]],
       say: 'Fast drums under slow chords. Count it at half the speed and it feels calm.', hear: 'Horizons by LTJ Bukem, 1995' },
     // low: the bass is played on something else, [sound, name]. pad: another drum on one of the Keys and Steps pads, pad: [drum, name]
-    { name: 'Cumbia', bpm: 90, key: 9, scale: 'minor', stack: [0, 2, 4], lazy: 0, lead: 'pluck', two: [0, 4], snd: ['saccord', 'sclarinet'], pad: { 2: [44, 'Scraper'], 3: [46, 'Long scrape'], 5: [50, 'Caller drum'] },
+    { name: 'Cumbia', bpm: 90, key: 9, scale: 'minor', stack: [0, 2, 4], lazy: 0, lead: 'pluck', two: [0, 4], snd: ['saccord', 'clarinet'], pad: { 2: [44, 'Scraper'], 3: [46, 'Long scrape'], 5: [50, 'Caller drum'] },
       kick: ['x.......x.......', 'x.......x..x....'], snare: NO, hat: ['x.xxx.xxx.xxx.xx'], rim: ['..x...x...x...x.'], cow: ['..x...x...x...x.'],
       roots: [0, 0, 4, 0], bass: [[[0, 0], [4, 2], [6, 4], [8, 0], [12, 2], [14, 4]]], chord: [2, 6, 10, 14], tune: [[0, 11], [3, 11], [6, 10], [8, 9], [12, 8], [14, 9], [32, 8], [35, 8], [38, 9], [40, 10], [44, 8], [48, 7]],
       say: 'From the Caribbean coast of Colombia. The small drum always lands between the beats.', hear: 'El Pescador by Totó la Momposina, 1993' },
-    { name: 'Champeta', bpm: 130, key: 7, scale: 'major', stack: [0, 2, 4], lazy: 0, lead: 'pluck', two: [0, 4], snd: ['v1', 'ssteelgtr'],
+    { name: 'Champeta', bpm: 130, key: 7, scale: 'major', stack: [0, 2, 4], lazy: 0, lead: 'pluck', two: [0, 4], snd: ['v1', 'steelgtr'],
       kick: ['x..x..x.x..x..x.', 'x..x..x.x..x.xx.'], snare: ['....x..g....x..g', '....x..g..x.x.x.'], hat: ['x.x.x.x.x.x.x.x.'], rim: ['...x..x....x..x.'],
       roots: [0, 3, 4, 3], bass: [[[0, 0], [3, 0], [6, 2], [8, 4], [11, 4], [14, 2]]], chord: [2, 6, 10, 14], tune: [[0, 9], [2, 11], [4, 12], [6, 11], [8, 9], [10, 11], [16, 10], [18, 12], [20, 14], [22, 12], [32, 11], [34, 13], [36, 11], [38, 10], [48, 10], [52, 9], [56, 7]],
       say: 'Party music from Cartagena, in Colombia. It grew out of records that came in from Africa on ships.', hear: 'the collection Palenque Palenque, 1975 to 1991' },
-    { name: 'Afrobeat', bpm: 108, key: 7, scale: 'dorian', stack: [0, 2, 6], lazy: 1, lead: 'horn', two: [0, 0], snd: ['v1', 'ssax'],
+    { name: 'Afrobeat', bpm: 108, key: 7, scale: 'dorian', stack: [0, 2, 6], lazy: 1, lead: 'horn', two: [0, 0], snd: ['v1', 'sax'],
       kick: ['x.....x.x.....x.', 'x..x....x.x...x.'], snare: ['...g.g..x..g.g..', '.g...g..x..g..x.'], hat: ['x.x.x.x.x.x.x.o.', 'x.xxx.x.x.xxx.o.'], rim: NO,
       roots: [0, 0, 0, 0], bass: [[[0, 0], [3, 0], [6, 2], [10, 4], [12, 3]], [[2, 0], [4, 2], [7, 0], [11, 6], [14, 7]]], chord: [3, 6, 11], tune: [[0, 11], [3, 11], [6, 13], [10, 11], [14, 9], [32, 9], [35, 11], [38, 10], [42, 9], [46, 7]],
       say: 'From Nigeria. The drums keep moving and the snare has quiet hits in the gaps.', hear: 'the album Secret Agent by Tony Allen, 2009' },
-    { name: 'Highlife', bpm: 112, key: 0, scale: 'major', stack: [0, 2, 4], lazy: 0, lead: 'pluck', two: [0, 4], snd: ['snylon', 'strumpet'], pad: { 7: [56, 'Bell'] },
+    { name: 'Highlife', bpm: 112, key: 0, scale: 'major', stack: [0, 2, 4], lazy: 0, lead: 'pluck', two: [0, 4], snd: ['snylon', 'trumpet'], pad: { 7: [56, 'Bell'] },
       kick: ['x.......x.......', 'x.......x.....x.'], snare: ['......g.......g.'], hat: ['x.xxx.xxx.xxx.xx'], rim: NO, bell: ['x..x..x...x.x...'],
       roots: [0, 3, 4, 0], bass: [[[0, 0], [6, 2], [8, 4], [12, 2]]], chord: [2, 4, 7, 10, 12, 15], tune: [[0, 9], [3, 11], [6, 11], [10, 10], [12, 9], [16, 10], [19, 12], [22, 12], [26, 11], [28, 10], [32, 11], [35, 10], [38, 8], [42, 9], [48, 7]],
       say: 'From Ghana. The bell plays one pattern the whole way and everybody listens to it.', hear: 'All For You by E. T. Mensah and the Tempos' },
-    { name: 'Soukous', bpm: 126, key: 2, scale: 'major', stack: [0, 2, 4], lazy: 0, lead: 'pluck', two: [0, 3], snd: ['snylon', 'ssteelgtr'],
+    { name: 'Soukous', bpm: 126, key: 2, scale: 'major', stack: [0, 2, 4], lazy: 0, lead: 'pluck', two: [0, 3], snd: ['snylon', 'steelgtr'],
       kick: ['x...x...x...x...'], snare: ['x..x..x...x.x...', 'x..x..x...x.xxx.'], hat: ['x.xxx.xxx.xxx.xx'], rim: NO,
       roots: [0, 3, 4, 3], bass: [[[0, 0], [3, 2], [6, 4], [10, 4], [12, 2], [14, 0]]], chord: [2, 6, 10, 14], tune: [[0, 14], [2, 13], [4, 11], [6, 13], [8, 14], [10, 13], [12, 11], [14, 9], [16, 12], [18, 14], [20, 12], [22, 10], [32, 13], [34, 11], [36, 13], [38, 15], [48, 12], [50, 10], [52, 12], [54, 14]],
       say: 'Fast guitar music from the Congo. The snare plays the pattern that the bell has in Highlife.', hear: 'the album Kwassa Kwassa by Kanda Bongo Man, 1989' },
-    { name: 'Amapiano', bpm: 112, key: 5, scale: 'minor', stack: [0, 2, 4, 6], lazy: 3, lead: 'flute', two: [0, 5], snd: ['sepiano', 'sflute'], low: ['smarimba', 'Log'],
+    { name: 'Amapiano', bpm: 112, key: 5, scale: 'minor', stack: [0, 2, 4, 6], lazy: 3, lead: 'flute', two: [0, 5], snd: ['sepiano', 'flute'], low: ['smarimba', 'Log'],
       kick: ['x...x...x...x...'], snare: NO, hat: ['x.xxx.xxx.xxx.xx'], rim: ['....x..x....x...', '....x..x....x.x.'],
       roots: [0, 0, 5, 4], bass: [[[3, 0], [6, 0], [10, 4], [13, 0]], [[3, 0], [6, 7], [8, 4], [10, 0], [13, 4], [14, 2]]], chord: [0, 7], tune: [[4, 11], [10, 9], [20, 8], [36, 9], [42, 7], [52, 8]],
       say: 'Slow house music from South Africa. The log drum plays the bass line, and it stays away from the count of 1.', hear: 'the album Amukelani by Kelvin Momo, 2022' }
+  ];
+  // Lo-fi beats, each after somebody whose music lo-fi borrows from. They sit after the drum beats on the other two pages, so old links still find the right beat. Dusty Crate has them after the eight.
+  const LOFI = [
+    { name: 'Lo-fi Jamal', bpm: 78, key: 3, scale: 'major', stack: [0, 2, 6, 8], v: 0, lazy: 5, back: 4, dust: 6, echo: 14, ring: 3, gap: 3, lead: 'piano', leadName: 'Piano', two: [0, 3], snd: ['sepiano', 'piano'],
+      kit: { kick: [105, 44, .24], snare: [195, 1500, .13, .3], hat: [6000, .03] },
+      kick: ['x......x..x.....', 'x.....x...x..x..'], snare: ['....x.......x...', '....x.......x..g'], hat: ['x.x.x.x.x.x.x.x.', 'x.x.x.xxx.x.x.x.'], rim: ['................'],
+      roots: [1, 4, 0, 5], bass: [[[0, 0, 26], [7, 0, 16], [10, 4, 19]], [[0, 0, 26], [8, 2, 18], [14, 4, 17]]], chord: [0, 10], tune: [[4, 11], [6, 13], [7, 11], [26, 9], [28, 8], [44, 14], [46, 13], [58, 9]],
+      say: 'Two or three piano notes, and then a long wait. Good for homework.', hear: 'Poinciana by Ahmad Jamal, 1958' },
+    { name: 'Lo-fi Guaraldi', bpm: 88, key: 0, scale: 'mixo', stack: [0, 4, 7, 9], v: 0, lazy: 3, back: 3, dust: 5, echo: 12, ring: 2, gap: 3, lead: 'piano', leadName: 'Piano', two: [0, 6], snd: ['spiano', 'piano'],
+      kit: { kick: [112, 47, .2], snare: [215, 1700, .1, .26], hat: [6600, .03] },
+      kick: ['x.....x.x.....x.'], snare: ['............x...', '....g.......x...'], hat: ['x.xxx.xxx.xxx.xx', 'x.xxx.xxx.xxx.x.'], rim: ['x..x..x...x..x..', '...x..x...x..x..'],
+      roots: [0, 6, 3, 0], bass: [[[0, 0, 26], [6, 4, 19], [8, 4, 22], [14, 0, 18]]], chord: [0, 6, 11], tune: [[2, 9], [4, 11], [7, 12], [10, 11], [18, 13], [22, 11], [34, 9], [36, 11], [39, 10], [42, 7], [54, 8], [56, 7]],
+      say: 'Cheerful jazz piano with a bit of Brazil in the drums. He wrote the music for the Peanuts cartoons.', hear: 'Cast Your Fate to the Wind by the Vince Guaraldi Trio, 1962' },
+    { name: 'Lo-fi Madlib', bpm: 84, key: 10, scale: 'dorian', stack: [0, 2, 4, 6], v: 3, lazy: 7, back: 6, dust: 9, echo: 16, ring: 3, gap: 3, lead: 'bell', leadName: 'Vibes', two: [0, 3], snd: ['sepiano', 'vibes'],
+      kit: { kick: [135, 50, .22], snare: [205, 1600, .18, .5], hat: [5600, .05] },
+      kick: ['x.x....x..x.....', 'x..x....x.x....x'], snare: ['....x.......x...', '....x..g....x.g.'], hat: ['x.x.x.x.x.x.x.x.', 'x.x.xxx.x.x.x.o.'], rim: ['................'],
+      roots: [0, 0, 3, 3], bass: [[[0, 0, 27], [3, 0, 18], [7, 2, 20], [10, 4, 21]], [[0, 0, 27], [6, 4, 19], [10, 6, 20], [14, 4, 17]]], chord: [0, 7], tune: [[4, 11], [6, 9], [9, 10], [12, 9], [36, 11], [38, 13], [42, 9], [60, 8]],
+      say: 'Old jazz records chopped up, with the drums left rough.', hear: 'the album Shades of Blue by Madlib, 2003' },
+    { name: 'Lo-fi Hisaishi', bpm: 72, key: 5, scale: 'major', stack: [0, 2, 4, 6], v: 0, lazy: 3, back: 3, dust: 4, echo: 24, ring: 4, gap: 4, lead: 'piano', leadName: 'Piano', two: [3, 4], snd: ['sstrings', 'piano'],
+      kit: { kick: [100, 42, .28], snare: [180, 1300, .11, .24], hat: [5800, .025] },
+      kick: ['x.........x.....', 'x......x..x.....'], snare: ['....x.......x...'], hat: ['..x...x...x...x.', '..x...x...x.x.x.'], rim: ['................'],
+      roots: [3, 4, 2, 5], bass: [[[0, 0, 25], [10, 0, 17]]], chord: [0], tune: [[0, 9], [4, 11], [8, 14], [14, 13], [20, 11], [32, 9], [36, 11], [40, 13], [46, 11], [52, 9], [56, 8]],
+      say: 'The chords go up, up, down and up, which you hear in a lot of songs from Japan. He writes the music for the Studio Ghibli films.', hear: 'One Summer\'s Day by Joe Hisaishi, 2001' }
   ];
   const SCALE = { mixo: [0, 2, 4, 5, 7, 9, 10], spooky: [0, 2, 3, 5, 7, 8, 11], minor: [0, 2, 3, 5, 7, 8, 10], dorian: [0, 2, 3, 5, 7, 9, 10], major: [0, 2, 4, 5, 7, 9, 11] };
   const NAMES = ['C', 'C sharp', 'D', 'E flat', 'E', 'F', 'F sharp', 'G', 'G sharp', 'A', 'B flat', 'B'], on = (list, bar) => list[bar % list.length];
@@ -148,5 +173,5 @@
     const tune = Array(64).fill(0); const top = R.key + Math.max.apply(null, R.tune.map((x) => semi(R, x[1]))), down = top > 26 ? 12 : 0; R.tune.forEach(([at, d], k) => { const next = k + 1 < R.tune.length ? R.tune[k + 1][0] : 64; tune[at] = { n: 60 + R.key + semi(R, d) - down, s: false, a: false }; for (let i = at + 1; i < Math.min(next, at + 6); i++) tune[i] = -1; });
     return { pads, beat, tune };
   }
-  window.SonicRecords = { list: RECORDS, all: RECORDS.concat(BEATS), key: (R) => NAMES[R.key], grid, loop };
+  window.SonicRecords = { list: RECORDS, lofi: LOFI, crate: RECORDS.concat(LOFI), all: RECORDS.concat(BEATS, LOFI), key: (R) => NAMES[R.key], grid, loop };
 })();

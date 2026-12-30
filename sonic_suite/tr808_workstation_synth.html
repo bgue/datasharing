@@ -47,6 +47,7 @@
         <option value="kraftwerk">Robot highway</option>
         <option value="daftpunk">Disco night</option>
         <optgroup label="Drum beats" id="beats"></optgroup>
+        <optgroup label="Lo-fi" id="lofi"></optgroup>
         <optgroup label="In the style of" id="styles"></optgroup>
       </select></label>
     <label class="t">BPM <input id="bpmSlider" type="range" min="20" max="180" value="122" /> <b id="bpmVal">122</b></label>
@@ -527,7 +528,7 @@
     document.getElementById('rootSelect').addEventListener('change', (e) => { rootHz = Number(e.target.value); renderGrids(); });
     document.getElementById('modeSelect').addEventListener('change', (e) => { currentMode = e.target.value; renderGrids(); });
     // The beats Dusty Crate has, on this grid: two bars, with their own speed, key and notes
-    SonicRecords.all.forEach((R, i) => document.getElementById(i < SonicRecords.list.length ? 'styles' : 'beats').appendChild(new Option(R.name, 'r' + (i + 1))));
+    SonicRecords.all.forEach((R, i) => document.getElementById(SonicRecords.lofi.includes(R) ? 'lofi' : i < SonicRecords.list.length ? 'styles' : 'beats').appendChild(new Option(R.name, 'r' + (i + 1))));
     let styled = false;
     function setTo(id, v) { const e = document.getElementById(id); if (e.value === String(v)) return; e.value = v; e.dispatchEvent(new Event(e.type === 'range' ? 'input' : 'change', { bubbles: true })); }
     function loadStyle(R) {

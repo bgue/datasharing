@@ -465,7 +465,7 @@ $('go').onclick = () => { P.wake(); if (core.isPlaying()) core.stop(); else core
 core.onPlaying = () => { const on = core.isPlaying(), t = on ? '■ Stop' : '▶ Play'; if ($('go').textContent !== t) { $('go').textContent = t; if (!on) { nowAt = lastAbs = -1; skip.clear(); if (filling) { filling = false; draw(); } mark(); } } }; setInterval(core.onPlaying, 200);
 
 // ---------- beats in the style of records, the ones on Dusty Crate ----------
-{ const g = ['Drum beats', 'In the style of'].map((w) => { const x = el('optgroup'); x.label = w; kc('rec').appendChild(x); return x; }); SonicRecords.all.forEach((R, i) => g[i < SonicRecords.list.length ? 1 : 0].appendChild(new Option(R.name, i + 1))); }
+{ const g = ['Drum beats', 'Lo-fi', 'In the style of'].map((w) => { const x = el('optgroup'); x.label = w; kc('rec').appendChild(x); return x; }); SonicRecords.all.forEach((R, i) => g[SonicRecords.lofi.includes(R) ? 1 : i < SonicRecords.list.length ? 2 : 0].appendChild(new Option(R.name, i + 1))); }
 kc('sw').oninput = () => { swing = +kc('sw').value; core.save(); }; kc('lz').oninput = () => { lazy = +kc('lz').value; core.save(); };
 function putRecord(i) {   // drums, bass and chords on the pads, and a tune on the keys. Undo puts back everything that was there
   const R = SonicRecords.all[i - 1]; if (!R) { rec = 0; return edited(); }
