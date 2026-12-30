@@ -138,5 +138,10 @@ Other parts are `cell`, `row-number`, `total`, `selection`, `line`, `button`, `m
 - **Security policy.** With a strict `Content-Security-Policy`, allow `script-src 'self'`, `style-src 'self'`, `worker-src 'self'` and `connect-src 'self'`. Don't send the policy with `gridlet-worker.js` itself, or add `'wasm-unsafe-eval'` there. If WebAssembly is blocked, it works all the same, only slower; `grid.engine` says which is running.
 - **Errors** have a fixed `code`, such as `unknown` or `read_only`, and a sentence you can show to people.
 - **When you are done** with it, call `grid.destroy()`. It finishes what is being saved first.
-- **Size:** about 300 KB if your server compresses with Brotli. Sheets with scripts fetch 63 KB more. Put **all** the files on your site: each is fetched only when it is needed.
-- **Not there yet:** several people editing at once, charts.
+- **Size:** 273 KB if your server compresses with Brotli. Sheets with scripts fetch 93 KB more. Put **all** the files on your site: each is fetched only when it is needed.
+- **Nothing is sent to anyone.** Gridlet fetches its own files from your site, and calls only the services you name. A test chooses everything in the menu and checks this.
+- **Not there yet:**
+  - several people editing one sheet at once, charts, merged cells, and headings that stay in view as you scroll
+  - an app that opens without a connection by itself (a page that is already open works offline)
+  - Excel files: drop-down lists, conditional colours, charts and comments stay behind; the report says so each time
+- **Tried so far** in Chrome's and Safari's engines by automatic tests. Firefox hasn't been tested.
