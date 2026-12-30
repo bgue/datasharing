@@ -128,6 +128,12 @@ test('a photo in a sheet that people also see: set by hand, sent as SurveyJS doe
   // It has arrived, so changing something else later doesn't need it again.
   await p.reload(); await p.waitForFunction(() => !!globalThis.T); await make(); await p.evaluate(() => T.g.openForm('Visits', 1)); await form.locator('input').first().fill('Bo'); await form.locator('input').first().blur(); await send(); await until(state, 'Sent.'); assert.deepEqual(service.requests.at(-1).entry, { name: 'Bo', photo: sent.name });
 });
+test('boxes ticked quickly on a slow device all stay ticked', async t => {
+  const likes = { ...BOOK, sheets: [sheet('s1', 'Visits', [{ id: 1, name: 'name' }, { id: 0, name: 'likes', checks: [{ check: 'list', values: ['Tea', 'Milk', 'Cake'], many: true }] }])] }, { p, form } = await start(t, { book: likes }); await form.locator('.fields:not([inert]) .ticks').waitFor();
+  // Answers come late, so what was read before a tick arrives after it.
+  await p.evaluate(async () => { T.late = 200; const boxes = [...T.el.querySelector('grid-let').shadowRoot.querySelectorAll('.ticks input')], rest = ms => new Promise(r => setTimeout(r, ms)); for (const b of boxes) { b.click(); await rest(310); } await rest(1200); T.late = 0; });
+  assert.deepEqual(await form.locator('.ticks input').evaluateAll(l => l.map(b => b.checked)), [true, true, true]); await form.getByRole('button', { name: 'Submit' }).click(); await until(() => form.locator('.state').textContent(), 'Sent.'); assert.deepEqual(service.requests.at(-1).entry.rows[0].values.likes, ['Tea', 'Milk', 'Cake']);
+});
 test('earlier rows can\'t be opened, and it needs a service', async t => {
   const s = await start(t), say = f => s.p.evaluate(f); assert.match(await say(() => T.g.openForm('Visits', 2).then(() => '', e => `${e.code} ${e.message}`)), /^bad_range "Visits" only collects new entries/);
   await s.p.evaluate(b => T.make({ extensions: ['forms'], book: b, forms: { Visits: { mode: 'collect' } } }, 'b'), BOOK); assert.match(await say(() => T.g.openForm('Visits').then(() => '', e => `${e.code} ${e.message}`)), /^unknown No service is set/);

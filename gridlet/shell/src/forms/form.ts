@@ -22,7 +22,7 @@ function ticks(values: string[], texts: string[]): Input {
   Object.defineProperty(el, 'value', { get: () => kept, set: (v: string) => { kept = v; const on = several(v, values) ?? []; all.forEach((t, i) => { t.checked = on.includes(values[i]!); }); } });
   el.focus = o => all[0]?.focus(o); return el as unknown as Input;
 }
-interface Shown extends Field { box: HTMLElement; input: Input | null; /** What the input last held of the sheet's. */ was: string; out: HTMLOutputElement; wrong: HTMLElement; touched: boolean; said: string; date: boolean; text: boolean }
+interface Shown extends Field { box: HTMLElement; input: Input | null; /** What the input last held of the sheet's. */ was: string; out: HTMLOutputElement; wrong: HTMLElement; touched: boolean; /** How many were sent when this one was. */ sent: number; said: string; date: boolean; text: boolean }
 
 /** One row of a sheet, a field for each column. What is typed goes into the sheet's own cells, so rules and formulas work as they do there. */
 export class Form {
@@ -48,6 +48,7 @@ export class Form {
   private busy = false;
   private work: Promise<unknown> = Promise.resolve();
   private asked = false;
+  private sends = 0;
   private gone = false;
   private still = new Still(this.el);
   // For a form that only collects:
@@ -121,7 +122,7 @@ export class Form {
       : make('input', '', { type: date ? 'date' : 'text', autocomplete: 'off', enterkeyhint: 'next', ...(number && !date ? { inputmode: 'decimal' } : {}) });
     const out = make('output', '', { 'aria-labelledby': id + 'l' }), wrong = make('p', 'wrong', { id: id + 'w' }), help = f.help ? [make('p', 'hint', { id: id + 'h' }, f.help)] : []; wrong.hidden = true; out.hidden = !!input;
     const group = input?.getAttribute('role') === 'group', label = make(input && !group ? 'label' : 'span', 'label', { id: id + 'l' }, f.ask ?? f.label), box = make('div', 'field', {}, label, ...help, ...input ? [input] : [], out, wrong);
-    const shown: Shown = { ...f, box, input, was: '', out, wrong, touched: false, said: '', date, text: photo || !!f.long || !!own?.many || f.checks.some(c => c.check === 'pattern') };
+    const shown: Shown = { ...f, box, input, was: '', out, wrong, touched: false, sent: 0, said: '', date, text: photo || !!f.long || !!own?.many || f.checks.some(c => c.check === 'pattern') };
     if (input) {
       input.id = id; if (group) input.setAttribute('aria-labelledby', id + 'l'); else label.setAttribute('for', id); input.setAttribute('aria-describedby', (f.help ? id + 'h ' : '') + id + 'w'); input.setAttribute('part', 'field'); if (needed) input.setAttribute('aria-required', 'true');
       input.addEventListener('input', () => { this.mark(shown, ''); }); input.addEventListener('change', () => this.save(shown));
@@ -144,7 +145,7 @@ export class Form {
     const at = (f: Shown) => ({ sheet: this.sheet, row: this.row, col: f.col });
     for (const f of last ? [...this.fields.filter(f => f !== last), last] : this.fields) {
       const text = f.input?.value; if (text === undefined || text === f.was) continue;
-      f.was = text; f.touched = true; this.edited = this.dirty = true; f.said = ''; this.note = '';
+      f.was = text; f.sent = ++this.sends; f.touched = true; this.edited = this.dirty = true; f.said = ''; this.note = '';
       const day = f.date && text ? fromIso(text) : NaN, listed = !f.text && listOf(f.checks)?.values.includes(text), number = listed ? numeral(text) : null;
       // At once, because the grid may be about to close.
       this.run(async () => {
@@ -166,7 +167,7 @@ export class Form {
   /** The grid is about to close. */
   finish() { this.save(); }
   private async read() {
-    const { host } = this.kit, width = Math.max(1, ...this.fields.map(f => f.col + 1)), at = { sheet: this.sheet, row: this.row, col: 0, rows: 1, cols: width }, here = this.fields, row = this.row;
+    const { host } = this.kit, width = Math.max(1, ...this.fields.map(f => f.col + 1)), at = { sheet: this.sheet, row: this.row, col: 0, rows: 1, cols: width }, here = this.fields, row = this.row, since = this.sends;
     const [{ failed, rows, asked = [] }, { values }, ...texts] = await Promise.all([host.ask({ ask: 'check', at }), host.ask({ ask: 'read', at }), ...here.map(f => host.ask({ ask: 'source', at: { sheet: this.sheet, row, col: f.col } }))]);
     const is = (f: Field) => asked.find(a => a.col === f.col)?.is;
     const shown = await Promise.all(here.map((f, i) => !f.input || is(f) === 'fixed' || texts[i]!.text![0] === '=' ? host.ask({ ask: 'text_of', at: { ...at, col: f.col, cols: 1 } }).then(r => r.text ?? '') : null));
@@ -180,7 +181,7 @@ export class Form {
         f.input.hidden = false;
         const now = f.date ? v.t === 'date' ? iso(v.v).slice(0, 10) : '' : v.t === 'text' ? v.v : (v.t === 'number' || v.t === 'bool') && listOf(f.checks) ? String(v.v) : texts[i]!.text!, to = f.input;
         if (texts[i]!.text![0] === '\'') f.text = true; // text that would be read as something else
-        if (to.value === f.was) { // else more has been typed meanwhile
+        if (to.value === f.was && f.sent <= since) { // else more has been typed or sent meanwhile, and this is older
           if (to instanceof HTMLSelectElement) { const o = [...to.options].find(o => o.value.toLowerCase() === now.toLowerCase()); if (o) f.was = to.value = o.value; else { to.add(new Option(now, now)); f.was = to.value = now; } }
           else { if (to.value !== now) to.value = now; f.was = to.value; }
         }
