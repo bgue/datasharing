@@ -2,7 +2,7 @@ import type { Check } from '../c1';
 // Every text a person can see or hear in forms, the outbox and the window for checks.
 export const words = {
   fillIn: 'Fill in as a form', checkColumn: (n: string) => `Check what goes in ${n}…`, outbox: 'What is waiting to be sent',
-  column: (l: string) => `Column ${l}`, close: 'Close', row: (n: number, of: number) => `${n} of ${of}`, newRow: 'New', before: 'The one before', after: 'The next one', another: 'New entry', done: 'Done', thanks: 'Thank you', again: 'Start again', sureAgain: 'Clear everything?', onlyNew: (n: string) => `"${n}" only collects new entries.`,
+  column: (l: string) => `Column ${l}`, close: 'Close', row: (n: number, of: number) => `${n} of ${of}`, newRow: 'New', before: 'The one before', after: 'The next one', another: 'New entry', done: 'Done', thanks: 'Thank you', again: 'Start again', sureAgain: 'Clear everything?', there: 'Are you still there?', soon: (n: number) => n === 1 ? 'This form clears itself in 1 second.' : `This form clears itself in ${n} seconds.`, here: 'I\'m still here', badTime: (k: string) => `${k} must be a number above 0, and at most 1440${k === 'clearAfter' ? ', or false' : ''}.`, onlyNew: (n: string) => `"${n}" only collects new entries.`,
   submit: 'Submit', submitAgain: 'Submit again', retry: 'Try again', takeBack: 'Take back', drop: 'Don\'t send', show: 'Show', signedIn: 'I\'ve signed in', choose: 'Choose one',
   saving: 'Saving…',
   states: {

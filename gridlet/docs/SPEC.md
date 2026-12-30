@@ -564,8 +564,9 @@ choices Sizes.name
 |---|---|
 | The sheet, its history and the journal | A grid with such a form never keeps its book on the device, even with `keep`, and gives no `save` events. After each entry the book goes back to how it was, history and all. What the host changed meanwhile is put back |
 | The outbox | Holds the entry until the service accepts it (it must, to send it later). Then the whole record is deleted, with the service's remarks |
-| The screen | Fields are removed as soon as the entry is saved. **Start again** clears a form that someone left, after asking |
+| The screen | Fields are removed as soon as the entry is saved. **Start again** clears a form that someone left, after asking. Left alone, it clears itself |
 
+- **Clearing itself:** after `clearAfter` minutes without a touch (5; `false` for never). For the last `clearWarning` seconds (30, and at most half the time) it asks "Are you still there?", and any tap or key keeps everything. It goes by the clock, so a tablet that slept past the time clears as it wakes. An entry that needed fixing stays in the outbox. "Thank you" goes back to a blank form after the same time, without asking.
 - An entry the service wants changed (422) comes back at once if the person is still there. If someone else is typing by then, the form shows "1 needs fixing" instead, and whoever looks after the tablet opens it. So that entry's answers can be seen until it is fixed or dropped.
 - A half-filled form doesn't survive a reload. Elsewhere it does; here that would leave it on the device.
 - Rows get random ids, because the same blank row is used over and over. `on reply from …` doesn't run, as there is no row to put anything in, and a 409 needs someone to look.

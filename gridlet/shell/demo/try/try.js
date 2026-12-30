@@ -40,7 +40,7 @@ const shop = () => shopping ??= (async () => {
   // The same form for a tablet that people share. It starts from a copy without anyone's orders.
   $('collect').onchange = async () => {
     $('collect').disabled = true; const on = $('collect').checked, book = await grid.save(); book.sheets[0].cells = []; await grid.destroy();
-    grid = await createGridlet($('orders'), on ? { ...options, book, forms: { Orders: { ...options.forms.Orders, mode: 'collect' } } } : options);
+    grid = await createGridlet($('orders'), on ? { ...options, book, forms: { Orders: { ...options.forms.Orders, mode: 'collect', clearAfter: 1, clearWarning: 20 } } } : options);
     if ($('offline').checked) await grid.outbox.hold(true); if (!on) await grid.openForm('Orders'); $('collect').disabled = false;
   };
   $('collect').disabled = false;

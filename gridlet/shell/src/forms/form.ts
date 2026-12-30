@@ -3,6 +3,7 @@ import type { Grid } from '../grid/grid';
 import { Still } from '../edit/still';
 import { make } from '../grid/rows';
 import { button, cross } from '../script/parts';
+import { Idle } from './idle';
 import type { Field, FormOptions, Kit } from './index';
 import { anyRow, called, fromIso, iso, listOf, numeral, several } from './index';
 import type { Entry } from './outbox';
@@ -57,6 +58,7 @@ export class Form {
   /** It has been handed in, and nothing of it is here any more. */
   private over = false;
   private mine: RowId = -1;
+  private idle: Idle | null = null;
 
   constructor(private kit: Kit, private g: Grid, private sheet: Id, private options: FormOptions, private closed: () => void) {
     this.collect = !!options.mode; const form = make('form', '', { novalidate: '' });
@@ -73,8 +75,12 @@ export class Form {
       if (e.key === 'Enter' && from >= 0 && !(e.target instanceof HTMLTextAreaElement)) { e.preventDefault(); void this.enter(from); }
     });
     g.editor.commit(); g.notes.hide(); g.app.inert = true; g.root.append(this.el);
+    const { clearAfter: after = 5, clearWarning: warning = 30 } = options;
+    if (this.collect && after) this.idle = new Idle(this.el, after * 60_000, warning * 1000,
+      () => this.busy || this.body.inert ? 'no' : this.over ? 'go' : this.dirty && this.edited || this.handed || this.fields.some(f => f.input && f.input.value !== f.was) ? 'ask' : 'no',
+      () => { void this.go(null).catch(this.failed); });
   }
-  close() { if (this.gone) return; this.gone = true; this.g.app.inert = false; this.el.remove(); this.closed(); }
+  close() { if (this.gone) return; this.gone = true; this.idle?.close(); this.g.app.inert = false; this.el.remove(); this.closed(); }
   private async enter(from: number) {
     // The answer may be what brings up the next question.
     if (this.kit.host.questions) { this.save(); await this.work; if (this.gone) return; }
@@ -101,7 +107,7 @@ export class Form {
     this.tried = this.edited = false; this.note = ''; this.entry = null; this.id = this.collect ? this.mine : -1;
     if (from) { this.dirty = true; await this.kit.refill(from, this.sheet, this.row); await this.find(); if (this.gone) return; }
     await this.read(); if (this.gone) return;
-    this.body.inert = false; this.el.scrollTop = 0;
+    this.body.inert = false; this.el.scrollTop = 0; this.idle?.restart();
     // On touch screens the keyboard would cover the form before it has been seen.
     const input = this.fields.find(f => f.input)?.input; if (input && !matchMedia('(pointer: coarse)').matches) input.focus(); else this.head.focus();
   }

@@ -31,6 +31,10 @@ export interface FormOptions {
   only?: boolean;
   /** One blank form after another, for a tablet that people share. Nobody sees earlier entries or the sheet, the book isn't kept on the device, and an entry is forgotten once the service has accepted it. Needs `service`. */
   mode?: 'collect';
+  /** With `mode: 'collect'`: a form that nobody has touched for this many minutes clears itself. 5 if left out; `false` for never. */
+  clearAfter?: number | false;
+  /** For how many seconds before that it asks whether someone is still there. 30 if left out, and never more than half the time. */
+  clearWarning?: number;
 }
 export interface Host {
   home: string; user: string; services: Record<string, Service>;
@@ -126,6 +130,7 @@ export class Kit {
     if (!s) throw this.host.refuse('unknown', `There is no sheet called "${name}".`);
     const { mode, service } = this.options(s.name);
     if (mode && !service) throw this.host.refuse('unknown', words.noTarget(s.name));
+    for (const k of ['clearAfter', 'clearWarning'] as const) { const n: unknown = this.options(s.name)[k]; if (mode && n !== undefined && !(k === 'clearAfter' && n === false) && !(typeof n === 'number' && n > 0 && n <= 1440)) throw this.host.refuse('bad_value', words.badTime(k)); }
     if (mode && row !== undefined) throw this.host.refuse('bad_range', words.onlyNew(s.name));
     await this.turn(s.id); this.form?.close();
     this.form = new Form(this, g, s.id, this.options(s.name), () => { this.form = null; });

@@ -19,10 +19,11 @@ const sheet = (id, name, columns, cells = []) => ({ id, name, rowOrder: [{ from:
 const BOOK = { gridlet: '0.1', name: 'Clinic', region: 'en-GB', names: [], looks: [], scripts: [], sheets: [
   sheet('s1', 'Visits', [{ id: 0, name: 'name', checks: [{ check: 'needed' }] }, { id: 1, name: 'age', checks: [{ check: 'number', min: 1, max: 120 }] }, { id: 2, name: 'day', checks: [{ check: 'date' }] }, { id: 3, name: 'code', checks: [{ check: 'pattern', regex: '\\d{4}' }] }, { id: 4, name: 'next year', rule: src('age + 1') }]),
   sheet('s2', 'Count', [{ id: 0, name: 'all' }], [{ row: 1, col: 0, content: { t: 'formula', src: src('count(Visits.name)') } }]) ] };
-async function start(t, options = {}, { ctx, behave } = {}) {
+async function start(t, options = {}, { ctx, behave, clock } = {}) {
   if (behave !== undefined || !ctx) { service.behave = behave ?? (() => undefined); service.requests.length = 0; service.taken.clear(); }
   const own = !ctx; ctx ??= await browser.newContext({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true, locale: 'en-GB' }); const p = await ctx.newPage(), errors = []; p.setDefaultTimeout(7000);
   p.on('pageerror', e => errors.push(String(e.stack))); p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });
+  if (clock) await p.clock.install();
   await p.goto(site.url + '/test.html'); await p.waitForFunction(() => !!globalThis.T); t.after(async () => { if (own) await ctx.close(); assert.deepEqual(errors, []); });
   await p.evaluate(o => T.make({ extensions: ['forms'], scripts: true, services: { clinic: { url: '/service/clinic' } }, forms: { Visits: { service: 'clinic', mode: 'collect' } }, ...o }), { book: BOOK, ...options });
   const root = p.locator('#a'), form = p.locator('.form'), field = n => form.getByLabel(n, { exact: true }).and(form.locator('input,select')), press = n => form.getByRole('button', { name: n, exact: true }).click(), blank = async () => { await until(() => form.locator('.fields').evaluate(e => !e.inert && e.children.length > 0), true); assert.deepEqual(await form.locator('.fields input').evaluateAll(l => l.map(i => i.value)), ['', '', '', '']); };
@@ -92,4 +93,25 @@ test('what the host changes meanwhile stays, and no two rows share a name', asyn
 test('earlier rows can\'t be opened, and it needs a service', async t => {
   const s = await start(t), say = f => s.p.evaluate(f); assert.match(await say(() => T.g.openForm('Visits', 2).then(() => '', e => `${e.code} ${e.message}`)), /^bad_range "Visits" only collects new entries/);
   await s.p.evaluate(b => T.make({ extensions: ['forms'], book: b, forms: { Visits: { mode: 'collect' } } }, 'b'), BOOK); assert.match(await say(() => T.g.openForm('Visits').then(() => '', e => `${e.code} ${e.message}`)), /^unknown No service is set/);
+});
+const timed = (t, more, extra) => start(t, { forms: { Visits: { service: 'clinic', mode: 'collect', ...more } } }, extra);
+/** Moves the page's clock on. */
+const later = (p, seconds) => p.clock.fastForward(seconds * 1000);
+test('a form that someone left asks, then clears itself', async t => {
+  const s = await timed(t, {}, { clock: true }), { p, form, field } = s, ask = form.getByRole('alertdialog');
+  await later(p, 3600); assert.equal(await ask.count(), 0); // nothing to clear
+  await s.fill('Zebedee'); await later(p, 260); assert.equal(await ask.count(), 0); await field('age').focus(); await p.keyboard.press('ArrowLeft'); await later(p, 260); assert.equal(await ask.count(), 0); // touched meanwhile
+  await later(p, 15); await until(() => ask.textContent(), /Are you still there\?This form clears itself in \d\d seconds\.I'm still here/); await s.shot('collect-idle');
+  await ask.getByRole('button').click(); await until(() => ask.count(), 0); assert.equal(await field('name').inputValue(), 'Zebedee'); await later(p, 265); assert.equal(await ask.count(), 0);
+  await later(p, 10); await ask.waitFor(); await p.keyboard.press('Enter'); await until(() => ask.count(), 0); assert.deepEqual(service.requests, []); assert.equal(await field('name').inputValue(), 'Zebedee');
+  await later(p, 275); await ask.waitFor(); await later(p, 31); await until(() => ask.count(), 0); await s.blank(); assert.ok(!/Zebedee/.test(await everywhere(p)));
+  // Still in the box, so not yet in the sheet. And asleep past the whole time: no question, as nobody is there.
+  await field('name').click(); await p.keyboard.type('Yol'); await later(p, 3600); await s.blank(); assert.equal(await ask.count(), 0); assert.ok(!/Yol/.test(await everywhere(p)));
+  await s.fill('Xavier'); await s.press('Submit'); await until(s.state, 'Sent.'); await later(p, 301); await s.blank(); assert.equal(await ask.count(), 0); assert.equal(await form.locator('h2').textContent(), 'Visits');
+});
+test('the times can be set, and what needed fixing isn\'t lost', async t => {
+  const s = await timed(t, { clearAfter: 1, clearWarning: 20 }, { clock: true, behave: () => [422, { message: 'No.' }] }), { p, form } = s, ask = form.getByRole('alertdialog');
+  await s.fill('Zebedee'); await s.press('Submit'); await until(s.state, 'No.'); await later(p, 35); assert.equal(await ask.count(), 0); await later(p, 8); await until(() => ask.textContent(), /in 1\d seconds/); await later(p, 21); await s.blank(); assert.deepEqual(await s.list(), ['fix']); assert.equal(await form.getByRole('button', { name: '1 needs fixing' }).count(), 1);
+  const off = await timed(t, { clearAfter: false }, { clock: true }); await off.fill('Yolanda'); await later(off.p, 86400); await off.p.waitForTimeout(100); assert.equal(await off.field('name').inputValue(), 'Yolanda'); assert.equal(await off.form.getByRole('alertdialog').count(), 0);
+  for (const [k, v] of [['clearAfter', 0], ['clearAfter', '5'], ['clearAfter', -1], ['clearWarning', false], ['clearWarning', 9999]]) assert.match(await off.p.evaluate(async ([b, k, v]) => { await T.make({ extensions: ['forms'], book: b, services: { c: { url: '/service/c' } }, forms: { Visits: { service: 'c', mode: 'collect', [k]: v } } }, 'x' + k + v); return T.g.openForm('Visits').then(() => '', e => `${e.code} ${e.message}`); }, [BOOK, k, v]), new RegExp(`^bad_value ${k} must be`));
 });
