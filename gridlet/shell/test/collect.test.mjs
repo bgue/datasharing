@@ -90,6 +90,11 @@ test('what the host changes meanwhile stays, and no two rows share a name', asyn
   await s.press('New entry'); await s.blank(); await p.evaluate(async b => { b.sheets[1].cells = [{ row: 1, col: 0, content: { t: 'text', v: 'new' } }]; await T.g.load(b); }, structuredClone(BOOK)); await s.fill('Xavier'); await s.press('Submit'); await until(s.state, 'Sent.'); assert.deepEqual(await p.evaluate(() => T.g.read('Count!a2:a2')), [['new']]);
   assert.equal(new Set(service.requests.map(r => r.entry.rows[0].id)).size, 3);
 });
+test('what is being typed stays when the sheet changes', async t => {
+  const s = await start(t), { p, field } = s; await s.blank(); await field('name').click(); await p.keyboard.type('Zeb');
+  await p.evaluate(() => T.g.set('Count!b2', 'kept')); await p.waitForTimeout(300); assert.equal(await field('name').inputValue(), 'Zeb'); await p.keyboard.type('edee');
+  await s.press('Submit'); await until(s.state, 'Sent.'); assert.equal(service.requests[0].entry.rows[0].values.name, 'Zebedee');
+});
 test('earlier rows can\'t be opened, and it needs a service', async t => {
   const s = await start(t), say = f => s.p.evaluate(f); assert.match(await say(() => T.g.openForm('Visits', 2).then(() => '', e => `${e.code} ${e.message}`)), /^bad_range "Visits" only collects new entries/);
   await s.p.evaluate(b => T.make({ extensions: ['forms'], book: b, forms: { Visits: { mode: 'collect' } } }, 'b'), BOOK); assert.match(await say(() => T.g.openForm('Visits').then(() => '', e => `${e.code} ${e.message}`)), /^unknown No service is set/);
@@ -111,7 +116,7 @@ test('a form that someone left asks, then clears itself', async t => {
 });
 test('the times can be set, and what needed fixing isn\'t lost', async t => {
   const s = await timed(t, { clearAfter: 1, clearWarning: 20 }, { clock: true, behave: () => [422, { message: 'No.' }] }), { p, form } = s, ask = form.getByRole('alertdialog');
-  await s.fill('Zebedee'); await s.press('Submit'); await until(s.state, 'No.'); await later(p, 35); assert.equal(await ask.count(), 0); await later(p, 8); await until(() => ask.textContent(), /in 1\d seconds/); await later(p, 21); await s.blank(); assert.deepEqual(await s.list(), ['fix']); assert.equal(await form.getByRole('button', { name: '1 needs fixing' }).count(), 1);
+  await s.fill('Zebedee'); await s.press('Submit'); await until(s.state, 'No.'); await until(async () => await s.form.locator('.fields').evaluate(e => !e.inert) && await s.field('name').inputValue({ timeout: 500 }).catch(() => ''), 'Zebedee'); await later(p, 35); assert.equal(await ask.count(), 0); await later(p, 8); await until(() => ask.textContent(), /in 1\d seconds/); await later(p, 21); await s.blank(); assert.deepEqual(await s.list(), ['fix']); assert.equal(await form.getByRole('button', { name: '1 needs fixing' }).count(), 1);
   const off = await timed(t, { clearAfter: false }, { clock: true }); await off.fill('Yolanda'); await later(off.p, 86400); await off.p.waitForTimeout(100); assert.equal(await off.field('name').inputValue(), 'Yolanda'); assert.equal(await off.form.getByRole('alertdialog').count(), 0);
   for (const [k, v] of [['clearAfter', 0], ['clearAfter', '5'], ['clearAfter', -1], ['clearWarning', false], ['clearWarning', 9999]]) assert.match(await off.p.evaluate(async ([b, k, v]) => { await T.make({ extensions: ['forms'], book: b, services: { c: { url: '/service/c' } }, forms: { Visits: { service: 'c', mode: 'collect', [k]: v } } }, 'x' + k + v); return T.g.openForm('Visits').then(() => '', e => `${e.code} ${e.message}`); }, [BOOK, k, v]), new RegExp(`^bad_value ${k} must be`));
 });

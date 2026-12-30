@@ -17,7 +17,7 @@ const FILES = ['gridlet.js', 'gridlet-worker.js', 'gridlet_core.wasm', 'gridlet_
 const POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; worker-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'";
 /** Entries made before a form ended still count if they come soon after: a tablet may have been offline. */
 const LATE = 14 * 864e5;
-export const LIMITS = { entry: 256 * 1024, book: 4 * 1024 * 1024, rows: 50, entries: 100_000, held: 200 * 1024 * 1024, connections: 1000, idle: 60_000, waiting: 200, perMinute: 120, tries: 10 };
+export const LIMITS = { entry: 256 * 1024, book: 4 * 1024 * 1024, rows: 50, entries: 100_000, held: 200 * 1024 * 1024, connections: 1000, idle: 60_000, life: 30 * 60_000, waiting: 200, perMinute: 120, tries: 10 };
 
 class Say extends Error { constructor(status, body, headers = {}) { super(String(status)); Object.assign(this, { status, body: typeof body === 'string' ? { message: body } : body, headers }); } }
 /** So many a minute for each address, and as many at once. */
@@ -146,6 +146,8 @@ export async function start({ data, port = 8080, host = '127.0.0.1', proxy = fal
     });
   });
   server.maxConnections = most.connections; server.maxRequestsPerSocket = 200; server.setTimeout(most.idle); // also ends those who never read what they asked for
+  // Reading a little now and then isn't idle, so there is an end to every connection.
+  server.on('connection', c => { const end = setTimeout(() => c.destroy(), most.life); c.once('close', () => clearTimeout(end)); });
   await new Promise((ok, no) => { server.once('error', no); server.listen(port, host, ok); });
   return { port: server.address().port, store, connections: () => new Promise(ok => server.getConnections((_, n) => ok(n))), close: async () => { server.closeAllConnections(); await new Promise(r => server.close(r)); await checker.close(); store.close(); } };
 }

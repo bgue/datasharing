@@ -170,7 +170,7 @@ export class Form {
         f.input.hidden = false;
         const now = f.date ? v.t === 'date' ? iso(v.v).slice(0, 10) : '' : v.t === 'text' ? v.v : (v.t === 'number' || v.t === 'bool') && listOf(f.checks) ? String(v.v) : texts[i]!.text!, to = f.input;
         if (texts[i]!.text![0] === '\'') f.text = true; // text that would be read as something else
-        if (to.value === f.was || !this.edited) { // else more has been typed meanwhile
+        if (to.value === f.was) { // else more has been typed meanwhile
           if (to instanceof HTMLSelectElement) { const o = [...to.options].find(o => o.value.toLowerCase() === now.toLowerCase()); if (o) f.was = to.value = o.value; else { to.add(new Option(now, now)); f.was = to.value = now; } }
           else { if (to.value !== now) to.value = now; f.was = to.value; }
         }
