@@ -18,6 +18,7 @@ export const words = {
   addButton: (label: string) => `Put a "${label}" button above the sheet`,
   buttonAdded: (label: string) => `The "${label}" button is above the sheet now.`,
   starter: 'on click of [My button]\n  tell "Hello!"\nend\n',
+  changeDialog: 'Change the dialog', onlyHere: 'This dialog can only be changed here.',
   // Names of steps in the undo list.
   labels: { save: 'Change script', remove: 'Delete script', button: 'Add button' },
 };

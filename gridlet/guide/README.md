@@ -125,7 +125,7 @@ Other parts are `cell`, `row-number`, `total`, `selection`, `line`, `button`, `m
 | `keep` | Saves on this device, under this name |
 | `readOnly: true` | People can look and copy, not change. Your code still can |
 | `region: 'de-DE'` | How dates and numbers are read and shown |
-| `scripts: true` | People can write scripts and give them buttons |
+| `scripts: true` | People can write scripts, put dialogs together, and give them buttons |
 | `services` | Your web addresses that scripts and forms may use |
 | `extensions: ['files', 'excel', 'forms']` | People can open and save files; Excel files; forms that wait while offline. Each is downloaded when first used |
 | `trusted: false` | For a book from a stranger: its scripts stay off |

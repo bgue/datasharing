@@ -7,7 +7,7 @@ const kb = files => files.reduce((n, f) => { const b = readFileSync(new URL('dis
 const budgets = [
   { what: 'everyone downloads', files: ['gridlet.js', 'gridlet-worker.js', 'gridlet_core.wasm'], limit: 300, goal: 300 },
   { what: 'sheets with scripts, besides', files: ['gridlet_scripts.wasm'], limit: 65 },
-  { what: 'the script editor', files: ['gridlet-writer.js'], limit: 6 },
+  { what: 'the script editor and dialog builder', files: ['gridlet-writer.js'], limit: 10 },
   { what: 'opening and saving files', files: ['gridlet-files.js'], limit: 11 },
   { what: 'the excel extension', files: ['gridlet-excel.js'], limit: 20 },
   { what: 'the forms extension', files: ['gridlet-forms.js'], limit: 15 },

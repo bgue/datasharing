@@ -84,14 +84,17 @@ export class Player {
   destroy() { this.gone = true; this.due = []; clearTimeout(this.moved); removeEventListener('online', this.online); removeEventListener('offline', this.offline); this.finished(); }
 
   /** Opens the script editor, at a mistake if there is one. */
-  async write(wrong?: Wrong) {
+  async write(wrong?: Wrong) { await (await this.tools())?.open(wrong); }
+  /** Opens a window to put a dialog together. */
+  async build() { await (await this.tools())?.build(); }
+  private async tools() {
     const { g, needs } = this;
     if (!this.writer) {
-      let made; try { made = await needs.writer!(); } catch (e) { if (!this.gone) g.notes.show((e as Error).message); return; }
-      if (this.gone) return;
+      let made; try { made = await needs.writer!(); } catch (e) { if (!this.gone) g.notes.show((e as Error).message); return null; }
+      if (this.gone) return null;
       this.writer ??= new made.Writer(g, needs, (script, handler, what) => this.run(script, handler, what)); // two taps
     }
-    await this.writer.open(wrong);
+    return this.writer;
   }
 
   /** Runs every script that has a handler for this. */

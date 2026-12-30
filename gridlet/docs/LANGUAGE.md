@@ -190,7 +190,7 @@ end
 - `on change of item` inside a dialog can fill in other fields: `set dialog.price to …`. It runs when the person has finished with the field. It can also ask, call, or open another dialog.
 - `with` fills fields in beforehand.
 - The answer is a record holding every field, plus `button`: the one pressed, or `blank` if the dialog was closed.
-- *Later:* **Do… → Add a dialog** builds one by adding and dragging fields, and writes these lines. Both views stay in step.
+- **Do… → Add a dialog** puts one together by filling in, with a question for every named column to begin with, and writes these lines, a button and what happens with the answers. **Change the dialog** in the script editor opens it the same way again. Lines it doesn't know, such as `on check`, stay as they are written.
 - Dialogs follow the host's CSS through the parts `dialog`, `field` and `button`. They trap keyboard focus, announce problems, and fill the screen on phones.
 - A host can replace them with its own by handling the `dialog` event (SPEC section 8).
 - Not planned yet: dialogs with several pages, pictures, tables inside dialogs, or panels that stay open beside the sheet.
@@ -390,7 +390,7 @@ NAME       = letter { letter | digit | "_" } | "[" { any except "]" } "]" ;
 
 - **Record what I do** turns actions into readable steps, using names rather than addresses where they exist, and `do "…"` for the rest.
 - **The editor** suggests the next valid words, closes blocks, and shows problems in the margin in plain words.
-- **Add a function** and **Add a dialog** in **Do…** write a working starter to change.
+- *Later:* **Add a function** in **Do…** writes a working starter to change.
 - **Step** runs one line at a time, highlighting the cells it touches and the current variable values.
 - Buttons are placed on the sheet from **Do… → Add a button**.
 

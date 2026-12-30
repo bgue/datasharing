@@ -13,6 +13,7 @@ export interface Action { label: string; run: () => unknown; key?: string; /** W
 export interface Around {
   outline(): Promise<{ sheet: OutlineSheet; /** The id of the column at a position. */ id(col: number): Promise<ColId> }>;
   scripts?: () => void;
+  dialog?: () => void;
   buttons(): { label: string; run: () => void }[];
   style(): void;
   name(col: number, was: string): void;
@@ -103,6 +104,7 @@ export async function actions(g: Grid, around: Around): Promise<Action[]> {
   // A form needs to know which row is the headings.
   out.push(...around.forms?.(s, at.row, col, () => id(col), async () => { if (topIsHeadings(g, s)) await change(words.labels.headings, { op: 'headings', sheet, rows: 1 }); }) ?? [], ...around.files());
   if (around.scripts) act(words.scripts, around.scripts);
+  if (around.dialog) act(words.dialog, around.dialog);
   const { el } = g.line;
   out.push({ label: el.hidden ? words.showLine : words.hideLine, safe: true, run: () => { el.hidden = !el.hidden; if (el.hidden) g.notes.show(words.hidden, { label: words.undo, run: () => { el.hidden = false; } }); } });
   return g.editor.box.readOnly ? out.filter(a => a.safe) : out;

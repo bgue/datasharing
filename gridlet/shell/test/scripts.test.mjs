@@ -171,6 +171,42 @@ test('the editor: write, see mistakes at their line, run, add a button, undo, de
   await p.evaluate(() => T.make({}, 'b')); const b = p.locator('#b'); await b.getByRole('button', { name: 'Do…' }).click(); await b.getByRole('button', { name: 'Add up column A' }).waitFor(); assert.equal(await b.getByRole('button', { name: 'Scripts…' }).count(), 0);
 });
 
+for (const device of ['desktop', 'phone']) test(`a dialog is put together, tried, and changed, on a ${device}`, async t => {
+  const p = await open(t, '/test.html', device), s = await stall(p, {}, { scripts: true }), { dialog } = s, press = name => dialog.getByRole('button', { name, exact: true }).click(), folds = dialog.locator('.fold b'), said = dialog.locator('.say');
+  const field = name => dialog.getByLabel(name, { exact: true }), rows = () => p.evaluate(() => T.g.read('a4:d5')), source = () => p.evaluate(() => T.g.save().then(b => b.scripts.map(s => s.source))), fold = name => dialog.locator('.fold', { hasText: name }).click();
+  await s.button('Do…').click(); await press('Add a dialog…'); await dialog.getByText('What it asks').waitFor();
+  // A question for every column, except the one that works itself out.
+  assert.deepEqual(await folds.allTextContents(), ['Item', 'Price', 'Many']); assert.deepEqual(await dialog.locator('.fold span').allTextContents(), ['A few words', 'A number', 'A number']); assert.equal(await field('What is it for?').inputValue(), 'Add to Shop'); await shot(p, `build-${device}`);
+  await field('What is it for?').fill('New [thing]'); await press('Done'); await until(() => said.textContent(), "This name can't have [ or ] in it."); await field('What is it for?').fill('New thing'); assert.equal(await said.textContent(), '');
+  await fold('Item'); await field('Question').fill('What is it called?'); await field('Must be answered').check(); await until(() => folds.first().textContent(), 'What is it called?');
+  await press('+ Question'); await press('Done'); await until(() => said.textContent(), 'Write the question first.'); await field('Question').fill('What colour?'); await field('Kind of answer').selectOption('one'); await press('Done'); await until(() => said.textContent(), 'Write at least one choice.');
+  await field('The choices, one on each line').fill('Red\n\nBlue "sky"\nRed'); assert.equal(await field('The answer goes in').inputValue(), ''); await shot(p, `build-choices-${device}`);
+  await press('Move up'); await press('Move up'); assert.deepEqual(await folds.allTextContents(), ['What is it called?', 'What colour?', 'Price', 'Many']); assert.equal(await dialog.locator('.fold span').nth(1).textContent(), 'Choose one, not kept'); assert.equal(await dialog.getByRole('button', { name: 'Move up' }).evaluate(b => b.getRootNode().activeElement === b), true);
+  await fold('Many'); await field('The answer goes in').selectOption('price'); await press('Done'); await until(() => said.textContent(), 'Two questions go in the same column.'); await field('The answer goes in').selectOption('many');
+  await press('+ Text'); await field('Text').fill('Nearly there.'); await press('Done'); await until(() => dialog.count(), 0); await until(() => s.note.locator('span').first().textContent().catch(() => ''), '"New thing" is above the sheet now.');
+  const [first] = await source(); assert.match(first, /^dialog \[New thing\]\n  title "New thing"\n  field item "What is it called\?" needed\n  field colour "What colour\?" from list\("Red", "Blue ""sky"""\)\n/); assert.match(first, /insert row in Shop with item: answer\.item, price: answer\.price, many: answer\.many\n/);
+  // It works, and is one step to undo.
+  await s.button('Try it').click(); await dialog.getByLabel(/What is it called/).fill('Rice'); await dialog.getByLabel('Blue "sky"').check(); await dialog.getByLabel('Price').fill('2'); await dialog.getByLabel('Many').fill('6'); await shot(p, `built-${device}`); await press('Add'); await until(rows, [['Rice', 2, 6, 12], [null, null, null, null]]);
+  await p.evaluate(() => T.g.undo()); await until(rows, [[null, null, null, null], [null, null, null, null]]); await p.evaluate(() => T.g.undo()); await until(() => s.button('New thing').count(), 0); assert.deepEqual(await source(), []); await p.evaluate(() => T.g.redo()); await s.button('New thing').waitFor();
+  // From the script and back. What was written there by hand stays.
+  await scripts(s.button); const area = dialog.getByRole('textbox', { name: 'The script' }); await until(async () => (await area.inputValue()).startsWith('dialog [New thing]'), true);
+  await area.fill(first.replace('  buttons', '  text "Costs " & dialog.price * dialog.many # live\n  buttons').replace('Red', 'Green')); await press('Change the dialog'); await dialog.getByText('What it asks').waitFor();
+  assert.deepEqual(await folds.allTextContents(), ['What is it called?', 'What colour?', 'Price', 'Many', 'Nearly there.', 'text "Costs " & dialog.price * dialog.many # live']); assert.equal(await field('When it is filled in').inputValue(), 'Shop');
+  await dialog.getByRole('button', { name: 'Many A number' }).click(); await press('Remove'); await field('At its top').fill('Something new'); await p.keyboard.press('Escape'); await until(() => said.textContent(), 'Close again to leave without saving.'); await press('Show the script'); await until(async () => /title "Something new"/.test(await area.inputValue()), true);
+  const now = await area.inputValue(); assert.match(now, /price: answer\.price\n/); assert.match(now, /\n  text "Costs " & dialog\.price \* dialog\.many # live\n  buttons "Add", "Cancel"\nend\n/);
+  // Now that line asks for something that has gone, which is said at the line.
+  await press('Run'); await until(async () => /many/.test(await dialog.locator('.oops').textContent()), true); await press('Close');
+});
+
+test('a dialog that only says thank you, and one that only the script can change', async t => {
+  const p = await open(t), s = await stall(p, { One: 'set b1 to 3' }, { scripts: true }), { dialog } = s, press = name => dialog.getByRole('button', { name, exact: true }).click(), field = name => dialog.getByLabel(name, { exact: true });
+  await s.button('Do…').click(); await press('Add a dialog…'); await field('When it is filled in').selectOption(''); await field('What is it for?').fill('One'); for (let i = 0; i < 3; i++) { await dialog.locator('.fold').first().click(); await press('Remove'); }
+  await press('Done'); await until(() => dialog.locator('.say').textContent(), 'Add a question first.'); await press('+ Question'); await field('Question').fill('What is your name?'); assert.equal(await field('The answer goes in').count(), 0); await press('Done');
+  await s.button('One 2').click(); await dialog.getByLabel('What is your name?').fill('Ann'); await press('OK'); await until(() => s.note.textContent(), 'Thank you.');
+  await scripts(s.button); assert.equal(await dialog.getByRole('button', { name: 'Change the dialog' }).count(), 0); await dialog.locator('nav').getByRole('button', { name: 'One 2' }).click(); const area = dialog.getByRole('textbox', { name: 'The script' });
+  await area.fill((await area.inputValue()).replace('"What is your name?"', '(\n"x")')); await press('Change the dialog'); await until(async () => (await dialog.locator('.say').textContent()) !== '', true); assert.ok(await area.isVisible());
+});
+
 for (const device of Object.keys(DEVICES)) test(`the lemonade stand on a ${device}`, async t => {
   const p = await open(t, '/', device), root = p.locator('grid-let'), button = name => root.getByRole('button', { name, exact: true }), dialog = root.getByRole('dialog');
   const cell = (r, c) => root.locator(`.body [aria-rowindex="${r + 2}"] > [aria-colindex="${c + 2}"]`);

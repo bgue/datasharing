@@ -1,4 +1,6 @@
 import type { Op, Script } from '../c1';
+import { Builder } from './builder';
+import { dialogsIn } from './dialog-text';
 import type { Grid } from '../grid/grid';
 import { make } from '../grid/rows';
 import { box, button, cross } from './parts';
@@ -31,6 +33,8 @@ export class Writer {
   private say = make('span', 'say', { role: 'status' });
   private more = button('quiet', words.next, () => this.nextMistake());
   private place = button('quiet', '', () => { void this.addButton(); });
+  private shape = button('quiet', words.changeDialog, () => { void this.reshape(); });
+  private builder: Builder;
   private list: Script[] = [];
   private labels: string[] = [];
   private id = '';
@@ -47,7 +51,8 @@ export class Writer {
     this.dialog.append(
       make('header', '', {}, make('h2', '', { id: 'scripts' }, words.scripts), cross(words.closeEditor, () => { void this.close(); })), this.nav,
       make('div', 'code', {}, this.side, this.area, this.oops),
-      make('div', 'foot', {}, this.say, this.more, this.place, button('quiet', words.remove, () => { void this.remove(); }), button('key plain', words.save, () => { void this.check(); }), button('key', words.run, () => { void this.run(); })));
+      make('div', 'foot', {}, this.say, this.more, this.place, this.shape, button('quiet', words.remove, () => { void this.remove(); }), button('key plain', words.save, () => { void this.check(); }), button('key', words.run, () => { void this.run(); })));
+    this.builder = new Builder(g, needs, play, (script, message) => { this.id = script; void this.open(message ? { script, handler: '', message } : undefined); });
     this.area.addEventListener('scroll', () => this.follow());
     this.area.addEventListener('input', () => { this.mistakes = []; this.say.textContent = ''; this.draw(); });
     for (const e of ['keyup', 'click']) this.area.addEventListener(e, () => this.point());
@@ -73,6 +78,16 @@ export class Writer {
     this.area.focus();
     if (at) this.judge(wrong!.message); else this.toLine(1);
   }
+  /** Puts a new dialog together. */
+  build() { return this.builder.begin(); }
+  /** Changes the dialog that the caret is in, or else the nearest above, by filling in. */
+  private async reshape() {
+    if (!await this.check()) return;
+    const source = this.area.value, all = dialogsIn(source), at = all.findLast(l => l < this.line()) ?? all[0]!;
+    this.dialog.close();
+    if (await this.builder.change({ id: this.id, source }, at)) return;
+    this.dialog.showModal(); this.toLine(at + 1); this.area.focus(); this.say.textContent = words.onlyHere;
+  }
   private async read() {
     const got = await this.needs.scripts().catch(() => null);
     if (got) { this.list = got.scripts; this.labels = got.buttons; }
@@ -94,6 +109,7 @@ export class Writer {
     this.side.replaceChildren(...value.split('\n').map((_, i) => make('span', bad.has(i + 1) ? 'bad' : '', {}, String(i + 1))));
     const missing = this.missing();
     this.place.hidden = !missing; this.place.textContent = missing ? words.addButton(missing) : '';
+    this.shape.hidden = !dialogsIn(value).length;
     this.more.hidden = this.mistakes.length < 2;
     this.point();
     this.follow();

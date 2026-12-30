@@ -1,0 +1,23 @@
+// Every text a person can see or hear while putting a dialog together.
+export const words = {
+  make: 'Add a dialog', change: 'Change a dialog', close: 'Close',
+  called: 'What is it for?', calledHint: 'This is on its button and at its top.', called1: 'Add something',
+  addTo: (sheet: string) => `Add to ${sheet}`,
+  title: 'At its top',
+  asks: 'What it asks', noLabel: 'New question', question: 'Question', kind: 'Kind of answer',
+  kinds: { text: 'A few words', long: 'A longer text', number: 'A number', date: 'A date', yesno: 'Yes or no', one: 'Choose one', several: 'Choose several' },
+  choices: 'Choices', typed: 'I type them', column: (sheet: string, column: string) => `Whatever is in ${sheet}, ${column}`, written: 'As written in the script',
+  list: 'The choices, one on each line', needed: 'Must be answered',
+  text: 'Text', says: 'Some text to read', byHand: 'Written in the script',
+  goes: 'The answer goes in', nowhere: 'Nowhere', notKept: ', not kept',
+  up: 'Move up', down: 'Move down', remove: 'Remove', gone: 'Removed.',
+  addQuestion: '+ Question', addText: '+ Text',
+  then: 'When it is filled in', addRow: (sheet: string) => `Add a row to ${sheet}`, thanks: 'Say thank you',
+  own: 'What happens with the answers is written in the script.',
+  script: 'Show the script', done: 'Done',
+  add: 'Add', cancel: 'Cancel', ok: 'OK',
+  leaveAnyway: 'Close again to leave without saving.',
+  mistakes: { name: 'Say what it is for.', letters: "This name can't have [ or ] in it.", none: 'Add a question first.', label: 'Write the question first.', text: 'Write the text first.', choices: 'Write at least one choice.', twice: 'Two questions go in the same column.', where: 'Say where at least one answer goes.' },
+  made: (button: string) => `"${button}" is above the sheet now.`, changed: 'The dialog is changed.', tryIt: 'Try it',
+  labels: { make: 'Add dialog', change: 'Change dialog' },
+};
