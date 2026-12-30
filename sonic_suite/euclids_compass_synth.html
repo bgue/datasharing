@@ -35,7 +35,9 @@
         <option value="axiomatic">Skipping (3-5-8)</option>
         <option value="bells">Clock tower (5-7-11)</option>
         <option value="sparse">Lots of space (4-5-9)</option>
+        <option value="currulao">Currulao, Colombia (12-12-12)</option>
       </select></label>
+    <label class="t">Sound <select id="soundSelect"><option value="notes">Notes</option><option value="drums">Drums</option></select></label>
     <label class="t">Key <select id="rootSelect">
         <option value="55">A</option>
         <option value="61.74" selected>B</option>
@@ -184,8 +186,42 @@
       analyser.connect(audioCtx.destination);
     }
 
+    // Drums: a big drum, a hand drum and a seed shaker, after the marimba bands of Colombia's Pacific coast.
+    // Three strokes each. The place in a group of three picks one, counting in the order the corners reach the top.
+    function drums() { return document.getElementById('soundSelect').value === 'drums'; }
+    function stroke(ring, i) { return ((ring.sides - i) % ring.sides) % 3; }
+    let hissBuf = null;
+    function playDrum(ring, stepIdx, time) {
+      const k = stroke(ring, stepIdx), out = audioCtx.createGain(); out.gain.value = ring.vol; out.connect(compressor);
+      if (ring.id === 1) out.connect(delayNode);
+      const tone = (type, from, to, vol, len) => {
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.type = type;
+        o.frequency.setValueAtTime(from, time); o.frequency.exponentialRampToValueAtTime(to, time + 0.05);
+        g.gain.setValueAtTime(0.0001, time); g.gain.linearRampToValueAtTime(vol, time + 0.003); g.gain.exponentialRampToValueAtTime(0.0005, time + len);
+        o.connect(g); g.connect(out); o.start(time); o.stop(time + len + 0.03);
+      };
+      const hiss = (type, hz, q, vol, len, rise) => {
+        if (!hissBuf) { hissBuf = audioCtx.createBuffer(1, audioCtx.sampleRate, audioCtx.sampleRate); const d = hissBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+        const n = audioCtx.createBufferSource(), f = audioCtx.createBiquadFilter(), g = audioCtx.createGain(); n.buffer = hissBuf; f.type = type; f.frequency.value = hz; f.Q.value = q;
+        g.gain.setValueAtTime(0.0001, time); g.gain.linearRampToValueAtTime(vol, time + (rise || 0.002)); g.gain.exponentialRampToValueAtTime(0.0005, time + len);
+        n.connect(f); f.connect(g); g.connect(out); n.start(time, Math.random() * 0.5, len + 0.05);
+      };
+      const d = ring.decay;
+      if (ring.id === 0) {
+        if (k === 2) { tone('sine', 120, 66, 0.95, d); hiss('lowpass', 420, 0.7, 0.25, 0.05); }        // open
+        else if (k === 0) { tone('sine', 105, 74, 0.55, Math.min(0.13, d)); hiss('lowpass', 500, 0.7, 0.2, 0.04); }   // stick pressed into the skin
+        else { tone('triangle', 900, 780, 0.12, 0.04); hiss('bandpass', 1900, 2.5, 0.5, 0.035); }      // stick on the wooden side
+      } else if (ring.id === 1) {
+        if (k === 2) { tone('sine', 270, 212, 0.6, d); tone('sine', 430, 390, 0.12, d * 0.4); hiss('bandpass', 900, 1, 0.12, 0.03); }   // open
+        else { tone('triangle', 400, 330, 0.2, 0.06); hiss('bandpass', 1500, 1.2, 0.5, 0.06); }        // slap
+      } else {
+        if (k === 0) hiss('highpass', 5200, 0.6, 0.3, 0.05); else hiss('highpass', 4300, 0.6, 0.22, Math.max(0.08, d), 0.03);   // short, then long
+      }
+    }
+
     function triggerVoice(ring, stepIdx, time) {
       if (!audioCtx || ring.muted) return;
+      if (drums()) { playDrum(ring, stepIdx, time); return; }
       const ratioIdx = (stepIdx + ring.id * 2) % JI_RATIOS.length;
       const harmonicRatio = JI_RATIOS[ratioIdx];
       const baseFreq = rootFreq * (ring.id === 0 ? 1 : ring.id === 1 ? 2 : 4) * harmonicRatio;
@@ -259,7 +295,7 @@
         const card = document.createElement('div');
         card.className = 'panel hoop';
         card.innerHTML = `
-          <div class="row"><i style="background:${ring.color}"></i><h2>${ring.name}</h2>
+          <div class="row"><i style="background:${ring.color}"></i><h2>${drums() ? ['Outer ring: big drum', 'Middle ring: hand drum', 'Inner ring: shaker'][idx] : ring.name}</h2>
             <button class="b" data-action="euclid" data-id="${idx}" type="button">Spread out</button>
             <button class="b" data-action="mute" data-id="${idx}" type="button" aria-pressed="${!ring.muted}" aria-label="${ring.name}">${ring.muted ? 'Off' : 'On'}</button></div>
           <div class="four" style="--accent:${ring.color}">
@@ -285,6 +321,7 @@
       if (Number.isNaN(id) || !prop) return;
       const ring = rings[id];
       const val = Number(e.target.value);
+      if (ring[prop] === val) return;
       ring[prop] = val;
 
       if (prop === 'sides') {
@@ -322,7 +359,7 @@
       isPlaying = !isPlaying;
       document.getElementById('playIcon').textContent = isPlaying ? '❚❚' : '▶';
       document.getElementById('playLabel').textContent = isPlaying ? 'Pause' : 'Start';
-      lastFrameTime = performance.now();
+      if (isPlaying) { lastT = audioCtx.currentTime; rings.forEach(r => { r.lastStep = -1; }); turn(); }
     });
 
     document.getElementById('bpmSlider').addEventListener('input', (e) => {
@@ -354,8 +391,20 @@
       if (masterGain && audioCtx) masterGain.gain.setTargetAtTime(masterVol, audioCtx.currentTime, 0.03);
     });
 
+    document.getElementById('soundSelect').addEventListener('change', renderRingControls);
+
     document.getElementById('presetSelect').addEventListener('change', (e) => {
       const p = e.target.value;
+      document.getElementById('soundSelect').value = p === 'currulao' ? 'drums' : 'notes';
+      if (p === 'currulao') {
+        const bar = ['x.xxxxx.xxxx', 'x.xx.xx.xx.x', 'xx.xx.xx.xx.'];   // one turn is two bars of 6/8
+        rings.forEach((r, i) => {
+          r.sides = 12; r.speedMult = 1; r.muted = false; r.decay = [0.5, 0.3, 0.16][i]; r.rotation = -Math.PI / 2; r.lastStep = -1;
+          r.steps = Array.from({ length: 12 }, (_, k) => bar[i][(12 - k) % 12] === 'x'); r.pulses = r.steps.filter(Boolean).length;
+        });
+        const b = document.getElementById('bpmSlider'); b.value = 100; b.dispatchEvent(new Event('input', { bubbles: true }));
+        renderRingControls(); return;
+      }
       if (p === 'motorik') {
         rings[0].sides = 8; rings[0].pulses = 4; rings[0].speedMult = 1;
         rings[1].sides = 6; rings[1].pulses = 4; rings[1].speedMult = 1.5;
@@ -449,7 +498,33 @@
 
     window.addEventListener('pointerup', () => { draggingRing = null; });
 
-    let lastFrameTime = performance.now();
+    // The rings turn by the sound clock. Each hit is booked a little before its corner reaches the top,
+    // so none are missed however slowly the screen is being drawn.
+    const AHEAD = 0.12, TURN = Math.PI * 2;
+    let lastT = 0, lastFrameTime = performance.now();
+    rings.forEach(r => { r.due = []; r.until = 0; });
+    function turn() {
+      if (!isPlaying || !audioCtx) return;
+      const now = audioCtx.currentTime, dt = Math.min(0.5, Math.max(0, now - lastT)); lastT = now;
+      rings.forEach((ring, id) => {
+        const w = (bpm / 60) * (Math.PI / 2) * ring.speedMult;   // one turn is 4 beats
+        const held = draggingRing === id;
+        if (!held) ring.rotation = (ring.rotation + w * dt) % TURN;
+        if (ring.lastStep === -1) { ring.until = now - 0.001; ring.due.length = 0; ring.lastStep = -2; }
+        if (held) { ring.until = now; return; }
+        const hits = [];
+        for (let i = 0; i < ring.sides; i++) {
+          let a = (ring.rotation + i * TURN / ring.sides + Math.PI / 2) % TURN; if (a < 0) a += TURN; if (a > TURN - 1e-6) a = 0;
+          const t = now + (a ? (TURN - a) / w : 0);
+          if (t > ring.until + 0.002 || (ring.lastStep === -2 && t >= ring.until)) { if (t <= now + AHEAD) hits.push([t, i]); }
+        }
+        hits.sort((x, y) => x[0] - y[0]).forEach(h => {
+          ring.until = h[0]; ring.lastStep = h[1];
+          if (ring.steps[h[1]]) { triggerVoice(ring, h[1], h[0]); ring.due.push(h[0]); }
+        });
+      });
+    }
+    setInterval(turn, 25);
 
     function draw(now) {
       const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
@@ -461,33 +536,10 @@
       const maxR = Math.min(w, h) * 0.41;
       const radii = [maxR, maxR * 0.68, maxR * 0.38];
 
-      // Advance ring rotation & detect playhead crossings at 12 o'clock (-PI/2)
-      const baseOmega = (bpm / 60) * (Math.PI / 2); // 1 full turn per 4 beats
-      if (isPlaying) {
-        rings.forEach(ring => {
-          ring.rotation = (ring.rotation + baseOmega * ring.speedMult * dt) % (Math.PI * 2);
-          // Determine which vertex is closest to -PI/2 (top)
-          const stepAngle = (Math.PI * 2) / ring.sides;
-          let activeStep = -1;
-          for (let i = 0; i < ring.sides; i++) {
-            let a = (ring.rotation + i * stepAngle + Math.PI / 2) % (Math.PI * 2);
-            if (a < 0) a += Math.PI * 2;
-            if (a < 0.08 || a > Math.PI * 2 - 0.08) {
-              activeStep = i;
-              break;
-            }
-          }
-          if (activeStep !== -1 && activeStep !== ring.lastStep) {
-            ring.lastStep = activeStep;
-            if (ring.steps[activeStep]) {
-              ring.flash = 1.0;
-              triggerVoice(ring, activeStep, audioCtx.currentTime);
-            }
-          } else if (activeStep === -1) {
-            ring.lastStep = -1;
-          }
-        });
-      }
+      turn();
+      if (audioCtx) rings.forEach(ring => {
+        while (ring.due.length && ring.due[0] <= audioCtx.currentTime) { ring.due.shift(); ring.flash = 1; }
+      });
 
       // Compute geometric cross-modulation metric from angular alignment
       const angleDiff = Math.abs(Math.sin(rings[0].rotation - rings[1].rotation));
@@ -719,6 +771,7 @@
           const key = el.id || ('ctrl_' + idx);
           controls[key] = el.value;
         });
+        controls._rings = rings.map(r => [r.sides, r.decay, r.speedMult, r.muted ? 1 : 0, r.steps.map(x => x ? 1 : 0).join(''), Math.round((r.rotation % (Math.PI * 2)) * 1000) / 1000]);
         return controls;
       }
 
@@ -842,6 +895,15 @@
               el.dispatchEvent(new Event('change', { bubbles: true }));
             }
           });
+          if (Array.isArray(ctrls._rings) && ctrls._rings.length === 3) {   // older links do not have this
+            ctrls._rings.forEach((a, i) => {
+              if (!Array.isArray(a)) return; const r = rings[i], n = Math.round(+a[0]), st = String(a[4] || '');
+              if (!(n >= 3 && n <= 16) || st.length !== n || /[^01]/.test(st)) return;
+              r.sides = n; r.steps = st.split('').map(x => x === '1'); r.pulses = r.steps.filter(Boolean).length; r.muted = !!a[3];
+              r.decay = Math.max(0.06, Math.min(0.9, +a[1] || 0.3)); r.speedMult = Math.max(0.5, Math.min(3, +a[2] || 1)); r.rotation = Number.isFinite(+a[5]) ? +a[5] % (Math.PI * 2) : 0;
+            });
+            renderRingControls();
+          }
         } else if (data.universalMacros) {
           applyUniversalMacrosToSliders(data.universalMacros);
         }

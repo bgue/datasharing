@@ -397,8 +397,12 @@
   var inside = 0;
   function put(ev) { if (rec.e.length < MAX_EVENTS) rec.e.push(ev); }
   function tapeMs(t, early) { var x = t - rec.t0; return x > -0.12 && x < 0 && early ? 0 : Math.round(x * 1000); }
+  function inTwelves() {   // is the tape already counting in twelves? True when a good part of a layer sits on twelfths of a bar and not on 16ths.
+    var a = 20000 / tapeBpm, b = 15000 / tapeBpm, off = function (t, q) { return Math.abs(t - Math.round(t / q) * q); };
+    return layers.some(function (l) { var n = 0, k = 0; (l.e || []).forEach(function (e) { if (typeof e[0] !== 'number') return; n++; if (off(e[0], a) < 9 && off(e[0], b) > 20) k++; }); return n > 5 && k / n > 0.25; });
+  }
   function snap(ms) {   // to the nearest 16th, or twelfth of a bar when the page is counting in twelves (core.grid). The very end belongs to the start.
-    if (!rec.snap || ms < 0) return ms; var q = (window.core && window.core.grid === 12 ? 20000 : 15000) / tapeBpm, x = Math.round(Math.round(ms / q) * q); return x >= rec.ms - 1 ? 0 : x;
+    if (!rec.snap || ms < 0) return ms; var q = ((window.core && window.core.grid === 12) || rec.twelve ? 20000 : 15000) / tapeBpm, x = Math.round(Math.round(ms / q) * q); return x >= rec.ms - 1 ? 0 : x;
   }
   function byHand(c) { return c.hand || !(c.auto || c.time != null); }
   function snaps() {   // is there anything on this synth for it to move?
@@ -544,7 +548,7 @@
       else t0 = t + 0.15 + (now ? (go ? lead : 0) : 4 * beat);
       fit(); hush(false); latest = null;
       var free = now && !layers.length && !go;   // nothing to keep time with, so nothing is moved onto a beat
-      rec = { t0: t0, bar: bar, go: go, next: next, was: was, only: only, top: top, at: 0, beats: beats, snap: !free && snapOn() && snaps(), ms: lenOf(next) * 1000, e: [], n: [], f: [], held: {}, hits: [], moved: {}, ends: {}, v: null, guest: r[0], clicks: [], timers: [] };
+      rec = { t0: t0, bar: bar, go: go, next: next, was: was, only: only, top: top, at: 0, beats: beats, snap: !free && snapOn() && snaps(), twelve: inTwelves(), ms: lenOf(next) * 1000, e: [], n: [], f: [], held: {}, hits: [], moved: {}, ends: {}, v: null, guest: r[0], clicks: [], timers: [] };
       var room = function () { rec.at = clear(next, bar, only, top); };
       if (roll) { if (!top) mine().forEach(function (L) { L.until = t0; if (L.now) L.now.end = Math.min(L.now.end, t0); }); rec.timers.push(setTimeout(function () { room(); render(); }, (t0 - t) * 1000)); } else room();
       if (!now) {

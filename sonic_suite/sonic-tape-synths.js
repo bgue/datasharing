@@ -212,7 +212,7 @@
       calls: { triggerVoice: {
         time: 2, save: function (a) { return [a[0].id, a[1], Math.round(crossModMetric * 100) / 100]; },
         load: function (a) { crossModMetric = +a[2] || 0; return [rings[idx(a[0], rings)], a[1]]; },
-        notes: function (a) { var r = rings[a[0]]; return r.muted ? [] : [{ n: m(rootFreq * (a[0] === 0 ? 1 : a[0] === 1 ? 2 : 4) * JI_RATIOS[(a[1] + a[0] * 2) % JI_RATIOS.length]), v: r.vol, len: r.decay }]; } } },
+        notes: function (a) { var r = rings[a[0]]; if (r.muted) return []; if (drums()) return [{ n: [[43, 37, 36], [62, 62, 63], [70, 70, 70]][a[0]][stroke(r, a[1])], v: r.vol, len: 0.1, drum: true }]; return [{ n: m(rootFreq * (a[0] === 0 ? 1 : a[0] === 1 ? 2 : 4) * JI_RATIOS[(a[1] + a[0] * 2) % JI_RATIOS.length]), v: r.vol, len: r.decay }]; } } },
       get: function () { var o = {}; rings.forEach(function (r, i) { o['r' + i] = [r.sides, r.decay, r.cutoff, r.vol, r.muted ? 1 : 0]; }); return o; },
       set: function (s) { rings.forEach(function (r, i) { var a = s['r' + i]; if (a && a.length === 5) { r.sides = Math.max(1, a[0]); r.decay = Math.max(0.02, a[1]); r.cutoff = Math.max(40, a[2]); r.vol = a[3]; r.muted = !!a[4]; } }); },
       run: { on: function () { return isPlaying; }, btn: 'playBtn', auto: true, reset: function () { rings.forEach(function (r) { r.rotation = -Math.PI / 2; r.lastStep = -1; }); } }

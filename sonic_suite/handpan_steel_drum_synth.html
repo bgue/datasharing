@@ -11,7 +11,7 @@
 <style>
   body { --accent: #f59e0b; --bg: #0d0f14; --panel: #161a23; --panel2: #232936; }
   .voices#voiceRow { grid-template-columns: repeat(3, minmax(0, 1fr)); } #voiceRow button { padding: 6px 2px; font-size: 14px; }
-  .stage.pan { background: none; display: flex; justify-content: center; } #pan { width: min(100%, 540px, 60vh); height: auto; aspect-ratio: 1; }
+  .stage.pan { background: none; display: flex; justify-content: center; } #pan { width: min(100%, 540px, 60vh); height: auto; aspect-ratio: 1; } #pan.bars { width: min(100%, 760px); aspect-ratio: 1.5; } canvas#pan.bars { width: min(100%, 760px) !important; }
   .hidden { display: none !important; }
   .voices { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; width: 100%; } .voices button { font: inherit; font-size: 15px; font-weight: 700; min-height: 48px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); cursor: pointer; touch-action: manipulation; } .voices button.on { background: var(--accent); color: #14101c; border-color: transparent; }
   .keys { display: none; } @media (hover: hover) and (min-width: 700px) { .keys { display: block; } }
@@ -28,7 +28,7 @@
 
   <section class="panel">
     <div class="stage pan"><canvas id="pan" aria-label="Handpan: tap the notes and the rim"></canvas></div>
-    <p class="hint">Tap the middle of a note for a full sound, or its edge for a soft one. Slap the rim: the left is low and the right is high.</p>
+    <p class="hint" id="how">Tap the middle of a note for a full sound, or its edge for a soft one. Slap the rim: the left is low and the right is high.</p>
     <div class="voices" id="voiceRow" style="margin-top:10px"></div>
   </section>
 
@@ -85,7 +85,8 @@ const SCALES = {
   equinox: { name: 'Equinox', mood: 'mysterious', g: 2, steps: [7, 8, 12, 13, 15, 19, 20, 24] },
   hira: { name: 'Hirajoshi', mood: 'misty', g: 2, steps: [7, 8, 12, 14, 15, 19, 20, 24] },
   insen: { name: 'In Sen', mood: 'moonlit', g: 2, steps: [7, 10, 12, 13, 17, 19, 22, 24] },
-  whole: { name: 'Whole tone', mood: 'floating', g: 2, steps: [6, 8, 10, 12, 14, 16, 18, 20] }
+  whole: { name: 'Whole tone', mood: 'floating', g: 2, steps: [6, 8, 10, 12, 14, 16, 18, 20] },
+  even7: { name: 'seven even steps', mood: 'marimba and balafon', g: 2, steps: [1, 2, 3, 4, 5, 6, 7, 8].map(k => k * 12 / 7) }   // the octave cut into seven equal parts, so most notes fall between piano keys
 };
 const SCALE_KEYS = Object.keys(SCALES);
 const FIELD_DING = 0, FIELD_DOUM = 9, FIELD_TAK = 10, NFIELDS = 11;
@@ -94,19 +95,25 @@ const C3 = 130.8128;
 const VOICES = [
   { id: 'handpan', name: '🛸 Handpan',     color: '#f59e0b' },
   { id: 'steel',   name: '🏝️ Steel Pan',   color: '#22d3ee' },
-  { id: 'tongue',  name: '🌙 Tongue Drum', color: '#c084fc' }
+  { id: 'tongue',  name: '🌙 Tongue Drum', color: '#c084fc' },
+  { id: 'marimba', name: '🌴 Marimba de chonta', color: '#fb923c' },
+  { id: 'balafon', name: '🥁 Balafon', color: '#a3e635' }
 ];
+function bars(v) { return (v == null ? state.voice : v) >= 3; }   // these two are a row of wooden bars instead of a pan
+let panScale = 'kurd';
 
 const state = { root: 2, scale: 'kurd', tune: 'equal', bpm: 90, voice: 0 };
 function stepDur() { return 60 / state.bpm / 4; }
 
 function dingHz() { return C3 * Math.pow(2, state.root / 12) / (state.root > 6 ? 2 : 1); }
 function semiRatio(semi) {
+  if (semi % 1) return Math.pow(2, semi / 12);
   const oct = Math.floor(semi / 12), s = semi % 12;
   return Math.pow(2, oct) * (state.tune === 'just' ? JUST[s] : Math.pow(2, s / 12));
 }
 function fieldHz(f) { return f === FIELD_DING ? dingHz() : dingHz() * semiRatio(SCALES[state.scale].steps[f - 1]); }
 function fieldName(f) {
+  if (state.scale === 'even7') return String(f + 1);
   if (f === FIELD_DING) return NOTE_NAMES[state.root];
   const semi = SCALES[state.scale].steps[f - 1];
   return NOTE_NAMES[(state.root + semi) % 12];
@@ -183,7 +190,7 @@ function playHit(voiceIdx, f, time, vel) {
   const v = Math.max(0.15, Math.min(1, vel));
   const out = audioCtx.createGain(); out.gain.value = 0.55 * (0.35 + 0.65 * v);
   const pan = audioCtx.createStereoPanner ? audioCtx.createStereoPanner() : null;
-  if (pan) { const g = fieldGeom(f); pan.pan.value = g ? Math.max(-0.7, Math.min(0.7, g.nx * 0.8)) : 0; out.connect(pan); pan.connect(preFilter); } else out.connect(preFilter);
+  if (pan) { const g = fieldGeom(f, voiceIdx); pan.pan.value = g ? Math.max(-0.7, Math.min(0.7, g.nx * 0.8)) : 0; out.connect(pan); pan.connect(preFilter); } else out.connect(preFilter);
   const id = VOICES[voiceIdx].id, nodes = [];
   let end = t + 0.5;
 
@@ -194,6 +201,10 @@ function playHit(voiceIdx, f, time, vel) {
     g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.9, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
     o.connect(g); g.connect(out); o.start(t); o.stop(t + 0.5); nodes.push(o);
     nodes.push(noiseHit(out, t, 'lowpass', 380, 0.7, 0.35, 0.08));
+  } else if (f === FIELD_TAK && bars(voiceIdx)) {   // the stick on the wooden frame
+    nodes.push(noiseHit(out, t, 'bandpass', 1700, 2, 0.8, 0.04));
+    nodes.push(partial(out, t, 1080, 0.3, 0.06));
+    end = t + 0.15;
   } else if (f === FIELD_TAK) {     // fingertip tak on the rim
     nodes.push(noiseHit(out, t, 'bandpass', id === 'steel' ? 4200 : 2800, 2.5, 0.9, 0.07));
     nodes.push(partial(out, t, id === 'steel' ? 1240 : 880, 0.25, 0.05));
@@ -220,6 +231,25 @@ function playHit(voiceIdx, f, time, vel) {
       });
       nodes.push(noiseHit(out, t, 'highpass', 3000, 0.7, 0.06 * bright, 0.015));
       end = t + 1.8 * shorten;
+    } else if (id === 'marimba') {
+      // palm wood over a bamboo tube: a short knock, then the tube carries the low note
+      nodes.push(partial(out, t, hz, 0.62, 0.75 * shorten, 0));
+      nodes.push(partial(out, t, hz * 1.003, 0.2, 1.1 * shorten, 0));
+      nodes.push(partial(out, t, hz * 3.9, 0.17 * bright, 0.12, 0));
+      nodes.push(partial(out, t, hz * 9.2, 0.05 * bright, 0.05, 0));
+      nodes.push(noiseHit(out, t, 'lowpass', 1100, 0.6, 0.22 * bright, 0.025));
+      end = t + 1.2 * shorten;
+    } else if (id === 'balafon') {
+      // harder wood over a gourd. A thin skin over a hole in the gourd buzzes along with the note.
+      nodes.push(partial(out, t, hz, 0.58, 0.55 * shorten, 0));
+      nodes.push(partial(out, t, hz * 3.2, 0.18 * bright, 0.1, 0));
+      nodes.push(partial(out, t, hz * 6.8, 0.07 * bright, 0.05, 0));
+      nodes.push(noiseHit(out, t, 'bandpass', 1500, 0.8, 0.2 * bright, 0.02));
+      const z = audioCtx.createOscillator(), zf = audioCtx.createBiquadFilter(), zg = audioCtx.createGain();
+      z.type = 'sawtooth'; z.frequency.value = hz; zf.type = 'bandpass'; zf.frequency.value = Math.min(4200, hz * 7); zf.Q.value = 0.8;
+      zg.gain.setValueAtTime(0.0001, t); zg.gain.linearRampToValueAtTime(0.3 * bright * bright, t + 0.012); zg.gain.exponentialRampToValueAtTime(0.0001, t + 0.38 * shorten);
+      z.connect(zf); zf.connect(zg); zg.connect(out); z.start(t); z.stop(t + 0.4 * shorten + 0.02); nodes.push(z);
+      end = t + 0.7 * shorten;
     } else {
       // tongue drum: warm fundamental, faint octave, soft mallet thump
       nodes.push(partial(out, t, hz, 0.6, 2.0 * shorten, 0));
@@ -248,14 +278,22 @@ function hit(f, vel) {
 const pan = document.getElementById('pan'), pctx = pan.getContext('2d');
 // Zig-zag layout like a real handpan: notes climb alternately left and right from the bottom.
 const RING_ANGLES = [90, 130, 50, 170, 10, 210, 330, 250];
-function fieldGeom(f) {
+function fieldGeom(f, v) {
+  if (bars(v)) return f <= 8 ? { nx: -0.8 + f * 0.2, ny: 0, r: 0.09 } : { nx: f === FIELD_DOUM ? -0.5 : 0.5, ny: 0.92, r: 0 };
   if (f === FIELD_DING) return { nx: 0, ny: 0.02, r: 0.2 };
   if (f >= 1 && f <= 8) { const a = RING_ANGLES[f - 1] * Math.PI / 180; return { nx: Math.cos(a) * 0.6, ny: Math.sin(a) * 0.6, r: 0.155 }; }
   if (f === FIELD_DOUM) return { nx: -0.88, ny: 0, r: 0 };
   if (f === FIELD_TAK) return { nx: 0.88, ny: 0, r: 0 };
   return null;
 }
+function barTall(f) { return 0.74 - f * 0.035; }   // half the height of a bar: the low ones are longer
 function hitTest(px, py) {
+  if (bars()) {
+    const nx = px / pan.clientWidth * 2 - 1, ny = py / pan.clientHeight * 2 - 1, f = Math.max(0, Math.min(8, Math.round((nx + 0.8) / 0.2)));
+    if (Math.abs(nx) > 1 || Math.abs(ny) > 1) return null;
+    if (Math.abs(ny) < barTall(f)) return { f, vel: 1 - 0.5 * Math.abs(ny) / barTall(f) };
+    return { f: nx < 0 ? FIELD_DOUM : FIELD_TAK, vel: 0.85 };
+  }
   const w = pan.clientWidth, R = w / 2;
   const nx = (px - R) / R, ny = (py - R) / R;
   const d = Math.hypot(nx, ny);
@@ -271,7 +309,30 @@ function hitTest(px, py) {
 const ripples = [];
 function addRipple(f, color, vel, live) { ripples.push({ f, color, vel, t0: performance.now(), live }); if (ripples.length > 40) ripples.shift(); }
 
+function drawBars() {
+  const dpr = Math.min(2, window.devicePixelRatio || 1), w = pan.clientWidth, h = pan.clientHeight, c = pctx, now = performance.now();
+  if (pan.width !== Math.round(w * dpr) || pan.height !== Math.round(h * dpr)) { pan.width = Math.round(w * dpr); pan.height = Math.round(h * dpr); }
+  c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+  c.fillStyle = '#1b1611'; c.beginPath(); c.rect(0, 0, w, h); c.fill();
+  c.strokeStyle = '#4a3a28'; c.lineWidth = Math.max(5, h * 0.022);
+  for (const s of [-1, 1]) { c.beginPath(); c.moveTo(w * 0.02, h / 2 + s * h * 0.25); c.lineTo(w * 0.98, h / 2 + s * h * 0.17); c.stroke(); }   // the rails the bars lie on
+  const lit = new Array(9).fill(0); let frameLit = [0, 0];
+  for (let i = ripples.length - 1; i >= 0; i--) {
+    const rp = ripples[i], left = 1 - (now - rp.t0) / 380; if (left <= 0) { ripples.splice(i, 1); continue; }
+    if (rp.f <= 8) lit[rp.f] = Math.max(lit[rp.f], left * (0.4 + 0.6 * rp.vel)); else frameLit[rp.f - 9] = Math.max(frameLit[rp.f - 9], left);
+  }
+  const bw = w * 0.086, col = VOICES[state.voice].color;
+  for (let f = 0; f <= 8; f++) {
+    const x = w * (0.1 + f * 0.1), t = barTall(f) * h / 2, y = h / 2 + (f % 2 ? 1 : -1) * lit[f] * 2;
+    c.fillStyle = state.voice === 3 ? '#5b3a1f' : '#6d3527'; c.fillRect(x - bw / 2, y - t, bw, t * 2);
+    if (lit[f]) { c.globalAlpha = lit[f]; c.fillStyle = col; c.fillRect(x - bw / 2, y - t, bw, t * 2); c.globalAlpha = 1; }
+    c.fillStyle = lit[f] > 0.5 ? '#14101c' : 'rgba(255,255,255,.92)'; c.font = `700 ${Math.max(14, Math.round(Math.min(bw * 0.5, 22)))}px system-ui`; c.textAlign = 'center'; c.fillText(fieldName(f), x, h / 2 + 6);
+  }
+  c.font = '600 13px system-ui'; ['low wood', 'high wood'].forEach((s, i) => { c.fillStyle = frameLit[i] ? col : 'rgba(255,255,255,.6)'; c.fillText(s, w * (i ? 0.75 : 0.25), h - Math.max(8, h * 0.03)); });
+}
+
 function drawPan() {
+  if (bars()) { drawBars(); return; }
   const dpr = Math.min(2, window.devicePixelRatio || 1), w = pan.clientWidth;
   if (pan.width !== Math.round(w * dpr)) { pan.width = Math.round(w * dpr); pan.height = Math.round(w * dpr); }
   const c = pctx; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, w);
@@ -318,7 +379,17 @@ pan.addEventListener('pointerdown', (e) => {
   const r = pan.getBoundingClientRect();
   const h = hitTest(e.clientX - r.left, e.clientY - r.top);
   if (h) hit(h.f, h.vel);
+  if (h && bars()) under.set(e.pointerId, h.f);
 });
+// On the bars you can also run a finger along the row
+const under = new Map();
+pan.addEventListener('pointermove', (e) => {
+  if (!under.has(e.pointerId)) return;
+  const r = pan.getBoundingClientRect(), h = hitTest(e.clientX - r.left, e.clientY - r.top);
+  if (!h || h.f > 8 || h.f === under.get(e.pointerId)) return;
+  under.set(e.pointerId, h.f); hit(h.f, h.vel * 0.85);
+});
+['pointerup', 'pointercancel'].forEach(n => window.addEventListener(n, (e) => under.delete(e.pointerId)));
 
 // Keys: 1-8 ring notes, 0 or G = ding, Z = doum, X = tak, space = play/stop
 document.addEventListener('keydown', (e) => {
@@ -339,9 +410,15 @@ let toastTimer = null;
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2200); }
 function buildVoices() {
   const row = $('voiceRow'); row.innerHTML = '';
+  pan.classList.toggle('bars', bars()); pan.style.touchAction = 'none';
+  pan.setAttribute('aria-label', bars() ? 'Nine wooden bars, low on the left' : 'Handpan: tap the notes and the rim');
+  $('how').textContent = bars() ? 'Tap a bar, or run a finger along them. Below the bars is the wooden frame: the left is low and the right is high.' : 'Tap the middle of a note for a full sound, or its edge for a soft one. Slap the rim: the left is low and the right is high.';
   VOICES.forEach((v, i) => {
     const b = document.createElement('button'); b.type = 'button'; b.textContent = v.name; b.className = i === state.voice ? 'on' : ''; b.setAttribute('aria-pressed', i === state.voice);
-    b.onclick = () => { state.voice = i; buildVoices(); hit(FIELD_DING, 0.8); };
+    b.onclick = () => {
+      if (bars(i) && !bars()) { panScale = state.scale; state.scale = 'even7'; } else if (!bars(i) && bars() && state.scale === 'even7') state.scale = panScale;
+      state.voice = i; ripples.length = 0; syncControls(); buildVoices(); updateHash(); hit(FIELD_DING, 0.8);
+    };
     row.appendChild(b);
   });
 }
@@ -350,7 +427,7 @@ function buildVoices() {
 function hashParams() {
   const p = new URLSearchParams();
   p.set('v', '1'); p.set('key', String(state.root)); p.set('scale', state.scale); p.set('tune', state.tune);
-  p.set('bpm', String(state.bpm));
+  p.set('bpm', String(state.bpm)); p.set('snd', String(state.voice));
   Object.entries(space.get()).forEach(([k, v]) => p.set(k, v));
   return p.toString();
 }
@@ -363,13 +440,14 @@ function loadFromHash() {
   if (SCALES[p.get('scale')]) state.scale = p.get('scale');
   if (p.get('tune') === 'equal' || p.get('tune') === 'just') state.tune = p.get('tune');
   const bpm = Number(p.get('bpm')); if (bpm >= 20 && bpm <= 140) state.bpm = bpm;
+  const snd = Number(p.get('snd')); if (p.has('snd') && VOICES[snd]) state.voice = snd;
   space.set(p);
   return true;
 }
 function shareThis() {
   clearTimeout(hashTimer); history.replaceState(null, '', '#' + hashParams());
   const url = location.href, sc = SCALES[state.scale];
-  const text = `Jam with me on handpan in ${NOTE_NAMES[state.root]} ${sc.name}`;
+  const text = `Jam with me on ${['handpan', 'steel pan', 'tongue drum', 'marimba', 'balafon'][state.voice]} in ${NOTE_NAMES[state.root]} ${sc.name}`;
   SonicExport.share({ title: 'Handpan', text, url });
 }
 
@@ -388,7 +466,7 @@ $('scaleSelect').onchange = (e) => { state.scale = e.target.value; syncControls(
 $('tuneSelect').onchange = (e) => { state.tune = e.target.value; updateHash(); };
 $('bpmSlider').oninput = (e) => { state.bpm = Number(e.target.value); $('bpmVal').textContent = state.bpm; if (delay) delay.delayTime.setTargetAtTime(stepDur() * 3, audioCtx.currentTime, 0.1); updateHash(); };
 $('shareBtn').onclick = shareThis;
-window.addEventListener('hashchange', () => { if (loadFromHash()) { syncControls(); } });
+window.addEventListener('hashchange', () => { if (loadFromHash()) { syncControls(); buildVoices(); } });
 
 // ---------- Boot ----------
 fillSelects();

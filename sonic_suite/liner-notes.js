@@ -77,7 +77,8 @@ const LINER = [
   listen: [["Björk","Declare Independence","live, with Reactable"],["Éliane Radigue","Trilogie de la Mort","very slow timbre"],["The Beatles","Tomorrow Never Knows","1966, one drone throughout"]] },
 
 { n: 5, name: "Orbit Drums", who: "Rhythms from Cuba and West Africa, and a very old bit of maths",
-  from: ["How do you spread three hits over eight steps as evenly as you can? They won't divide exactly. You end up with gaps of 3, 3 and 2. There's a method for working that out that's more than 2,000 years old. In 2005 somebody tried it with lots of different numbers and noticed that the answers were rhythms people already played in Cuba, West Africa, Turkey and Bulgaria."],
+  from: ["How do you spread three hits over eight steps as evenly as you can? They won't divide exactly. You end up with gaps of 3, 3 and 2. There's a method for working that out that's more than 2,000 years old. In 2005 somebody tried it with lots of different numbers and noticed that the answers were rhythms people already played in Cuba, West Africa, Turkey and Bulgaria.",
+    "The Currulao setting comes from somewhere else: the Pacific coast of Colombia. Black communities there play it on a marimba, two big drums called bombos, two hand drums called cununos and guasás, which are tubes with seeds inside. Twelve corners is two bars, and you can count them in twos or threes."],
   did: ["You'll hear 3+3+2 in most reggaeton, and in the piano part of \"Clocks\". In \"Bo Diddley\" it's in the first half of the beat."],
   fig: {"t":"grid","rows":[["3 in 8","x..x..x."],["5 in 8","x.xx.xx."],["5 in 7","x.xx.xx"]],"cap":"As even as they can be. The first one is the Cuban tresillo."},
   theory: ["Each ring here has a number of corners (the steps) and some of them are lit (the hits). Two rings with different numbers of corners make a polyrhythm. If one has 8 corners and the other has 3, both go round in the same time, and they only meet at the top."],
@@ -308,12 +309,14 @@ const LINER = [
 
 { n: 29, name: "Handpan", who: "Steelpan, Trinidad, 1930s, and the Hang, Switzerland, 2000",
   from: ["The British government in Trinidad banned drums at Carnival, so by the 1930s bands were playing biscuit tins, brake drums and paint cans. Somebody found that a dent in a tin gives a clear note, and by the end of the 1940s there were pans made from oil drums with a whole scale on them.",
-    "The handpan is much newer. Two people in Switzerland made the first one in 2000."],
+    "The handpan is much newer. Two people in Switzerland made the first one in 2000.",
+    "The two sounds with wooden bars are much older. The balafon is from West Africa, where it's played in Mali, Guinea and Burkina Faso, with a gourd hanging under each bar. The marimba de chonta is from Colombia's Pacific coast and northern Ecuador, where the families of people brought from Africa as slaves built them from palm wood and bamboo."],
   did: ["In the big steelband competition in Trinidad, one band can have a hundred players. Look for a video of a band playing \"Pan in A Minor\" and turn it up."],
   fig: {"t":"keys","on":{"0":"C","2":"D","4":"E","5":"F","7":"G","9":"A","10":"B♭"},"cap":"The Kurd tuning on D uses the notes of D minor. The low D in the middle is called the ding."},
   theory: ["Each dent gives three notes at once: the one you hear, the octave above it, and the fifth above that. The dents nearby hum along a bit too.",
-    "There are only about nine notes and they've been picked to go together. Going up the scale, they alternate left and right. The big low one in the middle is called the ding."],
-  tryit: "Play the ding, then two other notes, then the ding again. Wait a while before you do the next group.",
+    "There are only about nine notes and they've been picked to go together. Going up the scale, they alternate left and right. The big low one in the middle is called the ding.",
+    "A piano cuts the octave into 12 equal steps. In 2015 some researchers in Colombia measured ten old-style marimbas, and most of them had it cut into seven equal steps. That's why the bars have numbers here. Most of them land between the piano's notes."],
+  tryit: "Play the ding, then two other notes, then the ding again. Wait a while before you do the next group. On the marimba, set Orbit Drums to Currulao on a tape and play the low bars over it.",
   listen: [["Manu Delago","Mono Desire","solo Hang"],["Portico Quartet","Knee-Deep in the North Sea","2007"],["Lord Kitchener","Pan in A Minor","any Panorama version"]] },
 
 { n: 30, name: "Hum Choir", who: "Singing in harmony, and a machine that does it, 1975",
