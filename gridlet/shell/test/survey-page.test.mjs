@@ -39,7 +39,7 @@ test('a form is opened, filled in and handed in as SurveyJS would', async t => {
 });
 test('it is saved as a form again, and a service can point at a question by its own name', async t => {
   const s = await start(t, {}, { behave: e => e.q1 === 'Bob' ? [422, { problems: [{ field: 'q1', message: 'Not Bob.' }] }] : undefined }), { p, form, field } = s; await s.open(FORM); await s.press('Open it'); await s.press('OK');
-  const wait = p.waitForEvent('download'); await s.act('Save as a SurveyJS form'); const d = await wait; assert.equal(d.suggestedFilename(), 'Pizza order.json');
+  const wait = p.waitForEvent('download'); await s.act('Save as a SurveyJS form'); const d = await wait; assert.match(d.suggestedFilename(), /^Pizza[ _]order\.json$/); // Safari's engine on Linux writes _ for a space
   const saved = JSON.parse(await readFile(await d.path())); assert.deepEqual(saved.pages[0].elements, FORM.elements.slice(0, 5));
   await p.evaluate(() => T.g.openForm('Pizza order')); await field('Your name').fill('Bob'); await s.press('Submit'); await until(() => form.locator('.wrong:visible').allTextContents(), ['Not Bob.']);
   assert.match(await p.evaluate(() => T.g.submit('Pizza order!1:2').then(() => '', e => `${e.code} ${e.message}`)), /^bad_range "pizza" takes plain answers/);
