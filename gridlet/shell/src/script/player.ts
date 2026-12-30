@@ -2,13 +2,13 @@ import type { Button, CellRef, Listen, Range, Request, Script, Value } from '../
 import type { Grid } from '../grid/grid';
 import type { Result } from '../grid/port';
 import { make } from '../grid/rows';
-import { call, type Reach } from './call';
+import type { Reach } from './call';
 import type { Writer } from './writer';
 import { css } from './look';
 import { button } from './parts';
-import { Filler } from './filler';
-import { Question, type Wants } from './question';
-import { type HostActs, type HostDialog, Told } from './turns';
+import type { Filler } from './filler';
+import type { Question, Wants } from './question';
+import type { HostActs, HostDialog, Told } from './turns';
 import { words } from './words';
 
 export interface Needs {
@@ -27,9 +27,12 @@ export interface Needs {
   /** What scripts may call. */
   reach: Reach;
   region(): string;
+  /** Fetches what a running script shows. */
+  windows(): Promise<Windows>;
   /** Fetches the script editor, where people may write scripts. */
   writer?(): Promise<typeof import('./writer')>;
 }
+type Windows = typeof import('./windows');
 /** What a run came back with. */
 export interface Wrong { script: string; handler: string; message: string }
 interface Start { script: string; handler: string; at?: CellRef; with?: string }
@@ -53,8 +56,10 @@ export class Player {
   private gone = false;
   private online = () => { this.happened('online'); };
   private offline = () => { this.happened('offline'); };
-  private question: Question;
-  private filler: Filler;
+  /** Not there before the first run. */
+  private windows: Windows | null = null;
+  private question: Question | null = null;
+  private filler: Filler | null = null;
   /** The host shows this dialog. */
   private theirs: { told: Told; show(d: HostDialog | null): void } | null = null;
   /** Calls end with the script. */
@@ -69,18 +74,25 @@ export class Player {
   constructor(private g: Grid, private needs: Needs) {
     try { const s = new CSSStyleSheet(); s.replaceSync(css); g.root.adoptedStyleSheets.push(s); } catch { g.root.append(make('style', '', {}, css)); }
     g.line.el.insertBefore(this.keys, g.line.el.querySelector('.do'));
-    this.question = new Question(g.app, async (pause, value) => {
+    this.draw();
+    addEventListener('online', this.online); addEventListener('offline', this.offline);
+  }
+  /** The windows, fetched when they are first needed. */
+  private async ready() {
+    const { g, needs } = this, w = await needs.windows(); if (this.windows || this.gone) return;
+    this.windows = w;
+    this.question = new w.Question(g.app, async (pause, value) => {
       if (this.own) { this.own(value.t === 'bool' && value.v); return null; }
       const r = await needs.ask({ ask: 'answer', pause, value });
       if (r.say === 'refused' && r.why === 'bad_value') return r.message;
       // Anything else means that the script has moved on or gone.
-      this.question.close(true);
+      this.question!.close(true);
       return null;
     }, () => this.stop(), needs.region);
-    this.filler = new Filler(g.app, this.reply, () => this.stop(), needs.region);
-    this.draw();
-    addEventListener('online', this.online); addEventListener('offline', this.offline);
+    this.filler = new w.Filler(g.app, this.reply, () => this.stop(), needs.region);
   }
+  /** There will be something to run, so they can come now. */
+  private soon() { if (!this.windows) this.ready().catch(() => {}); }
   destroy() { this.gone = true; this.due = []; clearTimeout(this.moved); removeEventListener('online', this.online); removeEventListener('offline', this.offline); this.finished(); }
 
   /** Opens the script editor, at a mistake if there is one. */
@@ -99,7 +111,7 @@ export class Player {
 
   /** Runs every script that has a handler for this. */
   happened(event: 'open' | 'online' | 'offline') { for (const l of this.listens) if (l.handler === event) this.start(l); }
-  hears(list: Listen[]) { this.listens = list; }
+  hears(list: Listen[]) { this.listens = list; if (list.length) this.soon(); }
   /** The person is somewhere else. Only where they stay counts. */
   selected(at: CellRef) {
     clearTimeout(this.moved);
@@ -114,7 +126,7 @@ export class Player {
 
   buttons(list: Button[]) {
     if (JSON.stringify(list) === JSON.stringify(this.list)) return;
-    this.list = list;
+    this.list = list; if (list.length) this.soon();
     if (!this.busy) this.draw();
   }
   private draw() {
@@ -129,7 +141,9 @@ export class Player {
     if (!alone) { g.editor.commit(); g.notes.hide(); }
     this.busy = { what, from: g.root.activeElement, timer: window.setTimeout(() => this.offerStop(), STOP_AFTER) };
     if (!alone) for (const b of this.keys.children) b.setAttribute('aria-disabled', 'true');
-    this.question.mayStop(false); this.filler.mayStop(false);
+    if (!this.windows) try { await this.ready(); } catch (e) { this.finished(); g.notes.show((e as Error).message); return; }
+    if (this.gone) return;
+    this.question!.mayStop(false); this.filler!.mayStop(false);
     this.forgotten = false;
     const { row, col } = g.sel.active, at = alone ? alone.at : { sheet: this.needs.sheet(), row, col };
     const r = await this.needs.ask({ ask: 'run', script, handler, ...(at ? { at } : {}), ...(alone?.with === undefined ? {} : { with: alone.with }) });
@@ -148,18 +162,18 @@ export class Player {
   private dialog(pause: string, d: Extract<Wants, { want: 'dialog' }>) {
     if (d.fresh) {
       this.shut();
-      const told = new Told(this.reply), view = told.view(d), show = this.needs.dialog?.(view, told.acts);
-      if (show) { this.theirs = { told, show }; this.filler.close(); }
-      else return this.filler.show(pause, d);
+      const told = new this.windows!.Told(this.reply), view = told.view(d), show = this.needs.dialog?.(view, told.acts);
+      if (show) { this.theirs = { told, show }; this.filler!.close(); }
+      else return this.filler!.show(pause, d);
       told.ready(pause);
     } else if (this.theirs) { const { told, show } = this.theirs; show(told.view(d)); told.ready(pause); }
-    else this.filler.show(pause, d);
+    else this.filler!.show(pause, d);
   }
   private shut() { const t = this.theirs; this.theirs = null; t?.show(null); }
   private finished() {
     clearTimeout(this.waiting);
     this.calls.abort(); this.calls = new AbortController(); this.own?.(false); this.far = '';
-    this.question.close(); this.filler.close(); this.shut();
+    this.question?.close(); this.filler?.close(); this.shut();
     if (!this.busy) return;
     const { timer, from } = this.busy, id = from?.getAttribute('data-id');
     // The button may have made way for Stop meanwhile. Then a question that closes has nowhere to give the focus back to.
@@ -170,18 +184,18 @@ export class Player {
     if (had) { const b = [...this.keys.children].find(b => b.getAttribute('data-id') === id) as HTMLElement | undefined; if (b) b.focus(); else this.g.focus(); }
   }
   private offerStop() {
-    this.question.mayStop(true); this.filler.mayStop(true);
+    this.question?.mayStop(true); this.filler?.mayStop(true);
     const had = this.keys.contains(this.g.root.activeElement);
     const stop = button('key stop', words.stop, () => this.stop());
     this.keys.replaceChildren(make('span', 'busy', { role: 'status' }, this.far || words.running(this.busy!.what)), stop);
     this.keys.hidden = false;
-    if (had && !this.question.open && !this.filler.open) stop.focus();
+    if (had && !this.question?.open && !this.filler?.open) stop.focus();
   }
   /** Asked once for each site, until the page is closed. */
   private async allow(site: string) {
     if (this.allowed.has(site)) return true;
-    const yes = await new Promise<boolean>(ok => { this.own = ok; this.question.show('', { want: 'ask', kind: 'yes no', text: words.mayUse(site) }); });
-    this.own = null; this.question.close(true);
+    const yes = await new Promise<boolean>(ok => { this.own = ok; this.question!.show('', { want: 'ask', kind: 'yes no', text: words.mayUse(site) }); });
+    this.own = null; this.question!.close(true);
     if (yes) this.allowed.add(site);
     return yes;
   }
@@ -198,30 +212,30 @@ export class Player {
     else if (w.want === 'run') this.start({ script: w.script, handler: w.handler });
     else if (w.want === 'forget') this.forgotten = true;
     else if (w.want === 'submit') {
-      this.question.close(true);
+      this.question!.close(true);
       const { signal } = this.calls;
       void (this.needs.hold?.(w.at, w.service) ?? Promise.resolve(words.noForms)).then(v => { if (!signal.aborted) void this.needs.ask({ ask: 'answer', pause, value: v ? { t: 'text', v } : { t: 'blank' } }); });
     }
     else if (w.want === 'go') this.needs.go(w.at);
-    else if (w.want === 'dialog') { this.question.close(true); this.dialog(pause, w); }
-    else if (w.want === 'shut') { this.shut(); this.filler.close(true); }
+    else if (w.want === 'dialog') { this.question!.close(true); this.dialog(pause, w); }
+    else if (w.want === 'shut') { this.shut(); this.filler!.close(true); }
     else if (w.want === 'progress') {
       const show = (n: number) => new Intl.NumberFormat(this.needs.region(), { maximumFractionDigits: 1 }).format(n);
       this.far = words.progress(this.busy?.what ?? '', show(w.at), show(w.of));
       const line = this.keys.querySelector('.busy'); if (line) line.textContent = this.far;
     } else if (w.want === 'call') {
-      this.question.close(true);
+      this.question!.close(true);
       const { signal } = this.calls;
-      void call(w, this.needs.reach, site => this.allow(site), signal).then(v => { if (!signal.aborted) void this.needs.ask({ ask: 'answer', pause, value: { t: 'text', v } }); });
+      void this.windows!.call(w, this.needs.reach, site => this.allow(site), signal).then(v => { if (!signal.aborted) void this.needs.ask({ ask: 'answer', pause, value: { t: 'text', v } }); });
     }
     else if (w.want === 'wait') {
-      this.question.close();
+      this.question!.close();
       const until = performance.now() + w.seconds * 1000;
       const go = () => {
         const left = until - performance.now();
         if (left > 0) this.waiting = window.setTimeout(go, Math.min(left, LONGEST)); else void this.needs.ask({ ask: 'answer', pause, value: { t: 'blank' } as Value });
       };
       go();
-    } else this.question.show(pause, w);
+    } else this.question!.show(pause, w);
   }
 }

@@ -222,7 +222,7 @@ impl Graph {
     }
 
     /// What reads rows `lo` to `hi` of a column directly, with the rows of a rule that do.
-    pub fn readers(&self, sheet: u16, col: u32, lo: u32, hi: u32, f: &mut impl FnMut(u32, u32, u32)) {
+    pub fn readers(&self, sheet: u16, col: u32, lo: u32, hi: u32, f: &mut dyn FnMut(u32, u32, u32)) {
         self.singles.each(sheet, col, lo, hi, |_, head| {
             let mut i = head;
             while i != 0 {
@@ -241,7 +241,7 @@ impl Graph {
             if lo < b && hi >= a { if let Some(&p) = self.by_list.get(&(sheet, col)) { f(p, 0, 0) } }
         }
     }
-    fn rule_readers(&self, refs: &[RuleRef], col: u32, lo: u32, hi: u32, f: &mut impl FnMut(u32, u32, u32)) {
+    fn rule_readers(&self, refs: &[RuleRef], col: u32, lo: u32, hi: u32, f: &mut dyn FnMut(u32, u32, u32)) {
         for r in refs {
             if col < r.cols.0 || col > r.cols.1 { continue }
             let Some(p) = self.live(r.rule) else { continue };

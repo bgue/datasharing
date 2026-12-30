@@ -14,7 +14,7 @@ use crate::maps::HashSet;
 /// More cells than any screen shows.
 const MOST: u64 = 200_000;
 
-pub struct Window { pub sheet: Id, pub row: u32, pub col: u32, pub rows: u32, pub cols: u32, /** What was sent last. */ sent: Option<(Reply, Vec<u8>)> }
+pub struct Window { pub sheet: Id, pub row: u32, pub col: u32, pub rows: u32, pub cols: u32, /** What was sent last: how many rows and columns, and the cells. */ sent: Option<(u32, u32, Vec<u8>)> }
 
 /// Something a cell is compared with.
 enum With { Value(Out), Form(u32) }
@@ -86,14 +86,15 @@ impl<M: Machine> Engine<M> {
     pub(super) fn show(&mut self) {
         let Some(mut w) = self.window.take() else { return };
         let Some(s) = self.sheet_at(&w.sheet) else { return };
-        let (reply, bytes) = self.draw(&w, s);
-        if w.sent.as_ref().is_none_or(|(r, b)| *r != reply || *b != bytes) {
-            self.said.push((Answer { n: None, reply: reply.clone() }, Some(bytes.clone())));
-            w.sent = Some((reply, bytes));
+        let now = self.draw(&w, s);
+        // Not by comparing replies: that would bring in how to compare every type there is.
+        if w.sent.as_ref() != Some(&now) {
+            self.said.push((Answer { n: None, reply: Reply::View { sheet: w.sheet.clone(), row: w.row, col: w.col, rows: now.0, cols: now.1 } }, Some(now.2.clone())));
+            w.sent = Some(now);
         }
         self.window = Some(w);
     }
-    fn draw(&mut self, w: &Window, s: u16) -> (Reply, Vec<u8>) {
+    fn draw(&mut self, w: &Window, s: u16) -> (u32, u32, Vec<u8>) {
         let sheet = &self.sheets[s as usize];
         let rows: Vec<u32> = (w.row..w.row.saturating_add(w.rows)).map(|i| sheet.shown(i)).take_while(|&r| r < ROWS).collect();
         let cols: Vec<u32> = (w.col..COLS.min(w.col.saturating_add(w.cols))).collect();
@@ -149,7 +150,7 @@ impl<M: Machine> Engine<M> {
         out.extend_from_slice(&(styles.len() as u32).to_le_bytes());
         out.extend_from_slice(&styles);
         out.extend_from_slice(text.as_bytes());
-        (Reply::View { sheet: w.sheet.clone(), row: w.row, col: w.col, rows: rows.len() as u32, cols: cols.len() as u32 }, out)
+        (rows.len() as u32, cols.len() as u32, out)
     }
     /// The checks of a column, ready to be tried.
     pub(super) fn asks(&mut self, s: u16, col: u32, checks: &[Check]) -> Asks {

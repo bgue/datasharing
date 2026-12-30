@@ -703,13 +703,13 @@ An add-on: `extensions: ['files']`. It puts *Open a file…*, *Save a copy* and 
 
 ## 11. Budgets
 
-**Now:** 297 KB for a sheet (compressed with Brotli; `shell/budget.mjs` checks it on every change). What not everybody needs is apart and comes when it is needed: the script engine (`gridlet_scripts.wasm`, 63 KB), the script editor (4 KB) and the add-ons. The script engine is cut out of the finished core by `shell/split-core.mjs`, so there is still one engine to write and test. If it can't be fetched, only what needs it is refused, and the sheet goes on.
+**Now:** 272 KB for a sheet (compressed with Brotli). The limits are soft: `shell/budget.mjs` reports the sizes on every change and warns when one is passed, but stops nothing. What not everybody needs is apart and comes when it is needed: the second part of the engine, for scripts, questions and text patterns (`gridlet_scripts.wasm`, 87 KB with its tables of characters), what a running script shows (`gridlet-windows.js`, 6 KB), the script editor (`gridlet-writer.js`, 10 KB) and the add-ons. The second part is cut out of the finished core by `shell/split-core.mjs`, so there is still one engine to write and test. If it can't be fetched, only what needs it is refused, and the sheet goes on.
 
-**Targets, not results.** Reference machines: a mid-range laptop and a mid-range Android phone, to be named in M0. Each becomes an automated test, and a regression over 10% blocks merging.
+**Targets, not results.** Reference machines: a mid-range laptop and a mid-range Android phone, to be named in M0. Each becomes an automated test, and a regression over 10% blocks merging, except for the download, which only warns.
 
 | | Laptop | Phone |
 |---|---|---|
-| Core download, compressed, no extensions | 300 KB | 300 KB |
+| Core download, compressed, no extensions (soft) | 280 KB | 280 KB |
 | Load to first keystroke, cached | 300 ms | 800 ms |
 | Typed letter: our work before the browser paints, 95th percentile | 4 ms | 8 ms |
 | Commit to redraw, simple 100,000-row column, 95th percentile | 16 ms | 50 ms |

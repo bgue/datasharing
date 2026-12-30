@@ -235,6 +235,7 @@ class Grid implements Gridlet {
       dialog: (d, acts) => { let show: ((d: HostDialog | null) => void) | undefined; this.#emit('dialog', { ...d, take: f => { show = f; return acts; } }); return show; },
       takeOver: () => this.takeOver(),
       reach: { services: this.options.services ?? {}, sites: this.options.sites ?? [] },
+      windows: () => part<typeof import('../script/windows')>(this.#files(), 'gridlet-windows.js'),
       ...(this.options.scripts ? { writer: () => part<typeof import('../script/writer')>(this.#files(), 'gridlet-writer.js') } : {}),
       ...(this.#has('files') || this.#has('excel') ? { files: {
         own: this.#has('files'), host: this.#filing(), load: () => this.#fileKit(),

@@ -324,6 +324,13 @@ test('checks: which cells fail, and on which check', async () => {
   assert.deepEqual(c.ask({ ask: 'outline' }).outline.sheets[0].columns[2].checks, columns[2].checks);
 });
 
+test('text patterns are in the second part, and names in any language are not', async () => {
+  const was = fetched.scripts, c = await Core.open(book(sheet({ columns: named({ A: 'größe', B: 'ราคาที่ดี' }) })));
+  c.type('A2', '2'); c.type('B2', '3'); c.type('C2', '=größe*ราคาที่ดี'); assert.equal(c.show('C2'), 6); c.type('D2', '=match("t*", d5:d6)'); assert.equal(fetched.scripts, was);
+  c.apply({ op: 'check', sheet: 's1', column: 0, checks: [{ check: 'pattern', regex: '\\p{Lu}\\d+' }] }); assert.equal(fetched.scripts, was + 1);
+  c.type('A2', 'É12'); c.type('A3', 'é12'); assert.deepEqual(c.ask({ ask: 'check', at: { sheet: 's1', row: 1, col: 0, rows: 2, cols: 1 } }).failed.map(f => f.row), [2]);
+});
+
 test('the part that only scripts need is fetched when the first script is there, and not before', async () => {
   let was = fetched.scripts; const more = () => { const n = fetched.scripts - was; was += n; return n; }, c = await Core.open(book(sheet({ columns: named({ A: 'price' }) })));
   c.type('A1', '2'); c.type('B1', '=price*2'); c.type('C1', '=if(b1>3,"many","few")'); c.ask({ ask: 'undo' }); c.ask({ ask: 'redo' }); c.ask({ ask: 'stop' }); c.ask({ ask: 'outline' });

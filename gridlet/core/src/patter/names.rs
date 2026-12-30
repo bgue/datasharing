@@ -1,6 +1,5 @@
 //! What counts as a name, a cell, a column or a row.
 use super::{Cell, Line};
-use crate::pattern::unicode;
 
 pub const MAX_ROWS: u32 = 1_048_576;
 pub const MAX_COLS: u32 = 16_384;
@@ -14,8 +13,14 @@ pub fn same(a: &str, b: &str) -> bool { a.chars().flat_map(char::to_lowercase).e
 
 fn mark(c: char) -> bool {
     // std can't tell combining marks apart; names in Hindi, Thai and decomposed accents need them.
-    static MARK: std::sync::OnceLock<unicode::Set> = std::sync::OnceLock::new();
-    !c.is_ascii() && unicode::has(MARK.get_or_init(|| unicode::property(None, "m").unwrap_or_default()), c.into())
+    // Kept apart from the tables of src/pattern, which few sheets need: distances between the places where the marks
+    // begin and end in turn, seven bits to a byte.
+    static MARK: std::sync::OnceLock<Vec<u32>> = std::sync::OnceLock::new();
+    !c.is_ascii() && MARK.get_or_init(|| {
+        let (mut out, mut last, mut n, mut shift) = (vec![], 0, 0, 0);
+        for &b in include_bytes!("marks.bin") { n |= u32::from(b & 127) << shift; shift += 7; if b < 128 { last += n; out.push(last); (n, shift) = (0, 0) } }
+        out
+    }).partition_point(|&x| x <= u32::from(c)) % 2 == 1
 }
 pub fn word_start(c: char) -> bool { c.is_alphabetic() && !mark(c) }
 pub fn word_char(c: char) -> bool { c.is_alphabetic() || c.is_ascii_digit() || c == '_' || mark(c) }
@@ -69,3 +74,20 @@ pub fn good_name(name: &str) -> bool {
 pub fn write_name(name: &str) -> String { if plain(name) { name.to_string() } else { format!("[{name}]") } }
 /// A sheet's name before `!`, where quotes rather than brackets are usual.
 pub fn write_sheet_bang(name: &str) -> String { if plain(name) { name.to_string() } else { format!("'{}'", name.replace('\'', "''")) } }
+
+#[cfg(test)]
+mod tests {
+    use crate::pattern::unicode;
+    /// marks.bin says what the tables of src/pattern say. MARKS=1 makes it again.
+    #[test]
+    fn marks() {
+        let set = unicode::property(None, "m").unwrap();
+        if std::env::var("MARKS").is_ok() {
+            let (mut out, mut last) = (vec![], 0);
+            for x in &set { let mut n = x - last; last = *x; while n > 127 { out.push(n as u8 | 128); n >>= 7 } out.push(n as u8) }
+            std::fs::write(concat!(env!("CARGO_MANIFEST_DIR"), "/src/patter/marks.bin"), out).unwrap();
+            return
+        }
+        for c in char::MIN..=char::MAX { assert_eq!(super::mark(c), unicode::has(&set, c.into()), "{c:?}") }
+    }
+}
