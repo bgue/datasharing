@@ -10,5 +10,6 @@
   { "from": "2026-12-29", "title": "Four classic synths.", "words": "Big Synth Moog, Squelch Bass 303, Warm Synth Juno and Bell Piano DX7. Tap Liner notes on each one to read about the real machine.", "label": "Open Big Synth Moog", "link": "big_synth_synth.html" },
   { "from": "2026-12-29", "title": "Make a slow piece.", "words": "Ambient Eno plays loops of different lengths, so they keep landing together in new places.", "label": "Open Ambient Eno", "link": "ambient_eno_synth.html" },
   { "from": "2026-12-29", "title": "Music History.", "words": "Pick synths, turntables, drum machines or tape, and see who used them and the records they made. Tap one to read about it and hear it.", "label": "Open Music History", "link": "music_history.html" },
-  { "from": "2026-12-30", "title": "Go back to an earlier take.", "words": "Recorded over something good? Tap ⋯ on the tape deck, then Go back to an earlier version. Make a copy is there too, so you can try things without changing your tape." }
+  { "from": "2026-12-30", "title": "Go back to an earlier take.", "words": "Recorded over something good? Tap ⋯ on the tape deck, then Go back to an earlier version. Make a copy is there too, so you can try things without changing your tape." },
+  { "from": "2026-12-31", "title": "House Drums 909.", "words": "A new drum machine. Pick a drum, tap where it plays, and hold the fill button for a roll.", "label": "Open House Drums 909", "link": "house_drums_synth.html" }
 ]

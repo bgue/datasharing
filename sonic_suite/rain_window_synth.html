@@ -24,7 +24,7 @@
     <div class="stage"><canvas id="cv" aria-label="A window in the rain with wires stretched across it. Tap the glass to add rain, or hold to pour."></canvas><div class="note" id="note">Start the rain, or tap the glass to add your own</div></div>
     <div class="row" style="margin-top:10px"><button class="b go" id="go" type="button">🌧 Start the rain</button><button class="b" id="tilt" type="button">📱 Tilt to steer it</button>
       <button class="b" id="mute" type="button" aria-pressed="false">🔇 Mute some</button>
-      <label class="t">Rain <input id="rate" type="range" min="0" max="10" value="4" /></label><label class="t">Wind <input id="wind" type="range" min="-10" max="10" value="0" /></label><label class="t">Rhythm <select id="rhythm"></select></label><label class="t">Speed <select id="pace"><option value="1">Normal</option><option value="2">Half</option><option value="4">Quarter</option></select></label></div>
+      <label class="t">Rain <input id="rate" type="range" min="0" max="10" value="4" /> <b id="rateV" style="min-width:74px;font-weight:600"></b></label><label class="t">Wind <input id="wind" type="range" min="-10" max="10" value="0" /></label><label class="t">Rhythm <select id="rhythm"></select></label><label class="t">Speed <select id="pace"><option value="1">Normal</option><option value="2">Half</option><option value="4">Quarter</option></select></label></div>
     <p class="hint" id="say" aria-live="polite"></p>
     <p class="hint">Tap the glass to add rain, and hold to pour. Turn Rain down to 0 and only yours falls. Tap a wire to ring it yourself. Long wires are low, short ones are high, and the pots along the bottom catch what's left.</p>
   </section>
@@ -43,7 +43,8 @@
    Rhythm: a drop that has landed waits for its turn. Each rhythm has three lines of 16th notes, for the low wires, the
    high wires and the pots, so the pots can keep the beat while the wires play around it. Speed stretches the lines, which
    gets down to a quarter of the slowest BPM. Muted wires and pots let the rain go by; a finger still rings them.
-   Loop event: a = wire 0-7, or 32-35 for a pot; b = loudness 0-31.
+   Loop event: a = wire 0-7, or 32-35 for a pot; b = loudness 0-31, plus 32 for a big drop that rings longer.
+   a = 48 is the sound of rain on the glass for a moment, b = how loud. It starts at a steady rain.
    ============================================================ */
 const $ = (id) => document.getElementById(id), clamp = SonicPage.clamp, rr = SonicPage.rr;
 const VOICES = [{ name: '🎻 Wires', color: '#7dd3fc' }, { name: '🥂 Glasses', color: '#c4b5fd' }, { name: '🪵 Wood', color: '#fdba74' }, { name: '🥫 Tin', color: '#cbd5e1' }];
@@ -68,42 +69,50 @@ const P = SonicPage({
   hello: 'Start the rain, then tap Record to keep some of it.',
   stage: [{ name: 'Low wires', color: '#7dd3fc', a: 30 }, { name: 'High wires', color: '#bae6fd', a: 6 }, { name: 'Pots', color: '#fdba74', a: 18 }], seat: (v, ev) => ev.a >= 32 ? [2, (ev.a & 3) / 3] : [ev.a > 5 ? 1 : 0, clamp(ev.a / 12, 0, 1)],
   play: sound, onStep: step,
-  midiPrograms: [46, 11, 12, 114], midi: (v, ev) => ev.a >= 32 ? [{ n: P.midi(POTS[ev.a - 32 & 3]) - 12, len: 1, v: ev.b / 31 * .7, p: 47 }] : [{ n: P.midi(ev.a), len: 4, v: ev.b / 31 }],
-  onPlayed: (v, ev) => ring(ev.a, ev.b / 31),
+  midiPrograms: [46, 11, 12, 114], midi: (v, ev) => ev.a === 48 ? [] : ev.a >= 32 ? [{ n: P.midi(POTS[ev.a - 32 & 3]) - 12, len: 1, v: (ev.b & 31) / 31 * .7, p: 47 }] : [{ n: P.midi(ev.a), len: 4, v: (ev.b & 31) / 31 }],
+  onPlayed: (v, ev) => ring(ev.a, (ev.b & 31) / 31),
   params: { get: () => ({ rain: rate, wind, it: rhythm === 'free' ? 0 : 1, rh: rhythm, pc: pace, mu: muted }), set: (p) => { if (p.has('rain')) rate = Number.isFinite(+p.get('rain')) && p.get('rain') !== '' ? clamp(Math.round(+p.get('rain')), 0, 10) : 4; if (p.has('wind')) wind = clamp(Math.round(+p.get('wind')) || 0, -10, 10); if (p.has('it')) rhythm = p.get('it') !== '0' ? 'beat' : 'free'; if (RHYTHMS.some(r => r[0] === p.get('rh'))) rhythm = p.get('rh'); if (p.has('pc')) pace = +p.get('pc') === 4 ? 4 : +p.get('pc') === 2 ? 2 : 1; if (p.has('mu')) muted = (+p.get('mu') || 0) & 4095; } },
   onLoad: () => sync(), preview: () => hit(4, .7), shareText: () => 'Come and sit by this window.'
 });
 const core = P.core;
 
 function sound(v, ev, t) {
-  const vel = Math.max(.12, ev.b / 31);
-  if (ev.a >= 32) { const f = P.hz(POTS[ev.a - 32 & 3]) / 2; P.osc(t, { f: f * 1.5, to: f, glide: .05, peak: .26 * vel, a: .002, r: .22 }); P.hiss(t, { f: 900, q: 1.5, peak: .07 * vel, r: .06 }); return; }
+  if (ev.a === 48) return patter(ev.b, t);
+  const vel = Math.max(.12, (ev.b & 31) / 31), big = ev.b & 32 ? 1.7 : 1;
+  if (ev.a >= 32) { const f = P.hz(POTS[ev.a - 32 & 3]) / 2; P.osc(t, { f: f * 1.5, to: f, glide: .05, peak: .26 * vel, a: .002, r: .22 * big }); P.hiss(t, { f: 900, q: 1.5, peak: .07 * vel, r: .06 }); return; }
   const f = P.hz(ev.a), pan = (WIRES[ev.a & 7] ? (WIRES.find(w => w.d === ev.a) || WIRES[0]).x - .5 : 0) * 1.1;
-  if (v === 0) { P.osc(t, { type: 'triangle', f, peak: .26 * vel, a: .002, r: 1.8, lp: 3800, lpTo: 500, pan }); P.bell(t, f, [[2.003, .06, 1.1], [3.01, .03, .7]], vel, pan); }
-  else if (v === 1) P.bell(t, f * 2, [[1, .2, 1.9], [2.32, .06, .8], [4.25, .03, .3]], vel, pan);
-  else if (v === 2) P.bell(t, f, [[1, .34, .38], [3.9, .1, .12], [9.2, .04, .04]], vel, pan);
-  else { P.bell(t, f, [[1, .2, .5], [1.52, .13, .32], [2.71, .1, .22], [4.1, .05, .12]], vel, pan); P.hiss(t, { f: 4200, q: 2, peak: .05 * vel, r: .05, pan }); }
+  if (v === 0) { P.osc(t, { type: 'triangle', f, peak: .26 * vel, a: .002, r: 1.8 * big, lp: 3800, lpTo: 500, pan }); P.bell(t, f, [[2.003, .06 * big, 1.1 * big], [3.01, .03, .7]], vel, pan); }
+  else if (v === 1) P.bell(t, f * 2, [[1, .2, 1.9 * big], [2.32, .06, .8], [4.25, .03, .3]], vel, pan);
+  else if (v === 2) P.bell(t, f, [[1, .34, .38 * big], [3.9, .1, .12], [9.2, .04, .04]], vel, pan);
+  else { P.bell(t, f, [[1, .2, .5 * big], [1.52, .13, .32], [2.71, .1, .22], [4.1, .05, .12]], vel, pan); P.hiss(t, { f: 4200, q: 2, peak: .05 * vel, r: .05, pan }); }
 }
-function ring(a, v) { if (a >= 32) pots[a - 32 & 3] = 1; else { const w = WIRES.find(x => x.d === a); if (w) { w.a = Math.max(w.a, v); w.t = performance.now() / 1000; } } }
+const every = () => [1, 2, 4].find(n => n * core.stepDur() >= .5) || 8;   // 16ths between one bit of rain noise and the next
+function patter(b, t) {   // each one fades in while the last fades out, so together they stay level
+  const c = core.ctx(), D = every() * core.stepDur(), s = c.createBufferSource(), h = c.createBiquadFilter(), l = c.createBiquadFilter(), g = c.createGain(); t = Math.max(t, c.currentTime);
+  s.buffer = core.noise(); s.loop = true; h.type = 'highpass'; h.frequency.value = 900; l.type = 'lowpass'; l.frequency.value = 5200; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(b / 31 * .05, t + D); g.gain.linearRampToValueAtTime(0, t + 2 * D);
+  s.connect(h); h.connect(l); l.connect(g); g.connect(core.out()); s.start(t, Math.random() * .8); s.stop(t + 2 * D + .02);
+}
+function ring(a, v) { if (a === 48) return; if (a >= 32) pots[a - 32 & 3] = 1; else { const w = WIRES.find(x => x.d === a); if (w) { w.a = Math.max(w.a, v); w.t = performance.now() / 1000; } } }
 const partOf = (a) => a >= 32 ? 2 : a > 3 ? 1 : 0, bit = (a) => 1 << (a >= 32 ? 8 + (a & 3) : a), quiet = (a) => !!(muted & bit(a));
-function hit(a, vel, mine) {   // a drop has landed
-  if (quiet(a)) return; const b = clamp(Math.round(vel * 31), 1, 31);
+function hit(a, vel, mine, big) {   // a drop has landed
+  if (quiet(a)) return; const b = clamp(Math.round(vel * (mine || rate > 3 ? 1 : .4 + rate * .15) * 31), 1, 31) + (big ? 32 : 0);
   if (rhythm !== 'free' && core.isPlaying()) {
-    const line = queue[partOf(a)], q = line.find(x => x[0] === a); if (q) { q[1] = Math.max(q[1], b); return; }
+    const line = queue[partOf(a)], q = line.find(x => x[0] === a); if (q) { q[1] = Math.max(q[1] & 31, b & 31) | (q[1] | b) & 32; return; }
     if (mine) line.unshift([a, b]); else if (line.length < 4) line.push([a, b]); if (line.length > 6) line.pop(); return;   // yours go first
   }
   P.now(a, b); ring(a, vel);
 }
 function step(abs, t) {
   if (abs < 0 || !P.live()) { queue.forEach(q => { q.length = 0; }); return; }
+  if (raining && rate > 4 && abs % every() === 0) P.put(48, (rate - 4) * 5, t);
   if (abs % pace) return; const R = RHYTHMS.find(r => r[0] === rhythm), s = abs / pace; if (!R[2]) return;
   if (rhythm === 'shuffle' && s % 4 === 2) t += 60 / core.state.bpm / 6 * pace;   // two thirds of the way instead of half
   queue.forEach((line, k) => {
     const L = R[2 + k]; if (L[s % L.length] !== 'x') return;
     // no drop in time: the pot keeps the beat, quietly
-    if (k === 2 && line.length) lastPot = line[0][0]; else if (k === 2 && lastPot && raining && rate && rhythm !== 'beat') line.push([lastPot, 8]);
-    const one = s % L.length === 0;
-    line.splice(0, rhythm === 'beat' ? 2 : 1).forEach(([a, b]) => { if (quiet(a)) return; b = clamp(Math.round(b * (one && rhythm !== 'beat' ? 1.25 : 1)), 1, 31); P.put(a, b, t); setTimeout(() => ring(a, b / 31), Math.max(0, (t - core.ctx().currentTime) * 1000)); });
+    if (k === 2 && line.length) lastPot = line[0][0]; else if (k === 2 && lastPot && raining && rate && (rate > 2 || s % L.length === 0) && rhythm !== 'beat') line.push([lastPot, 8]);
+    const one = s % L.length === 0, extra = rate > 8 ? 2 : rate > 6 ? 1 : 0;   // heavy rain: two or three together, twice a bar
+    line.splice(0, rhythm === 'beat' ? (rate < 3 ? 1 : 2 + (extra ? 1 : 0)) : 1 + (L.indexOf('x', (s % L.length) >> 3 << 3) === s % L.length ? extra : 0)).forEach(([a, b]) => { if (quiet(a)) return; b = clamp(Math.round((b & 31) * (one && rhythm !== 'beat' ? 1.25 : 1)), 1, 31) + (b & 32); P.put(a, b, t); setTimeout(() => ring(a, (b & 31) / 31), Math.max(0, (t - core.ctx().currentTime) * 1000)); });
   });
 }
 const tempo = () => clamp(core.state.bpm / 80, .25, 1.6) / pace;   // the rain slows down with the beat
@@ -118,7 +127,7 @@ function move(real, w, h, now) {
   const speed = tempo(), dt = real * Math.max(.25, speed);
   if (pour && (pour.t -= real) <= 0) { pour.t = .22; splat(pour.x, pour.y, 1, 5); }
   const live = P.live(), push = tilt == null ? wind / 10 : tilt;
-  if (raining && live) { acc += real * speed * rate * .75; while (acc > 1) { acc--; drop(clamp(Math.random() * 1.3 - .15 - push * .2, .01, .99), -.02, 3 + Math.random() * 4); } }
+  if (raining && live) { acc += real * speed * rate * .75; while (acc > 1) { acc--; drop(clamp(Math.random() * 1.3 - .15 - push * .2, .01, .99), -.02, (3 + Math.random() * 4) * (.55 + rate * .1125)); } }
   else if (!raining && drops.length < 5 && Math.random() < dt * 1.5) drop(Math.random(), -.02, 3 + Math.random() * 3);   // a few quiet ones while it waits
   for (let i = drops.length - 1; i >= 0; i--) {
     const d = drops[i], y0 = d.y; if ((d.wait -= real) > 0) continue; const dt = real * Math.max(d.mine ? .5 : .25, speed);
@@ -127,9 +136,9 @@ function move(real, w, h, now) {
     if (Math.random() < dt * 9) trails.push({ x: d.x, y: d.y, r: d.r * (.25 + Math.random() * .3), t: now });
     for (const W of WIRES) {
       if (W === d.hit || Math.abs(d.x - W.x) > W.len / 2) continue; const wy = W.y + (d.x - W.x) * W.slope * 2;
-      if (y0 < wy && d.y >= wy) { d.hit = W; if (quiet(W.d)) continue; if (live && (raining || d.mine)) hit(W.d, clamp(.25 + d.r * .1, .25, 1), d.mine); for (let k = 0; k < 4; k++) splash.push({ x: d.x, y: wy, vx: (Math.random() - .5) * .25, vy: -Math.random() * .22, t: 0 }); if (d.r > 4) { d.r *= .74; drop(clamp(d.x + (Math.random() < .5 ? -.03 : .03), 0, 1), wy + .004, d.r * .8, d.mine); const n = drops[drops.length - 1]; n.hit = W; n.wait = .1; } d.vy *= .3; break; }
+      if (y0 < wy && d.y >= wy) { d.hit = W; if (quiet(W.d)) continue; if (live && (raining || d.mine)) hit(W.d, clamp(.25 + d.r * .1, .25, 1), d.mine, d.r > 7); for (let k = 0; k < 4; k++) splash.push({ x: d.x, y: wy, vx: (Math.random() - .5) * .25, vy: -Math.random() * .22, t: 0 }); if (d.r > 4) { d.r *= .74; drop(clamp(d.x + (Math.random() < .5 ? -.03 : .03), 0, 1), wy + .004, d.r * .8, d.mine); const n = drops[drops.length - 1]; n.hit = W; n.wait = .1; } d.vy *= .3; break; }
     }
-    if (d.y > .915) { if (live && (raining || d.mine) && y0 <= .915) hit(32 + clamp(Math.floor(d.x * 4), 0, 3), clamp(d.r * .1, .15, .7), d.mine); drops.splice(i, 1); }
+    if (d.y > .915) { if (live && (raining || d.mine) && y0 <= .915) hit(32 + clamp(Math.floor(d.x * 4), 0, 3), clamp(d.r * .1, .15, .7), d.mine, d.r > 7); drops.splice(i, 1); }
   }
   if (trails.length > 260) trails.splice(0, trails.length - 260); while (trails.length && now - trails[0].t > 9) trails.shift();
 }
@@ -174,10 +183,10 @@ P.canvas(cv, (c, w, h, dt, now) => {
 
 // ---------- Controls ----------
 RHYTHMS.forEach(r => $('rhythm').appendChild(new Option(r[1], r[0])));
-function sync() { $('rate').value = rate; $('wind').value = wind; $('rhythm').value = rhythm; $('pace').value = pace; $('say').textContent = muting ? 'Tap a wire or a pot to mute it. Tap it again to bring it back.' : RHYTHMS.find(r => r[0] === rhythm)[5]; const n = muted.toString(2).replace(/0/g, '').length; $('mute').textContent = muting ? '✓ Done' : n ? '🔇 Muted: ' + n : '🔇 Mute some'; $('mute').setAttribute('aria-pressed', String(muting)); $('go').textContent = raining ? '■ Stop the rain' : '🌧 Start the rain'; $('tilt').textContent = tilt == null ? '📱 Tilt to steer it' : '■ Stop tilting'; }
+function sync() { $('rate').value = rate; $('rateV').textContent = rate ? ['Drizzle', 'Light', 'Steady', 'Heavy', 'Downpour'][(rate - 1) >> 1] : 'Only yours'; $('wind').value = wind; $('rhythm').value = rhythm; $('pace').value = pace; $('say').textContent = muting ? 'Tap a wire or a pot to mute it. Tap it again to bring it back.' : RHYTHMS.find(r => r[0] === rhythm)[5]; const n = muted.toString(2).replace(/0/g, '').length; $('mute').textContent = muting ? '✓ Done' : n ? '🔇 Muted: ' + n : '🔇 Mute some'; $('mute').setAttribute('aria-pressed', String(muting)); $('go').textContent = raining ? '■ Stop the rain' : '🌧 Start the rain'; $('tilt').textContent = tilt == null ? '📱 Tilt to steer it' : '■ Stop tilting'; }
 $('go').onclick = () => { raining = !raining; P.wake(); core.initAudio(); if (raining) { tell(''); core.play(); } else core.stop(); sync(); };
 core.afterTake = () => { raining = false; sync(); };   // the tape has it now
-$('rate').oninput = () => { rate = +$('rate').value; core.save(); }; $('wind').oninput = () => { wind = +$('wind').value; core.save(); };
+$('rate').oninput = () => { rate = +$('rate').value; sync(); core.save(); }; $('wind').oninput = () => { wind = +$('wind').value; core.save(); };
 $('rhythm').onchange = () => { rhythm = $('rhythm').value; queue.forEach(q => { q.length = 0; }); sync(); core.save(); }; $('pace').onchange = () => { pace = +$('pace').value; core.save(); };
 $('mute').onclick = () => { muting = !muting; sync(); tell(''); };
 let got = false;

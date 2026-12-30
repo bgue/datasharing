@@ -1,6 +1,18 @@
 /* Sonic Suite: liner notes. One printed page per instrument: where it came from, what it did, the music theory in it.
    fig: grid (rows of x and .), keys (semitones from C, with labels) or bars (heights 0..1 with labels). */
 'use strict';
+const LINER_HOUSE = [   // the ones on House Drums 909
+  ["Chicago house", "Larry Heard used a 909 and one synthesizer, and nothing else.", "Can You Feel It by Mr. Fingers, 1986", "https://en.wikipedia.org/wiki/Can_You_Feel_It_(Larry_Heard_song)"],
+  ["Detroit techno", "Model 500 was Juan Atkins. He put this out on his own label.", "No UFO's by Model 500, 1985", "https://en.wikipedia.org/wiki/Model_500"],
+  ["Party house", "Kevin Saunderson made the music in his apartment. Paris Grey sings.", "Good Life by Inner City, 1988", "https://en.wikipedia.org/wiki/Good_Life_(Inner_City_song)"],
+  ["Fast techno", "Jeff Mills plays a 909 by hand at his shows, with three records going at the same time.", "The Bells by Jeff Mills", "https://en.wikipedia.org/wiki/Jeff_Mills"],
+  ["French house", "Two friends in Paris, with a disco feel.", "Around the World by Daft Punk, 1997", "https://en.wikipedia.org/wiki/Around_the_World_(Daft_Punk_song)"],
+  ["UK garage", "The kick leaves holes and the hats fall in them.", "Sincere by MJ Cole, 1998", "https://en.wikipedia.org/wiki/Sincere_(song)"],
+  ["Björk", "The drums march, and strings play over the top. People hear Ravel's Boléro in it.", "Hunter, 1997", "https://en.wikipedia.org/wiki/Hunter_(Bj%C3%B6rk_song)"],
+  ["Skinny Puppy", "A band from Vancouver that liked its drums loud and rusty. The songs are pretty dark.", "The album Bites, 1985", "https://en.wikipedia.org/wiki/Bites_(album)"],
+  ["Kraftwerk", "A song about a bicycle race, with breathing in it.", "Tour de France, 1983", "https://en.wikipedia.org/wiki/Tour_de_France_(song)"],
+  ["Aphex Twin", "Soft and blurry, like it's coming from the next room.", "Xtal, on Selected Ambient Works 85–92", "https://en.wikipedia.org/wiki/Selected_Ambient_Works_85%E2%80%9392"]
+];
 // The beats in the Beat menu on the 808 and on Keys and Steps (sonic-records.js): [name, a line about it, the record, a page to read]
 const LINER_BEATS = [
   ["Detroit electro", "Two people in Detroit made one of the first records like this, with a loop that lots of other people borrowed later.", "Clear by Cybotron, 1983", "https://en.wikipedia.org/wiki/Clear_(Cybotron_song)"],
@@ -686,5 +698,25 @@ const LINER = [
     "It matters how fast the second wave goes. If it goes exactly two or three times as fast as the first, the extra notes fit together and you hear one clear note. If it goes, say, 1.4 times as fast, they don’t fit, and it sounds like metal. Real bells are like that. Their overtones don’t line up neatly, which is why it can be hard to sing the note of a bell.",
     "When you hit a bell harder it gets brighter as well as louder. The DX7 could do that, and a lot of older synthesizers couldn’t."],
   tryit: "Play one note softly, then hard, and listen for the difference in brightness. Then open Edit and change how fast one wave goes. Find a setting that sounds like a clear note, and one that sounds like a saucepan.",
-  listen: [["John Chowning","Turenas","1972, where the sounds fly around the room"],["Chicago","Hard Habit to Break","1984, for the electric piano"],["Kenny Loggins","Danger Zone","1986, for the bass"]] }
+  listen: [["John Chowning","Turenas","1972, where the sounds fly around the room"],["Chicago","Hard Habit to Break","1984, for the electric piano"],["Kenny Loggins","Danger Zone","1986, for the bass"]] },
+{ n: 64, name: "House Drums 909", who: "The Roland TR-909, Japan, 1983",
+  from: ["After the 808, Roland wanted a drum machine that sounded more like real drums. The kick, snare and toms were circuits again, and those came out well. The cymbals didn’t. The deadline was getting close and nobody could build a circuit that sounded like a good hi-hat.",
+    "An engineer named Atsushi Hoshiai had played the drums since he was at school. He brought in his own cymbals from home, his favourite ones, and recorded them into a computer. Those recordings went into the machine. The crash and the ride are the same cymbal. He hit it on the edge for one and nearer the middle for the other.",
+    "Memory was expensive, so the recordings are rough. Each moment of sound could only be one of 64 different levels. A CD has more than 65,000. That roughness is the sizzle.",
+    "Roland made it for about a year and built around 10,000. People who wanted real drums could now buy machines where every sound was a recording, so the 909 ended up cheap in second-hand shops."],
+  did: ["Young people in Chicago and Detroit bought the cheap ones. They wanted something heavy that didn’t get tired, and the 909 kick could go all night. That’s the thump in house and techno.",
+    "The people who made it had no idea. The man in charge, Tadao Kikumoto, says that he only found out in 1992, when somebody from another department told him. Hoshiai plays jazz. When he heard that kick on record after record he thought somebody had discovered a new way to use it.",
+    "He still plays the same pair of hi-hats in his jazz band."],
+  here: ["**808 Grid** is the older one, from the same company. Its kick is round and rings on. This one hits and stops.",
+    "**Squelch Bass 303** came out between the two. The same man was in charge of it. Record a beat here, then add a bass line there.",
+    "**Keys and Steps** has house and techno beats too, with chords and a tune on top.",
+    "**Dusty Crate** gets its drums off old records, which was the other way to do it.",
+    "**Mixer** is where you turn the kick down when it’s covering everything else."],
+  fig: {"t":"grid","rows":[["Open hat","..x...x...x...x."],["Clap","....x.......x..."],["Kick","x...x...x...x..."]],"cap":"A house beat. The kick is on every beat and the open hat is halfway between."},
+  theory: ["Sixteen steps make a bar, and four steps make a beat. When the kick is on every beat, people call it four on the floor. It’s easy to dance to because you always know where the beat is.",
+    "Shuffle plays every second step a little late. The gaps go long, short, long, short. Only the small steps in between move, so the kick stays where it is. Too little and you don’t notice it. Too much and it sounds like a horse.",
+    "On a real pair of hi-hats, closing them stops the ring. It works like that here. A closed hat cuts off the open one before it.",
+    "Loud and quiet matter as much as where the hits go. Make every hat the same and it sounds like a typewriter. Make every third one loud and it starts to roll."],
+  tryit: "Start Chicago house. Mute the kick and count to 16, then bring it back. Do it again, but hold the fill button for the last four and let go on 1.",
+  listen: [["Mr. Fingers","Can You Feel It","1986, a 909 and one synthesizer"],["Inner City","Good Life","1988"],["Daft Punk","Revolution 909","1997, named after the machine"]], beats: LINER_HOUSE }
 ];

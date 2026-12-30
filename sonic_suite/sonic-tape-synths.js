@@ -80,6 +80,7 @@
 
   window.SonicTapeSynths = {
     big_synth_synth: classic('Big Synth Moog', '#f59e0b', 81),
+    house_drums_synth: core12('House Drums 909', '#fb923c', 0),
     squelch_bass_synth: classic('Squelch Bass 303', '#a3e635', 38),
     warm_synth_synth: classic('Warm Synth Juno', '#38bdf8', 89),
     bell_piano_synth: classic('Bell Piano DX7', '#2dd4bf', 5),

@@ -80,7 +80,7 @@
 
 <div class="panel">
   <h1>Print the deck</h1>
-  <p>63 instrument cards, the Ear Gym, Music History and a how-it-works card, 9 to a sheet, each sheet followed by its backs. The newest are Ambient Eno, Big Synth Moog and Squelch Bass 303 on the seventh sheet, and Warm Synth Juno, Bell Piano DX7 and Music History on the eighth, with six blanks. If you already printed the rest, print only pages 13 to 16. Tick the box for one more sheet of blanks, to invent your own. Everything is black and white, ready to colour in. Print on letter card stock, <b>two-sided, flip on long edge</b>, at <b>Actual size (100%)</b>, not "Fit to page". Then cut on the grey marks.</p>
+  <p>64 instrument cards, the Ear Gym, Music History and a how-it-works card, 9 to a sheet, each sheet followed by its backs. The newest are Ambient Eno, Big Synth Moog and Squelch Bass 303 on the seventh sheet, and Warm Synth Juno, Bell Piano DX7, Music History and House Drums 909 on the eighth, with five blanks. If you already printed the rest, print only pages 13 to 16. If you only need House Drums 909, print 15 and 16. Tick the box for one more sheet of blanks, to invent your own. Everything is black and white, ready to colour in. Print on letter card stock, <b>two-sided, flip on long edge</b>, at <b>Actual size (100%)</b>, not "Fit to page". Then cut on the grey marks.</p>
   <div class="row">
     <label class="file">Load codes.csv (pick more than one if you have them) <input id="csv" type="file" multiple accept=".csv,text/csv" hidden></label>
     <label>Deck # <input id="deckNo" type="number" min="1" value="1"></label>
@@ -267,7 +267,9 @@ const DECK = [
   ['strum', 'Bell Piano DX7', 'bell63', "Hit it harder and it gets brighter.", 'dx7',
     "Six smooth waves wobble each other so fast that they turn into bells. Touch a key near the bottom to hit it harder. Open Edit and change one number until it sounds like a saucepan. Then find your way back."],
   ['joker', 'Music History', 'history', "Who used what, and what they made.", 'past',
-    "Pick synths, turntables, drum machines or tape. The gear goes down one side, and the people who used it go down the other, with a record to listen to. Tap one to read about it and hear it."]
+    "Pick synths, turntables, drum machines or tape. The gear goes down one side, and the people who used it go down the other, with a record to listen to. Tap one to read about it and hear it."],
+  ['hit', 'House Drums 909', 'house64', "Take the kick out. Now bring it back.", 'nine',
+    "Pick a drum and tap where it plays. Start with the kick on every beat, put a clap on 2 and 4, and an open hat in between. That's a house beat. Hold the fill button for a drum roll, and let go on 1."]
 ];
 
 // ---------------------------------------------------------------------------
@@ -770,6 +772,10 @@ const ART = {
     let s = ''; const at = { 2: [40, 40], 4: [100, 40], 6: [160, 40], 1: [40, 112], 3: [100, 112], 5: [160, 112] }; [40, 100, 160].forEach((x) => { s += line(x, 40, x, 156, K, 3); }); s += line(40, 156, 160, 156, K, 3) + line(100, 156, 100, 172, K, 3) + stroke('M182 40 h8 v-32 h-30 v12', K, 2.4);
     Object.entries(at).forEach(([n, [x, y]]) => { s += rect(x - 23, y - 19, 46, 38, '#fff', 6, ` stroke="${K}" stroke-width="3"`) + stroke(n % 2 ? `M${x - 16} ${y} C${x - 8} ${y - 22} ${x - 8} ${y - 22} ${x} ${y} S${x + 8} ${y + 22} ${x + 16} ${y}` : `M${x - 16} ${y} C${x - 13} ${y - 18} ${x - 11} ${y - 18} ${x - 8} ${y} S${x - 3} ${y + 18} ${x} ${y} S${x + 5} ${y - 18} ${x + 8} ${y} S${x + 13} ${y + 18} ${x + 16} ${y}`, K, 2.4); }); return s;
   },
+  nine() {
+    let s = rect(10, 26, 180, 132, '#fff', 7, ` stroke="${K}" stroke-width="3"`); for (let i = 0; i < 6; i++) { const x = 27 + i * 29, a = -2.6 + i * .8; s += rect(x - 11, 36, 24, 46, '#fff', 2, ` stroke="${K}" stroke-width="1.8"`); [48, 69].forEach((y, k) => { const b = a + k * 1.7; s += circ(x + 1, y, 7, '#fff', ` stroke="${K}" stroke-width="2"`) + line(x + 1, y, f(x + 1 + Math.cos(b) * 6), f(y + Math.sin(b) * 6), K, 2); }); }
+    for (let i = 0; i < 16; i++) { const x = 17 + (i % 8) * 21, y = i < 8 ? 92 : 124; s += rect(x, y, 17, 25, [0, 4, 8, 12].includes(i) ? K : '#fff', 2.5, ` stroke="${K}" stroke-width="2"`); if (i % 4 === 2) s += circ(x + 8.5, y + 7, 2.6, '#fff', ` stroke="${K}" stroke-width="1.8"`); } return s;
+  },
   blank() {
     return rect(10, 10, 180, 164, 'none', 10, ` stroke="${K}" stroke-width="1.5" stroke-dasharray="4 5" opacity=".45"`) +
       `<text x="182" y="166" text-anchor="end" font-family="Inter" font-weight="700" font-size="8" fill="#aaa">draw it here</text>`;
@@ -827,7 +833,7 @@ function frontHtml(c) {
     return `<div class="card front">
       <div class="art">${artSvg('intro', 'none')}</div>
       <div class="ititle">Sonic<br>Suite</div>
-      <div class="txt"><div class="tag">63 instruments for the cousins of the Hamelin Drouin Vladicka Gue clan.</div></div>
+      <div class="txt"><div class="tag">64 instruments for the cousins of the Hamelin Drouin Vladicka Gue clan.</div></div>
       <div class="suits">${['hit', 'strum', 'sing', 'glow', 'twist'].map(k => `<span>${glyph(k)}${SUITS[k].word}</span>`).join('')}</div>
     </div>`;
   }
