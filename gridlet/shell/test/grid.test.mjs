@@ -210,9 +210,10 @@ describe('scrolling and sizes', () => {
     const y = (await g.spot(row + 30, 0))[1]; assert.ok(y > 100 && y < 690, `active row is at ${y}`);
   });
   test('fast scrolling shows row numbers and placeholders at once, and the text when it comes', async t => {
-    const g = await sheet(t, 'million'); await g.run(() => { core.delay = 200; grid.box.scrollTop = 1.5e6; }); await g.calm(); await g.shot('placeholders');
-    const see = () => g.run(() => { const r = [...grid.root.querySelectorAll('.body .row')].at(-5); return [r.firstChild.textContent, r.children[1].textContent, r.children[1].classList.contains('wait')]; });
-    const [n, text, wait] = await see(); assert.ok(+n > 100000); assert.deepEqual([text, wait], ['', true]); await g.p.waitForTimeout(500); assert.deepEqual(await see(), [n, 'Item ' + n, false]);
+    const g = await sheet(t, 'million'), see = `(() => { const r = [...grid.root.querySelectorAll('.body .row')].at(-5); return [r.firstChild.textContent, r.children[1].textContent, r.children[1].classList.contains('wait')]; })()`;
+    // Looked at from within the page, a few frames later: a slow computer may need longer than the core to look from outside.
+    const [n, text, wait] = await g.p.evaluate(`(async () => { core.delay = 1000; grid.box.scrollTop = 1.5e6; for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame); return ${see}; })()`); await g.shot('placeholders'); assert.ok(+n > 100000); assert.deepEqual([text, wait], ['', true]);
+    for (let i = 0; i < 60 && (await g.p.evaluate(see))[2]; i++) await g.p.waitForTimeout(50); assert.deepEqual(await g.p.evaluate(see), [n, 'Item ' + n, false]);
   });
   test('sideways: only visible columns exist, up to XFD', async t => {
     const g = await sheet(t, 'million'); await g.click(0, 0); await g.press('Control+ArrowDown'); await g.calm(); await g.press('Control+ArrowRight'); await g.calm(); await g.press('Control+ArrowRight'); await g.calm();
