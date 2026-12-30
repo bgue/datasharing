@@ -10,6 +10,8 @@ import { pipeline } from 'node:stream/promises';
 import { brotliCompressSync, constants, createBrotliDecompress } from 'node:zlib';
 import { Checker } from './checker.mjs';
 import { csv } from './csv.mjs';
+import { sheetId, Trouble } from './google.mjs';
+import { address, EVERY, Passing } from './passing.mjs';
 import { Store } from './store.mjs';
 
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', wasm: 'application/wasm' };
@@ -59,12 +61,13 @@ const PHOTO = /^photo-[0-9a-f]{32}\.jpg$/;
 const plain = v => v === null || ['string', 'boolean'].includes(typeof v) || typeof v === 'number' && Number.isFinite(v), json = v => plain(v) || Array.isArray(v) && v.length <= 1000 && v.every(x => plain(x) && x !== null);
 const thing = v => !!v && typeof v === 'object' && !Array.isArray(v);
 
-/** `proxy`: it stands behind one, whose last `X-Forwarded-For` is the visitor. `limits` is for tests. */
-export async function start({ data, port = 8080, host = '127.0.0.1', proxy = false, limits = {}, here = new URL('.', import.meta.url), say = console.log }) {
+/** `proxy`: it stands behind one, whose last `X-Forwarded-For` is the visitor. `google`, `mail`: ways to pass entries on, if there are any. `limits` and `passing` are for tests. */
+export async function start({ data, port = 8080, host = '127.0.0.1', proxy = false, google = null, mail = null, limits = {}, passing = {}, here = new URL('.', import.meta.url), say = console.log }) {
   const most = { ...LIMITS, ...limits }; mkdirSync(data, { recursive: true, mode: 0o700 });
   const store = new Store(join(data, 'gridlet.db')), checker = new Checker(new URL('engine.mjs', here), new URL('files/', here), limits.thinking);
   // By itself, so that a big sheet of the owner's keeps nobody waiting.
   const sharer = new Checker(new URL('engine.mjs', here), new URL('files/', here), limits.thinking ?? 30_000, 1024);
+  const pass = new Passing({ store, google, mail, ...passing });
   if (!store.hasKey()) say(`Your key, shown only now. Keep it safe:\n\n    ${store.newKey()}\n`);
   const served = new Map();
   for (const [folder, names] of [['files/', FILES], ['app/', APP]]) for (const n of names) { const bytes = await readFile(new URL(folder + n, here)); served.set(folder + n, { bytes, small: null, type: TYPES[n.split('.').pop()], tag: `"${createHash('sha256').update(bytes).digest('base64url').slice(0, 22)}"` }); }
@@ -142,7 +145,7 @@ export async function start({ data, port = 8080, host = '127.0.0.1', proxy = fal
     if (wrong.length) throw new Say(422, { problems: wrong });
     if (!store.form(f.id)) throw new Say(404, 'There is no such form.'); // withdrawn meanwhile
     if (photos.size) { let much = 0; for (const p of photos.values()) much += p.length; const wait = sent.take(who(q), much); if (wait) throw slow(wait); }
-    store.add(f.id, key, new Date(saved).toISOString(), got.done.rows, photos); taken(rows.map(r => r.id));
+    store.add(f.id, key, new Date(saved).toISOString(), got.done.rows, photos); pass.came(f.id); taken(rows.map(r => r.id));
   }
 
   const when = v => { if (v === undefined || v === null) return null; if (!Number.isSafeInteger(v) || v < 0) throw new Say(400, 'That isn\'t a time.'); return v; };
@@ -165,9 +168,9 @@ export async function start({ data, port = 8080, host = '127.0.0.1', proxy = fal
     const ip = who(q), key = /^Bearer (\S{1,200})$/.exec(q.headers.authorization ?? '')?.[1];
     if (!key || !store.isKey(key)) { const wait = tries.take(ip); throw wait ? slow(wait) : new Say(401, 'That isn\'t the key.'); }
     if (/^sheets(\/|$)/.test(path)) return ownSheets(q, a, path);
-    const [, id, what] = /^forms(?:\/([\w-]{22})(?:\/(entries|csv)(?:\/\d+(?:\/photo-[0-9a-f]{32}\.jpg)?)?)?)?$/.exec(path) ?? [], f = id && store.form(id); if (!path.startsWith('forms') || path !== 'forms' && !f) throw new Say(404, 'There is no such form.');
+    const [, id, what] = /^forms(?:\/([\w-]{22})(?:\/(entries|csv|google|mail)(?:\/\d+(?:\/photo-[0-9a-f]{32}\.jpg)?)?)?)?$/.exec(path) ?? [], f = id && store.form(id); if (!path.startsWith('forms') || path !== 'forms' && !f) throw new Say(404, 'There is no such form.');
     if (!id) {
-      if (q.method === 'GET') return send(q, a, 200, { forms: store.forms() });
+      if (q.method === 'GET') return send(q, a, 200, { forms: store.forms().map(f => ({ ...f, passes: pass.about(f.id) })), can: { google: google?.email ?? null, mail: mail?.from ?? null } });
       if (q.method !== 'POST') throw new Say(405, 'Not that.');
       const b = await body(q, most.book); if (typeof b.sheet !== 'string') throw new Say(400, 'Say which sheet.');
       const ends = when(b.ends), got = await sharer.ask({ ask: 'share', book: b.book, sheet: b.sheet }); if (!got.done) throw new Say(got.bad ? 422 : 500, got.message);
@@ -175,6 +178,17 @@ export async function start({ data, port = 8080, host = '127.0.0.1', proxy = fal
       // `look`: what would go out, without sharing anything yet.
       if (b.look) return send(q, a, 200, { title, notes, questions });
       return send(q, a, 201, { id: store.share({ title, sheet, book, questions, notes, ends }), title, notes, questions });
+    }
+    if (what === 'google' || what === 'mail') {
+      if (q.method === 'DELETE') { pass.drop(id, what); return send(q, a, 200, {}); } if (q.method !== 'POST') throw new Say(405, 'Not that.'); const b = await body(q, 4000);
+      if (b.again) { if (!pass.again(id, what)) throw new Say(404, 'It isn\'t passed on.'); return send(q, a, 200, {}); } if (what === 'google' ? !google : !mail) throw new Say(409, `The server wasn't started with --${what}. Its guide says how.`);
+      try {
+        if (what === 'google') { const to = sheetId(b.sheet); if (!to) throw new Say(400, 'Copy the address of the Google sheet from your browser. It starts with https://docs.google.com/spreadsheets/'); await pass.toGoogle(id, to); }
+        else {
+          const to = String(b.to ?? '').split(/[\s,;]+/).filter(Boolean); if (!to.length || to.length > 5 || !to.every(address)) throw new Say(400, 'Write one mail address, or up to five.'); if (!Object.hasOwn(EVERY, b.every)) throw new Say(400, 'Say how often: soon, hour or day.');
+          let page; try { page = new URL(b.page); } catch { /* below */ } if (!page || !/^https?:$/.test(page.protocol)) throw new Say(400, 'Say the address of this page.'); await pass.toMail(id, to, b.every, page.origin + '/');
+        }
+      } catch (e) { if (e instanceof Trouble) throw new Say(422, e.message); throw e; } return send(q, a, 200, pass.about(id));
     }
     if (what === 'csv' && q.method === 'GET') { a.writeHead(200, { 'Cache-Control': 'no-store', 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="entries.csv"' }); return pipeline(Readable.from(csv(f.questions, store.all(id))), a).catch(() => a.destroy()); }
     const pic = /\/(\d+)\/(photo-[0-9a-f]{32}\.jpg)$/.exec(path); if (pic) { const p = q.method === 'GET' && what === 'entries' && store.photo(id, +pic[1], pic[2]); if (!p) throw new Say(404, 'It isn\'t there.'); return send(q, a, 200, p, { 'Content-Type': 'image/jpeg' }); }
@@ -221,5 +235,5 @@ export async function start({ data, port = 8080, host = '127.0.0.1', proxy = fal
   // Reading a little now and then isn't idle, so there is an end to every connection.
   server.on('connection', c => { const end = setTimeout(() => c.destroy(), most.life); c.once('close', () => clearTimeout(end)); });
   await new Promise((ok, no) => { server.once('error', no); server.listen(port, host, ok); });
-  return { port: server.address().port, store, connections: () => new Promise(ok => server.getConnections((_, n) => ok(n))), close: async () => { server.closeAllConnections(); await new Promise(r => server.close(r)); await checker.close(); await sharer.close(); store.close(); } };
+  return { port: server.address().port, store, connections: () => new Promise(ok => server.getConnections((_, n) => ok(n))), close: async () => { server.closeAllConnections(); await new Promise(r => server.close(r)); await pass.close(); await checker.close(); await sharer.close(); store.close(); } };
 }

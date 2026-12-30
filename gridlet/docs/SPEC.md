@@ -586,7 +586,8 @@ choices Sizes.name
 | Receives forms (built) | Checks every entry again with the same engine, in a thread that is ended after 5 seconds. Keeps the entry and its key in one step, on disk before it answers |
 | Shares a form (built) | A link that opens in collecting mode. Only the questions go out, and the parts of other sheets that they need, which the owner is told of first. Answers already in the sheet and scripts stay behind. Photos are kept beside the entry, after a look that they are JPEGs |
 | Shares a sheet (built) | A link to a copy as it was then, read-only, which others can keep a copy of. One sheet or the whole file. The link is long and random, can end by date and can be withdrawn. Scripts and buttons are left out |
-| Passes entries on | Adds each to Google Sheets or an Excel file in Microsoft 365, from its own queue |
+| Passes entries on (built for Google Sheets) | From its own queue on the disk. Each batch carries a mark that Google takes only once, and goes in whole or not at all, so nothing arrives twice. Microsoft 365 comes later |
+| Tells by mail (built) | How many entries came, never what they say. At once, or at most once an hour or a day |
 
 - Anyone with a link can open it, so sharing says so in plain words, and sharing is off unless the host allows it.
 - Google and Microsoft sign-ins live on the server, never in a book or a page.

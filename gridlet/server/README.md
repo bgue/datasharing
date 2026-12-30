@@ -2,13 +2,14 @@
 
 Optional. Gridlet works without it.
 
-It does three things:
+It does four things:
 
 | | |
 |---|---|
 | **Shares a form by link** | Anyone who has the link can fill it in. Nobody can see what others wrote. |
 | **Shares a sheet by link** | Anyone who has the link can read it and keep a copy. Nobody can change yours. |
 | **Keeps what is handed in** | You see it as a sheet with its photos, or download it as CSV. |
+| **Passes it on**, if you want | To a Google sheet, and a mail that tells you that something came. |
 
 ## Start it
 
@@ -28,6 +29,8 @@ The first time, it shows **your key**. Write it down: it isn't shown again. Open
 | `--port 8080` | |
 | `--host 0.0.0.0` | To be reached from other machines |
 | `--proxy` | It stands behind a proxy that brings https |
+| `--google key.json` | To pass entries on to Google Sheets, see below |
+| `--mail mail.json` | To get mails, see below |
 | `--new-key` | Makes a new key. The old one stops working |
 
 **On the internet, put it behind a proxy with https** (such as Caddy or nginx), and use `--proxy`. Without https, others on the way can read your key and the entries.
@@ -41,6 +44,33 @@ The questions, and what they need. The answers already in the sheet stay with yo
 ## Photos
 
 A form can ask for a photo. The device makes it small (1,600 pixels, 1 MB at most) before it is sent, and leaves out where it was taken. The server keeps only JPEGs that a question asked for.
+
+## Pass entries on
+
+Both are off until you start the server with them. Then choose **Pass on…** at a form.
+
+### To Google Sheets
+
+Once, for the server:
+
+1. In the [Google Cloud console](https://console.cloud.google.com/), make a project and switch on the **Google Sheets API**.
+2. Make a **service account** there, a robot with a mail address of its own. It needs no roles.
+3. Make a **key** for it, of the type JSON. Keep the file as secret as a password, and start the server with `--google key.json`.
+
+Then, for each form: share your Google sheet with the robot's address as an editor, and paste the sheet's address.
+
+- Entries go to a new tab, one row each, also those you have already. You may sort, rename, and add tabs that calculate with it. Keep the order of the columns.
+- **Each entry arrives once**, also when Google or the server fails halfway. While Google can't be reached, entries wait.
+- **One way only.** What you change there doesn't come back, and what you delete here stays there.
+- Google holds the answers from then on, but not the photos: only their names go.
+
+### A mail when entries come
+
+```json
+{ "host": "smtp.example.org", "port": 587, "user": "forms", "password": "…", "from": "forms@example.org" }
+```
+
+Start the server with `--mail mail.json`, and choose who gets it and how often: at once, once an hour or once a day at most. The mail says how many entries came, **never what they say**. The way to your mail server is always encrypted, unless it is on the same machine.
 
 ## What it promises
 
@@ -64,7 +94,7 @@ A form can ask for a photo. The device makes it small (1,600 pixels, 1 MB at mos
 ## Not there yet
 
 - One key for everything: no accounts for several owners.
-- Passing entries on to Google Sheets or Microsoft 365.
+- Passing entries on to Microsoft 365.
 - Checks made by scripts are left out.
 - The page of a form needs a connection to open. Once open, entries wait on the device until there is one.
 - What it keeps isn't encrypted. Use an encrypted disk for anything personal.
@@ -84,4 +114,6 @@ A form is also an ordinary service. `POST /f/<form>/entries` takes the messages 
 | `GET /api/forms/<form>/entries/<n>/<photo>` | One photo |
 | `DELETE /api/forms/<form>/entries?from=<ms>&to=<ms>` | All that came in this time |
 | `GET /api/forms/<form>/csv` | |
+| `POST /api/forms/<form>/google` | `{ sheet }`, its address. `{ again: true }` tries at once. `DELETE` stops it |
+| `POST /api/forms/<form>/mail` | `{ to, every, page }`, where `every` is `soon`, `hour` or `day`. The same as above |
 | `GET`, `POST /api/sheets`, `POST`, `DELETE /api/sheets/<sheet>` | The same for sheets to read. `sheet: null` shares the whole file |

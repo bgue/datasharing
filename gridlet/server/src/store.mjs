@@ -13,6 +13,7 @@ export class Store {
       CREATE TABLE IF NOT EXISTS forms (id TEXT PRIMARY KEY, title TEXT NOT NULL, sheet TEXT NOT NULL, book TEXT NOT NULL, questions TEXT NOT NULL, notes TEXT NOT NULL, made INTEGER NOT NULL, ends INTEGER, closed INTEGER NOT NULL DEFAULT 0) STRICT;
       CREATE TABLE IF NOT EXISTS entries (n INTEGER PRIMARY KEY AUTOINCREMENT, form TEXT NOT NULL REFERENCES forms(id) ON DELETE CASCADE, key TEXT NOT NULL, came INTEGER NOT NULL, saved TEXT NOT NULL, row_ids TEXT NOT NULL, rows TEXT NOT NULL, UNIQUE (form, key)) STRICT;
       CREATE TABLE IF NOT EXISTS photos (entry INTEGER NOT NULL REFERENCES entries(n) ON DELETE CASCADE, name TEXT NOT NULL, data BLOB NOT NULL, PRIMARY KEY (entry, name)) STRICT;
+      CREATE TABLE IF NOT EXISTS passes (form TEXT NOT NULL REFERENCES forms(id) ON DELETE CASCADE, kind TEXT NOT NULL, state TEXT NOT NULL, PRIMARY KEY (form, kind)) STRICT;
       CREATE TABLE IF NOT EXISTS sheets (id TEXT PRIMARY KEY, title TEXT NOT NULL, notes TEXT NOT NULL, size INTEGER NOT NULL, data BLOB NOT NULL, made INTEGER NOT NULL, ends INTEGER, closed INTEGER NOT NULL DEFAULT 0) STRICT;`);
     const q = sql => db.prepare(sql);
     this.q = {
@@ -21,6 +22,7 @@ export class Store {
       share: q('INSERT INTO forms (id, title, sheet, book, questions, notes, made, ends) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'), set: q('UPDATE forms SET closed = ?, ends = ? WHERE id = ?'), drop: q('DELETE FROM forms WHERE id = ?'),
       has: q('SELECT row_ids FROM entries WHERE form = ? AND key = ?'), add: q('INSERT INTO entries (form, key, came, saved, row_ids, rows) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (form, key) DO NOTHING'),
       held: q('SELECT count(*) AS n, coalesce(sum(length(CAST(rows AS BLOB))), 0) + (SELECT coalesce(sum(length(data)), 0) FROM photos WHERE entry IN (SELECT n FROM entries WHERE form = ?1)) AS bytes FROM entries WHERE form = ?1'), list: q('SELECT n, came, saved, rows FROM entries WHERE form = ? AND n > ? ORDER BY n LIMIT ?'), forget: q('DELETE FROM entries WHERE form = ? AND n = ?'), forgetMany: q('DELETE FROM entries WHERE form = ? AND came BETWEEN ? AND ?'),
+      passes: q('SELECT form, kind, state FROM passes'), pass: q('INSERT INTO passes VALUES (?, ?, ?) ON CONFLICT (form, kind) DO UPDATE SET state = excluded.state'), dropPass: q('DELETE FROM passes WHERE form = ? AND kind = ?'), after: q('SELECT count(*) AS n FROM entries WHERE form = ? AND n > ?'), newest: q('SELECT coalesce(max(n), 0) AS n FROM entries WHERE form = ?'),
       snap: q('INSERT INTO photos VALUES (?, ?, ?)'), photo: q('SELECT data FROM photos WHERE entry = ? AND name = ? AND entry IN (SELECT n FROM entries WHERE form = ?)'),
       lay: q('INSERT INTO sheets (id, title, notes, size, data, made, ends) VALUES (?, ?, ?, ?, ?, ?, ?)'), sheet: q('SELECT id, title, size, made, ends, closed FROM sheets WHERE id = ?'), data: q('SELECT data FROM sheets WHERE id = ?'),
       sheets: q('SELECT id, title, notes, size, made, ends, closed FROM sheets ORDER BY made DESC, rowid DESC'), setSheet: q('UPDATE sheets SET closed = ?, ends = ? WHERE id = ?'), dropSheet: q('DELETE FROM sheets WHERE id = ?'),
@@ -58,6 +60,12 @@ export class Store {
   forget(form, n) { this.#held.delete(form); return this.#gone(this.q.forget.run(form, n)) > 0; }
   /** Those that came in this time, both ends included. Says how many. */
   forgetMany(form, from, to) { this.#held.delete(form); return this.#gone(this.q.forgetMany.run(form, from, to)); }
+  /** How far entries were passed on. */
+  passes() { return this.q.passes.all().map(p => ({ ...p, state: JSON.parse(p.state) })); }
+  pass(form, kind, state) { this.q.pass.run(form, kind, JSON.stringify(state)); }
+  dropPass(form, kind) { return this.q.dropPass.run(form, kind).changes > 0; }
+  after(form, n) { return this.q.after.get(form, n).n; }
+  newest(form) { return this.q.newest.get(form).n; }
   photo(form, n, name) { const p = this.q.photo.get(n, name, form); return p && Buffer.from(p.data.buffer, p.data.byteOffset, p.data.byteLength); }
 
   /** A sheet to read. `data` is its book, compressed. */

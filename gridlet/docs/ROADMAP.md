@@ -150,7 +150,9 @@ In this order, each useful alone. SPEC 8.7 has the shape of each.
 | 1 | Receives forms, shares a form by link | Built (`server/`), with its [guide](../server/README.md) |
 | 2 | Shares a copy of a sheet by link | Built |
 | 2b | Photos in forms, made small on the device | Built, in the page and the server |
-| 3 | Adds entries to Google Sheets, then Microsoft 365 | Medium each |
+| 3 | Adds entries to Google Sheets, once each | Built, optional. Tested against a pretend Google; a first run with the real one is still to come |
+| 3b | A mail when entries come | Built, optional |
+| 3c | Adds entries to an Excel file in Microsoft 365 | Medium |
 | 4 | Two-way sync | Large; only with real demand |
 
 **Gate:** the M6 crash test passes against it, including killing the server; a security review of links, scripts in shared sheets and limits on use; a file of 10,000 entries reaches Google Sheets once each, within its limits on requests.
