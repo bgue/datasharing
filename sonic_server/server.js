@@ -651,16 +651,16 @@ async function creditTape(device, name, hash, prizes) {
   const got = award(e, prizes); await saveScores(); return got;
 }
 // Prizes: once each for every set of initials, whichever machine they're on. -> { points, got: [the new ones] }
-const SAVE = { points: 10, words: 'Tape saved', aDay: 5 };
+const SAVE = { points: 10, words: 'Tape saved', aDay: 20 };
 const prizesOf = (name) => Object.assign({}, ...rowsOf(name).map(e => e.prizes || {}));
 const savedOf = (name) => total(rowsOf(name), e => e.saved);
 const pointsOf = (name) => Object.keys(prizesOf(name)).reduce((n, k) => n + (PRIZES[k] ? PRIZES[k].points : 0), 0) + savedOf(name) * SAVE.points;
 // A new tape in My tapes. The page's word for it, so only a few count in a day, and the same tape counts once.
 function creditSave(e, key) {
   const day = Math.floor(Date.now() / 86400e3), s = e.saves && e.saves.day === day ? e.saves : { day, n: 0, ids: (e.saves && e.saves.ids) || [] };
-  const all = rowsOf(e.name).map(x => x === e ? s : x.saves).filter(Boolean);   // five a day for the person, not for each machine
+  const all = rowsOf(e.name).map(x => x === e ? s : x.saves).filter(Boolean);   // so many a day for the person, not for each machine
   if (total(all, x => x.day === day ? x.n : 0) >= SAVE.aDay || all.some(x => (x.ids || []).includes(key))) return false;
-  s.n++; s.ids = s.ids.concat(key).slice(-20); e.saves = s; e.saved = (e.saved || 0) + 1; e.at = e.at || Date.now(); return true;
+  s.n++; s.ids = s.ids.concat(key).slice(-60); e.saves = s; e.saved = (e.saved || 0) + 1; e.at = e.at || Date.now(); return true;
 }
 function award(e, ids) {
   const had = prizesOf(e.name), got = ids.filter(k => PRIZES[k] && !had[k]);

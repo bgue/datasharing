@@ -41,7 +41,7 @@
         li.appendChild(mk('span', 'rk', x.rank)); li.appendChild(mk('span', 'nm', x.name)); li.appendChild(bar); li.appendChild(ct); if (pts) li.appendChild(mk('span', 'why', (x.prizes || []).join(', '))); ol.appendChild(li);
       });
       p.appendChild(ol);
-      if (pts) p.appendChild(mk('p', '', (rows.length ? '' : 'Nobody on this one yet. ') + 'You get 10 points for every tape you save, up to five a day. You get 100 for the first thing you send, 100 for adding to somebody else’s tape and sending it on, and 100 for opening 10 synths. Put your initials in when you save or send something. If you play on more than one phone or tablet, use the same initials on each and it all adds up. If somebody already has yours, add a letter.'));
+      if (pts) p.appendChild(mk('p', '', (rows.length ? '' : 'Nobody on this one yet. ') + 'You get 10 points for every tape you save, up to 20 a day. You get 100 for the first thing you send, 100 for adding to somebody else’s tape and sending it on, and 100 for opening 10 synths. Put your initials in when you save or send something. If you play on more than one phone or tablet, use the same initials on each and it all adds up. If somebody already has yours, add a letter.'));
       else if (tapes) p.appendChild(mk('p', '', (rows.length ? '' : 'Nobody on this one yet. ') + 'Record a tape on any synth, tap Send tape and put your initials on it. Each new tape counts.'));
       else {
       var foot = mk('p', '', rows.length ? '' : 'Nobody on this one yet. '), a = mk('a', '', loops ? 'Start a loop' : 'Open the Ear Gym');
