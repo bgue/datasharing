@@ -2,85 +2,37 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Living Dots — Sonic Suite</title>
   <script src="sonic-unlock.js"></script>
-  <link rel="stylesheet" href="vendor/fonts.css">
-  <style>
-    body { font-family: 'Inter', sans-serif; background: #070b14; color: #e2e8f0; }
-    .mono { font-family: 'JetBrains Mono', monospace; }
-    input[type="range"] { accent-color: #22d3ee; cursor: pointer; }
-    canvas { touch-action: none; }
-  </style>
-  <style id="sonic-suite-theme-tokens">
-    :root {
-      --synth-bg: #080c14;
-      --synth-panel: #101624;
-      --synth-panel-alt: #0c111c;
-      --synth-border: rgba(148, 163, 184, 0.18);
-      --synth-accent: #38bdf8;
-      --synth-accent-2: #a78bfa;
-      --synth-text: #f1f5f9;
-      --synth-muted: #94a3b8;
-      --synth-radius: 14px;
-      --font-ui: 'Inter', system-ui, -apple-system, sans-serif;
-      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
-    }
-  </style>
   <link rel="stylesheet" href="vendor/suite.css">
-<link rel="stylesheet" href="sonic-layout.css">
+  <link rel="stylesheet" href="sonic-page.css">
+  <style>
+    body { --accent: #22d3ee; --bg: #070a14; --panel: #0e1424; --panel2: #1a2338; --line: rgba(148,197,255,.16); --dim: #a3b1cc; }
+    .stage.box { background: #060911; } .stage.box canvas { cursor: crosshair; }
+    .stamps { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin-top: 8px; } .stamps button.b { grid-column: span 2; min-height: 46px; padding: 4px; } .stamps button.b:nth-child(n+4) { grid-column: span 3; }
+    .even button.b { min-height: 54px; font-size: 15px; }
+  </style>
+  <link rel="stylesheet" href="sonic-layout.css">
 </head>
-<body class="min-h-screen flex flex-col bg-[#070b14] text-slate-200">
+<body>
 <script src="sonic-family.js"></script>
-  <!-- Header -->
-  <header class="border-b border-slate-800 bg-[#0d1322] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-    <div class="flex items-center gap-3">
-      <div class="w-9 h-9 rounded-lg border border-cyan-400/50 bg-cyan-500/10 grid grid-cols-2 gap-1 p-1.5">
-        <span class="bg-cyan-400 rounded-xs"></span>
-        <span class="bg-purple-500 rounded-xs"></span>
-        <span class="bg-slate-800 rounded-xs"></span>
-        <span class="bg-cyan-400 rounded-xs"></span>
-      </div>
-      <div>
-        <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-100">Living Dots <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span></h1>
-        <p class="text-xs text-slate-400">Dots are born, move and die by simple rules. Each one makes a sound.</p>
-      </div>
-    </div>
-
-    <div class="flex flex-wrap items-center gap-2">
-      <button id="playBtn" class="px-4 py-2 rounded-lg font-semibold text-xs sm:text-sm bg-cyan-400 hover:bg-cyan-300 text-slate-950 transition shadow-lg shadow-cyan-500/20">
-        ▶ Play
-      </button>
-      <button id="stepBtn" class="px-3 py-2 rounded-lg font-medium text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 transition">
-        One step
-      </button>
-      <div class="flex items-center gap-2 bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5">
-        <span class="text-[11px] text-slate-400 uppercase">BPM</span>
-        <input id="bpmSlider" type="range" min="20" max="165" value="126" class="w-20" />
-        <span id="bpmVal" class="mono text-xs text-cyan-400 font-semibold w-7 text-right">126</span>
-      </div>
-    </div>
-  </header>
-
-  <main class="flex-1 flex flex-col gap-4 p-4 max-w-6xl w-full mx-auto">
-    <!-- Pattern Stamps & Rule Controls -->
-    <section class="flex flex-wrap items-center justify-between gap-2 bg-[#0d1322] border border-slate-800 rounded-xl p-3">
-      <div class="flex flex-wrap items-center gap-1.5">
-        <span class="text-xs text-slate-400 mr-1">Drop in:</span>
-        <button data-stamp="glider" class="stamp-btn px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs text-cyan-300 font-medium">Glider</button>
-        <button data-stamp="pulsar" class="stamp-btn px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs text-cyan-300 font-medium">Blinker star</button>
-        <button data-stamp="lwss" class="stamp-btn px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs text-cyan-300 font-medium">Spaceship</button>
-        <button data-stamp="random" class="stamp-btn px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs text-purple-300 font-medium">Surprise me</button>
-        <button data-stamp="clear" class="stamp-btn px-2.5 py-1 rounded bg-rose-950/60 hover:bg-rose-900/60 border border-rose-500/30 text-xs text-rose-300 font-medium">Clear</button>
-      </div>
-
-      <div class="flex flex-wrap items-center gap-2">
-        <select id="ruleSelect" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-slate-200 focus:outline-none">
-          <option value="life">Rules: Classic Life</option>
-          <option value="highlife">Rules: Copycats</option>
-          <option value="seeds">Rules: Fireworks</option>
-        </select>
-        <select id="scaleSelect" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-slate-200 focus:outline-none">
+<main class="wrap two">
+  <header><h1>Living Dots <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Dots are born, move and die by simple rules. Each one makes a sound.</small></h1><div class="row"><span class="badge">#08</span><a class="home" href="index.html">← All synths</a></div></header>
+  <section class="panel">
+    <div class="stage box"><canvas id="gridCanvas" aria-label="A grid. Draw on it to bring dots to life"></canvas></div>
+    <button class="go-big" id="playBtn" type="button">▶ Play</button>
+    <div class="even"><button class="b" id="stepBtn" type="button">One step</button></div>
+    <p class="hint">Draw on the grid, or drop in a shape. <span id="popReadout"></span></p>
+    <div class="stamps"><button class="b" data-stamp="glider" type="button">Glider</button><button class="b" data-stamp="pulsar" type="button">Blinker star</button><button class="b" data-stamp="lwss" type="button">Spaceship</button><button class="b" data-stamp="random" type="button">Surprise me</button><button class="b" data-stamp="clear" type="button">Clear</button></div>
+  </section>
+  <section class="panel row">
+    <label class="t wide">Rules <select id="ruleSelect">
+          <option value="life">Classic Life</option>
+          <option value="highlife">Copycats</option>
+          <option value="seeds">Fireworks</option>
+        </select></label>
+    <label class="t wide">Notes <select id="scaleSelect">
         <optgroup label="Simple">
           <option value="openfifths">Fifths (open &amp; strong)</option>
           <option value="majchord">One happy chord (major)</option>
@@ -102,51 +54,24 @@
           <option value="wholetone">Floating (whole tone)</option>
           <option value="hungarian">Mysterious (Hungarian minor)</option>
         </optgroup>
-        </select>
-        <select id="evolveSelect" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-slate-200 focus:outline-none">
-          <option value="4">Change: Every 4 steps</option>
-          <option value="1">Change: Every step</option>
-          <option value="8">Change: Every 8 steps</option>
-          <option value="0">Change: Never (loop it)</option>
-        </select>
-      </div>
-    </section>
-
-    <!-- 24x16 Cellular Grid -->
-    <section class="rounded-2xl border border-slate-800 bg-[#0a0f1c] p-3 shadow-2xl flex flex-col gap-2">
-      <div class="flex items-center justify-between text-xs text-slate-400 px-1">
-        <span>Draw on the grid to bring dots to life</span>
-        <span id="popReadout" class="mono text-purple-400 font-semibold">Cells: 0 · Gen: 0</span>
-      </div>
-      <div class="relative h-72 sm:h-80 rounded-xl overflow-hidden border border-slate-800 bg-[#050811]">
-        <canvas id="gridCanvas" class="w-full h-full block cursor-crosshair"></canvas>
-      </div>
-    </section>
-
-    <!-- 303 Acid & Electro Synth Controls -->
-    <section class="grid grid-cols-2 sm:grid-cols-5 gap-3 bg-[#0d1322] border border-slate-800 rounded-xl p-4 text-xs">
-      <label class="flex flex-col gap-1">
-        <span class="flex justify-between text-slate-400"><span>Dark to bright</span><span id="cutVal" class="mono text-cyan-400">900 Hz</span></span>
-        <input id="cutSlider" type="range" min="180" max="3600" step="20" value="900" />
-      </label>
-      <label class="flex flex-col gap-1">
-        <span class="flex justify-between text-slate-400"><span>Squelch</span><span id="resVal" class="mono text-purple-400">11.0</span></span>
-        <input id="resSlider" type="range" min="1" max="20" step="0.5" value="11" />
-      </label>
-      <label class="flex flex-col gap-1">
-        <span class="flex justify-between text-slate-400"><span>How long notes ring</span><span id="decVal" class="mono text-cyan-400">220ms</span></span>
-        <input id="decSlider" type="range" min="0.08" max="0.55" step="0.01" value="0.22" />
-      </label>
-      <label class="flex flex-col gap-1">
-        <span class="flex justify-between text-slate-400"><span>Echo</span><span id="delVal" class="mono text-purple-400">35%</span></span>
-        <input id="delSlider" type="range" min="0" max="0.7" step="0.01" value="0.35" />
-      </label>
-      <label class="flex flex-col gap-1 col-span-2 sm:col-span-1">
-        <span class="flex justify-between text-slate-400"><span>Volume</span><span id="volVal" class="mono text-emerald-400">80%</span></span>
-        <input id="volSlider" type="range" min="0" max="1" step="0.01" value="0.80" />
-      </label>
-    </section>
-  </main>
+        </select></label>
+    <label class="t wide">Change <select id="evolveSelect">
+          <option value="4">Every 4 steps</option>
+          <option value="1">Every step</option>
+          <option value="8">Every 8 steps</option>
+          <option value="0">Never (loop it)</option>
+        </select></label>
+  </section>
+  <section class="panel">
+      <label class="slide"><span>BPM</span><input id="bpmSlider" type="range" min="20" max="165" step="1" value="126" /><b id="bpmVal">126</b></label>
+      <label class="slide"><span>Dark to bright</span><input id="cutSlider" type="range" min="180" max="3600" step="20" value="900" /><b id="cutVal">900</b></label>
+      <label class="slide"><span>Squelch</span><input id="resSlider" type="range" min="1" max="20" step="0.5" value="11" /><b id="resVal">11.0</b></label>
+      <label class="slide"><span>Notes ring</span><input id="decSlider" type="range" min="0.08" max="0.55" step="0.01" value="0.22" /><b id="decVal">220ms</b></label>
+      <label class="slide"><span>Echo</span><input id="delSlider" type="range" min="0" max="0.7" step="0.01" value="0.35" /><b id="delVal">35%</b></label>
+      <label class="slide"><span>Volume</span><input id="volSlider" type="range" min="0" max="1" step="0.01" value="0.80" /><b id="volVal">80%</b></label>
+  </section>
+  <div hidden><i id="mEnergy"></i><i id="bEnergy"></i><i id="mTension"></i><i id="bTension"></i><i id="mRegister"></i><i id="bRegister"></i><i id="mBalance"></i><i id="bBalance"></i></div>
+</main>
 
   <script>
     const COLS = 24;
@@ -322,7 +247,7 @@
     function updatePopReadout() {
       let count = 0;
       for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) count += grid[r][c];
-      document.getElementById('popReadout').textContent = `${count} dots alive`;
+      document.getElementById('popReadout').textContent = `${count} ${count === 1 ? 'dot' : 'dots'} alive.`;
       return count;
     }
 
@@ -419,7 +344,7 @@
 
     document.getElementById('cutSlider').addEventListener('input', (e) => {
       cutoffBase = Number(e.target.value);
-      document.getElementById('cutVal').textContent = `${cutoffBase} Hz`;
+      document.getElementById('cutVal').textContent = cutoffBase;
     });
     document.getElementById('resSlider').addEventListener('input', (e) => {
       resonance = Number(e.target.value);

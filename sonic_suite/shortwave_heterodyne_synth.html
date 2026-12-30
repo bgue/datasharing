@@ -2,141 +2,51 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Ghost Radio — Sonic Suite</title>
   <script src="sonic-unlock.js"></script>
-  <link rel="stylesheet" href="vendor/fonts.css">
-  <style>
-    body { font-family: 'Inter', sans-serif; background: #101311; color: #e7e5e4; }
-    .mono { font-family: 'JetBrains Mono', monospace; }
-    input[type="range"] { accent-color: #eab308; cursor: pointer; }
-    canvas { touch-action: none; }
-  </style>
-  <style id="sonic-suite-theme-tokens">
-    :root {
-      --synth-bg: #080c14;
-      --synth-panel: #101624;
-      --synth-panel-alt: #0c111c;
-      --synth-border: rgba(148, 163, 184, 0.18);
-      --synth-accent: #38bdf8;
-      --synth-accent-2: #a78bfa;
-      --synth-text: #f1f5f9;
-      --synth-muted: #94a3b8;
-      --synth-radius: 14px;
-      --font-ui: 'Inter', system-ui, -apple-system, sans-serif;
-      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
-    }
-  </style>
   <link rel="stylesheet" href="vendor/suite.css">
-<link rel="stylesheet" href="sonic-layout.css">
+  <link rel="stylesheet" href="sonic-page.css">
+  <style>
+    body { --accent: #fbbf24; --bg: #0b0d0b; --panel: #141813; --panel2: #232a21; --line: rgba(251,191,36,.18); --dim: #b9bda4; }
+    .stage.box { height: clamp(230px, 32vh, 360px); background: #0d0a06; } .stage.box canvas { cursor: ew-resize; }
+    .tuned { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; flex-wrap: wrap; } #freqReadout { font-size: 22px; font-weight: 800; color: var(--accent); font-variant-numeric: tabular-nums; } #stationReadout { font-size: 13px; font-weight: 700; color: var(--dim); } #stationReadout.near { color: #fcd34d; } #stationReadout.found { color: #6ee7b7; }
+    #magicEyeDot { width: 12px; height: 12px; margin: 0 4px; border-radius: 50%; background: #34d399; box-shadow: 0 0 12px #34d399; flex: none; }
+    .stamps { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin-top: 8px; } .stamps button.b { grid-column: span 2; min-height: 46px; padding: 4px; } .stamps button.b:nth-child(n+4) { grid-column: span 3; }
+  </style>
+  <link rel="stylesheet" href="sonic-layout.css">
 </head>
-<body class="min-h-screen flex flex-col bg-[#101311] text-stone-200">
+<body>
 <script src="sonic-family.js"></script>
-  <!-- Header -->
-  <header class="border-b border-stone-800 bg-[#171b18] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-    <div class="flex items-center gap-3">
-      <div class="w-9 h-9 rounded-full border-2 border-emerald-400/70 bg-emerald-950/60 flex items-center justify-center shadow-[0_0_12px_rgba(52,211,153,0.3)]">
-        <div id="magicEyeDot" class="w-3 h-3 rounded-full bg-emerald-400 transition-all"></div>
-      </div>
-      <div>
-        <h1 class="text-base sm:text-lg font-bold tracking-tight text-amber-100">Ghost Radio <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span></h1>
-        <p class="text-xs text-stone-400">Turn the dial. Strange stations are hiding in the static.</p>
-      </div>
-    </div>
-
-    <div class="flex flex-wrap items-center gap-2">
-      <button id="powerBtn" class="px-4 py-2 rounded-lg font-semibold text-xs sm:text-sm bg-emerald-500 hover:bg-emerald-400 text-stone-950 transition shadow-lg shadow-emerald-500/20">
-        ⏻ Power On Radio
-      </button>
-      <select id="cabinetSelect" class="bg-stone-900 border border-stone-700 rounded-lg px-2.5 py-1.5 text-xs font-medium text-amber-200 focus:outline-none">
-        <option value="bakelite">Speaker: Old kitchen radio</option>
-        <option value="openbaffle">Speaker: Big and open</option>
-        <option value="transistor">Speaker: Tiny pocket radio</option>
-      </select>
-    </div>
-  </header>
-
-  <main class="flex-1 flex flex-col gap-4 p-4 max-w-6xl w-full mx-auto">
-    <!-- Glowing Radio Dial & Waterfall -->
-    <section class="rounded-2xl border border-stone-800 bg-[#151916] p-4 shadow-2xl flex flex-col gap-3">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-3">
-          <span class="mono text-xl sm:text-2xl font-bold text-amber-400 tracking-wider" id="freqReadout">7.120 MHz</span>
-          <span class="text-xs px-2 py-0.5 rounded bg-stone-900 border border-stone-700 text-emerald-400 mono" id="stationReadout">
-            FOUND: Ghost choir
-          </span>
-        </div>
-        <span class="text-xs text-stone-400">Drag the dial to hunt for stations</span>
-      </div>
-
-      <div class="relative h-36 sm:h-44 rounded-xl overflow-hidden border border-amber-900/40 bg-[#0b0e0c]">
-        <canvas id="dialCanvas" class="w-full h-full block cursor-ew-resize"></canvas>
-      </div>
-
-      <!-- Quick Station Presets -->
-      <div class="flex flex-wrap gap-2">
-        <button data-freq="5.84" class="station-btn px-2.5 py-1 rounded bg-stone-900 hover:bg-stone-800 border border-stone-700 text-xs mono text-amber-300">5.84 · Deep hum</button>
-        <button data-freq="7.12" class="station-btn px-2.5 py-1 rounded bg-stone-900 hover:bg-stone-800 border border-stone-700 text-xs mono text-amber-300">7.12 · Ghost choir</button>
-        <button data-freq="9.45" class="station-btn px-2.5 py-1 rounded bg-stone-900 hover:bg-stone-800 border border-stone-700 text-xs mono text-amber-300">9.45 · Sky pulse</button>
-        <button data-freq="11.80" class="station-btn px-2.5 py-1 rounded bg-stone-900 hover:bg-stone-800 border border-stone-700 text-xs mono text-amber-300">11.80 · The buzzer</button>
-        <button data-freq="13.60" class="station-btn px-2.5 py-1 rounded bg-stone-900 hover:bg-stone-800 border border-stone-700 text-xs mono text-amber-300">13.60 · Solar wind</button>
-      </div>
-    </section>
-
-    <!-- Controls Grid -->
-    <section class="grid grid-cols-1 md:grid-cols-3 gap-4">
-      <!-- Heterodyne & BFO -->
-      <div class="rounded-xl border border-stone-800 bg-[#171b18] p-4 flex flex-col gap-3">
-        <h2 class="text-xs font-bold uppercase tracking-wider text-amber-300 border-b border-stone-800 pb-2">1 · Tuning</h2>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-stone-300"><span>Fine tune</span><span id="fineVal" class="mono text-amber-400">7.120</span></span>
-          <input id="tuneSlider" type="range" min="5.0" max="15.0" step="0.005" value="7.12" />
-        </label>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-stone-300"><span>Pitch</span><span id="bfoVal" class="mono text-amber-400">+120 Hz</span></span>
-          <input id="bfoSlider" type="range" min="-400" max="400" step="1" value="120" />
-        </label>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-stone-300"><span>Drifting signal</span><span id="driftVal" class="mono text-emerald-400">35%</span></span>
-          <input id="driftSlider" type="range" min="0" max="1" step="0.01" value="0.35" />
-        </label>
-      </div>
-
-      <!-- Formant & Static -->
-      <div class="rounded-xl border border-stone-800 bg-[#171b18] p-4 flex flex-col gap-3">
-        <h2 class="text-xs font-bold uppercase tracking-wider text-amber-300 border-b border-stone-800 pb-2">2 · Voice and static</h2>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-stone-300"><span>Mouth shape (A E I O U)</span><span id="vowelVal" class="mono text-amber-400">E</span></span>
-          <input id="vowelSlider" type="range" min="0" max="4" step="0.02" value="1.0" />
-        </label>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-stone-300"><span>Static</span><span id="staticVal" class="mono text-stone-300">28%</span></span>
-          <input id="staticSlider" type="range" min="0" max="0.8" step="0.01" value="0.28" />
-        </label>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-stone-300"><span>Low rumble</span><span id="subVal" class="mono text-amber-400">55%</span></span>
-          <input id="subSlider" type="range" min="0" max="1" step="0.01" value="0.55" />
-        </label>
-      </div>
-
-      <!-- Output & Cabinet -->
-      <div class="rounded-xl border border-stone-800 bg-[#171b18] p-4 flex flex-col gap-3">
-        <h2 class="text-xs font-bold uppercase tracking-wider text-amber-300 border-b border-stone-800 pb-2">3 · Echo and speaker</h2>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-stone-300"><span>Echo</span><span id="echoVal" class="mono text-emerald-400">40%</span></span>
-          <input id="echoSlider" type="range" min="0" max="0.75" step="0.01" value="0.40" />
-        </label>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-stone-300"><span>Warmth</span><span id="warmVal" class="mono text-amber-400">45%</span></span>
-          <input id="warmSlider" type="range" min="0" max="1" step="0.01" value="0.45" />
-        </label>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-stone-300"><span>Volume</span><span id="masterVal" class="mono text-emerald-400">75%</span></span>
-          <input id="masterSlider" type="range" min="0" max="1" step="0.01" value="0.75" />
-        </label>
-      </div>
-    </section>
-  </main>
+<main class="wrap two">
+  <header><h1>Ghost Radio <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Turn the dial. Strange stations are hiding in the static.</small></h1><div class="row"><span class="badge">#07</span><a class="home" href="index.html">← All synths</a></div></header>
+  <section class="panel">
+    <div class="tuned"><i id="magicEyeDot"></i><span id="freqReadout">7.120 MHz</span><span id="stationReadout" class="found">Found: Ghost choir</span></div>
+    <div class="stage box"><canvas id="dialCanvas" aria-label="A radio dial. Drag it to hunt for stations"></canvas></div>
+    <button class="go-big" id="powerBtn" type="button">▶ Turn the radio on</button>
+    <p class="hint">Drag the dial to hunt, or jump to a station.</p>
+    <div class="stamps"><button class="b" data-freq="5.84" type="button">Deep hum</button><button class="b" data-freq="7.12" type="button">Ghost choir</button><button class="b" data-freq="9.45" type="button">Sky pulse</button><button class="b" data-freq="11.80" type="button">The buzzer</button><button class="b" data-freq="13.60" type="button">Solar wind</button></div>
+  </section>
+  <section class="panel row">
+    <label class="t wide">Speaker <select id="cabinetSelect">
+        <option value="bakelite">Old kitchen radio</option>
+        <option value="openbaffle">Big and open</option>
+        <option value="transistor">Tiny pocket radio</option>
+      </select></label>
+  </section>
+  <section class="panel">
+      <label class="slide"><span>Fine tune</span><input id="tuneSlider" type="range" min="5.0" max="15.0" step="0.005" value="7.12" /><b id="fineVal">7.120</b></label>
+      <label class="slide"><span>Pitch</span><input id="bfoSlider" type="range" min="-400" max="400" step="1" value="120" /><b id="bfoVal">+120</b></label>
+      <label class="slide"><span>Drifting</span><input id="driftSlider" type="range" min="0" max="1" step="0.01" value="0.35" /><b id="driftVal">35%</b></label>
+      <label class="slide"><span>Mouth shape</span><input id="vowelSlider" type="range" min="0" max="4" step="0.02" value="1.0" /><b id="vowelVal">E</b></label>
+      <label class="slide"><span>Static</span><input id="staticSlider" type="range" min="0" max="0.8" step="0.01" value="0.28" /><b id="staticVal">28%</b></label>
+      <label class="slide"><span>Low rumble</span><input id="subSlider" type="range" min="0" max="1" step="0.01" value="0.55" /><b id="subVal">55%</b></label>
+      <label class="slide"><span>Echo</span><input id="echoSlider" type="range" min="0" max="0.75" step="0.01" value="0.40" /><b id="echoVal">40%</b></label>
+      <label class="slide"><span>Warmth</span><input id="warmSlider" type="range" min="0" max="1" step="0.01" value="0.45" /><b id="warmVal">45%</b></label>
+      <label class="slide"><span>Volume</span><input id="masterSlider" type="range" min="0" max="1" step="0.01" value="0.75" /><b id="masterVal">75%</b></label>
+  </section>
+  <div hidden><i id="mEnergy"></i><i id="bEnergy"></i><i id="mTension"></i><i id="bTension"></i><i id="mRegister"></i><i id="bRegister"></i><i id="mBalance"></i><i id="bBalance"></i></div>
+</main>
 
   <script>
     const STATIONS = [
@@ -361,14 +271,14 @@
       const eyeDot = document.getElementById('magicEyeDot');
 
       if (lockStrength > 0.55) {
-        statusEl.textContent = `FOUND: ${nearest.name}`;
-        statusEl.className = 'text-xs px-2 py-0.5 rounded bg-emerald-950/80 border border-emerald-500/50 text-emerald-300 mono';
+        statusEl.textContent = `Found: ${nearest.name}`;
+        statusEl.className = 'found';
       } else if (lockStrength > 0.15) {
-        statusEl.textContent = `GETTING CLOSE: ${nearest.name}`;
-        statusEl.className = 'text-xs px-2 py-0.5 rounded bg-amber-950/80 border border-amber-500/50 text-amber-300 mono';
+        statusEl.textContent = `Getting close: ${nearest.name}`;
+        statusEl.className = 'near';
       } else {
-        statusEl.textContent = 'JUST STATIC... KEEP HUNTING';
-        statusEl.className = 'text-xs px-2 py-0.5 rounded bg-stone-900 border border-stone-700 text-stone-400 mono';
+        statusEl.textContent = 'Just static. Keep hunting.';
+        statusEl.className = '';
       }
 
       eyeDot.style.transform = `scale(${0.6 + lockStrength * 1.1})`;
@@ -395,10 +305,8 @@
       if (audioCtx.state === 'suspended') audioCtx.resume();
       isPowered = !isPowered;
       const btn = document.getElementById('powerBtn');
-      btn.textContent = isPowered ? '⏻ Power Off Radio' : '⏻ Power On Radio';
-      btn.className = isPowered
-        ? 'px-4 py-2 rounded-lg font-semibold text-xs sm:text-sm bg-amber-500 hover:bg-amber-400 text-stone-950 transition shadow-lg shadow-amber-500/20'
-        : 'px-4 py-2 rounded-lg font-semibold text-xs sm:text-sm bg-emerald-500 hover:bg-emerald-400 text-stone-950 transition shadow-lg shadow-emerald-500/20';
+      btn.textContent = isPowered ? '■ Turn it off' : '▶ Turn the radio on';
+      
       masterGain.gain.setTargetAtTime(isPowered ? masterVol : 0, audioCtx.currentTime, 0.06);
     });
 
@@ -420,7 +328,7 @@
     });
     document.getElementById('bfoSlider').addEventListener('input', (e) => {
       bfoOffset = Number(e.target.value);
-      document.getElementById('bfoVal').textContent = `${bfoOffset >= 0 ? '+' : ''}${bfoOffset} Hz`;
+      document.getElementById('bfoVal').textContent = `${bfoOffset >= 0 ? '+' : ''}${bfoOffset}`;
       updateRadioTuning();
     });
     document.getElementById('driftSlider').addEventListener('input', (e) => {
@@ -524,7 +432,7 @@
         dCtx.stroke();
         if (isMajor) {
           dCtx.fillStyle = 'rgba(251, 191, 36, 0.85)';
-          dCtx.font = '600 10px JetBrains Mono, monospace';
+          dCtx.font = '700 12px system-ui, sans-serif';
           dCtx.fillText(`${Math.round(f)}`, x - 4, 13);
         }
       }

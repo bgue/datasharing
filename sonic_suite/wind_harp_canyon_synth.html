@@ -2,61 +2,35 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Wind Harp — Sonic Suite</title>
   <script src="sonic-unlock.js"></script>
-  <link rel="stylesheet" href="vendor/fonts.css">
-  <style>
-    body { font-family: 'Inter', sans-serif; background: #071014; color: #e2f1f8; }
-    .mono { font-family: 'JetBrains Mono', monospace; }
-    input[type="range"] { accent-color: #2dd4bf; cursor: pointer; }
-    canvas { touch-action: none; }
-  </style>
-  <style id="sonic-suite-theme-tokens">
-    :root {
-      --synth-bg: #080c14;
-      --synth-panel: #101624;
-      --synth-panel-alt: #0c111c;
-      --synth-border: rgba(148, 163, 184, 0.18);
-      --synth-accent: #38bdf8;
-      --synth-accent-2: #a78bfa;
-      --synth-text: #f1f5f9;
-      --synth-muted: #94a3b8;
-      --synth-radius: 14px;
-      --font-ui: 'Inter', system-ui, -apple-system, sans-serif;
-      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
-    }
-  </style>
   <link rel="stylesheet" href="vendor/suite.css">
-<link rel="stylesheet" href="sonic-layout.css">
+  <link rel="stylesheet" href="sonic-page.css">
+  <style>
+    body { --accent: #2dd4bf; --bg: #071013; --panel: #0d191d; --panel2: #16292f; --line: rgba(94,234,212,.18); --dim: #9dbdbd; }
+    .stage.box canvas { cursor: ew-resize; }
+    .even button.b { min-height: 54px; font-size: 15px; }
+  </style>
+  <link rel="stylesheet" href="sonic-layout.css">
 </head>
-<body class="min-h-screen flex flex-col bg-[#071014] text-teal-50">
+<body>
 <script src="sonic-family.js"></script>
-  <header class="border-b border-teal-900/50 bg-[#0c181e] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
-    <div class="flex items-center gap-3">
-      <div class="w-9 h-9 rounded-xl bg-teal-500/20 border border-teal-400/50 flex items-center justify-center mono text-xs font-bold text-teal-300">
-        #13
-      </div>
-      <div>
-        <h1 class="text-sm sm:text-base font-bold tracking-tight text-white">Wind Harp <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span></h1>
-        <p class="text-[11px] text-teal-200/60">Wind blows through a canyon and makes six wires sing</p>
-      </div>
-    </div>
-
-    <div class="flex flex-wrap items-center gap-2">
-      <button id="windBtn" class="px-3.5 py-1.5 rounded-lg font-semibold text-xs bg-teal-400 hover:bg-teal-300 text-slate-950 transition shadow-lg shadow-teal-500/20">
-        ▶ Start the wind
-      </button>
-      <button id="gustBtn" class="px-3 py-1.5 rounded-lg font-medium text-xs bg-amber-500/20 border border-amber-400/40 text-amber-300 hover:bg-amber-500/30 transition">
-        🌬 Big gust
-      </button>
-      <select id="rootSelect" class="bg-slate-900 border border-teal-900/60 rounded-lg px-2 py-1.5 text-xs text-teal-200">
-        <option value="55">Key: A</option>
-        <option value="61.74">Key: B</option>
-        <option value="73.42" selected>Key: D</option>
-        <option value="82.41">Key: E</option>
-      </select>
-      <select id="modeSelect" class="bg-slate-900 border border-teal-900/60 rounded-lg px-2 py-1.5 text-xs text-amber-300">
+<main class="wrap two">
+  <header><h1>Wind Harp <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Wind blows through a canyon and makes six wires sing</small></h1><div class="row"><span class="badge">#13</span><a class="home" href="index.html">← All synths</a></div></header>
+  <section class="panel">
+    <div class="stage box"><canvas id="canyonCanvas" aria-label="A canyon with six wires across it. Drag sideways to move the walls"></canvas></div>
+    <button class="go-big" id="windBtn" type="button">▶ Start the wind</button>
+    <div class="even"><button class="b" id="gustBtn" type="button">Big gust</button></div>
+  </section>
+  <section class="panel row">
+    <label class="t">Key <select id="rootSelect">
+        <option value="55">A</option>
+        <option value="61.74">B</option>
+        <option value="73.42" selected>D</option>
+        <option value="82.41">E</option>
+      </select></label>
+    <label class="t wide">Notes <select id="modeSelect">
         <optgroup label="Simple">
           <option value="octaves">Octaves (easiest)</option>
           <option value="fifths" selected>Fifths (open &amp; strong)</option>
@@ -79,87 +53,19 @@
           <option value="wholetone">Floating (whole tone)</option>
           <option value="just">Pure (natural overtones)</option>
         </optgroup>
-      </select>
-    </div>
-  </header>
-
-  <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3 p-3 max-w-7xl w-full mx-auto">
-    <section class="lg:col-span-8 flex flex-col gap-3">
-      <div class="relative rounded-2xl border border-teal-900/50 bg-[#040a0d] overflow-hidden shadow-2xl flex-1 min-h-[380px] sm:min-h-[450px]">
-        <canvas id="canyonCanvas" class="w-full h-full block" style="cursor:ew-resize"></canvas>
-        <div class="absolute top-3 left-3 pointer-events-none" style="display:none">
-          <span class="text-[11px] mono bg-slate-950/85 border border-teal-900/50 px-2.5 py-1 rounded text-teal-300">
-            Drag the canyon walls together to squeeze the wind and make it sing higher
-          </span>
-        </div>
-
-        <!-- 4-Macro Telemetry HUD -->
-        <div style="display:none" class="absolute bottom-3 inset-x-3 grid grid-cols-2 sm:grid-cols-4 gap-2 pointer-events-none">
-          <div class="bg-slate-950/85 border border-teal-900/40 rounded-lg px-2.5 py-1.5">
-            <div class="flex justify-between text-[10px] uppercase text-teal-200/60"><span>Wind</span><span id="mEnergy" class="mono text-teal-400">0.65</span></div>
-            <div class="w-full h-1 bg-slate-800 rounded mt-1"><div id="bEnergy" class="h-full bg-teal-400 w-2/3"></div></div>
-          </div>
-          <div class="bg-slate-950/85 border border-teal-900/40 rounded-lg px-2.5 py-1.5">
-            <div class="flex justify-between text-[10px] uppercase text-teal-200/60"><span>Wildness</span><span id="mTension" class="mono text-amber-400">0.40</span></div>
-            <div class="w-full h-1 bg-slate-800 rounded mt-1"><div id="bTension" class="h-full bg-amber-400 w-2/5"></div></div>
-          </div>
-          <div class="bg-slate-950/85 border border-teal-900/40 rounded-lg px-2.5 py-1.5">
-            <div class="flex justify-between text-[10px] uppercase text-teal-200/60"><span>Height</span><span id="mRegister" class="mono text-emerald-400">1.35x</span></div>
-            <div class="w-full h-1 bg-slate-800 rounded mt-1"><div id="bRegister" class="h-full bg-emerald-400 w-3/5"></div></div>
-          </div>
-          <div class="bg-slate-950/85 border border-teal-900/40 rounded-lg px-2.5 py-1.5">
-            <div class="flex justify-between text-[10px] uppercase text-teal-200/60"><span>Balance</span><span id="mBalance" class="mono text-cyan-400">0.00</span></div>
-            <div class="w-full h-1 bg-slate-800 rounded mt-1"><div id="bBalance" class="h-full bg-cyan-400 w-1/2"></div></div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="lg:col-span-4 flex flex-col gap-3">
-      <div class="rounded-xl border border-teal-900/50 bg-[#0c181e] p-3.5 flex flex-col gap-2.5">
-        <h2 class="text-xs font-bold uppercase tracking-wider text-teal-400 border-b border-teal-900/40 pb-1.5">1 · The wind</h2>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-teal-100/80"><span>Wind speed</span><span id="windVal" class="mono text-teal-400">55%</span></span>
-          <input id="windSlider" type="range" min="0.1" max="1" step="0.02" value="0.55" />
-        </label>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-teal-100/80"><span>How narrow the canyon is</span><span id="narrowVal" class="mono text-amber-400">45%</span></span>
-          <input id="narrowSlider" type="range" min="0.1" max="0.85" step="0.02" value="0.45" />
-        </label>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-teal-100/80"><span>How wild the wind is</span><span id="turbVal" class="mono text-cyan-400">40%</span></span>
-          <input id="turbSlider" type="range" min="0" max="1" step="0.02" value="0.40" />
-        </label>
-      </div>
-
-      <div class="rounded-xl border border-teal-900/50 bg-[#0c181e] p-3.5 flex flex-col gap-2.5">
-        <h2 class="text-xs font-bold uppercase tracking-wider text-amber-400 border-b border-teal-900/40 pb-1.5">2 · The wires</h2>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-teal-100/80"><span>High sparkle</span><span id="shimVal" class="mono text-amber-400">70%</span></span>
-          <input id="shimSlider" type="range" min="0" max="1" step="0.02" value="0.70" />
-        </label>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-teal-100/80"><span>Canyon echo</span><span id="echoVal" class="mono text-emerald-400">65%</span></span>
-          <input id="echoSlider" type="range" min="0" max="0.9" step="0.02" value="0.65" />
-        </label>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-teal-100/80"><span>Volume</span><span id="volVal" class="mono text-white">80%</span></span>
-          <input id="volSlider" type="range" min="0" max="1" step="0.01" value="0.80" />
-        </label>
-      </div>
-
-      <div class="rounded-xl border border-teal-900/50 bg-[#0c181e] p-3.5 flex flex-col gap-2.5">
-        <h2 class="text-xs font-bold uppercase tracking-wider text-emerald-400 border-b border-teal-900/40 pb-1.5">3 · Save it</h2>
-        <div class="grid grid-cols-2 gap-2">
-          <button id="exportBtn" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-teal-900/50 text-xs font-medium">⬇ Save sound</button>
-          <label class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-teal-900/50 text-xs font-medium text-center cursor-pointer">
-            ⬆ Load sound
-            <input id="importInput" type="file" accept=".json" class="hidden" />
-          </label>
-        </div>
-      </div>
-    </section>
-  </main>
+      </select></label>
+  </section>
+  <section class="panel">
+      <label class="slide"><span>Wind speed</span><input id="windSlider" type="range" min="0.1" max="1" step="0.02" value="0.55" /><b id="windVal">55%</b></label>
+      <label class="slide"><span>Narrow canyon</span><input id="narrowSlider" type="range" min="0.1" max="0.85" step="0.02" value="0.45" /><b id="narrowVal">45%</b></label>
+      <label class="slide"><span>Wild wind</span><input id="turbSlider" type="range" min="0" max="1" step="0.02" value="0.40" /><b id="turbVal">40%</b></label>
+      <label class="slide"><span>High sparkle</span><input id="shimSlider" type="range" min="0" max="1" step="0.02" value="0.70" /><b id="shimVal">70%</b></label>
+      <label class="slide"><span>Canyon echo</span><input id="echoSlider" type="range" min="0" max="0.9" step="0.02" value="0.65" /><b id="echoVal">65%</b></label>
+      <label class="slide"><span>Volume</span><input id="volSlider" type="range" min="0" max="1" step="0.01" value="0.80" /><b id="volVal">80%</b></label>
+    <div hidden><button id="exportBtn" type="button"></button><input id="importInput" type="file" accept=".json" /></div>
+  </section>
+  <div hidden><i id="mEnergy"></i><i id="bEnergy"></i><i id="mTension"></i><i id="bTension"></i><i id="mRegister"></i><i id="bRegister"></i><i id="mBalance"></i><i id="bBalance"></i></div>
+</main>
 
   <script>
     const MODES = {

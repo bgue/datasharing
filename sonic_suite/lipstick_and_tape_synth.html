@@ -2,156 +2,56 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Thunder Guitar — Sonic Suite</title>
   <script src="sonic-unlock.js"></script>
-  <link rel="stylesheet" href="vendor/fonts.css">
-  <style>
-    body { font-family: 'Inter', sans-serif; background: #14100d; color: #f5efe6; }
-    .mono { font-family: 'JetBrains Mono', monospace; }
-    input[type="range"] { accent-color: #d97706; cursor: pointer; }
-    canvas { touch-action: none; }
-  </style>
-  <style id="sonic-suite-theme-tokens">
-    :root {
-      --synth-bg: #080c14;
-      --synth-panel: #101624;
-      --synth-panel-alt: #0c111c;
-      --synth-border: rgba(148, 163, 184, 0.18);
-      --synth-accent: #38bdf8;
-      --synth-accent-2: #a78bfa;
-      --synth-text: #f1f5f9;
-      --synth-muted: #94a3b8;
-      --synth-radius: 14px;
-      --font-ui: 'Inter', system-ui, -apple-system, sans-serif;
-      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
-    }
-  </style>
   <link rel="stylesheet" href="vendor/suite.css">
-<link rel="stylesheet" href="sonic-layout.css">
+  <link rel="stylesheet" href="sonic-page.css">
+  <style>
+    body { --accent: #f59e0b; --bg: #100b07; --panel: #1a130d; --panel2: #2b2016; --line: rgba(245,158,11,.2); --dim: #c9b498; }
+    .stage.box { background: #0d0906; } .stage.box canvas { cursor: crosshair; } button.go-big { background: #e11d48; color: #fff; }
+    .about { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--dim); margin-top: 8px; min-height: 18px; }
+    .reel { display: flex; align-items: center; gap: 14px; margin-bottom: 4px; } .reel > div { flex: 0 0 112px; height: 112px; border-radius: 14px; overflow: hidden; background: #0d0906; } .reel canvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+    .even button.b { min-height: 54px; font-size: 15px; }
+  </style>
+  <link rel="stylesheet" href="sonic-layout.css">
 </head>
-<body class="min-h-screen flex flex-col bg-[#14100d] text-[#f5efe6]">
+<body>
 <script src="sonic-family.js"></script>
-  <!-- Header -->
-  <header class="border-b border-amber-900/40 bg-[#1c1612] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-    <div class="flex items-center gap-3">
-      <div class="w-9 h-9 rounded-lg border border-amber-500/50 bg-gradient-to-br from-slate-300 via-slate-100 to-slate-400 flex items-center justify-center shadow-inner">
-        <div class="w-6 h-2 rounded-full bg-slate-800/80"></div>
-      </div>
-      <div>
-        <h1 class="text-base sm:text-lg font-bold tracking-tight text-amber-100">Thunder Guitar <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span></h1>
-        <p class="text-xs text-amber-200/60">A big, low electric guitar you can bend, echo and kick</p>
-      </div>
-    </div>
-
-    <div class="flex flex-wrap items-center gap-2">
-      <select id="tuningSelect" class="bg-[#261e18] border border-amber-900/50 rounded-lg px-2.5 py-1.5 text-xs font-medium text-amber-100 focus:outline-none">
-        <option value="baritone">Strings: Low (B E A D)</option>
-        <option value="dropA">Strings: Lowest (A E A D)</option>
-        <option value="openD">Strings: One happy chord (D A D F♯)</option>
-      </select>
-
-      <button id="fretModeBtn" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-600/20 border border-amber-500/50 text-amber-300 hover:bg-amber-600/30 transition">
-        Notes: Snap in tune
-      </button>
-
-      <button id="kickTankBtn" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-900/40 active:scale-95 transition">
-        ⚡ KICK THE AMP
-      </button>
-    </div>
-  </header>
-
-  <!-- Main Layout -->
-  <main class="flex-1 flex flex-col gap-4 p-4 max-w-7xl w-full mx-auto">
-    <!-- Interactive 4-String Baritone Fretboard -->
-    <section class="rounded-2xl border border-amber-900/50 bg-[#1a1410] p-3 shadow-2xl flex flex-col gap-2">
-      <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-amber-200/70 px-1">
-        <span>Drag across the strings to pluck and slide · Keys <span class="mono text-amber-300">Z–M</span> / <span class="mono text-amber-300">A–J</span> also play</span>
-        <span id="noteReadout" class="mono text-amber-400 font-semibold">Ready. Touch the strings.</span>
-      </div>
-      <div class="relative h-56 sm:h-64 rounded-xl overflow-hidden border border-amber-950 bg-[#120d0a]">
-        <canvas id="fretboardCanvas" class="w-full h-full block cursor-crosshair"></canvas>
-      </div>
-    </section>
-
-    <!-- Bottom Rack: Lipstick Pickup / Overdrive / Tape Loop / Spring Tank -->
-    <section class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-      <!-- Module 1: String & Lipstick Pickup -->
-      <div class="rounded-xl border border-amber-900/40 bg-[#1c1612] p-4 flex flex-col gap-3">
-        <div class="flex items-center justify-between border-b border-amber-900/30 pb-2">
-          <h2 class="text-sm font-bold text-amber-200 uppercase tracking-wider">1 · The guitar</h2>
-          <span class="text-[11px] mono text-slate-400">Strings</span>
-        </div>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-amber-100/80"><span>Muffled to ringing</span><span id="dampVal" class="mono text-amber-400">3400 Hz</span></span>
-          <input id="dampSlider" type="range" min="400" max="7000" step="50" value="3400" />
-        </label>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-amber-100/80"><span>How long it rings</span><span id="sustainVal" class="mono text-amber-400">98.4%</span></span>
-          <input id="sustainSlider" type="range" min="0.90" max="0.996" step="0.001" value="0.984" />
-        </label>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-amber-100/80"><span>Twang</span><span id="twangVal" class="mono text-amber-400">65%</span></span>
-          <input id="twangSlider" type="range" min="0" max="1" step="0.01" value="0.65" />
-        </label>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-amber-100/80"><span>Crunch</span><span id="driveVal" class="mono text-rose-400">28%</span></span>
-          <input id="driveSlider" type="range" min="0" max="1" step="0.01" value="0.28" />
-        </label>
-      </div>
-
-      <!-- Module 2: Interactive Tape Loop & Capstan -->
-      <div class="rounded-xl border border-amber-900/40 bg-[#1c1612] p-4 flex flex-col gap-3">
-        <div class="flex items-center justify-between border-b border-amber-900/30 pb-2">
-          <h2 class="text-sm font-bold text-amber-200 uppercase tracking-wider">2 · Tape echo</h2>
-          <span class="text-[11px] mono text-amber-400">Drag the wheel to warp it</span>
-        </div>
-        <div class="flex items-center gap-4">
-          <div class="w-28 h-28 shrink-0 rounded-xl bg-[#120d0a] border border-amber-900/40 overflow-hidden">
-            <canvas id="tapeCanvas" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
-          </div>
-          <div class="flex-1 flex flex-col gap-2.5 text-xs">
-            <label class="flex flex-col gap-1">
-              <span class="flex justify-between text-amber-100/80"><span>Time between echoes</span><span id="tapeTimeVal" class="mono text-amber-400">340ms</span></span>
-              <input id="tapeTimeSlider" type="range" min="0.08" max="0.85" step="0.01" value="0.34" />
-            </label>
-            <label class="flex flex-col gap-1">
-              <span class="flex justify-between text-amber-100/80"><span>How many echoes</span><span id="tapeFbVal" class="mono text-amber-400">42%</span></span>
-              <input id="tapeFbSlider" type="range" min="0" max="0.85" step="0.01" value="0.42" />
-            </label>
-            <label class="flex flex-col gap-1">
-              <span class="flex justify-between text-amber-100/80"><span>Echo loudness</span><span id="tapeMixVal" class="mono text-amber-400">35%</span></span>
-              <input id="tapeMixSlider" type="range" min="0" max="0.8" step="0.01" value="0.35" />
-            </label>
-          </div>
-        </div>
-      </div>
-
-      <!-- Module 3: Spring Tank & Master -->
-      <div class="rounded-xl border border-amber-900/40 bg-[#1c1612] p-4 flex flex-col gap-3">
-        <div class="flex items-center justify-between border-b border-amber-900/30 pb-2">
-          <h2 class="text-sm font-bold text-amber-200 uppercase tracking-wider">3 · The amp</h2>
-          <span class="text-[11px] mono text-rose-400">Springs</span>
-        </div>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-amber-100/80"><span>Boing</span><span id="springVal" class="mono text-amber-400">40%</span></span>
-          <input id="springSlider" type="range" min="0" max="0.9" step="0.01" value="0.40" />
-        </label>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-amber-100/80"><span>Wobble</span><span id="wowVal" class="mono text-amber-400">20%</span></span>
-          <input id="wowSlider" type="range" min="0" max="1" step="0.01" value="0.20" />
-        </label>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-amber-100/80"><span>Volume</span><span id="masterVal" class="mono text-emerald-400">80%</span></span>
-          <input id="masterSlider" type="range" min="0" max="1" step="0.01" value="0.80" />
-        </label>
-        <div class="mt-auto pt-1 flex items-center justify-between text-[11px] text-amber-200/50 mono">
-          <span>Low and heavy</span>
-          <span id="capstanReadout">Tape speed: 1.00x</span>
-        </div>
-      </div>
-    </section>
-  </main>
+<main class="wrap two">
+  <header><h1>Thunder Guitar <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>A big, low electric guitar you can bend, echo and kick</small></h1><div class="row"><span class="badge">#06</span><a class="home" href="index.html">← All synths</a></div></header>
+  <section class="panel">
+    <div class="stage box"><canvas id="fretboardCanvas" aria-label="Four guitar strings. Drag across them to pluck and slide"></canvas></div>
+    <div class="about"><span id="noteReadout">Drag across the strings</span></div>
+    <button class="go-big" id="kickTankBtn" type="button">Kick the amp</button>
+    <div class="even"><button class="b" id="fretModeBtn" type="button">Notes: Snap in tune</button></div>
+    <p class="hint">On a keyboard, the bottom two rows of letters play too.</p>
+  </section>
+  <section class="panel row">
+    <label class="t wide">Strings <select id="tuningSelect">
+        <option value="baritone">Low (B E A D)</option>
+        <option value="dropA">Lowest (A E A D)</option>
+        <option value="openD">One happy chord (D A D F♯)</option>
+      </select></label>
+  </section>
+  <section class="panel">
+      <label class="slide"><span>Ringing</span><input id="dampSlider" type="range" min="400" max="7000" step="50" value="3400" /><b id="dampVal">3400</b></label>
+      <label class="slide"><span>Rings for</span><input id="sustainSlider" type="range" min="0.90" max="0.996" step="0.001" value="0.984" /><b id="sustainVal">98.4%</b></label>
+      <label class="slide"><span>Twang</span><input id="twangSlider" type="range" min="0" max="1" step="0.01" value="0.65" /><b id="twangVal">65%</b></label>
+      <label class="slide"><span>Crunch</span><input id="driveSlider" type="range" min="0" max="1" step="0.01" value="0.28" /><b id="driveVal">28%</b></label>
+    <details class="adv" open><summary>Tape echo</summary>
+      <div class="reel"><div><canvas id="tapeCanvas" aria-label="A tape wheel. Drag it to bend the echo"></canvas></div><p class="hint">Drag the wheel to bend the echo.<br><span id="capstanReadout">Tape speed: 1.00x</span></p></div>
+      <label class="slide"><span>Echo gap</span><input id="tapeTimeSlider" type="range" min="0.08" max="0.85" step="0.01" value="0.34" /><b id="tapeTimeVal">340ms</b></label>
+      <label class="slide"><span>Repeats</span><input id="tapeFbSlider" type="range" min="0" max="0.85" step="0.01" value="0.42" /><b id="tapeFbVal">42%</b></label>
+      <label class="slide"><span>Echo volume</span><input id="tapeMixSlider" type="range" min="0" max="0.8" step="0.01" value="0.35" /><b id="tapeMixVal">35%</b></label>
+    </details>
+      <label class="slide"><span>Boing</span><input id="springSlider" type="range" min="0" max="0.9" step="0.01" value="0.40" /><b id="springVal">40%</b></label>
+      <label class="slide"><span>Wobble</span><input id="wowSlider" type="range" min="0" max="1" step="0.01" value="0.20" /><b id="wowVal">20%</b></label>
+      <label class="slide"><span>Volume</span><input id="masterSlider" type="range" min="0" max="1" step="0.01" value="0.80" /><b id="masterVal">80%</b></label>
+    <div hidden><button id="exportBtn" type="button"></button><input id="importInput" type="file" accept=".json" /></div>
+  </section>
+  <div hidden><i id="mEnergy"></i><i id="bEnergy"></i><i id="mTension"></i><i id="bTension"></i><i id="mRegister"></i><i id="bRegister"></i><i id="mBalance"></i><i id="bBalance"></i></div>
+</main>
 
   <script>
     const TUNINGS = {
@@ -475,7 +375,7 @@
 
     document.getElementById('dampSlider').addEventListener('input', (e) => {
       dampFreq = Number(e.target.value);
-      document.getElementById('dampVal').textContent = `${dampFreq} Hz`;
+      document.getElementById('dampVal').textContent = dampFreq;
     });
     document.getElementById('sustainSlider').addEventListener('input', (e) => {
       stringFeedback = Number(e.target.value);
@@ -571,7 +471,7 @@
 
         // String label
         fbCtx.fillStyle = 'rgba(245, 239, 230, 0.65)';
-        fbCtx.font = '600 11px JetBrains Mono, monospace';
+        fbCtx.font = '700 13px system-ui, sans-serif';
         fbCtx.fillText(tuning[i].label, 10, sy - 8);
       }
 

@@ -6,20 +6,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <title>Colour Beats — Sonic Suite</title>
   <script src="sonic-unlock.js"></script>
+<link rel="stylesheet" href="sonic-page.css" />
 <style>
   :root { --bg: #0b0b0b; --panel: #161616; --panel2: #222; --line: rgba(229,231,235,.16); --text: #fafafa; --dim: #a3a3a3; --accent: #f43f5e; }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
-  body { padding: env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + 8px); }
-  .wrap { max-width: 900px; margin: 0 auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; }
-  header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
-  h1 { font-size: 18px; margin: 0; } h1 small { display: block; font-size: 11px; color: var(--dim); font-weight: 500; }
-  .badge { font: 600 11px ui-monospace, Menlo, monospace; padding: 3px 8px; border-radius: 999px; background: rgba(244,63,94,.15); color: var(--accent); border: 1px solid rgba(244,63,94,.35); }
-  a.home { color: var(--dim); font-size: 12px; text-decoration: none; }
-  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 10px; }
-  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   button.b, label.b { font: inherit; cursor: pointer; border-radius: 12px; padding: 9px 12px; font-weight: 700; font-size: 13px; color: var(--text); background: var(--panel2); border: 1px solid var(--line); touch-action: manipulation; }
-  button.b.on { outline: 2px solid var(--accent); }
   #scanBtn { background: linear-gradient(90deg, #ef4444, #f59e0b, #22c55e, #3b82f6, #a855f7); border: none; font-size: 15px; padding: 12px 18px; text-shadow: 0 1px 2px #000; }
   .view { position: relative; width: 100%; aspect-ratio: 4 / 3; max-height: 380px; border-radius: 16px; overflow: hidden; background: repeating-linear-gradient(45deg, #151515 0 12px, #1a1a1a 12px 24px); }
   .view video, .view img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -29,9 +19,10 @@
   .cell { aspect-ratio: 1 / 1.6; border-radius: 6px; border: 2px solid transparent; cursor: pointer; display: flex; align-items: flex-end; justify-content: center; font: 700 9px system-ui; color: rgba(0,0,0,.65); padding-bottom: 2px; touch-action: manipulation; }
   .cell.rest { background: #262626 !important; color: #666; }
   .cell.now { border-color: #fff; }
-  label.t { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dim); background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; }
   label.t select { background: #111; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px; font: inherit; font-size: 13px; }
-  .hint { font-size: 12px; color: var(--dim); margin: 6px 0 0; }
+  label.b { display: flex; align-items: center; justify-content: center; min-height: 46px; background: var(--panel2); }
+  #scanBtn { width: 100%; min-height: 50px; margin-top: 8px; color: #fff; }
+  .cell { font-size: 13px; } @media (max-width: 640px) { .cells { grid-template-columns: repeat(8, 1fr); gap: 5px; } .cell { aspect-ratio: 1 / 1; font-size: 15px; } }
 </style>
 <link rel="stylesheet" href="sonic-layout.css">
 </head>
@@ -39,7 +30,7 @@
 <script src="sonic-family.js"></script>
 <div class="wrap two">
   <header>
-    <h1>Colour Beats <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Point the camera at a row of colorful things. Hear them as a loop.</small></h1>
+    <h1>Colour Beats <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Point the camera at a row of colourful things and hear them as a loop</small></h1>
     <div class="row"><span class="badge">#33</span><a class="home" href="index.html">← All synths</a></div>
   </header>
 
@@ -50,26 +41,18 @@
       <canvas id="overlay"></canvas>
       <div class="msg" id="msg">Line up Lego, markers, sneakers or a drawing across the middle strip.</div>
     </div>
-    <div class="row" style="margin-top: 8px; justify-content: space-between;">
-      <div class="row">
-        <button class="b" id="camBtn" type="button">📷 Camera</button>
-        <label class="b" for="file">🖼️ Photo<input id="file" type="file" accept="image/*" hidden /></label>
-        <button class="b" id="demoBtn" type="button">🎲 Toy box</button>
-      </div>
-      <div class="row">
-        <label class="t"><input type="checkbox" id="liveToggle" /> Live: keep rescanning</label>
-        <button class="b" id="scanBtn" type="button">🌈 Scan</button>
-        <button class="b" id="go" type="button">▶ Play</button>
-      </div>
-    </div>
-    <div class="cells" id="cells" aria-label="Scanned pattern: tap a cell to change it"></div>
-    <p class="hint">Each of the 16 slots becomes a note: the color picks which note (red is the home note, round the rainbow to violet), brightness picks high or low, and grey or black is a rest. Tap a slot to change it.</p>
+    <button class="b" id="scanBtn" type="button">Scan the colours</button>
+    <div class="cells" id="cells" aria-label="The pattern. Tap a slot to change it"></div>
+    <button class="go-big" id="go" type="button">▶ Play</button>
+    <div class="even"><button class="b" id="camBtn" type="button">📷 Camera</button><label class="b" for="file">Photo<input id="file" type="file" accept="image/*" hidden /></label><button class="b" id="demoBtn" type="button">Toy box</button></div>
+    <div class="row" style="margin-top: 8px"><label class="t"><input type="checkbox" id="liveToggle" /> Keep scanning with the camera</label></div>
+    <p class="hint">Each slot is a note. The colour picks which note, bright ones are higher, and grey or black is a rest. Tap a slot to change it.</p>
   </section>
 
   <section class="panel row">
     <div class="row" id="voiceRow"></div>
     <label class="t">Key <select id="keySel"></select></label>
-    <label class="t">Scale <select id="scaleSel"></select></label>
+    <label class="t wide">Scale <select id="scaleSel"></select></label>
   </section>
 
   <section class="panel row" id="settingsMount" aria-label="Tempo"></section>
@@ -192,7 +175,7 @@ function step(abs, t) {
 }
 function commit() {   // the pattern changed: hear it
   core.save();
-  if (!slots.some(Boolean)) { core.stop(); core.toast('All rests: try brighter, more colorful things'); return; }
+  if (!slots.some(Boolean)) { core.stop(); core.toast('All rests: try brighter, more colourful things'); return; }
   if (!core.isPlaying() && !(window.SonicTape && SonicTape.recording())) core.play();
 }
 document.getElementById('scanBtn').onclick = () => { core.initAudio(); if (scan()) commit(); };
@@ -357,7 +340,7 @@ scaleSel.onchange = () => { scaleI = +scaleSel.value; renderCells(); core.save()
 
 core = SonicCore.create({
   id: 'scanner', accent: '#f43f5e', voices: VOICES, bpm: 100, bars: 2, reverb: 0.2, echo: 0.12,
-  hello: 'Scan something colorful, then tap Record to keep it.', onStep: step,
+  hello: 'Scan something colourful, then tap Record to keep it.', onStep: step,
   play: (voice, ev, t) => play(voice, ev.a, t, ev.b / 31),
   midiPrograms: [12, 14, 81, 0],
   midi: (voice, ev) => voice === 3 ? [{ n: DRUMS[ev.a % 8] || 'rim', drum: true, v: ev.b / 31 }] : [{ n: noteOf(ev.a) + (voice === 1 ? 12 : 0), len: voice === 1 ? 4 : 2, v: ev.b / 31 }],
@@ -379,7 +362,7 @@ function buildVoices() {
 }
 syncSel(); buildVoices();
 renderCells();
-core.shareAt(document.getElementById('go'));
+core.shareAt(document.getElementById('liveToggle').parentNode);
 document.getElementById('go').onclick = () => { if (core.isPlaying()) core.stop(); else if (slots.some(Boolean)) { core.initAudio(); core.play(); } else core.toast('Scan something first, or tap the slots'); };
 core.onPlaying = () => { const t = core.isPlaying() ? '■ Stop' : '▶ Play', g = document.getElementById('go'); if (g.textContent !== t) g.textContent = t; }; setInterval(core.onPlaying, 200);
 requestAnimationFrame(draw);

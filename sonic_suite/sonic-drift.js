@@ -72,7 +72,7 @@
         var s = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), wob = ctx.createGain(), g = ctx.createGain(); s.buffer = b.crackle ? pops() : buf; s.loop = true;
         fl.type = b.type || 'lowpass'; fl.frequency.value = b.f; fl.Q.value = b.q || 0.5; wob.gain.value = 1; g.gain.value = 0;
         if (b.lfo) { var l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = b.lfo[0]; lg.gain.value = b.lfo[1] / 2; wob.gain.value = 1 - b.lfo[1] / 2; l.connect(lg); lg.connect(wob.gain); l.start(); }
-        s.connect(fl); fl.connect(wob); wob.connect(g); g.connect(window.masterGain); s.start(0, i * 2.3); return { g: g, spec: b };
+        s.connect(fl); fl.connect(wob); wob.connect(g); g.connect(o.bedTo ? o.bedTo() : window.masterGain); s.start(0, i * 2.3); return { g: g, spec: b };
       });
     }
     D.level = function () { if (on && beds) beds.forEach(function (b) { b.g.gain.setTargetAtTime(b.spec.level(), core.ctx().currentTime, 0.8); }); };
