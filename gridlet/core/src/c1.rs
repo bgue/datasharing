@@ -160,38 +160,38 @@ pub enum Check {
   Needed { when: Option<Source> },
   Number { min: Option<f64>, max: Option<f64>, whole: Option<bool> },
   Date { min: Option<f64>, max: Option<f64> },
-  List { values: Vec<String> },
+  List { values: Vec<String>, texts: Option<Vec<String>>, many: Option<bool> },
   Pattern { regex: String },
   Script { event: String },
   From { sheet: Id, column: ColId },
   Show { when: Source },
   Change { when: Source },
-  Question { text: Option<String>, help: Option<String> },
+  Question { text: Option<String>, help: Option<String>, name: Option<String>, long: Option<bool> },
 }
 impl Json for Check {
   fn read(t: &Tape, n: u32) -> Self { match t.tag(n, "check", &["needed", "number", "date", "list", "pattern", "script", "from", "show", "change", "question"]) {
     0 => { let f = t.fields(n, ["when"]); Check::Needed { when: t.get(f[0]) } }
     1 => { let f = t.fields(n, ["min", "max", "whole"]); Check::Number { min: t.get(f[0]), max: t.get(f[1]), whole: t.get(f[2]) } }
     2 => { let f = t.fields(n, ["min", "max"]); Check::Date { min: t.get(f[0]), max: t.get(f[1]) } }
-    3 => { let f = t.fields(n, ["values"]); Check::List { values: t.get(f[0]) } }
+    3 => { let f = t.fields(n, ["values", "texts", "many"]); Check::List { values: t.get(f[0]), texts: t.get(f[1]), many: t.get(f[2]) } }
     4 => { let f = t.fields(n, ["regex"]); Check::Pattern { regex: t.get(f[0]) } }
     5 => { let f = t.fields(n, ["event"]); Check::Script { event: t.get(f[0]) } }
     6 => { let f = t.fields(n, ["sheet", "column"]); Check::From { sheet: t.get(f[0]), column: t.get(f[1]) } }
     7 => { let f = t.fields(n, ["when"]); Check::Show { when: t.get(f[0]) } }
     8 => { let f = t.fields(n, ["when"]); Check::Change { when: t.get(f[0]) } }
-    _ => { let f = t.fields(n, ["text", "help"]); Check::Question { text: t.get(f[0]), help: t.get(f[1]) } }
+    _ => { let f = t.fields(n, ["text", "help", "name", "long"]); Check::Question { text: t.get(f[0]), help: t.get(f[1]), name: t.get(f[2]), long: t.get(f[3]) } }
   } }
   fn write(&self, w: &mut Writer) { match self {
     Check::Needed { when } => { w.open("check", "needed"); w.maybe("when", when); }
     Check::Number { min, max, whole } => { w.open("check", "number"); w.maybe("min", min); w.maybe("max", max); w.maybe("whole", whole); }
     Check::Date { min, max } => { w.open("check", "date"); w.maybe("min", min); w.maybe("max", max); }
-    Check::List { values } => { w.open("check", "list"); w.put("values", values); }
+    Check::List { values, texts, many } => { w.open("check", "list"); w.put("values", values); w.maybe("texts", texts); w.maybe("many", many); }
     Check::Pattern { regex } => { w.open("check", "pattern"); w.put("regex", regex); }
     Check::Script { event } => { w.open("check", "script"); w.put("event", event); }
     Check::From { sheet, column } => { w.open("check", "from"); w.put("sheet", sheet); w.put("column", column); }
     Check::Show { when } => { w.open("check", "show"); w.put("when", when); }
     Check::Change { when } => { w.open("check", "change"); w.put("when", when); }
-    Check::Question { text, help } => { w.open("check", "question"); w.maybe("text", text); w.maybe("help", help); }
+    Check::Question { text, help, name, long } => { w.open("check", "question"); w.maybe("text", text); w.maybe("help", help); w.maybe("name", name); w.maybe("long", long); }
   } w.close() }
 }
 #[derive(Clone, Debug, PartialEq)]

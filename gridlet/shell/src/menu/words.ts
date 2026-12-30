@@ -28,7 +28,7 @@ export const words = {
   styleTitle: 'Style', bold: 'Bold', italic: 'Italic', underline: 'Underline', alignLeft: 'Left', alignCentre: 'Centre', alignRight: 'Right',
   fill: 'Background', ink: 'Text colour', numbers: 'Numbers', letters: 'Text', place: 'Position', plain: 'Plain', reset: 'Remove all styling', noColour: 'No colour',
   colours: { yellow: 'Yellow', green: 'Green', blue: 'Blue', pink: 'Pink', grey: 'Grey', red: 'Red', purple: 'Purple' },
-  openFile: 'Open a file…', saveCopy: 'Save a copy', saveCsv: 'Save this sheet as CSV', openExcel: 'Open an Excel file…', saveExcel: 'Save as an Excel file',
+  openFile: 'Open a file…', saveCopy: 'Save a copy', saveCsv: 'Save this sheet as CSV', openExcel: 'Open an Excel file…', saveExcel: 'Save as an Excel file', openSurvey: 'Open a SurveyJS form…', saveSurvey: 'Save as a SurveyJS form',
   // Names of steps in the undo list.
   labels: { addSheet: 'Add sheet', nameSheet: 'Rename sheet', moveSheet: 'Move sheet', removeSheet: 'Delete sheet', showAll: 'Show all rows', rows: 'Add rows', columns: 'Add columns', removeRows: 'Delete rows', removeColumns: 'Delete columns', name: 'Name column', total: 'Total', headings: 'Headings', width: 'Change width', style: 'Style' },
 };

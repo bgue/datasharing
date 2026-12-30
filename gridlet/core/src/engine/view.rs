@@ -222,14 +222,25 @@ pub(super) fn borrow(v: &Out) -> V<'_> {
 /// The checks of a column, and the formulas that say when they count.
 pub(super) struct Asks { pub(super) show: Option<u32>, pub(super) change: Option<u32>, pub(super) list: Vec<(Checked, Option<u32>)> }
 /// A check ready to be tried.
-pub(super) enum Checked { Needed, Number(Option<f64>, Option<f64>, bool), Date(Option<f64>, Option<f64>), List(HashSet<String>), Pattern(Option<Pattern>), Script }
+/// Whether a text such as `tea, milk` is made of things in the list. They may have commas in them, so the longest that fits comes first.
+fn all_of(l: &HashSet<String>, mut t: &str) -> bool {
+    let most = l.iter().map(|v| v.len()).max().unwrap_or(0);
+    loop {
+        t = t.trim_start();
+        let ends = t.match_indices(',').map(|(i, _)| i).take_while(|&i| i <= most).chain((t.len() <= most).then_some(t.len()));
+        let Some(end) = ends.filter(|&i| l.contains(&t[..i])).last() else { return false };
+        if end == t.len() { return true }
+        t = &t[end + 1..];
+    }
+}
+pub(super) enum Checked { Needed, Number(Option<f64>, Option<f64>, bool), Date(Option<f64>, Option<f64>), List(HashSet<String>, /** Several may be chosen. */ bool), Pattern(Option<Pattern>), Script }
 impl Checked {
     pub(super) fn new(c: &Check) -> Checked {
         match c {
             Check::Needed { when: None } => Checked::Needed,
             Check::Number { min, max, whole } => Checked::Number(*min, *max, whole.unwrap_or(false)),
             Check::Date { min, max } => Checked::Date(*min, *max),
-            Check::List { values } => Checked::List(values.iter().map(|v| values::fold(v)).collect()),
+            Check::List { values, many, .. } => Checked::List(values.iter().map(|v| values::fold(v)).collect(), many.unwrap_or(false)),
             Check::Pattern { regex } => Checked::Pattern(Pattern::new(&format!("^(?:{regex})$"))),
             _ => Checked::Script,
         }
@@ -243,7 +254,8 @@ impl Checked {
         match self {
             Checked::Number(min, max, whole) => matches!(v, V::Number(x) if within(x, min, max) && (!whole || x.fract() == 0.0)),
             Checked::Date(min, max) => matches!(v, V::Date(x) if within(x, min, max)),
-            Checked::List(l) => matches!(values::text(v, region), Out::Text(t) if l.contains(&values::fold(&t))),
+            // A list writes 1.5 with a point, whatever the region.
+            Checked::List(l, many) => [region, "en-US"].iter().any(|r| matches!(values::text(v, r), Out::Text(t) if { let t = values::fold(&t); l.contains(&t) || *many && all_of(l, &t) })),
             Checked::Pattern(p) => match values::text(v, region) { Out::Text(t) => p.as_ref().is_none_or(|p| p.is_match(&t)), _ => false },
             Checked::Needed | Checked::Script => true,
         }

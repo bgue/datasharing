@@ -1,4 +1,4 @@
-import { find, iso } from './plain';
+import { find, fromIso, iso, numeral, several } from './plain';
 import type { Answered } from '../bridge/view';
 import type { CellRef, Check, ColId, Content, Id, Listen, Op, Outline, OutlineSheet, Range, Request, Value } from '../c1';
 import { readTabs } from '../edit/clipboard';
@@ -46,14 +46,13 @@ export interface Host {
   counts(c: Counts): void;
   refuse(code: 'not_on' | 'bad_value' | 'bad_range' | 'unknown', message: string): Error;
 }
-export interface Field { col: number; label: string; checks: Check[]; /** A rule fills it. */ fixed: boolean; /** The service fills it. */ given?: boolean; /** Questions are on, and this is what people see instead of the name. */ ask?: string; help?: string; from?: string[] }
+export interface Field { col: number; label: string; checks: Check[]; /** A rule fills it. */ fixed: boolean; /** The service fills it. */ given?: boolean; /** What entries call it, if not by its label. */ name?: string; /** Questions are on, and this is what people see instead of the name. */ ask?: string; long?: boolean; help?: string; from?: string[] }
 /** Something to fix before an entry can go. `row` counts from 0. */
 export interface Fault { row: number; field?: string; message: string }
 export type Submitted = { id: string; saved: boolean } | { problems: Fault[] };
 
 const DAY = 864e5, EPOCH = Date.UTC(1899, 11, 30), DATE = /^\d{4}-\d\d-\d\d(T\d\d:\d\d(:\d\d(\.\d+)?)?)?$/;
-export { iso };
-export const fromIso = (t: string) => (Date.parse(t.length > 10 ? t + 'Z' : t) - EPOCH) / DAY;
+export { fromIso, iso, numeral, several };
 function toJson(v: Value): Json | undefined {
   switch (v.t) {
     case 'blank': return null;
@@ -63,6 +62,10 @@ function toJson(v: Value): Json | undefined {
     default: return v.v;
   }
 }
+/** The list that a column's values come from. */
+export const listOf = (checks: Check[]) => checks.find((c): c is Check & { check: 'list' } => c.check === 'list');
+/** Whether a service means this field. */
+export const called = (f: Field, name = '') => same(f.label, name) || !!f.name && same(f.name, name);
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 export class Kit {
@@ -142,11 +145,12 @@ export class Kit {
     const heads = sheet.headings && cols ? readTabs((await this.host.ask({ ask: 'text_of', at })).text ?? '')[0] ?? [] : [], all: (Field & { head: boolean })[] = [], used = new Set<string>();
     for (let col = 0; col < cols; col++) {
       const c = sheet.columns.find(c => c.at === col), head = c?.name ?? heads[col]?.trim(), label = head && !used.has(head.toLowerCase()) ? head : words.column(letters(col));
-      used.add(label.toLowerCase()); all.push({ col, label, checks: c?.checks ?? [], fixed: !!c?.rule, head: !!head });
+      const told = c?.checks?.find(c => c.check === 'question');
+      used.add(label.toLowerCase()); all.push({ col, label, checks: c?.checks ?? [], ...(told?.name ? { name: told.name } : {}), fixed: !!c?.rule, head: !!head });
     }
     // Where some have a heading, the others are notes in the margin.
     const some = all.some(f => f.head), given = this.options(sheet.name).given ?? [];
-    return { outline, sheet, fields: all.filter(f => !some || f.head || f.fixed || f.checks.length).map(({ head, ...f }) => ({ ...f, given: given.some(g => same(g, f.label)) })) };
+    return { outline, sheet, fields: all.filter(f => !some || f.head || f.fixed || f.checks.length).map(({ head, ...f }) => ({ ...f, given: given.some(g => called(f, g)) })) };
   }
   /** What another column holds, once each. */
   async choices(outline: Outline, from: { sheet: Id; column: ColId }): Promise<string[] | undefined> {
@@ -187,8 +191,9 @@ export class Kit {
   private async prepare(id: Id, row: number, count: number, to: string | null, instead: boolean): Promise<Parameters<Outbox['add']>[0] | { problems: Fault[] }> {
     const { host } = this, { outline, sheet, fields } = await this.fields(id), { service: own, version } = this.options(sheet.name), name = to ?? own;
     if (name === undefined) throw host.refuse('unknown', words.noTarget(sheet.name));
-    const target = name ? find(host.services, name) : null, service = target?.name ?? '', path = target?.path;
+    const target = name ? find(host.services, name) : null, flat = target?.service.answers === 'plain', service = target?.name ?? '', path = target?.path;
     if (name && !target) throw host.refuse('unknown', words.noService(name));
+    if (flat && count > 1) throw host.refuse('bad_range', words.oneRow(name));
     const width = Math.max(1, ...fields.map(f => f.col + 1)), at = { sheet: id, row, col: 0, rows: count, cols: width };
     const [{ failed, rows, asked = [] }, { values }] = await Promise.all([host.ask({ ask: 'check', at }), host.ask({ ask: 'read', at })]), problems: Fault[] = [], out: RowValues[] = [];
     const ids = rows!.flatMap(r => Array.from({ length: r.count }, (_, i) => r.from + i)), label = (col: number) => fields.find(f => f.col === col)?.label;
@@ -196,7 +201,7 @@ export class Kit {
       // What isn't asked isn't sent, though the sheet keeps it.
       const r = row + i, given: Record<string, Json> = {}, asks = fields.filter(f => !asked.some(a => a.is === 'hidden' && a.row === r && a.col === f.col));
       if (asks.every(f => f.fixed || f.given || line[f.col]!.t === 'blank') && !failed!.some(f => f.row === r)) problems.push({ row: r, message: words.blankRow });
-      for (const f of asks) { const v = line[f.col]!, j = toJson(v); if (j === undefined) problems.push({ row: r, field: f.label, message: v.t === 'waiting' ? words.notReady : words.problem }); else given[f.label] = j; }
+      for (const f of asks) { const v = line[f.col]!, list = listOf(f.checks), j = list?.many && v.t !== 'blank' ? several(v.t === 'text' ? v.v : String(toJson(v) ?? ''), list.values)?.map(t => numeral(t) ?? t) ?? toJson(v) : toJson(v); if (j === undefined) problems.push({ row: r, field: f.label, message: v.t === 'waiting' ? words.notReady : words.problem }); else if (!flat || !f.given && j !== null && j !== '') given[f.name ?? f.label] = j; }
       out.push({ id: `r${ids[i]}`, values: given });
     });
     for (const f of failed!) if (!problems.some(p => p.row === f.row && p.field === label(f.col))) problems.push({ row: f.row, ...(label(f.col) ? { field: label(f.col)! } : {}), message: this.say(f.check, outline.region) });
@@ -207,7 +212,7 @@ export class Kit {
     }
     if (problems.length) return { problems: problems.sort((a, b) => a.row - b.row) };
     const entry = { id: key(), savedAt: new Date().toISOString(), form: sheet.name, service, ...(path ? { path } : {}), sheet: id, rows: ids };
-    const body = JSON.stringify({ id: entry.id, book: await (this.book ??= this.outbox.named()), form: entry.form, ...(version === undefined ? {} : { formVersion: version }), savedAt: entry.savedAt, ...(instead ? { replace: true } : {}), rows: out });
+    const body = JSON.stringify(flat ? out[0]!.values : { id: entry.id, book: await (this.book ??= this.outbox.named()), form: entry.form, ...(version === undefined ? {} : { formVersion: version }), savedAt: entry.savedAt, ...(instead ? { replace: true } : {}), rows: out });
     return { ...entry, body };
   }
   /** A service's answer, into the rows it is about. */
@@ -220,10 +225,10 @@ export class Kit {
         for (const [i, r] of reply.entries()) {
           const row = places![i]!; if (row < 0) continue; // deleted since
           for (const [name, v] of Object.entries(r.values)) {
-            const f = fields.find(f => same(f.label, name)); if (!f || f.fixed) continue;
+            const f = fields.find(f => called(f, name)); if (!f || f.fixed) continue;
             const at = { sheet: e.sheet, row, col: f.col, rows: 1, cols: 1 };
             const dated = typeof v === 'string' && DATE.test(v) && (f.checks.some(c => c.check === 'date') || (await host.ask({ ask: 'read', at })).values![0]![0]!.t === 'date');
-            const cell: Content = v === null ? { t: 'blank' } : typeof v === 'number' ? { t: 'number', v } : typeof v === 'boolean' ? { t: 'bool', v } : dated ? { t: 'date', v: fromIso(v as string) } : { t: 'text', v: String(v) };
+            const cell: Content = v === null ? { t: 'blank' } : typeof v === 'number' ? { t: 'number', v } : typeof v === 'boolean' ? { t: 'bool', v } : dated ? { t: 'date', v: fromIso(v as string) } : { t: 'text', v: Array.isArray(v) ? v.join(', ') : String(v) };
             ops.push({ op: 'set', at, cells: [[cell]] });
           }
         }

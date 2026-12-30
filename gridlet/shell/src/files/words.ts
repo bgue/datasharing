@@ -18,5 +18,5 @@ export const words = {
   riskyAsk: 'Some text looks like formulas', riskyHint: 'With a \' in front they stay text there.', asIs: 'Leave as is', makeSafe: 'Put a \' in front',
   // Refusals.
   notBook: 'This is not a Gridlet file.', noSheet: (n: string) => `There is no sheet called "${n}".`, nothing: 'There is nothing in this file.', tooBig: 'This file is too big to open here.', unknown: 'This kind of file can\'t be opened here.',
-  notOn: 'Excel files are not switched on here. Add extensions: [\'excel\'].', slowFile: 'This Excel file took too long, so it was stopped.', noFiles: (url: string) => `Could not start ${url}. Check assetBase: the files must be on your own site.`,
+  surveyOff: 'SurveyJS forms are not switched on here. Add extensions: [\'survey\'].', notOn: 'Excel files are not switched on here. Add extensions: [\'excel\'].', slowFile: 'This Excel file took too long, so it was stopped.', noFiles: (url: string) => `Could not start ${url}. Check assetBase: the files must be on your own site.`,
 };

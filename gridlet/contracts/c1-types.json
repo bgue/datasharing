@@ -25,8 +25,8 @@
   "one_of": {"values": "Content[]"}, "equal": {"to": "Content"}, "not_equal": {"to": "Content"}, "more": {"than": "Content"}, "less": {"than": "Content"}, "at_least": {"than": "Content"}, "at_most": {"than": "Content"},
   "between": {"low": "Content", "high": "Content"}, "contains": {"text": "string"}, "blank": {}, "not_blank": {}, "problem": {}, "formula": {"src": "Source"}},
  "Check": {"$tag": "check",
-  "needed": {"when?": "Source"}, "number": {"min?": "number", "max?": "number", "whole?": "boolean"}, "date": {"min?": "number", "max?": "number"}, "list": {"values": "string[]"}, "pattern": {"regex": "string"}, "script": {"event": "string"},
-  "from": {"sheet": "Id", "column": "ColId"}, "show": {"when": "Source"}, "change": {"when": "Source"}, "question": {"text?": "string", "help?": "string"}},
+  "needed": {"when?": "Source"}, "number": {"min?": "number", "max?": "number", "whole?": "boolean"}, "date": {"min?": "number", "max?": "number"}, "list": {"values": "string[]", "texts?": "string[]", "many?": "boolean"}, "pattern": {"regex": "string"}, "script": {"event": "string"},
+  "from": {"sheet": "Id", "column": "ColId"}, "show": {"when": "Source"}, "change": {"when": "Source"}, "question": {"text?": "string", "help?": "string", "name?": "string", "long?": "boolean"}},
  "SortKey": {"column": "ColId", "down?": "boolean"},
  "Target": {"$tag": "target", "sheet": {"sheet": "Id"}, "column": {"sheet": "Id", "column": "ColId"}, "range": {"name": "string", "at?": "Range"}},
 

@@ -1,6 +1,6 @@
 /** The form covers the sheet. Colours and sizes are the grid's own (grid/look.ts), and buttons are script/look.ts's. */
 export const css = `
-.form{position:absolute;inset:0;z-index:20;overflow:auto;background:var(--paper);color:var(--ink);font-family:var(--font,inherit);font-size:17px;line-height:1.4;border-radius:var(--corner)}
+.form{position:absolute;inset:0;z-index:20;overflow:auto;scroll-padding:24px 0 96px;background:var(--paper);color:var(--ink);font-family:var(--font,inherit);font-size:17px;line-height:1.4;border-radius:var(--corner)}
 .form form{max-width:600px;min-height:100%;margin:0 auto;padding:24px 20px 0;display:flex;flex-direction:column;gap:20px}
 .form header{display:flex;align-items:center;gap:4px}
 .form h2{flex:1;margin:0;font-size:24px;font-weight:600;line-height:1.25;overflow-wrap:anywhere}
@@ -11,12 +11,15 @@ export const css = `
 .fields{display:grid;gap:20px}
 .field{display:grid;gap:6px}
 .field label,.field .label{font-weight:600}
-.field input,.field select,.field textarea{font:inherit;color:inherit;width:100%;min-height:48px;margin:0;padding:10px 12px;border:1px solid var(--soft);border-radius:8px;background:var(--paper)}
-.field input:focus,.field select:focus{outline:2px solid var(--ink);outline-offset:-1px}
+.field input:not([type=checkbox]),.field select,.field textarea{font:inherit;color:inherit;width:100%;min-height:48px;margin:0;padding:10px 12px;border:1px solid var(--soft);border-radius:8px;background:var(--paper)}
+.field textarea{resize:vertical}
+.ticks{display:grid}.field .ticks[hidden]{display:none}.field .ticks .tick{display:flex;align-items:center;gap:12px;min-height:44px;font-weight:400;cursor:pointer}
+.ticks input{flex:none;width:22px;height:22px;margin:0;accent-color:var(--ink)}
+.field :is(input:not([type=checkbox]),select,textarea):focus{outline:2px solid var(--ink);outline-offset:-1px}
 .field [aria-invalid=true]{border:2px solid var(--bad)}
 .field output{min-height:28px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .field .wrong,.field .hint{margin:0}
-.form .foot{position:sticky;bottom:0;margin-top:auto;padding:12px 0 max(16px,env(safe-area-inset-bottom));background:var(--paper);flex-wrap:wrap;border-top:1px solid var(--lines)}
+.form .foot{position:sticky;bottom:0;margin:auto -4px 0;padding:12px 4px max(16px,env(safe-area-inset-bottom));background:var(--paper);flex-wrap:wrap;border-top:1px solid var(--lines)}
 .form .key{min-height:48px;font-size:17px}
 .form .key[aria-disabled=true]{opacity:.45}
 .state{flex:1 1 220px;margin:0;font-size:15px}

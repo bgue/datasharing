@@ -98,3 +98,19 @@ fn formulas_of_checks_follow_the_sheet_and_must_be_readable() {
     t.ask(tx("user", "gone", json!([{"op": "sheet", "do": "remove", "id": "s2"}])));
     assert!(!check(&mut t).0.iter().any(|x| x.1 == 3));
 }
+
+#[test]
+fn several_from_a_list() {
+    let list = |more: Json| { let mut c = json!({"check": "list", "values": ["Tea", "Milk", "Milk, warm", "1.5"]}); for (k, v) in more.as_object().unwrap() { c[k] = v.clone() } c };
+    let mut b = book(json!({"columns": [{"id": 0, "checks": [list(json!({"many": true, "texts": ["A", "B", "C", "D"]}))]}, {"id": 1, "checks": [list(json!({}))]}]}));
+    b["region"] = json!("de-DE");
+    let mut t = T::open(b);
+    let mut fails = |cell: &str, text: Json| {
+        t.ask(tx("api", cell, json!([{"op": "set", "at": at("s1", 0, if cell == "A1" { 0 } else { 1 }, 1, 1), "cells": [[text]]}])));
+        !t.ask(json!({"ask": "check", "at": at("s1", 0, 0, 1, 2)}))["failed"].as_array().unwrap().is_empty()
+    };
+    for (text, bad) in [("tea", false), ("Milk, Tea", false), ("milk, warm, Tea,Milk", false), ("Tea, Coal", true), ("Tea,", true), (", Tea", true), ("warm", true), ("Tea Milk", true)] {
+        assert_eq!(fails("A1", json!({"t": "text", "v": text})), bad, "{text}");
+    }
+    assert!(!fails("A1", json!({"t": "text", "v": "Tea"})) && fails("B1", json!({"t": "text", "v": "Tea, Milk"})) && !fails("B1", json!({"t": "number", "v": 1.5})));
+}

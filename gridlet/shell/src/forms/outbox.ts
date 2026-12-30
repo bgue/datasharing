@@ -124,7 +124,7 @@ class Store {
 
 type Told = { to: 'accepted'; reply: RowValues[]; data?: string } | { to: 'fix'; problems: Problem[]; message?: string } | { to: 'clash'; reply: RowValues[]; message?: string }
   | { to: 'help'; message: string } | { to: 'signIn' } | { to: 'again'; after?: number };
-const plain = (v: unknown): v is Json => v === null || ['string', 'number', 'boolean'].includes(typeof v);
+const plain = (v: unknown): v is Json => v === null || ['string', 'number', 'boolean'].includes(typeof v) || Array.isArray(v) && v.every(x => ['string', 'number', 'boolean'].includes(typeof x));
 const text = (v: unknown) => typeof v === 'string' ? v.slice(0, 500) : undefined;
 function rowsOf(v: unknown): RowValues[] {
   if (!Array.isArray(v)) return [];
@@ -132,13 +132,13 @@ function rowsOf(v: unknown): RowValues[] {
     .map(r => ({ id: r.id, values: Object.fromEntries(Object.entries(r.values as object).filter(([, x]) => plain(x))) }));
 }
 /** SPEC 8.3's table. */
-export function understood(status: number, body = '', retryAfter?: number): Told {
+export function understood(status: number, body = '', retryAfter?: number, any = false): Told {
   let said: Record<string, unknown> | null = null;
   try { const v: unknown = JSON.parse(body); if (v && typeof v === 'object' && !Array.isArray(v)) said = v as Record<string, unknown>; } catch { /* not ours */ }
   const message = text(said?.message);
   if (status >= 200 && status < 300) {
     // A sign-in page or a hotel's Wi-Fi page also says 200. Asking again is safe, because the key is the same.
-    if (body.trim() && !said) return { to: 'help', message: 'unreadable' };
+    if (body.trim() && !said) return any ? { to: 'accepted', reply: [] } : { to: 'help', message: 'unreadable' };
     return { to: 'accepted', reply: rowsOf(said?.rows), ...(said && body.length <= MOST_DATA ? { data: body } : {}) };
   }
   if (status === 401 || status === 403) return { to: 'signIn' };
@@ -301,11 +301,11 @@ export class Outbox {
     try { headers = { ...await s.headers?.(), 'Content-Type': 'application/json', 'Idempotency-Key': e.id }; } catch { return { to: 'signIn' }; }
     const end = new AbortController(), timer = setTimeout(() => end.abort(), TIMEOUT), stop = () => end.abort(); this.#stop.signal.addEventListener('abort', stop);
     try {
-      if (s.send) { const r = await Promise.race([s.send({ url, id: e.id, method: 'POST', headers, body: e.body, signal: end.signal }), new Promise<never>((_, no) => { end.signal.addEventListener('abort', () => no(Error('late'))); })]); return understood(r.status, r.body, r.retryAfter === undefined ? undefined : r.retryAfter * 1000); }
+      if (s.send) { const r = await Promise.race([s.send({ url, id: e.id, method: 'POST', headers, body: e.body, signal: end.signal }), new Promise<never>((_, no) => { end.signal.addEventListener('abort', () => no(Error('late'))); })]); return understood(r.status, r.body, r.retryAfter === undefined ? undefined : r.retryAfter * 1000, s.accept === 'any'); }
       // Following a redirect could turn this into a GET of some sign-in page, which would then look like success.
       const r = await fetch(url, { method: 'POST', headers, body: e.body, credentials: s.credentials ?? 'same-origin', redirect: 'manual', cache: 'no-store', signal: end.signal });
       if (r.type === 'opaqueredirect') return { to: 'help', message: 'redirect' };
-      return understood(r.status, await r.text(), waitFor(r.headers.get('Retry-After')));
+      return understood(r.status, await r.text(), waitFor(r.headers.get('Retry-After')), s.accept === 'any');
     } catch { return { to: 'again' }; } finally { clearTimeout(timer); this.#stop.signal.removeEventListener('abort', stop); }
   }
   async close() { this.#closed = true; clearTimeout(this.#timer); this.#stop.abort(); this.#news?.close(); await this.#store.close(); }

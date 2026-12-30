@@ -24,7 +24,7 @@ impl<M: Machine> Engine<M> {
             match c { Check::Show { .. } => out.show = when, Check::Change { .. } => out.change = when, _ => {} }
             out.list.push(match c {
                 Check::Needed { .. } if when.is_some() => (Checked::Needed, when),
-                Check::From { sheet, column } => (self.choices(sheet, *column).map_or(Checked::Script, Checked::List), None),
+                Check::From { sheet, column } => (self.choices(sheet, *column).map_or(Checked::Script, |l| Checked::List(l, false)), None),
                 c => (Checked::new(c), None),
             });
         }

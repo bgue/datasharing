@@ -37,7 +37,7 @@ export interface Options {
   /** People may write scripts: there is a Do… button. Buttons that run them work without this. */
   scripts?: boolean;
   /** What else it can do. Each is a file of its own beside the others, fetched when it is first used. */
-  extensions?: readonly ('files' | 'excel' | 'forms' | 'questions')[];
+  extensions?: readonly ('files' | 'excel' | 'forms' | 'questions' | 'survey')[];
   /** Your services, by name: scripts can call them, and forms can send entries to them. */
   services?: Record<string, Service>;
   /** Other sites that scripts may call, as `https://api.example.com`. `ask` asks the person about each. None if left out. */
@@ -237,7 +237,7 @@ class Grid implements Gridlet {
       reach: { services: this.options.services ?? {}, sites: this.options.sites ?? [] },
       windows: () => part<typeof import('../script/windows')>(this.#files(), 'gridlet-windows.js'),
       ...(this.options.scripts ? { writer: () => part<typeof import('../script/writer')>(this.#files(), 'gridlet-writer.js') } : {}),
-      ...(this.#has('files') || this.#has('excel') ? { files: {
+      ...(this.#has('files') || this.#has('excel') || this.#has('survey') ? { files: {
         own: this.#has('files'), host: this.#filing(), load: () => this.#fileKit(),
         give: async (file: File) => { if (this.options.onFile) await this.options.onFile(file); else (await this.#fileKit()).download(file); },
       } } : {}),
@@ -367,8 +367,8 @@ class Grid implements Gridlet {
   async openFile(file: Blob, options: Opening = {}): Promise<Report & More> { this.#alive(); return (await this.#fileKit()).open(this.#filing(), file, { name: file instanceof File ? file.name : '', ...options }); }
   async saveFile(options?: Saving): Promise<Report & More & { file: File }> { this.#alive(); return (await this.#fileKit()).save(this.#filing(), options); }
   #alive() { if (this.#gone) throw new GridletError('destroyed', words.destroyed); }
-  /** Questions are part of forms, so they bring those too. */
-  #has(e: 'files' | 'excel' | 'forms' | 'questions') { const all = this.options.extensions; return !!all?.includes(e) || e === 'forms' && !!all?.includes('questions'); }
+  /** Questions are part of forms, so they bring those too, and SurveyJS forms bring both. */
+  #has(e: 'files' | 'excel' | 'forms' | 'questions' | 'survey') { const all = this.options.extensions; return !!all?.includes(e) || e === 'forms' && !!all?.includes('questions') || (e === 'forms' || e === 'questions') && !!all?.includes('survey'); }
   #region() { return nearestRegion(this.options.region ?? navigator.language); }
   #fileKit(): Promise<Files> { return loadFiles(this.#files()); }
   async #csv(text: string): Promise<Book> { return (await this.#fileKit()).book(text, this.#region(), refuse); }
@@ -376,6 +376,7 @@ class Grid implements Gridlet {
     const places = new WeakMap<object, ReturnType<typeof placer>>();
     return {
       files: this.#files(), region: this.#region(), excel: this.#has('excel'), refuse,
+      ...(this.#has('survey') ? { survey: () => part<typeof import('../survey/index')>(this.#files(), 'gridlet-survey.js') } : {}),
       load: (book, trusted) => this.#load(book, trusted), save: () => this.save(),
       read: async at => (await this.#send({ ask: 'read', at }, 'api')).done.values ?? [],
       at: (book, sheet, axis, id) => { const s = book.sheets.find(s => s.id === sheet)!, order = axis === 'row' ? s.rowOrder : s.colOrder; let p = places.get(order); if (!p) places.set(order, p = placer(order)); return p.one(id); },

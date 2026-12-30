@@ -16,9 +16,9 @@ export const words = {
   toSend: (n: number) => `${n.toLocaleString()} waiting to send`, toFix: (n: number) => n === 1 ? '1 needs fixing' : `${n.toLocaleString()} need fixing`, allSent: 'Everything has been sent.', noneYet: 'Nothing has been submitted yet.', signInFirst: 'Sign in again to send these.',
   fixFirst: (n: number) => n === 1 ? 'One thing needs fixing.' : `${n} things need fixing.`, blankRow: 'Fill something in first.', notReady: 'This is still being worked out. Try again in a moment.', problem: 'This has a problem: fix the sheet first.',
   wrongRow: (n: number, field: string | undefined, m: string) => field ? `Row ${n}, ${field}: ${m}` : `Row ${n}: ${m}`, andMore: (n: number) => n === 1 ? 'One more thing needs fixing.' : `${n} more things need fixing.`,
-  notOn: 'Forms are not switched on here. Add extensions: [\'forms\'].', noService: (n: string) => `There is no service called "${n}".`, badUrl: (n: string) => `The address of "${n}" must begin with https.`, noTarget: (n: string) => `No service is set for "${n}". Add it to forms.`, noRows: 'Give one or more whole rows, such as Orders!2:4.',
+  notOn: 'Forms are not switched on here. Add extensions: [\'forms\'].', noService: (n: string) => `There is no service called "${n}".`, badUrl: (n: string) => `The address of "${n}" must begin with https.`, noTarget: (n: string) => `No service is set for "${n}". Add it to forms.`, oneRow: (n: string) => `"${n}" takes plain answers, so hand in one row at a time.`, noRows: 'Give one or more whole rows, such as Orders!2:4.',
   answer: 'Answer from the service', theirsLabel: 'Use their version', checkLabel: 'Check a column',
-  checks: { title: (n: string) => `What may go in ${n}?`, needed: 'It must be filled in', kind: 'It must be', any: 'Anything', number: 'A number', date: 'A date', list: 'One of a list', from: 'From', to: 'To', whole: 'Whole numbers only', items: 'The list, one on each line', ok: 'OK', badNumber: 'That needs a number, such as 10.', badOrder: '"From" must come before "To".', noItems: 'Write at least one.', more: 'Other checks on this column stay as they are.' },
+  checks: { title: (n: string) => `What may go in ${n}?`, needed: 'It must be filled in', kind: 'It must be', any: 'Anything', number: 'A number', date: 'A date', list: 'One of a list', many: 'They can choose several', from: 'From', to: 'To', whole: 'Whole numbers only', items: 'The list, one on each line', ok: 'OK', badNumber: 'That needs a number, such as 10.', badOrder: '"From" must come before "To".', noItems: 'Write at least one.', more: 'Other checks on this column stay as they are.' },
 };
 /** What to say about a check that fails. */
 export function sentence(c: Check, number: (n: number) => string, date: (n: number) => string): string {
@@ -28,7 +28,7 @@ export function sentence(c: Check, number: (n: number) => string, date: (n: numb
     case 'number': return `This needs a ${c.whole ? 'whole ' : ''}number${between(c.min === undefined ? undefined : number(c.min), c.max === undefined ? undefined : number(c.max))}.`;
     case 'date': return c.min !== undefined && c.max !== undefined ? `This needs a date from ${date(c.min)} to ${date(c.max)}.` : c.min !== undefined ? `This needs a date, ${date(c.min)} or later.` : c.max !== undefined ? `This needs a date, ${date(c.max)} or earlier.` : 'This needs a date.';
     case 'from': return 'Choose one from the list.';
-    case 'list': return c.values.length <= 5 ? `Choose ${c.values.join(', ').replace(/, ([^,]*)$/, ' or $1')}.` : 'Choose one from the list.';
+    case 'list': if (c.many) return 'Choose one or more from the list.'; return c.values.length <= 5 ? `Choose ${(c.texts ?? c.values).join(', ').replace(/, ([^,]*)$/, ' or $1')}.` : 'Choose one from the list.';
     default: return 'This isn\'t written the right way.';
   }
 }

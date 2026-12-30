@@ -545,13 +545,18 @@ choices Sizes.name
 - `show if` is one formula in the language people already use, not a script: it is worked out as they type and can be drawn, tested and translated to other formats. Scripts stay for what a formula can't say.
 - A hidden question isn't checked and its value isn't sent. What was typed stays in the row, so showing it again loses nothing.
 
-**SurveyJS, both ways, as an add-on.** Our own shape stays the native one, because it carries what sending offline needs.
+**SurveyJS, both ways. Built, as the add-on `gridlet-survey.js` (10 KB), off unless the host asks:** `extensions: ['survey']`, which brings questions and forms too. Our own shape stays the native one, because it carries what sending offline needs.
 
 | | What | Notes |
 |---|---|---|
-| Answers | `answers: 'plain'` on a service sends one flat object, `{ "item": "Tea", "quantity": 3 }`, as SurveyJS's own results are | The id goes only in the `Idempotency-Key` header, so an endpoint that ignores it can record repeats. A 2xx is accepted whatever its text says, only if the host asks for that |
-| Opening a form | `text`, `comment`, `dropdown`, `radiogroup`, `checkbox`, `boolean`, titles, descriptions, `isRequired`, simple validators and `visibleIf` become columns with checks | Anything else is listed in a report, as with Excel files |
-| Saving a form | The same set, the other way | Rules (worked-out columns) are left out and reported |
+| Answers | `answers: 'plain'` on a service sends one flat object, `{ "item": "Tea", "quantity": 3 }`, as SurveyJS's own results are. Needs only `forms` | The id goes only in the `Idempotency-Key` header, so an endpoint that ignores it can record repeats. One entry at a time. `accept: 'any'` takes every 2xx as accepted, whatever its text says |
+| Opening a form | **Do… → Open a SurveyJS form…**, or `openFile`. `text`, `comment`, `dropdown`, `radiogroup`, `checkbox`, `tagbox`, `imagepicker`, `boolean`, `rating` and `expression` become columns; titles, descriptions, simple validators and `visibleIf`, `enableIf`, `requiredIf` become checks. Pages and panels are laid flat, and their conditions go to each question | Everything else is named in a report, as with Excel files: matrices, files, signatures, "Other" boxes, triggers, conditions on a single choice, patterns that look ahead |
+| Saving a form | **Do… → Save as a SurveyJS form**, or `saveFile({ as: 'survey', sheet })` | The same set, the other way. Columns that add up a whole column, and script checks, are left out and reported |
+
+- Conditions are translated into Patter, so they are drawn and changed like any other. SurveyJS treats blanks its own way (nothing is less than a blank, and a blank isn't "no"), so a translated condition may start with `not isblank(…) and`.
+- A question whose name can't be a column's, such as `q1`, gets another (`q_1`). Entries still use the first, in `question.name`.
+- Choosing several: `list.many`. The cell holds them with commas, `Ham, Egg`; a plain entry sends an array.
+- **Tested against the real thing.** Random conditions, and 78 forms from SurveyJS's public examples with random answers, are asked of both engines: the same questions must be shown, needed and locked. The public forms aren't ours to include, so only the random ones are in the repository.
 
 **Collecting only** (`mode: 'collect'`). One blank form after another. There is no going back to earlier entries, no sheet behind the form and no way to change what was handed in; an entry can still be fixed while the service says it needs that. Once accepted, its values are removed from the device, because a shared tablet shouldn't show one person's answers to the next. This guides people; it isn't security. The service must refuse changes itself.
 

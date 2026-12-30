@@ -43,13 +43,13 @@ export type Check =
   | { check: 'needed'; when?: Source }
   | { check: 'number'; min?: number; max?: number; whole?: boolean }
   | { check: 'date'; min?: number; max?: number }
-  | { check: 'list'; values: string[] }
+  | { check: 'list'; values: string[]; texts?: string[]; many?: boolean }
   | { check: 'pattern'; regex: string }
   | { check: 'script'; event: string }
   | { check: 'from'; sheet: Id; column: ColId }
   | { check: 'show'; when: Source }
   | { check: 'change'; when: Source }
-  | { check: 'question'; text?: string; help?: string };
+  | { check: 'question'; text?: string; help?: string; name?: string; long?: boolean };
 export interface SortKey { column: ColId; down?: boolean }
 export type Target =
   | { target: 'sheet'; sheet: Id }

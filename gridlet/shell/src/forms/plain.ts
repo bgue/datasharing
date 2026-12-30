@@ -7,6 +7,10 @@ export interface Service {
   /** Asked for before each attempt, and never kept. Failing means that the person must sign in. */
   headers?: () => Record<string, string> | Promise<Record<string, string>>;
   credentials?: RequestCredentials;
+  /** `plain`: an entry is one row as a flat object, `{ "item": "Tea", "quantity": 3 }`, as SurveyJS sends its answers. What wasn't answered is left out. */
+  answers?: 'plain';
+  /** `any`: every 2xx means that it was accepted, whatever the text with it says. Only for a service that can't be mistaken for a sign-in page. */
+  accept?: 'any';
   /** Sends in the host's own way instead. Throwing means no connection. */
   send?: (request: { url: string; id: string; method: string; headers: Record<string, string>; body: string; signal: AbortSignal }) => Promise<{ status: number; body?: string; retryAfter?: number }>;
 }
@@ -33,3 +37,19 @@ export function below(address: string, path = ''): string {
 const DAY = 864e5, EPOCH = Date.UTC(1899, 11, 30);
 /** Dates as services see them: the clock on the wall, with no time zone. */
 export const iso = (days: number) => { const t = new Date(EPOCH + Math.round(days * DAY)).toISOString(); return days % 1 ? t.slice(0, 19) : t.slice(0, 10); };
+export const fromIso = (t: string) => (Date.parse(t.length > 10 ? t + 'Z' : t) - EPOCH) / DAY;
+
+/** The things from a list that a text such as `Tea, Milk` holds, or null if there is anything else in it. They may have commas in them, so the longest that fits comes first, as in the core. */
+export function several(text: string, values: readonly string[]): string[] | null {
+  const known = new Map(values.map(v => [v.toLowerCase(), v])), out: string[] = [], most = Math.max(0, ...values.map(v => v.length));
+  for (let t = text.trim(); t;) {
+    let end = t.length <= most && known.has(t.toLowerCase()) ? t.length : -1;
+    if (end < 0) for (let i = t.indexOf(','); i >= 0 && i <= most; i = t.indexOf(',', i + 1)) if (known.has(t.slice(0, i).toLowerCase())) end = i;
+    if (end < 0) return null;
+    out.push(known.get(t.slice(0, end).toLowerCase())!); if (end === t.length) break;
+    t = t.slice(end + 1).trimStart(); if (!t) return null;
+  }
+  return out;
+}
+/** `3` for "3", but not for "03" or "3.0". */
+export const numeral = (t: string) => /^-?\d+(\.\d+)?$/.test(t) && String(+t) === t ? +t : null;

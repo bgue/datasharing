@@ -4,11 +4,22 @@ import { Still } from '../edit/still';
 import { make } from '../grid/rows';
 import { button, cross } from '../script/parts';
 import type { Field, FormOptions, Kit } from './index';
-import { fromIso, iso } from './index';
+import { called, fromIso, iso, listOf, numeral, several } from './index';
 import type { Entry } from './outbox';
 import { words } from './words';
 
-type Input = HTMLInputElement | HTMLSelectElement;
+type Input = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+/** What stands for a value of a list. */
+const spoken = (f: Field, text: string) => { const l = listOf(f.checks), one = (v: string) => l?.texts?.[l.values.indexOf(v)] ?? v; return !l?.texts ? text : l.many ? several(text, l.values)?.map(one).join(', ') ?? text : one(l.values.find(v => v.toLowerCase() === text.toLowerCase()) ?? text); };
+/** Boxes to tick, which act as one input whose value is such as `Tea, Milk`. */
+function ticks(values: string[], texts: string[]): Input {
+  const all = values.map(() => make('input', '', { type: 'checkbox' })), el = make('div', 'ticks', { role: 'group' }, ...all.map((t, i) => make('label', 'tick', {}, t, texts[i] ?? values[i]!))); let kept = '';
+  const now = () => values.filter((_, i) => all[i]!.checked).join(', ');
+  // Something that isn't in the list stays until a box is touched.
+  el.addEventListener('change', () => { kept = now(); });
+  Object.defineProperty(el, 'value', { get: () => kept, set: (v: string) => { kept = v; const on = several(v, values) ?? []; all.forEach((t, i) => { t.checked = on.includes(values[i]!); }); } });
+  el.focus = o => all[0]?.focus(o); return el as unknown as Input;
+}
 interface Shown extends Field { box: HTMLElement; input: Input | null; /** What the input last held of the sheet's. */ was: string; out: HTMLOutputElement; wrong: HTMLElement; touched: boolean; said: string; date: boolean; text: boolean }
 
 /** One row of a sheet, a field for each column. What is typed goes into the sheet's own cells, so rules and formulas work as they do there. */
@@ -49,8 +60,8 @@ export class Form {
       e.stopPropagation(); if (e.isComposing) return;
       if (e.key === 'Escape' && !options.only) { e.preventDefault(); void this.leave(); }
       // Enter goes on to the next field, and submits from the last.
-      const from = this.fields.findIndex(f => f.input === e.target);
-      if (e.key === 'Enter' && from >= 0) { e.preventDefault(); void this.enter(from); }
+      const from = this.fields.findIndex(f => !!f.input?.contains(e.target as Node));
+      if (e.key === 'Enter' && from >= 0 && !(e.target instanceof HTMLTextAreaElement)) { e.preventDefault(); void this.enter(from); }
     });
     g.editor.commit(); g.notes.hide(); g.app.inert = true; g.root.append(this.el);
   }
@@ -73,7 +84,7 @@ export class Form {
     this.head.textContent = this.options.title ?? sheet.name; this.el.setAttribute('aria-label', this.head.textContent);
     // What the first row holds says what its keyboard should be.
     if (this.kit.host.questions) await Promise.all(fields.map(async f => {
-      for (const c of f.checks) if (c.check === 'question') { f.ask = c.text; f.help = c.help; } else if (c.check === 'from') f.from = await this.kit.choices(outline, c);
+      for (const c of f.checks) if (c.check === 'question') { f.ask = c.text; f.help = c.help; f.long = c.long; } else if (c.check === 'from') f.from = await this.kit.choices(outline, c);
     }));
     const width = Math.max(1, ...fields.map(f => f.col + 1)), like = this.rows ? (await this.kit.host.ask({ ask: 'read', at: { sheet: this.sheet, row: this.first, col: 0, rows: 1, cols: width } })).values![0]! : [];
     this.fields = fields.map(f => this.field(f, like[f.col])); this.body.replaceChildren(...this.fields.map(f => f.box));
@@ -84,14 +95,15 @@ export class Form {
     const input = this.fields.find(f => f.input)?.input; if (input && !matchMedia('(pointer: coarse)').matches) input.focus(); else this.head.focus();
   }
   private field(f: Field, like?: Value): Shown {
-    const id = `f${f.col}`, needed = f.checks.some(c => c.check === 'needed' && !c.when), list = f.from ?? f.checks.find(c => c.check === 'list')?.values, date = f.checks.some(c => c.check === 'date') || !list && like?.t === 'date', number = f.checks.some(c => c.check === 'number') || like?.t === 'number';
-    const input: Input | null = f.fixed || f.given ? null : list ? make('select', '', {}, make('option', '', { value: '' }, words.choose), ...list.map(v => make('option', '', { value: v }, v)))
+    const id = `f${f.col}`, needed = f.checks.some(c => c.check === 'needed' && !c.when), own = listOf(f.checks), list = f.from ?? own?.values, date = f.checks.some(c => c.check === 'date') || !list && like?.t === 'date', number = f.checks.some(c => c.check === 'number') || like?.t === 'number';
+    const input: Input | null = f.fixed || f.given ? null : own?.many && !f.from ? ticks(own.values, own.texts ?? []) : list ? make('select', '', {}, make('option', '', { value: '' }, words.choose), ...list.map((v, i) => make('option', '', { value: v }, !f.from && own?.texts?.[i] || v)))
+      : f.long ? make('textarea', '', { rows: '4' })
       : make('input', '', { type: date ? 'date' : 'text', autocomplete: 'off', enterkeyhint: 'next', ...(number && !date ? { inputmode: 'decimal' } : {}) });
     const out = make('output', '', { 'aria-labelledby': id + 'l' }), wrong = make('p', 'wrong', { id: id + 'w' }), help = f.help ? [make('p', 'hint', { id: id + 'h' }, f.help)] : []; wrong.hidden = true; out.hidden = !!input;
-    const label = make(input ? 'label' : 'span', 'label', { id: id + 'l' }, f.ask ?? f.label), box = make('div', 'field', {}, label, ...help, ...input ? [input] : [], out, wrong);
-    const shown: Shown = { ...f, box, input, was: '', out, wrong, touched: false, said: '', date, text: f.checks.some(c => c.check === 'pattern') };
+    const group = input?.getAttribute('role') === 'group', label = make(input && !group ? 'label' : 'span', 'label', { id: id + 'l' }, f.ask ?? f.label), box = make('div', 'field', {}, label, ...help, ...input ? [input] : [], out, wrong);
+    const shown: Shown = { ...f, box, input, was: '', out, wrong, touched: false, said: '', date, text: !!f.long || !!own?.many || f.checks.some(c => c.check === 'pattern') };
     if (input) {
-      input.id = id; label.setAttribute('for', id); input.setAttribute('aria-describedby', (f.help ? id + 'h ' : '') + id + 'w'); input.setAttribute('part', 'field'); if (needed) input.setAttribute('aria-required', 'true');
+      input.id = id; if (group) input.setAttribute('aria-labelledby', id + 'l'); else label.setAttribute('for', id); input.setAttribute('aria-describedby', (f.help ? id + 'h ' : '') + id + 'w'); input.setAttribute('part', 'field'); if (needed) input.setAttribute('aria-required', 'true');
       input.addEventListener('input', () => { this.mark(shown, ''); }); input.addEventListener('change', () => this.save(shown));
     }
     return shown;
@@ -104,12 +116,14 @@ export class Form {
     for (const f of last ? [...this.fields.filter(f => f !== last), last] : this.fields) {
       const text = f.input?.value; if (text === undefined || text === f.was) continue;
       f.was = text; f.touched = true; this.edited = true; f.said = ''; this.note = '';
-      const day = f.date && text ? fromIso(text) : NaN;
+      const day = f.date && text ? fromIso(text) : NaN, listed = !f.text && listOf(f.checks)?.values.includes(text), number = listed ? numeral(text) : null;
       // At once, because the grid may be about to close.
       this.run(async () => {
         const r = { ...at(f), rows: 1, cols: 1 };
         // A code such as 0123 must stay as it is typed.
         if (f.date && text && !Number.isNaN(day)) await this.kit.host.change(f.label, async () => [{ op: 'set', at: r, cells: [[{ t: 'date', v: day }]] }], 'user');
+        // One of a list is what the list says, though `1/2` could be a date.
+        else if (listed) await this.kit.host.change(f.label, async () => [{ op: 'set', at: r, cells: [[number !== null ? { t: 'number', v: number } : /^(true|false)$/.test(text) ? { t: 'bool', v: text === 'true' } : { t: 'text', v: text }]] }], 'user');
         else if (f.text && text.trim()) await this.kit.host.change(f.label, async () => [{ op: 'set', at: r, cells: [[{ t: 'text', v: text }]] }], 'user');
         else await this.kit.host.ask({ ask: 'type', at: at(f), text });
       });
@@ -132,10 +146,10 @@ export class Form {
     here.forEach((f, i) => {
       const v = values![0]![f.col]!, text = shown[i], now = is(f); f.out.hidden = text === null; f.box.hidden = now === 'hidden';
       if (f.checks.some(c => c.check === 'needed' && c.when)) f.input?.setAttribute('aria-required', String(now === 'needed'));
-      if (text !== null) { f.out.textContent = text!; if (f.input) f.input.hidden = true; else f.box.hidden ||= !text; }
+      if (text !== null) { f.out.textContent = spoken(f, text!); if (f.input) f.input.hidden = true; else f.box.hidden ||= !text; }
       else if (f.input) {
         f.input.hidden = false;
-        const now = f.date ? v.t === 'date' ? iso(v.v).slice(0, 10) : '' : v.t === 'text' ? v.v : texts[i]!.text!, to = f.input;
+        const now = f.date ? v.t === 'date' ? iso(v.v).slice(0, 10) : '' : v.t === 'text' ? v.v : (v.t === 'number' || v.t === 'bool') && listOf(f.checks) ? String(v.v) : texts[i]!.text!, to = f.input;
         if (texts[i]!.text![0] === '\'') f.text = true; // text that would be read as something else
         if (to.value === f.was || !this.edited) { // else more has been typed meanwhile
           if (to instanceof HTMLSelectElement) { const o = [...to.options].find(o => o.value.toLowerCase() === now.toLowerCase()); if (o) f.was = to.value = o.value; else { to.add(new Option(now, now)); f.was = to.value = now; } }
@@ -154,7 +168,7 @@ export class Form {
     this.entry = all.findLast(e => e.home === home && e.sheet === this.sheet && e.rows.includes(this.id)) ?? null;
     if (this.entry && this.entry.state === 'fix' && (was?.id !== this.entry.id || was.state !== 'fix')) for (const p of this.entry.problems ?? []) {
       if (p.row && p.row !== `r${this.id}`) continue;
-      const f = this.fields.find(f => f.label.toLowerCase() === p.field?.toLowerCase()); if (f) { f.said = p.message; this.mark(f, p.message); } else this.note = p.message;
+      const f = this.fields.find(f => called(f, p.field)); if (f) { f.said = p.message; this.mark(f, p.message); } else this.note = p.message;
     }
   }
   /** The outbox has news. */
@@ -211,8 +225,8 @@ export class Form {
   /** Both versions, where they differ. */
   private clash(e: Entry, extra: HTMLElement[]) {
     const reply = e.reply?.find(r => r.id === `r${this.id}`) ?? e.reply?.[0]; if (!reply) return;
-    const sent = Object.entries((JSON.parse(e.body) as { rows: { id: string; values: Record<string, unknown> }[] }).rows.find(r => r.id === reply.id)?.values ?? {});
-    const say = (v: unknown) => v === null || v === undefined || v === '' ? words.nothing : String(v), rows = Object.entries(reply.values).flatMap(([k, v]) => { const mine = sent.find(([n]) => n.toLowerCase() === k.toLowerCase())?.[1]; return mine === v ? [] : [make('tr', '', {}, make('th', '', { scope: 'row' }, k), make('td', '', {}, say(mine)), make('td', '', {}, say(v)))]; });
+    const body = JSON.parse(e.body) as { rows?: { id: string; values: Record<string, unknown> }[] }, sent = Object.entries((this.kit.host.services[e.service]?.answers === 'plain' ? body : body.rows?.find(r => r.id === reply.id)?.values) ?? {});
+    const say = (v: unknown) => v === null || v === undefined || v === '' ? words.nothing : String(v), rows = Object.entries(reply.values).flatMap(([k, v]) => { const mine = sent.find(([n]) => n.toLowerCase() === k.toLowerCase())?.[1]; return String(mine) === String(v) ? [] : [make('tr', '', {}, make('th', '', { scope: 'row' }, k), make('td', '', {}, say(mine)), make('td', '', {}, say(v)))]; });
     if (rows.length) this.theirs = make('table', 'two', {}, make('thead', '', {}, make('tr', '', {}, make('td'), make('th', '', { scope: 'col' }, words.mine), make('th', '', { scope: 'col' }, words.theirs))), make('tbody', '', {}, ...rows));
     extra.push(button('key plain', words.keepTheirs, async () => { if (await this.kit.write(e, words.theirsLabel)) { await this.kit.outbox.remove(e.id); await this.find(); this.edited = false; this.refresh(); } }));
   }

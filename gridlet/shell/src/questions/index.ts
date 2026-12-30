@@ -33,7 +33,7 @@ export async function part(kit: Kit, sheet: OutlineSheet, column: ColId, name: s
       const out: Check[] = [], list = lists[+pick.value], [t, h] = [text.value.trim(), help.value.trim()];
       if (from && list) out.push({ check: 'from', sheet: list.s.id, column: list.c.id });
       for (const [check, i] of [['show', show], ['needed', need], ['change', change]] as const) if (source(i) && !(check === 'needed' && always)) out.push({ check, when: { text: source(i), dialect: 'patter' } });
-      if (t || h) out.push({ check: 'question', ...(t ? { text: t } : {}), ...(h ? { help: h } : {}) });
+      if (t || h || told?.name || told?.long) out.push({ check: 'question', ...(told?.name ? { name: told.name } : {}), ...(told?.long ? { long: true } : {}), ...(t ? { text: t } : {}), ...(h ? { help: h } : {}) });
       return out;
     },
   };

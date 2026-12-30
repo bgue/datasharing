@@ -63,12 +63,13 @@ iframe{display:block;width:100%;height:100%;border:0;border-radius:10px;backgrou
     <li>Under <b>Quote</b>: press <b>Add the button</b>, then <b>Discount</b>. Press <b>Next step</b> and hand the quote to Ben. Choose <b>Ben</b> at the top right and approve it. Then choose <b>Ann</b> and press <b>Delivery details</b>: now it asks for a date, which it didn't before. Fill it in, cut the connection and send the quote.</li>
     <li>Under <b>Sheet</b>: hold a column's letter, choose <b>Check what goes in…</b>, then <b>More about this question</b>. Write when the form should ask it.</li>
     <li>There, open the tab <b>Steps</b> and change who may approve. No script needs changing.</li>
+    <li>Under <b>Sheet</b>: choose <b>Do…</b>, then <b>Open a SurveyJS form…</b> with a form you have, or <b>Save as a SurveyJS form</b>.</li>
     <li>Under <b>In a web page</b>, change the trays and watch the order total.</li>
   </ul>
   <p id="state">Starting…</p>
 </div>
 <main>
-  <section id="sheet" role="tabpanel" aria-labelledby="t-sheet"><grid-let keep="tryout" asset-base="./" scripts extensions="files excel questions"></grid-let></section>
+  <section id="sheet" role="tabpanel" aria-labelledby="t-sheet"><grid-let keep="tryout" asset-base="./" scripts extensions="files excel survey"></grid-let></section>
   <section id="form" role="tabpanel" aria-labelledby="t-form" hidden>
     <div id="orders"></div>
     <aside>
