@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>Drip Cave — Sonic Suite</title>
+  <script src="sonic-unlock.js"></script>
+<link rel="stylesheet" href="sonic-page.css" />
+<style>
+  :root { --bg: #0d1013; --panel: #161b20; --panel2: #222a31; --accent: #7dd3fc; }
+  .stage canvas { height: 400px; cursor: pointer; } .stage .note { bottom: auto; top: 44%; pointer-events: none; }
+  #pots { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 10px; }
+  #pots button { min-width: 0; min-height: 46px; padding: 4px 2px; }
+</style>
+<link rel="stylesheet" href="sonic-layout.css">
+</head>
+<body>
+<script src="sonic-family.js"></script>
+<div class="wrap two tall">
+  <header>
+    <h1>Drip Cave <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Water drips into a buried jar, and the jar rings.</small></h1>
+    <div class="row"><span class="badge">#66</span><a class="home" href="index.html">← All synths</a></div>
+  </header>
+  <section class="panel">
+    <div class="stage"><canvas id="cv" role="img" aria-label="Inside a buried jar, with water at the bottom. Tap the water to play a drop, low on the left and high on the right. Tap the roof to hang a drip."></canvas><div class="note" id="note" aria-live="polite">Tap the water</div></div>
+    <div class="row" style="margin-top:10px"><button class="b go" id="go" type="button">💧 Start the drips</button><button class="b" id="fresh" type="button">🎲 New drips</button>
+      <label class="t">Drips <input id="count" type="range" min="0" max="6" /> <b id="countv"></b></label></div>
+    <div id="pots" role="group" aria-label="Pot size"></div>
+    <p class="hint">Tap the water to play, and slide along it for a run of notes. Tap the roof to hang a drip. Pull a drip down and it falls faster, move it sideways to change its note, or push it off the top to take it out.</p>
+    <div class="row" id="sleep" style="margin-top:8px"></div>
+    <div class="row" style="margin-top:8px"><button class="b" id="extra" type="button" aria-label="More" aria-expanded="false">⋯</button></div>
+    <div id="more" hidden>
+      <label class="slide"><span>Splash</span><input id="splash" type="range" min="0" max="10"><b id="splashV"></b></label>
+      <label class="slide"><span>Trickle</span><input id="wet" type="range" min="0" max="10"><b id="wetV"></b></label>
+      <div class="row"><label class="t wide">Timing <select id="time"><option value="0">On the beat</option><option value="1">Free, like real drips</option></select></label></div>
+    </div>
+  </section>
+</div>
+
+<script src="sonic-export.js"></script>
+<script src="sonic-space.js"></script>
+<script src="sonic-core.js"></script>
+<script src="sonic-page.js"></script>
+<script src="sonic-stage.js"></script>
+<script src="sonic-drift.js"></script>
+<script>
+/* ============================================================
+   Drip Cave — Sonic Suite #66
+   A jar buried upside down in a garden, with water dripping into it. You play the water, and up to six drips play themselves.
+   One drop is three sounds: the bubble it traps under the water (a short note that slides up), a bit of splash, and the jar ringing, which carries the tune.
+   Loop event: a = scale step 0-9, b = loudness 1-31. The pot is page state, so a tape keeps it.
+   A drip falls every PER[k] eighth notes, counted from the start of the song, so the same link always drips the same way.
+   Links: dr = three bytes a drip (across, how far down, when), pot, spl = splash, wet = trickle, ft = free timing.
+   ============================================================ */
+const $ = (id) => document.getElementById(id), clamp = SonicPage.clamp, MAX = 6, NOTES = 10;
+const PER = [16, 12, 8, 6, 5, 4, 3, 2];   // eighth notes between drops: a long drip is a fast one
+// up: octaves. ring: seconds. high: how loud the tones above the note are, because a phone can't play the low ones
+const POTS = [{ name: 'Cup', up: 1, ring: .55, high: .6 }, { name: 'Jar', up: 0, ring: 1.3, high: 1 }, { name: 'Pot', up: 0, ring: 2.3, high: 1.1 }, { name: 'Well', up: -1, ring: 3, high: 2.2 }, { name: 'Cave', up: -1, ring: 4.4, high: 2.2 }];
+const VOICES = [{ name: '🏺 Clay', color: '#fdba74' }, { name: '🔔 Metal', color: '#fcd34d' }, { name: '🥂 Glass', color: '#a5b4fc' }, { name: '💧 Just water', color: '#7dd3fc' }];
+const RING = [[[1, .17, .8], [2, .05, .45], [2.76, .022, .2]], [[1, .14, 1.15], [2, .03, .8], [2.71, .045, .7], [5.15, .012, .3]], [[1, .14, .9], [2, .035, .6], [2.32, .03, .4], [4.25, .012, .2]], []];
+let pot = 1, splash = 4, wet = 2, free = 0, drips = [], rings = [], ends = [], clock = null;
+
+function drip(xb, yb, ph) { const d = { ph: clamp(Math.round(ph) || 0, 0, 15), glow: 0 }; hang(d, xb, yb); return d; }
+function hang(d, xb, yb) { d.xb = clamp(Math.round(xb), 0, 255); d.yb = clamp(Math.round(yb), 0, 255); d.d = Math.min(NOTES - 1, Math.floor(d.xb / 256 * NOTES)); d.k = Math.min(PER.length - 1, Math.floor(d.yb / 256 * PER.length)); d.ph %= PER[d.k]; }
+const at = (step) => (step + .5) / NOTES * 255, down = (k) => (k + .5) / PER.length * 255;
+const START = () => [drip(at(0), down(2), 0), drip(at(4), down(3), 2), drip(at(7), down(4), 5)];
+
+const P = SonicPage({
+  id: 'drip', accent: '#7dd3fc', voices: VOICES, bpm: 72, bars: 4, reverb: .42, reverbSeconds: 3.6, echo: .12, scale: 'pent', key: 2, low: 60, selfPlaying: true,
+  hello: 'Tap the water, or start the drips. Then tap Record to keep it.', play: drop, onStep: step,
+  midiPrograms: [12, 14, 98, 115], midi: (v, ev) => [{ n: P.midi(ev.a) + POTS[pot].up * 12, len: 2, v: ev.b / 31 }],
+  onPlayed: (v, ev) => { if (window.__sonicGuest) return; const d = drips.find((q) => q.d === ev.a); splat(d ? d.xb / 255 : (ev.a + .5) / NOTES, ev.b / 31); },
+  params: {
+    get: () => ({ dr: SonicPage.b64(drips.flatMap((d) => [d.xb, d.yb, d.ph])), pot, spl: splash, wet, ft: free }),
+    set: (p) => {
+      const n = (k, old, m) => p.has(k) && p.get(k) !== '' && Number.isFinite(+p.get(k)) ? clamp(Math.round(+p.get(k)), 0, m) : old;
+      if (p.has('dr')) { const u = SonicPage.unb64(p.get('dr')); drips = []; for (let i = 0; i + 2 < u.length && drips.length < MAX; i += 3) drips.push(drip(u[i], u[i + 1], u[i + 2])); }
+      pot = n('pot', pot, 4); splash = n('spl', splash, 10); wet = n('wet', wet, 10); free = n('ft', free, 1);
+    }
+  },
+  onLoad: () => show(), preview: () => P.now(5, 24), shareText: () => 'I hung some drips in a cave. Turn it up and press Start.'
+});
+const core = P.core;
+const D = SonicDrift(P, {
+  go: $('go'), labels: ['💧 Start the drips', '■ Stop the drips'], row: $('sleep'), tell, alive: () => core.isPlaying() || !!(window.SonicTape && SonicTape.recording()),
+  begin: () => { if (!drips.length) { drips = START(); show(); core.save(); } clock = null; if (!core.isPlaying()) core.play(); }, end: (ringOut) => { clock = null; if (!ringOut && core.isPlaying()) core.stop(); },
+  bed: [{ type: 'bandpass', f: 1900, q: .7, lfo: [.13, .7], level: () => wet * .0021 }, { type: 'bandpass', f: 620, q: 1.1, lfo: [.09, .8], level: () => wet * .0026 }]
+});
+
+// ---------- One drop ----------
+function drop(v, ev, t) {
+  const J = POTS[pot], vel = Math.max(.1, ev.b / 31), note = P.hz(ev.a), f = note * Math.pow(2, J.up), pan = ((ev.a + .5) / NOTES - .5) * 1.1, bub = note * 2, wetOnly = v === 3; t = Math.max(t, core.ctx().currentTime);
+  // the bubble starts on the note, because the loud start is what you hear as the pitch, and slides up as it shrinks
+  P.osc(t, { f: bub, to: bub * (bub > 1500 ? 1.17 : 1.1), glide: .06, peak: (wetOnly ? .34 : .2) * vel, a: .002, r: wetOnly ? .13 : .075, pan });
+  if (wetOnly) P.osc(t + .012, { f, to: f * 1.12, glide: .09, peak: .2 * vel, a: .004, r: .16, pan });
+  if (splash) P.hiss(t, { f: 3500, q: 1.5, peak: splash * .012 * vel, a: .001, r: .025 + splash * .003, pan });
+  ends = ends.filter((e) => e > t); const long = J.ring * (ends.length > 14 ? .4 : ends.length > 8 ? .65 : 1);   // lots of drops at once: shorter rings, so the phone keeps up
+  RING[v].forEach(([r, p, l], i) => { if (f * r < 9000) P.osc(t + .003, { f: f * r, peak: p * (i ? J.high : J.up < 0 ? 1.25 : 1) * vel, a: .005, r: Math.max(.06, long * l), pan }); });
+  if (!wetOnly) { ends.push(t + long); if (vel > .6 && ends.length < 6) [0, 1].forEach((i) => P.osc(t + .02, { f: P.hz(0) * (i ? 1.5 : 1) * (J.up < 0 ? 1 : 2), peak: .009, a: .12, r: long * .7 })); }   // the jar hums a little
+}
+
+// ---------- The drips ----------
+const chance = (d, k) => { const x = Math.sin(d.xb * 12.9 + d.yb * 78.2 + k * 37.7) * 43758.5; return x - Math.floor(x); };   // the same every time for the same drip
+const every = (d) => free ? PER[d.k] * 2 * (.93 + (d.xb * .618 + d.yb * .377) % 1 * .15) : PER[d.k] * 2;   // in 16ths
+const first = (d) => d.ph * 2 + (free ? (d.xb * .377) % 1 : 0);
+function step(abs, t) {
+  if (abs < 0 || !D.running() || !P.live()) return; clock = [abs, t]; const sd = core.stepDur();
+  drips.forEach((d) => {
+    if (d.held) return; const e = every(d), k = Math.max(0, Math.ceil((abs - first(d)) / e - 1e-6)), w = first(d) + k * e; if (w >= abs + 1 - 1e-6) return;
+    const when = t + (w - abs) * sd, c = chance(d, k), b = Math.round(15 + c * 11); fall(d, b, when);
+    if (c < .13) fall(d, 6, when + sd * .5);   // now and then a small one right behind it
+  });
+}
+function fall(d, b, t) { P.put(d.d, b, t); setTimeout(() => { splat(d.xb / 255, b / 31); d.glow = 1; }, Math.max(0, (t - core.ctx().currentTime) * 1000)); }
+function until(d) {   // seconds to this drip's next drop
+  if (!clock || !D.running() || !core.isPlaying()) return null; const sd = core.stepDur(), now = clock[0] + (core.ctx().currentTime - clock[1]) / sd, e = every(d); return (first(d) + Math.max(0, Math.ceil((now - first(d)) / e)) * e - now) * sd;
+}
+function splat(x, v) { rings.push({ x, v, t: 0 }); if (rings.length > 30) rings.shift(); }
+
+// ---------- Touch ----------
+const cv = $('cv'), ROOF = .13, LOW = .46, POOL = .72, tip = (d) => ROOF + .035 + d.yb / 255 * (LOW - ROOF - .035);
+const px = (x, w) => w * (.07 + x * .86), un = (p) => clamp((p.x / p.w - .07) / .86, 0, .999);
+function mine(p) { const a = Math.floor(un(p) * NOTES), b = clamp(Math.round(17 + (p.y / p.h - POOL) / (1 - POOL) * 14), 14, 31); P.now(a, b); splat(un(p), b / 31); return a; }
+P.touch(cv, {
+  down: (p) => {
+    tell(''); const y = p.y / p.h, d = drips.slice().sort((a, b) => Math.abs(px(a.xb / 255, p.w) - p.x) - Math.abs(px(b.xb / 255, p.w) - p.x))[0];
+    if (d && y < tip(d) + .09 && Math.abs(px(d.xb / 255, p.w) - p.x) < 26) { d.held = true; P.now(d.d, 22); return { d, a: d.d, y0: p.y, yb: d.yb }; }
+    if (y > ROOF + .12) return { a: mine(p) };
+    if (drips.length >= MAX) { tell('Six is all the roof will hold. Push one off the top to take it out.'); return null; }
+    const n = drip(un(p) * 255, down(3), 0); if (clock) n.ph = (Math.floor(clock[0] / 2) + 2) % PER[n.k]; drips.push(n); n.held = true; P.now(n.d, 22); show(); return { d: n, a: n.d, y0: p.y, yb: n.yb };
+  },
+  move: (p) => {
+    const g = p.data; if (!g) return;
+    if (!g.d) { const a = Math.floor(un(p) * NOTES); if (a !== g.a && p.y / p.h > ROOF + .12) g.a = mine(p); return; }
+    const d = g.d, k = d.k; hang(d, un(p) * 255, g.yb + (p.y - g.y0) / p.h / (LOW - ROOF - .035) * 255); d.off = p.y < 4 || p.y - g.y0 < -p.h * .3 && p.y < p.h * .04;
+    if (d.d !== g.a) { g.a = d.d; P.now(d.d, 20); } else if (d.k !== k) tell('Every ' + (PER[d.k] / 2) + (PER[d.k] === 2 ? ' beat' : ' beats'));
+  },
+  up: (p) => { const g = p.data; if (!g || !g.d) return; g.d.held = false; if (g.d.off) { drips = drips.filter((d) => d !== g.d); tell('Took that drip out.'); } else setTimeout(() => tell(''), 700); show(); core.save(); }
+});
+let told = 0; function tell(m) { clearTimeout(told); $('note').textContent = m; $('note').style.opacity = m ? 1 : 0; if (m && m !== 'Tap the water') told = setTimeout(() => { $('note').style.opacity = 0; }, 3500); }
+
+// ---------- The picture: cut through the ground ----------
+const PEBBLES = Array.from({ length: 11 }, (_, i) => [(i + .5) / 11 + ((i * .618) % 1 - .5) * .03, .02 + (i * .377) % 1 * .018, .012 + (i * .7) % 1 * .012]);
+P.canvas(cv, (c, w, h, dt, now) => {
+  D.frame(); c.fillStyle = '#0d1013'; c.fillRect(0, 0, w, h); const col = VOICES[core.voice].color, roof = h * ROOF, pool = h * POOL, L = w * .035, R = w * .965;
+  c.lineWidth = 1; c.strokeStyle = 'rgba(203,213,225,.13)';   // the ground round it. A bigger pot has more lines
+  for (let i = 0; i <= pot; i++) { const o = 7 + i * 7; c.beginPath(); c.moveTo(L - o, roof + 20 - o); c.lineTo(L - o, h); c.moveTo(R + o, roof + 20 - o); c.lineTo(R + o, h); c.moveTo(0, roof - o * .8); c.lineTo(w, roof - o * .8); c.stroke(); }
+  c.strokeStyle = 'rgba(203,213,225,.5)'; c.lineWidth = 1.5; PEBBLES.forEach(([x, y, r]) => { c.beginPath(); c.ellipse(x * w, h * (y + .012), r * w * 1.7, r * h * .8, 0, 0, 7); c.stroke(); });
+  c.strokeStyle = col; c.lineWidth = 3; c.lineJoin = 'round'; c.beginPath(); c.moveTo(L, h + 4); c.lineTo(L, roof + 24); c.quadraticCurveTo(L, roof, L + 24, roof); c.lineTo(R - 24, roof); c.quadraticCurveTo(R, roof, R, roof + 24); c.lineTo(R, h + 4); c.stroke();
+  c.fillStyle = 'rgba(56,139,190,.2)'; c.fillRect(L + 1.5, pool, R - L - 3, h - pool); c.strokeStyle = 'rgba(125,211,252,.75)'; c.lineWidth = 1.5; c.beginPath();
+  for (let x = L + 2; x <= R - 2; x += 8) { const y = pool + Math.sin(x * .035 + now * .9) * 1.6; x > L + 2 ? c.lineTo(x, y) : c.moveTo(x, y); } c.stroke();
+  c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 13px system-ui,sans-serif';
+  for (let i = 0; i < NOTES; i++) { c.fillStyle = 'rgba(226,240,250,.6)'; c.fillText(P.name(i), px((i + .5) / NOTES, w), h - 15); }
+  c.save(); c.beginPath(); c.rect(L + 1, pool - 34, R - L - 2, h - pool + 34); c.clip();
+  for (let i = rings.length - 1; i >= 0; i--) {
+    const r = rings[i]; r.t += dt / 1.5; if (r.t >= 1) { rings.splice(i, 1); continue; } const x = px(r.x, w), y = pool + (h - pool) * .32; c.strokeStyle = col; c.lineWidth = 2.6 * (1 - r.t) + .3;
+    [0, .16, .32].forEach((o) => { const q = r.t - o; if (q <= 0) return; c.globalAlpha = (1 - r.t) * (.35 + .6 * r.v); c.beginPath(); c.ellipse(x, y, 5 + q * w * .2, (5 + q * w * .2) * .28, 0, 0, 7); c.stroke(); });
+    if (r.t < .22) { const q = r.t / .22, up = 26 * r.v * Math.sin(q * Math.PI); c.globalAlpha = 1; c.fillStyle = '#e0f2fe'; [-1, 0, 1].forEach((s) => { c.beginPath(); c.arc(x + s * q * 13, y - up * (s ? .7 : 1), 2.2, 0, 7); c.fill(); }); }
+  }
+  c.restore(); c.globalAlpha = 1;
+  drips.forEach((d) => {
+    const x = px(d.xb / 255, w), y = h * tip(d), left = d.held ? null : until(d), land = pool + (h - pool) * .32, T = Math.min(.5, every(d) * core.stepDur() * .6); d.glow *= Math.exp(-dt * 4); c.globalAlpha = d.off ? .25 : 1;
+    c.fillStyle = '#1b232a'; c.strokeStyle = d.held ? '#fff' : col; c.lineWidth = 2; const s = 9; c.beginPath(); c.moveTo(x - s, roof); c.quadraticCurveTo(x - 3, roof + (y - roof) * .4, x, y); c.quadraticCurveTo(x + 3, roof + (y - roof) * .4, x + s, roof); c.fill(); c.stroke();
+    c.fillStyle = '#e0f2fe'; const grow = left == null ? .55 : left > T ? clamp(1 - (left - T) / 1.2, .2, 1) : .15; c.beginPath(); c.arc(x, y + 2, 1.5 + grow * 3.5, 0, 7); c.fill();
+    if (left != null && left < T) { const q = 1 - left / T, yy = y + (land - y) * q * q; c.beginPath(); c.moveTo(x, yy - 9 - q * 6); c.quadraticCurveTo(x + 5.5, yy, x, yy + 4); c.quadraticCurveTo(x - 5.5, yy, x, yy - 9 - q * 6); c.fill(); }
+    c.fillStyle = 'rgba(248,250,252,.92)'; c.fillText(P.name(d.d), x + (x > w - 40 ? -17 : 17), y - 3); c.globalAlpha = 1;
+  });
+});
+
+// ---------- Controls ----------
+POTS.forEach((q, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'b'; b.textContent = q.name; b.onclick = () => { pot = i; show(); core.save(); P.now(5, 24); splat(.55, .8); }; $('pots').appendChild(b); });
+function show() {
+  if (window.__sonicGuest || !$('pots').children.length) return; [...$('pots').children].forEach((b, i) => { b.classList.toggle('on', i === pot); b.setAttribute('aria-pressed', String(i === pot)); });
+  $('count').value = drips.length; $('countv').textContent = drips.length; $('splash').value = splash; $('splashV').textContent = splash; $('wet').value = wet; $('wetV').textContent = wet; $('time').value = free;
+}
+function add(r) { const n = drip(at(Math.floor(r() * NOTES)), down(1 + Math.floor(r() * 6)), 0); n.ph = Math.floor(r() * PER[n.k]); return n; }
+$('count').oninput = () => { const n = +$('count').value; drips.length = Math.min(drips.length, n); while (drips.length < n) drips.push(add(D.rng(drips.length * 91 + 7))); show(); core.save(); };
+$('fresh').onclick = () => {   // different notes, and different speeds so they keep crossing
+  const n = clamp(drips.length || 4, 3, MAX), pick = (list) => list.splice(Math.floor(Math.random() * list.length), 1)[0], a = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], k = [1, 2, 2, 3, 4, 5, 6]; drips = Array.from({ length: n }, () => { const d = drip(at(pick(a)), down(pick(k)), 0); d.ph = Math.floor(Math.random() * PER[d.k]); return d; });
+  tell('New drips.' + (D.running() ? '' : ' Press Start.')); show(); core.save();
+};
+$('splash').oninput = () => { splash = +$('splash').value; show(); core.save(); }; $('wet').oninput = () => { wet = +$('wet').value; D.level(); show(); core.save(); }; $('time').onchange = () => { free = +$('time').value; core.save(); };
+$('extra').onclick = () => { const h = $('more').hidden; $('more').hidden = !h; $('extra').setAttribute('aria-expanded', String(h)); };
+addEventListener('keydown', (e) => { if (e.repeat || e.metaKey || e.ctrlKey || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return; const i = '1234567890'.indexOf(e.key); if (i >= 0) { P.wake(); P.now(i, 25); splat((i + .5) / NOTES, .8); } });
+if (!drips.length && !/[#&]dr=/.test(location.hash)) drips = START();
+show();
+</script>
+<script src="sonic-tape-synths.js"></script>
+<script src="sonic-shelf.js"></script>
+<script src="sonic-tape.js"></script>
+</body>
+</html>

@@ -98,7 +98,7 @@
     };
 
     // ---------- Start, sleep timer, dim ----------
-    var st = document.createElement('style'); st.textContent = '#sd-dark{position:fixed;top:0;right:0;bottom:0;left:0;z-index:90;background:rgba(0,0,0,.95);display:flex;align-items:flex-end;justify-content:center;padding:0 20px calc(env(safe-area-inset-bottom) + 28px);color:#4b5563;font-size:13px;touch-action:none;cursor:pointer}'; document.head.appendChild(st);
+    var st = document.createElement('style'); st.textContent = '#sd-dark{position:fixed;top:0;right:0;bottom:0;left:0;z-index:90;background:#000;display:flex;align-items:flex-end;justify-content:center;padding:0 20px calc(env(safe-area-inset-bottom) + 28px);color:#4b5563;font-size:13px;touch-action:none;cursor:pointer}'; document.head.appendChild(st);
     var lab = document.createElement('label'), btn = document.createElement('button'), left = document.createElement('span');
     lab.className = 't'; lab.innerHTML = 'Sleep timer <select id="sleepSel"><option value="0">Off</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 hour</option></select>';
     btn.className = 'b'; btn.type = 'button'; btn.id = 'dimBtn'; btn.textContent = '🌙 Dim the screen'; left.className = 'hint'; left.style.margin = '0'; left.id = 'sleepLeft';
@@ -111,7 +111,7 @@
     D.sleep = setSleep;
     function clock() { var s = endAt && on ? Math.max(0, endAt - core.ctx().currentTime) : 0, t = !s ? '' : s > 90 ? 'Stops in ' + Math.ceil(s / 60) + ' minutes' : 'Fading out'; if (left.textContent !== t) left.textContent = t; if (s && !dark && Date.now() - touched > 60000) dim(); }
     sel.onchange = function () { setSleep(+sel.value * 60); if (!on && +sel.value) o.tell('The timer begins when you tap Start.'); };
-    function dim() { if (dark) return; dark = document.createElement('div'); dark.id = 'sd-dark'; dark.textContent = 'Tap to bring the screen back'; document.body.appendChild(dark); dark.addEventListener('click', function () { dark.remove(); dark = null; touched = Date.now(); }); }
+    function dim() { if (dark) return; dark = document.createElement('div'); dark.id = 'sd-dark'; dark.textContent = 'Tap to bring the screen back'; document.body.appendChild(dark); window.sonicDark = true; dark.addEventListener('click', function () { dark.remove(); dark = null; window.sonicDark = false; touched = Date.now(); }); }
     btn.onclick = function () { if (!on) start(); dim(); };
     ['pointerdown', 'keydown'].forEach(function (n) { document.addEventListener(n, function () { touched = Date.now(); }, true); });
     function keepAwake() { if (!navigator.wakeLock || !on || document.hidden) return; try { navigator.wakeLock.request('screen').then(function (l) { if (on) lock = l; else l.release(); }, function () {}); } catch (e) {} }

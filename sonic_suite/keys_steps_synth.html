@@ -61,7 +61,7 @@
     .both { display: grid; grid-template-columns: 2fr 3fr; gap: 0 8px; padding-top: 8px; } .both > * { grid-column: 1 / -1; } .both > .mode { grid-column: 1; margin: 0; padding: 2px; } .both .mode button { min-height: 36px; } .both #play .b { min-height: 38px; } .both > #play { grid-column: 2; margin: 0; align-self: center; flex-wrap: nowrap; } .both #play .b { padding: 6px 4px; font-size: 13px; }
     .both #pads { margin-top: 8px; gap: 6px; } .both .pad { height: 40px; font-size: 12px; padding: 2px; } .both .pad small { display: none; } .both #keysBox:not([hidden]) { display: flex; flex-direction: column; margin-top: 8px; } .both #keys { margin-top: 0; } .both #keys .oct { height: 112px; } .short h1 small { display: none; } .short header { margin-bottom: 4px; } .both #keysBox > label { order: 1; flex: none; } #recBox { margin-top: 10px; }
   }
-  #recBox .t:not(.wide) { flex: 1 1 130px; } #recBox .t input { flex: 1; min-width: 0; width: 60px; }
+  #recBox .wide { flex: 1 1 100%; max-width: none; } #recBox .t:not(.wide) { flex: 1 1 130px; } #recBox .t input { flex: 1; min-width: 0; width: 60px; }
 </style>
 <link rel="stylesheet" href="sonic-layout.css" />
 </head>

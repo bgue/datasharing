@@ -47,7 +47,7 @@
    a = 48 is the sound of rain on the glass for a moment, b = how loud. It starts at a steady rain.
    ============================================================ */
 const $ = (id) => document.getElementById(id), clamp = SonicPage.clamp, rr = SonicPage.rr;
-const VOICES = [{ name: '🎻 Wires', color: '#7dd3fc' }, { name: '🥂 Glasses', color: '#c4b5fd' }, { name: '🪵 Wood', color: '#fdba74' }, { name: '🥫 Tin', color: '#cbd5e1' }];
+const VOICES = [{ name: '🎻 Wires', color: '#7dd3fc' }, { name: '🥂 Glasses', color: '#c4b5fd' }, { name: '🪵 Wood', color: '#fdba74' }, { name: '🥫 Tin', color: '#cbd5e1' }, { name: '💧 Real drops', color: '#38bdf8' }];
 // x and y of the middle, and the scale step. Lower notes get longer wires.
 const WIRES = [[.30, .17, 4], [.74, .24, 6], [.42, .35, 1], [.80, .42, 5], [.22, .50, 7], [.64, .57, 2], [.30, .68, 3], [.68, .77, 0]].map(([x, y, d], i) => ({ x, y, d, len: .5 - d * .04, slope: (i % 2 ? -1 : 1) * .06, a: 0, t: 0 }));
 const POTS = [0, 2, 4, 1];
@@ -69,7 +69,7 @@ const P = SonicPage({
   hello: 'Start the rain, then tap Record to keep some of it.',
   stage: [{ name: 'Low wires', color: '#7dd3fc', a: 30 }, { name: 'High wires', color: '#bae6fd', a: 6 }, { name: 'Pots', color: '#fdba74', a: 18 }], seat: (v, ev) => ev.a >= 32 ? [2, (ev.a & 3) / 3] : [ev.a > 5 ? 1 : 0, clamp(ev.a / 12, 0, 1)],
   play: sound, onStep: step,
-  midiPrograms: [46, 11, 12, 114], midi: (v, ev) => ev.a === 48 ? [] : ev.a >= 32 ? [{ n: P.midi(POTS[ev.a - 32 & 3]) - 12, len: 1, v: (ev.b & 31) / 31 * .7, p: 47 }] : [{ n: P.midi(ev.a), len: 4, v: (ev.b & 31) / 31 }],
+  midiPrograms: [46, 11, 12, 114, 115], midi: (v, ev) => ev.a === 48 ? [] : ev.a >= 32 ? [{ n: P.midi(POTS[ev.a - 32 & 3]) - 12, len: 1, v: (ev.b & 31) / 31 * .7, p: 47 }] : [{ n: P.midi(ev.a), len: 4, v: (ev.b & 31) / 31 }],
   onPlayed: (v, ev) => ring(ev.a, (ev.b & 31) / 31),
   params: { get: () => ({ rain: rate, wind, it: rhythm === 'free' ? 0 : 1, rh: rhythm, pc: pace, mu: muted }), set: (p) => { if (p.has('rain')) rate = Number.isFinite(+p.get('rain')) && p.get('rain') !== '' ? clamp(Math.round(+p.get('rain')), 0, 10) : 4; if (p.has('wind')) wind = clamp(Math.round(+p.get('wind')) || 0, -10, 10); if (p.has('it')) rhythm = p.get('it') !== '0' ? 'beat' : 'free'; if (RHYTHMS.some(r => r[0] === p.get('rh'))) rhythm = p.get('rh'); if (p.has('pc')) pace = +p.get('pc') === 4 ? 4 : +p.get('pc') === 2 ? 2 : 1; if (p.has('mu')) muted = (+p.get('mu') || 0) & 4095; } },
   onLoad: () => sync(), preview: () => hit(4, .7), shareText: () => 'Come and sit by this window.'
@@ -81,7 +81,10 @@ function sound(v, ev, t) {
   const vel = Math.max(.12, (ev.b & 31) / 31), big = ev.b & 32 ? 1.7 : 1;
   if (ev.a >= 32) { const f = P.hz(POTS[ev.a - 32 & 3]) / 2; P.osc(t, { f: f * 1.5, to: f, glide: .05, peak: .26 * vel, a: .002, r: .22 * big }); P.hiss(t, { f: 900, q: 1.5, peak: .07 * vel, r: .06 }); return; }
   const f = P.hz(ev.a), pan = (WIRES[ev.a & 7] ? (WIRES.find(w => w.d === ev.a) || WIRES[0]).x - .5 : 0) * 1.1;
-  if (v === 0) { P.osc(t, { type: 'triangle', f, peak: .26 * vel, a: .002, r: 1.8 * big, lp: 3800, lpTo: 500, pan }); P.bell(t, f, [[2.003, .06 * big, 1.1 * big], [3.01, .03, .7]], vel, pan); }
+  if (v === 4) {   // the bubble a drop traps under the water: it starts on the note and slides up as it shrinks. A big drop leaves a second one
+    const plink = (t, f, k) => { P.osc(t, { f, to: f * (f > 1500 ? 1.17 : 1.1), glide: .06, peak: .3 * vel * k, a: .002, r: .13 * big, pan }); P.osc(t + .012, { f: f / 2, to: f * .56, glide: .09, peak: .2 * vel * k, a: .004, r: .2 * big, pan }); };
+    plink(t, f * 2, 1); if (big > 1) plink(t + .075, f * 3, .45); P.hiss(t, { f: 3500, q: 1.5, peak: .05 * vel, a: .001, r: .03, pan });
+  } else if (v === 0) { P.osc(t, { type: 'triangle', f, peak: .26 * vel, a: .002, r: 1.8 * big, lp: 3800, lpTo: 500, pan }); P.bell(t, f, [[2.003, .06 * big, 1.1 * big], [3.01, .03, .7]], vel, pan); }
   else if (v === 1) P.bell(t, f * 2, [[1, .2, 1.9 * big], [2.32, .06, .8], [4.25, .03, .3]], vel, pan);
   else if (v === 2) P.bell(t, f, [[1, .34, .38 * big], [3.9, .1, .12], [9.2, .04, .04]], vel, pan);
   else { P.bell(t, f, [[1, .2, .5 * big], [1.52, .13, .32], [2.71, .1, .22], [4.1, .05, .12]], vel, pan); P.hiss(t, { f: 4200, q: 2, peak: .05 * vel, r: .05, pan }); }

@@ -750,5 +750,21 @@ const LINER = [
     "The scraper is a guacharaca. It’s a tube with ridges cut in it and a wire fork to scrape them. It’s named after a bird that makes the same noise.",
     "Somebody plays a line and somebody else answers. That’s called call and response. Take turns does it with you and the lead drum."],
   tryit: "Sit at the caller and play only that for a whole minute. Then press Take turns, play two bars on the lead drum, and see what comes back.",
-  listen: [["Totó la Momposina","El Pescador","1993"],["Totó la Momposina","La Candela Viva","1993"],["Lucho Bermúdez","Prende la Vela","for the dance band kind"]] }
+  listen: [["Totó la Momposina","El Pescador","1993"],["Totó la Momposina","La Candela Viva","1993"],["Lucho Bermúdez","Prende la Vela","for the dance band kind"]] },
+
+{ n: 66, name: "Drip Cave", who: "The suikinkutsu, Japan, 1600s to 1800s",
+  from: ["Next to the tea house in a Japanese garden there’s a stone basin for washing your hands. The water has to go somewhere, so gardeners buried a jar upside down with a small hole in the top and let it drain through there. Some of those jars rang when the water dripped in. After that people made them ring on purpose.",
+    "It’s called a suikinkutsu, which means water koto cave. A koto is a long Japanese instrument with strings you pluck. You hear it come up out of the ground after you’ve washed your hands. A tea teacher named Kobori Enshu often gets the credit for inventing it, but nobody is sure."],
+  did: ["People stopped building them, and then forgot about them. In 1959 a professor in Tokyo went looking and found two in the whole country. Both were full of dirt.",
+    "In 1982 a newspaper reporter wrote about it and asked readers if they knew of any. Letters came in from all over, and old ones were dug out and cleaned. A few years later there was a television show, and now there are lots of new ones."],
+  here: ["**Tide Pool** also has things that each wait their own time. It’s much slower.",
+    "**Rain Window** has a Real drops sound that works the same way as the drops in here.",
+    "**Singing Bowl** and **Compass Bells** ring for a long time too, and they’re metal like some of the newer jars.",
+    "**Swing Set** is three things at different speeds that keep crossing."],
+  fig: {"t":"grid","rows":[["Every 5","x....x....x....x"],["Every 6","x.....x.....x..."],["Every 8","x.......x......."]],"cap":"Three drips that start together. The next time all three land at once is 120 steps later."},
+  theory: ["The plink of a drop isn’t the water hitting the water. The drop pulls a tiny bubble of air down with it, and the bubble rings like a bell. Smaller bubbles ring higher. One the size of a small pea gives a note near the C two octaves above middle C.",
+    "The bubble is over in a blink. The jar is what you hear after that. A big jar rings lower and longer than a cup.",
+    "Every drip has its own count. If one falls every 5 steps and another falls every 6, they only land together every 30. Add a third and it takes longer again. That’s why it doesn’t sound like it’s going around in a loop."],
+  tryit: "Hang two drips and pull one down a little further than the other. Close your eyes and wait until they land together. Then add a third one.",
+  listen: [["John Cage","Water Walk","1959, with a bathtub, ice cubes and a watering can"],["Hiroshi Yoshimura","Music for Nine Post Cards","1982"],["Midori Takada","Through the Looking Glass","1983"]] }
 ];

@@ -170,7 +170,7 @@
       var c = cv.getContext('2d'), last = 0;
       function frame(now) {
         requestAnimationFrame(frame);
-        var dpr = Math.min(window.devicePixelRatio || 1, 2), w = cv.clientWidth, h = cv.clientHeight; if (!w || document.hidden) { last = now; return; }
+        var dpr = Math.min(window.devicePixelRatio || 1, 2), w = cv.clientWidth, h = cv.clientHeight; if (!w || document.hidden || window.sonicDark) { last = now; return; }
         if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
         c.setTransform(dpr, 0, 0, dpr, 0, 0);
         draw(c, w, h, clamp((now - last) / 1000, 0, 0.05), now / 1000); last = now;

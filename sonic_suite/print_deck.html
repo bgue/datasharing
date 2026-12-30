@@ -80,7 +80,7 @@
 
 <div class="panel">
   <h1>Print the deck</h1>
-  <p>65 instrument cards, the Ear Gym, Music History and a how-it-works card, 9 to a sheet, each sheet followed by its backs. The newest are Ambient Eno, Big Synth Moog and Squelch Bass 303 on the seventh sheet, and Warm Synth Juno, Bell Piano DX7, Music History, House Drums 909 and Cumbia Circle on the eighth, with four blanks. If you already printed the rest, print only pages 13 to 16. If you only need House Drums 909 and Cumbia Circle, print 15 and 16. Tick the box for one more sheet of blanks, to invent your own. Everything is black and white, ready to colour in. Print on letter card stock, <b>two-sided, flip on long edge</b>, at <b>Actual size (100%)</b>, not "Fit to page". Then cut on the grey marks.</p>
+  <p>66 instrument cards, the Ear Gym, Music History and a how-it-works card, 9 to a sheet, each sheet followed by its backs. The newest are Ambient Eno, Big Synth Moog and Squelch Bass 303 on the seventh sheet, and Warm Synth Juno, Bell Piano DX7, Music History, House Drums 909, Cumbia Circle and Drip Cave on the eighth, with three blanks. If you already printed the rest, print only pages 13 to 16. If you only need House Drums 909, Cumbia Circle and Drip Cave, print 15 and 16. Tick the box for one more sheet of blanks, to invent your own. Everything is black and white, ready to colour in. Print on letter card stock, <b>two-sided, flip on long edge</b>, at <b>Actual size (100%)</b>, not "Fit to page". Then cut on the grey marks.</p>
   <div class="row">
     <label class="file">Load codes.csv (pick more than one if you have them) <input id="csv" type="file" multiple accept=".csv,text/csv" hidden></label>
     <label>Deck # <input id="deckNo" type="number" min="1" value="1"></label>
@@ -271,7 +271,9 @@ const DECK = [
   ['hit', 'House Drums 909', 'house64', "Take the kick out. Now bring it back.", 'nine',
     "Pick a drum and tap where it plays. Start with the kick on every beat, put a clap on 2 and 4, and an open hat in between. That's a house beat. Hold the fill button for a drum roll, and let go on 1."],
   ['hit', 'Cumbia Circle', 'cumbia65', "Four drummers. One of them is you.", 'circle',
-    "Drums from the coast of Colombia. The small one plays between the beats and never changes. The big one is on the beat. Yours gets to show off. Play two bars, and the lead drum plays two back."]
+    "Drums from the coast of Colombia. The small one plays between the beats and never changes. The big one is on the beat. Yours gets to show off. Play two bars, and the lead drum plays two back."],
+  ['glow', 'Drip Cave', 'drip66', "A jar under the ground that rings when it drips.", 'dripcave',
+    "They bury these jars in gardens in Japan. Water drips in and you hear bells coming out of the ground. Tap the water to play it. Hang a few drips from the roof and they'll keep going without you."]
 ];
 
 // ---------------------------------------------------------------------------
@@ -774,6 +776,15 @@ const ART = {
     let s = ''; const at = { 2: [40, 40], 4: [100, 40], 6: [160, 40], 1: [40, 112], 3: [100, 112], 5: [160, 112] }; [40, 100, 160].forEach((x) => { s += line(x, 40, x, 156, K, 3); }); s += line(40, 156, 160, 156, K, 3) + line(100, 156, 100, 172, K, 3) + stroke('M182 40 h8 v-32 h-30 v12', K, 2.4);
     Object.entries(at).forEach(([n, [x, y]]) => { s += rect(x - 23, y - 19, 46, 38, '#fff', 6, ` stroke="${K}" stroke-width="3"`) + stroke(n % 2 ? `M${x - 16} ${y} C${x - 8} ${y - 22} ${x - 8} ${y - 22} ${x} ${y} S${x + 8} ${y + 22} ${x + 16} ${y}` : `M${x - 16} ${y} C${x - 13} ${y - 18} ${x - 11} ${y - 18} ${x - 8} ${y} S${x - 3} ${y + 18} ${x} ${y} S${x + 5} ${y - 18} ${x + 8} ${y} S${x + 13} ${y + 18} ${x + 16} ${y}`, K, 2.4); }); return s;
   },
+  dripcave() {
+    const e = ` stroke="${K}" stroke-width="3.5"`; let s = [22, 58, 96, 138, 176].map((x, i) => `<ellipse cx="${x}" cy="${12 + i % 2 * 3}" rx="${13 + i % 3 * 3}" ry="8" fill="#fff" stroke="${K}" stroke-width="2"/>`).join('');
+    s += path('M22 162 L22 50 Q22 28 46 28 L154 28 Q178 28 178 50 L178 162Z', '#fff', e);
+    [[52, 26], [100, 40], [146, 20]].forEach(([x, l]) => { s += path(`M${x - 9} 29 Q${x - 2} ${29 + l * .5} ${x} ${29 + l} Q${x + 2} ${29 + l * .5} ${x + 9} 29Z`, K); });
+    [[52, 76], [146, 62]].forEach(([x, y]) => { s += path(`M${x} ${y - 11} Q${x + 8} ${y + 2} ${x} ${y + 6} Q${x - 8} ${y + 2} ${x} ${y - 11}Z`, K); });
+    s += stroke('M24 116 Q42 111 60 116 T96 116 T132 116 T176 116', K, 2.5);
+    [12, 26, 42].forEach((r, i) => { s += `<ellipse cx="100" cy="137" rx="${r}" ry="${f(r * .3)}" fill="none" stroke="${K}" stroke-width="${3 - i * .7}"/>`; });
+    return s + [[-16, 106], [0, 98], [16, 106]].map(([x, y]) => circ(100 + x, y, 3, K)).join('');
+  },
   circle() {
     const e = ` stroke="${K}" stroke-width="3"`, th = ` stroke="${K}" stroke-width="2"`; let s = `<ellipse cx="100" cy="94" rx="84" ry="68" fill="none" stroke="${K}" stroke-width="2" stroke-dasharray="2 8" stroke-linecap="round"/>`;
     [[40, 64, 19], [160, 64, 25], [100, 128, 38]].forEach(([x, y, r], k) => { s += circ(x, y, r, '#fff', e) + circ(x, y, r * .8, '#fff', th); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283 + .2; s += circ(f(x + Math.cos(a) * r), f(y + Math.sin(a) * r), 2.6, K); } if (k === 2) s += circ(x, y, r * .4, K); });
@@ -840,7 +851,7 @@ function frontHtml(c) {
     return `<div class="card front">
       <div class="art">${artSvg('intro', 'none')}</div>
       <div class="ititle">Sonic<br>Suite</div>
-      <div class="txt"><div class="tag">65 instruments for the cousins of the Hamelin Drouin Vladicka Gue clan.</div></div>
+      <div class="txt"><div class="tag">66 instruments for the cousins of the Hamelin Drouin Vladicka Gue clan.</div></div>
       <div class="suits">${['hit', 'strum', 'sing', 'glow', 'twist'].map(k => `<span>${glyph(k)}${SUITS[k].word}</span>`).join('')}</div>
     </div>`;
   }
