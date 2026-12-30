@@ -4,17 +4,23 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Scratch Deck — Sonic Suite</title>
-  <script src="sonic-unlock.js"></script><script>window.sonicFullRate = true;</script>
+  <script src="sonic-unlock.js"></script>
   <script src="sonic-space.js"></script>
+  <script src="sonic-samples.js"></script>
+  <script src="sonic-vinyl.js"></script>
+  <script src="sonic-deck.js"></script>
   <link rel="stylesheet" href="vendor/suite.css">
   <link rel="stylesheet" href="sonic-page.css">
   <style>
     body { --accent: #fb7185; --bg: #080a0f; --panel: #121620; --panel2: #1e2534; }
     .deck canvas { display: block; width: 100%; max-width: min(500px, 56vh); aspect-ratio: 1; margin: 0 auto; border-radius: 50%; touch-action: none; cursor: grab; } .deck canvas:active { cursor: grabbing; }
     .about { display: flex; justify-content: space-between; gap: 10px; margin: 8px 2px 0; font-size: 13px; color: var(--dim); } .about span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .about span:last-child { font-variant-numeric: tabular-nums; }
-    .cues button.b { border-bottom-width: 4px; min-height: 52px; padding: 6px 2px; font-size: 14px; } #transformBtn { width: 100%; min-height: 54px; margin-top: 8px; font-size: 15px; }
-    #transformBtn:active { background: var(--accent); color: #14101c; }
-    label.load { display: flex; align-items: center; justify-content: center; min-height: 46px; margin-top: 6px; border-radius: 12px; background: var(--panel2); border: 1px solid var(--line); font-size: 14px; font-weight: 700; cursor: pointer; } label.load input { position: absolute; width: 1px; height: 1px; opacity: 0; } label.load:focus-within { outline: 3px solid #60a5fa; }
+    .cuts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; } .cuts button { min-height: 58px; font-size: 15px; user-select: none; -webkit-user-select: none; touch-action: none; } .cuts button.down { background: var(--accent); color: #14101c; }
+    .six { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .six button.b { min-height: 48px; padding: 6px 2px; font-size: 14px; } #recs button.b { border-bottom: 4px solid var(--c); } #recs button.b.on { background: var(--c); color: #14101c; outline: none; }
+    .panel h2 { font-size: 13px; font-weight: 700; margin: 14px 2px 8px; color: var(--dim); } .panel h2:first-child { margin-top: 2px; } #say { min-height: 38px; }
+    label.load { display: flex; align-items: center; justify-content: center; min-height: 46px; margin-top: 8px; border-radius: 12px; background: var(--panel2); border: 1px solid var(--line); font-size: 14px; font-weight: 700; cursor: pointer; } label.load input { position: absolute; width: 1px; height: 1px; opacity: 0; } label.load:focus-within { outline: 3px solid #60a5fa; }
+    .beatrow { display: flex; gap: 10px; align-items: center; } .beatrow button { flex: 0 0 104px; min-height: 46px; } .beatrow label.slide { flex: 1; min-width: 0; } .beatrow label.slide span { flex: 0 0 auto; }
+    @media (max-width: 350px) { #moves button.b { font-size: 12.5px; } }
     @media (orientation: landscape) and (max-height: 500px) { .deck canvas { max-width: calc(100vh - 56px); } }
     #space label { flex: 1 1 130px; min-width: 0; min-height: 44px; } #space input { flex: 1; min-width: 0; accent-color: var(--accent) !important; }
   </style>
@@ -26,24 +32,24 @@
   <header><h1>Scratch Deck <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Drag the record to scratch it</small></h1><div class="row"><span class="badge">#24</span><a class="home" href="index.html">← All synths</a></div></header>
   <section class="panel">
     <div class="deck"><canvas id="platterCanvas" width="320" height="320" aria-label="A record to drag and scratch"></canvas></div>
-    <div class="about"><span id="deckLabel">Loaded: Starter beat</span><span id="speedReadout">1.00x</span></div>
+    <div class="about"><span id="deckLabel">Aah</span><span id="speedReadout">Stopped</span></div>
+    <div class="cuts"><button class="b" id="transformBtn" type="button">Hold to mute</button><button class="b" id="chopBtn" type="button">Hold to chop</button></div>
     <button class="go-big" id="playPlatterBtn" type="button">▶ Spin the record</button>
-    <button class="b" id="transformBtn" type="button">Hold to mute</button>
-    <details class="adv"><summary>Moves to try</summary>
-      <p class="hint"><b>Baby:</b> rub forward and back. Don't mute at all.</p>
-      <p class="hint"><b>Forward:</b> push forward, then mute while you pull back.</p>
-      <p class="hint"><b>Tear:</b> push forward, then pull back in two short pulls.</p>
-      <p class="hint"><b>Chirp:</b> rub quickly and mute each time your hand turns around.</p>
-      <p class="hint"><b>Transformer:</b> drag slowly and tap the mute button on and off.</p>
-      <p class="hint">Use one hand for the record and the other for the mute button. To hear how they should sound, try the buttons on <a href="dusty_crate_synth.html" style="color:var(--accent)">Dusty Crate</a>.</p>
-    </details>
   </section>
   <section class="panel">
-    <p class="hint" style="margin-top:0">Jump to a spot</p>
-    <div class="even cues" id="cueGrid"><button class="b cue-btn" data-cue="0" type="button" style="border-bottom-color:#f43f5e">Start</button><button class="b cue-btn" data-cue="0.25" type="button" style="border-bottom-color:#38bdf8">Snare</button><button class="b cue-btn" data-cue="0.5" type="button" style="border-bottom-color:#fbbf24">Drop</button><button class="b cue-btn" data-cue="0.75" type="button" style="border-bottom-color:#34d399">Fill</button></div>
-      <label class="slide"><span>Speed</span><input id="pitchSlider" type="range" min="-16" max="16" step="1" value="0" /><b id="valPitch">0%</b></label>
-      <label class="slide"><span>Cut the sound</span><input id="faderSlider" type="range" min="0" max="100" step="1" value="100" /><b id="valFader">Open</b></label>
-    <label class="load">Load a sound<input id="wavInput" type="file" accept="audio/*" /></label>
+    <h2>On the record</h2>
+    <div class="six" id="recs"></div>
+    <label class="load">Use your own sound<input id="wavInput" type="file" accept="audio/*" /></label>
+    <h2>A beat to scratch over</h2>
+    <div class="beatrow"><button class="b" id="beatBtn" type="button" aria-pressed="false">▶ Beat</button><label class="slide"><span>BPM</span><input id="bpmSlider" type="range" min="60" max="130" step="1" value="90" /><b id="valBpm">90</b></label></div>
+    <h2>Watch a move, then try it</h2>
+    <div class="six" id="moves"></div>
+    <p class="hint" id="say" role="status">Drag the record back and forth. The sound is loudest when your hand moves fast and stops when your hand stops.</p>
+    <details class="adv"><summary>More</summary>
+      <label class="slide"><span>Record speed</span><input id="pitchSlider" type="range" min="-16" max="16" step="1" value="0" /><b id="valPitch">0%</b></label>
+      <label class="slide"><span>Record volume</span><input id="faderSlider" type="range" min="0" max="100" step="1" value="100" /><b id="valFader">100</b></label>
+      <p class="hint">On a keyboard, hold M to mute and C to chop. The coloured shape on the record shows where the sound is. The needle is at the top.</p>
+    </details>
   </section>
   <section class="panel row" id="space"></section>
 </main>
@@ -54,17 +60,22 @@
   </footer>
 
   <script>
-    const state = { playing: false, pitchPct: 0, fader: 1.0, angle: 0, scratching: false, rate: 1.0 };
-    const space = SonicSpace({ mount: document.getElementById('space'), rev: 0, echo: 0 });
-    let audioCtx = null, loopBuf = null, revBuf = null, srcNode = null, faderGain = null;
-    let playPos = 0, lastFrameT = performance.now(), lastDragAngle = 0;
+    // The record is one sound that never stops: sonic-deck.js turns it under the needle as fast as the hand (or the motor) does.
+    // On a tape: deckRide is a tenth of a second of the hand, deckGo is letting go (or the motor), deckCut the mute, deckMove one of the six moves, beatHit a drum.
+    // startPlayback and stopSource are how this page used to scratch. Tapes made before then still play with them.
+    const $ = (id) => document.getElementById(id), GUEST = window.__sonicGuest, TURN = SonicDeck.TURN, TWO = Math.PI * 2, KNOW = 'Drag the record back and forth. The sound is loudest when your hand moves fast and stops when your hand stops.';
+    const state = { playing: false, pitchPct: 0, fader: 1.0, snd: 0, own: '', rate: 1.0, bpm: 90, mute: false, chop: false, madeAt: 0 };
+    const space = SonicSpace({ mount: $('space'), rev: 0, echo: 0 });
+    let audioCtx = null, loopBuf = null, revBuf = null, srcNode = null, faderGain = null, beatGain = null;
+    let D = null, ready = null, recs = [], own = null, seen = { pos: 0, rate: 0, hand: false, at: 0 }, grab = null, beatOn = false, beatAt = 0, beatN = 0, chopAt = 0, chopN = 0;
+    const early = SonicDeck.sounds().then((l) => { recs = l; rings(); }, () => {});
 
     const canvas = document.getElementById('platterCanvas');
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d'); let lastKey = '';
 
     function buildDefaultBreak(ac) {
       const sr = ac.sampleRate;
-      const dur = 2.0; // 1 bar at 120 BPM
+      const dur = 2.0; // 1 bar at 120 BPM. Only old tapes use this one
       const buf = ac.createBuffer(1, Math.floor(sr * dur), sr);
       const d = buf.getChannelData(0);
       for (let i = 0; i < d.length; i++) {
@@ -96,12 +107,67 @@
       faderGain = audioCtx.createGain(); faderGain.gain.value = state.fader;
       faderGain.connect(audioCtx.destination);
       space.add(audioCtx, faderGain, audioCtx.destination);
-      loopBuf = buildDefaultBreak(audioCtx);
-      revBuf = makeReverseBuffer(audioCtx, loopBuf);
+      beatGain = audioCtx.createGain(); beatGain.gain.value = 0.8; beatGain.connect(audioCtx.destination);
+      if (!GUEST) deckUp();
+    }
+
+    // ---------- the deck ----------
+    function deckUp() {   // a tape's stand-in can't make the player, so sonic-tape.js hands over the real sound
+      const real = GUEST ? GUEST.ctx : audioCtx;
+      return ready || (ready = Promise.all([SonicDeck.player(real, tick), early]).then(([d]) => {
+        const trim = audioCtx.createGain(); trim.gain.value = .6; d.node.connect(trim); trim.connect(faderGain); recs.forEach((r, i) => d.record(i, { rate: r.rate, l: r.d.slice() })); D = d; put([[now(), 's', state.snd]]); if (window.SonicSamples) SonicSamples.load(audioCtx, 'drums');
+        if (!GUEST && state.playing) deckGo(now(), 0, speed()); if (!GUEST && grab) { grab.pos = null; put([[now(), 'g', -1, 1]]); }
+      }, () => { if (!GUEST) say('This phone is too old to scratch on. It needs iOS 15 or later.'); }));
+    }
+    const now = () => audioCtx.currentTime, put = (q) => { if (D) D.send(q); }, speed = () => 1 + state.pitchPct / 100;
+    function tick(m) { if (m.grab != null) { if (grab) { grab.pos = m.grab; } return; } seen = { pos: m.pos, rate: m.rate, hand: m.hand, at: performance.now() }; }
+    window.sonicNeeds = () => { initAudio(); return Promise.all([deckUp(), window.SonicSamples ? SonicSamples.load(audioCtx, 'drums') : 0]); };
+    // Speeding a tape up speeds the hand up with it
+    const squeeze = () => GUEST && GUEST.bpm && state.madeAt ? state.madeAt / GUEST.bpm : 1;
+    function deckRide(t, pos, ms, ...far) {   // the hand: where the record was, then how far it went in each ms, in thousandths of a second of record
+      if (!GUEST) return;   // the real hand has already been heard
+      const dt = ms / 1000 * squeeze(), q = [[t, 'g', pos]]; far.forEach((d, i) => q.push([t + i * dt, 'm', d / 1000, dt])); put(q);
+    }
+    function deckGo(t, pos, rate) { put([[t, 'x', pos, rate]]); }
+    function deckCut(t, on) { put([[t, 'c', on ? 1 : 0]]); }
+    // Each push: [starts at, lasts, how far (seconds of record), the bits where the sound is on (0 to 1 of the push)]. In 16ths. The needle starts just before the sound.
+    const ON = [[0, 1]], chop = (n, w) => Array.from({ length: n }, (_, i) => [i / n, (i + w) / n]);
+    const MOVES = [
+      { name: 'Baby', say: 'Push it forward, then pull it back. The sound stays on. Everybody starts with this one.', go: [[0, 1, .26, ON], [1, 1, -.26, ON], [2, 1, .26, ON], [3, 1, -.26, ON], [4, 1, .26, ON], [5, 1, -.26, ON], [6, 2, .3, ON]] },
+      { name: 'Forward', say: 'Push it forward, then mute while you pull it back, so nobody hears you rewind.', go: [[0, 1.2, .32, ON], [1.2, .8, -.32, []], [2, 1.2, .32, ON], [3.2, .8, -.32, []], [4, 1.2, .32, ON], [5.2, .8, -.32, []], [6, 2, .4, ON]] },
+      { name: 'Tear', say: 'Push it forward, then pull it back in two short pulls. You hear three sounds, not two.', go: [[0, 1.5, .32, ON], [1.6, 1, -.15, ON], [2.8, 1.1, -.17, ON], [4, 1.5, .32, ON], [5.6, 1, -.15, ON], [6.8, 1.1, -.17, ON]] },
+      { name: 'Chirp', say: 'Rub quickly and mute each time your hand turns round. It sounds a bit like a bird.', go: [0, 2, 4, 6].flatMap((s) => [[s, 1, .3, [[0, .55]]], [s + 1, 1, -.3, [[.45, 1]]]]) },
+      { name: 'Transformer', say: 'Drag the record slowly and tap the mute button on and off, or hold the chop button. It was named after the noise in a 1980s robot cartoon.', go: [[0, 4, .52, chop(8, .5)], [4, 4, -.52, chop(8, .5)]] },
+      { name: 'Crab', say: 'Push once and get a quick burst of clicks. DJs do it by running their fingers across the switch, one after another.', go: [[0, 1.8, .34, chop(4, .55)], [2, 1.8, -.34, chop(4, .55)], [4, 1.8, .34, chop(4, .55)], [6, 1.8, -.34, chop(4, .55)]] }
+    ];
+    function deckMove(t, k) {
+      const M = MOVES[k], sd = 15 / state.bpm; if (!M || !D) return; const q = [[t, 'v', 'g', 0]]; let end = 0;
+      M.go.forEach(([at, len, far, on]) => {
+        const N = 12, L = len * sd, t0 = t + at * sd, ease = (x) => (1 - Math.cos(Math.PI * x)) / 2; end = Math.max(end, at + len);
+        for (let i = 0; i < N; i++) q.push([t0 + i / N * L, 'v', 'm', (ease((i + 1) / N) - ease(i / N)) * far, L / N]);
+        q.push([t0, 'v', 'c', on.length && on[0][0] === 0 ? 1 : 0]); on.forEach(([a, b]) => { if (a > 0) q.push([t0 + a * L, 'v', 'c', 1]); if (b < 1) q.push([t0 + b * L, 'v', 'c', 0]); });
+      });
+      const z = t + end * sd; q.push([z, 'v', 'c', 0], [z + .03, 'v', 'x', 0, 0], [z + .06, 'v', 'c', 1]); if (state.playing && !GUEST) q.push([z + .07, 'v', 'x', 0, speed()]); put(q.sort((a, b) => a[0] - b[0]));
+    }
+    // ---------- the beat ----------
+    const KIT = [36, 38, 42, 46], BEAT = [[0, 0, 1.4], [2, 0, .8], [4, 1, 1.3], [7, 0, 1], [10, 0, 1.2], [12, 1, 1.3], [16, 0, 1.4], [20, 1, 1.3], [23, 0, .9], [25, 0, 1], [26, 0, 1.1], [28, 1, 1.3], [31, 1, .4], [14, 3, .5]].concat(Array.from({ length: 16 }, (_, i) => i === 7 ? [0, 2, .1] : [i * 2, 2, i % 2 ? .45 : .65]));
+    function beatHit(k, loud, t) { if (audioCtx && window.SonicSamples && KIT[k]) SonicSamples.note(audioCtx, 'drums', beatGain, KIT[k], t, null, { loud }); }
+    function beatRun(at) { initAudio(); if (window.SonicSamples) SonicSamples.load(audioCtx, 'drums'); const T = window.SonicTape && SonicTape.beat(); beatOn = true; beatN = 0; beatAt = at || now() + .06; if (!at && T && !SonicTape.recording()) { const bar = 240 / T.bpm; beatAt = T.zero + Math.ceil((now() + .06 - T.zero) / bar) * bar; } beatLook(); }
+    function beatStop() { beatOn = false; beatLook(); }
+    function beatLook() { $('beatBtn').textContent = beatOn ? '■ Beat' : '▶ Beat'; $('beatBtn').classList.toggle('on', beatOn); $('beatBtn').setAttribute('aria-pressed', String(beatOn)); }
+    if (!GUEST) setInterval(() => {   // drums and chops are booked a little ahead
+      if (!audioCtx) return; const sd = 15 / state.bpm, far = now() + .16; if (beatOn && beatAt < now() - .3) beatAt = now() + .05;
+      while (beatOn && beatAt < far) { const s = beatN % 32; BEAT.forEach(([at, k, loud]) => { if (at === s) beatHit(k, loud, beatAt + (s % 2 ? sd * .28 : 0)); }); beatAt += sd; beatN++; }
+      while (state.chop && chopAt < far) { deckCut(chopAt, chopN++ % 2 ? 0 : 1); chopAt += sd / 2; }
+    }, 40);
+    function chopping(on) {
+      if (state.chop === on) return; initAudio(); state.chop = on; $('chopBtn').classList.toggle('down', on);
+      if (on) { const sd = 7.5 / state.bpm; chopN = 0; chopAt = now(); if (beatOn) { const n = Math.ceil((now() - beatAt) / sd - .001); chopAt = beatAt + n * sd; chopN = n & 1; } }
+      else { if (D) D.clear(now()); if (state.playing && !grab) deckGo(now(), -1, speed()); deckCut(now(), !state.mute); deckCut(now() + .17, !state.mute); }
     }
 
     function startPlayback(offsetSec, rate = 1.0) {
-      initAudio();
+      initAudio(); if (!loopBuf) { loopBuf = buildDefaultBreak(audioCtx); revBuf = makeReverseBuffer(audioCtx, loopBuf); }
       stopSource();
       const useRev = rate < 0;
       const buf = useRev ? revBuf : loopBuf;
@@ -114,64 +180,79 @@
       srcNode.playbackRate.value = Math.max(0.15, Math.min(3.5, Math.abs(rate)));
       srcNode.connect(faderGain);
       srcNode.start(audioCtx.currentTime, startOff % dur);
-      state.rate = rate;
     }
 
     function stopSource() {
       if (srcNode) { try { srcNode.stop(audioCtx.currentTime); } catch {} srcNode = null; }
     }
 
+    // The sound, drawn round the record: one turn is one time through it
+    let ring = [];
+    function rings() { ring = recs.map((r) => shape(r.d, r.color)); }
+    function shape(d, color) {
+      const c = document.createElement('canvas'), g = c.getContext('2d'), n = 240; c.width = c.height = 560; g.translate(280, 280); g.scale(2, 2); g.fillStyle = color; const out = [], step = d.length / n; let top = .01;
+      for (let i = 0; i < n; i++) { let m = 0; for (let j = Math.floor(i * step); j < (i + 1) * step; j += 7) m = Math.max(m, Math.abs(d[j] || 0)); out.push(m); top = Math.max(top, m); }
+      g.beginPath(); out.forEach((m, i) => { const a = -Math.PI / 2 - i / n * TWO, r = 92 + 34 * m / top; g[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); }); out.forEach((_, k) => { const i = n - 1 - k, a = -Math.PI / 2 - i / n * TWO, r = 92 - 34 * out[i] / top; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); }); g.closePath(); g.globalAlpha = .5; g.fill(); return c;
+    }
+    let drawn = null;
+    function art(dpr, word) {   // the parts that never change, drawn once and then only turned
+      if (drawn && drawn.dpr === dpr && drawn.word === word) return drawn;
+      const w = 320, cx = 160, cy = 160, R = w * 0.49, r = w * 0.43, make = (turn, fn) => { const c = document.createElement('canvas'), ctx = c.getContext('2d'); c.width = c.height = Math.round(w * dpr); ctx.scale(dpr, dpr); if (turn) ctx.translate(cx, cy); fn(ctx); return c; };
+      return drawn = { dpr, word, plate: make(false, (ctx) => {
+        const pg = ctx.createRadialGradient(cx - 40, cy - 50, 10, cx, cy, R);
+        pg.addColorStop(0, '#e2e8f0'); pg.addColorStop(0.55, '#94a3b8'); pg.addColorStop(1, '#334155');
+        ctx.fillStyle = pg; ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fill();
+      }), record: make(true, (ctx) => {
+        ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 10;
+        ctx.fillStyle = '#07080c'; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
+        // grooves: fine rings with track gaps, slightly uneven so rotation reads
+        for (let gr = 50; gr < r - 4; gr += 2.2) {
+          const gap = [82, 104, 122].some(g => Math.abs(gr - g) < 2.5);
+          ctx.strokeStyle = gap ? 'rgba(0,0,0,.9)' : `rgba(255,255,255,${0.035 + 0.03 * Math.sin(gr * 1.7)})`;
+          ctx.lineWidth = gap ? 2 : 0.8;
+          ctx.beginPath(); ctx.arc(0, 0, gr, 0, Math.PI * 2); ctx.stroke();
+        }
+      }), label: make(true, (ctx) => {
+        // cue sticker on the vinyl edge
+        ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.moveTo(-5, -r + 4); ctx.lineTo(5, -r + 4); ctx.lineTo(3, -r + 34); ctx.lineTo(-3, -r + 34); ctx.closePath(); ctx.fill();
+        // label
+        const lg = ctx.createRadialGradient(-10, -12, 4, 0, 0, 46);
+        lg.addColorStop(0, '#fb7185'); lg.addColorStop(1, '#be123c');
+        ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(0, 0, 45, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(0, 0, 41, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.font = '800 13px system-ui, sans-serif'; ctx.fillText('Scratch', 0, -17);
+        ctx.font = '600 12px system-ui, sans-serif'; ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.fillText(word, 0, 24);
+        ctx.fillStyle = '#fef08a'; ctx.fillRect(-2, -44, 4, 14);   // cue line on the label
+      }) };
+    }
+    const canTurn = () => own ? own.rec.len : TURN;
     function drawPlatter() {
-      const now = performance.now();
-      const dt = (now - lastFrameT) / 1000;
-      lastFrameT = now;
-
-      if (state.playing && !state.scratching && loopBuf) {
-        const baseRate = 1 + state.pitchPct / 100;
-        playPos = (playPos + dt * baseRate) % loopBuf.duration;
-        state.angle += dt * baseRate * 3.1;
-      }
-
+      requestAnimationFrame(drawPlatter);
+      const est = seen.pos + (seen.hand || seen.rate ? seen.rate * Math.min(.1, (performance.now() - seen.at) / 1000) : 0), key = est.toFixed(3) + state.snd + state.own + ring.length + !!grab + state.mute + (devicePixelRatio || 1); if (key === lastKey) return; lastKey = key;
+      const angle = est / TURN * TWO;
       const S = 320, dpr = Math.min(2, window.devicePixelRatio || 1);
       if (canvas.width !== Math.round(S * dpr)) { canvas.width = Math.round(S * dpr); canvas.height = Math.round(S * dpr); }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const w = S, h = S, cx = w / 2, cy = h / 2, R = w * 0.49, r = w * 0.43;
       ctx.clearRect(0, 0, w, h);
 
+      const disc = art(dpr, own ? 'Yours' : SonicDeck.LIST[state.snd][1]);
       // Platter: brushed aluminium with strobe dots that crawl when the speed is off-pitch
-      const pg = ctx.createRadialGradient(cx - 40, cy - 50, 10, cx, cy, R);
-      pg.addColorStop(0, '#e2e8f0'); pg.addColorStop(0.55, '#94a3b8'); pg.addColorStop(1, '#334155');
-      ctx.fillStyle = pg; ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fill();
-      ctx.save(); ctx.translate(cx, cy); ctx.rotate(state.angle * (1 - 0.97));
+      ctx.drawImage(disc.plate, 0, 0, w, h);
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate(angle);
       for (let i = 0; i < 72; i++) {
         const a = i / 72 * Math.PI * 2;
         ctx.fillStyle = i % 2 ? 'rgba(15,23,42,.55)' : 'rgba(255,255,255,.55)';
         ctx.beginPath(); ctx.arc(Math.cos(a) * (R - 5), Math.sin(a) * (R - 5), 1.6, 0, Math.PI * 2); ctx.fill();
       }
       ctx.restore();
-      if (state.scratching) { ctx.strokeStyle = 'rgba(244,63,94,.85)'; ctx.lineWidth = 3; ctx.shadowColor = '#f43f5e'; ctx.shadowBlur = 16; ctx.beginPath(); ctx.arc(cx, cy, R - 1.5, 0, Math.PI * 2); ctx.stroke(); ctx.shadowBlur = 0; }
+      if (grab) { ctx.strokeStyle = 'rgba(244,63,94,.85)'; ctx.lineWidth = 3; ctx.shadowColor = '#f43f5e'; ctx.shadowBlur = 16; ctx.beginPath(); ctx.arc(cx, cy, R - 1.5, 0, Math.PI * 2); ctx.stroke(); ctx.shadowBlur = 0; }
 
       // Record
-      ctx.save(); ctx.translate(cx, cy); ctx.rotate(state.angle);
-      ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 10;
-      ctx.fillStyle = '#07080c'; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
-      // grooves: fine rings with track gaps, slightly uneven so rotation reads
-      for (let gr = 50; gr < r - 4; gr += 2.2) {
-        const gap = [82, 104, 122].some(g => Math.abs(gr - g) < 2.5);
-        ctx.strokeStyle = gap ? 'rgba(0,0,0,.9)' : `rgba(255,255,255,${0.035 + 0.03 * Math.sin(gr * 1.7)})`;
-        ctx.lineWidth = gap ? 2 : 0.8;
-        ctx.beginPath(); ctx.arc(0, 0, gr, 0, Math.PI * 2); ctx.stroke();
-      }
-      // cue sticker on the vinyl edge
-      ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.moveTo(-5, -r + 4); ctx.lineTo(5, -r + 4); ctx.lineTo(3, -r + 34); ctx.lineTo(-3, -r + 34); ctx.closePath(); ctx.fill();
-      // label
-      const lg = ctx.createRadialGradient(-10, -12, 4, 0, 0, 46);
-      lg.addColorStop(0, '#fb7185'); lg.addColorStop(1, '#be123c');
-      ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(0, 0, 45, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(0, 0, 41, 0, Math.PI * 2); ctx.stroke();
-      ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.font = '800 13px system-ui, sans-serif'; ctx.fillText('Scratch', 0, -17);
-      ctx.font = '600 12px system-ui, sans-serif'; ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.fillText('Side A', 0, 24);
-      ctx.fillStyle = '#fef08a'; ctx.fillRect(-2, -44, 4, 14);   // cue line on the label
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate(angle);
+      ctx.drawImage(disc.record, -cx, -cy, w, h);
+      { const pic = own ? own.ring : ring[state.snd]; if (pic) { ctx.globalAlpha = state.mute ? .35 : 1; ctx.drawImage(pic, -140, -140, 280, 280); ctx.globalAlpha = 1; } }
+      ctx.drawImage(disc.label, -cx, -cy, w, h);
       ctx.restore();
 
       // fixed light reflection across the grooves (doesn't rotate: that's what sells the spin)
@@ -188,106 +269,74 @@
       sg.addColorStop(0, '#f8fafc'); sg.addColorStop(1, '#475569');
       ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(cx, cy, 5.5, 0, Math.PI * 2); ctx.fill();
 
-      document.getElementById('speedReadout').textContent = `${state.rate.toFixed(2)}x`;
-      requestAnimationFrame(drawPlatter);
+      ctx.fillStyle = '#f8fafc'; ctx.beginPath(); ctx.moveTo(cx - 7, 1); ctx.lineTo(cx + 7, 1); ctx.lineTo(cx, 17); ctx.closePath(); ctx.fill();   // the needle
+      const v = seen.rate; $('speedReadout').textContent = Math.abs(v) < .03 ? (grab ? 'Held' : 'Stopped') : (v < 0 ? 'Back ' : 'Forward ') + Math.abs(v).toFixed(1) + 'x';
     }
 
+    function say(m) { $('say').textContent = m; }
     window.addEventListener('DOMContentLoaded', () => {
       requestAnimationFrame(drawPlatter);
 
-      document.getElementById('playPlatterBtn').addEventListener('click', e => {
-        initAudio();
-        state.playing = !state.playing;
-        if (state.playing) {
-          e.target.textContent = '■ Stop the record';
-          startPlayback(playPos, 1 + state.pitchPct / 100);
-        } else {
-          e.target.textContent = '▶ Spin the record';
-          stopSource();
+      const spinLook = () => { $('playPlatterBtn').textContent = state.playing ? '■ Stop the record' : '▶ Spin the record'; };
+      const spin = (on, from) => { initAudio(); state.playing = on; spinLook(); if (!grab) { if (D && on) D.clear(now()); deckGo(now(), from == null ? -1 : from, on ? speed() : 0); if (on) deckCut(now(), !state.mute); } };
+      $('playPlatterBtn').addEventListener('click', () => spin(!state.playing));
+
+      // The hand. What it does goes to the player at once, and onto a tape in pieces of 7 steps of 16 thousandths of a second.
+      const spot = (e) => { const r = canvas.getBoundingClientRect(), x = e.clientX - (r.left + r.width / 2), y = e.clientY - (r.top + r.height / 2); return { a: Math.atan2(y, x), r: Math.hypot(x, y) / r.width * 2 }; }, STEP = .016, PIECE = 7;
+      const where = (t) => { const p = grab.path; while (p.length > 2 && p[1][0] <= t) p.shift(); const [a, b] = p; return !b || t <= a[0] ? a[1] : t >= b[0] ? b[1] : a[1] + (b[1] - a[1]) * (t - a[0]) / (b[0] - a[0]); };
+      function pieces(all) {
+        while (grab && grab.pos != null && (now() - grab.t >= PIECE * STEP + .02 || all)) {
+          const n = all ? Math.min(PIECE, Math.ceil((now() - grab.t) / STEP)) : PIECE; if (n < 1) return; const from = where(grab.t), L = canTurn(), far = []; let was = from;
+          for (let i = 1; i <= n; i++) { const p = where(grab.t + i * STEP); far.push(Math.round((p - was) * 10000) / 10); was += far[i - 1] / 1000; }
+          const p0 = grab.pos + from; deckRide(grab.t, Math.round((p0 - Math.floor(p0 / L) * L) * 10000) / 10000, STEP * 1000, ...far); grab.t += n * STEP; if (all && n < PIECE) return;
         }
+      }
+      setInterval(() => pieces(false), 60);
+      canvas.addEventListener('pointerdown', (e) => {
+        if (grab) return; const s = spot(e); if (s.r > 1.02) return; e.preventDefault(); initAudio(); try { canvas.setPointerCapture(e.pointerId); } catch (x) {}
+        const t = now(); grab = { id: e.pointerId, a: s.a, sum: 0, t, last: e.timeStamp, pos: null, path: [[t, 0]] }; if (!state.mute && !state.chop) deckCut(t, 1); put([[t, 'g', -1, 1]]); say(KNOW);
       });
-
-      const getAngle = e => {
-        const rect = canvas.getBoundingClientRect();
-        return Math.atan2(e.clientY - (rect.top + rect.height / 2), e.clientX - (rect.left + rect.width / 2));
-      };
-
-      canvas.addEventListener('pointerdown', e => {
-        initAudio();
-        state.scratching = true;
-        canvas.setPointerCapture(e.pointerId);
-        lastDragAngle = getAngle(e);
+      canvas.addEventListener('pointermove', (e) => {
+        if (!grab || e.pointerId !== grab.id) return; const all = e.getCoalescedEvents ? e.getCoalescedEvents() : [], t = now(), q = [], evs = all.length ? all : [e]; let at = 0;   // every place the finger has been since last time, if the browser says
+        evs.forEach((v, i) => {
+          const s = spot(v); let d = s.a - grab.a; if (d > Math.PI) d -= TWO; if (d < -Math.PI) d += TWO; grab.a = s.a; const dt = Math.max(.002, Math.min(.05 / evs.length, (v.timeStamp - grab.last) / 1000)); grab.last = v.timeStamp; if (s.r < .12) return;   // right at the middle there's no telling which way it went
+          const far = d / TWO * TURN; grab.sum += far; q.push([t + at, 'm', far, dt + (i === evs.length - 1 ? .012 : .003)]); at += dt; grab.path.push([t + at, grab.sum]);   // the last one takes a little longer than it did, so a late report doesn't leave a gap
+        }); put(q);
       });
-      canvas.addEventListener('pointermove', e => {
-        if (!state.scratching || !loopBuf) return;
-        const a = getAngle(e);
-        let da = a - lastDragAngle;
-        if (da > Math.PI) da -= Math.PI * 2;
-        if (da < -Math.PI) da += Math.PI * 2;
-        lastDragAngle = a;
-        state.angle += da;
-        playPos = (playPos + da * 0.25 + loopBuf.duration) % loopBuf.duration;
-        const scratchRate = Math.max(-3.0, Math.min(3.0, da * 18));
-        if (Math.abs(scratchRate) > 0.12) startPlayback(playPos, scratchRate);
-      });
-      canvas.addEventListener('pointerup', () => {
-        state.scratching = false;
-        if (state.playing) startPlayback(playPos, 1 + state.pitchPct / 100);
-        else stopSource();
-      });
+      const letGo = (e) => { if (!grab || e.pointerId !== grab.id) return; const t = now(); grab.path.push([Math.max(t, grab.path[grab.path.length - 1][0] + .001), grab.sum]); pieces(true); grab = null; deckGo(t, -1, state.playing ? speed() : 0); lastKey = ''; };
+      ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((k) => canvas.addEventListener(k, letGo));
 
-      document.querySelectorAll('.cue-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          initAudio();
-          playPos = Number(btn.dataset.cue) * loopBuf.duration;
-          state.playing = true;
-          document.getElementById('playPlatterBtn').textContent = '■ Stop the record';
-          startPlayback(playPos, 1 + state.pitchPct / 100);
-        });
-      });
+      // What's on the record
+      const recLook = () => { [...$('recs').children].forEach((b, i) => { const on = !own && i === state.snd; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }); $('deckLabel').textContent = own ? own.name : SonicDeck.LIST[state.snd][1]; lastKey = ''; };
+      window.setRec = (i, t) => { state.snd = i; own = null; state.own = ''; put([[t, 's', i]]); if (!GUEST) recLook(); };
+      SonicDeck.LIST.forEach(([id, name, color], i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'b'; b.textContent = name; b.style.setProperty('--c', color); b.onclick = () => { initAudio(); setRec(i, now()); spin(true, 0); }; $('recs').appendChild(b); });
+      MOVES.forEach((M, k) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'b'; b.textContent = M.name; b.onclick = async () => { initAudio(); await deckUp(); if (!D) return; say(M.name + ': ' + M.say); if (grab) return; const e8 = 30 / state.bpm; D.clear(now()); deckMove(beatOn ? beatAt + Math.ceil((now() + .02 - beatAt) / e8) * e8 : now() + .02, k); }; $('moves').appendChild(b); });
+      recLook();
 
-      document.getElementById('pitchSlider').addEventListener('input', e => {
-        state.pitchPct = Number(e.target.value);
-        document.getElementById('valPitch').textContent = `${state.pitchPct > 0 ? '+' : ''}${state.pitchPct}%`;
-        if (srcNode && !state.scratching) {
-          state.rate = 1 + state.pitchPct / 100;
-          srcNode.playbackRate.value = state.rate;
-        }
-      });
+      $('pitchSlider').addEventListener('input', (e) => { state.pitchPct = Number(e.target.value); $('valPitch').textContent = `${state.pitchPct > 0 ? '+' : ''}${state.pitchPct}%`; if (srcNode) srcNode.playbackRate.value = speed(); if (state.playing && !grab && audioCtx) deckGo(now(), -1, speed()); });
+      $('faderSlider').addEventListener('input', (e) => { state.fader = Number(e.target.value) / 100; $('valFader').textContent = e.target.value; if (faderGain) faderGain.gain.setTargetAtTime(state.fader, now(), .005); });
+      $('bpmSlider').addEventListener('input', (e) => { state.bpm = Number(e.target.value); $('valBpm').textContent = e.target.value; });
+      $('beatBtn').addEventListener('click', () => { if (beatOn) beatStop(); else beatRun(); });
 
-      document.getElementById('faderSlider').addEventListener('input', e => {
-        state.fader = Number(e.target.value) / 100;
-        document.getElementById('valFader').textContent = state.fader < 0.05 ? 'Cut' : 'Open';
-        if (faderGain) faderGain.gain.value = state.fader;
-      });
+      const muteCut = (on) => { if (state.mute === on) return; initAudio(); state.mute = on; $('transformBtn').classList.toggle('down', on); if (!state.chop) deckCut(now(), !on); lastKey = ''; };
+      const hold = (id, fn) => { const b = $(id); b.addEventListener('pointerdown', (e) => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (x) {} fn(true); }); ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((k) => b.addEventListener(k, () => fn(false))); b.addEventListener('contextmenu', (e) => e.preventDefault()); b.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); fn(true); } }); b.addEventListener('keyup', () => fn(false)); };
+      hold('transformBtn', muteCut); hold('chopBtn', chopping);
+      const typing = (e) => /^(SELECT|TEXTAREA)$/.test(e.target.tagName) || (e.target.tagName === 'INPUT' && e.target.type !== 'range') || e.metaKey || e.ctrlKey;
+      document.addEventListener('keydown', (e) => { if (typing(e) || e.repeat) return; if (e.code === 'KeyM') muteCut(true); if (e.code === 'KeyC') chopping(true); if (e.code === 'Space' && e.target === document.body) { e.preventDefault(); muteCut(true); } });
+      document.addEventListener('keyup', (e) => { if (e.code === 'KeyM' || (e.code === 'Space' && e.target === document.body)) muteCut(false); if (e.code === 'KeyC') chopping(false); });
+      window.addEventListener('blur', () => { muteCut(false); chopping(false); });
 
-      const muteCut = muted => {
-        if (faderGain) faderGain.gain.value = muted ? 0 : state.fader;
-        document.getElementById('valFader').textContent = muted ? 'Cut' : 'Open';
-      };
-      const tBtn = document.getElementById('transformBtn');
-      tBtn.addEventListener('pointerdown', () => muteCut(true));
-      tBtn.addEventListener('pointerup', () => muteCut(false));
-      document.addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); muteCut(true); } });
-      document.addEventListener('keyup', e => { if (e.code === 'Space') muteCut(false); });
-
-      document.getElementById('wavInput').addEventListener('change', async e => {
-        const f = e.target.files[0]; if (!f) return;
-        initAudio();
+      const WHY = { big: 'That file is too big. Sounds up to 60 MB work.', long: 'That one is too long. Songs up to 10 minutes work.', open: 'That file would not open. Songs from Spotify or Apple Music are locked. Try an MP3, M4A or WAV.' };
+      $('wavInput').addEventListener('change', async (e) => {
+        const f = e.target.files[0]; if (!f) return; e.target.value = ''; initAudio(); say('Opening ' + f.name + '…');
         try {
-          const ab = await f.arrayBuffer();
-          loopBuf = await audioCtx.decodeAudioData(ab);
-          revBuf = makeReverseBuffer(audioCtx, loopBuf);
-          playPos = 0;
-          document.getElementById('deckLabel').textContent = `Loaded: ${f.name}`;
-          if (state.playing) startPlayback(0, 1 + state.pitchPct / 100);
-        } catch {
-          document.getElementById('deckLabel').textContent = 'That sound would not open';
-        }
+          const s = await SonicVinyl.read(f), n = s.l.length, soft = (q) => { const d = new Float32Array(n); for (let i = 0; i < n; i++) d[i] = q[i] / 32768 * Math.min(1, i / 100, (n - i) / 100); return d; }, l = soft(s.l), rec = { rate: s.rate, l, r: s.r === s.l ? null : soft(s.r), len: n / s.rate };
+          await deckUp(); if (!D) return; own = { name: f.name, rec: { len: rec.len }, ring: shape(l.subarray(0, Math.round(TURN * s.rate)), '#fb7185') }; if (n < TURN * s.rate) own.ring = null; state.own = f.name; D.record(6, rec); put([[now(), 's', 6]]); recLook(); spin(true, 0); say('Your sound is on the record. It stays on this phone, so a tape plays ' + SonicDeck.LIST[state.snd][1] + ' instead.');
+        } catch (x) { say(WHY[x && x.why] || WHY.open); }
       });
 
       document.getElementById('exportPatchBtn').addEventListener('click', () => {
-        const patch = { schemaVersion: '2.0.0', lineage: { patchId: 'scratch_' + Date.now().toString(36), originSynth: 'cut_scratch_lab' }, musicalContext: { rootHz: 110, mode: 'minor', bpm: Math.round(120 * (1 + state.pitchPct / 100)), beatsPerBar: 4 }, universalMacros: { energy: 0.85, tension: 0.6, register: 1.0, balance: 0.1 }, nativeEngines: { cut_scratch_lab: { pitchPct: state.pitchPct } } };
+        const patch = { schemaVersion: '2.0.0', lineage: { patchId: 'scratch_' + Date.now().toString(36), originSynth: 'cut_scratch_lab' }, musicalContext: { rootHz: 110, mode: 'minor', bpm: state.bpm, beatsPerBar: 4 }, universalMacros: { energy: 0.85, tension: 0.6, register: 1.0, balance: 0.1 }, nativeEngines: { cut_scratch_lab: { pitchPct: state.pitchPct } } };
         const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(patch, null, 2)], { type: 'application/json' })); a.download = 'cut_scratch_lab.synth.json'; a.click();
       });
     });

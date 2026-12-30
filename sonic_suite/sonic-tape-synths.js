@@ -186,12 +186,17 @@
     },
     cut_scratch_lab_synth: {
       label: 'Scratch Deck', color: '#f43f5e', program: 120,
-      calls: { startPlayback: { free: true, notes: function () { return []; } }, stopSource: { free: true, notes: function () { return []; } } },
-      get: function () { return { cut: faderGain ? faderGain.gain.value : state.fader }; },
-      set: function (s) { glide(faderGain && faderGain.gain, s.cut, 0.002); },
-      first: function () { return srcNode ? [['startPlayback', playPos, state.rate]] : [['stopSource']]; },
-      run: { on: function () { return state.playing; }, btn: 'playPlatterBtn' },
-      warn: function () { return /^Loaded/.test(document.getElementById('deckLabel').textContent) ? 'Your own sound file stays on this phone. Friends will hear the built-in beat instead.' : ''; }
+      calls: {
+        deckRide: { time: 0, hand: true, free: true, notes: function () { return []; } }, deckGo: { time: 0, hand: true, free: true, notes: function () { return []; } }, deckCut: { time: 0, hand: true, free: true, notes: function () { return []; } }, deckMove: { time: 0, hand: true, notes: function () { return []; } },
+        beatHit: { time: 2, notes: function (a) { return drum(['kick', 'snare', 'hat', 'openhat'][a[0]], Math.min(1, a[1] * 0.7)); } },
+        startPlayback: { free: true, notes: function () { return []; } }, stopSource: { free: true, notes: function () { return []; } }   // tapes from before the record followed the hand
+      },
+      get: function () { return { cut: state.fader, snd: state.snd, at: state.bpm }; },
+      set: function (s) { if ('cut' in s) glide(faderGain && faderGain.gain, s.cut, 0.002); if ('at' in s) state.madeAt = s.at; if ('snd' in s) setRec(idx(s.snd, SonicDeck.LIST), audioCtx.currentTime); },
+      rest: function (t) { if (D) { D.clear(t); D.send([[t, 'x', 0, 0], [t, 'c', 1]]); } if (srcNode) stopSource(); },
+      first: function () { return [['deckCut', state.mute ? 0 : 1], ['deckGo', Math.round(seen.pos * 1000) / 1000, grab || !state.playing ? 0 : 1 + state.pitchPct / 100]]; },
+      run: { on: function () { return beatOn; }, start: function (at) { beatRun(at); }, stop: function () { beatStop(); }, auto: function () { return beatOn; }, lead: function () { return 0.1; } },
+      warn: function () { return state.own ? 'Your own sound stays on this phone. The tape plays ' + SonicDeck.LIST[state.snd][1] + ' instead.' : ''; }
     },
     dub_siren_desk_synth: {
       label: 'Dub Siren', color: '#34d399', program: 80, gate: ['firing'],
