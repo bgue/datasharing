@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quote 118 · Fern &amp; Field</title>
+<link rel="stylesheet" href="host.css">
+<link rel="stylesheet" href="quote.css">
+<script type="module" src="quote.js"></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="quote.html">Fern &amp; Field</a>
+  <nav><a href="quote.html" aria-current="page">Quotes</a> <a href="quote.html">Customers</a></nav>
+  <label class="who" for="who">Working as <select id="who"><option value="Ann">Ann, sales</option><option value="Ben">Ben, manager</option></select></label>
+</header>
+<main>
+  <div class="title">
+    <div><h1>Quote 118</h1><p>Garden planting for Willow Street School</p></div>
+    <p class="total"><output id="total">…</output></p>
+  </div>
+  <ol id="chart" aria-label="Where this quote is"></ol>
+  <p id="next" role="status"></p>
+  <div class="columns">
+    <section aria-label="Quote">
+      <div id="quote"></div>
+      <div class="under"><button id="form">Show the lines as a form</button><button id="again">Start again</button></div>
+      <section class="card ai" aria-labelledby="ai-title">
+        <h2 id="ai-title">Ask an AI for a button</h2>
+        <blockquote id="asked"></blockquote>
+        <p>An AI that had only read our one-page grammar wrote this. It was asked once, beforehand; nothing is sent to an AI now.</p>
+        <details><summary>Read the script</summary><pre id="script" tabindex="0"></pre></details>
+        <button id="add">Add the button</button>
+      </section>
+    </section>
+    <aside>
+      <section class="card" aria-labelledby="got-title">
+        <h2 id="got-title">What the office system has</h2>
+        <label class="tick"><input type="checkbox" id="offline"> Cut the connection</label>
+        <p id="waiting" role="status"></p>
+        <ul id="got" class="list"></ul>
+      </section>
+      <section class="card" aria-labelledby="history-title">
+        <h2 id="history-title">History</h2>
+        <ul id="history" class="list"></ul>
+      </section>
+      <section class="card" aria-labelledby="log-title">
+        <h2 id="log-title">What this page hears</h2>
+        <ul id="log" class="list"></ul>
+      </section>
+    </aside>
+  </div>
+</main>
+</body>
+</html>

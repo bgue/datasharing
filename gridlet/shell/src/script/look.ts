@@ -19,7 +19,7 @@ dialog input,dialog textarea{font:inherit;color:inherit;background:var(--paper);
 dialog input:focus,dialog textarea:focus{outline:2px solid var(--ink);outline-offset:-1px}
 .ask{padding:20px;display:grid;gap:16px}
 .ask h2{margin:0;font-size:20px;font-weight:600;line-height:1.3;white-space:pre-wrap;overflow-wrap:anywhere;max-height:50dvh;overflow:auto}
-.ask header{display:flex;align-items:flex-start;gap:12px}
+.ask header{display:flex;align-items:flex-start;justify-content:flex-end;gap:12px}
 .ask h2{flex:1}
 .x{flex:none;width:44px;height:44px;margin:-10px -12px -8px 0;border:0;border-radius:50%;background:none;color:var(--soft);padding:12px}
 .x svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}

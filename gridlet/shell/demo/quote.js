@@ -1,0 +1,89 @@
+// A quote in a small office system: the page around the sheet knows nothing about prices or steps, it only listens.
+import { createGridlet } from '/gridlet/gridlet.js';
+import { ASKED, DISCOUNT, GUARD, STEPS } from './quote-scripts.js';
+
+const $ = id => document.getElementById(id);
+const sheet = (id, name, names, rows, rules = {}) => ({
+  id, name, rowOrder: [{ from: 0, count: 1048576 }], colOrder: [{ from: 0, count: 16384 }], nextRow: 1048576, nextCol: 16384, headings: 0, frozenRows: 0, frozenCols: 0,
+  columns: names.map((n, i) => ({ id: i, name: n, ...rules[n] })), rows: [], hidden: [], whens: [], buttons: [],
+  cells: rows.flatMap((r, row) => r.map((v, col) => ({ row, col, content: { t: typeof v === 'number' ? 'number' : 'text', v } }))),
+});
+const money = { style: { format: '0.00' } };
+const book = () => ({ gridlet: '0.1', name: 'Quote 118', region: 'en-US', names: [], looks: [], scripts: [{ id: 'steps', source: STEPS }, { id: 'guard', source: GUARD }], sheets: [
+  { ...sheet('lines', 'Lines', ['id', 'item', 'price', 'quantity', 'total'], [['L1', 'Lavender', 3.25, 30], ['L2', 'Rosemary', 2.4, 24], ['L3', 'Compost, bags', 6.5, 12], ['L4', 'Planting, hours', 38, 5]],
+    { id: { px: 90 }, item: { px: 170 }, price: money, total: { ...money, rule: { text: 'price * quantity', dialect: 'patter' } } }), buttons: [{ id: 'next', label: 'Next step' }] },
+  sheet('steps', 'Steps', ['from', 'who', 'action', 'to'], [['draft', 'Ann', 'ask Ben to check it', 'waiting'], ['waiting', 'Ben', 'approve it', 'approved'], ['waiting', 'Ben', 'send it back', 'draft'], ['approved', 'Ann', 'send it to the customer', 'sent'], ['sent', 'Ann', 'the customer said yes', 'accepted'], ['sent', 'Ann', 'the customer wants changes', 'draft']], { action: { px: 220 } }),
+  sheet('history', 'History', ['step', 'from', 'to', 'author', 'comment', 'when', 'saved'], [], { comment: { px: 220 }, when: { px: 150 } }),
+  sheet('quote', 'Quote', ['number', 'state', 'person'], [[118, 'draft', 'Ann']]),
+] });
+
+/** The pretend office system. It keeps its own idea of where the quote is, and checks every step against it. */
+const office = { state: 'draft', steps: new Map(), lines: null };
+const answer = (status, body) => ({ status, body: JSON.stringify(body) });
+async function receive({ id, url, body }) {
+  await new Promise(r => setTimeout(r, 400));
+  if ($('offline').checked) throw Error('no connection');
+  const { rows } = JSON.parse(body);
+  if (url.endsWith('/lines')) { office.lines = rows.filter(r => r.values.item).length; show(); return answer(200, {}); }
+  const [{ id: row, values: v }] = rows;
+  if (!office.steps.has(id)) { // the same step may come twice
+    if (v.from !== office.state) return answer(422, { problems: [{ row, field: 'from', message: `Here the quote is ${office.state}.` }] });
+    office.state = v.to; office.steps.set(id, v); show();
+  }
+  return answer(200, { rows: [{ id: row, values: { saved: 'yes' } }] });
+}
+
+const fill = (id, lines, none) => $(id).replaceChildren(...(lines.length ? lines : [[none]]).map(([text, small, bad]) => {
+  const li = document.createElement('li'); li.textContent = text; if (bad) li.className = 'bad';
+  if (small) li.append(Object.assign(document.createElement('small'), { textContent: small }));
+  return li;
+}));
+function show() {
+  fill('got', [...office.steps.values()].reverse().map(v => [`Step ${v.step}: ${v.to}`, v.to === 'sent' ? `with ${office.lines} lines` : '']), 'Nothing yet.');
+}
+
+const heard = [];
+const say = v => v === null ? 'blank' : typeof v === 'object' ? 'a problem' : String(typeof v === 'number' ? +v.toFixed(2) : v);
+/** Draws everything around the sheet from what is in it. */
+async function refresh() {
+  const read = names => Promise.all(names.map(n => grid.read(n)));
+  const [totals, from, who, action, to, [state], [person], step, was, now, author, comment, saved] = await read(['Lines.total', 'Steps.from', 'Steps.who', 'Steps.action', 'Steps.to', 'Quote.state', 'Quote.person', 'History.step', 'History.from', 'History.to', 'History.author', 'History.comment', 'History.saved']);
+  $('total').textContent = '$' + totals.reduce((sum, v) => sum + (typeof v === 'number' ? v : 0), 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  $('chart').replaceChildren(...[...new Set(from.flatMap((f, i) => [f, to[i]]).filter(Boolean))].map(s => {
+    const li = document.createElement('li'); li.textContent = s; if (s === state) li.setAttribute('aria-current', 'step'); return li;
+  }));
+  const open = from.flatMap((f, i) => f === state ? [[who[i], action[i]]] : []), mine = open.filter(([w]) => w === person).map(([, a]) => a);
+  $('next').textContent = !open.length ? 'This quote is finished.' : mine.length ? `${person} can press Next step: ${mine.join(', or ')}.` : `Waiting for ${open[0][0]}.`;
+  fill('history', step.flatMap((n, i) => n === null ? [] : [[`${was[i]} → ${now[i]}`, `${author[i]}: ${comment[i]}${saved[i] ? '' : ' (not sent yet)'}`]]).reverse(), 'No steps yet.');
+}
+let drawing = null, stale = false;
+/** One drawing at a time, and one more if something changed meanwhile. */
+const redraw = () => { stale = true; return drawing ??= (async () => { while (stale) { stale = false; await refresh(); } drawing = null; })(); };
+
+// `user` is the page here, as both people share it. A real page says who has signed in.
+const grid = await createGridlet($('quote'), {
+  assetBase: '/gridlet/', book: book(), rowKey: 'id', extensions: ['forms'], user: 'quote-demo',
+  services: { quotes: { url: 'https://office.example/quotes', send: receive } }, forms: { Lines: { title: 'Lines of the quote' } },
+});
+await grid.outbox.signOut({ anyway: true }); // every visit starts afresh, and so does the pretend office
+grid.on('change', ({ cells = [], by, label }) => {
+  void redraw();
+  const seen = cells.filter(c => c.sheet === 'Lines' && c.column !== 'total');
+  if (seen.length) heard.unshift([`${seen.slice(0, 3).map(c => `${c.key ?? 'New line'} ${c.column}: ${say(c.before)} → ${say(c.after)}`).join('; ')}${seen.length > 3 ? `; and ${seen.length - 3} more` : ''}`, { user: 'typed', script: `by the script ${label}`, undo: 'undone', api: 'by this page' }[by] ?? '']);
+  fill('log', heard.slice(0, 5), 'Change a price or a quantity.');
+});
+grid.on('outbox', ({ waiting, attention }) => {
+  $('waiting').textContent = attention ? 'The office system wouldn\'t take a step.' : waiting ? `${waiting} waiting on this device` : '';
+});
+$('who').onchange = () => void grid.set('Quote!c1', $('who').value);
+$('offline').onchange = () => void grid.outbox.hold($('offline').checked);
+$('form').onclick = () => void grid.openForm('Lines', 1);
+$('again').onclick = () => location.reload();
+$('asked').textContent = ASKED; $('script').textContent = DISCOUNT;
+$('add').onclick = async () => {
+  $('add').disabled = true;
+  await grid.apply({ label: 'Add Discount', ops: [{ op: 'script', id: 'discount', source: DISCOUNT }, { op: 'button', sheet: 'lines', id: 'discount', label: 'Discount' }] });
+  $('add').textContent = 'Added: press Discount above the sheet';
+};
+fill('log', [], 'Change a price or a quantity.'); show();
+await redraw();

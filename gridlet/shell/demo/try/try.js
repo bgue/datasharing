@@ -1,10 +1,10 @@
 import { ASK, GUARD, NEW, ORDER, PRICES, TIDY } from './scripts.js';
 const $ = id => document.getElementById(id), element = document.querySelector('grid-let');
-const tabs = ['sheet', 'form', 'page'];
+const tabs = ['sheet', 'form', 'page', 'quote'], pages = { page: ['order.html', 'An order form with a sheet in it'], quote: ['quote.html', 'A quote with steps and a history'] };
 const open = name => {
   for (const t of tabs) { $(t).hidden = t !== name; $('t-' + t).setAttribute('aria-selected', t === name); $('t-' + t).tabIndex = t === name ? 0 : -1; }
   if (name === 'form') shop().catch(e => { $('orders').textContent = e.message; });
-  if (name === 'page' && !$('page').firstChild) $('page').append(Object.assign(document.createElement('iframe'), { src: 'order.html', title: 'An order form with a sheet in it' }));
+  if (pages[name] && !$(name).firstChild) $(name).append(Object.assign(document.createElement('iframe'), { src: pages[name][0], title: pages[name][1] }));
 };
 for (const t of tabs) {
   $('t-' + t).onclick = () => open(t);

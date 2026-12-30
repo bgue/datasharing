@@ -22,7 +22,7 @@ export async function serve({ port = 0, core = process.env.GRIDLET_CORE, more = 
     files['/gridlet/gridlet_core.js'] = () => translated(whole); // made when a browser without WebAssembly asks for it
   }
   else files['/gridlet/gridlet-worker.js'] = (await build({ entryPoints: [here('../test/join/pretend-worker.ts')], bundle: true, format: 'esm', target: 'es2022', write: false })).outputFiles[0].contents;
-  for (const f of ['index.html', 'page.css', 'page.js', 'scripts.js', 'host.html', 'host.css', 'host.js']) files['/' + f] = () => readFile(here(f));
+  for (const f of ['index.html', 'page.css', 'page.js', 'scripts.js', 'host.html', 'host.css', 'host.js', 'quote.html', 'quote.css', 'quote.js', 'quote-scripts.js']) files['/' + f] = () => readFile(here(f));
   files['/'] = files['/index.html'];
   const server = http.createServer(async (q, a) => {
     const path = new URL(q.url, 'http://x').pathname, file = files[path];
@@ -38,5 +38,5 @@ export async function serve({ port = 0, core = process.env.GRIDLET_CORE, more = 
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { url } = await serve({ port: +(process.argv[2] ?? 8124) });
-  console.log(`${url}/           the sheet by itself\n${url}/host.html  a sheet inside a page`);
+  console.log(`${url}/           the sheet by itself\n${url}/host.html  a sheet inside a page\n${url}/quote.html a quote: steps, history, a service and a script by an AI`);
 }
