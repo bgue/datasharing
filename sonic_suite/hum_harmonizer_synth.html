@@ -6,59 +6,49 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <title>Hum Choir — Sonic Suite</title>
   <script src="sonic-unlock.js"></script>
+<link rel="stylesheet" href="sonic-page.css">
 <style>
-  :root { --bg: #0a0d12; --panel: #131820; --panel2: #1c2330; --line: rgba(203,213,225,.16); --text: #f1f5f9; --dim: #94a3b8; --accent: #38bdf8; }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
-  body { padding: env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + 8px); }
-  .wrap { max-width: 900px; margin: 0 auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; }
-  header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
-  h1 { font-size: 18px; margin: 0; } h1 small { display: block; font-size: 11px; color: var(--dim); font-weight: 500; }
-  .badge { font: 600 11px ui-monospace, Menlo, monospace; padding: 3px 8px; border-radius: 999px; background: rgba(56,189,248,.15); color: var(--accent); border: 1px solid rgba(56,189,248,.35); }
-  a.home { color: var(--dim); font-size: 12px; text-decoration: none; }
-  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 10px; }
-  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-  button.b { font: inherit; cursor: pointer; border-radius: 12px; padding: 9px 12px; font-weight: 700; font-size: 13px; color: var(--text); background: var(--panel2); border: 1px solid var(--line); touch-action: manipulation; }
-  button.b.on { outline: 2px solid var(--accent); background: rgba(56,189,248,.14); }
-  #micBtn { background: #0369a1; border-color: transparent; font-size: 15px; padding: 12px 16px; }
-  #micBtn.live { background: #15803d; }
-  .lane { width: 100%; height: 260px; display: block; border-radius: 14px; background: #0b0f16; margin-top: 8px; touch-action: none; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(56,189,248,.15), 0 8px 24px rgba(0,0,0,.4); }
-  label.t { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dim); background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; }
-  label.t select { background: #0f141c; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px; font: inherit; font-size: 13px; }
+  body { --accent: #38bdf8; --bg: #0a0d12; --panel: #131820; --panel2: #1f2836; }
+  .lane { width: 100%; height: clamp(300px, 38vh, 460px); display: block; border-radius: 14px; background: #0b0f16; touch-action: none; cursor: pointer; }
   .keys { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; margin-top: 8px; }
-  .key { border-radius: 12px; padding: 14px 0; text-align: center; font-weight: 800; font-size: 15px; background: linear-gradient(180deg, #243044, #151c28); border: 1px solid var(--line); box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 3px 8px rgba(0,0,0,.35); transition: transform .05s; user-select: none; -webkit-user-select: none; touch-action: none; cursor: pointer; }
-  .key.lit { background: rgba(56,189,248,.3); border-color: var(--accent); transform: translateY(1px) scale(.97); box-shadow: 0 0 16px rgba(56,189,248,.5); }
-  #now { font: 13px ui-monospace, Menlo, monospace; color: var(--dim); }
-  #now b { color: var(--text); font-size: 18px; }
-  .hint { font-size: 12px; color: var(--dim); margin: 6px 0 0; }
+  .key { border-radius: 12px; min-height: 62px; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 17px; background: var(--panel2); border: 1px solid var(--line); transition: transform .05s; user-select: none; -webkit-user-select: none; touch-action: none; cursor: pointer; }
+  .key.lit { background: var(--accent); color: #082f49; transform: scale(.97); } #now b { color: var(--text); font-size: 18px; }
+  .voices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .voices.three { grid-template-columns: repeat(3, minmax(0, 1fr)); } .voices button.b { min-height: 48px; font-size: 14px; padding: 6px 4px; } .voices button.b.on { background: var(--accent); color: #14101c; border-color: transparent; outline: 0; }
+  @media (min-width: 560px) { .voices { grid-template-columns: repeat(4, minmax(0, 1fr)); } } @media (min-width: 1000px) and (orientation: landscape) { section + section .voices:not(.three) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .go-big.live { background: #15803d; color: #fff; }
+  .hidden { display: none !important; } .keysonly { display: none; } @media (hover: hover) and (min-width: 700px) { .keysonly { display: block; } }
+  #settingsMount .sc-ctl { background: var(--panel2); flex: 1 1 100%; min-height: 44px; font-size: 13px; } #settingsMount .sc-ctl input { flex: 1; min-width: 0; accent-color: var(--accent); } #settingsMount .sc-ctl b { width: 30px; text-align: right; color: var(--text); }
+  #settingsMount .sp-ctl { flex: 1 1 130px; min-width: 0; min-height: 44px; font-size: 13px; } #settingsMount .sp-ctl input { flex: 1; min-width: 0; accent-color: var(--accent); }
 </style>
 <link rel="stylesheet" href="sonic-layout.css">
 </head>
 <body>
 <script src="sonic-family.js"></script>
 <div class="wrap two">
-  <header>
-    <h1>Hum Choir <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Hum or sing. It snaps you into key and adds a band of harmonies.</small></h1>
-    <div class="row"><span class="badge">#30</span><a class="home" href="index.html">← All synths</a></div>
-  </header>
+  <header><h1>Hum Choir <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Hum or sing. It keeps you in tune and adds a choir.</small></h1><div class="row"><span class="badge">#30</span><a class="home" href="index.html">← All synths</a></div></header>
 
   <section class="panel">
-    <div class="row" style="justify-content: space-between;">
-      <button class="b" id="micBtn" type="button">🎤 Start mic</button>
-      <span id="now">Mic off</span>
-    </div>
-    <div class="row" id="voiceRow" style="margin-top: 8px;"></div>
-    <canvas class="lane" id="lane" aria-label="Your pitch over time; tap to play notes"></canvas>
+    <canvas class="lane" id="lane" aria-label="The notes you hum. Drag up and down to play"></canvas>
+    <button class="go-big" id="micBtn" type="button">🎤 Start the mic</button>
+    <p class="hint" id="now">No mic? Tap the notes.</p>
     <div class="keys" id="keys"></div>
-    <p class="hint">Headphones work best. Steady “ooo” or “mmm” sounds track better than words. No mic? Tap the notes.</p>
+    <p class="hint">A steady “ooo” or “mmm” works better than words. Headphones work best.</p>
   </section>
 
-  <section class="panel row" aria-label="Key and harmony">
-    <label class="t">Key <select id="keySel"></select></label>
-    <label class="t">Scale <select id="scaleSel"></select></label>
-    <label class="t">Harmony <select id="harmSel"></select></label>
-    <label class="t">Octave <select id="octSel"><option value="-1">Down</option><option value="0" selected>Same</option><option value="1">Up</option></select></label>
-    <label class="t"><input type="checkbox" id="liveToggle" checked /> Live sound</label>
+  <section class="panel"><div class="voices" id="voiceRow"></div></section>
+
+  <section class="panel" aria-label="Key and harmony">
+    <div class="row">
+      <label class="t">Key <select id="keySel"></select></label>
+      <label class="t wide">Notes <select id="scaleSel"></select></label>
+      <label class="t wide">Harmony <select id="harmSel"></select></label>
+    </div>
+    <details class="adv"><summary>More</summary>
+      <div class="row">
+        <label class="t">Octave <select id="octSel"><option value="-1">Down</option><option value="0" selected>Same</option><option value="1">Up</option></select></label>
+        <label class="t"><input type="checkbox" id="liveToggle" checked /> Play while I hum</label>
+      </div>
+    </details>
   </section>
 
   <section class="panel row" id="settingsMount" aria-label="Tempo"></section>
@@ -268,19 +258,19 @@ function onBlock(s, end) {
     trail.push({ t: performance.now(), m: null, d: null });
   }
   if (trail.length > 600) trail.splice(0, trail.length - 600);
-  nowEl.innerHTML = cur != null ? `<b>${noteName(degToMidi(cur))}</b> ${p ? Math.round(p.hz) + ' Hz' : ''}` : 'Listening…';
+  nowEl.innerHTML = cur != null ? `<b>${noteName(degToMidi(cur))}</b>` : 'Listening…';
 }
 
 async function toggleMic() {
   const btn = document.getElementById('micBtn');
-  if (mic) { mic.close(); mic = null; noteEnd(); holdOff(); cur = null; btn.textContent = '🎤 Start mic'; btn.classList.remove('live'); nowEl.textContent = 'Mic off'; return; }
+  if (mic) { mic.close(); mic = null; noteEnd(); holdOff(); cur = null; btn.textContent = '🎤 Start the mic'; btn.classList.remove('live'); nowEl.textContent = 'No mic? Tap the notes.'; return; }
   const ctx = core.initAudio();
   btn.textContent = 'Starting…'; btn.disabled = true;   // a second tap would open a second mic
   try { mic = await SonicMic.open(ctx, { echoCancellation: true, block: 512 }); }
-  catch (e) { btn.textContent = '🎤 Start mic'; nowEl.textContent = 'Mic blocked: tap the notes instead'; return; }
+  catch (e) { btn.textContent = '🎤 Start the mic'; nowEl.textContent = 'Mic blocked: tap the notes instead'; return; }
   finally { btn.disabled = false; }
   mic.onBlock = onBlock;
-  btn.textContent = '■ Mic on'; btn.classList.add('live'); nowEl.textContent = 'Listening… hum a note';
+  btn.textContent = '■ Stop the mic'; btn.classList.add('live'); nowEl.textContent = 'Listening… hum a note';
 }
 document.getElementById('micBtn').onclick = toggleMic;
 
@@ -321,11 +311,12 @@ function drawLane() {
     g.addColorStop(0, hexA(home ? '#38bdf8' : '#94a3b8', home ? 0.05 : 0.02)); g.addColorStop(1, hexA(home ? '#38bdf8' : '#94a3b8', home ? 0.22 : 0.10));
     c.fillStyle = active ? hexA(col, 0.28) : g; c.fillRect(0, yy - h / 52, w, h / 26);
     // note-name pill on the left
-    const label = noteName(m); c.font = '700 10px ui-monospace, Menlo, monospace';
+    if (s.includes((rel + 1) % 12)) continue;   // the note just above has its name there already
+    const label = noteName(m); c.font = '700 12px system-ui, sans-serif';
     const tw = c.measureText(label).width + 10;
     c.fillStyle = active ? col : home ? 'rgba(56,189,248,.25)' : 'rgba(15,23,42,.8)';
-    c.beginPath(); c.roundRect ? c.roundRect(4, yy - 7, tw, 14, 7) : c.rect(4, yy - 7, tw, 14); c.fill();
-    c.fillStyle = active ? '#0b1222' : home ? '#bae6fd' : '#64748b'; c.fillText(label, 9, yy + 3.5);
+    c.beginPath(); c.roundRect ? c.roundRect(4, yy - 9, tw, 18, 9) : c.rect(4, yy - 9, tw, 18); c.fill();
+    c.fillStyle = active ? '#0b1222' : home ? '#bae6fd' : '#a3b1c6'; c.fillText(label, 9, yy + 4.5);
   }
   // the "now" line
   c.strokeStyle = 'rgba(255,255,255,.12)'; c.lineWidth = 1; c.setLineDash([3, 5]); c.beginPath(); c.moveTo(nowX, 0); c.lineTo(nowX, h); c.stroke(); c.setLineDash([]);
@@ -360,13 +351,13 @@ function drawLane() {
     const halo = c.createRadialGradient(nowX, yy, 2, nowX, yy, 30); halo.addColorStop(0, hexA(col, 0.6)); halo.addColorStop(1, 'rgba(0,0,0,0)');
     c.fillStyle = halo; c.fillRect(nowX - 30, yy - 30, 60, 60);
     c.save(); c.shadowColor = col; c.shadowBlur = 18; c.fillStyle = '#fff'; c.beginPath(); c.arc(nowX, yy, 7 * pulse, 0, Math.PI * 2); c.fill(); c.restore();
-    c.font = '800 12px system-ui'; c.textAlign = 'right'; c.fillStyle = '#fff'; c.fillText(noteName(degToMidi(d)), nowX - 12, yy - 10); c.textAlign = 'left';
+    c.font = '800 14px system-ui'; c.textAlign = 'right'; c.fillStyle = '#fff'; c.fillText(noteName(degToMidi(d)), nowX - 12, yy - 10); c.textAlign = 'left';
   } else if (!mic && !trail.some(p => p.m != null && now - p.t < 6000)) {
     // idle: a breathing wave and a hint
     c.save(); c.strokeStyle = hexA(col, 0.5); c.lineWidth = 2; c.shadowColor = col; c.shadowBlur = 8; c.beginPath();
     for (let x = 0; x <= w; x += 4) { const yy = h * 0.5 + Math.sin(x / 30 + now / 600) * 10 * Math.sin(now / 1500 + x / 200); x ? c.lineTo(x, yy) : c.moveTo(x, yy); }
     c.stroke(); c.restore();
-    c.fillStyle = 'rgba(255,255,255,.6)'; c.font = '600 13px system-ui'; c.textAlign = 'center';
+    c.fillStyle = 'rgba(255,255,255,.85)'; c.font = '600 14px system-ui'; c.textAlign = 'center';
     c.fillText('Hum a note, or drag up and down here', w / 2, h * 0.32); c.textAlign = 'left';
   }
   // loop notes as they play: rings at the now line
@@ -457,7 +448,7 @@ core = SonicCore.create({
 function buildVoices() {
   const row = document.getElementById('voiceRow'); row.innerHTML = '';
   VOICES.forEach((v, i) => {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'b' + (i === core.voice ? ' on' : ''); b.textContent = v.name;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'b' + (i === core.voice ? ' on' : ''); b.setAttribute('aria-pressed', i === core.voice); b.textContent = v.name;
     b.onclick = () => { core.voice = i; holdOff(); buildVoices(); };
     row.appendChild(b);
   });

@@ -2,63 +2,37 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Swing Set — Sonic Suite</title>
-  <script src="sonic-unlock.js"></script><script>window.sonicFullRate = true;</script>
-  <link rel="stylesheet" href="vendor/fonts.css">
-  <style>
-    body { font-family: 'Inter', sans-serif; background: #090d14; color: #e2e8f0; }
-    .mono { font-family: 'JetBrains Mono', monospace; }
-    input[type="range"] { accent-color: #f59e0b; cursor: pointer; }
-    canvas { touch-action: none; }
-  </style>
-  <style id="sonic-suite-theme-tokens">
-    :root {
-      --synth-bg: #080c14;
-      --synth-panel: #101624;
-      --synth-panel-alt: #0c111c;
-      --synth-border: rgba(148, 163, 184, 0.18);
-      --synth-accent: #38bdf8;
-      --synth-accent-2: #a78bfa;
-      --synth-text: #f1f5f9;
-      --synth-muted: #94a3b8;
-      --synth-radius: 14px;
-      --font-ui: 'Inter', system-ui, -apple-system, sans-serif;
-      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
-    }
-  </style>
+  <script>window.sonicFullRate = true;</script><script src="sonic-unlock.js"></script>
   <link rel="stylesheet" href="vendor/suite.css">
-<link rel="stylesheet" href="sonic-layout.css">
+  <link rel="stylesheet" href="sonic-page.css">
+  <style>
+    body { --accent: #f59e0b; --bg: #090d14; --panel: #101622; --panel2: #1b2436; }
+    .stage.box canvas { cursor: grab; } .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 8px; vertical-align: -1px; }
+    .even button.b { min-height: 54px; font-size: 15px; }
+  </style>
+  <link rel="stylesheet" href="sonic-layout.css">
 </head>
-<body class="min-h-screen flex flex-col bg-[#090d14] text-slate-100">
+<body>
 <script src="sonic-family.js"></script>
-  <!-- Header -->
-  <header class="border-b border-slate-800 bg-[#0e1420] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
-    <div class="flex items-center gap-3">
-      <div class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-400/50 flex items-center justify-center mono text-xs font-bold text-amber-300">
-        #09
-      </div>
-      <div>
-        <h1 class="text-sm sm:text-base font-bold tracking-tight text-white">Swing Set <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span></h1>
-        <p class="text-[11px] text-slate-400">Three swings, three speeds. Each one plays as it passes the middle.</p>
-      </div>
-    </div>
-
-    <div class="flex flex-wrap items-center gap-2">
-      <button id="playBtn" class="px-3.5 py-1.5 rounded-lg font-semibold text-xs bg-amber-500 hover:bg-amber-400 text-slate-950 transition shadow-lg shadow-amber-500/20">
-        ▶ Let go
-      </button>
-      <button id="impulseBtn" class="px-3 py-1.5 rounded-lg font-medium text-xs bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 hover:bg-cyan-500/30 transition">
-        ⚡ Big push
-      </button>
-      <select id="rootSelect" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-amber-200">
-        <option value="61.74">Key: B</option>
-        <option value="65.41">Key: C</option>
-        <option value="73.42" selected>Key: D</option>
-        <option value="82.41">Key: E</option>
-        <option value="98.00">Key: G</option>
-      </select>
-      <select id="modeSelect" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-cyan-300">
+<main class="wrap two">
+  <header><h1>Swing Set <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Pull a swing back and let it go</small></h1><div class="row"><span class="badge">#09</span><a class="home" href="index.html">← All synths</a></div></header>
+  <section class="panel">
+    <div class="stage box"><canvas id="pendulumCanvas" aria-label="Three swings to pull and let go"></canvas></div>
+    <button class="go-big" id="playBtn" type="button">▶ Let go</button>
+    <div class="even"><button class="b" id="impulseBtn" type="button">Big push</button></div>
+    <p class="hint">Each swing plays a note as it passes the middle. A short rope swings faster.</p>
+  </section>
+  <section class="panel row">
+    <label class="t">Key <select id="rootSelect">
+        <option value="61.74">B</option>
+        <option value="65.41">C</option>
+        <option value="73.42" selected>D</option>
+        <option value="82.41">E</option>
+        <option value="98.00">G</option>
+      </select></label>
+    <label class="t wide">Notes <select id="modeSelect">
         <optgroup label="Simple">
           <option value="octaves">Octaves (easiest)</option>
           <option value="fifths" selected>Fifths (open &amp; strong)</option>
@@ -85,97 +59,23 @@
           <option value="hungarian">Mysterious (Hungarian minor)</option>
           <option value="just">Pure (natural overtones)</option>
         </optgroup>
-      </select>
-    </div>
-  </header>
-
-  <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3 p-3 max-w-7xl w-full mx-auto">
-    <!-- Left: Interactive Pendulum Canvas -->
-    <section class="lg:col-span-8 flex flex-col gap-3">
-      <div class="relative rounded-2xl border border-slate-800 bg-[#06090f] overflow-hidden shadow-2xl flex-1 min-h-[380px] sm:min-h-[450px]">
-        <canvas id="pendulumCanvas" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
-        <div class="absolute top-3 left-3 pointer-events-none flex flex-col gap-1">
-          <span class="text-[11px] mono bg-slate-950/80 border border-slate-800 px-2.5 py-1 rounded text-amber-300">
-            Pull a swing back and let it go
-          </span>
-        </div>
-
-        <!-- 4-Macro Telemetry HUD -->
-        <div class="absolute bottom-3 inset-x-3 grid grid-cols-2 sm:grid-cols-4 gap-2 pointer-events-none">
-          <div class="bg-slate-950/85 border border-slate-800 rounded-lg px-2.5 py-1.5">
-            <div class="flex justify-between text-[10px] uppercase text-slate-400"><span>Energy</span><span id="mEnergy" class="mono text-amber-400">0.62</span></div>
-            <div class="w-full h-1 bg-slate-800 rounded mt-1"><div id="bEnergy" class="h-full bg-amber-400 w-3/5"></div></div>
-          </div>
-          <div class="bg-slate-950/85 border border-slate-800 rounded-lg px-2.5 py-1.5">
-            <div class="flex justify-between text-[10px] uppercase text-slate-400"><span>Tension</span><span id="mTension" class="mono text-cyan-400">0.35</span></div>
-            <div class="w-full h-1 bg-slate-800 rounded mt-1"><div id="bTension" class="h-full bg-cyan-400 w-1/3"></div></div>
-          </div>
-          <div class="bg-slate-950/85 border border-slate-800 rounded-lg px-2.5 py-1.5">
-            <div class="flex justify-between text-[10px] uppercase text-slate-400"><span>Height</span><span id="mRegister" class="mono text-emerald-400">1.10x</span></div>
-            <div class="w-full h-1 bg-slate-800 rounded mt-1"><div id="bRegister" class="h-full bg-emerald-400 w-1/2"></div></div>
-          </div>
-          <div class="bg-slate-950/85 border border-slate-800 rounded-lg px-2.5 py-1.5">
-            <div class="flex justify-between text-[10px] uppercase text-slate-400"><span>Balance</span><span id="mBalance" class="mono text-purple-400">0.00</span></div>
-            <div class="w-full h-1 bg-slate-800 rounded mt-1"><div id="bBalance" class="h-full bg-purple-400 w-1/2"></div></div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Right: Pendulum & Physics Controls -->
-    <section class="lg:col-span-4 flex flex-col gap-3">
-      <div class="rounded-xl border border-slate-800 bg-[#0e1420] p-3.5 flex flex-col gap-2.5">
-        <h2 class="text-xs font-bold uppercase tracking-wider text-amber-400 border-b border-slate-800 pb-1.5">1 · Rope lengths (short = fast)</h2>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-slate-300"><span>Swing 1 · deep drum</span><span id="len0Val" class="mono text-amber-400">1.00m</span></span>
-          <input id="len0Slider" type="range" min="0.4" max="1.6" step="0.02" value="1.00" />
-        </label>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-slate-300"><span>Swing 2 · click</span><span id="len1Val" class="mono text-cyan-400">0.67m</span></span>
-          <input id="len1Slider" type="range" min="0.3" max="1.5" step="0.02" value="0.67" />
-        </label>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-slate-300"><span>Swing 3 · chime</span><span id="len2Val" class="mono text-emerald-400">0.44m</span></span>
-          <input id="len2Slider" type="range" min="0.25" max="1.4" step="0.02" value="0.44" />
-        </label>
-      </div>
-
-      <div class="rounded-xl border border-slate-800 bg-[#0e1420] p-3.5 flex flex-col gap-2.5">
-        <h2 class="text-xs font-bold uppercase tracking-wider text-cyan-400 border-b border-slate-800 pb-1.5">2 · How they swing</h2>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-slate-300"><span>How much they tug each other</span><span id="coupleVal" class="mono text-cyan-400">35%</span></span>
-          <input id="coupleSlider" type="range" min="0" max="1" step="0.02" value="0.35" />
-        </label>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-slate-300"><span>Gravity (more = faster)</span><span id="gravVal" class="mono text-amber-400">9.8 m/s²</span></span>
-          <input id="gravSlider" type="range" min="3" max="22" step="0.2" value="9.8" />
-        </label>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-slate-300"><span>How long they keep going</span><span id="keepVal" class="mono text-emerald-400">95%</span></span>
-          <input id="keepSlider" type="range" min="0.8" max="1.0" step="0.005" value="0.995" />
-        </label>
-      </div>
-
-      <div class="rounded-xl border border-slate-800 bg-[#0e1420] p-3.5 flex flex-col gap-2.5">
-        <h2 class="text-xs font-bold uppercase tracking-wider text-emerald-400 border-b border-slate-800 pb-1.5">3 · Sound</h2>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-slate-300"><span>How long notes ring</span><span id="decayVal" class="mono text-amber-400">42%</span></span>
-          <input id="decaySlider" type="range" min="0.1" max="0.9" step="0.02" value="0.42" />
-        </label>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-slate-300"><span>Volume</span><span id="volVal" class="mono text-white">80%</span></span>
-          <input id="volSlider" type="range" min="0" max="1" step="0.01" value="0.80" />
-        </label>
-        <div class="grid grid-cols-2 gap-2 pt-1">
-          <button id="exportBtn" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium">⬇ Save sound</button>
-          <label class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-center cursor-pointer">
-            ⬆ Load sound
-            <input id="importInput" type="file" accept=".json" class="hidden" />
-          </label>
-        </div>
-      </div>
-    </section>
-  </main>
+      </select></label>
+  </section>
+  <section class="panel">
+      <label class="slide"><span><i class="dot" style="background:#f59e0b"></i>Drum rope</span><input id="len0Slider" type="range" min="0.4" max="1.6" step="0.02" value="1.00" /><b id="len0Val">1.00m</b></label>
+      <label class="slide"><span><i class="dot" style="background:#38bdf8"></i>Click rope</span><input id="len1Slider" type="range" min="0.3" max="1.5" step="0.02" value="0.67" /><b id="len1Val">0.67m</b></label>
+      <label class="slide"><span><i class="dot" style="background:#34d399"></i>Chime rope</span><input id="len2Slider" type="range" min="0.25" max="1.4" step="0.02" value="0.44" /><b id="len2Val">0.44m</b></label>
+    <details class="adv"><summary>How they swing</summary>
+      <label class="slide"><span>Tug each other</span><input id="coupleSlider" type="range" min="0" max="1" step="0.02" value="0.35" /><b id="coupleVal">35%</b></label>
+      <label class="slide"><span>Gravity</span><input id="gravSlider" type="range" min="3" max="22" step="0.2" value="9.8" /><b id="gravVal">9.8</b></label>
+      <label class="slide"><span>Keep going</span><input id="keepSlider" type="range" min="0.8" max="1.0" step="0.005" value="0.995" /><b id="keepVal">95%</b></label>
+    </details>
+      <label class="slide"><span>Notes ring</span><input id="decaySlider" type="range" min="0.1" max="0.9" step="0.02" value="0.42" /><b id="decayVal">42%</b></label>
+      <label class="slide"><span>Volume</span><input id="volSlider" type="range" min="0" max="1" step="0.01" value="0.80" /><b id="volVal">80%</b></label>
+    <div hidden><button id="exportBtn" type="button"></button><input id="importInput" type="file" accept=".json" /></div>
+  </section>
+  <div hidden><i id="mEnergy"></i><i id="bEnergy"></i><i id="mTension"></i><i id="bTension"></i><i id="mRegister"></i><i id="bRegister"></i><i id="mBalance"></i><i id="bBalance"></i></div>
+</main>
 
   <script>
     const MODES = {

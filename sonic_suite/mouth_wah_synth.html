@@ -6,73 +6,46 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <title>Wah Face — Sonic Suite</title>
   <script src="sonic-unlock.js"></script>
+<link rel="stylesheet" href="sonic-page.css">
 <style>
-  :root { --bg: #0d0a10; --panel: #17121d; --panel2: #221a2b; --line: rgba(233,213,255,.16); --text: #faf5ff; --dim: #a1a1aa; --accent: #e879f9; }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
-  body { padding: env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + 8px); }
-  .wrap { max-width: 900px; margin: 0 auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; }
-  header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
-  h1 { font-size: 18px; margin: 0; } h1 small { display: block; font-size: 11px; color: var(--dim); font-weight: 500; }
-  .badge { font: 600 11px ui-monospace, Menlo, monospace; padding: 3px 8px; border-radius: 999px; background: rgba(232,121,249,.15); color: var(--accent); border: 1px solid rgba(232,121,249,.35); }
-  a.home { color: var(--dim); font-size: 12px; text-decoration: none; }
-  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 10px; }
-  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-  button.b { font: inherit; cursor: pointer; border-radius: 12px; padding: 8px 11px; font-weight: 700; font-size: 12px; color: var(--text); background: var(--panel2); border: 1px solid var(--line); touch-action: manipulation; }
-  button.b.on { outline: 2px solid var(--accent); }
-  #camBtn { background: #7e22ce; border-color: transparent; font-size: 14px; padding: 11px 14px; }
-  .face { display: grid; grid-template-columns: 1.1fr 1fr; gap: 10px; margin-top: 8px; }
-  @media (max-width: 560px) { .face { grid-template-columns: 1fr 1fr; } }
+  body { --accent: #e879f9; --bg: #0d0a10; --panel: #17121d; --panel2: #281f33; --line: rgba(233,213,255,.16); --dim: #b4aebd; }
+  .face { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .cam { position: relative; aspect-ratio: 3 / 4; border-radius: 14px; overflow: hidden; background: radial-gradient(circle at 50% 40%, #2a1f35, #0b0810); }
   .cam video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); opacity: .8; }
-  .cam canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .xy { position: relative; aspect-ratio: 3 / 4; border-radius: 14px; background: linear-gradient(0deg, #1b1424, #3b1d4a); touch-action: none; cursor: crosshair; }
-  .xy canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .meters { display: grid; grid-template-columns: auto 1fr; gap: 4px 8px; font: 11px ui-monospace, Menlo, monospace; color: var(--dim); margin-top: 8px; align-items: center; }
-  .bar { height: 8px; border-radius: 4px; background: #241c2e; overflow: hidden; } .bar i { display: block; height: 100%; width: 0; background: var(--accent); }
-  .keys { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; margin-top: 10px; }
-  .key { height: 64px; border-radius: 12px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 6px; font-weight: 800; font-size: 13px; background: var(--panel2); border: 1px solid var(--line); user-select: none; -webkit-user-select: none; touch-action: none; cursor: pointer; }
-  .key.lit { background: var(--accent); color: #2e1065; }
-  label.t { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dim); background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; }
-  label.t select { background: #0f0b14; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px; font: inherit; font-size: 13px; }
-  .hint { font-size: 12px; color: var(--dim); margin: 6px 0 0; }
+  .cam canvas, .xy canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .xy { position: relative; aspect-ratio: 3 / 4; border-radius: 14px; overflow: hidden; background: linear-gradient(0deg, #1b1424, #3b1d4a); touch-action: none; cursor: crosshair; }
+  .keys { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 5px; margin-top: 10px; }
+  .key { height: 72px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 17px; background: var(--panel2); border: 1px solid var(--line); user-select: none; -webkit-user-select: none; touch-action: none; cursor: pointer; }
+  .key.lit { background: var(--accent); color: #2e1065; } .under { margin-top: 8px; } .under > * { flex: 1; min-height: 46px; font-size: 14px; color: var(--text); }
+  .voices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .voices.three { grid-template-columns: repeat(3, minmax(0, 1fr)); } .voices button.b { min-height: 48px; font-size: 14px; padding: 6px 4px; } .voices button.b.on { background: var(--accent); color: #14101c; border-color: transparent; outline: 0; }
+  @media (min-width: 560px) { .voices { grid-template-columns: repeat(4, minmax(0, 1fr)); } } @media (min-width: 1000px) and (orientation: landscape) { section + section .voices:not(.three) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .go-big.live { background: #15803d; color: #fff; }
+  .hidden { display: none !important; } .keysonly { display: none; } @media (hover: hover) and (min-width: 700px) { .keysonly { display: block; } }
+  #settingsMount .sc-ctl { background: var(--panel2); flex: 1 1 100%; min-height: 44px; font-size: 13px; } #settingsMount .sc-ctl input { flex: 1; min-width: 0; accent-color: var(--accent); } #settingsMount .sc-ctl b { width: 30px; text-align: right; color: var(--text); }
+  #settingsMount .sp-ctl { flex: 1 1 130px; min-width: 0; min-height: 44px; font-size: 13px; } #settingsMount .sp-ctl input { flex: 1; min-width: 0; accent-color: var(--accent); }
 </style>
 <link rel="stylesheet" href="sonic-layout.css">
 </head>
 <body>
 <script src="sonic-family.js"></script>
 <div class="wrap two page-wah">
-  <header>
-    <h1>Wah Face <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Make faces to play a solo. Open wide for “wahhh”, tilt your head to bend.</small></h1>
-    <div class="row"><span class="badge">#34</span><a class="home" href="index.html">← All synths</a></div>
-  </header>
+  <header><h1>Wah Face <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Hold a key and make faces. Open wide for a “wah”.</small></h1><div class="row"><span class="badge">#34</span><a class="home" href="index.html">← All synths</a></div></header>
 
   <section class="panel">
-    <div class="row" style="justify-content: space-between;">
-      <button class="b" id="camBtn" type="button">📷 Use my face</button>
-      <div class="row">
-        <label class="t"><input type="checkbox" id="droneToggle" /> Hold a note</label>
-        <button class="b" id="calBtn" type="button">😐 Reset face</button>
-      </div>
-    </div>
     <div class="face">
-      <div class="cam"><video id="vid" playsinline muted></video><canvas id="faceCv" aria-label="Face tracking"></canvas></div>
-      <div class="xy" id="xy"><canvas id="xyCv" aria-label="Mouth pad: up opens, sideways changes the vowel"></canvas></div>
+      <div class="cam"><video id="vid" playsinline muted></video><canvas id="faceCv" aria-label="Your face, or a cartoon one"></canvas></div>
+      <div class="xy" id="xy"><canvas id="xyCv" aria-label="Mouth pad: up opens the mouth, sideways changes its shape"></canvas></div>
     </div>
-    <div class="meters" style="display:none">
-      <span>mouth</span><div class="bar"><i id="mOpen"></i></div>
-      <span>ooo↔eee</span><div class="bar"><i id="mWide"></i></div>
-      <span>tilt</span><div class="bar"><i id="mTilt"></i></div>
-      <span>brows</span><div class="bar"><i id="mBrow"></i></div>
-    </div>
+    <button class="go-big" id="camBtn" type="button">📷 Use my face</button>
     <div class="keys" id="keys"></div>
-    <p class="hint">Hold a key (or switch on “Hold a note”) and make faces. No camera? Drag on the purple pad: up opens the mouth, left is “ooo”, right is “eee”. Video stays on this phone.</p>
+    <div class="row under"><label class="t"><input type="checkbox" id="droneToggle" /> Hold a note for me</label><button class="b" id="calBtn" type="button" hidden>Reset my face</button></div>
+    <p class="hint">Tilt your head to bend the note. No camera? Drag on the purple pad. The video stays on this phone.</p>
+    <div hidden><i id="mOpen"></i><i id="mWide"></i><i id="mTilt"></i><i id="mBrow"></i></div>
   </section>
 
-  <section class="panel row">
-    <div class="row" id="voiceRow"></div>
-    <label class="t">Key <select id="keySel"></select></label>
-  </section>
+  <section class="panel"><div class="voices" id="voiceRow"></div></section>
+
+  <section class="panel row"><label class="t">Key <select id="keySel"></select></label></section>
 
   <section class="panel row" id="settingsMount" aria-label="Tempo"></section>
 
@@ -245,7 +218,7 @@ function onFace(res) {
 function avg(arr) { const o = {}; Object.keys(arr[0]).forEach(k => o[k] = arr.reduce((s, m) => s + m[k], 0) / arr.length); return o; }
 async function startCam() {
   const btn = document.getElementById('camBtn');
-  if (camOn) { camOn = false; stream.getTracks().forEach(t => t.stop()); vid.srcObject = null; lastLm = null; btn.textContent = '📷 Use my face'; return; }
+  if (camOn) { camOn = false; stream.getTracks().forEach(t => t.stop()); vid.srcObject = null; lastLm = null; btn.textContent = '📷 Use my face'; btn.classList.remove('live'); document.getElementById('calBtn').hidden = true; return; }
   if (!window.FaceMesh) { core.toast('Face tracking did not load (needs internet). Use the pad.'); return; }
   core.initAudio();
   try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 640 } }, audio: false }); }
@@ -256,7 +229,7 @@ async function startCam() {
     faceMesh.setOptions({ maxNumFaces: 1, refineLandmarks: false, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
     faceMesh.onResults(onFace);
   }
-  camOn = true; base = null; calFrames = []; btn.textContent = '⏹ Camera off';
+  camOn = true; base = null; calFrames = []; btn.textContent = '■ Stop the camera'; btn.classList.add('live'); document.getElementById('calBtn').hidden = false;
   core.toast('Look at the phone with a normal face…');
   (async function pump() {
     if (!camOn) return;
@@ -351,8 +324,8 @@ function draw() {
     // little mouth-shape guides in the corners
     const mouth = (x, y, mw, mh) => { c.fillStyle = 'rgba(42,15,34,.8)'; c.strokeStyle = 'rgba(255,255,255,.45)'; c.lineWidth = 2; c.beginPath(); c.ellipse(x, y, mw, mh, 0, 0, Math.PI * 2); c.fill(); c.stroke(); };
     mouth(24, h - 22, 7, 3); mouth(w - 30, h - 22, 16, 3); mouth(24, 26, 8, 12); mouth(w - 30, 26, 17, 12);
-    c.fillStyle = 'rgba(255,255,255,.5)'; c.font = '600 12px system-ui'; c.textAlign = 'center';
-    c.fillText('ooo', 24, h - 34); c.fillText('eee', w - 30, h - 34); c.fillText('WAHHH', w / 2, 22);
+    c.fillStyle = 'rgba(255,255,255,.8)'; c.font = '600 14px system-ui'; c.textAlign = 'center';
+    c.fillText('ooo', 24, h - 34); c.fillText('eee', w - 30, h - 34); c.fillText('wah', w / 2, 22);
     c.textAlign = 'left';
     trail.push([ctl.wide * w, (1 - ctl.open) * h]); if (trail.length > 18) trail.shift();
     trail.forEach(([x, y], k) => { c.globalAlpha = k / trail.length * 0.4; c.fillStyle = col; c.beginPath(); c.arc(x, y, 4 + k * 0.4, 0, Math.PI * 2); c.fill(); });
@@ -384,7 +357,7 @@ core = SonicCore.create({
 function buildVoices() {
   const row = document.getElementById('voiceRow'); row.innerHTML = '';
   VOICES.forEach((v, i) => {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'b' + (i === core.voice ? ' on' : ''); b.textContent = v.name;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'b' + (i === core.voice ? ' on' : ''); b.setAttribute('aria-pressed', i === core.voice); b.textContent = v.name;
     b.onclick = () => { core.voice = i; buildVoices(); const ctx = core.initAudio(); const vv = makeVoice(i, degToMidi(0), ctx.currentTime); vv.apply({ open: 0, wide: .5, tilt: .5, brow: 0 }, ctx.currentTime, 0.001); vv.apply({ open: 1, wide: .5, tilt: .5, brow: 0 }, ctx.currentTime + 0.02, 0.1); vv.stop(ctx.currentTime + 0.45); };
     row.appendChild(b);
   });

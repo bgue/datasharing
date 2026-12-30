@@ -6,56 +6,41 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <title>Robot Voice — Sonic Suite</title>
   <script src="sonic-unlock.js"></script>
+<link rel="stylesheet" href="sonic-page.css">
 <style>
-  :root { --bg: #070a0a; --panel: #111716; --panel2: #1a2322; --line: rgba(203,213,225,.16); --text: #ecfdf5; --dim: #94a3b8; --accent: #2dd4bf; }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
-  body { padding: env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + 8px); }
-  .wrap { max-width: 900px; margin: 0 auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; }
-  header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
-  h1 { font-size: 18px; margin: 0; } h1 small { display: block; font-size: 11px; color: var(--dim); font-weight: 500; }
-  .badge { font: 600 11px ui-monospace, Menlo, monospace; padding: 3px 8px; border-radius: 999px; background: rgba(45,212,191,.15); color: var(--accent); border: 1px solid rgba(45,212,191,.35); }
-  a.home { color: var(--dim); font-size: 12px; text-decoration: none; }
-  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 10px; }
-  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-  button.b { font: inherit; cursor: pointer; border-radius: 12px; padding: 8px 11px; font-weight: 700; font-size: 12px; color: var(--text); background: var(--panel2); border: 1px solid var(--line); touch-action: manipulation; }
-  button.b.on { outline: 2px solid var(--accent); }
-  #micBtn { font-size: 15px; padding: 12px 16px; background: #0f766e; border-color: transparent; }
-  #micBtn.live { background: #15803d; }
-  .bands { width: 100%; height: 250px; display: block; border-radius: 14px; background: #050808; margin-top: 8px; box-shadow: inset 0 0 0 1px rgba(45,212,191,.15), 0 8px 24px rgba(0,0,0,.4); }
+  body { --accent: #2dd4bf; --bg: #070a0a; --panel: #111716; --panel2: #1d2827; --text: #ecfdf5; }
+  .bands { width: 100%; height: clamp(250px, 34vh, 420px); display: block; border-radius: 14px; background: #050808; }
   .chords { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
-  .chord { border-radius: 16px; height: 72px; box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 4px 12px rgba(0,0,0,.3); transition: transform .06s; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--panel2); border: 2px solid var(--line); user-select: none; -webkit-user-select: none; touch-action: none; cursor: pointer; }
-  .chord b { font-size: 20px; } .chord span { font-size: 11px; color: var(--dim); }
-  .chord.on { border-color: var(--accent); background: rgba(45,212,191,.18); transform: scale(.97); box-shadow: 0 0 18px rgba(45,212,191,.45); }
-  label.t { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dim); background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; }
-  label.t select { background: #0a100f; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px; font: inherit; font-size: 13px; }
-  .hint { font-size: 12px; color: var(--dim); margin: 6px 0 0; }
-  #now { font: 12px ui-monospace, Menlo, monospace; color: var(--dim); }
+  .chord { border-radius: 14px; height: 74px; transition: transform .06s; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--panel2); border: 2px solid var(--line); user-select: none; -webkit-user-select: none; touch-action: none; cursor: pointer; }
+  .chord b { font-size: 21px; } .chord span { font-size: 13px; color: var(--dim); }
+  .chord.on { border-color: var(--accent); background: rgba(45,212,191,.22); transform: scale(.97); }
+  .voices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .voices.three { grid-template-columns: repeat(3, minmax(0, 1fr)); } .voices button.b { min-height: 48px; font-size: 14px; padding: 6px 4px; } .voices button.b.on { background: var(--accent); color: #14101c; border-color: transparent; outline: 0; }
+  @media (min-width: 560px) { .voices { grid-template-columns: repeat(4, minmax(0, 1fr)); } } @media (min-width: 1000px) and (orientation: landscape) { section + section .voices:not(.three) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .go-big.live { background: #15803d; color: #fff; }
+  .hidden { display: none !important; } .keysonly { display: none; } @media (hover: hover) and (min-width: 700px) { .keysonly { display: block; } }
+  #settingsMount .sc-ctl { background: var(--panel2); flex: 1 1 100%; min-height: 44px; font-size: 13px; } #settingsMount .sc-ctl input { flex: 1; min-width: 0; accent-color: var(--accent); } #settingsMount .sc-ctl b { width: 30px; text-align: right; color: var(--text); }
+  #settingsMount .sp-ctl { flex: 1 1 130px; min-width: 0; min-height: 44px; font-size: 13px; } #settingsMount .sp-ctl input { flex: 1; min-width: 0; accent-color: var(--accent); }
 </style>
 <link rel="stylesheet" href="sonic-layout.css">
 </head>
 <body>
 <script src="sonic-family.js"></script>
 <div class="wrap two">
-  <header>
-    <h1>Robot Voice <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Talk or rap into the mic. A robot sings it back in chords.</small></h1>
-    <div class="row"><span class="badge">#32</span><a class="home" href="index.html">← All synths</a></div>
-  </header>
+  <header><h1>Robot Voice <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Talk or rap into the mic. A robot sings it back in chords.</small></h1><div class="row"><span class="badge">#32</span><a class="home" href="index.html">← All synths</a></div></header>
 
   <section class="panel">
-    <div class="row" style="justify-content: space-between;">
-      <button class="b" id="micBtn" type="button">🎤 Start mic</button>
-      <span id="now">Chord: I</span>
-    </div>
-    <div class="row" id="voiceRow" style="margin-top: 8px;"></div>
-    <canvas class="bands" id="bands" aria-label="Voice bands"></canvas>
-    <div class="chords" id="chords"></div>
-    <p class="hint">Hold a chord and talk. Let go and the robot keeps the last chord. Use headphones, or the robot hears itself. Looped chords play a robot “ahh” and steer your voice too, so you can rap over your own progression.</p>
+    <canvas class="bands" id="bands" aria-label="A robot head that lights up when you talk"></canvas>
+    <button class="go-big" id="micBtn" type="button">🎤 Start the mic</button>
+    <div class="chords" id="chords"></div><span id="now" hidden></span>
+    <p class="hint">Hold a chord and talk. When you let go, the robot stays on that chord. Use headphones, or the robot hears itself.</p>
+    <p class="hint keysonly">On a keyboard, 1 to 6 play the chords.</p>
   </section>
+
+  <section class="panel"><div class="voices" id="voiceRow"></div></section>
 
   <section class="panel row">
     <label class="t">Key <select id="keySel"></select></label>
-    <label class="t">Mood <select id="moodSel"><option value="0">Happy (major)</option><option value="1">Sad (minor)</option><option value="2">Simple (power chords)</option></select></label>
+    <label class="t wide">Mood <select id="moodSel"><option value="0">Happy (major)</option><option value="1">Sad (minor)</option><option value="2">Simple (power chords)</option></select></label>
   </section>
 
   <section class="panel row" id="settingsMount" aria-label="Tempo"></section>
@@ -161,15 +146,15 @@ function setCarrier(c, t) {
 
 async function toggleMic() {
   const btn = document.getElementById('micBtn');
-  if (mic) { mic.close(); mic = null; teardown(); btn.textContent = '🎤 Start mic'; btn.classList.remove('live'); return; }
+  if (mic) { mic.close(); mic = null; teardown(); btn.textContent = '🎤 Start the mic'; btn.classList.remove('live'); return; }
   core.initAudio();
   btn.textContent = 'Starting…'; btn.disabled = true;   // a second tap would open a second mic
   try { mic = await SonicMic.open(core.ctx(), { echoCancellation: true, block: 1024 }); }
-  catch (e) { btn.textContent = '🎤 Start mic'; core.toast('Microphone blocked: allow it in Settings'); return; }
+  catch (e) { btn.textContent = '🎤 Start the mic'; core.toast('Microphone blocked: allow it in Settings'); return; }
   finally { btn.disabled = false; }
   voc = buildVocoder();
   core.ctx().createMediaStreamSource(mic.stream).connect(voc.input);
-  btn.textContent = '■ Mic on'; btn.classList.add('live');
+  btn.textContent = '■ Stop the mic'; btn.classList.add('live');
 }
 document.getElementById('micBtn').onclick = toggleMic;
 
@@ -316,8 +301,8 @@ function draw() {
   c.restore();
   c.strokeStyle = 'rgba(255,255,255,.28)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(X(-.88), Y(.335)); c.quadraticCurveTo(X(0), Y(.215), X(.88), Y(.335)); c.stroke();
   // chest screen: current chord, like a status LED
-  c.save(); c.font = '800 13px ui-monospace, Menlo, monospace'; c.textAlign = 'center';
-  const label = chordName(chord) + (mic ? '  ● LIVE' : '');
+  c.save(); c.font = '800 14px system-ui, sans-serif'; c.textAlign = 'center';
+  const label = chordName(chord) + (mic ? '  Listening' : '');
   c.textAlign = 'left'; const tw = c.measureText(label).width + 20, ty = 24;
   c.fillStyle = 'rgba(0,0,0,.55)'; rr(c, 10, ty - 15, tw, 22, 11); c.fill();
   c.fillStyle = mic ? '#86efac' : col; c.fillText(label, 20, ty);
@@ -359,7 +344,7 @@ core = SonicCore.create({
 function buildVoices() {
   const row = document.getElementById('voiceRow'); row.innerHTML = '';
   VOICES.forEach((v, i) => {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'b' + (i === core.voice ? ' on' : ''); b.textContent = v.name;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'b' + (i === core.voice ? ' on' : ''); b.setAttribute('aria-pressed', i === core.voice); b.textContent = v.name;
     b.onclick = () => {
       core.voice = i; buildVoices();
       if (voc) { teardown(); voc = buildVocoder(); core.ctx().createMediaStreamSource(mic.stream).connect(voc.input); }

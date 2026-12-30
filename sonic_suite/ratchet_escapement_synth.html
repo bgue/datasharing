@@ -2,61 +2,36 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Clockwork — Sonic Suite</title>
-  <script src="sonic-unlock.js"></script><script>window.sonicFullRate = true;</script>
-  <link rel="stylesheet" href="vendor/fonts.css">
-  <style>
-    body { font-family: 'Inter', sans-serif; background: #120f0b; color: #f5efe6; }
-    .mono { font-family: 'JetBrains Mono', monospace; }
-    input[type="range"] { accent-color: #eab308; cursor: pointer; }
-    canvas { touch-action: none; }
-  </style>
-  <style id="sonic-suite-theme-tokens">
-    :root {
-      --synth-bg: #080c14;
-      --synth-panel: #101624;
-      --synth-panel-alt: #0c111c;
-      --synth-border: rgba(148, 163, 184, 0.18);
-      --synth-accent: #38bdf8;
-      --synth-accent-2: #a78bfa;
-      --synth-text: #f1f5f9;
-      --synth-muted: #94a3b8;
-      --synth-radius: 14px;
-      --font-ui: 'Inter', system-ui, -apple-system, sans-serif;
-      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
-    }
-  </style>
+  <script>window.sonicFullRate = true;</script><script src="sonic-unlock.js"></script>
   <link rel="stylesheet" href="vendor/suite.css">
-<link rel="stylesheet" href="sonic-layout.css">
+  <link rel="stylesheet" href="sonic-page.css">
+  <style>
+    body { --accent: #fbbf24; --bg: #0f0c08; --panel: #1a1510; --panel2: #2b231a; --line: rgba(251,191,36,.2); --dim: #c4b394; }
+    .stage.box canvas { cursor: pointer; } #ratchetBurstBtn { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; } #ratchetBurstBtn:active { background: #e11d48; }
+    .pre { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 6px 0; } .pre button.b { min-height: 46px; font-size: 14px; }
+    .even button.b { min-height: 54px; font-size: 15px; }
+  </style>
+  <link rel="stylesheet" href="sonic-layout.css">
 </head>
-<body class="min-h-screen flex flex-col bg-[#120f0b] text-amber-50">
+<body>
 <script src="sonic-family.js"></script>
-  <header class="border-b border-amber-900/40 bg-[#1a1510] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
-    <div class="flex items-center gap-3">
-      <div class="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-400/50 flex items-center justify-center mono text-xs font-bold text-amber-300">
-        #10
-      </div>
-      <div>
-        <h1 class="text-sm sm:text-base font-bold tracking-tight text-amber-100">Clockwork <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span></h1>
-        <p class="text-[11px] text-amber-200/60">Every tooth is a note. Take some out to make a rhythm.</p>
-      </div>
-    </div>
-
-    <div class="flex flex-wrap items-center gap-2">
-      <button id="windBtn" class="px-3.5 py-1.5 rounded-lg font-semibold text-xs bg-amber-500 hover:bg-amber-400 text-stone-950 transition shadow-lg shadow-amber-500/20">
-        ▶ Wind it up
-      </button>
-      <button id="ratchetBurstBtn" class="px-3 py-1.5 rounded-lg font-semibold text-xs bg-rose-600 hover:bg-rose-500 text-white transition">
-        ⚙ Hold for a fast roll
-      </button>
-      <select id="rootSelect" class="bg-stone-900 border border-amber-900/60 rounded-lg px-2 py-1.5 text-xs text-amber-200">
-        <option value="55">Key: A</option>
-        <option value="61.74" selected>Key: B</option>
-        <option value="73.42">Key: D</option>
-        <option value="82.41">Key: E</option>
-      </select>
-      <select id="modeSelect" class="bg-stone-900 border border-amber-900/60 rounded-lg px-2 py-1.5 text-xs text-amber-300">
+<main class="wrap two">
+  <header><h1>Clockwork <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Every tooth is a note. Tap one to take it out.</small></h1><div class="row"><span class="badge">#10</span><a class="home" href="index.html">← All synths</a></div></header>
+  <section class="panel">
+    <div class="stage box"><canvas id="gearCanvas" aria-label="Three gears. Tap a tooth to add or remove it"></canvas></div>
+    <button class="go-big" id="windBtn" type="button">▶ Wind it up</button>
+    <div class="even"><button class="b" id="ratchetBurstBtn" type="button">Hold for a fast roll</button></div>
+  </section>
+  <section class="panel row">
+    <label class="t">Key <select id="rootSelect">
+        <option value="55">A</option>
+        <option value="61.74" selected>B</option>
+        <option value="73.42">D</option>
+        <option value="82.41">E</option>
+      </select></label>
+    <label class="t wide">Notes <select id="modeSelect">
         <optgroup label="Simple">
           <option value="octaves">Octaves (easiest)</option>
           <option value="fifths" selected>Fifths (open &amp; strong)</option>
@@ -82,89 +57,20 @@
           <option value="wholetone">Floating (whole tone)</option>
           <option value="hungarian">Mysterious (Hungarian minor)</option>
         </optgroup>
-      </select>
-    </div>
-  </header>
-
-  <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3 p-3 max-w-7xl w-full mx-auto">
-    <section class="lg:col-span-8 flex flex-col gap-3">
-      <div class="relative rounded-2xl border border-amber-900/40 bg-[#0d0a07] overflow-hidden shadow-2xl flex-1 min-h-[380px] sm:min-h-[450px]">
-        <canvas id="gearCanvas" class="w-full h-full block cursor-pointer"></canvas>
-        <div class="absolute top-3 left-3 pointer-events-none" style="display:none">
-          <span class="text-[11px] mono bg-stone-950/85 border border-amber-900/50 px-2.5 py-1 rounded text-amber-300">
-            Tap a tooth to add or remove it
-          </span>
-        </div>
-
-        <!-- 4-Macro Telemetry HUD -->
-        <div class="absolute bottom-3 inset-x-3 grid grid-cols-2 sm:grid-cols-4 gap-2 pointer-events-none" style="display:none">
-          <div class="bg-stone-950/85 border border-amber-900/40 rounded-lg px-2.5 py-1.5">
-            <div class="flex justify-between text-[10px] uppercase text-amber-200/60"><span>Energy</span><span id="mEnergy" class="mono text-amber-400">0.68</span></div>
-            <div class="w-full h-1 bg-stone-800 rounded mt-1"><div id="bEnergy" class="h-full bg-amber-400 w-2/3"></div></div>
-          </div>
-          <div class="bg-stone-950/85 border border-amber-900/40 rounded-lg px-2.5 py-1.5">
-            <div class="flex justify-between text-[10px] uppercase text-amber-200/60"><span>Tension</span><span id="mTension" class="mono text-rose-400">0.45</span></div>
-            <div class="w-full h-1 bg-stone-800 rounded mt-1"><div id="bTension" class="h-full bg-rose-400 w-1/2"></div></div>
-          </div>
-          <div class="bg-stone-950/85 border border-amber-900/40 rounded-lg px-2.5 py-1.5">
-            <div class="flex justify-between text-[10px] uppercase text-amber-200/60"><span>Height</span><span id="mRegister" class="mono text-emerald-400">1.50x</span></div>
-            <div class="w-full h-1 bg-stone-800 rounded mt-1"><div id="bRegister" class="h-full bg-emerald-400 w-3/5"></div></div>
-          </div>
-          <div class="bg-stone-950/85 border border-amber-900/40 rounded-lg px-2.5 py-1.5">
-            <div class="flex justify-between text-[10px] uppercase text-amber-200/60"><span>Swing</span><span id="mBalance" class="mono text-cyan-400">0.20</span></div>
-            <div class="w-full h-1 bg-stone-800 rounded mt-1"><div id="bBalance" class="h-full bg-cyan-400 w-1/3"></div></div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="lg:col-span-4 flex flex-col gap-3">
-      <div class="rounded-xl border border-amber-900/40 bg-[#1a1510] p-3.5 flex flex-col gap-2.5">
-        <h2 class="text-xs font-bold uppercase tracking-wider text-amber-400 border-b border-amber-900/30 pb-1.5">1 · The gears</h2>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-amber-100/80"><span>Speed</span><span id="bpmVal" class="mono text-amber-400">122 BPM</span></span>
-          <input id="bpmSlider" type="range" min="20" max="175" step="1" value="122" />
-        </label>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-amber-100/80"><span>Swing (straight to wobbly)</span><span id="swingVal" class="mono text-amber-400">20%</span></span>
-          <input id="swingSlider" type="range" min="0" max="0.65" step="0.01" value="0.20" />
-        </label>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-amber-100/80"><span>Soft to snappy</span><span id="biteVal" class="mono text-rose-400">55%</span></span>
-          <input id="biteSlider" type="range" min="0.1" max="1" step="0.02" value="0.55" />
-        </label>
-      </div>
-
-      <div class="rounded-xl border border-amber-900/40 bg-[#1a1510] p-3.5 flex flex-col gap-2.5">
-        <h2 class="text-xs font-bold uppercase tracking-wider text-amber-400 border-b border-amber-900/30 pb-1.5">2 · Ready-made rhythms</h2>
-        <div class="grid grid-cols-2 gap-2">
-          <button data-preset="clockwork" class="preset-btn px-2.5 py-1.5 rounded bg-stone-800 hover:bg-stone-700 text-xs font-medium text-amber-200"> Tidy clock</button>
-          <button data-preset="syncopated" class="preset-btn px-2.5 py-1.5 rounded bg-stone-800 hover:bg-stone-700 text-xs font-medium text-amber-200">Broken toy</button>
-          <button data-preset="kraut" class="preset-btn px-2.5 py-1.5 rounded bg-stone-800 hover:bg-stone-700 text-xs font-medium text-amber-200">Fast road</button>
-          <button data-preset="all" class="preset-btn px-2.5 py-1.5 rounded bg-stone-800 hover:bg-stone-700 text-xs font-medium text-amber-200">Every tooth</button>
-        </div>
-      </div>
-
-      <div class="rounded-xl border border-amber-900/40 bg-[#1a1510] p-3.5 flex flex-col gap-2.5">
-        <h2 class="text-xs font-bold uppercase tracking-wider text-emerald-400 border-b border-amber-900/30 pb-1.5">3 · Sound</h2>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-amber-100/80"><span>Echo</span><span id="echoVal" class="mono text-amber-400">30%</span></span>
-          <input id="echoSlider" type="range" min="0" max="0.75" step="0.01" value="0.30" />
-        </label>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="flex justify-between text-amber-100/80"><span>Volume</span><span id="volVal" class="mono text-white">80%</span></span>
-          <input id="volSlider" type="range" min="0" max="1" step="0.01" value="0.80" />
-        </label>
-        <div class="grid grid-cols-2 gap-2 pt-1">
-          <button id="exportBtn" class="px-2.5 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 border border-amber-900/40 text-xs font-medium">⬇ Save sound</button>
-          <label class="px-2.5 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 border border-amber-900/40 text-xs font-medium text-center cursor-pointer">
-            ⬆ Load sound
-            <input id="importInput" type="file" accept=".json" class="hidden" />
-          </label>
-        </div>
-      </div>
-    </section>
-  </main>
+      </select></label>
+  </section>
+  <section class="panel">
+    <p class="hint" style="margin-top:0">Rhythms to start from</p>
+    <div class="pre"><button class="b preset-btn" data-preset="clockwork" type="button">Tidy clock</button><button class="b preset-btn" data-preset="syncopated" type="button">Broken toy</button><button class="b preset-btn" data-preset="kraut" type="button">Fast road</button><button class="b preset-btn" data-preset="all" type="button">Every tooth</button></div>
+      <label class="slide"><span>BPM</span><input id="bpmSlider" type="range" min="20" max="175" step="1" value="122" /><b id="bpmVal">122</b></label>
+      <label class="slide"><span>Swing</span><input id="swingSlider" type="range" min="0" max="0.65" step="0.01" value="0.20" /><b id="swingVal">20%</b></label>
+      <label class="slide"><span>Soft to snappy</span><input id="biteSlider" type="range" min="0.1" max="1" step="0.02" value="0.55" /><b id="biteVal">55%</b></label>
+      <label class="slide"><span>Echo</span><input id="echoSlider" type="range" min="0" max="0.75" step="0.01" value="0.30" /><b id="echoVal">30%</b></label>
+      <label class="slide"><span>Volume</span><input id="volSlider" type="range" min="0" max="1" step="0.01" value="0.80" /><b id="volVal">80%</b></label>
+    <div hidden><button id="exportBtn" type="button"></button><input id="importInput" type="file" accept=".json" /></div>
+  </section>
+  <div hidden><i id="mEnergy"></i><i id="bEnergy"></i><i id="mTension"></i><i id="bTension"></i><i id="mRegister"></i><i id="bRegister"></i><i id="mBalance"></i><i id="bBalance"></i></div>
+</main>
 
   <script>
     const MODES = {
@@ -287,7 +193,7 @@
     document.getElementById('modeSelect').addEventListener('change', (e) => { currentMode = e.target.value; });
     document.getElementById('bpmSlider').addEventListener('input', (e) => {
       bpm = Number(e.target.value);
-      document.getElementById('bpmVal').textContent = `${bpm} BPM`;
+      document.getElementById('bpmVal').textContent = bpm;
     });
     document.getElementById('swingSlider').addEventListener('input', (e) => {
       swing = Number(e.target.value);
