@@ -109,12 +109,13 @@ jobs:
       - run: npm test -- --test-concurrency=2
 
   safari:
-    # On Linux it runs at once and finds most things. On a Mac it is closest to the real Safari, but one is not always free.
+    # On Linux it runs at once and finds most things. On a Mac it is closest to the real Safari, and GitHub's Intel Macs are
+    # the ones to ask for: those with Apple chips (macos-latest) were never free in 16 runs, and GitHub gives up after 15 minutes.
     name: Safari's engine on ${{ matrix.on }}
     needs: build
     strategy:
       fail-fast: false
-      matrix: { on: [ubuntu-latest, macos-latest] }
+      matrix: { on: [ubuntu-latest, macos-15-intel] }
     runs-on: ${{ matrix.on }}
     timeout-minutes: 40
     env: { GRIDLET_BROWSER: webkit }
