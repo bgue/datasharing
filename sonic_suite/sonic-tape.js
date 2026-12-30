@@ -397,8 +397,8 @@
   var inside = 0;
   function put(ev) { if (rec.e.length < MAX_EVENTS) rec.e.push(ev); }
   function tapeMs(t, early) { var x = t - rec.t0; return x > -0.12 && x < 0 && early ? 0 : Math.round(x * 1000); }
-  function snap(ms) {   // to the nearest 16th. The very end belongs to the start.
-    if (!rec.snap || ms < 0) return ms; var q = 15000 / tapeBpm, x = Math.round(Math.round(ms / q) * q); return x >= rec.ms - 1 ? 0 : x;
+  function snap(ms) {   // to the nearest 16th, or twelfth of a bar when the page is counting in twelves (core.grid). The very end belongs to the start.
+    if (!rec.snap || ms < 0) return ms; var q = (window.core && window.core.grid === 12 ? 20000 : 15000) / tapeBpm, x = Math.round(Math.round(ms / q) * q); return x >= rec.ms - 1 ? 0 : x;
   }
   function byHand(c) { return c.hand || !(c.auto || c.time != null); }
   function snaps() {   // is there anything on this synth for it to move?

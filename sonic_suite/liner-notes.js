@@ -585,11 +585,14 @@ const LINER = [
 
 { n: 57, name: "Compass Bells", who: "Church towers and handbells, 1600s to now",
   from: ["In a lot of English churches every bell has its own rope and its own person. Nobody plays the tune alone. You stand in a circle, know which bell is yours, and pull when it is your turn. They have been doing it since the 1600s.",
-    "Handbells were a way to practise indoors, without waking up the whole village."],
+    "Handbells were a way to practise indoors, without waking up the whole village.",
+    "In Ghana the Ewe have an iron bell with two sides, one high and one low, called a gankogui. The person holding it plays one short pattern over and over while the drums and the singing go on around it. Press Bell pattern to hear one like it."],
   did: ["Mussorgsky wrote \"The Great Gate of Kiev\" for the piano, and the big chords sound like church bells. In the orchestra version there are real bells at the end."],
   fig: {"t":"bars","v":[0.1,0.21,0.33,0.49,0.61,0.78,0.89,1],"lab":["C","D","E","G","A","C","D","E"],"cap":"The eight bells, going clockwise from the front. The scale has five notes, so the sixth bell is the first one again, higher up."},
   theory: ["The five-note scale leaves out the notes that clash, so any two bells sound fine together. Change the scale and some neighbours start to rub.",
-    "A harder hit is brighter as well as louder. It wakes up more of the high notes in the metal, and those die away first."],
+    "A harder hit is brighter as well as louder. It wakes up more of the high notes in the metal, and those die away first.",
+    "The bell pattern has twelve steps in a bar. Twelve splits into three groups of four or four groups of three, so you can stomp either way and both fit. Turn on Stomp and swap between them.",
+    "Count the gaps between its seven hits and you get 2, 2, 1, 2, 2, 2, 1. The gaps between the notes of a major scale are the same."],
   tryit: "Learn three bells: the front, the one on your right and the one behind you. Shut your eyes and play them in any order you like. Then add a fourth.",
   listen: [["Mike Oldfield","Tubular Bells","1973"],["Arvo Pärt","Cantus in Memory of Benjamin Britten","1977, one bell and strings"],["Mussorgsky","The Great Gate of Kiev","1874, find a version with an orchestra"]] },
 
