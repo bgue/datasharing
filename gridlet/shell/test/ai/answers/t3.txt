@@ -1,0 +1,17 @@
+dialog [New item]
+  field item "Item" needed
+  field price "Price" as number needed
+  field quantity "Many" as number start 1
+  buttons "Add", "Cancel"
+  on check
+    if dialog.price > 100 then
+      mark dialog.price with "Too much."
+    end
+  end
+end
+on click of [New item]
+  open [New item] into a
+  if a.button is "Add" then
+    insert row in Stock with item: a.item, price: a.price, quantity: a.quantity
+  end
+end

@@ -1,0 +1,14 @@
+on click of [Get prices]
+  call shop.prices into a
+  if a.ok then
+    repeat for each x in a.data.prices
+      repeat for each row in Stock
+        if row.item is x.item then
+          set row.price to x.price
+        end
+      end
+    end
+  else
+    tell a.message
+  end
+end

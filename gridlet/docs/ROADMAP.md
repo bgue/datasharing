@@ -138,6 +138,7 @@ In this order, each useful alone. SPEC 8.7 has the shape of each.
 | 1 | **Collecting only** | Small | Asked for; the main use of offline forms |
 | 2 | **Help, titles, `show if`, choices from a sheet** | Medium; changes C1 | Needed before any other format can be read well |
 | 3 | **SurveyJS**: plain answers, then opening forms, then saving them | Small, then medium | Existing endpoints work unchanged |
+| 4 | **Steps an entry goes through** (a state machine for each kind of form, with comments and a history) | Medium | Works today with two sheets and a script (LANGUAGE, "Steps an entry goes through"). Missing: the author's name from the host in scripts, a sheet that only scripts can write to, sending each step to the service so that it can check it, different fields to fill in at each step, and the steps drawn as a chart |
 
 **Gate:** 20 public SurveyJS forms open with every difference in the report, and one endpoint accepts both kinds of entry. On a shared tablet, nothing from the last person can be found on the device after it was accepted.
 

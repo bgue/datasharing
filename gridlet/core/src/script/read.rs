@@ -137,6 +137,13 @@ impl<'a> Cursor<'a> {
     fn ended(&self) -> bool { self.peek().t == T::End }
     fn wrong(&self, sentence: String) -> Mistake { let t = self.peek(); Mistake { line: self.n, at: t.at, end: t.end, sentence } }
     fn need(&mut self, w: &str, sentence: &str) -> Res<()> { if self.take(w) { Ok(()) } else { Err(self.wrong(sentence.into())) } }
+    /// As `done`, after a name that begins at `from` and may have been written without its brackets.
+    fn named(&self, from: Tok) -> Res<()> {
+        let t = self.peek();
+        if t.t != T::Word || !matches!(from.t, T::Word) { return self.done() }
+        let end = self.toks[self.p..].iter().take_while(|t| t.t == T::Word).last().map_or(t.to, |t| t.to);
+        Err(Mistake { line: self.n, at: from.at, end: t.end, sentence: words::brackets(&self.text[from.from..end]) })
+    }
     fn done(&self) -> Res<()> { if self.ended() { Ok(()) } else { Err(self.wrong(words::extra(self.slice(self.peek())))) } }
 
     /// As much of the line as makes an expression.
@@ -181,6 +188,7 @@ fn event(l: &mut Cursor) -> Res<Event> {
         l.need(w, words::EVENT)?;
         let from = l.peek();
         l.expr()?;
+        l.named(from)?;
         let text = l.text[from.from..l.peek().from].trim();
         Ok(if from.t == T::Bracket && from.to - from.from == text.len() { text[1..text.len() - 1].to_string() } else { text.to_string() })
     };
@@ -233,6 +241,7 @@ impl<'a> Reader<'a> {
             let word = l.word().to_lowercase();
             if matches!(word.as_str(), "end" | "else" | "otherwise" | "on" | "to" | "dialog") || self.mistakes.len() > ENOUGH { break }
             self.p += 1;
+            if matches!(out.last(), Some(Stmt { what: What::Undo, .. })) { self.mistakes.push(Cursor::new(line).wrong(words::AFTER_UNDO.into())) }
             if let Some(what) = self.statement(&word, &mut l) { out.push(Stmt { line: l.n, what }) }
         }
         out
@@ -255,7 +264,8 @@ impl<'a> Reader<'a> {
     fn dialog(&mut self, l: &mut Cursor<'a>) -> Option<Dialog> {
         let line = l.n;
         l.p += 1;
-        let name = l.label(words::DIALOG_NAME).and_then(|n| { l.done()?; Ok(n.0) });
+        let from = l.peek();
+        let name = l.label(words::DIALOG_NAME).and_then(|n| { l.named(from)?; Ok(n.0) });
         let name = self.note(name);
         let mut d = Dialog { line, name: name.clone().unwrap_or_default(), title: None, parts: vec![], buttons: vec![], check: vec![], changes: vec![] };
         let (mut checks, before) = (false, self.mistakes.len());

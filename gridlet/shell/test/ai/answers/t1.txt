@@ -1,0 +1,14 @@
+on click of [Discount]
+  ask "Off?" as number into p
+  if isblank(p) then
+    stop
+  end
+  set n to 0
+  repeat for each row in Stock
+    if row.quantity > 10 then
+      set row.price to row.price * (1 - p / 100)
+      add 1 to n
+    end
+  end
+  tell n & " changed."
+end

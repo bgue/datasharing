@@ -1,0 +1,6 @@
+on change of Stock.price
+  if row.price < 0 then
+    tell "No."
+    undo
+  end
+end

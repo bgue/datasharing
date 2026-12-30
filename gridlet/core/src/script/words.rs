@@ -55,6 +55,7 @@ pub(super) const CHAIN: &str = "There are too many parts here. Split it up.";
 // While running
 pub(super) const TOO_DEEP: &str = "Functions are calling each other more than 150 deep. Does one call itself without end?";
 pub(super) const WAITING: &str = "Some values aren't ready yet.";
+pub(super) const AFTER_UNDO: &str = "undo ends the script, so this never runs. Put it before undo.";
 pub(super) const UNDO: &str = "undo is only for on change of …, where it takes back that change.";
 pub(super) const SUBMIT_TO: &str = "Say which service it goes to, such as submit row to orders.";
 pub(super) const ROWS_WHAT: &str = "This needs rows: row, a sheet such as Orders, or rows such as 2:5.";
@@ -62,6 +63,7 @@ pub(super) const AFTER_SORT: &str = "Rows can't be sent or checked after the sam
 pub(super) const TOO_MANY_ROWS: &str = "That is more than 1,000 rows. Send them in smaller parts.";
 pub(super) const MARK_WITH: &str = "Say what is wrong, such as mark row.quantity with \"Too many.\"";
 pub(super) const MARK_WHAT: &str = "mark needs row, or a column of it such as row.quantity.";
+pub(super) const MARK_FIELD: &str = "In a dialog, mark needs dialog, or a field of it such as dialog.quantity.";
 pub(super) const MARK_WHERE: &str = "mark is only for on check of ….";
 pub(super) const LOOKING: &str = "on check only looks and marks. It can't change cells, ask, or call.";
 pub(super) const DIALOG_NAME: &str = "Give the dialog a name, such as dialog [New order].";
@@ -84,6 +86,8 @@ pub(super) const NOT_A_CHOICE: &str = "That isn't one of the choices.";
 pub(super) fn no_end(word: &str) -> String { format!("This {word} has no end. Add a line that says end.") }
 pub(super) fn stray(word: &str) -> String { format!("There's nothing open here for this {word}.") }
 pub(super) fn alone(word: &str) -> String { format!("{word} stands on a line of its own.") }
+pub(super) fn brackets(name: &str) -> String { format!("A name of more than one word goes in brackets: [{name}].") }
+pub(super) fn field(name: &str) -> String { format!("{name} is a field of this dialog. Write dialog.{name}.") }
 pub(super) fn extra(found: &str) -> String { format!("I don't understand \"{found}\" here.") }
 pub(super) fn unknown_word(word: &str) -> String { format!("I don't know the word \"{word}\". A line starts with a word like set, if, repeat or tell.") }
 pub(super) fn use_set(name: &str) -> String { format!("To change something, write: set {name} to ….") }

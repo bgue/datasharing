@@ -472,16 +472,17 @@ impl<'a> Maker<'a> {
                 self.convert(text, said, Step::Text);
                 let e = Ex::new(x, self.sigs);
                 let n = x.root();
+                let what = if self.fields.is_some() { words::MARK_FIELD } else { words::MARK_WHAT };
                 let (row, path) = match e.kind(n) {
                     Kind::Name(name) if self.fields.is_some() && name.eq_ignore_ascii_case("dialog") => (self.vars["dialog"], help::ALL),
-                    Kind::Name(name) => match self.vars.get(&name.to_lowercase()) { Some(&v) if self.rowy[v as usize] != Rowy::Never => (v, help::ALL), _ => { self.wrong::<()>(&e, n, words::MARK_WHAT); return } },
+                    Kind::Name(name) => match self.vars.get(&name.to_lowercase()) { Some(&v) if self.rowy[v as usize] != Rowy::Never => (v, help::ALL), _ => { self.wrong::<()>(&e, n, if self.is_field(name) { words::field(name) } else { what.into() }); return } },
                     Kind::Dot(_, name) => match self.named(&e, n) {
                         Some(Named::Place(Place::Column { row, .. })) => { let p = self.path(vec![name.clone()]); (row, p) }
                         Some(Named::Path(row, path)) => (row, path),
-                        Some(_) => { self.wrong::<()>(&e, n, words::MARK_WHAT); return }
+                        Some(_) => { self.wrong::<()>(&e, n, what); return }
                         None => return,
                     },
-                    _ => { self.wrong::<()>(&e, n, words::MARK_WHAT); return }
+                    _ => { self.wrong::<()>(&e, n, what); return }
                 };
                 self.help(help::FAULT, [H::Var(row), H::Var(said), H::Num(path)]);
             }
@@ -717,6 +718,7 @@ impl<'a> Maker<'a> {
 
     // Names
 
+    fn is_field(&self, name: &str) -> bool { self.fields.as_ref().is_some_and(|f| f.contains(&name.to_lowercase())) }
     fn named(&mut self, e: &Ex, n: N) -> Maybe<Named> {
         match e.kind(n) {
             Kind::Name(name) => {
@@ -726,6 +728,7 @@ impl<'a> Maker<'a> {
                     "dialog" => self.wrong(e, n, words::DIALOG_WHERE),
                     "cell" | "reply" => self.wrong(e, n, words::later(&low)),
                     "problem" => self.wrong(e, n, words::PROBLEM_WHERE),
+                    _ if self.is_field(name) => self.wrong(e, n, words::field(name)),
                     _ => self.wrong(e, n, words::unknown(name)),
                 }
             }
@@ -765,7 +768,7 @@ impl<'a> Maker<'a> {
                         let Some(sheet) = self.book.sheet(first) else {
                             let low = first.to_lowercase();
                             let known = matches!(low.as_str(), "cell" | "reply" | "dialog");
-                            return self.wrong(e, *x, if low == "dialog" { words::DIALOG_WHERE.into() } else if known { words::later(&low) } else { words::no_sheet(first) });
+                            return self.wrong(e, *x, if low == "dialog" { words::DIALOG_WHERE.into() } else if low == "row" && self.is_field(name) { words::field(name) } else if known { words::later(&low) } else { words::no_sheet(first) });
                         };
                         match self.book.column(sheet, name) { Some(col) => Some(Named::Area(Area { sheet, col, cols: 1, rows: None })), None => self.wrong(e, n, words::no_column(name)) }
                     }

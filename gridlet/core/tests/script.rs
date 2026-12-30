@@ -434,6 +434,20 @@ fn lists_have_a_limit() {
     assert_eq!(sentence, "Can't use \"Tea\" as a number.");
 }
 #[test]
+fn mistakes_of_people_and_agents_who_guess_at_dialogs_and_names() {
+    let d = |check: &str| format!("dialog [D]\nfield price \"P\" as number\non check\n{check}\nend\nend\non open\nopen [D] into a\nend");
+    for (source, line, part) in [
+        ("dialog New item\nfield a \"A\"\nend".to_string(), 1, "in brackets: [New item]."), ("on click of Get the prices # now\nend".into(), 1, "in brackets: [Get the prices]."), ("on change of Unit price\nend".into(), 1, "[Unit price]"),
+        ("on click of Go = 3 4\nend".into(), 1, "I don't understand \"4\""),
+        (d("if price > 1 then\nend"), 4, "Write dialog.price."), (d("if row.price > 1 then\nend"), 4, "Write dialog.price."), (d("mark price with \"x\""), 4, "Write dialog.price."), (d("mark row.price with \"x\""), 4, "Write dialog.price."), (d("mark 5 with \"x\""), 4, "a field of it such as dialog.quantity"),
+        ("on change of a1\nif a1 < 0 then\nundo\ntell 1\nend\nend".into(), 4, "Put it before undo"),
+        (d("if cost > 1 then\nend"), 4, "Nothing here is called \"cost\""),
+    ] {
+        let m = script::compile(&source, &Bench::new().book).err().unwrap_or_default();
+        assert!(m.iter().any(|m| m.line == line && m.sentence.contains(part)), "{source}: {m:?}");
+    }
+}
+#[test]
 fn mistakes_have_a_line_and_a_sentence() {
     for (body, line, part) in [
         ("tell \"a\nset x to 1", 1, "no closing quote"), ("set x to 1 +", 1, "stops too soon"), ("set x 5", 1, "set b2 to 5"), ("x = 5", 1, "write: set x to"), ("shout", 1, "don't know the word \"shout\""),

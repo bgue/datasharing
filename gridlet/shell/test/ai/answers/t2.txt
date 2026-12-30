@@ -1,0 +1,12 @@
+on click of [Reorder]
+  set n to 0
+  repeat for each row in Stock
+    if row.quantity < 5 then
+      insert row in Orders with item: row.item, quantity: 20, day: today()
+      add 1 to n
+    end
+  end
+  if n = 0 then
+    tell "Nothing to order."
+  end
+end

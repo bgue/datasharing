@@ -281,7 +281,7 @@ end
 | `submit X to S` | Checks a row or rows, as they are at that moment, and sends them once the script is done. `X` is `row`, a sheet, or rows such as `2:5`, up to 1,000. Not after `sort` in the same script |
 | `check X` | Runs the checks. If any fail, that is a problem like any other: it ends the script, or `try` catches it |
 | `mark X with Y` | In `on check`: says what is wrong with a column of the row, such as `row.quantity`, or with all of `row` |
-| `undo` | Only in `on change of …`: takes back that change and all that the script did, and ends it |
+| `undo` | Only in `on change of …`: takes back that change and all that the script did, and ends it. A `tell` goes before it |
 | `give X` | Returns a value from a `to` function and leaves it |
 | `stop` | Ends the script and keeps its changes |
 
@@ -295,6 +295,49 @@ end
 - `on check of` runs for each row when it is submitted, from a form, a script or the host, after the column's own checks. It only looks and marks: it can't change cells, ask or call.
 - `on reply from` runs once for each entry the service has taken, after its values are in the row.
 - In `on click of`, `row` is the row the person is on.
+
+**Steps an entry goes through**
+
+A state machine is two sheets and one short script. `Steps` says what may happen: `from`, `action`, `to`. `History` keeps who did what, when and why, one row for each step, like commits. The people who own the process change `Steps`; nobody touches the script.
+
+```
+on click of [Next step]
+  set choices to list()
+  repeat for each s in Steps
+    if s.from is row.state then
+      add s.action to choices
+    end
+  end
+  if howmany(choices) = 0 then
+    tell "This one is finished."
+    stop
+  end
+  ask "What happens now?" from choices into action
+  if isblank(action) then
+    stop
+  end
+  ask "Why? This is kept in the history." into comment
+  if isblank(comment) then
+    tell "Every step needs a comment."
+    stop
+  end
+  ask "Who are you?" into author
+  set before to row.state
+  repeat for each s in Steps
+    if s.from is before and s.action is action then
+      set row.state to s.to
+      insert row in History with entry: row.id, from: before, to: s.to, author: author, comment: comment, when: now()
+    end
+  end
+end
+
+on change of Requests.state
+  tell "Use Next step to change this."
+  undo
+end
+```
+
+The name is what the person types, and someone can still edit `History` by hand or undo a step. Where that matters, the service has to check and keep the steps too.
 
 **Rules that make it safe to experiment**
 
@@ -383,6 +426,13 @@ NAME       = letter { letter | digit | "_" } | "[" { any except "]" } "]" ;
 11. Letters of any alphabet can be used in names. In a cell, a line break counts as a space.
 12. A formula can hold 8,192 characters and 64 levels of brackets, functions and `if`s. Beyond that is a problem with a sentence, never a crash.
 13. Statement and dialog words such as `text`, `from`, `start` and `row` are special only where the grammar expects them. They can be used as names.
+14. A name of more than one word, or one that looks like a cell, goes in brackets everywhere: `on click of [New item]`, `dialog [New item]`, `row.[unit price]`.
+15. `repeat for each row in Orders` goes over a sheet's rows, and `row.price` reads or changes a column. In `on click of`, `row` is the row the person is on; in `on change of Orders.price`, the row that changed.
+16. Inside a dialog its fields are `dialog.price`. `on check` runs when the first button is pressed. It only looks: `mark dialog.price with "…"` refuses that answer.
+17. A dialog does nothing by itself. A handler opens it and uses the answer: `open [New item] into answer`, then `if answer.button is "Add" then` and `answer.price`. `answer.button` is blank if it was closed. So is the answer to a closed `ask`.
+18. `call … into answer` waits. The answer has `answer.ok`, `answer.message` and `answer.data`; a failed call doesn't stop the script.
+19. `undo` ends the script, so `tell` why before it.
+20. Functions are those of formulas: `today()`, `now()`, `isblank(x)`, `text(x, "0.00")`, `list(…)`, `howmany(list)`, `join(list, ", ")`, and Excel's own.
 
 **Still open for round 3:** assigning a list to `a1:b2`; whether `select` events are useful; how scripts read when keywords are translated.
 
