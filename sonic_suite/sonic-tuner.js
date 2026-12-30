@@ -57,11 +57,19 @@
       if (S.length) words(cents > 150 ? 'Much too high. Loosen it.' : cents < -150 ? 'Much too low. Keep tightening.' : cents > 20 ? 'Too high. Loosen it.' : cents < -20 ? 'Too low. Tighten it.' : cents > 0 ? 'Nearly. Loosen it a tiny bit.' : 'Nearly. Tighten it a tiny bit.', cents > 150 ? 'If it feels tight, stop. It could snap.' : small);
       else words(cents > 20 ? 'Too high' : cents < -20 ? 'Too low' : cents > 0 ? 'Nearly. Down a tiny bit.' : 'Nearly. Up a tiny bit.', small);
     }
+    // The sound itself, faint, behind the dial. About four waves of the note, lined up on the tallest peak so it holds still
+    var pic = new Float32Array(4096), tall = .02;
+    function trace(c, w, h, ok) {
+      if (!o.read(pic)) return; var n = pic.length, rate = o.ctx().sampleRate, per = hz && performance.now() - at < 600 ? rate / hz : 0, len = Math.min(2600, per ? per * 4 : rate * .025), end = n - Math.ceil(len) - 2, from = Math.max(0, end - Math.round(per ? per * 1.1 : 400)), k, best = from, peak = 0;
+      for (k = 0; k < n; k += 2) peak = Math.max(peak, Math.abs(pic[k])); tall += (Math.max(.012, peak * 1.15) - tall) * (peak > tall ? .6 : .08); for (k = from; k < end; k++) if (pic[k] > pic[best]) best = k;
+      c.strokeStyle = ok ? '#6ee7b7' : '#facc15'; c.lineJoin = 'round'; c.beginPath(); for (var x = 0; x <= w; x += 1.5) { var p = best + x / w * len, i = Math.floor(p), g = p - i; c.lineTo(x, h / 2 - (pic[i] * (1 - g) + (pic[i + 1] || 0) * g) / tall * h * .42); }
+      c.globalAlpha = .07; c.lineWidth = 9; c.stroke(); c.globalAlpha = .26; c.lineWidth = 2; c.stroke(); c.globalAlpha = 1;
+    }
     o.canvas(cv, function (c, w, h, dt) {
       if (!on) return; var now = performance.now(), live = hz && now - at < 2500, busy = now < deafTo, fresh = now - at < 400 || busy, R = Math.min(w * .44, h * .84), x0 = w / 2, y0 = (h + R * 1.0) / 2, ok = target && live && (held > 0 || wonNow), ang = function (q) { return -Math.PI / 2 + Math.max(-54, Math.min(54, q)) / 50 * 1.05; }, X = function (q, r) { return x0 + Math.cos(ang(q)) * r; }, Y = function (q, r) { return y0 + Math.sin(ang(q)) * r; };
       shown += ((live ? cents : 0) - shown) * (1 - Math.exp(-dt * 12)); glow *= Math.exp(-dt * 1.2); c.fillStyle = '#070a0e'; c.fillRect(0, 0, w, h);
       if (ok || glow > .02) { var g = c.createRadialGradient(x0, y0 - R * .4, 10, x0, y0 - R * .4, w * .7); g.addColorStop(0, 'rgba(16,185,129,' + (.22 + glow * .4) + ')'); g.addColorStop(1, 'rgba(16,185,129,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); }
-      var band = target && target.i == null ? 8 : 5; c.lineCap = 'butt'; c.lineWidth = Math.max(12, R * .07); c.strokeStyle = '#1e2937'; c.beginPath(); c.arc(x0, y0, R, ang(-50), ang(50)); c.stroke(); c.strokeStyle = ok ? '#34d399' : '#0f766e'; c.lineWidth += 8; c.beginPath(); c.arc(x0, y0, R, ang(-band), ang(band)); c.stroke();
+      trace(c, w, h, ok); var band = target && target.i == null ? 8 : 5; c.lineCap = 'butt'; c.lineWidth = Math.max(12, R * .07); c.strokeStyle = '#1e2937'; c.beginPath(); c.arc(x0, y0, R, ang(-50), ang(50)); c.stroke(); c.strokeStyle = ok ? '#34d399' : '#0f766e'; c.lineWidth += 8; c.beginPath(); c.arc(x0, y0, R, ang(-band), ang(band)); c.stroke();
       for (var q = -50; q <= 50; q += 10) { c.strokeStyle = q ? '#475569' : '#f8fafc'; c.lineWidth = q ? 2 : 3; c.beginPath(); c.moveTo(X(q, R * (q ? .92 : .9)), Y(q, R * (q ? .92 : .9))); c.lineTo(X(q, R * 1.05), Y(q, R * 1.05)); c.stroke(); }
       c.fillStyle = '#cbd5e1'; c.font = '700 14px system-ui,sans-serif'; c.textAlign = 'left'; c.fillText('◀ Low', 12, h - 12); c.textAlign = 'right'; c.fillText('High ▶', w - 12, h - 12);
       if (live) { c.globalAlpha = fresh ? 1 : .35; c.strokeStyle = c.fillStyle = ok ? '#34d399' : '#facc15'; c.lineWidth = 6; c.lineCap = 'round'; c.beginPath(); c.moveTo(X(shown, R * .62), Y(shown, R * .62)); c.lineTo(X(shown, R * 1.02), Y(shown, R * 1.02)); c.stroke(); c.globalAlpha = 1; }
