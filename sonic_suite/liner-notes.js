@@ -492,7 +492,9 @@ const LINER = [
   fig: {"t":"grid","rows":[["Hat","x.x.x.x.x.x.x.x."],["Snare","....x.......x..."],["Kick","x......x..x....."]],"cap":"One bar. The kick that comes just before the middle is what gives it the lean."},
   theory: ["This runs at about 78 beats a minute, close to a resting heart. The snare is on 2 and 4. Those are the backbeats, and nearly all rock and hip hop puts the snare there.",
     "Lazy moves every other sixteenth note a little late. That's swing. At zero it sounds like a machine, and a small amount is enough to change it.",
-    "The piano chords have four notes, not three. The extra one is the seventh, and it's what makes them sound smoky."],
+    "The piano chords have four notes, not three. The extra one is the seventh, and it's what makes them sound smoky.",
+    "Under Record there are eight beats written in the style of people who are good at this. They aren't the real songs. Each one says what to look for if you want to hear the person it's named after.",
+    "Echo burst turns the echo up for one beat and lets it fade. Reggae engineers in Jamaica did this by hand in the 1970s, and the Bristol crews grew up on those records."],
   tryit: "Turn Drums off for eight bars and turn them back on. Then try Lazy at 0 and at 10.",
   listen: [["Massive Attack","Teardrop","1998"],["Portishead","Roads","1994"],["DJ Shadow","Midnight in a Perfect World","1996, made from old records"]] },
 

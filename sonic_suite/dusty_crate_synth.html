@@ -10,6 +10,8 @@
 <style>
   :root { --accent: #fbbf24; }
   .stage canvas { height: 400px; } .stage .note { bottom: auto; top: 14px; }
+  #about { min-height: 38px; } .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; } .pair label.t, .pair .sp-ctl { gap: 8px; } .pair input, .pair select { flex: 1; min-width: 0; width: 100%; } @media (min-width: 700px) and (max-width: 999px) { #echoRow { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  .echo { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); } .echo b { font-size: 13px; } .echo .sp-ctl { font-size: 13px; }
 </style>
 <link rel="stylesheet" href="sonic-layout.css">
 </head>
@@ -22,12 +24,14 @@
   </header>
   <section class="panel">
     <div class="stage"><canvas id="cv" aria-label="A record player. Rub the record to scratch, or tap the brass buttons to play the horn."></canvas><div class="note" id="note">Drop the needle, or rub the record to scratch</div></div>
-    <div class="row" style="margin-top:10px"><button class="b go" id="go" type="button">▶ Drop the needle</button><button class="b" id="flip" type="button">🎲 Another record</button><span class="badge" id="sidev"></span>
-      <label class="t">Lazy <input id="lazy" type="range" min="0" max="10" /></label><label class="t">Dust <input id="dust" type="range" min="0" max="10" /></label></div>
+    <div class="row" style="margin-top:10px"><button class="b go" id="go" type="button">▶ Drop the needle</button><label class="t wide">Record <select></select></label><button class="b" id="flip" type="button">🎲 Surprise me</button><span class="badge" id="sidev"></span></div>
+    <p class="hint" id="about"></p>
+    <div class="pair"><label class="t">Lazy <input id="lazy" type="range" min="0" max="10" /></label><label class="t">Dust <input id="dust" type="range" min="0" max="10" /></label></div>
     <div class="row" id="parts" style="margin-top:8px"></div>
+    <div class="echo"><b>Echo</b><div class="pair" id="echoRow"><label class="t">Repeats <input id="ring" type="range" min="0" max="10" /></label><label class="t">Timing <select><option value="2">Quick</option><option value="3">Bouncy</option><option value="4">Even</option><option value="6">Slow</option></select></label><button class="b" id="throw" type="button">Echo burst</button></div></div>
     <div class="row" id="sleep" style="margin-top:8px"></div>
     <div class="row" id="seats" style="margin-top:8px"></div>
-    <p class="hint">Tap a part to take it out and tap again to bring it back. Lazy pushes every other note a little late. The same record number always plays the same beat.</p>
+    <p class="hint">Tap a part to take it out and tap again to bring it back. Lazy pushes every other note a little late. Tap Echo burst just after a snare or a note to hear it repeat.</p>
   </section>
 </div>
 
@@ -42,12 +46,63 @@
    Dusty Crate — Sonic Suite #52
    A slow beat that keeps going. The record number picks the drums, the bass
    line and the chords, and parts drop out and come back every eight bars.
-   Loop event: a = chord step 0-15, 16-31 horn, 32-36 drums, 48-63 bass, 64-65 scratch; b = loudness 0-31.
+   Or pick one of the named records: beats written here in the style of somebody
+   (nothing is copied from their songs), each with its own drums, tempo and lead.
+   Loop event: a = chord step 0-15, 16-31 horn, 32-36 drums, 48-63 bass, 64-65 scratch, 66 echo burst; b = loudness 0-31.
    ============================================================ */
 const $ = (id) => document.getElementById(id), clamp = SonicPage.clamp, rr = SonicPage.rr;
 const VOICES = [{ name: '🎹 Electric piano', color: '#fbbf24' }, { name: '🎻 Strings', color: '#fda4af' }, { name: '🗣 Voices', color: '#c4b5fd' }, { name: '🥂 Vibes', color: '#7dd3fc' }];
 const KIND = ['keys', 'pad', 'choir', 'glass'], PARTS = ['Drums', 'Bass', 'Chords', 'Horn', 'Scratches'], DRUMS = ['kick', 'snare', 'hat', 'rim', 'openhat'];
-let side = 33, parts = 31, lazy = 5, dust = 4, spin = 0, spun = 0, push = 0, thump = 0, lit = [0, 0, 0, 0, 0], horn = Array(8).fill(0), pat = null, now16 = 0;
+let side = 33, parts = 31, lazy = 5, dust = 4, spin = 0, spun = 0, push = 0, thump = 0, lit = [0, 0, 0, 0, 0], horn = Array(8).fill(0), pat = null, now16 = 0, rec = 0, ring = 3, gap = 3;
+const recSel = document.querySelector('#go ~ label select'), gapSel = document.querySelector('#echoRow select');
+
+// ---------- The named records ----------
+// Two bars of drums, four bars of everything else. bass: [step, scale step up from the root, loudness]. tune: [step 0-63, scale step].
+// kit: kick [from Hz, to Hz, seconds], snare [Hz, noise Hz, seconds, loudness], hat [Hz, seconds]
+const RECORDS = [
+  { name: 'Massive Attack', bpm: 76, key: 9, scale: 'minor', v: 0, lazy: 2, dust: 3, echo: 34, ring: 5, gap: 3, lead: 'pluck', leadName: 'Harpsichord',
+    kit: { kick: [98, 41, .42], snare: [180, 1500, .2, .4], hat: [6800, .035] },
+    kick: ['x.......x.......', 'x......xx.......'], snare: ['....x.......x...', '....x.......x..g'], hat: ['..x...x...x...x.', '..x...x...x.x.x.'], rim: ['..........x.....', '......x.........'],
+    roots: [0, 0, 5, 3], bass: [[[0, 0, 27], [6, 0, 18], [11, 2, 20]], [[0, 0, 27], [10, 0, 20], [14, -1, 18]]], chord: [0], tune: [[4, 9], [8, 7], [14, 8], [36, 9], [40, 7], [46, 4], [52, 5]],
+    say: 'Slow and heavy, with a bass line that leaves big gaps.', hear: 'Teardrop, 1998' },
+  { name: 'Portishead', bpm: 70, key: 7, scale: 'spooky', v: 0, lazy: 4, dust: 9, echo: 22, ring: 3, gap: 4, lead: 'saw', leadName: 'Theremin',
+    kit: { kick: [140, 52, .24], snare: [232, 2300, .17, .55], hat: [7200, .05] },
+    kick: ['x.....x...x.....', 'x..x......x..x..'], snare: ['....x.......x...', '....x..g....x...'], hat: ['x.x.x.x.x.x.x.x.'], rim: ['................'],
+    roots: [0, 3, 0, 4], bass: [[[0, 0, 26], [3, 0, 16], [8, 2, 20], [14, 1, 17]]], chord: [0, 8], tune: [[8, 7], [16, 9], [24, 8], [40, 7], [48, 6], [56, 7]],
+    say: 'Like a spy film on a worn-out record. The high wobbly part copies a theremin.', hear: 'Roads, 1994' },
+  { name: 'Björk', bpm: 84, key: 1, scale: 'lydian', v: 1, lazy: 0, dust: 0, echo: 26, ring: 4, gap: 3, lead: 'bell', leadName: 'Music box',
+    kit: { kick: [170, 38, .5], snare: [320, 4200, .07, .5], hat: [9800, .02] },
+    kick: ['x..x......x..x..', 'x.....x..x......'], snare: ['....x..g.g..x...', '....x.g.....x.gg'], hat: ['..xx..x...x..xx.', 'x.x...xxx...x...'], rim: ['.x...x.....x....', '...x....x.x...x.'],
+    roots: [0, 4, 1, 5], bass: [[[0, 0, 27], [10, 0, 18]]], chord: [0], tune: [[2, 9], [5, 11], [8, 8], [21, 9], [24, 13], [34, 11], [37, 9], [40, 12], [56, 8]],
+    say: 'Big warm strings over a small, crunchy, broken-up beat.', hear: 'Jóga, 1997' },
+  { name: 'DJ Shadow', bpm: 88, key: 4, scale: 'minor', v: 2, lazy: 3, dust: 8, echo: 20, ring: 3, gap: 3, lead: 'pluck', leadName: 'Plucked strings',
+    kit: { kick: [150, 58, .2], snare: [205, 2000, .24, .62], hat: [6400, .07] },
+    kick: ['x.x.......xx....', 'x.x....x..x..x..'], snare: ['....x..g.g..x...', '....x..g.g..x.g.'], hat: ['x.x.x.x.x.x.x.x.', 'x.x.x.xxx.x.x.o.'], rim: ['................'],
+    roots: [0, 5, 2, 6], bass: [[[0, 0, 26], [2, 0, 18], [10, 4, 21], [13, 2, 18]]], chord: [0, 10], tune: [[0, 7], [6, 9], [12, 11], [32, 7], [38, 9], [44, 8], [50, 6]],
+    say: 'Busy, loud drums, the sort you find on old funk records.', hear: 'Midnight in a Perfect World, 1996' },
+  { name: 'Air', bpm: 82, key: 2, scale: 'mixo', v: 0, lazy: 3, dust: 2, echo: 28, ring: 4, gap: 4, lead: 'flute', leadName: 'Flute',
+    kit: { kick: [118, 50, .2], snare: [190, 1700, .13, .32], hat: [8200, .04] },
+    kick: ['x.....x.x.......', 'x.....x.x..x....'], snare: ['....x.......x...'], hat: ['x.xxx.xxx.xxx.xx', 'x.xxx.xxx.xxx.o.'], rim: ['................'],
+    roots: [0, 0, 6, 3], bass: [[[0, 0, 27], [3, 4, 19], [6, 7, 20], [8, 0, 24], [11, 2, 18], [14, 4, 19]], [[0, 0, 27], [6, 4, 19], [8, 7, 21], [10, 6, 18], [12, 4, 20]]], chord: [2, 10], tune: [[0, 11], [12, 9], [16, 8], [32, 7], [40, 9], [44, 11], [48, 10]],
+    say: 'Soft and sunny. The bass guitar has the tune most of the time.', hear: 'La femme d\'argent, 1998' },
+  { name: 'Boards of Canada', bpm: 80, key: 6, scale: 'major', v: 1, lazy: 1, dust: 7, echo: 32, ring: 6, gap: 6, lead: 'wobble', leadName: 'Old synth',
+    kit: { kick: [130, 48, .26], snare: [210, 1300, .16, .42], hat: [5200, .05] },
+    kick: ['x.....x.x.......', 'x..x....x.....x.'], snare: ['....x.......x...'], hat: ['..x...x...x...x.', '..x..xx...x...x.'], rim: ['................'],
+    roots: [0, 5, 3, 1], bass: [[[0, 0, 25], [8, 0, 18]]], chord: [0], tune: [[0, 9], [6, 8], [12, 7], [22, 9], [32, 11], [38, 9], [44, 8], [54, 6]],
+    say: 'Like the music from an old school science film, a bit out of tune on purpose.', hear: 'Roygbiv, 1998' },
+  { name: 'J Dilla', bpm: 90, key: 5, scale: 'dorian', v: 0, lazy: 9, dust: 6, echo: 12, ring: 2, gap: 3, lead: 'horn', leadName: 'Horn',
+    kit: { kick: [125, 46, .22], snare: [240, 2100, .13, .6], hat: [7000, .045] },
+    kick: ['x..x...x..x.....', 'x......x.xx....x'], snare: ['....x.......x...'], hat: ['x.xxx.x.x.xxx.x.', 'x.x.x.xxx.x.xxx.'], rim: ['................', '..............x.'],
+    roots: [0, 3, 1, 4], bass: [[[0, 0, 27], [3, 0, 20], [7, 4, 20], [10, 2, 22]], [[0, 0, 27], [7, 0, 21], [9, 2, 19], [11, 4, 20], [15, -1, 17]]], chord: [0, 7], tune: [[4, 9], [7, 8], [10, 7], [36, 11], [42, 9]],
+    say: 'The beat trips and catches itself. Turn Lazy down to 0 to hear it stand up straight.', hear: 'the album Donuts, 2006' },
+  { name: 'Nujabes', bpm: 86, key: 0, scale: 'dorian', v: 0, lazy: 5, dust: 5, echo: 18, ring: 3, gap: 3, lead: 'flute', leadName: 'Flute',
+    kit: { kick: [120, 48, .22], snare: [200, 1800, .17, .42], hat: [7400, .04] },
+    kick: ['x......x..x.....', 'x..x...x..x.....'], snare: ['....x.......x...', '....x.......x..g'], hat: ['x.x.x.x.x.x.x.x.', 'x.x.x.x.x.x.x.o.'], rim: ['...x......x.....', '................'],
+    roots: [1, 4, 0, 0], bass: [[[0, 0, 26], [7, 4, 18], [10, 0, 22], [14, 2, 18]]], chord: [0, 6, 11], tune: [[0, 7], [3, 8], [6, 9], [12, 11], [18, 9], [24, 7], [38, 8], [44, 9], [50, 7]],
+    say: 'Jazz piano and flute over a hip hop beat. A lot of study beats come from here.', hear: 'Aruarian Dance, 2004' }
+];
+const part = (i) => i === 3 && rec ? RECORDS[rec - 1].leadName : PARTS[i];
+const on1 = (list, bar) => list[bar % list.length];
 const swing = () => lazy * .032;   // how late every other sixteenth is, in steps
 
 const P = SonicPage({
@@ -59,8 +114,8 @@ const P = SonicPage({
   midi: (v, ev) => { const late = ev.step % 2 ? swing() : 0, vol = ev.b / 31; return ev.a >= 64 ? [] : ev.a >= 48 ? [{ n: P.midi(ev.a - 48) - 24, len: 3, v: vol, p: 33, late }] : ev.a >= 32 ? [{ drum: true, n: DRUMS[ev.a - 32] || 'hat', v: vol, late }] : ev.a >= 16 ? [{ n: P.midi(ev.a - 16) + 12, len: 5, v: vol, p: 59, late }] : [{ n: P.midi(ev.a), len: v === 0 || v === 3 ? 6 : 14, v: vol, late }]; },
   onPlayed: (v, ev) => seen(ev.a),
   params: {
-    get: () => ({ side, parts, lazy, dust }),
-    set: (p) => { const n = (k, a, b, d) => { if (!p.has(k)) return d; const x = Math.round(+p.get(k)); return x === x ? clamp(x, a, b) : d; }; side = n('side', 1, 9999, side); parts = n('parts', 0, 31, parts); lazy = n('lazy', 0, 10, lazy); dust = n('dust', 0, 10, dust); pat = null; }
+    get: () => ({ side, parts, lazy, dust, rec, ring, gap }),
+    set: (p) => { const n = (k, a, b, d) => { if (!p.has(k)) return d; const x = Math.round(+p.get(k)); return x === x ? clamp(x, a, b) : d; }; side = n('side', 1, 9999, side); parts = n('parts', 0, 31, parts); lazy = n('lazy', 0, 10, lazy); dust = n('dust', 0, 10, dust); rec = n('rec', 0, RECORDS.length, 0); ring = n('ring', 0, 10, 3); gap = n('gap', 2, 6, 3); pat = null; }
   },
   onLoad: () => sync(), preview: () => { [0, 2, 4, 6].forEach(d => P.now(d, 20)); }, shareText: () => 'Put this record on.'
 });
@@ -69,11 +124,23 @@ const D = SonicDrift(P, { go: $('go'), labels: ['▶ Drop the needle', '■ Lift
    begin: () => { pat = null; now16 = -1; if (!core.isPlaying()) core.play(); }, end: (ringOut) => { if (!ringOut && core.isPlaying()) core.stop(); },
   bed: [{ crackle: true, type: 'lowpass', f: 6500, level: () => dust * .035 }, { type: 'bandpass', f: 3200, q: .3, level: () => dust * .0012 }, { f: 90, level: () => dust * .004 }] });
 
-const seat = (a) => a >= 64 ? [6, .5] : a >= 48 ? [3, .5] : a >= 32 ? [[0, 1, 2, 1, 2][a - 32] || 0, .5] : a >= 16 ? [5, (a - 16) / 9] : [4, a / 9];   // which part it is, and how high the note is
+const seat = (a) => a === 66 ? [6, .5] : a >= 64 ? [6, .5] : a >= 48 ? [3, .5] : a >= 32 ? [[0, 1, 2, 1, 2][a - 32] || 0, .5] : a >= 16 ? [5, (a - 16) / 9] : [4, a / 9];   // which part it is, and how high the note is
+function lead(kind, f, vel, t) {   // what plays the tune on each named record
+  if (kind === 'bell') P.bell(t, f * 2, [[1, .13, 1.8], [3.01, .035, .7], [5.9, .015, .25]], vel, -.2);
+  else if (kind === 'pluck') { P.osc(t, { type: 'sawtooth', f, peak: .085 * vel, a: .002, r: .75, lp: 4200, lpTo: 700, lpT: .3, pan: -.2 }); P.osc(t, { type: 'square', f: f * 2, peak: .02 * vel, a: .002, r: .4, lp: 5000, lpTo: 1200, pan: -.2 }); }
+  else if (kind === 'saw') P.osc(t, { f: f * .94, to: f, glide: .14, peak: .11 * vel, a: .12, hold: .5, r: .6, vib: [5.8, 28], pan: -.2 });
+  else if (kind === 'flute') { P.osc(t, { f: f * .985, to: f, glide: .06, peak: .11 * vel, a: .06, hold: .3, r: .35, vib: [5, 9], pan: -.2 }); P.hiss(t, { f: f * 2, q: 3, peak: .03 * vel, a: .02, hold: .15, r: .2, pan: -.2 }); }
+  else [-9, 8].forEach((c, i) => P.osc(t, { type: 'triangle', f: f * Math.pow(2, c / 1200), peak: .07 * vel, a: .04, hold: .4, r: .7, lp: 1900, vib: [1.1 + i * .3, 16], pan: i ? .1 : -.35 }));
+}
 function sound(v, ev, t) {
   const vel = Math.max(.08, ev.b / 31); if (ev.step % 2) t += swing() * core.stepDur();   // a loop keeps its notes on the grid, so the lateness goes back on here
-  const a = ev.a;
-  if (a === 32) { P.osc(t, { f: 128, to: 47, glide: .085, peak: .62 * vel, a: .002, hold: .05, r: .3 }); P.hiss(t, { ft: 'lowpass', f: 900, peak: .12 * vel, r: .03 }); }
+  const a = ev.a, R = RECORDS[rec - 1], K = R && R.kit;
+  if (a === 66) core.throwEcho(t, core.stepDur() * 4);
+  else if (K && a === 32) { P.osc(t, { f: K.kick[0], to: K.kick[1], glide: .09, peak: .66 * vel, a: .002, hold: .04, r: K.kick[2] }); P.hiss(t, { ft: 'lowpass', f: 1100, peak: .12 * vel, r: .025 }); }
+  else if (K && a === 33) { const [f, nf, len, loud] = K.snare; P.osc(t, { type: 'triangle', f, to: f * .78, glide: .05, peak: .2 * vel, a: .001, r: len * .7 }); P.hiss(t, { f: nf, q: .55, peak: loud * vel, a: .001, r: len }); P.hiss(t, { ft: 'lowpass', f: 700, peak: .11 * vel, r: len * .5 }); }
+  else if (K && a === 34) P.hiss(t, { f: K.hat[0], q: .9, peak: .12 * vel, a: .001, r: K.hat[1], pan: .2 });
+  else if (R && a >= 16 && a < 32 && R.lead !== 'horn') lead(R.lead, P.hz(a - 16) * 2, vel, t);
+  else if (a === 32) { P.osc(t, { f: 128, to: 47, glide: .085, peak: .62 * vel, a: .002, hold: .05, r: .3 }); P.hiss(t, { ft: 'lowpass', f: 900, peak: .12 * vel, r: .03 }); }
   else if (a === 33) { P.osc(t, { type: 'triangle', f: 212, to: 168, glide: .05, peak: .2 * vel, a: .001, r: .12 }); P.hiss(t, { f: 1900, q: .5, peak: .5 * vel, a: .001, r: .21 }); P.hiss(t, { ft: 'lowpass', f: 700, peak: .12 * vel, r: .1 }); }
   else if (a === 34) P.hiss(t, { f: 7600, q: .9, peak: .11 * vel, a: .001, r: .045, pan: .2 });
   else if (a === 35) { P.osc(t, { f: 820, to: 640, glide: .02, peak: .14 * vel, a: .001, r: .045, pan: -.3 }); P.hiss(t, { f: 2400, q: 2, peak: .12 * vel, r: .03, pan: -.3 }); }
@@ -86,6 +153,7 @@ function sound(v, ev, t) {
 
 // ---------- What is on the record ----------
 function press() {
+  if (rec) { const R = RECORDS[rec - 1]; pat = { ...R, seed: rec * 1013, named: true }; return; }
   const r = D.rng(side), pick = (a) => a[Math.floor(r() * a.length)], n = P.scale().length;
   pat = {
     kick: pick(['x......x..x.....', 'x.........x..x..', 'x..x......x.....', 'x......xx.......', 'x.....x...x....x']), snare: pick(['....x.......x...', '....x.......x..g', '....x..g....x...', '....x..g.g..x...']),
@@ -103,17 +171,20 @@ function playing(bar) {   // which parts are in: they arrive one by one, then co
 function step(abs, t) {
   if (abs < 0 || !D.running() || !P.live()) return; if (!pat) press();
   const s = abs % 16, bar = Math.floor(abs / 16), on = playing(bar).map((x, i) => x && !!(parts & 1 << i)), n = P.scale().length, root = pat.roots[bar % 4], late = s % 2 ? swing() * core.stepDur() : 0, r = D.rng(pat.seed + abs * 31), last = bar % 8 === 7;
+  const is = (p, c) => (pat.named ? on1(p, bar) : p)[s] === c;
   const put = (a, b, more) => { const at = t + late + (more || 0); P.put(a, clamp(Math.round(b), 1, 31), at); D.show(at, () => seen(a)); };
   if (on[0]) {
-    if (pat.kick[s] === 'x' && !(last && s > 8)) put(32, 27); if (pat.snare[s] === 'x') put(33, 25); else if (pat.snare[s] === 'g') put(33, 7);
-    if (pat.hat[s] === 'x') put(s === 14 && bar % 2 ? 36 : 34, (s % 4 ? 12 : 19) + r() * 6); if (pat.rim[s] === 'x') put(35, 15); if (last && s === 15) put(33, 13);
+    if (is(pat.kick, 'x') && !(last && s > 8)) put(32, 27); if (is(pat.snare, 'x')) put(33, 25); else if (is(pat.snare, 'g')) put(33, 7);
+    if (is(pat.hat, 'o')) put(36, 17); else if (is(pat.hat, 'x')) put(!pat.named && s === 14 && bar % 2 ? 36 : 34, (s % 4 ? 12 : 19) + r() * 6); if (is(pat.rim, 'x')) put(35, 15); if (last && s === 15) put(33, 13);
   }
-  if (on[1]) pat.bass.forEach(([at, d]) => { if (at === s) put(48 + root + (d < 0 ? (n - 1) : d >= 5 ? n : d === 4 ? Math.min(4, n - 1) : d), s ? 19 : 25); });
+  if (on[1] && pat.named) on1(pat.bass, bar).forEach(([at, d, b]) => { if (at === s) put(48 + clamp(root + d < 0 ? root + d + n : root + d, 0, 15), b); });
+  else if (on[1]) pat.bass.forEach(([at, d]) => { if (at === s) put(48 + root + (d < 0 ? (n - 1) : d >= 5 ? n : d === 4 ? Math.min(4, n - 1) : d), s ? 19 : 25); });
   if (on[2] && pat.chord.includes(s)) [0, 2, 4, 6].forEach((k, i) => { let d = root + k; while (d > n + 3) d -= n; put(d, (s === pat.chord[0] ? 21 : 13) - i, i * .012); });
-  if (on[3]) pat.tune.forEach(([at, d]) => { if ((bar % 4) * 16 + s === at + 32) put(16 + Math.min(15, (d % n) + (d >= n ? n : 0)), 20); });
+  if (on[3] && pat.named) pat.tune.forEach(([at, d]) => { if ((bar % 4) * 16 + s === at) put(16 + d, 20); });
+  else if (on[3]) pat.tune.forEach(([at, d]) => { if ((bar % 4) * 16 + s === at + 32) put(16 + Math.min(15, (d % n) + (d >= n ? n : 0)), 20); });
   if (on[4] && last && (s === 8 || s === 10 || s === 11 || s === 14)) put(s % 4 ? 64 : 65, 14);
 }
-function seen(a) { if (a === 32) thump = 1; if (a >= 64) { lit[4] = 1; push += a === 64 ? .5 : -.5; } else if (a >= 48) lit[1] = 1; else if (a >= 32) lit[0] = 1; else if (a >= 16) { lit[3] = 1; horn[(a - 16) % 8] = 1; } else lit[2] = 1; }
+function seen(a) { if (a === 66) { burst = 1; return; } if (a === 32) thump = 1; if (a >= 64) { lit[4] = 1; push += a === 64 ? .5 : -.5; } else if (a >= 48) lit[1] = 1; else if (a >= 32) lit[0] = 1; else if (a >= 16) { lit[3] = 1; horn[(a - 16) % 8] = 1; } else lit[2] = 1; }
 
 // ---------- Touch: rub the record, or tap the horn buttons ----------
 const cv = $('cv'), geo = (w, h) => ({ x: w * .43, y: h * .42, r: Math.min(w * .39, h * .385), by: h - 34 });
@@ -125,9 +196,15 @@ P.touch(cv, {
     if (Math.abs(p.data.sum) > .28) { P.now(p.data.sum > 0 ? 64 : 65, 24); lit[4] = 1; p.data.sum = 0; }
   }
 });
+let burst = 0;
 function tell(m) { $('note').textContent = m; $('note').style.opacity = m ? 1 : 0; }
 
 // ---------- Picture ----------
+function label(c, r) {   // two lines if the name is long
+  if (!rec) { c.fillText('No. ' + side, 0, r * .22); return; }
+  const words = RECORDS[rec - 1].name.split(' '), cut = words.length > 2 ? 2 : 1, l = words.join(' ').length > 8 && words.length > 1 ? [words.slice(0, cut).join(' '), words.slice(cut).join(' ')] : [words.join(' ')];
+  l.forEach((x, i) => c.fillText(x, 0, r * (.17 + i * .09)));
+}
 P.canvas(cv, (c, w, h, dt, now) => {
   D.frame(); const g = geo(w, h), on = D.running(), col = VOICES[core.voice].color; spun = Math.max(0, spun - dt); if (on && !spun) spin += dt * 2.6; spin += push * dt * 6; push *= Math.exp(-dt * 8); thump *= Math.exp(-dt * 9);
   const bg = c.createLinearGradient(0, 0, w, h); bg.addColorStop(0, '#5a3d2b'); bg.addColorStop(1, '#2c1c14'); c.fillStyle = bg; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(0,0,0,.14)'; c.lineWidth = 1.5; for (let i = 0; i < 14; i++) { c.beginPath(); for (let x = 0; x <= w; x += 20) { const y = i * h / 13 + Math.sin(x * .012 + i * 2) * 5; x ? c.lineTo(x, y) : c.moveTo(x, y); } c.stroke(); }
@@ -135,18 +212,37 @@ P.canvas(cv, (c, w, h, dt, now) => {
   c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.arc(g.x + 4, g.y + 7, g.r + 8, 0, 7); c.fill(); c.fillStyle = '#9ca3af'; c.beginPath(); c.arc(g.x, g.y, g.r + 7, 0, 7); c.fill(); c.fillStyle = '#374151'; for (let i = 0; i < 64; i++) { const a = i / 64 * 6.283 + spin; c.beginPath(); c.arc(g.x + Math.cos(a) * (g.r + 4), g.y + Math.sin(a) * (g.r + 4), 1.3, 0, 7); c.fill(); }
   c.save(); c.translate(g.x, g.y); c.fillStyle = '#100e12'; c.beginPath(); c.arc(0, 0, g.r, 0, 7); c.fill(); c.lineWidth = 1; for (let r = g.r * .4; r < g.r - 3; r += 4.5) { c.strokeStyle = `rgba(255,255,255,${.035 + (Math.floor(r) % 5 ? 0 : .05)})`; c.beginPath(); c.arc(0, 0, r, 0, 7); c.stroke(); }
   [[-.95, .13], [2.19, .10]].forEach(([a, o]) => { c.fillStyle = `rgba(255,240,215,${o})`; c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, g.r - 2, a, a + .42); c.fill(); }); c.rotate(spin);
-  c.fillStyle = col; c.beginPath(); c.arc(0, 0, g.r * (.35 + thump * .012), 0, 7); c.fill(); c.fillStyle = '#1c1410'; c.textAlign = 'center'; c.font = `800 ${Math.round(g.r * .105)}px system-ui`; c.fillText('HDVG', 0, -g.r * .16); c.font = `600 ${Math.round(g.r * .08)}px system-ui`; c.fillText('No. ' + side, 0, g.r * .22); c.fillStyle = '#f5f5f4'; c.beginPath(); c.arc(0, 0, 4.5, 0, 7); c.fill(); c.restore();
+  c.fillStyle = col; c.beginPath(); c.arc(0, 0, g.r * (.35 + thump * .012), 0, 7); c.fill(); c.fillStyle = '#1c1410'; c.textAlign = 'center'; c.font = `800 ${Math.round(g.r * .105)}px system-ui`; c.fillText('HDVG', 0, -g.r * .16); c.font = `600 ${Math.round(g.r * .08)}px system-ui`; label(c, g.r); c.fillStyle = '#f5f5f4'; c.beginPath(); c.arc(0, 0, 4.5, 0, 7); c.fill(); c.restore();
+  if (burst > .02) { for (let i = 1; i < 5; i++) { c.strokeStyle = `rgba(251,191,36,${burst * .5 / i})`; c.lineWidth = 3; c.beginPath(); c.arc(g.x, g.y, g.r * (.36 + (1 - burst) * .3 + i * .1), 0, 7); c.stroke(); } burst *= Math.exp(-dt * 1.6); }
   // tone arm
   const ax = w * .9, ay = h * .1, tr = on ? g.r * .8 : g.r * 1.17, ta = -.12, nx = g.x + Math.cos(ta + .5) * tr, ny = g.y + Math.sin(ta + .5) * tr; c.fillStyle = '#4b5563'; c.beginPath(); c.arc(ax, ay, 21, 0, 7); c.fill(); c.fillStyle = '#d1d5db'; c.beginPath(); c.arc(ax, ay, 12, 0, 7); c.fill(); c.strokeStyle = '#e5e7eb'; c.lineWidth = 5; c.lineCap = 'round'; c.beginPath(); c.moveTo(ax, ay); c.lineTo(ax + 3, h * .4); c.lineTo(nx, ny); c.stroke(); c.save(); c.translate(nx, ny); c.rotate(Math.atan2(ny - h * .4, nx - ax)); c.fillStyle = '#111827'; rr(c, -4, -7, 24, 14, 3); c.fill(); c.restore();
-  lit = lit.map((v, i) => { const x = w - 15, y = h * .5 + i * 17; c.fillStyle = `rgba(251,191,36,${.16 + v * .84})`; c.beginPath(); c.arc(x, y, 4, 0, 7); c.fill(); c.fillStyle = `rgba(255,245,225,${.5 + v * .5})`; c.font = '600 10px system-ui'; c.textAlign = 'right'; c.fillText(PARTS[i], x - 9, y + 3.5); return v * Math.exp(-dt * 6); });
+  lit = lit.map((v, i) => { const x = w - 15, y = h * .5 + i * 17; c.fillStyle = `rgba(251,191,36,${.16 + v * .84})`; c.beginPath(); c.arc(x, y, 4, 0, 7); c.fill(); c.fillStyle = `rgba(255,245,225,${.5 + v * .5})`; c.font = '600 10px system-ui'; c.textAlign = 'right'; c.fillText(part(i), x - 9, y + 3.5); return v * Math.exp(-dt * 6); });
   for (let k = 0; k < 8; k++) { const bw = w / 8, x = k * bw + 3; horn[k] *= Math.exp(-dt * 4); c.fillStyle = '#d6a545'; rr(c, x, g.by - 20 + horn[k] * 3, bw - 6, 44, 9); c.fill(); c.fillStyle = `rgba(255,255,255,${.12 + horn[k] * .6})`; c.fill(); c.fillStyle = '#2c1c14'; c.font = '700 13px system-ui'; c.textAlign = 'center'; c.fillText(P.name(k), x + bw / 2 - 3, g.by + 7 + horn[k] * 3); }
 });
 
 // ---------- Controls ----------
-PARTS.forEach((name, i) => { const b = document.createElement('button'); b.className = 'b'; b.type = 'button'; b.textContent = name; b.onclick = () => { parts ^= 1 << i; sync(); core.save(); }; $('parts').appendChild(b); });
-function sync() { $('lazy').value = lazy; $('dust').value = dust; $('sidev').textContent = 'No. ' + side; [...$('parts').children].forEach((b, i) => { const v = !!(parts & 1 << i); b.classList.toggle('on', v); b.setAttribute('aria-pressed', String(v)); }); }
+PARTS.forEach((_, i) => { const b = document.createElement('button'); b.className = 'b'; b.type = 'button'; b.textContent = part(i); b.onclick = () => { parts ^= 1 << i; sync(); core.save(); }; $('parts').appendChild(b); });
+function sync() { $('lazy').value = lazy; $('dust').value = dust; $('sidev').textContent = 'No. ' + side; $('sidev').hidden = !!rec; recSel.value = rec; $('ring').value = ring; gapSel.value = String(gap); if (!gapSel.value) { gap = 3; gapSel.value = '3'; } core.echo(gap, ring * .075 + .025);
+  const R = RECORDS[rec - 1]; $('about').textContent = R ? `Made in the style of ${R.name}. ${R.say} To hear the real thing, look for ${R.hear}.` : 'A beat made up from its number. The same number always plays the same beat.';
+  [...$('parts').children].forEach((b, i) => { const v = !!(parts & 1 << i); b.textContent = part(i); b.classList.toggle('on', v); b.setAttribute('aria-pressed', String(v)); }); }
 $('lazy').oninput = () => { lazy = +$('lazy').value; core.save(); }; $('dust').oninput = () => { dust = +$('dust').value; D.level(); core.save(); };
-$('flip').onclick = () => { side = 1 + Math.floor(Math.random() * 9999); pat = null; sync(); core.save(); if (!D.running()) tell('Record number ' + side + '. Drop the needle.'); };
+recSel.add(new Option('A made-up one', 0)); { const g = document.createElement('optgroup'); g.label = 'In the style of'; RECORDS.forEach((R, i) => g.appendChild(new Option(R.name, i + 1))); recSel.appendChild(g); }
+$('echoRow').insertBefore($('spEcho').parentNode, $('ring').parentNode); $('spEcho').previousSibling.textContent = 'Amount ';   // the shared Echo slider, up here with the rest
+function slide(id, v) { const e = $(id); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }
+function putOn(i) {
+  const R = RECORDS[i - 1], T = window.SonicTape, busy = T && (T.recording() || T.layers().length); rec = i; pat = null;
+  if (R) {
+    lazy = R.lazy; dust = R.dust; ring = R.ring; gap = R.gap; slide('spEcho', R.echo); P.setVoice(R.v); D.level();
+    if (!busy) { core.setTempo(R.bpm); P.key = R.key; P.setScale(R.scale); }
+    tell(busy ? 'Your tape keeps its own speed and key.' : D.running() ? '' : R.name + ' style. Drop the needle.');
+  }
+  sync(); core.save();
+}
+recSel.onchange = () => putOn(+recSel.value);
+$('ring').oninput = () => { ring = +$('ring').value; core.echo(gap, ring * .075 + .025); core.save(); };
+gapSel.onchange = () => { gap = +gapSel.value; core.echo(gap, ring * .075 + .025); core.save(); };
+$('throw').onclick = () => { P.wake(); P.now(66, 31); burst = 1; };
+$('flip').onclick = () => { rec = 0; side = 1 + Math.floor(Math.random() * 9999); pat = null; sync(); core.save(); if (!D.running()) tell('Record number ' + side + '. Drop the needle.'); };
 sync();
 </script>
 <script src="sonic-tape-synths.js"></script>

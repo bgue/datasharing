@@ -57,7 +57,7 @@
     var S = { bpm: o.bpm || 90, bars: o.bars || 2 };
     var playing = false, absStep = 0, nextT = 0, timer = null, hashTimer = null;
     var ctx = null, master = null, out = null, comp = null, delay = null, noise = null;
-    var core = { voice: 0, spec: o }, space = null;
+    var core = { voice: 0, spec: o }, space = null, echo = { steps: 3, ring: 0.25, fb: null, thrown: null };
     // The tape deck (sonic-tape.js) records and replays sounds through these two page-wide names.
     window.sonicPlay = function (voice, a, b, step, abs, t) { o.play(voice, { step: step, a: a, b: b }, t, abs); };
     window.sonicStep = function (abs, t) { o.onStep(abs, t); };
@@ -80,13 +80,13 @@
       out = ctx.createGain();
       var rev = ctx.createConvolver(); window.SonicSpace.fill(rev, o.reverbSeconds || 2.6, 2.6);
       var revGain = ctx.createGain(); revGain.gain.value = 0.25;
-      delay = ctx.createDelay(3); delay.delayTime.value = stepDur() * 3;
-      var fb = ctx.createGain(); fb.gain.value = 0.25;
+      delay = ctx.createDelay(3); delay.delayTime.value = stepDur() * echo.steps;
+      var fb = echo.fb = ctx.createGain(); fb.gain.value = echo.ring;
       var dlp = ctx.createBiquadFilter(); dlp.type = 'lowpass'; dlp.frequency.value = 2200;
       var dGain = ctx.createGain(); space.bind(ctx, revGain, dGain);
       out.connect(comp);
       out.connect(rev); rev.connect(revGain); revGain.connect(comp);
-      out.connect(delay); delay.connect(dlp); dlp.connect(fb); fb.connect(delay); dlp.connect(dGain); dGain.connect(comp);
+      out.connect(delay); delay.connect(dlp); dlp.connect(fb); fb.connect(delay); dlp.connect(dGain); dGain.connect(comp); echo.thrown = ctx.createGain(); echo.thrown.gain.value = 0; dlp.connect(echo.thrown); echo.thrown.connect(comp);
       (comp.end || comp).connect(master); master.connect(ctx.destination);
       window.audioCtx = ctx; window.masterGain = master;   // for TrackDeck and clips
       return ctx;
@@ -172,7 +172,7 @@
 
     // ---------- wiring ----------
     E.share.onclick = share;
-    E.bpm.oninput = function () { S.bpm = Number(E.bpm.value); E.bpmv.textContent = S.bpm; if (delay) delay.delayTime.setTargetAtTime(stepDur() * 3, ctx.currentTime, 0.1); saveHash(); };
+    E.bpm.oninput = function () { S.bpm = Number(E.bpm.value); E.bpmv.textContent = S.bpm; if (delay) delay.delayTime.setTargetAtTime(stepDur() * echo.steps, ctx.currentTime, 0.1); saveHash(); };
     window.addEventListener('hashchange', function () { if (loadHash()) { syncControls(); if (o.onLoad) o.onLoad(); } });
 
     var fromLink = loadHash();
@@ -183,8 +183,19 @@
     function told() { if (core.onPlaying) core.onPlaying(); }   // a page sets this to keep its Play button right
     core.play = function (at) { if (!playing) { start(at); told(); } };
     core.stop = function () { if (playing) { stop(); told(); } };
-    core.setTempo = function (b) { S.bpm = b; syncControls(); if (delay) delay.delayTime.setTargetAtTime(stepDur() * 3, ctx.currentTime, 0.1); saveHash(); };
+    core.setTempo = function (b) { S.bpm = b; syncControls(); if (delay) delay.delayTime.setTargetAtTime(stepDur() * echo.steps, ctx.currentTime, 0.1); saveHash(); };
     core.initAudio = initAudio;
+    // How far apart the repeats are (in 16ths) and how much of each one comes back (0 to 0.8)
+    core.echo = function (steps, ring) {
+      echo.steps = steps; echo.ring = ring; if (!ctx) return;
+      delay.delayTime.setTargetAtTime(stepDur() * steps, ctx.currentTime, 0.1); echo.fb.gain.setTargetAtTime(ring, ctx.currentTime, 0.05);
+    };
+    // Turn the echo right up at t for sec seconds, then let it die away
+    core.throwEcho = function (t, sec) {
+      initAudio(); t = Math.max(t, ctx.currentTime); var g = echo.thrown.gain, f = echo.fb.gain, up = Math.max(0.62, echo.ring);
+      g.cancelScheduledValues(t); g.setTargetAtTime(0.75, t, 0.02); g.setTargetAtTime(0, t + sec * 2.5, sec * 0.7);
+      f.cancelScheduledValues(t); f.setTargetAtTime(up, t, 0.02); f.setTargetAtTime(echo.ring, t + sec * 2, sec * 0.3);
+    };
     core.ctx = function () { return ctx; };
     core.out = function () { initAudio(); return out; };
     core.noise = function () { initAudio(); return noiseBuffer(); };
