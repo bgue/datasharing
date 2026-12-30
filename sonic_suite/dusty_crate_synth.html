@@ -10,6 +10,7 @@
 <style>
   :root { --accent: #fbbf24; }
   .stage canvas { height: 400px; } .stage .note { bottom: auto; top: 14px; }
+  #moves { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; } #how { display: flex; gap: 12px; align-items: center; margin-top: 8px; } #how canvas { flex: 0 0 132px; width: 132px; height: 70px; border-radius: 10px; background: #0f0d15; } #how p { margin: 0; } @media (max-width: 360px) { #echoRow label { padding: 6px 5px; gap: 4px; } #echoRow select { padding: 5px 0; } }
   #about { min-height: 38px; } .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; } .pair label.t, .pair .sp-ctl { gap: 8px; } .pair input, .pair select { flex: 1; min-width: 0; width: 100%; } @media (min-width: 700px) and (max-width: 999px) { #echoRow { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
   .echo { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); } .echo b { font-size: 13px; } .echo .sp-ctl { font-size: 13px; }
 </style>
@@ -29,10 +30,11 @@
     <div class="row" style="margin-top:8px"><button class="b" id="own" type="button" hidden></button></div>
     <div class="pair"><label class="t">Lazy <input id="lazy" type="range" min="0" max="10" /></label><label class="t">Dust <input id="dust" type="range" min="0" max="10" /></label></div>
     <div class="row" id="parts" style="margin-top:8px"></div>
+    <div class="echo"><b>Scratch moves</b><div id="moves"></div><div id="how"><canvas id="shape" aria-hidden="true"></canvas><p class="hint" id="howto"></p></div></div>
     <div class="echo"><b>Echo</b><div class="pair" id="echoRow"><label class="t">Repeats <input id="ring" type="range" min="0" max="10" /></label><label class="t">Timing <select><option value="2">Quick</option><option value="3">Bouncy</option><option value="4">Even</option><option value="6">Slow</option></select></label><button class="b" id="throw" type="button">Echo burst</button></div></div>
     <div class="row" id="sleep" style="margin-top:8px"></div>
     <div class="row" id="seats" style="margin-top:8px"></div>
-    <p class="hint">Tap a part to take it out and tap again to bring it back. Lazy pushes every other note a little late. Tap Echo burst just after a snare or a note to hear it repeat.</p>
+    <p class="hint">Tap a part to take it out and tap again to bring it back. Lazy pushes every other note a little late. In the scratch pictures, up is forward, down is back, and a gap means the sound is cut. Tap Echo burst just after a snare or a note to hear it repeat.</p>
   </section>
 </div>
 
@@ -49,7 +51,7 @@
    line and the chords, and parts drop out and come back every eight bars.
    Or pick one of the named records: beats written here in the style of somebody
    (nothing is copied from their songs), each with its own drums, tempo and lead.
-   Loop event: a = chord step 0-15, 16-31 horn, 32-36 drums, 48-63 bass, 64-65 scratch, 66 echo burst; b = loudness 0-31.
+   Loop event: a = chord step 0-15, 16-31 horn, 32-36 drums, 48-63 bass, 64-65 scratch, 66 echo burst, 67-72 scratch moves; b = loudness 0-31.
    ============================================================ */
 const $ = (id) => document.getElementById(id), clamp = SonicPage.clamp, rr = SonicPage.rr;
 const VOICES = [{ name: '🎹 Electric piano', color: '#fbbf24' }, { name: '🎻 Strings', color: '#fda4af' }, { name: '🗣 Voices', color: '#c4b5fd' }, { name: '🥂 Vibes', color: '#7dd3fc' }];
@@ -102,6 +104,31 @@ const RECORDS = [
     roots: [1, 4, 0, 0], bass: [[[0, 0, 26], [7, 4, 18], [10, 0, 22], [14, 2, 18]]], chord: [0, 6, 11], tune: [[0, 7], [3, 8], [6, 9], [12, 11], [18, 9], [24, 7], [38, 8], [44, 9], [50, 7]],
     say: 'Jazz piano and flute over a hip hop beat. A lot of study beats come from here.', hear: 'Aruarian Dance, 2004' }
 ];
+// ---------- Scratch moves ----------
+// Each push of the record: [starts at, lasts, 1 forward or -1 back, the bits where the sound is on (0 to 1 of the push)]. In 16ths.
+const ON = [[0, 1]], chop = (n, w) => Array.from({ length: n }, (_, i) => [i / n, (i + w) / n]);
+const MOVES = [
+  { name: 'Baby', say: 'Push the record forward, then pull it back. The sound stays on the whole time. Everybody starts with this one.', go: [[0, 1, 1, ON], [1, 1, -1, ON], [2, 1, 1, ON], [3, 1, -1, ON]] },
+  { name: 'Forward', say: 'Push forward with the sound on. Cut the sound while you pull back, so nobody hears you rewind.', go: [[0, 1, 1, ON], [1, 1, -1, []], [2, 1, 1, ON], [3, 1, -1, []]] },
+  { name: 'Tear', say: 'Like a baby scratch, but stop for a moment halfway through the pull back. You hear three sounds, not two.', go: [[0, 1.4, 1, ON], [1.5, 1.05, -1, ON], [2.75, 1.15, -1, ON]] },
+  { name: 'Chirp', say: 'Do a quick baby scratch and cut the sound each time your hand changes direction. It sounds like a bird.', go: [[0, 1, 1, [[0, .55]]], [1, 1, -1, [[.45, 1]]], [2, 1, 1, [[0, .55]]], [3, 1, -1, [[.45, 1]]]] },
+  { name: 'Transformer', say: 'Drag the record slowly and flick the sound on and off. It was named after the noise in a 1980s robot cartoon.', go: [[0, 2, 1, chop(4, .55)], [2, 2, -1, chop(4, .55)]] },
+  { name: 'Crab', say: 'Push once and run your fingers across the fader, one after another, as if you were snapping them. You get a burst of quick clicks.', go: [[0, 1.5, 1, chop(4, .5)], [2, 1.5, -1, chop(4, .5)]] }
+];
+const pushed = (k, x) => .12 + .88 * Math.sin(Math.PI * Math.min(1, x)) ** (k === 4 ? .5 : .8);   // how fast the hand is going, x of the way through a push
+function scratchMove(k, vel, t) {
+  const c = core.ctx(), sd = core.stepDur(), N = 24; t = Math.max(t, c.currentTime);
+  MOVES[k].go.forEach(([at, len, dir, on]) => {
+    if (!on.length) return;
+    const t0 = t + at * sd, L = len * sd * .97, slow = k === 4 ? .62 : 1, curve = (lo, hi) => Float32Array.from({ length: N }, (_, i) => lo + (hi - lo) * pushed(k, i / (N - 1)) * slow);
+    const g = c.createGain(), o1 = c.createOscillator(), o2 = c.createOscillator(), n = c.createBufferSource(), nf = c.createBiquadFilter(), v1 = c.createBiquadFilter(), v2 = c.createBiquadFilter(), ng = c.createGain();
+    g.gain.value = 0; on.forEach(([a, b]) => { const A = t0 + a * L, B = t0 + b * L; g.gain.setValueAtTime(0, A); g.gain.linearRampToValueAtTime(.5 * vel, A + .003); g.gain.setValueAtTime(.5 * vel, Math.max(A + .004, B - .005)); g.gain.linearRampToValueAtTime(0, B); });
+    o1.type = o2.type = 'sawtooth'; o2.detune.value = 9; [o1, o2].forEach(o => { o.frequency.setValueCurveAtTime(curve(70, dir > 0 ? 330 : 280), t0, L); o.connect(v1); o.connect(v2); });
+    [[v1, 380, 1250], [v2, 900, 2900]].forEach(([f, lo, hi]) => { f.type = 'bandpass'; f.Q.value = 3.2; f.frequency.setValueCurveAtTime(curve(lo, dir > 0 ? hi : hi * .85), t0, L); f.connect(g); });   // two peaks, so it sounds a bit like a voice saying "ah"
+    n.buffer = core.noise(); n.loop = true; nf.type = 'bandpass'; nf.Q.value = 1.2; nf.frequency.setValueCurveAtTime(curve(500, 4200), t0, L); ng.gain.value = .35; n.connect(nf); nf.connect(ng); ng.connect(g); g.connect(core.out());
+    [o1, o2, n].forEach(x => { x.start(t0); x.stop(t0 + L + .02); });
+  });
+}
 const part = (i) => i === 3 && rec ? RECORDS[rec - 1].leadName : PARTS[i];
 const on1 = (list, bar) => list[bar % list.length];
 const swing = () => lazy * .032;   // how late every other sixteenth is, in steps
@@ -136,7 +163,8 @@ function lead(kind, f, vel, t) {   // what plays the tune on each named record
 function sound(v, ev, t) {
   const vel = Math.max(.08, ev.b / 31); if (ev.step % 2) t += swing() * core.stepDur();   // a loop keeps its notes on the grid, so the lateness goes back on here
   const a = ev.a, R = RECORDS[rec - 1], K = R && R.kit;
-  if (a === 66) core.throwEcho(t, core.stepDur() * 4);
+  if (a >= 67) { if (MOVES[a - 67]) scratchMove(a - 67, vel, t); }
+  else if (a === 66) core.throwEcho(t, core.stepDur() * 4);
   else if (K && a === 32) { P.osc(t, { f: K.kick[0], to: K.kick[1], glide: .09, peak: .66 * vel, a: .002, hold: .04, r: K.kick[2] }); P.hiss(t, { ft: 'lowpass', f: 1100, peak: .12 * vel, r: .025 }); }
   else if (K && a === 33) { const [f, nf, len, loud] = K.snare; P.osc(t, { type: 'triangle', f, to: f * .78, glide: .05, peak: .2 * vel, a: .001, r: len * .7 }); P.hiss(t, { f: nf, q: .55, peak: loud * vel, a: .001, r: len }); P.hiss(t, { ft: 'lowpass', f: 700, peak: .11 * vel, r: len * .5 }); }
   else if (K && a === 34) P.hiss(t, { f: K.hat[0], q: .9, peak: .12 * vel, a: .001, r: K.hat[1], pan: .2 });
@@ -187,7 +215,8 @@ function step(abs, t) {
   else if (on[3]) pat.tune.forEach(([at, d]) => { if ((bar % 4) * 16 + s === at + 32) put(16 + Math.min(15, (d % n) + (d >= n ? n : 0)), 20); });
   if (on[4] && last && (s === 8 || s === 10 || s === 11 || s === 14)) put(s % 4 ? 64 : 65, 14);
 }
-function seen(a) { if (a === 66) { burst = 1; return; } if (a === 32) thump = 1; if (a >= 64) { lit[4] = 1; push += a === 64 ? .5 : -.5; } else if (a >= 48) lit[1] = 1; else if (a >= 32) lit[0] = 1; else if (a >= 16) { lit[3] = 1; horn[(a - 16) % 8] = 1; } else lit[2] = 1; }
+let hand = null;   // the move the record is doing in the picture
+function seen(a) { if (a >= 67) { lit[4] = 1; if (MOVES[a - 67]) hand = { k: a - 67, t: performance.now(), step: core.stepDur() * 1000 }; return; } if (a === 66) { burst = 1; return; } if (a === 32) thump = 1; if (a >= 64) { lit[4] = 1; push += a === 64 ? .5 : -.5; } else if (a >= 48) lit[1] = 1; else if (a >= 32) lit[0] = 1; else if (a >= 16) { lit[3] = 1; horn[(a - 16) % 8] = 1; } else lit[2] = 1; }
 
 // ---------- Touch: rub the record, or tap the horn buttons ----------
 const cv = $('cv'), geo = (w, h) => ({ x: w * .43, y: h * .42, r: Math.min(w * .39, h * .385), by: h - 34 });
@@ -209,7 +238,8 @@ function label(c, r) {   // two lines if the name is long
   l.forEach((x, i) => c.fillText(x, 0, r * (.17 + i * .09)));
 }
 P.canvas(cv, (c, w, h, dt, now) => {
-  D.frame(); const g = geo(w, h), on = D.running(), col = VOICES[core.voice].color; spun = Math.max(0, spun - dt); if (on && !spun) spin += dt * 2.6; spin += push * dt * 6; push *= Math.exp(-dt * 8); thump *= Math.exp(-dt * 9);
+  D.frame(); const g = geo(w, h), on = D.running(), col = VOICES[core.voice].color; spun = Math.max(0, spun - dt); let held = false; if (hand) { const x = (performance.now() - hand.t) / hand.step; held = x < 4; if (held) { const g0 = MOVES[hand.k].go.find(q => x >= q[0] && x < q[0] + q[1]); if (g0) spin += dt * g0[2] * pushed(hand.k, (x - g0[0]) / g0[1]) * (hand.k === 4 ? 4 : 8); } else hand = null; shape(held ? x / 4 : null); }
+  if (on && !spun && !held) spin += dt * 2.6; spin += push * dt * 6; push *= Math.exp(-dt * 8); thump *= Math.exp(-dt * 9);
   const bg = c.createLinearGradient(0, 0, w, h); bg.addColorStop(0, '#5a3d2b'); bg.addColorStop(1, '#2c1c14'); c.fillStyle = bg; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(0,0,0,.14)'; c.lineWidth = 1.5; for (let i = 0; i < 14; i++) { c.beginPath(); for (let x = 0; x <= w; x += 20) { const y = i * h / 13 + Math.sin(x * .012 + i * 2) * 5; x ? c.lineTo(x, y) : c.moveTo(x, y); } c.stroke(); }
   const lg = c.createRadialGradient(w * .8, 0, 10, w * .8, 0, w); lg.addColorStop(0, 'rgba(255,205,120,.30)'); lg.addColorStop(1, 'rgba(255,205,120,0)'); c.fillStyle = lg; c.fillRect(0, 0, w, h);
   c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.arc(g.x + 4, g.y + 7, g.r + 8, 0, 7); c.fill(); c.fillStyle = '#9ca3af'; c.beginPath(); c.arc(g.x, g.y, g.r + 7, 0, 7); c.fill(); c.fillStyle = '#374151'; for (let i = 0; i < 64; i++) { const a = i / 64 * 6.283 + spin; c.beginPath(); c.arc(g.x + Math.cos(a) * (g.r + 4), g.y + Math.sin(a) * (g.r + 4), 1.3, 0, 7); c.fill(); }
@@ -251,6 +281,20 @@ function putOn(i) {
   sync(); drift(); core.save();
 }
 recSel.onchange = () => putOn(+recSel.value);
+let shown = 0;
+function shape(at) {   // the move as DJs draw it: up is the record going forward, down is back, and a faint line means the sound is cut
+  const v = $('shape'), W = 132, H = 70, d = Math.min(devicePixelRatio || 1, 2); if (v.width !== W * d) { v.width = W * d; v.height = H * d; }
+  const c = v.getContext('2d'), M = MOVES[shown].go, all = M.map(m => m[1] * m[2]); let y = 0, lo = 0, hi = 0; all.forEach(q => { y += q; lo = Math.min(lo, y); hi = Math.max(hi, y); });
+  const X = (s) => 8 + s / 4 * (W - 16), Y = (q) => H - 12 - (q - lo) / (hi - lo) * (H - 24); c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, W, H); c.lineCap = 'round'; y = 0;
+  M.forEach(([s, len, dir, on]) => {
+    const line = (a, b, style, w) => { c.strokeStyle = style; c.lineWidth = w; c.beginPath(); c.moveTo(X(s + a * len), Y(y + dir * a * len)); c.lineTo(X(s + b * len), Y(y + dir * b * len)); c.stroke(); };
+    line(0, 1, 'rgba(255,255,255,.2)', 1.5); c.lineCap = on.length > 1 ? 'butt' : 'round'; on.forEach(([a, b]) => line(a, b, '#fbbf24', 4)); y += dir * len;
+  });
+  if (at != null) { c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(X(at * 4), 4); c.lineTo(X(at * 4), H - 4); c.stroke(); }
+}
+function pickMove(i) { shown = i; $('howto').textContent = MOVES[i].say; [...$('moves').children].forEach((b, j) => b.classList.toggle('on', j === i)); shape(null); }
+MOVES.forEach((m, i) => { const b = document.createElement('button'); b.className = 'b'; b.type = 'button'; b.textContent = m.name; b.style.padding = '9px 2px'; b.onclick = () => { P.wake(); tell(''); pickMove(i); P.now(67 + i, 27); seen(67 + i); }; $('moves').appendChild(b); });
+pickMove(0);
 $('ring').oninput = () => { ring = +$('ring').value; core.echo(gap, ring * .075 + .025); core.save(); };
 gapSel.onchange = () => { gap = +gapSel.value; core.echo(gap, ring * .075 + .025); core.save(); };
 $('throw').onclick = () => { P.wake(); P.now(66, 31); burst = 1; };
