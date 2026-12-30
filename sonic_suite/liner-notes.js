@@ -1,6 +1,25 @@
 /* Sonic Suite: liner notes. One printed page per instrument: where it came from, what it did, the music theory in it.
    fig: grid (rows of x and .), keys (semitones from C, with labels) or bars (heights 0..1 with labels). */
 'use strict';
+// The beats in the Beat menu on the 808 and on Keys and Steps (sonic-records.js): [name, a line about it, the record, a page to read]
+const LINER_BEATS = [
+  ["Detroit electro", "Two people in Detroit made one of the first records like this, with a loop that lots of other people borrowed later.", "Clear by Cybotron, 1983", "https://en.wikipedia.org/wiki/Clear_(Cybotron_song)"],
+  ["Chicago house", "Larry Heard made it with one synthesizer and one drum machine.", "Can You Feel It by Mr. Fingers, 1986", "https://en.wikipedia.org/wiki/Can_You_Feel_It_(Larry_Heard_song)"],
+  ["New Orleans funk", "Zigaboo Modeliste is the drummer. His beats come from the street parades in New Orleans.", "Cissy Strut by The Meters, 1969", "https://en.wikipedia.org/wiki/Cissy_Strut"],
+  ["Bossa nova", "João Gilberto worked this rhythm out on the guitar. The drums came after.", "Chega de Saudade by João Gilberto, 1958", "https://en.wikipedia.org/wiki/Chega_de_Saudade"],
+  ["One drop reggae", "Carlton Barrett is the drummer. He leaves out the first beat.", "One Drop by Bob Marley and the Wailers, 1979", "https://en.wikipedia.org/wiki/One_Drop_(Bob_Marley_and_the_Wailers_song)"],
+  ["Motorik", "Klaus Dinger plays the same beat for ten minutes. He called it the long straight.", "Hallogallo by Neu!, 1972", "https://en.wikipedia.org/wiki/Neu!_(album)"],
+  ["Synth pop", "The drums are an Oberheim DMX, another drum machine from the same years as the 808.", "Blue Monday by New Order, 1983", "https://en.wikipedia.org/wiki/Blue_Monday_(New_Order_song)"],
+  ["Drum and bass", "The drums go at about 170 and everything else takes its time.", "Horizons by LTJ Bukem, 1995", "https://en.wikipedia.org/wiki/LTJ_Bukem"],
+  ["Massive Attack", "Slow and heavy.", "Teardrop, 1998", "https://en.wikipedia.org/wiki/Teardrop_(song)"],
+  ["Portishead", "It sounds like an old spy film.", "Roads, on the album Dummy, 1994", "https://en.wikipedia.org/wiki/Dummy_(album)"],
+  ["Björk", "Strings on top and broken-up drums underneath.", "Jóga, 1997", "https://en.wikipedia.org/wiki/J%C3%B3ga"],
+  ["DJ Shadow", "The whole album is made from pieces of old records.", "Midnight in a Perfect World, on Endtroducing....., 1996", "https://en.wikipedia.org/wiki/Endtroducing....."],
+  ["Air", "The bass guitar has the tune.", "La femme d'argent, on Moon Safari, 1998", "https://en.wikipedia.org/wiki/Moon_Safari"],
+  ["Boards of Canada", "A bit out of tune on purpose.", "Roygbiv, on Music Has the Right to Children, 1998", "https://en.wikipedia.org/wiki/Music_Has_the_Right_to_Children"],
+  ["J Dilla", "The drums trip and catch themselves.", "The album Donuts, 2006", "https://en.wikipedia.org/wiki/Donuts_(album)"],
+  ["Nujabes", "Jazz piano and flute over a hip hop beat.", "Aruarian Dance, 2004", "https://en.wikipedia.org/wiki/Nujabes"]
+];
 const LINER = [
 { n: 1, name: "808 Grid", who: "Roland TR-808 drum machine, Japan, 1980",
   from: ["Roland, a Japanese company, made the TR-808 in the early 1980s so that songwriters could try out ideas without a drummer. The sounds come from circuits. There are no recordings of drums in it. People thought it sounded fake and it stopped being made after a few years, so you could get a used one cheap. A lot of early hip-hop and techno was made on those."],
@@ -8,7 +27,7 @@ const LINER = [
   fig: {"t":"grid","rows":[["Clap","....x.......x..."],["Hi-hat","x.x.x.x.x.x.x.x."],["Kick","x.....x...x....."]],"cap":"One bar, sixteen squares. Every group of four squares is one beat."},
   theory: ["The sixteen squares are one bar. Count 1, 2, 3, 4 along the bar and there are four squares to each count. Put claps on 2 and 4 to start with. Then try kicks in between the counts, which is called syncopation. In the pattern above only the first kick is on a count."],
   tryit: "Copy the pattern above and let it loop. Move one kick over by one square. Move it back if you liked it better before.",
-  listen: [["Yellow Magic Orchestra","BGM","1981, a whole album"],["Phil Collins","One More Night","1985"],["Whitney Houston","I Wanna Dance with Somebody","for the cowbell"]] },
+  listen: [["Yellow Magic Orchestra","BGM","1981, a whole album"],["Phil Collins","One More Night","1985"],["Whitney Houston","I Wanna Dance with Somebody","for the cowbell"]], beats: LINER_BEATS },
 
 { n: 2, name: "Light Harp", who: "The laser harp, France, around 1980",
   from: ["Each string on a laser harp is a beam of light with a sensor watching it. Put your hand in the beam and a synthesizer plays that note. The beams on the big stage ones are strong enough to burn, so the player wears gloves and dark glasses.",
@@ -428,8 +447,8 @@ const LINER = [
   did: ["The repeated note in the prelude is easy to find. Notice that it stays the same when the music gets dark in the middle. In \"Pithoprakta\" the string players tap and pluck, all at different moments, a bit like hail on a roof."],
   fig: {"t":"grid","rows":[["Drizzle","x.....x.......x."],["Rain","x.x..x.xx...x.x."],["Pouring","xxxx.xxxxxx.xxxx"]],"cap":"About how the drops might land over two bars."},
   theory: ["You aren't choosing the notes here. You choose the scale, how much rain there is and which way it blows. Music where part of it is left to chance is called aleatoric, from the Latin word for dice. Longer wires are lower.",
-    "\"Fall in time\" moves each drop to the nearest part of the beat."],
-  tryit: "Turn \"Fall in time\" off for a minute and then on again. Which one do you want to keep?",
+    "Rhythm decides when a drop is allowed to ring. In \"Off the beat\" the pots keep the count and the wires ring in between. That's called syncopation, and you need the steady part to hear it. \"Three against four\" is two counts going at once, and they only meet on 1."],
+  tryit: "Turn Rain down to 0 and pick \"Three, three, two\". Now only the rain you tap on the glass falls. Then mute the pots and see if you can still find the 1.",
   listen: [["Frédéric Chopin","Prelude in D flat, op. 28 no. 15","1839, the one called Raindrop"],["Toru Takemitsu","Rain Tree Sketch","1982, for piano"],["Iannis Xenakis","Pithoprakta","1956"]] },
 
 { n: 46, name: "Pet Monster Choir", who: "A speaking machine, Vienna, 1791",
@@ -564,7 +583,7 @@ const LINER = [
   theory: ["Sixteen steps make one bar, so each step is a sixteenth note. Four steps are one beat.",
     "If the tune sounds too busy, empty a few steps. A slide joins two notes together, and a loud note stands out, so put those where you would clap."],
   tryit: "Clear it. Put the same low note on steps 1, 4, 7, 11 and 15. Press Play, then change one of them to a different note.",
-  listen: [["Donna Summer","I Feel Love","1977, the bass is a sequencer"],["Tangerine Dream","Phaedra","1974"],["Phuture","Acid Tracks","1987, a TB-303 and a drum machine"]] },
+  listen: [["Donna Summer","I Feel Love","1977, the bass is a sequencer"],["Tangerine Dream","Phaedra","1974"],["Phuture","Acid Tracks","1987, a TB-303 and a drum machine"]], beats: LINER_BEATS },
 { n: 59, name: "Ambient Eno", who: "Tape loops and quiet records, Paris 1920 to London 1975",
   from: ["In March 1920 the French composer Erik Satie wrote some music that people were supposed to ignore. He called it furniture music. It was played between the acts of a play, in a gallery with children’s drawings on the walls. When the band started, everybody hurried back to their seats to listen. Satie ran around telling them to talk, walk about and stop listening. They sat there quietly and listened anyway, and his friend Darius Milhaud wrote that it had been a failure.",
     "Tape recorders came next. If you cut a piece of tape and join the ends, it plays round and round. In 1963 Terry Riley was working on a play in Paris and wanted a sound that kept piling up on itself. A radio engineer ran one strip of tape across two machines. The first recorded, the second played it back a few seconds later, and the sound went round to be recorded again. On the last night an actor got carried away and wrecked the tape machine.",

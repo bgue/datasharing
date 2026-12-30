@@ -47,7 +47,8 @@
   }
   .lock { margin: auto; text-align: center; font: 500 13pt/1.45 'Inter', sans-serif; } .lock form { display: flex; gap: 10px; justify-content: center; margin: 16px 0; } .lock input { width: 5em; padding: 10px; border: 1.5px solid #111; border-radius: 12px; font: 800 18px 'JetBrains Mono', monospace; text-align: center; letter-spacing: .1em; } .lock button { padding: 10px 16px; border: 0; border-radius: 12px; background: #111; color: #fff; font: 700 15px 'Inter', sans-serif; cursor: pointer; } .shut .art { opacity: .35; }
   @page { size: letter; margin: 0; }
-  @media print { body { background: #fff; } .panel { display: none; } .pg { margin: 0; break-after: page; } .pg:last-child { break-after: auto; } .pg.off, .pg.shut { display: none; } }
+  .pg.web { height: auto; }
+  @media print { .pg.web { display: none !important; } body { background: #fff; } .panel { display: none; } .pg { margin: 0; break-after: page; } .pg:last-child { break-after: auto; } .pg.off, .pg.shut { display: none; } }
 </style>
 </head>
 <body>
@@ -82,7 +83,9 @@ const shut = (d) => `<article class="pg shut" id="n${d.n}">
   <header class="top"><div class="t"><div class="num"><b>HDVG</b>No. ${d.n}<span>For the Hamelin Drouin Vladicka Gue cousins</span></div><h2>${esc(d.name)}</h2><div class="who">🔒 Locked</div></div><div class="art">${LINER_ART[d.name] || ''}</div></header>
   <div class="lock"><p>Brian picks who gets to read this one.</p><form><input maxlength="3" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC" aria-label="Your initials"><button type="submit">Try my initials</button></form><p class="msg" aria-live="polite"></p></div>
 </article>`;
-const page = (d) => d.locked ? shut(d) : full(d);
+// Links are no use on paper, so this part is only on the screen
+const beats = (d) => d.beats ? `<article class="pg web" data-of="n${d.n}"><h2>${esc(d.name)}: the beats in the Beat menu</h2><p>We made these up in the style of the records here. The links go to Wikipedia.</p><ul class="here">${d.beats.map((t) => `<li><b>${esc(t[0])}.</b> ${esc(t[1])} <a href="${esc(t[3])}" target="_blank" rel="noopener">${esc(t[2])}</a></li>`).join('')}</ul></article>` : '';
+const page = (d) => d.locked ? shut(d) : full(d) + beats(d);
 document.getElementById('pages').innerHTML = LINER.map(page).join('');
 // the long ones: smaller type until the page fits on paper
 const fit = () => document.querySelectorAll('.two').forEach((p) => { for (let z = 11; z > 9.4 && p.scrollHeight > p.clientHeight + 1; z -= .2) p.style.setProperty('--p', z.toFixed(1) + 'pt'); });

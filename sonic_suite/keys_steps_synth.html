@@ -180,7 +180,7 @@ const P = SonicPage({
       if (p.has('n')) len = [1, 2, 4].indexOf(+p.get('n')) < 0 ? 1 : +p.get('n'); if (p.has('q')) readTune(p.get('q')); const g = B.read(p.get('my')); if (g) mine = { g: B.write(g), name: clean(p.get('myn')) || 'Sound' };
       if (p.has('bt')) readBeat(p.get('bt')); else if (p.has('q')) { beat = blank(); part = 'keys'; }   // a link from before there were pads
       if (p.has('pd')) readPads(p.get('pd')); if (p.has('mu')) off = { beat: !!(+p.get('mu') & 1), tune: !!(+p.get('mu') & 2) };
-      if (p.has('q')) { swing = clamp(Math.round(+p.get('sw')) || 0, 0, 10); rec = clamp(Math.round(+p.get('rc')) || 0, 0, SonicRecords.list.length); }
+      if (p.has('q')) { swing = clamp(Math.round(+p.get('sw')) || 0, 0, 10); rec = clamp(Math.round(+p.get('rc')) || 0, 0, SonicRecords.all.length); }
       if (SS.find(p.get('sm'))) smp = p.get('sm'); if (p.has('vo')) voiceIn = clamp(Math.round(+p.get('vo')) || 0, 0, SAMP);
     }
   },
@@ -462,16 +462,16 @@ $('go').onclick = () => { P.wake(); if (core.isPlaying()) core.stop(); else core
 core.onPlaying = () => { const on = core.isPlaying(), t = on ? '■ Stop' : '▶ Play'; if ($('go').textContent !== t) { $('go').textContent = t; if (!on) { nowAt = lastAbs = -1; skip.clear(); if (filling) { filling = false; draw(); } mark(); } } }; setInterval(core.onPlaying, 200);
 
 // ---------- beats in the style of records, the ones on Dusty Crate ----------
-{ const g = el('optgroup'); g.label = 'In the style of'; SonicRecords.list.forEach((R, i) => g.appendChild(new Option(R.name, i + 1))); kc('rec').appendChild(g); }
+{ const g = ['Drum beats', 'In the style of'].map((w) => { const x = el('optgroup'); x.label = w; kc('rec').appendChild(x); return x; }); SonicRecords.all.forEach((R, i) => g[i < SonicRecords.list.length ? 1 : 0].appendChild(new Option(R.name, i + 1))); }
 kc('sw').oninput = () => { swing = +kc('sw').value; core.save(); };
 function putRecord(i) {   // drums, bass and chords on the pads, and a tune on the keys. Undo puts back everything that was there
-  const R = SonicRecords.list[i - 1]; if (!R) { rec = 0; return edited(); }
+  const R = SonicRecords.all[i - 1]; if (!R) { rec = 0; return edited(); }
   const was = { pads: pads.map(copyPad), beat: beat.map((b) => b.slice()), steps: steps.slice(), len, swing, rec, off, bpm: core.state.bpm, voice: core.voice, smp }, L = SonicRecords.loop(R), T = window.SonicTape, open = T && (T.recording() || T.layers().length) ? (T.beat() || {}).bpm || +(document.getElementById('tdSpeedNow') || { textContent: '' }).textContent.replace(/\D/g, '') : 0;
   pads.forEach((p, k) => { if (p.k === 't' && media[p.id] && media[p.id].src) tapeGo(k); }); undo = null; sel = null; bar = 0; filling = false;
   Object.keys(L.pads).forEach((k) => { const [kind, n, name, c, v, r, s] = L.pads[k]; pads[k] = kind === 'd' ? { k: 'd', n, name, c, v } : { k: 'n', s, n, r, name, c, v }; });
   beat = L.beat; steps = L.tune; len = 4; swing = R.lazy; rec = i; off = { beat: false, tune: false }; core.setTempo(R.bpm); voice(R.snd[1]);
   pads.forEach(needs); edited(); fetchAll().then(() => { if (rec === i) help(); });
-  told(R.name + ' style. ' + (core.isPlaying() ? '' : 'Press Play. ') + 'To play your own tune over it, turn Tune off. To hear the real thing, look for ' + R.hear + '.' + (open && open !== R.bpm ? ' Your tape runs at ' + open + ' BPM and this beat at ' + R.bpm + '.' : ''), () => { ({ pads, beat, steps, len, swing, rec, off } = was); smp = was.smp; P.setVoice(was.voice); core.setTempo(was.bpm); edited(); told('Put back.'); });
+  told(R.name + (i > SonicRecords.list.length ? '. ' : ' style. ') + (core.isPlaying() ? '' : 'Press Play. ') + 'To play your own tune over it, turn Tune off. To hear the real thing, look for ' + R.hear + '.' + (open && open !== R.bpm ? ' Your tape runs at ' + open + ' BPM and this beat at ' + R.bpm + '.' : ''), () => { ({ pads, beat, steps, len, swing, rec, off } = was); smp = was.smp; P.setVoice(was.voice); core.setTempo(was.bpm); edited(); told('Put back.'); });
 }
 function voice(s) { if (s[0] === 'v' && +s[1] >= 0) return P.setVoice(+s[1]); smp = s; P.setVoice(SAMP); picked(SAMP); SS.load(core.initAudio(), s); }
 kc('rec').onchange = () => putRecord(+kc('rec').value);

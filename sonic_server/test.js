@@ -693,7 +693,7 @@ test('every morning at 10: what was used enough, what happened, what is new', as
   fs.rmSync(dir, { recursive: true, force: true });
   // and the real one
   const r = await fetch(base + '/api/today'), j = await r.json(); assert.strictEqual(r.status, 200); assert.strictEqual(j.open['tr808_workstation_synth.html'], 1);
-  assert.strictEqual((await fetch(base + '/api/admin/feed')).status, 401); const g = await (await fetch(base + '/api/admin/feed', { headers: ADMIN })).json(); assert.ok(g.now.did.recordings >= 0 && g.open.length === 9);
+  assert.strictEqual((await fetch(base + '/api/admin/feed')).status, 401); const g = await (await fetch(base + '/api/admin/feed', { headers: ADMIN })).json(); assert.ok(g.now.did.recordings >= 0 && g.open.length === 10);
 });
 
 // ---------- recordings that go with a tape ----------

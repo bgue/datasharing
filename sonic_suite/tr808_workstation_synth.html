@@ -46,6 +46,7 @@
         <option value="lcd">Cowbell party</option>
         <option value="kraftwerk">Robot highway</option>
         <option value="daftpunk">Disco night</option>
+        <optgroup label="Drum beats" id="beats"></optgroup>
         <optgroup label="In the style of" id="styles"></optgroup>
       </select></label>
     <label class="t">BPM <input id="bpmSlider" type="range" min="20" max="180" value="122" /> <b id="bpmVal">122</b></label>
@@ -516,17 +517,17 @@
     document.getElementById('rootSelect').addEventListener('change', (e) => { rootHz = Number(e.target.value); renderGrids(); });
     document.getElementById('modeSelect').addEventListener('change', (e) => { currentMode = e.target.value; renderGrids(); });
     // The beats Dusty Crate has, on this grid: two bars, with their own speed, key and notes
-    SonicRecords.list.forEach((R, i) => document.getElementById('styles').appendChild(new Option(R.name, 'r' + (i + 1))));
+    SonicRecords.all.forEach((R, i) => document.getElementById(i < SonicRecords.list.length ? 'styles' : 'beats').appendChild(new Option(R.name, 'r' + (i + 1))));
     let styled = false;
     function setTo(id, v) { const e = document.getElementById(id); if (e.value === String(v)) return; e.value = v; e.dispatchEvent(new Event(e.type === 'range' ? 'input' : 'change', { bubbles: true })); }
     function loadStyle(R) {
-      const root = { 1: 69.3, 2: 73.42, 7: 49, 8: 51.91, 9: 55, 11: 61.74 }[R.key], mode = { mixo: 'mixolydian', spooky: 'harmminor' }[R.scale] || R.scale, g = SonicRecords.grid(R, MODES[mode].map((r) => Math.round(12 * Math.log2(r))));
+      const root = [65.41, 69.3, 73.42, 77.78, 82.41, 87.31, 92.5, 49, 51.91, 55, 58.27, 61.74][R.key], mode = { mixo: 'mixolydian', spooky: 'harmminor' }[R.scale] || R.scale, g = SonicRecords.grid(R, MODES[mode].map((r) => Math.round(12 * Math.log2(r))));
       setTo('bpmSlider', R.bpm); setTo('rootSelect', root); setTo('modeSelect', mode); if (stepCount !== 16) setTo('timeSigSelect', 16);
       g.drums.forEach((b, k) => b.forEach((row, i) => { drumPatterns[k][i] = row; })); g.notes.forEach((b, k) => b.forEach((row, i) => { synthPatterns[k][i] = row; })); accentPattern.forEach((b) => b.fill(false));
       barCount = 2; currentBar = 0; followBar = true; styled = true; renderGrids();
     }
     document.getElementById('presetSelect').addEventListener('change', (e) => {
-      if (window.__sonicGuest) return; const R = SonicRecords.list[+(/^r(\d+)$/.exec(e.target.value) || [])[1] - 1], say = document.getElementById('presetSay'); say.hidden = !R;
+      if (window.__sonicGuest) return; const R = SonicRecords.all[+(/^r(\d+)$/.exec(e.target.value) || [])[1] - 1], say = document.getElementById('presetSay'); say.hidden = !R;
       if (!R) { if (styled) { setTo('bpmSlider', 122); setTo('rootSelect', 73.42); setTo('modeSelect', 'fifths'); styled = false; } return loadPreset(e.target.value); }
       loadStyle(R); say.textContent = `Two bars at ${R.bpm} BPM. ${R.lazy > 7 ? 'The beat trips and catches itself. This grid plays it straight, so try it on Keys and Steps too.' : R.say} To hear the real thing, look for ${R.hear}.`;
     });

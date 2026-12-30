@@ -21,10 +21,12 @@
     <div class="row"><span class="badge">#45</span><a class="home" href="index.html">← All synths</a></div>
   </header>
   <section class="panel">
-    <div class="stage"><canvas id="cv" aria-label="A window in the rain with wires stretched across it. Tap the glass to add drops."></canvas><div class="note" id="note">Start the rain, or drag a finger down the glass</div></div>
+    <div class="stage"><canvas id="cv" aria-label="A window in the rain with wires stretched across it. Tap the glass to add rain, or hold to pour."></canvas><div class="note" id="note">Start the rain, or tap the glass to add your own</div></div>
     <div class="row" style="margin-top:10px"><button class="b go" id="go" type="button">🌧 Start the rain</button><button class="b" id="tilt" type="button">📱 Tilt to steer it</button>
-      <label class="t">Rain <input id="rate" type="range" min="1" max="10" value="4" /></label><label class="t">Wind <input id="wind" type="range" min="-10" max="10" value="0" /></label><label class="t"><input id="intime" type="checkbox" checked /> Fall in time</label></div>
-    <p class="hint">Tap a wire to ring it yourself. Long wires are low, short ones are high, and the pots along the bottom catch what's left.</p>
+      <button class="b" id="mute" type="button" aria-pressed="false">🔇 Mute some</button>
+      <label class="t">Rain <input id="rate" type="range" min="0" max="10" value="4" /></label><label class="t">Wind <input id="wind" type="range" min="-10" max="10" value="0" /></label><label class="t">Rhythm <select id="rhythm"></select></label><label class="t">Speed <select id="pace"><option value="1">Normal</option><option value="2">Half</option><option value="4">Quarter</option></select></label></div>
+    <p class="hint" id="say" aria-live="polite"></p>
+    <p class="hint">Tap the glass to add rain, and hold to pour. Turn Rain down to 0 and only yours falls. Tap a wire to ring it yourself. Long wires are low, short ones are high, and the pots along the bottom catch what's left.</p>
   </section>
 </div>
 
@@ -38,7 +40,9 @@
    Rain Window — Sonic Suite #45
    Drops slide down the glass, pushed sideways by the wind or by tilting the
    phone. A drop that meets a wire rings it and splits in two.
-   With Fall in time on, each ring waits for the next eighth note.
+   Rhythm: a drop that has landed waits for its turn. Each rhythm has three lines of 16th notes, for the low wires, the
+   high wires and the pots, so the pots can keep the beat while the wires play around it. Speed stretches the lines, which
+   gets down to a quarter of the slowest BPM. Muted wires and pots let the rain go by; a finger still rings them.
    Loop event: a = wire 0-7, or 32-35 for a pot; b = loudness 0-31.
    ============================================================ */
 const $ = (id) => document.getElementById(id), clamp = SonicPage.clamp, rr = SonicPage.rr;
@@ -46,7 +50,18 @@ const VOICES = [{ name: '🎻 Wires', color: '#7dd3fc' }, { name: '🥂 Glasses'
 // x and y of the middle, and the scale step. Lower notes get longer wires.
 const WIRES = [[.30, .17, 4], [.74, .24, 6], [.42, .35, 1], [.80, .42, 5], [.22, .50, 7], [.64, .57, 2], [.30, .68, 3], [.68, .77, 0]].map(([x, y, d], i) => ({ x, y, d, len: .5 - d * .04, slope: (i % 2 ? -1 : 1) * .06, a: 0, t: 0 }));
 const POTS = [0, 2, 4, 1];
-let raining = false, rate = 4, wind = 0, tilt = null, inTime = true, drops = [], splash = [], trails = [], queue = [], acc = 0, pots = [0, 0, 0, 0];
+const RHYTHMS = [   // id, name, low wires, high wires, pots, what to listen for
+  ['free', 'Any time', '', '', '', 'Drops ring the moment they land.'],
+  ['beat', 'On the beat', 'x.', 'x.', 'x.', 'Drops wait for the beat, or for halfway to the next one.'],
+  ['off', 'Off the beat', '......x.......x.', '..x...x...x...x.', 'x...x...x...x...', 'The pots keep the beat and the wires ring in between.'],
+  ['three', 'Three, three, two', 'x.....x.........', 'x..x..x.x..x..x.', 'x.......x.......', 'Count 1 2 3, 1 2 3, 1 2 and ring on every 1. You hear it in a lot of Caribbean music.'],
+  ['clave', 'Clave', 'x.........x.....x.......x.......', 'x..x..x...x.x.....x.x...x..x..x.', 'x.......x.......x.......x.......', 'Five rings over two bars, three and then two. Cuban bands build whole songs on it.'],
+  ['bossa', 'Bossa nova', 'x......xx......x', 'x..x..x...x..x..', 'x...x...x...x...', 'A soft beat from Brazil. The high wires lean ahead of the pots.'],
+  ['shuffle', 'Shuffle', 'x.......x.......', 'x.x.x.x.x.x.x.x.', 'x...x...x...x...', 'Long, short, long, short, like skipping.'],
+  ['cross', 'Three against four', 'x...........', 'x..x..x..x..', 'x...x...x...', 'The high wires ring four times while the pots go three times. They meet on 1.'],
+  ['waltz', 'Waltz', '....x...x...', '....x...x.x.', 'x...........', 'One, two, three. The pots have the one.']
+];
+let raining = false, rate = 4, wind = 0, tilt = null, rhythm = 'beat', pace = 1, muted = 0, muting = false, pour = null, lastPot = 32, drops = [], splash = [], trails = [], queue = [[], [], []], acc = 0, pots = [0, 0, 0, 0];
 
 const P = SonicPage({
   id: 'rain', accent: '#7dd3fc', voices: VOICES, bpm: 80, bars: 4, reverb: 0.4, reverbSeconds: 3.4, echo: 0.22, scale: 'insen', low: 57, selfPlaying: true,
@@ -55,7 +70,7 @@ const P = SonicPage({
   play: sound, onStep: step,
   midiPrograms: [46, 11, 12, 114], midi: (v, ev) => ev.a >= 32 ? [{ n: P.midi(POTS[ev.a - 32 & 3]) - 12, len: 1, v: ev.b / 31 * .7, p: 47 }] : [{ n: P.midi(ev.a), len: 4, v: ev.b / 31 }],
   onPlayed: (v, ev) => ring(ev.a, ev.b / 31),
-  params: { get: () => ({ rain: rate, wind, it: inTime ? 1 : 0 }), set: (p) => { if (p.has('rain')) rate = clamp(Math.round(+p.get('rain')) || 4, 1, 10); if (p.has('wind')) wind = clamp(Math.round(+p.get('wind')) || 0, -10, 10); if (p.has('it')) inTime = p.get('it') !== '0'; } },
+  params: { get: () => ({ rain: rate, wind, it: rhythm === 'free' ? 0 : 1, rh: rhythm, pc: pace, mu: muted }), set: (p) => { if (p.has('rain')) rate = Number.isFinite(+p.get('rain')) && p.get('rain') !== '' ? clamp(Math.round(+p.get('rain')), 0, 10) : 4; if (p.has('wind')) wind = clamp(Math.round(+p.get('wind')) || 0, -10, 10); if (p.has('it')) rhythm = p.get('it') !== '0' ? 'beat' : 'free'; if (RHYTHMS.some(r => r[0] === p.get('rh'))) rhythm = p.get('rh'); if (p.has('pc')) pace = +p.get('pc') === 4 ? 4 : +p.get('pc') === 2 ? 2 : 1; if (p.has('mu')) muted = (+p.get('mu') || 0) & 4095; } },
   onLoad: () => sync(), preview: () => hit(4, .7), shareText: () => 'Come and sit by this window.'
 });
 const core = P.core;
@@ -70,33 +85,51 @@ function sound(v, ev, t) {
   else { P.bell(t, f, [[1, .2, .5], [1.52, .13, .32], [2.71, .1, .22], [4.1, .05, .12]], vel, pan); P.hiss(t, { f: 4200, q: 2, peak: .05 * vel, r: .05, pan }); }
 }
 function ring(a, v) { if (a >= 32) pots[a - 32 & 3] = 1; else { const w = WIRES.find(x => x.d === a); if (w) { w.a = Math.max(w.a, v); w.t = performance.now() / 1000; } } }
-function hit(a, vel) {   // a drop has landed
-  const b = clamp(Math.round(vel * 31), 1, 31);
-  if (inTime && core.isPlaying()) { const q = queue.find(x => x[0] === a); if (q) q[1] = Math.max(q[1], b); else if (queue.length < 4) queue.push([a, b]); return; }
+const partOf = (a) => a >= 32 ? 2 : a > 3 ? 1 : 0, bit = (a) => 1 << (a >= 32 ? 8 + (a & 3) : a), quiet = (a) => !!(muted & bit(a));
+function hit(a, vel, mine) {   // a drop has landed
+  if (quiet(a)) return; const b = clamp(Math.round(vel * 31), 1, 31);
+  if (rhythm !== 'free' && core.isPlaying()) {
+    const line = queue[partOf(a)], q = line.find(x => x[0] === a); if (q) { q[1] = Math.max(q[1], b); return; }
+    if (mine) line.unshift([a, b]); else if (line.length < 4) line.push([a, b]); if (line.length > 6) line.pop(); return;   // yours go first
+  }
   P.now(a, b); ring(a, vel);
 }
 function step(abs, t) {
-  if (abs < 0 || !P.live()) { queue.length = 0; return; }
-  if (abs % 2) return;
-  queue.splice(0, 3).forEach(([a, b]) => { P.put(a, b, t); setTimeout(() => ring(a, b / 31), Math.max(0, (t - core.ctx().currentTime) * 1000)); });
+  if (abs < 0 || !P.live()) { queue.forEach(q => { q.length = 0; }); return; }
+  if (abs % pace) return; const R = RHYTHMS.find(r => r[0] === rhythm), s = abs / pace; if (!R[2]) return;
+  if (rhythm === 'shuffle' && s % 4 === 2) t += 60 / core.state.bpm / 6 * pace;   // two thirds of the way instead of half
+  queue.forEach((line, k) => {
+    const L = R[2 + k]; if (L[s % L.length] !== 'x') return;
+    // no drop in time: the pot keeps the beat, quietly
+    if (k === 2 && line.length) lastPot = line[0][0]; else if (k === 2 && lastPot && raining && rate && rhythm !== 'beat') line.push([lastPot, 8]);
+    const one = s % L.length === 0;
+    line.splice(0, rhythm === 'beat' ? 2 : 1).forEach(([a, b]) => { if (quiet(a)) return; b = clamp(Math.round(b * (one && rhythm !== 'beat' ? 1.25 : 1)), 1, 31); P.put(a, b, t); setTimeout(() => ring(a, b / 31), Math.max(0, (t - core.ctx().currentTime) * 1000)); });
+  });
 }
+const tempo = () => clamp(core.state.bpm / 80, .25, 1.6) / pace;   // the rain slows down with the beat
 
 // ---------- Rain ----------
-function drop(x, y, r, mine) { if (drops.length < 90) drops.push({ x, y, r, mine, vy: .02, wait: Math.random() * .4, wob: Math.random() * 7, hit: null }); }
-function move(dt, w, h, now) {
+function drop(x, y, r, mine, wait) { if (drops.length < 90) drops.push({ x, y, r, mine, vy: .02, wait: wait == null ? Math.random() * .4 : wait, wob: Math.random() * 7, hit: null }); }
+function splat(x, y, n, r) {   // rain where your finger is
+  for (let k = 0; k < n; k++) drop(clamp(x + (k ? (Math.random() - .5) * .16 : 0), .01, .99), clamp(y + (k ? (Math.random() - .5) * .06 : 0), 0, .88), k ? r * (.45 + Math.random() * .2) : r, true, k * .09);
+  for (let k = 0; k < 5; k++) splash.push({ x, y, vx: (Math.random() - .5) * .35, vy: -Math.random() * .25, t: 0 });
+}
+function move(real, w, h, now) {
+  const speed = tempo(), dt = real * Math.max(.25, speed);
+  if (pour && (pour.t -= real) <= 0) { pour.t = .22; splat(pour.x, pour.y, 1, 5); }
   const live = P.live(), push = tilt == null ? wind / 10 : tilt;
-  if (raining && live) { acc += dt * rate * .75; while (acc > 1) { acc--; drop(clamp(Math.random() * 1.3 - .15 - push * .2, .01, .99), -.02, 3 + Math.random() * 4); } }
+  if (raining && live) { acc += real * speed * rate * .75; while (acc > 1) { acc--; drop(clamp(Math.random() * 1.3 - .15 - push * .2, .01, .99), -.02, 3 + Math.random() * 4); } }
   else if (!raining && drops.length < 5 && Math.random() < dt * 1.5) drop(Math.random(), -.02, 3 + Math.random() * 3);   // a few quiet ones while it waits
   for (let i = drops.length - 1; i >= 0; i--) {
-    const d = drops[i], y0 = d.y, x0 = d.x; if ((d.wait -= dt) > 0) continue;
+    const d = drops[i], y0 = d.y; if ((d.wait -= real) > 0) continue; const dt = real * Math.max(d.mine ? .5 : .25, speed);
     d.vy += (.16 + d.r * .045 - d.vy) * dt * 1.8; const slow = .55 + .45 * Math.sin(now * 1.7 + d.wob);   // it stops and starts, as they do
     d.y += d.vy * slow * dt; d.x += (push * .35 + Math.sin(now * 2.3 + d.wob * 3) * .02) * d.vy * 2.4 * dt * slow; if (d.x < 0) d.x = 0; if (d.x > 1) d.x = 1;
     if (Math.random() < dt * 9) trails.push({ x: d.x, y: d.y, r: d.r * (.25 + Math.random() * .3), t: now });
     for (const W of WIRES) {
       if (W === d.hit || Math.abs(d.x - W.x) > W.len / 2) continue; const wy = W.y + (d.x - W.x) * W.slope * 2;
-      if (y0 < wy && d.y >= wy) { d.hit = W; if (live && (raining || d.mine)) hit(W.d, clamp(.25 + d.r * .1, .25, 1)); for (let k = 0; k < 4; k++) splash.push({ x: d.x, y: wy, vx: (Math.random() - .5) * .25, vy: -Math.random() * .22, t: 0 }); if (d.r > 4) { d.r *= .74; drop(clamp(d.x + (Math.random() < .5 ? -.03 : .03), 0, 1), wy + .004, d.r * .8, d.mine); const n = drops[drops.length - 1]; n.hit = W; n.wait = .1; } d.vy *= .3; break; }
+      if (y0 < wy && d.y >= wy) { d.hit = W; if (quiet(W.d)) continue; if (live && (raining || d.mine)) hit(W.d, clamp(.25 + d.r * .1, .25, 1), d.mine); for (let k = 0; k < 4; k++) splash.push({ x: d.x, y: wy, vx: (Math.random() - .5) * .25, vy: -Math.random() * .22, t: 0 }); if (d.r > 4) { d.r *= .74; drop(clamp(d.x + (Math.random() < .5 ? -.03 : .03), 0, 1), wy + .004, d.r * .8, d.mine); const n = drops[drops.length - 1]; n.hit = W; n.wait = .1; } d.vy *= .3; break; }
     }
-    if (d.y > .915) { if (live && (raining || d.mine) && y0 <= .915) hit(32 + clamp(Math.floor(d.x * 4), 0, 3), clamp(d.r * .1, .15, .7)); drops.splice(i, 1); }
+    if (d.y > .915) { if (live && (raining || d.mine) && y0 <= .915) hit(32 + clamp(Math.floor(d.x * 4), 0, 3), clamp(d.r * .1, .15, .7), d.mine); drops.splice(i, 1); }
   }
   if (trails.length > 260) trails.splice(0, trails.length - 260); while (trails.length && now - trails[0].t > 9) trails.shift();
 }
@@ -104,9 +137,15 @@ function move(dt, w, h, now) {
 // ---------- Touch ----------
 const cv = $('cv');
 const wireAt = (p) => WIRES.find(W => { const x = p.x / p.w; return Math.abs(x - W.x) < W.len / 2 + .02 && Math.abs(p.y - (W.y + (x - W.x) * W.slope * 2) * p.h) < 13; });
+function flip(a) { muted ^= bit(a); queue.forEach((q, k) => { queue[k] = q.filter(x => !quiet(x[0])); }); sync(); core.save(); }
 P.touch(cv, {
-  down: (p) => { tell(''); const W = wireAt(p); if (W) { P.now(W.d, 24); ring(W.d, .8); return { last: W }; } drop(p.x / p.w, p.y / p.h, 6.5, true); drops.length && (drops[drops.length - 1].wait = 0); return { y: p.y, x: p.x }; },
-  move: (p) => { const W = wireAt(p); if (W) { if (W !== p.data.last) { p.data.last = W; P.now(W.d, 20); ring(W.d, .7); } return; } p.data.last = null; if (Math.hypot(p.x - (p.data.x || 0), p.y - (p.data.y || 0)) > 34) { p.data.x = p.x; p.data.y = p.y; drop(p.x / p.w, p.y / p.h, 4.5, true); } }
+  down: (p) => {
+    const W = wireAt(p), x = p.x / p.w, y = p.y / p.h;
+    if (muting) { if (W) flip(W.d); else if (y > .86) flip(32 + clamp(Math.floor(x * 4), 0, 3)); return { off: true }; }
+    tell(''); if (W) { P.now(W.d, 24); ring(W.d, .8); return { last: W }; } splat(x, y, 3, 6.5); pour = { x, y, t: .35, id: p.id }; return { y: p.y, x: p.x };
+  },
+  move: (p) => { if (!p.data || p.data.off) return; if (pour && pour.id === p.id) { pour.x = clamp(p.x / p.w, 0, 1); pour.y = clamp(p.y / p.h, 0, .88); } const W = wireAt(p); if (W) { if (W !== p.data.last) { p.data.last = W; P.now(W.d, 20); ring(W.d, .7); } return; } p.data.last = null; if (Math.hypot(p.x - (p.data.x || 0), p.y - (p.data.y || 0)) > 34) { p.data.x = p.x; p.data.y = p.y; drop(p.x / p.w, p.y / p.h, 4.5, true); } },
+  up: (p) => { if (pour && pour.id === p.id) pour = null; }
 });
 function tell(m) { $('note').textContent = m; $('note').style.opacity = m ? 1 : 0; }
 
@@ -121,22 +160,26 @@ P.canvas(cv, (c, w, h, dt, now) => {
   trails.forEach(t => { const a = 1 - (now - t.t) / 9; c.fillStyle = `rgba(220,235,255,${.28 * a})`; c.beginPath(); c.arc(t.x * w, t.y * h, t.r, 0, 7); c.fill(); });
   const col = VOICES[core.voice].color;
   WIRES.forEach((W) => {
+    const no = quiet(W.d); if (no) { c.globalAlpha = .3; c.setLineDash([5, 6]); }
     W.a *= Math.exp(-dt * 2.4); const x0 = (W.x - W.len / 2) * w, x1 = (W.x + W.len / 2) * w, y0 = (W.y - W.len * W.slope) * h, y1 = (W.y + W.len * W.slope) * h, bend = W.a * 13 * Math.cos((now - W.t) * (40 + W.d * 9));
     c.strokeStyle = 'rgba(0,0,0,.4)'; c.lineWidth = 3; c.beginPath(); c.moveTo(x0, y0 + 4); c.quadraticCurveTo((x0 + x1) / 2, (y0 + y1) / 2 + 4 + bend * 2, x1, y1 + 4); c.stroke();
     if (W.a > .05) { c.shadowColor = col; c.shadowBlur = 18 * W.a; } c.strokeStyle = col; c.lineWidth = 3.4 - W.d * .22; c.beginPath(); c.moveTo(x0, y0); c.quadraticCurveTo((x0 + x1) / 2, (y0 + y1) / 2 + bend * 2, x1, y1); c.stroke(); c.shadowBlur = 0;
-    [[x0, y0], [x1, y1]].forEach(([x, y]) => { c.fillStyle = '#e2e8f0'; c.beginPath(); c.arc(x, y, 5, 0, 7); c.fill(); c.fillStyle = '#64748b'; c.beginPath(); c.arc(x + 1, y + 1, 2.4, 0, 7); c.fill(); });
+    [[x0, y0], [x1, y1]].forEach(([x, y]) => { c.fillStyle = '#e2e8f0'; c.beginPath(); c.arc(x, y, 5, 0, 7); c.fill(); c.fillStyle = '#64748b'; c.beginPath(); c.arc(x + 1, y + 1, 2.4, 0, 7); c.fill(); }); c.globalAlpha = 1; c.setLineDash([]);
   });
   drops.forEach(d => { const x = d.x * w, y = d.y * h, r = d.r; c.fillStyle = 'rgba(190,215,245,.42)'; c.beginPath(); c.moveTo(x, y - r * 2.1); c.bezierCurveTo(x + r * .5, y - r, x + r, y - r * .4, x + r, y + r * .1); c.arc(x, y + r * .1, r, 0, Math.PI); c.bezierCurveTo(x - r, y - r * .4, x - r * .5, y - r, x, y - r * 2.1); c.fill(); c.strokeStyle = 'rgba(15,25,45,.35)'; c.lineWidth = 1; c.stroke(); c.fillStyle = 'rgba(255,255,255,.85)'; c.beginPath(); c.arc(x - r * .35, y - r * .25, r * .26, 0, 7); c.fill(); });
   for (let i = splash.length - 1; i >= 0; i--) { const s = splash[i]; s.t += dt; s.vy += dt * .9; s.x += s.vx * dt; s.y += s.vy * dt; if (s.t > .5) { splash.splice(i, 1); continue; } c.fillStyle = `rgba(230,240,255,${1 - s.t * 2})`; c.beginPath(); c.arc(s.x * w, s.y * h, 1.7, 0, 7); c.fill(); }
-  for (let i = 0; i < 4; i++) { pots[i] *= Math.exp(-dt * 6); const x = (i + .5) * w / 4, pw = w / 4 * .72, y = h * .915 + pots[i] * 2; const q = c.createLinearGradient(x - pw / 2, 0, x + pw / 2, 0); q.addColorStop(0, '#7c4a2d'); q.addColorStop(.4, '#c9875a'); q.addColorStop(1, '#6b3c22'); c.fillStyle = q; c.beginPath(); c.moveTo(x - pw / 2, y); c.lineTo(x + pw / 2, y); c.lineTo(x + pw * .38, h); c.lineTo(x - pw * .38, h); c.fill(); rr(c, x - pw / 2 - 4, y - 5, pw + 8, 10, 3); c.fill(); c.fillStyle = `rgba(150,200,240,${.4 + pots[i] * .5})`; c.beginPath(); c.ellipse(x, y - 3, pw * .46, 2.5 + pots[i] * 2, 0, 0, 7); c.fill(); }
-  c.strokeStyle = '#e5e0d5'; c.lineWidth = 9; c.strokeRect(0, 0, w, h);
+  for (let i = 0; i < 4; i++) { c.globalAlpha = quiet(32 + i) ? .3 : 1; pots[i] *= Math.exp(-dt * 6); const x = (i + .5) * w / 4, pw = w / 4 * .72, y = h * .915 + pots[i] * 2; const q = c.createLinearGradient(x - pw / 2, 0, x + pw / 2, 0); q.addColorStop(0, '#7c4a2d'); q.addColorStop(.4, '#c9875a'); q.addColorStop(1, '#6b3c22'); c.fillStyle = q; c.beginPath(); c.moveTo(x - pw / 2, y); c.lineTo(x + pw / 2, y); c.lineTo(x + pw * .38, h); c.lineTo(x - pw * .38, h); c.fill(); rr(c, x - pw / 2 - 4, y - 5, pw + 8, 10, 3); c.fill(); c.fillStyle = `rgba(150,200,240,${.4 + pots[i] * .5})`; c.beginPath(); c.ellipse(x, y - 3, pw * .46, 2.5 + pots[i] * 2, 0, 0, 7); c.fill(); }
+  c.globalAlpha = 1; c.strokeStyle = '#e5e0d5'; c.lineWidth = 9; c.strokeRect(0, 0, w, h);
 });
 
 // ---------- Controls ----------
-function sync() { $('rate').value = rate; $('wind').value = wind; $('intime').checked = inTime; $('go').textContent = raining ? '■ Stop the rain' : '🌧 Start the rain'; $('tilt').textContent = tilt == null ? '📱 Tilt to steer it' : '■ Stop tilting'; }
+RHYTHMS.forEach(r => $('rhythm').appendChild(new Option(r[1], r[0])));
+function sync() { $('rate').value = rate; $('wind').value = wind; $('rhythm').value = rhythm; $('pace').value = pace; $('say').textContent = muting ? 'Tap a wire or a pot to mute it. Tap it again to bring it back.' : RHYTHMS.find(r => r[0] === rhythm)[5]; const n = muted.toString(2).replace(/0/g, '').length; $('mute').textContent = muting ? '✓ Done' : n ? '🔇 Muted: ' + n : '🔇 Mute some'; $('mute').setAttribute('aria-pressed', String(muting)); $('go').textContent = raining ? '■ Stop the rain' : '🌧 Start the rain'; $('tilt').textContent = tilt == null ? '📱 Tilt to steer it' : '■ Stop tilting'; }
 $('go').onclick = () => { raining = !raining; P.wake(); core.initAudio(); if (raining) { tell(''); core.play(); } else core.stop(); sync(); };
 core.afterTake = () => { raining = false; sync(); };   // the tape has it now
-$('rate').oninput = () => { rate = +$('rate').value; core.save(); }; $('wind').oninput = () => { wind = +$('wind').value; core.save(); }; $('intime').onchange = () => { inTime = $('intime').checked; core.save(); };
+$('rate').oninput = () => { rate = +$('rate').value; core.save(); }; $('wind').oninput = () => { wind = +$('wind').value; core.save(); };
+$('rhythm').onchange = () => { rhythm = $('rhythm').value; queue.forEach(q => { q.length = 0; }); sync(); core.save(); }; $('pace').onchange = () => { pace = +$('pace').value; core.save(); };
+$('mute').onclick = () => { muting = !muting; sync(); tell(''); };
 let got = false;
 function onTilt(e) {
   if (e.gamma == null) return; got = true; const a = (screen.orientation && screen.orientation.angle) || window.orientation || 0;
