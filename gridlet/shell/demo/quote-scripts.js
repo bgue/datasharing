@@ -3,7 +3,7 @@ export const STEPS = `# What may happen next is in the sheet Steps. This only fo
 to allowed()
   set found to list()
   repeat for each s in Steps
-    if s.from is Quote!b1 and s.who is Quote!c1 then
+    if s.from is Quote!b1 and s.who is user() then
       add s.action to found
     end
   end
@@ -19,7 +19,7 @@ end
 
 on click of [Next step]
   if howmany(allowed()) = 0 then
-    tell "There is nothing " & Quote!c1 & " can do while the quote is " & Quote!b1 & "."
+    tell "There is nothing " & user() & " can do while the quote is " & Quote!b1 & "."
     stop
   end
   open [Next step] into answer
@@ -29,13 +29,13 @@ on click of [Next step]
   set before to Quote!b1
   set after to ""
   repeat for each s in Steps
-    if s.from is before and s.who is Quote!c1 and s.action is answer.action then
+    if s.from is before and s.who is user() and s.action is answer.action then
       set after to s.to
     end
   end
   set Quote!b1 to after
   set step to howmany(History.step) + 1
-  insert row in History with step: step, from: before, to: after, author: Quote!c1, comment: answer.comment, when: now()
+  insert row in History with step: step, from: before, to: after, author: user(), comment: answer.comment, when: now()
   if after is "sent" then
     submit Lines to quotes.lines
   end
@@ -46,29 +46,12 @@ on click of [Next step]
   end
 end
 `;
-export const GUARD = `# A quote that isn't a draft stays as it is, and so does the history.
-to stay()
+export const GUARD = `# A quote that isn't a draft stays as it is. The sheets Quote and History are locked: only scripts can write there.
+on change of Lines!b:d
   if Quote!b1 is not "draft" then
     tell "This quote is " & Quote!b1 & ", so it can't be changed."
-    give yes
-  end
-  give no
-end
-
-on change of Lines!b:d
-  if stay() then
     undo
   end
-end
-
-on change of Quote.state
-  tell "Use Next step to change this."
-  undo
-end
-
-on change of History!a:g
-  tell "The history can't be changed. Add a new step instead."
-  undo
 end
 `;
 /** What was asked of an AI, and what it wrote. It had seen only the grammar (LANGUAGE.md section 5) and the names of the columns. */

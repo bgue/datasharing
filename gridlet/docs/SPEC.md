@@ -340,6 +340,7 @@ await g.destroy();                        // finishes pending changes, then free
 
 - **Match changes to your records by key, not position.** With `rowKey`, `change` carries `cells: [{ key, column, before, after }]` and `by`, which says whether it was the user, your own code, a script or an undo. Positions can be stale by the time an answer comes back.
 - `dialog` fires when a script opens a dialog. To show it yourself, call `const acts = d.take(show)` before your handler returns. `show` gets the dialog again after each change, and `null` when it is over. Then say what the person did with `acts.change(field, values)`, `acts.press(button, values)` or `acts.close()`.
+- **A sheet can be locked:** `apply({ ops: [{ op: 'lock', sheet: 's2', on: true }] })`, or `locked: true` on a sheet in the book. Then people only read it, and only scripts and your own calls write there. A step that wrote there can't be undone. `user` in the options is what `user()` gives in scripts. To change who is signed in: `outbox.signOut()`, `save()`, `destroy()`, and create it again with the new `user`.
 - `save` fires after each committed change, at most once a second, with a function that returns the book.
 - Errors have fixed codes as well as sentences. `destroy()` is safe to call before creation has finished.
 - **You host our files** beside your own, as browsers refuse workers from another site. Nothing is ever fetched from us, including the Excel reader.

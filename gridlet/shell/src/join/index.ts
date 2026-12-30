@@ -205,7 +205,7 @@ export class GridView implements View {
 
 function layoutOf(s: Outline['sheets'][number], totals: Map<number, string>, { hidden, heights }: RowFacts, seen: number): Layout {
   return {
-    sheet: s.id, name: s.name, hidden, rows: heights,
+    sheet: s.id, name: s.name, ...(s.locked ? { locked: true } : {}), hidden, rows: heights,
     columns: s.columns.map(({ at, name, px, keep }) => ({ col: at, name, px, ...(keep ? { filtered: true } : {}), ...(totals.has(at) ? { total: { text: totals.get(at)!, kind: KIND.number } } : {}) })),
     used: { rows: s.dataRows, cols: Math.max(seen, s.usedCols, ...s.columns.map(c => c.at + 1)), more: true },
   };

@@ -28,11 +28,19 @@ test('a quote goes through its steps, and what happened offline arrives in order
   await d.getByText('can\'t be changed').waitFor(); await d.getByRole('button', { name: 'OK' }).click(); await has('#total', '$380.94');
   await key('Next step').click(); await d.getByText('nothing Ann can do').waitFor(); await d.getByRole('button', { name: 'OK' }).click();
 
-  await p.check('#offline'); await p.selectOption('#who', 'Ben'); await has('#next', 'Ben can'); await step('approve it', 'Fine by me', 'approved');
-  await p.selectOption('#who', 'Ann'); await has('#next', 'Ann can'); await step('send it to the customer', 'By e-mail', 'sent');
-  await has('#waiting', '3 waiting'); await has('#history', 'Ann: By e-mail (not sent yet)'); assert.equal(await p.locator('#got li').count(), 1);
+  await p.selectOption('#who', 'Ben'); await has('#next', 'Ben can'); await step('approve it', 'Fine by me', 'approved'); await has('#got', 'Step 2: approved');
+  await p.selectOption('#who', 'Ann'); await has('#next', 'Ann can'); await p.check('#offline');
+  await step('send it to the customer', 'By e-mail', 'sent'); await step('the customer said yes', 'She rang', 'accepted');
+  await has('#waiting', '3 waiting'); await has('#history', 'Ann: She rang (not sent yet)'); assert.equal(await p.locator('#got li').count(), 2);
+  await p.selectOption('#who', 'Ben'); await has('#waiting', 'Ann has steps waiting'); assert.equal(await p.inputValue('#who'), 'Ann');
+  // The history is only for reading, and what is in it can't be undone.
+  await g.getByRole('tab', { name: 'History' }).click(); await g.getByText('Only buttons and scripts can change this sheet.').waitFor();
+  await g.getByRole('gridcell', { name: 'She rang' }).click(); await p.keyboard.type('Nothing'); await p.keyboard.press('Enter'); await p.keyboard.press('ControlOrMeta+z');
+  await g.getByText('keeps its history').waitFor(); await has('#history', 'Ann: She rang'); await has('#history', 'Ben: Fine by me');
+  await g.getByRole('tab', { name: 'Lines' }).click(); await g.getByText('Only buttons and scripts can change this sheet.').waitFor({ state: 'hidden' });
   await p.uncheck('#offline'); await has('#got', 'Step 3: sentwith 4 lines');
-  assert.deepEqual((await p.locator('#got li').allTextContents()).map(t => t.slice(0, 6)), ['Step 3', 'Step 2', 'Step 1']);
-  await p.locator('#history').filter({ hasNotText: 'not sent yet' }).waitFor(); await has('#history', 'Ben: Fine by me');
+  await p.locator('#got li').filter({ hasText: 'Step 4: accepted' }).waitFor();
+  assert.deepEqual((await p.locator('#got li').allTextContents()).map(t => t.slice(0, 6)), ['Step 4', 'Step 3', 'Step 2', 'Step 1']);
+  await p.locator('#history').filter({ hasNotText: 'not sent yet' }).waitFor(); await has('#next', 'finished');
   assert.deepEqual(wrong, []); await p.close();
 });

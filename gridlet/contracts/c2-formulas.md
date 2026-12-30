@@ -236,6 +236,8 @@ A called function's frame follows its caller's.
 
 **Scripts that start by themselves.** The outline's `listens` names the handlers that the page starts. After a person's change, `run` names one for each row that `on change of …` is waiting for; the page asks for each to run in turn.
 
+**Who is there.** `user()` gives the name that `load` brought, as text, or blank. It is only for scripts: in a formula it is a function that doesn't exist, as a cell must show everyone the same.
+
 **Smaller rules**
 
 - A problem used as a value fails the script at that line, unless a `try` or `otherwise` catches it. `f(x) otherwise y` also undoes what `f` changed.

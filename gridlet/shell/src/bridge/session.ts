@@ -19,7 +19,7 @@ export interface Hooks {
   problem(code: 'set_aside' | 'crashed', message: string): void;
   pause(pause: string, wants: unknown): void;
 }
-export interface Tuning { /** Move the base forward when this many entries can go. */ foldAt: number; /** This many ms after a change. */ foldWait: number; /** A core that ignores `stop` this long is ended. */ stopWait: number; /** The `engine` option. */ only?: 'js'; /** People may write scripts. */ scripts?: boolean }
+export interface Tuning { /** Move the base forward when this many entries can go. */ foldAt: number; /** This many ms after a change. */ foldWait: number; /** A core that ignores `stop` this long is ended. */ stopWait: number; /** The `engine` option. */ only?: 'js'; /** People may write scripts. */ scripts?: boolean; /** Who is signed in. */ user?: string }
 export const tuning: Tuning = { foldAt: 200, foldWait: 1000, stopWait: 2000 };
 
 interface Waiting {
@@ -359,7 +359,7 @@ export class Session {
         if (reply.say === 'refused') r({ refused: reply.message });
       };
       link.ready.then(
-        () => link.send({ n: ++this.#n, request: { ask: 'load', book: base, journal: rows.map(x => x.entry), trusted } }),
+        () => link.send({ n: ++this.#n, request: { ask: 'load', book: base, journal: rows.map(x => x.entry), trusted, ...(this.tune.user ? { user: this.tune.user } : {}) } }),
         (e: GridletError) => r(e.code === 'crashed' ? { crashed: e.message } : { error: e }));
     });
     if (!('link' in got)) { this.#side.delete(link); link.kill(); }

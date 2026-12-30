@@ -13,8 +13,8 @@ const book = () => ({ gridlet: '0.1', name: 'Quote 118', region: 'en-US', names:
   { ...sheet('lines', 'Lines', ['id', 'item', 'price', 'quantity', 'total'], [['L1', 'Lavender', 3.25, 30], ['L2', 'Rosemary', 2.4, 24], ['L3', 'Compost, bags', 6.5, 12], ['L4', 'Planting, hours', 38, 5]],
     { id: { px: 90 }, item: { px: 170 }, price: money, total: { ...money, rule: { text: 'price * quantity', dialect: 'patter' } } }), buttons: [{ id: 'next', label: 'Next step' }] },
   sheet('steps', 'Steps', ['from', 'who', 'action', 'to'], [['draft', 'Ann', 'ask Ben to check it', 'waiting'], ['waiting', 'Ben', 'approve it', 'approved'], ['waiting', 'Ben', 'send it back', 'draft'], ['approved', 'Ann', 'send it to the customer', 'sent'], ['sent', 'Ann', 'the customer said yes', 'accepted'], ['sent', 'Ann', 'the customer wants changes', 'draft']], { action: { px: 220 } }),
-  sheet('history', 'History', ['step', 'from', 'to', 'author', 'comment', 'when', 'saved'], [], { comment: { px: 220 }, when: { px: 150 } }),
-  sheet('quote', 'Quote', ['number', 'state', 'person'], [[118, 'draft', 'Ann']]),
+  { ...sheet('history', 'History', ['step', 'from', 'to', 'author', 'comment', 'when', 'saved'], [], { comment: { px: 220 }, when: { px: 150 } }), locked: true },
+  { ...sheet('quote', 'Quote', ['number', 'state'], [[118, 'draft']]), locked: true },
 ] });
 
 /** The pretend office system. It keeps its own idea of where the quote is, and checks every step against it. */
@@ -47,7 +47,7 @@ const say = v => v === null ? 'blank' : typeof v === 'object' ? 'a problem' : St
 /** Draws everything around the sheet from what is in it. */
 async function refresh() {
   const read = names => Promise.all(names.map(n => grid.read(n)));
-  const [totals, from, who, action, to, [state], [person], step, was, now, author, comment, saved] = await read(['Lines.total', 'Steps.from', 'Steps.who', 'Steps.action', 'Steps.to', 'Quote.state', 'Quote.person', 'History.step', 'History.from', 'History.to', 'History.author', 'History.comment', 'History.saved']);
+  const [totals, from, who, action, to, [state], step, was, now, author, comment, saved] = await read(['Lines.total', 'Steps.from', 'Steps.who', 'Steps.action', 'Steps.to', 'Quote.state', 'History.step', 'History.from', 'History.to', 'History.author', 'History.comment', 'History.saved']);
   $('total').textContent = '$' + totals.reduce((sum, v) => sum + (typeof v === 'number' ? v : 0), 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   $('chart').replaceChildren(...[...new Set(from.flatMap((f, i) => [f, to[i]]).filter(Boolean))].map(s => {
     const li = document.createElement('li'); li.textContent = s; if (s === state) li.setAttribute('aria-current', 'step'); return li;
@@ -60,22 +60,32 @@ let drawing = null, stale = false;
 /** One drawing at a time, and one more if something changed meanwhile. */
 const redraw = () => { stale = true; return drawing ??= (async () => { while (stale) { stale = false; await refresh(); } drawing = null; })(); };
 
-// `user` is the page here, as both people share it. A real page says who has signed in.
-const grid = await createGridlet($('quote'), {
-  assetBase: '/gridlet/', book: book(), rowKey: 'id', extensions: ['forms'], user: 'quote-demo',
-  services: { quotes: { url: 'https://office.example/quotes', send: receive } }, forms: { Lines: { title: 'Lines of the quote' } },
-});
-await grid.outbox.signOut({ anyway: true }); // every visit starts afresh, and so does the pretend office
-grid.on('change', ({ cells = [], by, label }) => {
-  void redraw();
-  const seen = cells.filter(c => c.sheet === 'Lines' && c.column !== 'total');
-  if (seen.length) heard.unshift([`${seen.slice(0, 3).map(c => `${c.key ?? 'New line'} ${c.column}: ${say(c.before)} → ${say(c.after)}`).join('; ')}${seen.length > 3 ? `; and ${seen.length - 3} more` : ''}`, { user: 'typed', script: `by the script ${label}`, undo: 'undone', api: 'by this page' }[by] ?? '']);
-  fill('log', heard.slice(0, 5), 'Change a price or a quantity.');
-});
-grid.on('outbox', ({ waiting, attention }) => {
-  $('waiting').textContent = attention ? 'The office system wouldn\'t take a step.' : waiting ? `${waiting} waiting on this device` : '';
-});
-$('who').onchange = () => void grid.set('Quote!c1', $('who').value);
+let grid, person = 'Ann';
+/** A sheet for whoever is signed in. Scripts know the name as `user()`, and each person's entries wait apart. */
+async function signIn(user, book) {
+  grid = await createGridlet($('quote'), {
+    assetBase: '/gridlet/', book, rowKey: 'id', extensions: ['forms'], user,
+    services: { quotes: { url: 'https://office.example/quotes', send: receive } }, forms: { Lines: { title: 'Lines of the quote' } },
+  });
+  await grid.outbox.signOut({ anyway: true }); // what is left from an earlier visit: the pretend office starts afresh too
+  if ($('offline').checked) await grid.outbox.hold(true);
+  grid.on('change', ({ cells = [], by, label }) => {
+    void redraw();
+    const seen = cells.filter(c => c.sheet === 'Lines' && c.column !== 'total');
+    if (seen.length) heard.unshift([`${seen.slice(0, 3).map(c => `${c.key ?? 'New line'} ${c.column}: ${say(c.before)} → ${say(c.after)}`).join('; ')}${seen.length > 3 ? `; and ${seen.length - 3} more` : ''}`, { user: 'typed', script: `by the script ${label}`, undo: 'undone', api: 'by this page' }[by] ?? '']);
+    fill('log', heard.slice(0, 5), 'Change a price or a quantity.');
+  });
+  grid.on('outbox', ({ waiting, attention }) => {
+    $('waiting').textContent = attention ? 'The office system wouldn\'t take a step.' : waiting ? `${waiting} waiting on this device` : '';
+  });
+  await redraw();
+}
+$('who').onchange = async () => {
+  // Nobody else may take over while something of this person's still waits.
+  if (await grid.outbox.signOut()) { $('who').value = person; $('waiting').textContent = `${person} has steps waiting here. Connect again before someone else signs in.`; return; }
+  person = $('who').value; $('who').disabled = true;
+  const book = await grid.save(); await grid.destroy(); await signIn(person, book); $('who').disabled = false;
+};
 $('offline').onchange = () => void grid.outbox.hold($('offline').checked);
 $('form').onclick = () => void grid.openForm('Lines', 1);
 $('again').onclick = () => location.reload();
@@ -86,4 +96,4 @@ $('add').onclick = async () => {
   $('add').textContent = 'Added: press Discount above the sheet';
 };
 fill('log', [], 'Change a price or a quantity.'); show();
-await redraw();
+await signIn('Ann', book());

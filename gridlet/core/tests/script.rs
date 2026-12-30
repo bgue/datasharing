@@ -58,6 +58,7 @@ impl Drop for Pretend {
 impl Book for Pretend {
     fn store(&mut self) -> &mut Store { self.st() }
     fn home(&self) -> u16 { 0 }
+    fn user(&self) -> &str { "Ann" }
     fn sheet(&self, name: &str) -> Option<u16> { self.sheets.iter().position(|s| s.name.eq_ignore_ascii_case(name)).map(|i| i as u16) }
     fn column(&self, sheet: u16, name: &str) -> Option<u32> { self.sheets[sheet as usize].names.iter().position(|n| n.eq_ignore_ascii_case(name)).map(|i| i as u32) }
     fn data(&self, sheet: u16) -> (u32, u32) { let s = &self.sheets[sheet as usize]; (1, (s.end..60).rev().find(|&row| (0..COLS).any(|col| self.raw(At { sheet, row, col }) != Out::Blank)).map_or(s.end, |r| r + 1)) }
@@ -432,6 +433,12 @@ fn lists_have_a_limit() {
     // What a problem says is its own, not left over from the one before.
     let (_, sentence) = b.fails("on open\ntry\nset l to a1:z100000\notherwise\nend\ntell a2 * 1\nend");
     assert_eq!(sentence, "Can't use \"Tea\" as a number.");
+}
+#[test]
+fn who_is_there() {
+    let mut b = Bench::new();
+    assert_eq!(b.says("set who to user()\ntell who & \"!\"\nif user() is \"Ann\" then\ntell user()\nend"), ["Ann!", "Ann"]);
+    for (text, part) in [("on open\ntell user(1)\nend", "user"), ("to user()\ngive 1\nend\non open\nend", "user")] { assert!(script::compile(text, &b.book).is_err_and(|m| m[0].sentence.contains(part)), "{text}") }
 }
 #[test]
 fn mistakes_of_people_and_agents_who_guess_at_dialogs_and_names() {

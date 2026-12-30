@@ -53,6 +53,8 @@ pub trait Book {
     fn slots(&self) -> Vec<u32> { vec![] }
     /// The sheet that `b2` is on.
     fn home(&self) -> u16;
+    /// Who is signed in, or nothing.
+    fn user(&self) -> &str { "" }
     fn sheet(&self, name: &str) -> Option<u16>;
     /// By position.
     fn column(&self, sheet: u16, name: &str) -> Option<u32>;

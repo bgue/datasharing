@@ -37,7 +37,7 @@ export interface Host {
   /** Nothing in the book moves while `f` runs. */
   still<T>(f: () => Promise<T>): Promise<T>;
   /** One step made of what `f` gives; nothing if that is null. */
-  change(label: string, f: (book: Outline) => Promise<Op[] | null>): Promise<void>;
+  change(label: string, f: (book: Outline) => Promise<Op[] | null>, /** Left out: the service. */ by?: 'user' | 'api'): Promise<void>;
   editing(): boolean;
   counts(c: Counts): void;
   refuse(code: 'not_on' | 'bad_value' | 'bad_range' | 'unknown', message: string): Error;

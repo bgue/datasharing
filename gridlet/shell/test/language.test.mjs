@@ -18,12 +18,14 @@ test('steps an entry goes through, as in the guide', async () => {
  sheet({id:'s3',name:'History',columns:names(['entry','from','to','author','comment','when'])})));
 
   c.apply({ op: 'script', id: 'x', source });
+  const as = user => c.ask({ ask: 'load', book: c.save(), journal: [], trusted: true, user });
   function drive(req,answers){let from=c.news.length;const seen=[],ans=c.send(req);for(;;){while(c.more());const news=c.news.slice(from);from=c.news.length;let did=false;for(const x of news)if(x.say==='pause'){const w=x.wants;seen.push(w.want+': '+JSON.stringify(w.text??w.title)+(w.choices?' '+JSON.stringify(w.choices.map(short)):''));if(!['ask','tell'].includes(w.want))continue;const v=w.want==='ask'?answers.shift():null;c.ask({ask:'answer',pause:x.pause,value:v===null?B:t(v)});did=true}if(ans())break;if(!did&&from===c.news.length)throw Error('stuck '+seen.at(-1))}assert.equal(ans().say, 'done', ans().message); return seen;}
 
   const next = (row, ...a) => drive({ ask: 'run', script: 'x', handler: 'click of [Next step]', at: { sheet: 's1', row, col: 0 } }, a);
-  next(0, 'submit', 'Please fix', 'Ann');
-  assert.match(next(0, 'send back', 'Which room?', 'Ben')[0], /\["approve","send back"\]/);
-  next(0, 'submit', 'Room 4', 'Ann'); next(0, 'approve', 'OK', 'Ben'); next(0, 'finish', 'New bulb', 'Cy');
+  const by = (user, ...a) => { as(user); return next(0, ...a); };
+  by('Ann', 'submit', 'Please fix');
+  assert.match(by('Ben', 'send back', 'Which room?')[0], /\["approve","send back"\]/);
+  by('Ann', 'submit', 'Room 4'); by('Ben', 'approve', 'OK'); by('Cy', 'finish', 'New bulb');
   assert.match(next(0)[0], /finished/); assert.match(next(1, 'submit', null).at(-1), /needs a comment/);
   const from = c.news.length; c.type('C2', 'done'); while (c.more());
   const runs = c.news.slice(from).filter(x => x.say === 'pause' && x.wants.want === 'run');

@@ -32,6 +32,8 @@ export interface ColumnInfo { col: number; name?: string; px?: number; total?: {
 export interface Layout {
   sheet: Id;
   name: string;
+  /** Only scripts and the host change it. */
+  locked?: boolean;
   /** Only columns that have something to say, in order of position. */
   columns: ColumnInfo[];
   /** Rows with a height of their own, in order of position. */

@@ -65,6 +65,7 @@ export type Op =
   | { op: 'filter'; sheet: Id; column: ColId; keep: Condition | null; hidden: Run[] }
   | { op: 'freeze'; sheet: Id; rows: number; cols: number }
   | { op: 'headings'; sheet: Id; rows: number }
+  | { op: 'lock'; sheet: Id; on: boolean }
   | { op: 'size'; sheet: Id; axis: 'row' | 'column'; at: number; count: number; px: number | null }
   | { op: 'sheet'; do: 'add' | 'remove' | 'reorder'; id: Id; name?: string; to?: number }
   | { op: 'looks'; name: string; style: Style | null }
@@ -84,14 +85,14 @@ export interface Column { id: ColId; name?: string; px?: number; style?: Style; 
 export interface Row { id: RowId; px?: number; style?: Style }
 export interface When { id: Id; at: Range; test: Condition; style: Style }
 export interface Button { id: Id; label: string }
-export interface Sheet { id: Id; name: string; rowOrder: Run[]; colOrder: Run[]; nextRow: number; nextCol: number; headings: number; frozenRows: number; frozenCols: number; style?: Style; columns: Column[]; rows: Row[]; hidden: Run[]; cells: Cell[]; whens: When[]; buttons: Button[] }
+export interface Sheet { id: Id; name: string; rowOrder: Run[]; colOrder: Run[]; nextRow: number; nextCol: number; headings: number; frozenRows: number; frozenCols: number; locked?: boolean; style?: Style; columns: Column[]; rows: Row[]; hidden: Run[]; cells: Cell[]; whens: When[]; buttons: Button[] }
 export interface NamedRange { name: string; at: Range }
 export interface NamedStyle { name: string; style: Style }
 export interface Script { id: Id; source: string }
 export interface Book { gridlet: '0.1'; name: string; region: string; sheets: Sheet[]; names: NamedRange[]; looks: NamedStyle[]; scripts: Script[]; ext?: Record<string, unknown> }
 export type Refusal = 'bad_range' | 'shape' | 'bad_name' | 'name_taken' | 'not_blank' | 'unknown' | 'limit' | 'waiting' | 'locked' | 'read_only' | 'bad_value';
 export type Request =
-  | { ask: 'load'; book: Book; journal: JournalEntry[]; trusted: boolean }
+  | { ask: 'load'; book: Book; journal: JournalEntry[]; trusted: boolean; user?: string }
   | { ask: 'apply'; tx: Transaction }
   | { ask: 'type'; at: CellRef; text: string }
   | { ask: 'type_all'; at: Range[]; from: CellRef; text: string }
@@ -120,7 +121,7 @@ export interface Failed { row: number; col: number; check: Check }
 export interface Change { sheet: Id; row: RowId; col: ColId; before: Value; after: Value }
 export interface OutlineColumn { at: number; id: ColId; name?: string; px?: number; rule?: Source; total?: Source; checks?: Check[]; keep?: Condition }
 export interface RowHeight { at: number; px: number }
-export interface OutlineSheet { id: Id; name: string; headings: number; frozenRows: number; frozenCols: number; dataRows: number; shownRows: number; nextRow: number; nextCol: number; hidden: Run[]; heights: RowHeight[]; usedRows: number; usedCols: number; columns: OutlineColumn[]; buttons: Button[] }
+export interface OutlineSheet { id: Id; name: string; headings: number; frozenRows: number; frozenCols: number; dataRows: number; shownRows: number; nextRow: number; nextCol: number; hidden: Run[]; heights: RowHeight[]; usedRows: number; usedCols: number; locked?: boolean; columns: OutlineColumn[]; buttons: Button[] }
 export interface Outline { name: string; region: string; sheets: OutlineSheet[]; names: NamedRange[]; looks: string[]; canUndo: boolean; canRedo: boolean; listens?: Listen[] }
 export interface Listen { script: Id; handler: string }
 export interface Summary { count: number; numbers: number; sum?: string; average?: string }

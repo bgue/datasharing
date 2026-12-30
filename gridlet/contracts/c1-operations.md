@@ -50,6 +50,7 @@ Types are in [c1-types.json](c1-types.json). This page says what they mean.
 | `filter` | Stores or removes the column's condition, and replaces the sheet's whole `hidden` list | `bad_value`: a hidden id isn't a data row |
 | `freeze` | Keeps the first rows and columns in view | `bad_range`: more than 1,000 |
 | `headings` | How many rows at the top are headings typed in cells | `bad_range`: more than 100 |
+| `lock` | `on`: from here on only scripts and the host change what is on the sheet. `locked` is left out of a book where it is off | `locked`: `by` is `user` |
 | `size` | Height or width, 4 to 2,000 px. `null` returns to normal | `bad_value` |
 | `sheet` | `add` puts a blank sheet at `to`, or last. `remove`. `reorder` moves it to `to`, counted after taking it out | `add` without a good name: `bad_name`, `name_taken`. Id in use now, or used by a sheet earlier in this journal: `bad_value`. `remove` also removes named ranges and conditional styles on it. Removing the last sheet, or more than 256 sheets: `limit` |
 | `looks` | Creates, changes (merges) or removes a named style. Removing one also removes `look` fields using it | |
@@ -58,6 +59,8 @@ Types are in [c1-types.json](c1-types.json). This page says what they mean.
 | `button` | Creates, renames, moves (`to`) or removes a button | |
 | `script` | Creates, replaces or removes a script. It is stored even if it doesn't parse | `limit`: over 1,000,000 characters |
 | `setting` | Book name or region | `bad_value`: a region not in section 11 |
+
+**A locked sheet.** A transaction by `user` is refused with `locked` if it would change the cells, columns, rows, headings or name of a locked sheet, or remove it. Widths, filters, rows kept in view, buttons and the order of the sheets stay free. `undo` is refused with `locked` if the step to undo changed a locked sheet or a lock, whoever asks; so what a script has written there stays, and so does everything before it. The `undo` of a script takes back only what a person did, so it is never in the way.
 
 Formula text that doesn't parse **is stored**, and the cell shows a `parse` problem. It is never refused, because people must not lose what they typed. A cell's text is at most 32,767 characters and a formula 8,192: otherwise `limit`.
 
@@ -124,6 +127,7 @@ Only formulas, rules, totals, conditions, named ranges and conditional styles ar
 
 A request is what a person or host asks for; the core turns it into operations.
 
+- `load`: `user` is who is signed in, for `user()` in scripts. It is never saved.
 - `type`: reads the text as C2 section 1 says, then `set`. In the cell editor, an unchanged text sends nothing.
 - `type_all`: the text is for `from`, and is copied to every other cell, shifting references. Hidden rows are skipped.
 - `fill`: `to` contains `from` and extends it in one direction. Each line of cells along that direction is handled alone:

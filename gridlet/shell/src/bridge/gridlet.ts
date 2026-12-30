@@ -44,7 +44,7 @@ export interface Options {
   sites?: readonly string[] | 'ask';
   /** The form of a sheet, by the sheet's name. Its service, if nothing else needs saying. */
   forms?: Record<string, FormOptions | string>;
-  /** Who is signed in. Each person's entries wait apart. */
+  /** Who is signed in. Each person's entries wait apart, and scripts know it as `user()`. */
   user?: string;
   /** Hands a finished file to the person. If left out, the browser downloads it. */
   onFile?: (file: File) => void | Promise<void>;
@@ -191,7 +191,7 @@ class Grid implements Gridlet {
         restarted: () => this.#tell({ news: 'restarted', message: words.restarted }),
         problem: (code, message) => { this.#emit('problem', { code, message }); this.#tell({ news: 'problem', code, message }); },
         pause: (pause, wants) => this.#tell({ news: 'pause', pause, wants }),
-      }, options.rowKey, { ...this.tune, only: options.engine, scripts: options.scripts });
+      }, options.rowKey, { ...this.tune, only: options.engine, scripts: options.scripts, user: options.user });
       const status = () => { this.#emit('status', this.status); this.#tell({ news: 'status', status: this.status }); };
       journal.onstatus = status;
       journal.onlost = () => { status(); void session.reopen(() => journal.reread()); };
@@ -274,9 +274,9 @@ class Grid implements Gridlet {
     });
     return answer;
   }
-  #tx(ops: Op[], label = ''): Request {
+  #tx(ops: Op[], label = '', by: 'user' | 'api' = 'api'): Request {
     // The mark keeps ids apart after a reload and between tabs.
-    return { ask: 'apply', tx: { id: `h${this.#mark}-${++this.#txs}`, by: 'api', label, ops, now: localDays(new Date()), seed: newSeed() } };
+    return { ask: 'apply', tx: { id: `h${this.#mark}-${++this.#txs}`, by, label, ops, now: localDays(new Date()), seed: newSeed() } };
   }
 
   async get(place: string): Promise<Plain> {
@@ -387,8 +387,8 @@ class Grid implements Gridlet {
       home: keep === undefined ? passing() : 'k:' + keep, user, services, forms: Object.fromEntries(Object.entries(forms).map(([n, f]) => [n, typeof f === 'string' ? { service: f } : f])),
       ask: async r => this.#answered(await this.#send(r, 'user', r.ask === 'run')),
       still: f => session.exclusive(f),
-      change: async (label, f) => {
-        await this.#placed(async book => { const ops = await f(book); return ops ? this.#tx(ops, label) : { ask: 'outline' }; }); // that changes nothing
+      change: async (label, f, by = 'api') => {
+        await this.#placed(async book => { const ops = await f(book); return ops ? this.#tx(ops, label, by) : { ask: 'outline' }; }); // that changes nothing
       },
       editing: () => this.status.editing,
       counts: c => this.#emit('outbox', c),

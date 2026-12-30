@@ -98,7 +98,7 @@ impl<M: Machine> Engine<M> {
             if matches!(request, Q::Apply { .. } | Q::Type { .. } | Q::TypeAll { .. } | Q::Fill { .. } | Q::Copy { .. } | Q::Paste { .. } | Q::SortBy { .. } | Q::FilterBy { .. } | Q::Undo {} | Q::Redo {} | Q::Run { .. }) && !self.may_check(&request) { return no(Refusal::Locked, words::IN_USE) }
         }
         match request {
-            Request::Load { book, journal, trusted } => { self.load(n, book, journal, trusted); Ok(None) }
+            Request::Load { book, journal, trusted, user } => { self.user = user.unwrap_or_default(); self.load(n, book, journal, trusted); Ok(None) }
             Request::Apply { tx } => self.apply(n, tx),
             Request::Type { at, text } => {
                 self.place(&at)?;
@@ -128,6 +128,7 @@ impl<M: Machine> Engine<M> {
             Request::Paste { at, cells } => { let ops = self.paste(&at, &cells)?; self.make(n, words::PASTE, ops) }
             Request::SortBy { sheet, by } => match self.sorted(&sheet, &by)? { Some(order) => self.make(n, words::SORT, vec![Op::Sort { sheet, by, order }]), None => Ok(Some(done())) },
             Request::FilterBy { sheet, column, keep } => { let hidden = self.hiding(&sheet, column, keep.as_ref())?; self.make(n, words::FILTER, vec![Op::Filter { sheet, column, keep, hidden }]) }
+            Request::Undo {} if self.live()?.stays() => no(Refusal::Locked, words::STAYS),
             Request::Undo {} => Ok(self.back(n, true)),
             Request::Redo {} => Ok(self.back(n, false)),
             Request::Window { sheet, row, col, rows, cols } => {

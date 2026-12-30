@@ -16,6 +16,7 @@ pub(super) fn sentence(why: Refusal) -> &'static str {
         Refusal::BadValue => "That value isn't allowed.",
     }
 }
+pub(super) const LOCKED: &str = "Only buttons and scripts can change this sheet.";
 pub(super) const LOOKS_LIKE_A_CELL: &str = "That name can't be used. A name that looks like a cell can be written with a space in it.";
 
 /// Names that a fill continues, for one language: full days, short days, full months, short months.

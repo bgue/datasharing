@@ -5,6 +5,7 @@ pub(super) const WAITING: &str = "Some values aren't ready yet.";
 pub(super) const UNKNOWN: &str = "That isn't there any more.";
 pub(super) const OFF_SHEET: &str = "That reaches outside the sheet.";
 pub(super) const TOO_MUCH: &str = "That is more than Gridlet can do at once.";
+pub(super) const STAYS: &str = "This can't be undone, because it changed a sheet that keeps its history.";
 // Scripts
 pub(super) const IN_USE: &str = "A script is using this sheet. Wait until it's done, or press Stop.";
 pub(super) const STOPPED: &str = "Stopped. Everything is as it was before.";

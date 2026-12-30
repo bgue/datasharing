@@ -1,6 +1,7 @@
 // Every text a person can see or hear from the grid and the editor.
 export const words = {
   sheet: (name: string) => name || 'Sheet',
+  locked: 'Only buttons and scripts can change this sheet.',
   row: 'Row',
   column: (letters: string) => `Column ${letters}`,
   rowNumber: (n: string) => `Row ${n}`,

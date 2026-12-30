@@ -53,7 +53,7 @@ pub struct Live {
     undos: VecDeque<Step>,
     redos: Vec<Step>,
 }
-struct Step { id: String, changes: Vec<Change> }
+struct Step { id: String, changes: Vec<Change>, /** It changed a locked sheet, or a lock. */ locked: bool }
 
 impl Live {
     pub fn new(book: Book) -> Result<Live, String> {
@@ -76,7 +76,12 @@ impl Live {
 
     pub fn apply(&mut self, tx: &Transaction) -> Result<Touched, Refused> {
         let mut log = ops::Log::default();
+        // Looked at before and after each, since either may be what locks or unlocks it.
+        let mut locked = false;
         for (i, op) in tx.ops.iter().enumerate() {
+            let kept = self.locks(op);
+            locked |= kept;
+            if kept && tx.by == By::User { self.roll_back(log); return Err(Refused { why: Refusal::Locked, op: i as u32, message: words::LOCKED.into() }) }
             if let Err(no) = self.op(op, &mut log) {
                 self.roll_back(log);
                 return Err(no.at(i as u32));
@@ -84,9 +89,25 @@ impl Live {
         }
         self.redos.clear();
         if self.undos.len() == HISTORY { self.undos.pop_front(); }
-        self.undos.push_back(Step { id: tx.id.clone(), changes: log.changes });
+        self.undos.push_back(Step { id: tx.id.clone(), changes: log.changes, locked });
         Ok(log.touched)
     }
+
+    /// Whether this is about what a locked sheet holds, or about a lock.
+    fn locks(&self, op: &Op) -> bool {
+        let on = |id: &str| self.page(id).is_some_and(|p| p.locked);
+        match op {
+            Op::Lock { .. } => true,
+            Op::Set { at, .. } | Op::Clear { at, .. } | Op::Style { at, .. } | Op::When { at: Some(at), .. } => on(&at.sheet),
+            Op::Rule { sheet, .. } | Op::Total { sheet, .. } | Op::Insert { sheet, .. } | Op::Delete { sheet, .. } | Op::Sort { sheet, .. } | Op::Headings { sheet, .. } | Op::Check { sheet, .. } => on(sheet),
+            Op::Name { target: Target::Sheet { sheet } | Target::Column { sheet, .. }, .. } => on(sheet),
+            Op::Move { from, to } => on(&from.sheet) || on(&to.sheet),
+            Op::Sheet { r#do: OpSheetDo::Remove, id, .. } => on(id),
+            _ => false,
+        }
+    }
+    /// Whether the last step may not be undone.
+    pub fn stays(&self) -> bool { self.undos.back().is_some_and(|s| s.locked) }
 
     fn roll_back(&mut self, mut log: ops::Log) {
         let mut ignored = Touched::default();
@@ -161,7 +182,7 @@ impl Live {
             let mut heights: Vec<RowHeight> = p.row_meta.values().filter_map(|r| Some(RowHeight { at: p.rows.pos_of(r.id)?, px: r.px? })).collect();
             crate::sort::by_number(&mut heights, |r| r.at.into());
             OutlineSheet {
-                id: p.id.clone(), name: p.name.clone(), headings: p.headings, frozenRows: p.frozen_rows, frozenCols: p.frozen_cols,
+                id: p.id.clone(), name: p.name.clone(), headings: p.headings, frozenRows: p.frozen_rows, frozenCols: p.frozen_cols, locked: p.locked.then_some(true),
                 dataRows: first + count, shownRows: ROWS - hidden.len() as u32, nextRow: p.next_row, nextCol: p.next_col,
                 hidden: runs_of(hidden), heights, usedRows: p.last_content_row().map_or(0, |r| r + 1), usedCols: used_cols(&p.id),
                 columns, buttons: p.buttons.clone(),
@@ -257,7 +278,7 @@ fn save_page(p: &Page) -> Sheet {
     let cells = in_order(p).into_iter().map(|(_, row, col, d)| Cell { row, col, content: d.content.clone(), style: d.style.as_deref().cloned(), last: None }).collect();
     Sheet {
         id: p.id.clone(), name: p.name.clone(), rowOrder: p.rows.runs().to_vec(), colOrder: p.cols.runs().to_vec(),
-        nextRow: p.next_row, nextCol: p.next_col, headings: p.headings, frozenRows: p.frozen_rows, frozenCols: p.frozen_cols,
+        nextRow: p.next_row, nextCol: p.next_col, headings: p.headings, frozenRows: p.frozen_rows, frozenCols: p.frozen_cols, locked: p.locked.then_some(true),
         style: p.style.clone(), columns: columns.into_iter().map(|c| c.1.clone()).collect(),
         rows: rows.into_iter().map(|r| r.1.clone()).collect(), hidden: p.hidden.clone(), cells,
         whens: p.whens.clone(), buttons: p.buttons.clone(),

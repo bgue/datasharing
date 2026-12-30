@@ -14,6 +14,7 @@ pub(super) enum Change {
     SheetName { page: u32, other: String },
     Headings { page: u32, other: u32 },
     Freeze { page: u32, rows: u32, cols: u32 },
+    Lock { page: u32, other: bool },
     SheetStyle { page: u32, other: Option<Box<Style>> },
     Whens { page: u32, other: Vec<When> },
     Buttons { page: u32, other: Vec<Button> },
@@ -93,6 +94,7 @@ impl Live {
                 std::mem::swap(&mut p.frozen_cols, cols);
                 touched.looks = true;
             }
+            Change::Lock { page, other } => { std::mem::swap(&mut self.page_by_key(*page).locked, other); touched.looks = true }
             Change::SheetStyle { page, other } => {
                 let p = self.page_by_key(*page);
                 let old = p.style.take();

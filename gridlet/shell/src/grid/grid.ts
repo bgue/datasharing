@@ -66,6 +66,9 @@ export class Grid {
   private coarse = matchMedia('(pointer: coarse)');
   private stop: (() => void)[] = [];
   private frameNo = 0;
+  /** What the host's side last said may be done, and what that came to. */
+  private told: Extract<News, { news: 'state' }> = { news: 'state', editable: true, banner: null };
+  private allowed = '';
   private widest = 40;
 
   constructor(readonly host: HTMLElement, readonly port: Port, readonly options: GridOptions = {}) {
@@ -135,7 +138,7 @@ export class Grid {
   }
   private relayout(layout: Layout) {
     const other = layout.sheet !== this.scene.layout.sheet;
-    this.scene.layout = layout;
+    this.scene.layout = layout; this.allow();
     if (!other) return this.learn();
     // Another sheet, because the one shown has gone. Nothing on the screen belongs to it.
     this.scene.view = null; this.editor.cancel(); this.scene.echoes.clear(); this.source = undefined; this.wasActive = '';
@@ -145,7 +148,11 @@ export class Grid {
   }
   /** Goes back to what the core knows, for example after a width was refused. */
   settle() { this.scene.layout = this.port.layout(); this.learn(); }
-  private state({ editable, banner }: Extract<News, { news: 'state' }>) {
+  private state(news: Extract<News, { news: 'state' }>) { this.told = news; this.allow(); }
+  /** What may be done on the sheet that is shown, and what is said above it. */
+  private allow() {
+    const { locked } = this.scene.layout, editable = this.told.editable && !locked, banner = this.told.banner ?? (locked && this.told.editable ? { message: words.locked, action: undefined } : null);
+    const now = JSON.stringify([editable, banner]); if (now === this.allowed && !banner?.action) return; this.allowed = now;
     for (const input of [this.editor.box, this.line.input]) input.readOnly = !editable;
     this.table.setAttribute('aria-readonly', String(!editable));
     this.handle.classList.toggle('off', !editable);

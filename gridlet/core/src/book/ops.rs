@@ -292,6 +292,12 @@ impl Live {
                 }
                 Ok(())
             }
+            Op::Lock { sheet, on } => {
+                let i = self.index(sheet)?;
+                let (key, was) = (self.pages[i].key, self.pages[i].locked);
+                if was != *on { self.go(Change::Lock { page: key, other: *on }, log); }
+                Ok(())
+            }
             Op::Size { sheet, axis, at, count, px } => self.size(sheet, *axis == OpSizeAxis::Row, *at, *count, *px, log),
             Op::Sheet { r#do, id, name, to } => self.sheet_op(*r#do, id, name.as_deref(), *to, log),
             Op::Looks { name, style } => self.looks_op(name, style.as_ref(), log),

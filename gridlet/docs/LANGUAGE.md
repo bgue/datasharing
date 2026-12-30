@@ -321,12 +321,11 @@ on click of [Next step]
     tell "Every step needs a comment."
     stop
   end
-  ask "Who are you?" into author
   set before to row.state
   repeat for each s in Steps
     if s.from is before and s.action is action then
       set row.state to s.to
-      insert row in History with entry: row.id, from: before, to: s.to, author: author, comment: comment, when: now()
+      insert row in History with entry: row.id, from: before, to: s.to, author: user(), comment: comment, when: now()
     end
   end
 end
@@ -337,7 +336,7 @@ on change of Requests.state
 end
 ```
 
-The name is what the person types, and someone can still edit `History` by hand or undo a step. Where that matters, the service has to check and keep the steps too.
+`user()` is who is signed in, as the host says. The host locks `History` (`{ op: 'lock', sheet, on: true }`), so that only scripts write there and those steps can't be undone. Lock a sheet for the state too, if it has nothing else in it; then `on change of` isn't needed. People who may write scripts can still get round this, so where it matters the service checks and keeps the steps as well.
 
 **Rules that make it safe to experiment**
 
@@ -432,7 +431,8 @@ NAME       = letter { letter | digit | "_" } | "[" { any except "]" } "]" ;
 17. A dialog does nothing by itself. A handler opens it and uses the answer: `open [New item] into answer`, then `if answer.button is "Add" then` and `answer.price`. `answer.button` is blank if it was closed. So is the answer to a closed `ask`.
 18. `call … into answer` waits. The answer has `answer.ok`, `answer.message` and `answer.data`; a failed call doesn't stop the script.
 19. `undo` ends the script, so `tell` why before it.
-20. Functions are those of formulas: `today()`, `now()`, `isblank(x)`, `text(x, "0.00")`, `list(…)`, `howmany(list)`, `join(list, ", ")`, and Excel's own.
+20. `user()` is the name of who is signed in, or blank. Only scripts have it.
+21. Functions are those of formulas: `today()`, `now()`, `isblank(x)`, `text(x, "0.00")`, `list(…)`, `howmany(list)`, `join(list, ", ")`, and Excel's own.
 
 **Still open for round 3:** assigning a list to `a1:b2`; whether `select` events are useful; how scripts read when keywords are translated.
 

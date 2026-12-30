@@ -221,6 +221,7 @@ pub enum Op {
   Filter { sheet: Id, column: ColId, keep: Option<Condition>, hidden: Vec<Run> },
   Freeze { sheet: Id, rows: u32, cols: u32 },
   Headings { sheet: Id, rows: u32 },
+  Lock { sheet: Id, on: bool },
   Size { sheet: Id, axis: OpSizeAxis, at: u32, count: u32, px: Option<u32> },
   Sheet { r#do: OpSheetDo, id: Id, name: Option<String>, to: Option<u32> },
   Looks { name: String, style: Option<Style> },
@@ -231,7 +232,7 @@ pub enum Op {
   Setting { key: OpSettingKey, value: String },
 }
 impl Json for Op {
-  fn read(t: &Tape, n: u32) -> Self { match t.tag(n, "op", &["set", "clear", "style", "rule", "total", "name", "insert", "delete", "move", "sort", "filter", "freeze", "headings", "size", "sheet", "looks", "when", "check", "button", "script", "setting"]) {
+  fn read(t: &Tape, n: u32) -> Self { match t.tag(n, "op", &["set", "clear", "style", "rule", "total", "name", "insert", "delete", "move", "sort", "filter", "freeze", "headings", "lock", "size", "sheet", "looks", "when", "check", "button", "script", "setting"]) {
     0 => { let f = t.fields(n, ["at", "cells"]); Op::Set { at: t.get(f[0]), cells: t.get(f[1]) } }
     1 => { let f = t.fields(n, ["at", "what"]); Op::Clear { at: t.get(f[0]), what: t.get(f[1]) } }
     2 => { let f = t.fields(n, ["at", "style"]); Op::Style { at: t.get(f[0]), style: t.get(f[1]) } }
@@ -245,13 +246,14 @@ impl Json for Op {
     10 => { let f = t.fields(n, ["sheet", "column", "keep", "hidden"]); Op::Filter { sheet: t.get(f[0]), column: t.get(f[1]), keep: t.get(f[2]), hidden: t.get(f[3]) } }
     11 => { let f = t.fields(n, ["sheet", "rows", "cols"]); Op::Freeze { sheet: t.get(f[0]), rows: t.get(f[1]), cols: t.get(f[2]) } }
     12 => { let f = t.fields(n, ["sheet", "rows"]); Op::Headings { sheet: t.get(f[0]), rows: t.get(f[1]) } }
-    13 => { let f = t.fields(n, ["sheet", "axis", "at", "count", "px"]); Op::Size { sheet: t.get(f[0]), axis: t.get(f[1]), at: t.get(f[2]), count: t.get(f[3]), px: t.get(f[4]) } }
-    14 => { let f = t.fields(n, ["do", "id", "name", "to"]); Op::Sheet { r#do: t.get(f[0]), id: t.get(f[1]), name: t.get(f[2]), to: t.get(f[3]) } }
-    15 => { let f = t.fields(n, ["name", "style"]); Op::Looks { name: t.get(f[0]), style: t.get(f[1]) } }
-    16 => { let f = t.fields(n, ["id", "at", "test", "style"]); Op::When { id: t.get(f[0]), at: t.get(f[1]), test: t.get(f[2]), style: t.get(f[3]) } }
-    17 => { let f = t.fields(n, ["sheet", "column", "checks"]); Op::Check { sheet: t.get(f[0]), column: t.get(f[1]), checks: t.get(f[2]) } }
-    18 => { let f = t.fields(n, ["sheet", "id", "label", "to"]); Op::Button { sheet: t.get(f[0]), id: t.get(f[1]), label: t.get(f[2]), to: t.get(f[3]) } }
-    19 => { let f = t.fields(n, ["id", "source"]); Op::Script { id: t.get(f[0]), source: t.get(f[1]) } }
+    13 => { let f = t.fields(n, ["sheet", "on"]); Op::Lock { sheet: t.get(f[0]), on: t.get(f[1]) } }
+    14 => { let f = t.fields(n, ["sheet", "axis", "at", "count", "px"]); Op::Size { sheet: t.get(f[0]), axis: t.get(f[1]), at: t.get(f[2]), count: t.get(f[3]), px: t.get(f[4]) } }
+    15 => { let f = t.fields(n, ["do", "id", "name", "to"]); Op::Sheet { r#do: t.get(f[0]), id: t.get(f[1]), name: t.get(f[2]), to: t.get(f[3]) } }
+    16 => { let f = t.fields(n, ["name", "style"]); Op::Looks { name: t.get(f[0]), style: t.get(f[1]) } }
+    17 => { let f = t.fields(n, ["id", "at", "test", "style"]); Op::When { id: t.get(f[0]), at: t.get(f[1]), test: t.get(f[2]), style: t.get(f[3]) } }
+    18 => { let f = t.fields(n, ["sheet", "column", "checks"]); Op::Check { sheet: t.get(f[0]), column: t.get(f[1]), checks: t.get(f[2]) } }
+    19 => { let f = t.fields(n, ["sheet", "id", "label", "to"]); Op::Button { sheet: t.get(f[0]), id: t.get(f[1]), label: t.get(f[2]), to: t.get(f[3]) } }
+    20 => { let f = t.fields(n, ["id", "source"]); Op::Script { id: t.get(f[0]), source: t.get(f[1]) } }
     _ => { let f = t.fields(n, ["key", "value"]); Op::Setting { key: t.get(f[0]), value: t.get(f[1]) } }
   } }
   fn write(&self, w: &mut Writer) { match self {
@@ -268,6 +270,7 @@ impl Json for Op {
     Op::Filter { sheet, column, keep, hidden } => { w.open("op", "filter"); w.put("sheet", sheet); w.put("column", column); w.put("keep", keep); w.put("hidden", hidden); }
     Op::Freeze { sheet, rows, cols } => { w.open("op", "freeze"); w.put("sheet", sheet); w.put("rows", rows); w.put("cols", cols); }
     Op::Headings { sheet, rows } => { w.open("op", "headings"); w.put("sheet", sheet); w.put("rows", rows); }
+    Op::Lock { sheet, on } => { w.open("op", "lock"); w.put("sheet", sheet); w.put("on", on); }
     Op::Size { sheet, axis, at, count, px } => { w.open("op", "size"); w.put("sheet", sheet); w.put("axis", axis); w.put("at", at); w.put("count", count); w.put("px", px); }
     Op::Sheet { r#do, id, name, to } => { w.open("op", "sheet"); w.put("do", r#do); w.put("id", id); w.maybe("name", name); w.maybe("to", to); }
     Op::Looks { name, style } => { w.open("op", "looks"); w.put("name", name); w.put("style", style); }
@@ -340,10 +343,10 @@ impl Json for Button {
   fn write(&self, w: &mut Writer) { w.open("", ""); w.put("id", &self.id); w.put("label", &self.label); w.close() }
 }
 #[derive(Clone, Debug, PartialEq)]
-pub struct Sheet { pub id: Id, pub name: String, pub rowOrder: Vec<Run>, pub colOrder: Vec<Run>, pub nextRow: u32, pub nextCol: u32, pub headings: u32, pub frozenRows: u32, pub frozenCols: u32, pub style: Option<Style>, pub columns: Vec<Column>, pub rows: Vec<Row>, pub hidden: Vec<Run>, pub cells: Vec<Cell>, pub whens: Vec<When>, pub buttons: Vec<Button> }
+pub struct Sheet { pub id: Id, pub name: String, pub rowOrder: Vec<Run>, pub colOrder: Vec<Run>, pub nextRow: u32, pub nextCol: u32, pub headings: u32, pub frozenRows: u32, pub frozenCols: u32, pub locked: Option<bool>, pub style: Option<Style>, pub columns: Vec<Column>, pub rows: Vec<Row>, pub hidden: Vec<Run>, pub cells: Vec<Cell>, pub whens: Vec<When>, pub buttons: Vec<Button> }
 impl Json for Sheet {
-  fn read(t: &Tape, n: u32) -> Self { let f = t.fields(n, ["id", "name", "rowOrder", "colOrder", "nextRow", "nextCol", "headings", "frozenRows", "frozenCols", "style", "columns", "rows", "hidden", "cells", "whens", "buttons"]); Sheet { id: t.get(f[0]), name: t.get(f[1]), rowOrder: t.get(f[2]), colOrder: t.get(f[3]), nextRow: t.get(f[4]), nextCol: t.get(f[5]), headings: t.get(f[6]), frozenRows: t.get(f[7]), frozenCols: t.get(f[8]), style: t.get(f[9]), columns: t.get(f[10]), rows: t.get(f[11]), hidden: t.get(f[12]), cells: t.get(f[13]), whens: t.get(f[14]), buttons: t.get(f[15]) } }
-  fn write(&self, w: &mut Writer) { w.open("", ""); w.put("id", &self.id); w.put("name", &self.name); w.put("rowOrder", &self.rowOrder); w.put("colOrder", &self.colOrder); w.put("nextRow", &self.nextRow); w.put("nextCol", &self.nextCol); w.put("headings", &self.headings); w.put("frozenRows", &self.frozenRows); w.put("frozenCols", &self.frozenCols); w.maybe("style", &self.style); w.put("columns", &self.columns); w.put("rows", &self.rows); w.put("hidden", &self.hidden); w.put("cells", &self.cells); w.put("whens", &self.whens); w.put("buttons", &self.buttons); w.close() }
+  fn read(t: &Tape, n: u32) -> Self { let f = t.fields(n, ["id", "name", "rowOrder", "colOrder", "nextRow", "nextCol", "headings", "frozenRows", "frozenCols", "locked", "style", "columns", "rows", "hidden", "cells", "whens", "buttons"]); Sheet { id: t.get(f[0]), name: t.get(f[1]), rowOrder: t.get(f[2]), colOrder: t.get(f[3]), nextRow: t.get(f[4]), nextCol: t.get(f[5]), headings: t.get(f[6]), frozenRows: t.get(f[7]), frozenCols: t.get(f[8]), locked: t.get(f[9]), style: t.get(f[10]), columns: t.get(f[11]), rows: t.get(f[12]), hidden: t.get(f[13]), cells: t.get(f[14]), whens: t.get(f[15]), buttons: t.get(f[16]) } }
+  fn write(&self, w: &mut Writer) { w.open("", ""); w.put("id", &self.id); w.put("name", &self.name); w.put("rowOrder", &self.rowOrder); w.put("colOrder", &self.colOrder); w.put("nextRow", &self.nextRow); w.put("nextCol", &self.nextCol); w.put("headings", &self.headings); w.put("frozenRows", &self.frozenRows); w.put("frozenCols", &self.frozenCols); w.maybe("locked", &self.locked); w.maybe("style", &self.style); w.put("columns", &self.columns); w.put("rows", &self.rows); w.put("hidden", &self.hidden); w.put("cells", &self.cells); w.put("whens", &self.whens); w.put("buttons", &self.buttons); w.close() }
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct NamedRange { pub name: String, pub at: Range }
@@ -378,7 +381,7 @@ impl Json for Refusal {
 }
 #[derive(Clone, Debug, PartialEq)]
 pub enum Request {
-  Load { book: Book, journal: Vec<JournalEntry>, trusted: bool },
+  Load { book: Book, journal: Vec<JournalEntry>, trusted: bool, user: Option<String> },
   Apply { tx: Transaction },
   Type { at: CellRef, text: String },
   TypeAll { at: Vec<Range>, from: CellRef, text: String },
@@ -405,7 +408,7 @@ pub enum Request {
 }
 impl Json for Request {
   fn read(t: &Tape, n: u32) -> Self { match t.tag(n, "ask", &["load", "apply", "type", "type_all", "fill", "copy", "sort_by", "filter_by", "undo", "redo", "window", "read", "save", "outline", "source", "summary", "edge", "text_of", "paste", "run", "answer", "stop", "check", "find_rows"]) {
-    0 => { let f = t.fields(n, ["book", "journal", "trusted"]); Request::Load { book: t.get(f[0]), journal: t.get(f[1]), trusted: t.get(f[2]) } }
+    0 => { let f = t.fields(n, ["book", "journal", "trusted", "user"]); Request::Load { book: t.get(f[0]), journal: t.get(f[1]), trusted: t.get(f[2]), user: t.get(f[3]) } }
     1 => { let f = t.fields(n, ["tx"]); Request::Apply { tx: t.get(f[0]) } }
     2 => { let f = t.fields(n, ["at", "text"]); Request::Type { at: t.get(f[0]), text: t.get(f[1]) } }
     3 => { let f = t.fields(n, ["at", "from", "text"]); Request::TypeAll { at: t.get(f[0]), from: t.get(f[1]), text: t.get(f[2]) } }
@@ -431,7 +434,7 @@ impl Json for Request {
     _ => { let f = t.fields(n, ["sheet", "ids"]); Request::FindRows { sheet: t.get(f[0]), ids: t.get(f[1]) } }
   } }
   fn write(&self, w: &mut Writer) { match self {
-    Request::Load { book, journal, trusted } => { w.open("ask", "load"); w.put("book", book); w.put("journal", journal); w.put("trusted", trusted); }
+    Request::Load { book, journal, trusted, user } => { w.open("ask", "load"); w.put("book", book); w.put("journal", journal); w.put("trusted", trusted); w.maybe("user", user); }
     Request::Apply { tx } => { w.open("ask", "apply"); w.put("tx", tx); }
     Request::Type { at, text } => { w.open("ask", "type"); w.put("at", at); w.put("text", text); }
     Request::TypeAll { at, from, text } => { w.open("ask", "type_all"); w.put("at", at); w.put("from", from); w.put("text", text); }
@@ -488,10 +491,10 @@ impl Json for RowHeight {
   fn write(&self, w: &mut Writer) { w.open("", ""); w.put("at", &self.at); w.put("px", &self.px); w.close() }
 }
 #[derive(Clone, Debug, PartialEq)]
-pub struct OutlineSheet { pub id: Id, pub name: String, pub headings: u32, pub frozenRows: u32, pub frozenCols: u32, pub dataRows: u32, pub shownRows: u32, pub nextRow: u32, pub nextCol: u32, pub hidden: Vec<Run>, pub heights: Vec<RowHeight>, pub usedRows: u32, pub usedCols: u32, pub columns: Vec<OutlineColumn>, pub buttons: Vec<Button> }
+pub struct OutlineSheet { pub id: Id, pub name: String, pub headings: u32, pub frozenRows: u32, pub frozenCols: u32, pub dataRows: u32, pub shownRows: u32, pub nextRow: u32, pub nextCol: u32, pub hidden: Vec<Run>, pub heights: Vec<RowHeight>, pub usedRows: u32, pub usedCols: u32, pub locked: Option<bool>, pub columns: Vec<OutlineColumn>, pub buttons: Vec<Button> }
 impl Json for OutlineSheet {
-  fn read(t: &Tape, n: u32) -> Self { let f = t.fields(n, ["id", "name", "headings", "frozenRows", "frozenCols", "dataRows", "shownRows", "nextRow", "nextCol", "hidden", "heights", "usedRows", "usedCols", "columns", "buttons"]); OutlineSheet { id: t.get(f[0]), name: t.get(f[1]), headings: t.get(f[2]), frozenRows: t.get(f[3]), frozenCols: t.get(f[4]), dataRows: t.get(f[5]), shownRows: t.get(f[6]), nextRow: t.get(f[7]), nextCol: t.get(f[8]), hidden: t.get(f[9]), heights: t.get(f[10]), usedRows: t.get(f[11]), usedCols: t.get(f[12]), columns: t.get(f[13]), buttons: t.get(f[14]) } }
-  fn write(&self, w: &mut Writer) { w.open("", ""); w.put("id", &self.id); w.put("name", &self.name); w.put("headings", &self.headings); w.put("frozenRows", &self.frozenRows); w.put("frozenCols", &self.frozenCols); w.put("dataRows", &self.dataRows); w.put("shownRows", &self.shownRows); w.put("nextRow", &self.nextRow); w.put("nextCol", &self.nextCol); w.put("hidden", &self.hidden); w.put("heights", &self.heights); w.put("usedRows", &self.usedRows); w.put("usedCols", &self.usedCols); w.put("columns", &self.columns); w.put("buttons", &self.buttons); w.close() }
+  fn read(t: &Tape, n: u32) -> Self { let f = t.fields(n, ["id", "name", "headings", "frozenRows", "frozenCols", "dataRows", "shownRows", "nextRow", "nextCol", "hidden", "heights", "usedRows", "usedCols", "locked", "columns", "buttons"]); OutlineSheet { id: t.get(f[0]), name: t.get(f[1]), headings: t.get(f[2]), frozenRows: t.get(f[3]), frozenCols: t.get(f[4]), dataRows: t.get(f[5]), shownRows: t.get(f[6]), nextRow: t.get(f[7]), nextCol: t.get(f[8]), hidden: t.get(f[9]), heights: t.get(f[10]), usedRows: t.get(f[11]), usedCols: t.get(f[12]), locked: t.get(f[13]), columns: t.get(f[14]), buttons: t.get(f[15]) } }
+  fn write(&self, w: &mut Writer) { w.open("", ""); w.put("id", &self.id); w.put("name", &self.name); w.put("headings", &self.headings); w.put("frozenRows", &self.frozenRows); w.put("frozenCols", &self.frozenCols); w.put("dataRows", &self.dataRows); w.put("shownRows", &self.shownRows); w.put("nextRow", &self.nextRow); w.put("nextCol", &self.nextCol); w.put("hidden", &self.hidden); w.put("heights", &self.heights); w.put("usedRows", &self.usedRows); w.put("usedCols", &self.usedCols); w.maybe("locked", &self.locked); w.put("columns", &self.columns); w.put("buttons", &self.buttons); w.close() }
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct Outline { pub name: String, pub region: String, pub sheets: Vec<OutlineSheet>, pub names: Vec<NamedRange>, pub looks: Vec<String>, pub canUndo: bool, pub canRedo: bool, pub listens: Option<Vec<Listen>> }

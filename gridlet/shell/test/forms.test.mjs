@@ -183,3 +183,12 @@ test('what a script takes back, it doesn\'t send', async t => {
   await type('7'); await until(() => s.read('b2'), [[2]]); assert.deepEqual(await s.list(), []);
   await type('8'); await until(s.list, ['sent']); assert.deepEqual(service.requests.map(r => r.entry.rows[0].values.quantity), [8]);
 });
+
+test('a locked sheet is only for reading, as a form too', async t => {
+  const s = await start(t), { field } = s;
+  await s.p.evaluate(() => T.g.apply({ ops: [{ op: 'lock', sheet: 's1', on: true }] }));
+  const before = await s.read('a2:f2'); await s.open(2);
+  for (const [name, text] of [['quantity', '9'], ['day', '2027-01-05'], ['code', '0123']]) { await field(name).fill(text); await field(name).blur(); await s.p.waitForTimeout(150); assert.deepEqual(await s.read('a2:f2'), before, name); }
+  await until(() => s.p.getByText('Only buttons and scripts can change this sheet.').count().then(n => n > 0), true);
+  if (process.env.FORM_SHOTS) await shot(s.p, 'form-locked');
+});

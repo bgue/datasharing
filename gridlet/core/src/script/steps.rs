@@ -120,7 +120,7 @@ pub fn plan(script: &Script, book: &dyn Book) -> Result<Plan, Vec<Mistake>> {
     let mut sigs: HashMap<&str, Sig> = HashMap::default();
     for (i, f) in script.functions.iter().enumerate() {
         let wrong = |sentence| Mistake { line: f.line, at: 0, end: 0, sentence };
-        if values::find(&f.name).is_some() || matches!(f.name.as_str(), "list" | "record") { m.push(wrong(words::built_in(&f.name))) }
+        if values::find(&f.name).is_some() || matches!(f.name.as_str(), "list" | "record" | "user") { m.push(wrong(words::built_in(&f.name))) }
         let sig = Sig { index: i as u32, name: f.name.clone(), inputs: f.inputs.iter().map(|(n, d)| (n.clone(), d.is_some())).collect() };
         if sigs.insert(&f.name, sig).is_some() { m.push(wrong(words::same_name(&f.name))) }
     }
@@ -1019,6 +1019,11 @@ impl<'a> Maker<'a> {
             let to = self.temp();
             self.op(Op::List { to, items });
             return Some(push(out, Step::Row { col: to }));
+        }
+        if name == "user" {
+            if !inputs.is_empty() { return self.wrong(e, n, words::bad_inputs(name)) }
+            let v = match self.book.user() { "" => Value::Blank {}, who => Value::Text { v: who.into() } };
+            return Some(constant(out, v));
         }
         if name == "record" { return self.wrong(e, n, words::WHOLE_RECORD) }
         let Some(func) = values::find(name) else { return self.wrong(e, n, words::no_function(name)) };

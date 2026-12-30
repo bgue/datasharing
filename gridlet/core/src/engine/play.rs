@@ -672,6 +672,7 @@ impl<M: Machine> script::Book for Engine<M> {
     fn store(&mut self) -> &mut Store { &mut self.env.store }
     fn slots(&self) -> Vec<u32> { let mut all = self.forms.slots().to_vec(); all.push(self.gone); all }
     fn home(&self) -> u16 { self.desk.home }
+    fn user(&self) -> &str { &self.user }
     fn sheet(&self, name: &str) -> Option<u16> { let name = name.to_lowercase(); self.world.sheets.iter().position(|s| s.name == name).map(|i| i as u16) }
     fn column(&self, sheet: u16, name: &str) -> Option<u32> {
         let name = name.to_lowercase();

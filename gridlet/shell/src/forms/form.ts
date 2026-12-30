@@ -99,8 +99,8 @@ export class Form {
       this.run(async () => {
         const r = { ...at(f), rows: 1, cols: 1 };
         // A code such as 0123 must stay as it is typed.
-        if (f.date && text && !Number.isNaN(day)) await this.kit.host.change(f.label, async () => [{ op: 'set', at: r, cells: [[{ t: 'date', v: day }]] }]);
-        else if (f.text && text.trim()) await this.kit.host.change(f.label, async () => [{ op: 'set', at: r, cells: [[{ t: 'text', v: text }]] }]);
+        if (f.date && text && !Number.isNaN(day)) await this.kit.host.change(f.label, async () => [{ op: 'set', at: r, cells: [[{ t: 'date', v: day }]] }], 'user');
+        else if (f.text && text.trim()) await this.kit.host.change(f.label, async () => [{ op: 'set', at: r, cells: [[{ t: 'text', v: text }]] }], 'user');
         else await this.kit.host.ask({ ask: 'type', at: at(f), text });
       });
       this.refresh();
