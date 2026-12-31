@@ -11,10 +11,10 @@
   { "from": "2026-12-29", "title": "Make a slow piece.", "words": "Ambient Eno plays loops of different lengths, so they keep landing together in new places.", "label": "Open Ambient Eno", "link": "ambient_eno_synth.html" },
   { "from": "2026-12-29", "title": "Music History.", "words": "Pick synths, turntables, drum machines or tape, and see who used them and the records they made. Tap one to read about it and hear it.", "label": "Open Music History", "link": "music_history.html" },
   { "from": "2026-12-30", "title": "Go back to an earlier take.", "words": "Recorded over something good? Tap ⋯ on the tape deck, then Go back to an earlier version. Make a copy is there too, so you can try things without changing your tape." },
+  { "from": "2026-12-31", "title": "Sound Bath.", "words": "A gong, bowls, the sea and drips. Play them, or press Start and lie down.", "label": "Open Sound Bath", "link": "sound_bath_synth.html" },
+  { "from": "2026-12-31", "title": "Water Drum.", "words": "Three pools in a river. Tap the middle for a deep boomp and the edge for a slap.", "label": "Open Water Drum", "link": "water_drum_synth.html" },
   { "from": "2026-12-31", "title": "House Drums 909.", "words": "A new drum machine. Pick a drum, tap where it plays, and hold the fill button for a roll.", "label": "Open House Drums 909", "link": "house_drums_synth.html" },
   { "from": "2027-01-01", "title": "Cumbia Circle.", "words": "Drums from Colombia. Three players keep the beat and you play the fourth.", "label": "Open Cumbia Circle", "link": "cumbia_circle_synth.html" },
   { "from": "2027-01-02", "title": "Drip Cave.", "words": "Tap the water to play it, and hang drips from the roof that keep going by themselves.", "label": "Open Drip Cave", "link": "drip_cave_synth.html" },
-  { "from": "2027-01-03", "title": "Swing and Lazy.", "words": "Two new sliders on the drum machines. Swing makes a beat bounce. Lazy lets the snare drag a little behind the kick.", "label": "Open 808 Grid", "link": "tr808_workstation_synth.html" },
-  { "from": "2027-01-04", "title": "Sound Bath.", "words": "A gong, bowls, the sea and drips. Play them, or press Start and lie down.", "label": "Open Sound Bath", "link": "sound_bath_synth.html" },
-  { "from": "2027-01-05", "title": "Water Drum.", "words": "Three pools in a river. Tap the middle for a deep boomp and the edge for a slap.", "label": "Open Water Drum", "link": "water_drum_synth.html" }
+  { "from": "2027-01-03", "title": "Swing and Lazy.", "words": "Two new sliders on the drum machines. Swing makes a beat bounce. Lazy lets the snare drag a little behind the kick.", "label": "Open 808 Grid", "link": "tr808_workstation_synth.html" }
 ]
