@@ -81,6 +81,8 @@
   window.SonicTapeSynths = {
     big_synth_synth: classic('Big Synth Moog', '#f59e0b', 81),
     cumbia_circle_synth: core12('Cumbia Circle', '#fbbf24', 0),
+    water_drum_synth: core12('Water Drum', '#4fd1b5', 116),
+    sound_bath_synth: core12('Sound Bath', '#f0b64a', 89),
     drip_cave_synth: core12('Drip Cave', '#7dd3fc', 12),
     house_drums_synth: core12('House Drums 909', '#fb923c', 0),
     squelch_bass_synth: classic('Squelch Bass 303', '#a3e635', 38),

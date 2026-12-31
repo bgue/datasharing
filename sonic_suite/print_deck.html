@@ -80,7 +80,7 @@
 
 <div class="panel">
   <h1>Print the deck</h1>
-  <p>66 instrument cards, the Ear Gym, Music History and a how-it-works card, 9 to a sheet, each sheet followed by its backs. The newest are Ambient Eno, Big Synth Moog and Squelch Bass 303 on the seventh sheet, and Warm Synth Juno, Bell Piano DX7, Music History, House Drums 909, Cumbia Circle and Drip Cave on the eighth, with three blanks. If you already printed the rest, print only pages 13 to 16. If you only need House Drums 909, Cumbia Circle and Drip Cave, print 15 and 16. Tick the box for one more sheet of blanks, to invent your own. Everything is black and white, ready to colour in. Print on letter card stock, <b>two-sided, flip on long edge</b>, at <b>Actual size (100%)</b>, not "Fit to page". Then cut on the grey marks.</p>
+  <p>68 instrument cards, the Ear Gym, Music History and a how-it-works card, 9 to a sheet, each sheet followed by its backs. The newest are Ambient Eno, Big Synth Moog and Squelch Bass 303 on the seventh sheet, and Warm Synth Juno, Bell Piano DX7, Music History, House Drums 909, Cumbia Circle, Drip Cave, Sound Bath and Water Drum on the eighth, with one blank. If you already printed the rest, print only pages 13 to 16. If you only need House Drums 909, Cumbia Circle, Drip Cave, Sound Bath and Water Drum, print 15 and 16. Tick the box for one more sheet of blanks, to invent your own. Everything is black and white, ready to colour in. Print on letter card stock, <b>two-sided, flip on long edge</b>, at <b>Actual size (100%)</b>, not "Fit to page". Then cut on the grey marks.</p>
   <div class="row">
     <label class="file">Load codes.csv (pick more than one if you have them) <input id="csv" type="file" multiple accept=".csv,text/csv" hidden></label>
     <label>Deck # <input id="deckNo" type="number" min="1" value="1"></label>
@@ -273,7 +273,11 @@ const DECK = [
   ['hit', 'Cumbia Circle', 'cumbia65', "Four drummers. One of them is you.", 'circle',
     "Drums from the coast of Colombia. The small one plays between the beats and never changes. The big one is on the beat. Yours gets to show off. Play two bars, and the lead drum plays two back."],
   ['glow', 'Drip Cave', 'drip66', "A jar under the ground that rings when it drips.", 'dripcave',
-    "They bury these jars in gardens in Japan. Water drips in and you hear bells coming out of the ground. Tap the water to play it. Hang a few drips from the roof and they'll keep going without you."]
+    "They bury these jars in gardens in Japan. Water drips in and you hear bells coming out of the ground. Tap the water to play it. Hang a few drips from the roof and they'll keep going without you."],
+  ['glow', 'Sound Bath', 'bath67', "A gong, some bowls, the sea and drips. Then lie down.", 'soundbath',
+    "Hit the gong and wait, because the best part comes after. Rub a bowl until it sings. Or pick ten minutes, press Start and lie on the floor. If your cousins are there, everybody's phone can take one sound."],
+  ['hit', 'Water Drum', 'waterdrum68', "Stand in a river and play it like a drum.", 'waterdrum',
+    "Baka women and girls in Central Africa stand in the river and play it. A cupped hand goes boomp and a flat one goes slap. You get three pools, shallow to deep, and three friends who already know what they're doing."]
 ];
 
 // ---------------------------------------------------------------------------
@@ -776,6 +780,18 @@ const ART = {
     let s = ''; const at = { 2: [40, 40], 4: [100, 40], 6: [160, 40], 1: [40, 112], 3: [100, 112], 5: [160, 112] }; [40, 100, 160].forEach((x) => { s += line(x, 40, x, 156, K, 3); }); s += line(40, 156, 160, 156, K, 3) + line(100, 156, 100, 172, K, 3) + stroke('M182 40 h8 v-32 h-30 v12', K, 2.4);
     Object.entries(at).forEach(([n, [x, y]]) => { s += rect(x - 23, y - 19, 46, 38, '#fff', 6, ` stroke="${K}" stroke-width="3"`) + stroke(n % 2 ? `M${x - 16} ${y} C${x - 8} ${y - 22} ${x - 8} ${y - 22} ${x} ${y} S${x + 8} ${y + 22} ${x + 16} ${y}` : `M${x - 16} ${y} C${x - 13} ${y - 18} ${x - 11} ${y - 18} ${x - 8} ${y} S${x - 3} ${y + 18} ${x} ${y} S${x + 5} ${y - 18} ${x + 8} ${y} S${x + 13} ${y + 18} ${x + 16} ${y}`, K, 2.4); }); return s;
   },
+  soundbath() {
+    let s = [96, 82, 68].map((r, i) => `<ellipse cx="100" cy="146" rx="${r}" ry="${f(r * .3)}" fill="${i ? 'none' : '#fff'}" stroke="${K}" stroke-width="${2.6 - i * .5}"/>`).join('') + stroke('M60 8 H140 M78 8 L82 24 M122 8 L118 24', K, 3);
+    s += circ(100, 72, 54, '#fff', ` stroke="${K}" stroke-width="4"`) + [44, 33, 21].map((r) => circ(100, 72, r, 'none', ` stroke="${K}" stroke-width="1.8"`)).join('') + circ(100, 72, 10, K);
+    for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2, r = i % 2 ? 60 : 63; s += stroke(`M${f(100 + Math.cos(a) * r)} ${f(72 + Math.sin(a) * r)} L${f(100 + Math.cos(a) * (r + 7))} ${f(72 + Math.sin(a) * (r + 7))}`, K, 2); }
+    return s + [[42, 150, 20], [158, 150, 20], [100, 162, 24]].map(([x, y, r]) => path(`M${x - r} ${y - 6} Q${x - r + 2} ${y + 13} ${x} ${y + 13} Q${x + r - 2} ${y + 13} ${x + r} ${y - 6}Z`, '#fff', ` stroke="${K}" stroke-width="3"`) + `<ellipse cx="${x}" cy="${y - 6}" rx="${r}" ry="5" fill="${K}"/>`).join('');
+  },
+  waterdrum() {
+    let s = [18, 40, 150, 172].map((y, i) => stroke(`M4 ${y} Q29 ${y - 8} 54 ${y} T104 ${y} T154 ${y} T196 ${y}`, K, i % 2 ? 1.6 : 2.2)).join('');
+    [[50, 62, 30], [152, 74, 34], [92, 126, 44]].forEach(([x, y, r], i) => { s += `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${f(r * .62)}" fill="#fff" stroke="${K}" stroke-width="3.5"/><ellipse cx="${x}" cy="${y}" rx="${f(r * .62)}" ry="${f(r * .38)}" fill="${i > 1 ? K : 'none'}" stroke="${K}" stroke-width="2"/>`; });
+    for (let i = 0; i < 9; i++) { const a = Math.PI * (1.12 + i * .095), r = 58 + i % 2 * 12; s += path(`M${f(92 + Math.cos(a) * r)} ${f(120 + Math.sin(a) * r - 6)} q5 8 0 11 q-5 -3 0 -11Z`, K); }
+    return s;
+  },
   dripcave() {
     const e = ` stroke="${K}" stroke-width="3.5"`; let s = [22, 58, 96, 138, 176].map((x, i) => `<ellipse cx="${x}" cy="${12 + i % 2 * 3}" rx="${13 + i % 3 * 3}" ry="8" fill="#fff" stroke="${K}" stroke-width="2"/>`).join('');
     s += path('M22 162 L22 50 Q22 28 46 28 L154 28 Q178 28 178 50 L178 162Z', '#fff', e);
@@ -851,7 +867,7 @@ function frontHtml(c) {
     return `<div class="card front">
       <div class="art">${artSvg('intro', 'none')}</div>
       <div class="ititle">Sonic<br>Suite</div>
-      <div class="txt"><div class="tag">66 instruments for the cousins of the Hamelin Drouin Vladicka Gue clan.</div></div>
+      <div class="txt"><div class="tag">68 instruments for the cousins of the Hamelin Drouin Vladicka Gue clan.</div></div>
       <div class="suits">${['hit', 'strum', 'sing', 'glow', 'twist'].map(k => `<span>${glyph(k)}${SUITS[k].word}</span>`).join('')}</div>
     </div>`;
   }

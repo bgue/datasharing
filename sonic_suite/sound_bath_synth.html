@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>Sound Bath — Sonic Suite</title>
+  <script src="sonic-unlock.js"></script>
+<link rel="stylesheet" href="sonic-page.css" />
+<style>
+  :root { --bg: #080b10; --panel: #10161e; --panel2: #1a2330; --accent: #f0b64a; }
+  .stage canvas { height: min(100vw, 410px); cursor: pointer; background: #060a10; }
+  .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px; }
+  .tabs button { font: inherit; font-weight: 800; font-size: 15px; min-width: 0; min-height: 46px; padding: 0 2px; cursor: pointer; color: #cbd5e1; background: transparent; border: 0; border-bottom: 3px solid rgba(203,213,225,.18); touch-action: manipulation; }
+  .tabs button[aria-selected=true] { color: #fff; border-bottom-color: var(--c); }
+  .chips { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 6px; }
+  .chips button { min-width: 0; min-height: 44px; padding: 4px 2px; }
+  .chips button.on { outline: none; background: var(--c); color: #0b1017; }
+  .scenes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 6px; } .scenes button { min-height: 44px; } .scenes button.new { color: #94a3b8; border-style: dashed; }
+  .lead { margin: 14px 0 0; font-size: 13px; font-weight: 700; color: var(--text); }
+  #more .row { margin-top: 8px; }
+  #room { margin-top: 12px; padding: 12px; border-radius: 12px; background: var(--panel2); } #room h2 { margin: 0 0 6px; font-size: 16px; }
+  #qr { display: block; width: 210px; max-width: 100%; margin: 10px auto; padding: 10px; border-radius: 10px; background: #fff; } #qr svg { display: block; width: 100%; height: auto; } #qr:empty { display: none; }
+</style>
+<link rel="stylesheet" href="sonic-layout.css">
+</head>
+<body>
+<script src="sonic-family.js"></script>
+<div class="wrap two tall">
+  <header>
+    <h1>Sound Bath <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>A gong, bowls, the sea and drips. Play them, or lie down and listen.</small></h1>
+    <div class="row"><span class="badge">#67</span><a class="home" href="index.html">← All synths</a></div>
+  </header>
+  <section class="panel">
+    <div class="tabs" id="tabs" role="tablist" aria-label="What you play"></div>
+    <div class="stage under"><canvas id="cv" role="tabpanel"></canvas><div class="note" id="note" aria-live="polite"></div></div>
+    <div class="row" style="margin-top:10px"><button class="b go" id="go" type="button">▶ Start the bath</button><label class="t">Length <select id="len"><option value="0">No end</option><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="20">20 minutes</option></select></label></div>
+    <div id="room" hidden><h2 id="roomT"></h2><p class="hint" id="roomP" style="margin:0"></p><div id="qr"></div><div class="chips" id="seats" role="group" aria-label="This phone plays"></div><button class="b" id="roomX" type="button" style="margin-top:10px">Close</button></div>
+    <p class="lead">Playing by itself</p>
+    <div class="chips" id="who" role="group" aria-label="Who plays by itself"></div>
+    <p class="lead">Scenes</p>
+    <div class="scenes" id="scenes" role="group" aria-label="Scenes"></div>
+    <p class="hint">Each scene remembers who’s playing and the settings under ⋯. Tap another one and it takes over from the next sound.</p>
+    <p class="hint">It sounds best on headphones or a speaker. Keep it quiet.</p>
+    <div class="row" id="sleep" style="margin-top:8px"></div>
+    <div class="row" style="margin-top:8px"><button class="b" id="roomBtn" type="button">👥 Fill the room</button><button class="b" id="moveBtn" type="button" aria-pressed="false">📱 Play by moving</button><button class="b" id="extra" type="button" aria-label="More" aria-expanded="false">⋯</button></div>
+    <div id="more" hidden>
+      <label class="slide"><span>Busy</span><input id="busy" type="range" min="0" max="10"><b id="busyV"></b></label>
+      <label class="slide"><span>Waves</span><input id="waves" type="range" min="0" max="10"><b id="wavesV"></b></label>
+      <div class="row"><label class="t wide">Moves <select id="up"><option value="0">Home</option><option value="1">Up a fourth</option><option value="2">Up a fifth</option><option value="3">Down a step</option></select></label></div>
+      <div class="row"><label class="t">Gong <select id="bump"><option value="0">Flat</option><option value="1">Bumped</option></select></label><label class="t">Size <select id="size"><option value="0">Huge</option><option value="1">Big</option><option value="2">Small</option></select></label><label class="t">Mallet <select id="mallet"><option value="0">Soft</option><option value="1">Medium</option><option value="2">Hard</option></select></label></div>
+      <div class="row"><button class="b" id="damp" type="button">✋ Stop the gong ringing</button><button class="b" id="fresh" type="button">🎲 A different bath</button></div>
+    </div>
+  </section>
+</div>
+
+<script src="vendor/qrcode.js"></script>
+<script src="sonic-export.js"></script>
+<script src="sonic-space.js"></script>
+<script src="sonic-core.js"></script>
+<script src="sonic-page.js"></script>
+<script src="sonic-stage.js"></script>
+<script src="sonic-drift.js"></script>
+<script src="sonic-tilt.js"></script>
+<script src="sonic-gong.js"></script>
+<script>
+/* ============================================================
+   Sound Bath — Sonic Suite #67
+   One pool, four things to play in it, and all of them can play by themselves.
+     Gong    tap for a hit, rub in circles for a roll    (sonic-gong.js)
+     Bowls   tap for a ring, rub round one to make it sing
+     Sea     drag a wave along: it pushes air through a row of pipes, big waves in the low ones
+     Drips   tap the water
+   A bath of 5, 10 or 20 minutes has four parts: settling in, building up, the big part, and the way down. See arc().
+   Every player has its own list of random numbers from the seed, so a link always gives the same bath and phones in a room agree without talking to each other.
+   Loop event: a = player << 4 | note, b = loudness 1-31 | move << 5   (move: how far from home, see MOVE)
+     0 gong and 5 bumped gong: 0 middle to 9 edge, 15 a hand on it    1 bowls: 0-4, + 8 rubbed    2 sea: pipe 0-11    3 drips: step 0-9    4 the low note
+   Links: sc = the four scenes, cs = which one, ln = minutes, sd = seed, sz, ml = gong size and mallet, tb = tab, rm = when a room started, in seconds.
+   ============================================================ */
+const $ = (id) => document.getElementById(id), clamp = SonicPage.clamp, SPAN = Math.PI * 2;
+const TABS = [
+  { name: 'Gong', c: '#f0b64a', note: 'Tap it, or rub in circles', aria: 'A gong. Tap it to hit it, or rub in circles for a roll. The middle is deep and the edge is bright.' },
+  { name: 'Bowls', c: '#c4b5fd', note: 'Tap a bowl, or rub around it', aria: 'Five metal bowls. Tap one to ring it, or rub around it to make it sing.' },
+  { name: 'Sea', c: '#5eead4', note: 'Drag a wave along the pipes', aria: 'The sea in front of a row of pipes, low on the left and high on the right. Drag to push a wave into them.' },
+  { name: 'Drips', c: '#7dd3fc', note: 'Tap the water', aria: 'Still water. Tap it for a drop, low on the left and high on the right.' }
+], ALL = TABS.concat([{ name: 'Low note', c: '#a8b3c4' }]);
+const MOVE = [0, 5, 7, -2], BOWLS = [0, 7, 12, 14, 19], MALLET = [[.12, 17], [.45, 22], [.85, 28]], PIPES = 12, DROPS = 10;
+const HOME = [[.5, .53, .2], [.2, .28, .145], [.8, .28, .13], [.2, .78, .115], [.8, .78, .1]];   // where the bowls sit: across, down, size
+let tab = 0, len = 0, seed = 7, size = 1, mallet = 1, cur = 0, room = 0, mySeat = -1, joining = false;
+const BOWL = (i) => { const s = P.scale(), want = BOWLS[i]; if (s.includes(want % 12)) return want; if (i === 3 && s.includes(5)) return 17; return [1, -1, 2, -2].map((d) => want + d).find((n) => s.includes((n + 12) % 12)); };   // root, fifth, octave, ninth, fifth, or the nearest note the scale has
+const plain = () => ({ who: 31, busy: 5, sea: 5, up: 0, bump: 0 }); let scenes = [plain(), null, null, null];
+const S = () => scenes[cur];
+const pack = (s) => s ? s.who.toString(36) + s.busy.toString(36) + s.sea.toString(36) + s.up + s.bump : '';
+function unpack(t) { if (!/^[0-9a-v][0-9a][0-9a][0-3][01]$/.test(t)) return null; const n = [...t].map((x) => parseInt(x, 36)); return { who: n[0], busy: n[1], sea: n[2], up: n[3], bump: n[4] }; }
+
+const P = SonicPage({
+  id: 'bath', accent: '#f0b64a', voices: [{ name: 'Sound Bath', color: '#f0b64a' }], bpm: 50, bars: 4, reverb: .34, reverbSeconds: 4, echo: 0, scale: 'pent', key: 2, low: 48, selfPlaying: true,
+  hello: 'Tap Record, then play, or start the bath and let it play.', play: sound,
+  stage: ALL.map((t, i) => ({ name: t.name, color: t.c, a: [0, 32, 4, 27, 0][i] })), seat: (v, ev) => { const w = ev.a >> 4, n = ev.a & 15; return [w > 4 ? 0 : w, w === 1 ? (n & 7) / 4 : w === 2 ? n / 11 : w === 3 ? n / 9 : .5]; },
+  midiPrograms: [89], midi: (v, ev) => {
+    const w = ev.a >> 4, n = ev.a & 15, up = MOVE[ev.b >> 5 & 3], q = (ev.b & 31) / 31;
+    if (w === 0) return n > 9 ? [] : [{ n: 'crash', len: 8, v: q, drum: true }]; if (w === 5) return n > 9 ? [] : [{ n: P.midi(0) - 12 + up, len: 12, v: q, p: 14 }];
+    if (w === 1) return [{ n: P.midi(0) + 12 + BOWL(Math.min(4, n & 7)) + up, len: 10, v: q, p: n & 8 ? 92 : 14 }]; if (w === 2) return [{ n: P.midi(n) + up, len: 12, v: q, p: 79 }]; if (w === 3) return [{ n: P.midi(n) + 12 + up, len: 4, v: q, p: 12 }];
+    return [{ n: P.midi(0) - 12 + up, len: 32, v: q, p: 89 }];
+  },
+  onPlayed: (v, ev) => { if (!window.__sonicGuest) show(ev.a, ev.b & 31); },
+  params: {
+    get: () => { const o = { sc: scenes.map(pack).join('.'), cs: cur, ln: len, sd: seed, sz: size, ml: mallet, tb: tab }; if (room) o.rm = room; return o; },
+    set: (p) => {
+      const n = (k, d, m) => p.has(k) && Number.isFinite(+p.get(k)) ? clamp(Math.round(+p.get(k)), 0, m) : d;
+      if (p.has('sc')) { const l = String(p.get('sc')).split('.').slice(0, 4).map(unpack); while (l.length < 4) l.push(null); if (l.some(Boolean)) scenes = l; }
+      cur = n('cs', cur, 3); if (!scenes[cur]) cur = scenes.findIndex(Boolean); len = n('ln', len, 20); if (![0, 5, 10, 20].includes(len)) len = 0; seed = n('sd', seed, 9999); size = n('sz', size, 2); mallet = n('ml', mallet, 2); tab = n('tb', tab, 3); room = window.__sonicGuest ? 0 : n('rm', 0, 4e9);
+    }
+  },
+  onLoad: () => { sync(); ask(); }, preview: () => P.now(tab === 0 ? gongA(3) : tab === 1 ? 16 : tab === 2 ? 36 : 53, 20 | S().up << 5), shareText: () => room ? 'Join in with your phone.' : 'Put this on, lie down and listen.'
+});
+const core = P.core, G = SonicGong({ ctx: () => core.ctx(), noise: () => core.noise(), out: () => P.stage ? P.stage.seat(0, .5) : core.out() });
+const gongA = (at) => (S().bump ? 5 : 0) << 4 | at;
+
+// ---------- The sounds ----------
+function sound(v, ev, t) {
+  const w = ev.a >> 4, n = ev.a & 15, vel = clamp(ev.b & 31, 1, 31) / 31, up = MOVE[ev.b >> 5 & 3], hz = (m) => P.mhz(m + up); t = Math.max(t, core.ctx().currentTime);
+  if (w === 0 || w === 5) { if (n > 9) return G.damp(t); return G.hit(t, { kind: w ? 'bump' : 'flat', f: w ? hz(P.midi(0) - 12 + [0, 7, 12][size]) : [52, 70, 104][size], vel, at: n / 9, size, hard: MALLET[mallet][0] }); }
+  if (w === 1) {
+    const f = hz(P.midi(0) + 12 + BOWL(Math.min(4, n & 7))), rub = n & 8, k = f > 520 ? .7 : 1;   // two tones a hair apart make the slow wobble a real bowl has
+    if (rub) { [[1, .1, 0], [1.0035, .07, 0], [2.71, .022, .4]].forEach(([r, p, d]) => P.osc(t + d, { f: f * r, peak: p * vel * k, a: 1.5, hold: .5, r: 3.2 })); return P.hiss(t, { f: f * 2.71, q: 9, peak: .012 * vel, a: 1, hold: .4, r: 1.2 }); }
+    return [[1, .17, 6], [1.0035, .1, 6], [2.71, .05, 3.2], [5.15, .02, 1.4]].forEach(([r, p, l]) => P.osc(t, { f: f * r, peak: p * vel * k, a: .012, r: l }));
+  }
+  if (w === 2) {   // air through a pipe: slow to speak, with some wind in it
+    const f = hz(P.midi(Math.min(PIPES - 1, n))), low = f < 260 ? 1.25 : f > 520 ? .7 : 1; P.osc(t, { f, peak: .11 * vel * low, a: 1.1, hold: .7, r: 2.6, vib: [4.1, 5] }); P.osc(t + .1, { f: f * 2.003, peak: .035 * vel * low, a: 1.2, hold: .4, r: 1.8 }); P.osc(t, { f: f * 3, peak: .014 * vel * low, a: .8, hold: .3, r: 1.2 });
+    return P.hiss(t, { f: f * 2, q: 3, peak: .05 * vel, a: .7, hold: .5, r: 1.6 });
+  }
+  if (w === 3) { const f = hz(P.midi(Math.min(DROPS - 1, n)) + 12); P.osc(t, { f: f * 2, to: f * 2.2, glide: .06, peak: .1 * vel, a: .002, r: .08 }); [[1, .15, 1.9], [2.76, .022, .5]].forEach(([r, p, l]) => P.osc(t + .003, { f: f * r, peak: p * vel, a: .005, r: l })); return P.hiss(t, { f: 3300, q: 1.4, peak: .022 * vel, a: .001, r: .035 }); }
+  const f = hz(P.midi(0) - 12); P.osc(t, { f, peak: .15 * vel, a: 4, hold: 3, r: 8 }); P.osc(t, { type: 'triangle', f: f * 2.002, peak: .07 * vel, a: 5, hold: 2, r: 7, lp: 700 }); P.osc(t, { f: f * 3, peak: .035 * vel, a: 6, hold: 1, r: 6 });
+}
+
+// ---------- The bath ----------
+let streams = [], t0 = 0, off = 0, skip = false, rolls = 0;   // off: how far into the bath this phone started, when it joins a room late
+const pace = () => 50 / core.state.bpm, pos = () => D.running() ? core.ctx().currentTime - t0 + off : 0;
+function arc(p) {   // k: how much is going on. v: how loud. part: 0-3, or -1 with no end
+  if (!len) return { k: .55 + .25 * Math.sin(p / 71), v: .85, u: 0, part: -1 }; const u = p / (len * 60), q = u < .15 ? u / .15 : u < .45 ? (u - .15) / .3 : u < .65 ? 0 : clamp((u - .65) / .32, 0, 1);
+  return u < .15 ? { k: .16 * q, v: .45 + .15 * q, u, part: 0 } : u < .45 ? { k: .16 + .64 * q, v: .6 + .3 * q, u, part: 1 } : u < .65 ? { k: 1, v: 1, u, part: 2 } : { k: .85 * Math.pow(1 - q, 1.3), v: .15 + .75 * (1 - q), u, part: 3 };
+}
+const over = (p, share) => len && p > len * 60 * share, gap = (slow, fast, p, r) => slow * Math.pow(fast / slow, arc(p).k) * Math.pow(2, (5 - S().busy) / 5) * pace() * (.7 + r() * .6);
+const moved = (p) => S().up || (len >= 10 && arc(p).part === 2 ? 1 : 0);   // a long bath goes up a fourth for the big part, then comes home
+function put(w, n, vel, p) {
+  if (skip || !((room && mySeat >= 0 ? 1 << mySeat : S().who) >> w & 1)) return; const at = t0 + p - off, now = core.ctx().currentTime; if (at < now - .3) return;
+  const a = (w === 0 && S().bump ? 5 : w) << 4 | n, b = clamp(Math.round(vel), 1, 31); P.put(a, b | moved(p) << 5, Math.max(at, now)); D.show(at, () => show(a, b));
+}
+function player(i, first, f) { const s = { r: D.rng(seed * 11 + i * 1301 + 3), p: first }; s.n = first; s.f = (t) => { const p = t + off; s.p = f(p, s.r); return s.p - off; }; return s; }
+function renew() {
+  let roll = 0, rollN = 0;
+  streams = [
+    player(0, 4, (p, r) => {   // one hit, or in a busy stretch sometimes a soft roll that swells and stops
+      const A = arc(p); if (over(p, .93)) return Infinity;
+      if (roll) { const q = 1 - roll / rollN; put(0, 6, (3 + 13 * q) * A.v, p); roll--; return p + (roll ? .13 + r() * .03 : gap(44, 18, p, r) + 5); }
+      if (r() < A.k * .4) { rollN = roll = 26 + Math.floor(r() * 16); return p + .05; } put(0, Math.floor(r() * 6), (9 + r() * 9) * A.v, p); return p + gap(44, 18, p, r);
+    }),
+    player(1, 9, (p, r) => { const A = arc(p), x = r(), n = x < .34 ? 0 : x < .56 ? 1 : x < .76 ? 2 : x < .9 ? 3 : 4, rub = r() < .45 ? 8 : 0; if (over(p, .95)) return Infinity; put(1, n | rub, (13 + r() * 9) * A.v, p); return p + gap(32, 11, p, r); }),
+    player(2, 1.5, (p, r) => wave(p, r, 97, 11.3)), player(3, 7, (p, r) => wave(p, r, 61, 17.1)),
+    player(4, 14, (p, r) => { const A = arc(p), n = Math.floor(r() * DROPS), two = r() < .2, m = r(); if (over(p, .94)) return Infinity; put(3, n, (10 + m * 11) * A.v, p); if (two) put(3, Math.min(DROPS - 1, n + 2), 7 * A.v, p + .12); return p + gap(28, 9, p, r); }),
+    player(5, .1, (p) => { const A = arc(p); if (over(p, .93)) return Infinity; put(4, 0, 12 + 10 * A.v, p); return p + 8.5; })
+  ];
+  if (len) streams.push(player(6, len * 60 - 7, (p) => { if (p < len * 60 - 1) { if (!skip) { const was = scenes[cur].who; scenes[cur].who |= 2; put(1, 4, 9, p); scenes[cur].who = was; } return len * 60; } setTimeout(() => { if (D.running()) { D.stop(true); tell('That’s the end. Take your time getting up.', 60); } }, 0); return Infinity; }));   // a small bell, then stop
+  skip = true; streams.forEach((s) => { let g = 0; while (s.p < off - .2 && g++ < 90000) s.f(s.p - off); s.n = s.p - off; }); skip = false;
+}
+function wave(p, r, slow, each) {   // two sets of waves at different speeds, so they line up and pull apart. A bigger wave reaches the lower pipes
+  const A = arc(p), big = clamp(.5 + .42 * Math.sin(p / slow * SPAN) + (r() - .5) * .3, 0, 1), sea = S().sea, j = r(); if (over(p, .95)) return Infinity; const n = clamp(Math.round((1 - big * (.4 + sea * .06)) * 11 + (j - .5) * 2), 0, PIPES - 1);
+  if (sea) { put(2, n, (6 + big * 9 + sea) * (len ? 1.1 - .45 * A.k : .85) * (A.part === 3 ? A.v + .15 : 1), p); } return p + each * pace();
+}
+const D = SonicDrift(P, {
+  go: $('go'), labels: ['▶ Start the bath', '■ Stop the bath'], row: $('sleep'), tell: (m) => tell(m), streams: () => streams,
+  begin: () => { t0 = core.ctx().currentTime - D.time(); off = room ? clamp(clock() / 1000 - room, 0, 4e4) : 0; renew(); sync(); }, end: () => { streams = []; if (room) { room = 0; mySeat = -1; $('room').hidden = true; core.save(); } setTimeout(sync, 0); },
+  bed: [{ f: 420, lfo: [.09, .85], level: () => hiss() * .011 }, { type: 'bandpass', f: 1400, q: .4, lfo: [.058, .95], level: () => hiss() * .0032 }]
+});
+function hiss() { const on = room && mySeat >= 0 ? mySeat === 2 : S().who >> 2 & 1, A = arc(pos()); return on ? S().sea * .8 * (len ? (over(pos(), .93) ? .2 : 1.1 - .5 * A.k) : 1) : 0; }
+const timer = $('sleepSel').parentNode; timer.style.display = 'none';   // the Length menu does this job here
+let lastTouch = Date.now(), partSaid = -1; ['pointerdown', 'keydown'].forEach((n) => document.addEventListener(n, () => { lastTouch = Date.now(); }, true));
+setInterval(() => {
+  if (!D.running()) { partSaid = -1; return; } D.level(); const A = arc(pos()); if (A.part >= 0 && A.part !== partSaid) { partSaid = A.part; tell(['Settling in', 'Building up', 'The big part', 'On the way down'][A.part], 6); }
+  if (len && !joining && !window.sonicDark && Date.now() - lastTouch > 60000 && !(window.SonicTape && SonicTape.recording())) $('dimBtn').click();
+}, 2000);
+
+// ---------- A room full of phones ----------
+// The code on the screen says when the bath began. Every phone works out where it should be by now, so nobody has to wait and nothing goes through the server.
+let slip = 0; const clock = () => Date.now() + slip;
+if (!window.__sonicGuest) fetch(location.pathname, { method: 'HEAD', cache: 'no-store' }).then((r) => { const d = Date.parse(r.headers.get('date')); if (d && Math.abs(d + 500 - Date.now()) > 1500) slip = d + 500 - Date.now(); }).catch(() => {});   // in case this phone's clock is wrong
+function seatPicker() {
+  $('seats').innerHTML = ''; ALL.forEach((t, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'b' + (i === mySeat ? ' on' : ''); b.style.setProperty('--c', t.c); b.textContent = t.name; b.setAttribute('aria-pressed', String(i === mySeat)); b.onclick = () => take(i); $('seats').appendChild(b); });
+}
+function take(i) { P.wake(); core.initAudio(); mySeat = i; if (i < 4) { tab = i; } joining = false; if (!D.running()) D.start(); else D.level(); words(); seatPicker(); sync(); core.save(); }
+function words() { $('roomT').textContent = joining ? 'Pick a sound for this phone' : 'This phone plays: ' + (mySeat < 0 ? 'nothing yet' : ALL[mySeat].name); $('roomP').textContent = joining ? 'It joins the bath where everybody else is. Then put the phone down somewhere in the room.' : 'Point the other phones’ cameras at this. Each one picks a sound. Then spread them out on the floor.'; }
+function code() {   // only what the other phones need, so the squares stay big enough to scan
+  return location.origin + location.pathname + '#v=1&key=' + P.key + '&scale=' + SonicPage.SCALES[P.scaleI].id + '&sc=' + pack(S()) + '&ln=' + len + '&sd=' + seed + '&sz=' + size + '&ml=' + mallet + '&rm=' + room + '&bpm=' + core.state.bpm;
+}
+$('roomBtn').onclick = () => {   // the bath starts again with everybody's phone in it
+  if (room && mySeat >= 0 && D.running()) { $('room').hidden = !$('room').hidden; return; } P.wake(); core.initAudio(); if (D.running()) D.stop(true); room = Math.round(clock() / 1000); $('room').hidden = false; $('qr').innerHTML = ''; take(tab);
+  $('qr').innerHTML = SonicExport.qr(code()); $('room').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+};
+$('roomX').onclick = () => { $('room').hidden = true; if (joining) { joining = false; room = 0; core.save(); } };
+function ask() {   // this page came from somebody's code
+  if (window.__sonicGuest || !room || mySeat >= 0) return; const gone = clock() / 1000 - room; if (gone > (len ? len * 60 - 5 : 10800) || gone < -120) { room = 0; core.save(); tell('That bath has finished. You can start your own.', 20); return; } joining = true; $('room').hidden = false; $('qr').innerHTML = ''; words(); seatPicker();
+}
+
+// ---------- Playing it yourself ----------
+const cv = $('cv'), vib = [0, 0, 0, 0, 0], pipe = new Array(PIPES).fill(0); let mark = null, spin = 0, swell = 0, nextHit = 0, where = 5, hump = null, lastBowl = 0, rings = [], lev = 0, shine = 0, low = 0;
+function ripple(x, y, c, v, slow) { rings.push({ x, y, c, v, t: 0, s: slow || 1 }); if (rings.length > 34) rings.shift(); }
+function show(a, b) {   // what somebody played, as rings on the water
+  const w = a >> 4, n = a & 15, v = b / 31; if (w === 0 || w === 5) { if (n > 9) return; mark = { a: n, v, t: 0, dir: mark && b < 16 ? mark.dir + .7 : -SPAN / 4 }; if (b > 15 || Math.random() < .15) ripple(.5, .52, ALL[0].c, v, 2.4); }
+  else if (w === 1) { const q = HOME[Math.min(4, n & 7)]; vib[Math.min(4, n & 7)] = Math.max(vib[Math.min(4, n & 7)], v * 1.2); ripple(q[0], q[1], ALL[1].c, v, n & 8 ? 2.6 : 1.7); } else if (w === 2) { pipe[Math.min(11, n)] = Math.max(v * 1.2, pipe[Math.min(11, n)]); ripple((n + .5) / PIPES, .8, ALL[2].c, v * .8, 2.2); } else if (w === 3) ripple((n + .5) / DROPS * .9 + .05, .3 + (n * .618 + b * .13) % 1 * .45, ALL[3].c, v, 1); else low = 1;
+}
+function mine(w, n, b) { P.wake(); const a = w === 0 ? gongA(n) : w << 4 | n; b = clamp(Math.round(b), 1, 31); P.now(a, b | moved(pos()) << 5); show(a, b); }
+const mid = (w, h) => ({ x: w / 2, y: h * .52, r: Math.min(w * .36, h * .37) }), turn = (d) => d - Math.round(d / SPAN) * SPAN;
+const bowlAt = (p) => HOME.findIndex((q) => Math.hypot(p.x - q[0] * p.w, p.y - q[1] * p.h) < q[2] * Math.min(p.w, p.h) * 1.25), sing = (g) => { const now = core.ctx().currentTime; if (now > (g.next || 0)) { g.next = now + 1.15; g.up = Math.min(24, (g.up || 11) + 2); mine(1, g.b | 8, g.up); } };
+function seaHit(p, g) { const n = clamp(Math.floor(p.x / p.w * PIPES), 0, PIPES - 1), y = clamp(1 - p.y / p.h, 0, 1), now = core.ctx().currentTime; hump = { x: p.x / p.w, h: y, life: 1 }; if (n !== g.n || now > g.next) { g.n = n; g.next = now + 1.2; mine(2, n, 9 + y * 20); } }
+P.touch(cv, {
+  down: (p) => {
+    if (tab === 0) { const g = mid(p.w, p.h), r = Math.hypot(p.x - g.x, p.y - g.y) / g.r; if (r > 1.2) return null; const a = Math.atan2(p.y - g.y, p.x - g.x); mine(0, clamp(Math.round(Math.min(1, r) * 9), 0, 9), MALLET[mallet][1]); if (mark) mark.dir = a; return { a, far: 0 }; }
+    if (tab === 1) { const b = bowlAt(p); if (b < 0) return null; lastBowl = b; mine(1, b, 21); const q = HOME[b]; return { b, a: Math.atan2(p.y - q[1] * p.h, p.x - q[0] * p.w), far: 0 }; }
+    if (tab === 2) { const g = { n: -1, next: 0 }; core.initAudio(); seaHit(p, g); return g; }
+    const n = clamp(Math.floor((p.x / p.w - .05) / .9 * DROPS), 0, DROPS - 1); mine(3, n, 21); rings[rings.length - 1].x = p.x / p.w; rings[rings.length - 1].y = p.y / p.h; return { n };
+  },
+  move: (p) => {
+    const g = p.data; if (!g) return; if (tab === 2) return seaHit(p, g);
+    if (tab === 3) { const n = clamp(Math.floor((p.x / p.w - .05) / .9 * DROPS), 0, DROPS - 1); if (n !== g.n) { g.n = n; mine(3, n, 16); rings[rings.length - 1].x = p.x / p.w; rings[rings.length - 1].y = p.y / p.h; } return; }
+    const m = mid(p.w, p.h), q = tab ? HOME[g.b] : null, x = p.x - (q ? q[0] * p.w : m.x), y = p.y - (q ? q[1] * p.h : m.y), a = Math.atan2(y, x), d = turn(a - g.a); g.a = a; if (Math.hypot(x, y) < 5) return; g.far += Math.abs(d); if (g.far < .7) return;
+    if (tab === 1) return sing(g); where = clamp(Math.round(Math.hypot(x, y) / m.r * 9), 0, 9); spin = Math.min(4, spin + Math.abs(d) / SPAN / .4);
+  }, up: () => {}
+});
+function roll(dt) {   // soft hits about nine a second, louder the longer it goes on
+  if (spin < .25) { swell = Math.max(0, swell - dt * 1.5); return; } swell = Math.min(1, swell + dt * (.1 + .09 * Math.min(2, spin))); const now = core.ctx().currentTime; if (now < nextHit) return; nextHit = now + .1 + Math.random() * .025; mine(0, where, 2 + swell * 17 + Math.random() * 2);
+}
+let fed = 0; const hand = { b: 0 };
+const tilt = SonicTilt({
+  swirl: (r) => { r = Math.abs(r); fed = performance.now(); if (tab === 0) { where = 6; spin = r < .4 ? 0 : Math.min(4, r); } else if (r > .4 && core.ctx()) { if (tab === 1) { hand.b = lastBowl; sing(hand); } else if (tab === 2) { const now = core.ctx().currentTime; if (now > (hand.sea || 0)) { hand.sea = now + 1.3; mine(2, clamp(Math.round(11 - r * 4 + Math.random() * 2), 0, 11), 12 + r * 5); } } } },
+  tap: (v) => { const k = 8 + v * 20; if (tab === 0) mine(0, 3, k); else if (tab === 1) mine(1, lastBowl, k); else if (tab === 2) mine(2, 2, k); else mine(3, Math.floor(Math.random() * DROPS), k); }
+});
+tilt.button($('moveBtn'), { before: () => core.initAudio(), say: (m) => tell(m, 5), change: (on) => { window.sonicStayUp = on; spin = 0; if (on) tell(tab === 3 ? 'Knock on the back of the phone.' : 'Hold it flat and move it in small circles. Knock on the back for a hit.', 6); } });
+addEventListener('keydown', (e) => { if (e.repeat || e.metaKey || e.ctrlKey || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return; const i = '1234567890'.indexOf(e.key); if (i < 0) return; if (tab === 0) mine(0, i, 22); else if (tab === 1) { if (i < 5) { lastBowl = i; mine(1, i, 21); } } else mine(tab, i, 20); });
+
+// ---------- The picture ----------
+const RAYS = Array.from({ length: 80 }, (_, i) => [i / 80 * SPAN + (i * .618 % 1) * .05, .55 + (i * .377 % 1) * .3, .06 + (i * .71 % 1) * .13]);
+P.canvas(cv, (c, w, h, dt, t) => {
+  D.frame(); if (!tilt.on() || performance.now() - fed > 250) spin *= Math.exp(-dt / .3); if (tab === 0 && P.live()) roll(dt); lev += (G.level() - lev) * Math.min(1, dt * 14); shine += (G.shine() - shine) * Math.min(1, dt * 5); low *= Math.exp(-dt / 5);
+  c.globalAlpha = 1; c.fillStyle = '#060a10'; c.fillRect(0, 0, w, h); const m = mid(w, h), R = Math.min(w, h) * .47; c.lineCap = 'round';
+  const pool = c.createRadialGradient(w / 2, h * .52, 0, w / 2, h * .52, Math.max(w, h) * .6); pool.addColorStop(0, '#15293c'); pool.addColorStop(1, 'rgba(21,41,60,0)'); c.globalAlpha = .5 + low * .5; c.fillStyle = pool; c.fillRect(0, 0, w, h);
+  for (let i = rings.length - 1; i >= 0; i--) {   // everybody's rings are always there, whichever one you're playing
+    const r = rings[i]; r.t += dt / (2.2 * r.s); if (r.t >= 1) { rings.splice(i, 1); continue; } c.strokeStyle = r.c; [0, .13, .27].forEach((o, k) => { const q = r.t - o; if (q <= 0) return; c.globalAlpha = (1 - r.t) * (.25 + .6 * r.v) * (1 - k * .25); c.lineWidth = 2.4 * (1 - r.t) + .5; const a = 4 + q * w * .42 * (.6 + r.v * .5); c.beginPath(); c.ellipse(r.x * w, r.y * h, a, a * .82, 0, 0, SPAN); c.stroke(); });
+  }
+  if (len && D.running()) { const u = clamp(pos() / (len * 60), 0, 1); c.lineWidth = 3; c.globalAlpha = .18; c.strokeStyle = '#fff'; c.beginPath(); c.arc(w / 2, h * .52, R, 0, SPAN); c.stroke(); c.globalAlpha = .85; c.beginPath(); c.arc(w / 2, h * .52, R, -SPAN / 4, -SPAN / 4 + u * SPAN); c.stroke(); }
+  c.globalAlpha = 1; [gong, bowls, sea, drops][tab](c, w, h, dt, t, m); c.globalAlpha = 1;
+});
+function gong(c, w, h, dt, t, g) {
+  const col = ALL[0].c, bump = S().bump; c.fillStyle = '#1b150c'; c.beginPath(); c.arc(g.x, g.y, g.r, 0, SPAN); c.fill(); c.globalAlpha = .06 + lev * .16; c.fillStyle = col; c.fill(); c.strokeStyle = col;
+  (bump ? [1, .93, .66, .27] : [1, .95, .8, .62, .44, .25]).forEach((q, i) => { for (const s of lev > .02 ? [1, -1] : [1]) { c.globalAlpha = i < 1 ? 1 : .5 + lev * .4; c.lineWidth = i < 1 ? 4 : 1.6; c.beginPath(); for (let k = 0; k <= 64; k++) { const a = k / 64 * SPAN, r = g.r * q + (i < 1 ? 0 : s * lev * 7 * Math.cos(a * (2 + i) + i) * (.7 + .3 * Math.sin(t * (13 + i * 3)))); c.lineTo(g.x + Math.cos(a) * r, g.y + Math.sin(a) * r); } c.stroke(); } });
+  if (bump) { c.globalAlpha = 1; c.fillStyle = '#3a2415'; c.beginPath(); c.arc(g.x, g.y, g.r * .27, 0, SPAN); c.fill(); c.lineWidth = 3; c.stroke(); c.lineWidth = 2; c.beginPath(); c.arc(g.x - g.r * .03, g.y - g.r * .03, g.r * .18, Math.PI * 1.05, Math.PI * 1.55); c.stroke(); }
+  if (shine > .02) { c.strokeStyle = '#fff3d0'; c.lineWidth = 1.2; RAYS.forEach(([a, r, l], i) => { c.globalAlpha = Math.min(1, shine * 1.2) * (.35 + .65 * Math.abs(Math.sin(t * (5 + i % 7) + i))); const x = Math.cos(a), y = Math.sin(a), r1 = g.r * r, r2 = g.r * Math.min(.94, r + l * (.5 + shine)); c.beginPath(); c.moveTo(g.x + x * r1, g.y + y * r1); c.lineTo(g.x + x * r2, g.y + y * r2); c.stroke(); }); }
+  if (mark) { mark.t += dt; const f = Math.max(0, 1 - mark.t * 2.2), r = g.r * mark.a / 9 * .96; if (f) { c.globalAlpha = f; c.fillStyle = '#fff'; c.beginPath(); c.arc(g.x + Math.cos(mark.dir) * r, g.y + Math.sin(mark.dir) * r, 6 + 12 * mark.v * f, 0, SPAN); c.fill(); } }
+}
+function bowls(c, w, h, dt, t) {
+  const col = ALL[1].c, u = Math.min(w, h); c.textAlign = 'center'; c.textBaseline = 'middle';
+  HOME.forEach((q, i) => {
+    vib[i] *= Math.exp(-dt / 1.6); const x = q[0] * w, y = q[1] * h, r = q[2] * u, v = Math.min(1, vib[i]); c.globalAlpha = 1; c.fillStyle = '#17142a'; c.beginPath(); c.arc(x, y, r, 0, SPAN); c.fill(); c.globalAlpha = v * .4; c.fillStyle = col; c.fill(); c.strokeStyle = col;
+    for (const s of v > .03 ? [1, -1] : [1]) { c.globalAlpha = .95; c.lineWidth = 3.5; c.beginPath(); for (let k = 0; k <= 48; k++) { const a = k / 48 * SPAN, z = r + s * v * r * .07 * Math.cos(a * 4) * Math.sin(t * 17 + i); c.lineTo(x + Math.cos(a) * z, y + Math.sin(a) * z); } c.stroke(); }
+    c.globalAlpha = .5; c.lineWidth = 1.5; c.beginPath(); c.arc(x, y, r * .78, 0, SPAN); c.stroke(); c.globalAlpha = .95; c.fillStyle = '#f8fafc'; c.font = '700 ' + (r > 50 ? 16 : 14) + 'px system-ui,sans-serif'; c.fillText(SonicPage.NOTE[(P.midi(0) + BOWL(i) + MOVE[S().up] + 24) % 12], x, y);
+  });
+}
+function sea(c, w, h, dt, t) {
+  const col = ALL[2].c, top = h * .74, step = w / PIPES, big = S().sea / 10; if (hump) { hump.life *= Math.exp(-dt / .9); if (hump.life < .02) hump = null; }
+  const y = (x) => { const q = x / w, z = hump ? hump.life * hump.h * Math.exp(-Math.pow((q - hump.x) / .13, 2)) : 0; return h * .5 - (Math.sin(q * 7 - t * .55 / pace()) * .55 + Math.sin(q * 4.3 - t * .36 / pace() + 1) * .75) * h * (.02 + .065 * big) - z * h * .36; };
+  c.fillStyle = 'rgba(45,150,150,.28)'; c.beginPath(); c.moveTo(0, top); for (let x = 0; x <= w; x += 6) c.lineTo(x, y(x)); c.lineTo(w, top); c.fill(); c.strokeStyle = col; c.lineWidth = 2.5; c.beginPath(); for (let x = 0; x <= w; x += 6) c.lineTo(x, y(x)); c.stroke();
+  c.fillStyle = '#d9dde3'; c.fillRect(0, top, w, 6); c.fillStyle = '#1a2230'; c.fillRect(0, top + 6, w, h - top); c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 13px system-ui,sans-serif';
+  for (let i = 0; i < PIPES; i++) { pipe[i] *= Math.exp(-dt / 1.5); const x = (i + .5) * step, l = (h - top - 34) * (1 - i / PIPES * .6), v = Math.min(1, pipe[i]), pw = step * .56; c.globalAlpha = 1; c.fillStyle = '#0a1018'; c.fillRect(x - pw / 2, top + 6, pw, l); c.globalAlpha = v; c.fillStyle = col; c.fillRect(x - pw / 2, top + 6, pw, l); c.globalAlpha = .8; c.strokeStyle = col; c.lineWidth = 1.5; c.strokeRect(x - pw / 2, top + 6, pw, l); c.globalAlpha = .9; c.fillStyle = '#e2e8f0'; c.fillText(P.name(i), x, h - 12); }
+}
+function drops(c, w, h) { c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 13px system-ui,sans-serif'; c.fillStyle = 'rgba(226,240,250,.7)'; for (let i = 0; i < DROPS; i++) c.fillText(P.name(i), w * (.05 + .9 * (i + .5) / DROPS), h - 14); }
+
+// ---------- Controls ----------
+let told = 0; function tell(m, sec) { clearTimeout(told); $('note').textContent = m || TABS[tab].note; if (m) told = setTimeout(() => { $('note').textContent = TABS[tab].note; }, (sec || 4) * 1000); }
+TABS.forEach((T, i) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'tab'); b.style.setProperty('--c', T.c); b.textContent = T.name; b.onclick = () => { tab = i; spin = 0; hump = null; tell(''); sync(); core.save(); }; $('tabs').appendChild(b); });
+ALL.forEach((T, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'b'; b.style.setProperty('--c', T.c); b.textContent = T.name; b.onclick = () => { S().who ^= 1 << i; D.level(); sync(); core.save(); }; $('who').appendChild(b); });
+scenes.forEach((_, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'b'; b.onclick = () => { const fresh = !scenes[i]; if (fresh) scenes[i] = Object.assign({}, S()); cur = i; D.level(); if (fresh) tell('Scene ' + 'ABCD'[i] + ' starts as a copy. Now change it.', 6); sync(); core.save(); }; $('scenes').appendChild(b); });
+$('len').onchange = () => { len = +$('len').value; core.save(); if (D.running()) { D.stop(true); D.start(); } tell(len ? 'It ends by itself after ' + len + ' minutes.' : 'It plays until you stop it.', 5); };
+[['busy', 'busy'], ['waves', 'sea']].forEach(([id, k]) => { $(id).oninput = () => { S()[k] = +$(id).value; D.level(); sync(); core.save(); }; });
+[['up', 'up'], ['bump', 'bump']].forEach(([id, k]) => { $(id).onchange = () => { S()[k] = +$(id).value; sync(); core.save(); }; }); $('size').onchange = () => { size = +$('size').value; core.save(); mine(0, 3, 20); }; $('mallet').onchange = () => { mallet = +$('mallet').value; core.save(); mine(0, 3, MALLET[mallet][1]); };
+$('damp').onclick = () => { spin = 0; swell = 0; P.now(gongA(15), 20); }; $('fresh').onclick = () => { seed = 1 + Math.floor(Math.random() * 9998); core.save(); if (D.running() && !room) { D.stop(true); D.start(); } tell('New bath, same settings.' + (D.running() ? '' : ' Press Start.'), 5); };
+$('extra').onclick = () => { const o = $('more').hidden; $('more').hidden = !o; $('extra').setAttribute('aria-expanded', String(o)); };
+function sync() {
+  if (window.__sonicGuest || !$('scenes').children.length) return; const s = S();
+  [...$('tabs').children].forEach((b, i) => b.setAttribute('aria-selected', String(i === tab))); cv.setAttribute('aria-label', TABS[tab].aria); if ($('note').textContent === '' || TABS.some((q) => q.note === $('note').textContent)) $('note').textContent = TABS[tab].note;
+  [...$('who').children].forEach((b, i) => { const on = !!(s.who >> i & 1); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.disabled = !!room && D.running(); }); [...$('scenes').children].forEach((b, i) => { b.classList.toggle('on', i === cur); b.classList.toggle('new', !scenes[i]); b.textContent = scenes[i] ? 'ABCD'[i] : '+'; b.setAttribute('aria-label', scenes[i] ? 'Scene ' + 'ABCD'[i] : 'Add scene ' + 'ABCD'[i]); b.setAttribute('aria-pressed', String(i === cur)); });
+  $('len').value = len; $('busy').value = s.busy; $('busyV').textContent = s.busy; $('waves').value = s.sea; $('wavesV').textContent = s.sea; $('up').value = s.up; $('bump').value = s.bump; $('size').value = size; $('mallet').value = mallet; $('len').disabled = !!room && D.running();
+}
+sync(); ask();
+</script>
+<script src="sonic-tape-synths.js"></script>
+<script src="sonic-shelf.js"></script>
+<script src="sonic-tape.js"></script>
+</body>
+</html>

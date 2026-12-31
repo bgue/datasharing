@@ -596,7 +596,7 @@ test('the register, prizes, tape names and locked liner notes', async () => {
   const cut = await js(); assert.doesNotMatch(cut, /made the TR-808/); assert.strictEqual(cut.match(/"locked":true/g).length, 2);
   const notes = async (w) => (await (await fetch(base + '/api/notes?who=' + w)).json()).notes.map(x => x.n);
   assert.deepStrictEqual([await notes('PRZ'), await notes('REM'), await notes('')], [[1, 2], [], []]);
-  await lock({ cards: 'all' }); assert.strictEqual((await js()).match(/"locked":true/g).length, 66); await lock({ cards: 'all', locked: false }); assert.strictEqual(await js(), whole);
+  await lock({ cards: 'all' }); assert.strictEqual((await js()).match(/"locked":true/g).length, 68); await lock({ cards: 'all', locked: false }); assert.strictEqual(await js(), whole);
 });
 
 test('a tape’s travels: who started it, who changed it, who sent it on', async () => {
@@ -693,7 +693,7 @@ test('every morning at 10: what was used enough, what happened, what is new', as
   fs.rmSync(dir, { recursive: true, force: true });
   // and the real one
   const r = await fetch(base + '/api/today'), j = await r.json(); assert.strictEqual(r.status, 200); assert.strictEqual(j.open['tr808_workstation_synth.html'], 1);
-  assert.strictEqual((await fetch(base + '/api/admin/feed')).status, 401); const g = await (await fetch(base + '/api/admin/feed', { headers: ADMIN })).json(); assert.ok(g.now.did.recordings >= 0 && g.open.length === 13);
+  assert.strictEqual((await fetch(base + '/api/admin/feed')).status, 401); const g = await (await fetch(base + '/api/admin/feed', { headers: ADMIN })).json(); assert.ok(g.now.did.recordings >= 0 && g.open.length === 15);
 });
 
 // ---------- recordings that go with a tape ----------

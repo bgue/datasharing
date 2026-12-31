@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>Water Drum — Sonic Suite</title>
+  <script src="sonic-unlock.js"></script>
+<link rel="stylesheet" href="sonic-page.css" />
+<style>
+  :root { --bg: #07110f; --panel: #0f1c19; --panel2: #182b27; --accent: #4fd1b5; }
+  .stage canvas { height: min(108vw, 430px); cursor: pointer; background: #0a2320; }
+  .chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 6px; } .chips button { min-width: 0; min-height: 46px; padding: 4px 2px; } .chips button.on { outline: none; background: var(--c); color: #06201b; }
+  .lead { margin: 14px 0 0; font-size: 13px; font-weight: 700; }
+</style>
+<link rel="stylesheet" href="sonic-layout.css">
+</head>
+<body>
+<script src="sonic-family.js"></script>
+<div class="wrap two tall">
+  <header>
+    <h1>Water Drum <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Stand in a river and play it like a drum.</small></h1>
+    <div class="row"><span class="badge">#68</span><a class="home" href="index.html">← All synths</a></div>
+  </header>
+  <section class="panel">
+    <div class="stage under"><canvas id="cv" role="img" aria-label="Three pools in a river: shallow, middle and deep. Tap the middle of one for a deep boomp and the edge for a slap. Drag for a splash."></canvas><div class="note" id="note" aria-live="polite">Tap the water</div></div>
+    <div class="row" style="margin-top:10px"><button class="b go" id="go" type="button">▶ Play with friends</button></div>
+    <p class="hint">Tap the middle of a pool for a deep boomp and near the edge for a slap. A second finger is always a slap. Drag for a splash.</p>
+    <p class="lead">Who’s in the water with you</p>
+    <div class="chips" id="who" role="group" aria-label="Who plays with you"></div>
+    <label class="slide" style="margin-top:10px"><span>Busy</span><input id="busy" type="range" min="0" max="3"><b id="busyV" style="min-width:52px"></b></label>
+    <div class="row" style="margin-top:8px"><button class="b" id="extra" type="button" aria-label="More" aria-expanded="false">⋯</button></div>
+    <div id="more" hidden>
+      <label class="slide"><span>Depth</span><input id="deep" type="range" min="0" max="10"><b id="deepV"></b></label>
+      <label class="slide"><span>Swing</span><input id="swing" type="range" min="0" max="10"><b id="swingV"></b></label>
+      <label class="slide"><span>Lazy</span><input id="lazy" type="range" min="0" max="10"><b id="lazyV"></b></label>
+      <p class="hint">Depth makes the river deeper, so every boomp is lower. Swing makes the rhythm bounce. Lazy lets the others drag behind the deep player.</p>
+    </div>
+  </section>
+</div>
+
+<script src="sonic-export.js"></script>
+<script src="sonic-space.js"></script>
+<script src="sonic-core.js"></script>
+<script src="sonic-page.js"></script>
+<script src="sonic-stage.js"></script>
+<script src="sonic-feel.js"></script>
+<script>
+/* ============================================================
+   Water Drum — Sonic Suite #68
+   A river to hit, after the water drumming of Baka women and girls in Central Africa. Three pools, and three friends who can play along.
+     boomp    a cupped hand traps some air and pushes it under. The air rings low, and the note slides up as the hole closes
+     slap     a flat hand: a crack and some spray
+     splash   a hand dragged across the top
+   Loop event: a = pool * 4 + stroke (0 boomp, 1 slap, 2 splash), b = loudness 1-31. Pools: 0 shallow, 1 middle, 2 deep.
+   Links: wh = who is in the water, bz = busy, dp = depth, sw, lz = swing and lazy.
+   ============================================================ */
+const $ = (id) => document.getElementById(id), clamp = SonicPage.clamp, SPAN = Math.PI * 2;
+const POOL = [{ name: 'Shallow', c: '#a7f3d0', x: .27, y: .24, r: .19, f: 176 }, { name: 'Middle', c: '#4fd1b5', x: .74, y: .33, r: .22, f: 124 }, { name: 'Deep', c: '#38a3c9', x: .42, y: .72, r: .27, f: 82 }];
+// One bar each. B boomp, S slap, small letters are quiet, ~ splash. Four lists: from hardly anything to very busy.
+const PLAYS = [
+  [['....S.......S...'], ['..s.S.s...s.S.s.', '..s.S.s...s.S.ss'], ['s.ssS.ss..ssS.ss', 's.ssS.ss..ssS~..'], ['ssSssSssSssSsSsS', 'ssSssSssSssSS~SS']],
+  [['B.....B.........'], ['B..B..B..B..B...', 'B..B..B..B..S...'], ['B.bB.bB.bB..B.b.', 'B.bB.bB.bB..S.S.'], ['BsbBsbBsbBsbB.bs', 'BsbBsbBsbBsbSsS~']],
+  [['B.......B.......'], ['B.......B.....b.', 'B.......B...B...'], ['B..b....B..b..B.', 'B..b..B.B..b..B.'], ['B..bB.b.B..bB.B.', 'B..bB.b.B.B.B.B.']]
+], BUSY = ['Bare', 'Easy', 'Lively', 'Party'];
+let who = 7, busy = 1, deep = 5, swing = 0, lazy = 0, on = false, idle = 0; const glow = [0, 0, 0], rings = [], drops = [];
+const P = SonicPage({
+  id: 'waterdrum', accent: '#4fd1b5', voices: [{ name: 'Water Drum', color: '#4fd1b5' }], scale: null, bpm: 96, bars: 4, reverb: .2, echo: 0, selfPlaying: true,
+  hello: 'Press Play, then Record to keep it. Or just record your own hands.', play: sound, onStep: step,
+  stage: POOL.map((p, i) => ({ name: p.name, color: p.c, a: [31, 5, 0][i] })), seat: (v, ev) => [Math.min(2, ev.a >> 2), .5],
+  midiPrograms: [0], midi: (v, ev) => [{ n: (ev.a & 3) === 0 ? ['tom1', 'tom2', 'floor'][Math.min(2, ev.a >> 2)] : (ev.a & 3) === 1 ? 'clap' : 'shaker', len: 1, v: ev.b / 31, drum: true }],
+  onPlayed: (v, ev) => { if (!window.__sonicGuest) wet(ev.a, ev.b); },
+  params: { get: () => ({ wh: who, bz: busy, dp: deep, sw: swing, lz: lazy }), set: (p) => { const n = (k, d, m) => p.has(k) ? clamp(Math.round(+p.get(k)) || 0, 0, m) : d; who = n('wh', who, 7); busy = n('bz', busy, 3); deep = n('dp', deep, 10); swing = n('sw', swing, 10); lazy = n('lz', lazy, 10); } },
+  onLoad: () => show(), preview: () => P.now(8, 26), shareText: () => 'I played a river. Press Play and join in.'
+});
+const core = P.core;
+
+// ---------- The sounds ----------
+function sound(v, ev, t) {
+  const w = Math.min(2, ev.a >> 2), k = ev.a & 3, vel = clamp(ev.b, 1, 31) / 31, f = POOL[w].f * Math.pow(2, (5 - deep) / 12), r = Math.random; t = Math.max(t, core.ctx().currentTime);
+  if (k === 0) {
+    const len = .2 + w * .07; P.hiss(t, { f: 900 - w * 180, q: .8, peak: .3 * vel, a: .001, r: .03 });   // the hand going in
+    P.osc(t, { f: f * .8, to: f * 1.22, glide: len * .8, peak: .5 * vel, a: .004, hold: .03, r: len }); P.osc(t, { f: f * 1.62, to: f * 2.5, glide: len * .7, peak: .19 * vel, a: .004, hold: .02, r: len * .8 }); P.osc(t, { type: 'triangle', f: f * 3.3, to: f * 4.6, glide: .07, peak: .05 * vel, a: .002, r: .07 });
+    return P.hiss(t + .05, { f: 1500, q: .7, peak: .05 * vel, a: .02, r: .13 });   // the water falling back
+  }
+  if (k === 1) { P.hiss(t, { f: [2300, 1700, 1250][w], q: .9, peak: .62 * vel, a: .0007, r: .05 }); P.hiss(t, { ft: 'highpass', f: 3000, peak: .1 * vel, a: .002, r: .16 }); return P.osc(t, { f: f * 2.4, to: f * 1.9, glide: .03, peak: .18 * vel, a: .001, r: .06 }); }
+  P.hiss(t, { f: 900, to: 2600, glide: .16, q: .6, peak: .24 * vel, a: .03, hold: .03, r: .28 }); for (let i = 0; i < 4; i++) { const g = 480 + r() * 900; P.osc(t + .06 + i * .045 + r() * .03, { f: g, to: g * 1.5, glide: .04, peak: .05 * vel, a: .002, r: .05 }); }
+}
+
+// ---------- The friends ----------
+function step(abs, t) {
+  if (abs < 0 || !on || !P.live()) return; const s = abs % 16, bar = abs >> 4, sd = core.stepDur(); if (s % 2) t += swing * .032 * sd;
+  POOL.forEach((_, w) => {
+    if (!(who >> w & 1)) return; const list = PLAYS[w][busy], c = (bar % 4 === 3 ? list[list.length - 1] : list[0])[s]; if (c === '.') return; const k = c === '~' ? 2 : c.toUpperCase() === 'B' ? 0 : 1, soft = c === 's' || c === 'b';
+    const at = t + SonicFeel.lazy(['top', 'back', 'low'][w], lazy, sd), b = clamp(Math.round((soft ? 10 : 22) + (s % 8 ? 0 : 3) + Math.random() * 3 - 1.5), 1, 31), a = w * 4 + k; P.put(a, b, at); setTimeout(() => wet(a, b), Math.max(0, (at - core.ctx().currentTime) * 1000));
+  });
+}
+function start() { P.wake(); core.initAudio(); on = true; if (!core.isPlaying()) core.play(); show(); }
+function quiet() { on = false; show(); }
+core.afterTake = quiet;   // the tape has it now
+setInterval(() => { idle = on && !core.isPlaying() ? idle + 1 : 0; if (idle > 960 / core.state.bpm + 8) quiet(); }, 250);   // the clock stops for a moment during a count-in
+
+// ---------- You ----------
+const cv = $('cv'), place = (i, w, h) => { const q = POOL[i], u = Math.min(w, h * .92); return { x: q.x * w, y: q.y * h, r: q.r * u }; };
+function pick(p) { let best = -1, d = 9e9; POOL.forEach((_, i) => { const g = place(i, p.w, p.h), z = Math.hypot(p.x - g.x, p.y - g.y) / g.r; if (z < d) { d = z; best = i; } }); return [best, d]; }
+function mine(a, b, x, y) { b = clamp(Math.round(b), 1, 31); P.wake(); P.now(a, b); wet(a, b, x, y); if ($('note').textContent !== TIP[a & 3]) $('note').textContent = TIP[a & 3]; }
+const TIP = ['Boomp. Try near the edge', 'Slap. Try the middle', 'Splash'];
+let fingers = 0;
+P.touch(cv, {
+  down: (p) => { const [i, d] = pick(p), k = fingers++ || d > .58 ? 1 : 0; mine(i * 4 + k, 27, p.x / p.w, p.y / p.h); return { x: p.x, y: p.y, t: performance.now() }; },
+  move: (p) => { const g = p.data, d = Math.hypot(p.x - g.x, p.y - g.y), now = performance.now(); if (d < 46) return; const fast = d / Math.max(16, now - g.t); g.x = p.x; g.y = p.y; if (now - g.t < 120) return; g.t = now; mine(pick(p)[0] * 4 + 2, 10 + fast * 14, p.x / p.w, p.y / p.h); },
+  up: () => { fingers = Math.max(0, fingers - 1); }
+});
+addEventListener('keydown', (e) => { if (e.repeat || e.metaKey || e.ctrlKey || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return; const i = 'asdqwezxc'.indexOf(e.key.toLowerCase()); if (i >= 0) mine(i % 3 * 4 + Math.floor(i / 3), 26); });
+
+// ---------- The picture ----------
+function wet(a, b, x, y) {
+  const w = Math.min(2, a >> 2), k = a & 3, v = b / 31, q = POOL[w]; glow[w] = Math.max(glow[w], v); if (x == null) { const an = Math.random() * SPAN, z = k ? .7 : .2; x = q.x + Math.cos(an) * q.r * z; y = q.y + Math.sin(an) * q.r * z * .8; }
+  rings.push({ x, y, k, v, t: 0, c: q.c }); if (rings.length > 26) rings.shift(); if (k) for (let i = 0; i < (k === 1 ? 9 : 6); i++) { const an = Math.random() * SPAN; drops.push({ x, y, vx: Math.cos(an) * (.12 + Math.random() * .3) * v, vy: Math.sin(an) * (.1 + Math.random() * .25) * v - .12, t: 0 }); } while (drops.length > 70) drops.shift();
+}
+P.canvas(cv, (c, w, h, dt, t) => {
+  c.globalAlpha = 1; c.fillStyle = '#0a2320'; c.fillRect(0, 0, w, h); c.lineCap = 'round'; c.strokeStyle = '#1c4a42'; c.lineWidth = 2;
+  for (let i = 0; i < 9; i++) { const y0 = h * (i + .5) / 9; c.beginPath(); for (let x = -10; x <= w + 10; x += 14) { const y = y0 + Math.sin(x * .018 + t * .7 + i * 1.7) * 7; x < 0 ? c.moveTo(x, y) : c.lineTo(x, y); } c.stroke(); }   // the river going by
+  POOL.forEach((q, i) => {
+    const g = place(i, w, h); glow[i] *= Math.exp(-dt / .16); const z = g.r * (1 + glow[i] * .05); c.globalAlpha = 1; c.fillStyle = ['#17564b', '#104a4c', '#0b3348'][i]; c.beginPath(); c.arc(g.x, g.y, z, 0, SPAN); c.fill(); c.globalAlpha = glow[i] * .45; c.fillStyle = q.c; c.fill(); c.globalAlpha = 1; c.strokeStyle = q.c; c.lineWidth = 3; c.stroke();
+    c.globalAlpha = .4; c.lineWidth = 1.5; c.setLineDash([3, 8]); c.beginPath(); c.arc(g.x, g.y, g.r * .58, 0, SPAN); c.stroke(); c.setLineDash([]); c.globalAlpha = .95; c.fillStyle = '#ecfdf5'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 15px system-ui,sans-serif'; c.fillText(q.name, g.x, g.y);
+  });
+  for (let i = rings.length - 1; i >= 0; i--) { const r = rings[i]; r.t += dt / (r.k ? .55 : .9); if (r.t >= 1) { rings.splice(i, 1); continue; } c.strokeStyle = r.k ? '#fff' : r.c; [0, .2].forEach((o) => { const q = r.t - o; if (q <= 0) return; c.globalAlpha = (1 - r.t) * (.4 + .6 * r.v); c.lineWidth = (r.k ? 2 : 5) * (1 - r.t) + .6; c.beginPath(); c.arc(r.x * w, r.y * h, 8 + q * w * (r.k ? .16 : .24), 0, SPAN); c.stroke(); }); }
+  c.fillStyle = '#e6fffa'; for (let i = drops.length - 1; i >= 0; i--) { const d = drops[i]; d.t += dt; if (d.t > .6) { drops.splice(i, 1); continue; } d.x += d.vx * dt; d.y += d.vy * dt; d.vy += .9 * dt; c.globalAlpha = 1 - d.t / .6; c.beginPath(); c.arc(d.x * w, d.y * h, 2.6, 0, SPAN); c.fill(); } c.globalAlpha = 1;
+});
+
+// ---------- Controls ----------
+POOL.forEach((q, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'b'; b.style.setProperty('--c', q.c); b.textContent = q.name; b.onclick = () => { who ^= 1 << i; core.save(); show(); }; $('who').appendChild(b); });
+[['busy', (v) => { busy = v; }], ['deep', (v) => { deep = v; }], ['swing', (v) => { swing = v; }], ['lazy', (v) => { lazy = v; }]].forEach(([id, f]) => { $(id).oninput = () => { f(+$(id).value); core.save(); show(); }; });
+$('go').onclick = () => { if (on) { quiet(); core.stop(); } else start(); }; $('extra').onclick = () => { const o = $('more').hidden; $('more').hidden = !o; $('extra').setAttribute('aria-expanded', String(o)); };
+function show() {
+  if (window.__sonicGuest || !$('who').children.length) return; $('go').textContent = on ? '■ Stop' : '▶ Play with friends'; $('busy').value = busy; $('busyV').textContent = BUSY[busy]; [['deep', deep], ['swing', swing], ['lazy', lazy]].forEach(([id, v]) => { $(id).value = v; $(id + 'V').textContent = v; });
+  [...$('who').children].forEach((b, i) => { const y = !!(who >> i & 1); b.classList.toggle('on', y); b.setAttribute('aria-pressed', String(y)); });
+}
+show();
+</script>
+<script src="sonic-tape-synths.js"></script>
+<script src="sonic-shelf.js"></script>
+<script src="sonic-tape.js"></script>
+</body>
+</html>
