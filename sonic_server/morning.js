@@ -14,6 +14,9 @@ const SHARES = 5, RECORDINGS = 10, KEEP = 120, NEWS = 5;
 const START = [1, 8, 24, 27, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68];   // 808 Grid, Living Dots, Scratch Deck and Beatbox had theirs from the start, and so do Keys and Steps, Ambient Eno, the four classics, House Drums 909, Cumbia Circle, Drip Cave, Sound Bath and Water Drum
 const lastTen = (now) => Math.floor((now - HOUR) / DAY) * DAY + HOUR;
 const dayOf = (at) => new Date(at).toISOString().slice(0, 10);
+const EARLY = { '2026-12-31': Date.UTC(2026, 11, 31, 15, 30) };   // days when the notes go out before 10. Those days get no second set at 10
+function lastCut(now) { const ten = lastTen(now), e = EARLY[dayOf(ten + DAY)]; return e && now >= e ? e : EARLY[dayOf(ten)] || ten; }
+const nextTen = (now) => { const ten = lastTen(now) + DAY, e = EARLY[dayOf(ten)]; return !e ? ten : now < e ? e : ten + DAY; };
 const isShare = (x) => x.what === 'tape' || x.what === 'setup';
 
 function createMorning({ dataDir, writeJsonAtomic, register, synths, board, news, now = Date.now }) {
@@ -51,7 +54,7 @@ function createMorning({ dataDir, writeJsonAtomic, register, synths, board, news
     await writeJsonAtomic(FILE, next); s = next;
   }
   function tick() {
-    const cut = lastTen(now()); if (cut < FIRST || s.upto >= cut) return Promise.resolve();
+    const cut = lastCut(now()); if (cut < FIRST || s.upto >= cut) return Promise.resolve();
     return busy || (busy = make(cut).catch(e => console.error('[morning]', e.message)).finally(() => { busy = null; }));
   }
   return {
@@ -68,7 +71,7 @@ function createMorning({ dataDir, writeJsonAtomic, register, synths, board, news
       const list = await events(s.upto, Infinity), counts = add(s.counts, list), since = s.upto || now() - DAY;
       const close = synths().filter(y => !s.open[y.n] && counts[y.file]).map(y => ({ name: y.name, shares: counts[y.file][0], recordings: counts[y.file][1] }))
         .sort((a, b) => Math.max(b.shares / SHARES, b.recordings / RECORDINGS) - Math.max(a.shares / SHARES, a.recordings / RECORDINGS)).slice(0, 8);
-      return { need: { shares: SHARES, recordings: RECORDINGS }, next: Math.max(FIRST, lastTen(now()) + DAY), now: Object.assign({ since, board: board() }, sum(list.filter(x => x.at > since))), close, open: synths().filter(y => s.open[y.n]).map(y => y.name), days: s.days };
+      return { need: { shares: SHARES, recordings: RECORDINGS }, next: Math.max(FIRST, nextTen(now())), now: Object.assign({ since, board: board() }, sum(list.filter(x => x.at > since))), close, open: synths().filter(y => s.open[y.n]).map(y => y.name), days: s.days };
     },
     dump: () => s,
     async load(x) { s = Object.assign(fresh(), x); await writeJsonAtomic(FILE, s); }

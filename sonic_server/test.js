@@ -690,6 +690,11 @@ test('every morning at 10: what was used enough, what happened, what is new', as
   m = make(); now = ten + 72 * H; shut.add(1); const b = await m.today(true);   // a restart, and two mornings nobody came
   assert.deepStrictEqual([b.today.day, b.today.unlocked.map(x => x.n), b.today.news, b.today.since], ['2026-12-30', [2], [news[1]], ten]); assert.ok(!b.open['tr808_workstation_synth.html']);   // locked on the desk
   now = ten + 96 * H; assert.strictEqual((await m.today(true)).today, null); assert.strictEqual((await m.feed()).days.length, 3);   // a quiet day
+  fs.rmSync(path.join(dir, 'mornings.json')); m = make(); now = Date.UTC(2026, 11, 30, 17); await m.today(true);   // the 31st went out early
+  now = Date.UTC(2026, 11, 31, 15, 29); assert.strictEqual((await m.feed()).next, Date.UTC(2026, 11, 31, 15, 30)); news.push({ title: 'C', from: '2026-12-31' });
+  now += 2 * 60e3; const e = await m.today(true); assert.deepStrictEqual([e.today.day, e.today.news.map(x => x.title)], ['2026-12-31', ['C']]);
+  news.push({ title: 'D' }); now = Date.UTC(2026, 11, 31, 17); const n0 = (await m.feed()).days.length; assert.strictEqual((await m.today(true)).today.day, '2026-12-31'); assert.strictEqual((await m.feed()).next, Date.UTC(2027, 0, 1, 16)); assert.strictEqual(n0, (await m.feed()).days.length);   // nothing more at 10
+  now = Date.UTC(2027, 0, 1, 16, 1); assert.deepStrictEqual((await m.today(true)).today.news.map(x => x.title), ['D']);
   fs.rmSync(dir, { recursive: true, force: true });
   // and the real one
   const r = await fetch(base + '/api/today'), j = await r.json(); assert.strictEqual(r.status, 200); assert.strictEqual(j.open['tr808_workstation_synth.html'], 1);
