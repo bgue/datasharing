@@ -37,6 +37,17 @@ const post = (body, opts = {}) => fetch(base + '/api/tapes', {
 });
 const linkTape = { kind: 'link', synth: 'mode_garden_looper_synth.html', hash: 'v=1&key=2&bpm=90&bars=2&loop=AAE' };
 
+test('the image gets every file the server needs', { skip: !fs.existsSync(path.join(__dirname, '..', 'Dockerfile')) }, () => {
+  const copied = /^COPY (sonic_server\/server\.js .*) \.\/$/m.exec(fs.readFileSync(path.join(__dirname, '..', 'Dockerfile'), 'utf8'))[1].split(' ').map(x => path.basename(x));
+  for (const f of copied.filter(x => x.endsWith('.js'))) for (const m of fs.readFileSync(path.join(__dirname, f), 'utf8').matchAll(/require\('\.\/([^']+)'\)/g)) assert.ok(copied.includes(path.basename(m[1])), f + ' needs ' + m[1] + ', and the Dockerfile does not copy it');
+});
+test('Storage: what is on the volume, for the admin only', async () => {
+  const get = (d, h) => fetch(base + '/api/admin/disk?dir=' + encodeURIComponent(d || ''), { headers: h === undefined ? ADMIN : h });
+  await (await post(linkTape)).json(); assert.strictEqual((await get('', {})).status, 401);
+  const j = await (await get()).json(), t = j.folders.find(x => x.name === 'tapes'); assert.ok(j.total > 0 && j.free > 0 && t.files > 0 && t.bytes > 0);
+  const k = await (await get('tapes')).json(); assert.strictEqual(k.dir, 'tapes'); assert.ok(k.folders.length + k.files.length > 0);
+  for (const bad of ['..', 'tapes/../..', 'nope', '.ssh']) assert.ok([400, 404].includes((await get(bad)).status), bad);
+});
 test('serves the suite', async () => {
   const r = await fetch(base + '/');
   assert.strictEqual(r.status, 200);

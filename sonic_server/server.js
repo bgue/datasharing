@@ -888,6 +888,24 @@ async function scoresApi(req, res, p) {
 // ---------------------------------------------------------------------------
 // Admin API: Authorization: Bearer <ADMIN_TOKEN>. Off (404) when ADMIN_TOKEN is not set.
 // ---------------------------------------------------------------------------
+// GET /api/admin/disk?dir=tapes: what's on the data volume: how full it is, and one folder at a time. Names, sizes and dates only, never what's inside a file
+async function weigh(dir) {
+  let bytes = 0, files = 0; const L = await fsp.readdir(dir, { withFileTypes: true }).catch(() => []);
+  for (let i = 0; i < L.length; i += 50) await Promise.all(L.slice(i, i + 50).map(async e => {
+    const f = path.join(dir, e.name); if (e.isDirectory()) { const w = await weigh(f); bytes += w.bytes; files += w.files; } else if (e.isFile()) { const s = await fsp.stat(f).catch(() => null); if (s) { bytes += s.size; files++; } }
+  }));
+  return { bytes, files };
+}
+async function diskApi(req, res) {
+  const parts = (new URL(req.url, 'http://x').searchParams.get('dir') || '').split('/').filter(Boolean), here = path.join(DATA_DIR, ...parts);
+  if (parts.length > 6 || !parts.every(x => /^[A-Za-z0-9_-][A-Za-z0-9_.+-]{0,120}$/.test(x))) return err(res, 400, 'bad_dir', 'No folder like that.');
+  let L; try { const s = await fsp.lstat(here); if (!s.isDirectory() && parts.length) throw 0; L = await fsp.readdir(here, { withFileTypes: true }); } catch (e) { return err(res, 404, 'not_found', 'That folder isn’t there.'); }
+  const folders = [], files = [];
+  for (const e of L) if (e.isDirectory()) folders.push(Object.assign({ name: e.name }, await weigh(path.join(here, e.name)))); else if (e.isFile()) { const s = await fsp.stat(path.join(here, e.name)).catch(() => null); if (s) files.push({ name: e.name, bytes: s.size, at: Math.round(s.mtimeMs) }); }
+  folders.sort((a, b) => b.bytes - a.bytes); files.sort((a, b) => b.at - a.at);
+  let free = null, total = null; try { const s = await fsp.statfs(DATA_DIR); free = s.bavail * s.bsize; total = s.blocks * s.bsize; } catch (e) {}
+  return send(res, 200, { dir: parts.join('/'), free, total, folders: folders.slice(0, 300), moreFolders: Math.max(0, folders.length - 300), files: files.slice(0, 300), moreFiles: Math.max(0, files.length - 300), upSince: Math.round(Date.now() - process.uptime() * 1000), memory: process.memoryUsage().rss, node: process.version }, { 'Cache-Control': 'no-store' });
+}
 async function admin(req, res, p) {
   if (!ADMIN_TOKEN) return err(res, 404, 'not_found', 'Not found.');
   const ip = clientIp(req);
@@ -902,6 +920,7 @@ async function admin(req, res, p) {
   let m;
   if (p === '/api/admin/backup' && req.method === 'GET') return send(res, 200, await backup());
   if (p === '/api/admin/backup' && req.method === 'POST') { const bad = await restoreBackup(body); return bad ? err(res, ...bad) : send(res, 200, { restored: keys.stats() }); }
+  if (p === '/api/admin/disk' && req.method === 'GET') return diskApi(req, res);
   if (p === '/api/admin/stats' && req.method === 'GET') return send(res, 200, Object.assign({ usedMB: +(usedBytes / 1048576).toFixed(1) }, clips.stats(), keys.stats()));
   if (p === '/api/admin/codes' && req.method === 'POST') {
     const card = String(body.card || ''), count = Math.floor(+body.count || 0);

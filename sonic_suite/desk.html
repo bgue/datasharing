@@ -17,6 +17,8 @@
   ul { list-style: none; margin: 10px 0 0; padding: 0; } li { padding: 8px 2px; border-top: 1px solid rgba(203,213,225,.1); overflow-wrap: anywhere; }
   li small { display: block; color: #a9b4c4; font-size: 12.5px; } li b { font: 800 15px ui-monospace, Menlo, monospace; color: #fde68a; margin-right: 6px; }
   #cards li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } #cards li > span { flex: 1 1 150px; } #cards input { width: 9.5em; text-transform: uppercase; }
+  #dbar { height: 12px; border-radius: 6px; background: #07090e; overflow: hidden; margin: 0 0 12px; } #dbar i { display: block; height: 100%; background: #fbbf24; }
+  #dlist li { display: flex; gap: 10px; align-items: baseline; } #dlist li > :first-child { flex: 1; min-width: 0; text-align: left; } #dlist small { display: inline; white-space: nowrap; } #dlist button, #dpath button { background: none; border: 0; padding: 0; min-height: 0; color: #fbbf24; font-size: 15px; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -28,7 +30,7 @@
     <form class="row" id="in"><input type="text" name="username" autocomplete="username" value="desk" hidden><input type="password" id="tok" autocomplete="current-password" aria-label="Admin token" style="flex:1"><button class="go">Open</button></form></section>
   <p id="msg" role="status" hidden></p>
   <div id="desk" hidden style="display:flex;flex-direction:column;gap:14px">
-    <nav class="row" aria-label="On this page"><a href="#feed">Morning feed</a><a href="#happening">Everything, one by one</a><a href="#liner">Liner notes</a></nav>
+    <nav class="row" aria-label="On this page"><a href="#feed">Morning feed</a><a href="#happening">Everything, one by one</a><a href="#liner">Liner notes</a><a href="#storage">Storage</a></nav>
     <section id="feed"><h2>Morning feed</h2>
       <p>Every morning at 10, Alberta time, the synths that were used enough get a Liner notes button on their own page, and everybody sees this on the first synth they open. A synth needs <span id="need"></span>.</p>
       <ul id="days"></ul>
@@ -40,6 +42,9 @@
       <p>Every card starts open to everyone. Lock one and only the initials you type can read it. Put spaces between them: ABC DEF. Somebody could type another cousin's initials, so don't count on it for real secrets.</p>
       <div class="row"><button type="button" id="lockall">Lock them all</button><button type="button" id="openall">Open them all</button></div>
       <ul id="cards"></ul></section>
+    <section id="storage"><h2>Storage</h2>
+      <p id="dsum"></p><div id="dbar"><i></i></div>
+      <p id="dpath"></p><ul id="dlist"></ul><p id="dsrv" style="margin:12px 0 0"></p></section>
   </div>
 </main>
 <script>
@@ -105,9 +110,22 @@ async function lock(which, locked, who) {
 async function start() {
   try {
     const n = await api('notes'); cards = n.cards; locks = n.locks; drawCards();
-    $('door').hidden = true; $('desk').hidden = false; $('desk').style.display = 'flex'; $('out').hidden = false; say(''); await Promise.all([log(), mornings()]);
+    $('door').hidden = true; $('desk').hidden = false; $('desk').style.display = 'flex'; $('out').hidden = false; say(''); await Promise.all([log(), mornings(), disk()]);
+    if (location.hash) { const to = document.getElementById(location.hash.slice(1)); if (to) to.scrollIntoView(); }
     try { sessionStorage.setItem(KEY, token); } catch (e) {}
   } catch (e) { say(e.message); }
+}
+const size = (b) => b == null ? '?' : b < 1024 ? b + ' bytes' : b < 1048576 ? (b / 1024).toFixed(b < 10240 ? 1 : 0) + ' KB' : b < 1073741824 ? (b / 1048576).toFixed(b < 10485760 ? 1 : 0) + ' MB' : (b / 1073741824).toFixed(1) + ' GB';
+const HOLDS = { tapes: 'tapes people sent', shelves: 'My Tapes, saved on the site', clips: 'recordings for pads', chains: 'loops passed around', keys: 'card codes' };
+async function disk(dir) {
+  const j = await api('disk?dir=' + encodeURIComponent(dir || '')), used = j.total - j.free, L = $('dlist'), many = (n) => n.toLocaleString() + (n === 1 ? ' file' : ' files'), go = (d, t) => { const b = mk('button', t); b.type = 'button'; b.onclick = () => disk(d).catch((e) => say(e.message)); return b; };
+  $('dsum').textContent = j.total ? size(used) + ' used of ' + size(j.total) + '. ' + size(j.free) + ' free.' : 'The server can’t tell how big the disk is.'; $('dbar').hidden = !j.total; $('dbar').firstChild.style.width = Math.max(1, 100 * used / j.total) + '%';
+  $('dpath').innerHTML = ''; $('dpath').append(go('', 'Everything')); let at = ''; j.dir.split('/').filter(Boolean).forEach((x) => { at += (at ? '/' : '') + x; $('dpath').append(' / ', go(at, x)); });
+  L.innerHTML = ''; const row = (a, b) => { const li = mk('li'); li.append(a, mk('small', b)); L.append(li); };
+  j.folders.forEach((f) => { const s = mk('span'); s.append(go((j.dir ? j.dir + '/' : '') + f.name, f.name)); if (!j.dir && HOLDS[f.name]) s.append(mk('small', '  ' + HOLDS[f.name])); row(s, many(f.files) + ', ' + size(f.bytes)); });
+  j.files.forEach((f) => row(mk('span', f.name), size(f.bytes) + ', ' + new Date(f.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })));
+  if (j.moreFolders + j.moreFiles) L.append(mk('li', 'And ' + (j.moreFolders + j.moreFiles).toLocaleString() + ' more.')); if (!L.children.length) L.append(mk('li', 'Nothing in here.'));
+  $('dsrv').textContent = 'The server woke up ' + new Date(j.upSince).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + '. It’s using ' + size(j.memory) + ' of memory, on Node ' + j.node.slice(1) + '.';
 }
 $('desk').style.display = 'none';
 $('in').onsubmit = (e) => { e.preventDefault(); token = $('tok').value.trim(); $('tok').value = ''; if (token) start(); };
