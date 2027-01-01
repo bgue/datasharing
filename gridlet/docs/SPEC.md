@@ -736,6 +736,13 @@ Nothing was changed: everything this run had done was taken back.
 
 An add-on: `extensions: ['files']`. It puts *Open a file…*, *Save a copy* and *Save this sheet as CSV* in **Do…**. The code is `gridlet-files.js`, 9 KB, fetched when first used. A host can call `openFile` and `saveFile`, and give CSV text as `book`, without the extension.
 
+**Ready-made sheets. Built, as the add-on `gridlet-starters.js` (4 KB), off unless the host asks:** `extensions: ['starters']`. It puts *Add a ready-made sheet…* in **Do…**, and a host can call `grid.addStarter(id)`. There are eight: pocket money, chores, times tables and reading for home; shared costs, stock, timesheet and tasks for work.
+
+- Each comes as a new sheet and as one step to undo. Nothing that is there is replaced. A book with one empty sheet gets it on that sheet.
+- A second one of the same kind has a number in its name and on its buttons, because a button runs every script that hears its name.
+- Dates are counted from today, so nothing looks old.
+- They use only what anybody can make by hand: names, rules, totals, colours, checks, buttons and scripts. The tests press every button.
+
 | | Opening | Saving |
 |---|---|---|
 | **Gridlet** (`.gridlet.json`) | The whole book. Its scripts are off unless the person ticks *Let its scripts run* | The whole book |

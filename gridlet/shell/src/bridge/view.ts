@@ -60,6 +60,9 @@ export interface Stage {
   reach: Reach;
   /** Fetches what a running script shows. */
   windows: () => Promise<typeof import('../script/windows')>;
+  /** Fetches the window of ready-made sheets, with the `starters` extension only. */
+  starters?: () => Promise<typeof import('../starters/index')>;
+  addStarter?: (id: string) => Promise<unknown>;
   /** Fetches the window for searching, unless the host has left that out. */
   search?: () => Promise<typeof import('../menu/search')>;
   /** Fetches the script editor, with the `scripts` option only. */
@@ -79,6 +82,8 @@ export interface View {
   tell?(news: News): void;
   /** Runs one of the host's own scripts, showing what it asks. Without this it can ask nothing. */
   run?(go: () => Promise<Answered>, label: string): Promise<Answered>;
+  /** Shows another sheet. */
+  go?(sheet: string): Promise<void>;
   /** The grid is about to be closed: send whatever is still being typed. */
   finish?(): void;
   destroy(): void;

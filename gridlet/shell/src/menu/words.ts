@@ -19,7 +19,7 @@ export const words = {
   hideLine: 'Hide the top line', showLine: 'Show the top line', hidden: 'Hidden. Press and hold a cell, or right-click it, for actions.',
   goTo: (n: string) => `Go to ${n}`, search: (t: string) => `Find "${t}"`, notFound: (t: string) => `"${t}" isn't on this sheet.`, done: 'Done.',
   ok: 'OK', yes: 'Yes', no: 'No',
-  sheets: 'Sheets', sheetNumber: (n: number) => `Sheet ${n}`, addSheet: 'Add a sheet', renameSheet: (n: string) => `Rename "${n}"…`, sheetAsk: 'What should this sheet be called?',
+  sheets: 'Sheets', sheetNumber: (n: number) => `Sheet ${n}`, addSheet: 'Add a sheet', starters: 'Add a ready-made sheet…', renameSheet: (n: string) => `Rename "${n}"…`, sheetAsk: 'What should this sheet be called?',
   sheetLeft: 'Move this sheet left', sheetRight: 'Move this sheet right', removeSheet: (n: string) => `Delete "${n}"`, sheetGone: (n: string) => `"${n}" is deleted.`, turnTo: (n: string) => `Open "${n}"`,
   filter: (n: string) => `Show only some ${n}…`, filterTitle: (n: string) => `Show only some rows, by ${n}`, filterHow: 'Which rows', filterValue: 'Compare with', noFilter: 'Show all of them',
   how: { one_of: 'is one of these', more: 'is more than', less: 'is less than', contains: 'has this in it', blank: 'is blank', not_blank: 'is not blank' },

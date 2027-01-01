@@ -237,7 +237,21 @@ Open: when the pattern of a tiny grid is improved, do the thousand records that 
 
 **Others worth weighing:** scripts that add columns and set colours from the assistant (it can't today) · comparing two sheets · small charts in a cell · who may see or change which column · units and currencies · a check by people who use screen readers.
 
-**Suggested order:** finish release 1 with starter sheets, the front page and the tablet test. Then P4 and P3, as both are small and the limit is near. Then **H1 and H3**, because a model now writes scripts. Then **T1 and T2**, the quickest way into other systems, with P1 before anyone puts dozens on a page. H5 only when someone must be able to prove something.
+**T5, the links in more detail.** The server today gives a form or a sheet a long random link, and has one key and no accounts.
+
+| Step | What | Size |
+|---|---|---|
+| 1 | Short random links, `/g/<12 characters or more>`, and `<grid-let src="…">` to put one in a page. Values for the yellow cells in the address: `?weight=12` | Small |
+| 2 | Versions. `@3` never changes; without it, the newest. "A newer one exists", and **Make my own copy** | Medium |
+| 3 | Names: `/@acme/shipping-cost@3`, for those who want one. Needs sign-in: the host's own, or GitHub names for public ones | Large |
+
+- A link without a name is found only by those who have it. A named one can be guessed, so it is public or asks people to sign in.
+- Whoever records a result records the version with it.
+- A renamed sheet keeps its old link. A name that was given up is never given to someone else.
+- Values in an address end up in the logs of servers, so they are not for private things.
+- Scripts in a sheet by someone else stay off until you allow that exact script (H3).
+
+**Suggested order:** starter sheets and the front page are built; finish release 1 with the tablet test. Then P4 and P3, as both are small and the limit is near. Then **H1 and H3**, because a model now writes scripts. Then **T1 and T2**, the quickest way into other systems, with P1 before anyone puts dozens on a page. H5 only when someone must be able to prove something.
 
 ### Later, in no order
 

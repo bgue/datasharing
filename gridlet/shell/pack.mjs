@@ -7,7 +7,7 @@ const here = f => fileURLToPath(new URL(f, import.meta.url));
 const VERSION = '0.1.0-rc.1';
 export async function pack(to = here('package/')) {
   const out = to + 'gridlet/';
-  for (const f of ['gridlet.js', 'gridlet-worker.js', 'gridlet_core.wasm', 'gridlet_scripts.wasm', 'gridlet_core.js', 'gridlet-fallback.js', 'gridlet-writer.js', 'gridlet-windows.js', 'gridlet-search.js', 'gridlet-files.js', 'gridlet-excel.js', 'gridlet-forms.js', 'gridlet-questions.js', 'gridlet-survey.js']) await stat(here('dist/' + f)); // all of it, or nothing
+  for (const f of ['gridlet.js', 'gridlet-worker.js', 'gridlet_core.wasm', 'gridlet_scripts.wasm', 'gridlet_core.js', 'gridlet-fallback.js', 'gridlet-writer.js', 'gridlet-windows.js', 'gridlet-search.js', 'gridlet-files.js', 'gridlet-excel.js', 'gridlet-forms.js', 'gridlet-questions.js', 'gridlet-survey.js', 'gridlet-starters.js']) await stat(here('dist/' + f)); // all of it, or nothing
   await rm(to, { recursive: true, force: true }); await mkdir(out, { recursive: true });
   await cp(here('dist/'), out + 'files', { recursive: true });
   await cp(here('../guide/'), out, { recursive: true });

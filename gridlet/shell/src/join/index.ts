@@ -59,7 +59,7 @@ export class GridView implements View {
       outline: () => this.#facts(),
       buttons: () => this.#buttons.map(({ label }) => ({ label, run: () => { void this.#player!.run('', `click of [${label}]`, label); } })),
       ...(this.options.scripts && stage.writer ? { scripts: () => { void this.#player!.write(); }, dialog: () => { void this.#player!.build(); } } : {}),
-    }, { ...(stage.search ? { search: stage.search } : {}), ...(stage.files ? { files: stage.files } : {}), ...(stage.forms ? { forms: (...a) => this.#kit?.actions(...a) ?? [] } : {}), region: () => this.#region, turn: id => this.#turn(id) });
+    }, { ...(stage.search ? { search: stage.search } : {}), starters: stage.starters, add: stage.addStarter, ...(stage.files ? { files: stage.files } : {}), ...(stage.forms ? { forms: (...a) => this.#kit?.actions(...a) ?? [] } : {}), region: () => this.#region, turn: id => this.#turn(id) });
     this.#tellMenu();
     this.#player.buttons(this.#buttons);
     this.#state();
@@ -88,6 +88,7 @@ export class GridView implements View {
       case 'problem': return this.#hear({ news: 'note', message: news.message, stays: news.code === 'crashed' });
     }
   }
+  go(id: string) { return this.#turn(id); }
   finish() { this.#grid?.editor.commit(); this.#kit?.finish(); }
   async run(go: () => Promise<Answered>, label: string) { return this.#player ? this.#player.host(go, label) : go(); }
   destroy() { this.#gone = true; this.#kit = null; this.#player?.destroy(); this.#player = null; this.#grid?.destroy(); this.#grid = null; this.#hear = () => {}; }

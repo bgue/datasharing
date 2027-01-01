@@ -15,6 +15,7 @@ const budgets = [
   { what: 'the forms extension', files: ['gridlet-forms.js'], limit: 21 },
   { what: 'the questions extension', files: ['gridlet-questions.js'], limit: 3 },
   { what: 'the SurveyJS extension', files: ['gridlet-survey.js'], limit: 12 },
+  { what: 'the ready-made sheets', files: ['gridlet-starters.js'], limit: 6 },
 ];
 for (const { what, files, limit } of budgets) {
   const now = kb(files), over = now > limit, line = `${now.toFixed(1).padStart(6)} KB of ${limit}  ${what}${over ? `: ${(now - limit).toFixed(1)} KB over` : ''}`;

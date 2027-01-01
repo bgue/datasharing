@@ -26,6 +26,7 @@ export const words = {
   formsOff: 'Forms are not switched on here. Add extensions: [\'forms\'].', someRows: 'Give one or more whole rows, such as Orders!2:4.',
   badPlace: (text: string) => `"${text}" is not a place in a sheet.`,
   noSheet: (name: string) => `There is no sheet called "${name}".`,
+  noStarter: (id: string) => `There is no ready-made sheet called "${id}".`,
   noColumn: (name: string) => `There is no column or range called "${name}".`,
   oneCell: 'This needs one cell, not a range.',
   limited: 'Give a range with a first and last cell.',

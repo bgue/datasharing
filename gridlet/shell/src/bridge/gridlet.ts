@@ -47,7 +47,7 @@ export interface Options {
   /** `false` leaves out the window for searching. `search()` works all the same. */
   search?: boolean;
   /** What else it can do. Each is a file of its own beside the others, fetched when it is first used. */
-  extensions?: readonly ('files' | 'excel' | 'forms' | 'questions' | 'survey')[];
+  extensions?: readonly ('files' | 'excel' | 'forms' | 'questions' | 'survey' | 'starters')[];
   /** Your services, by name: scripts can call them, and forms can send entries to them. */
   services?: Record<string, Service>;
   /** Other sites that scripts may call, as `https://api.example.com`. `ask` asks the person about each. None if left out. */
@@ -107,6 +107,8 @@ export interface Gridlet {
    * With no view (`view: null`) what it tells comes back as `said`, and it may not ask, call or wait.
    */
   run(script: string, options?: { /** The sheet it is about. What is shown if left out. */ sheet?: string; label?: string }): Promise<Finished & { said?: string[] }>;
+  /** Adds a ready-made sheet, such as `stock`, as one step to undo, and shows it. An empty book gets it on the sheet it has. `gridlet-starters.js` lists them as `starters`. */
+  addStarter(id: string): Promise<Finished & { sheet: string }>;
   undo(): Promise<Finished>;
   redo(): Promise<Finished>;
   /** Shows only the rows for which a formula such as `price > 5 and item contains "tea"` is yes; all again with null. Without `sheet`, in the first one. */
@@ -253,6 +255,7 @@ class Grid implements Gridlet {
       takeOver: () => this.takeOver(),
       reach: { services: this.options.services ?? {}, sites: this.options.sites ?? [] },
       windows: () => part<typeof import('../script/windows')>(this.#files(), 'gridlet-windows.js'),
+      ...(this.#has('starters') ? { starters: () => this.#starters(), addStarter: id => this.addStarter(id) } : {}),
       ...(this.options.search !== false ? { search: () => part<typeof import('../menu/search')>(this.#files(), 'gridlet-search.js') } : {}),
       ...(this.options.scripts ? { writer: () => part<typeof import('../script/writer')>(this.#files(), 'gridlet-writer.js') } : {}),
       ...(this.#has('files') || this.#has('excel') || this.#has('survey') ? { files: {
@@ -401,6 +404,11 @@ class Grid implements Gridlet {
     const { sheets } = (await this.#send({ ask: 'outline' }, 'api')).done.outline!, s = sheet === undefined ? sheets[0]! : sheets.find(s => s.name.toLowerCase() === sheet.toLowerCase()); if (!s) throw new GridletError('unknown', `There is no sheet called "${sheet}".`);
     return this.#finished(await this.#send({ ask: 'find_by', sheet: s.id, src: where?.trim() ? { text: where.trim().replace(/^=/, ''), dialect: 'patter' } : null }, 'api'));
   }
+  #starters() { return part<typeof import('../starters/index')>(this.#files(), 'gridlet-starters.js'); }
+  async addStarter(id: string): Promise<Finished & { sheet: string }> {
+    const { plan } = await this.#starters(), p = plan(await this.save(), id, Math.floor(localDays(new Date()))); if (!p) throw new GridletError('unknown', words.noStarter(id));
+    const done = await this.apply(p); await this.#view?.go?.(p.sheet); return { ...done, sheet: p.name };
+  }
   async undo(): Promise<Finished> { return this.#finished(await this.#send({ ask: 'undo' }, 'api')); }
   async redo(): Promise<Finished> { return this.#finished(await this.#send({ ask: 'redo' }, 'api')); }
 
@@ -416,7 +424,7 @@ class Grid implements Gridlet {
   async saveFile(options?: Saving): Promise<Report & More & { file: File }> { this.#alive(); return (await this.#fileKit()).save(this.#filing(), options); }
   #alive() { if (this.#gone) throw new GridletError('destroyed', words.destroyed); }
   /** Questions are part of forms, so they bring those too, and SurveyJS forms bring both. */
-  #has(e: 'files' | 'excel' | 'forms' | 'questions' | 'survey') { const all = this.options.extensions; return !!all?.includes(e) || e === 'forms' && !!all?.includes('questions') || (e === 'forms' || e === 'questions') && !!all?.includes('survey'); }
+  #has(e: NonNullable<Options['extensions']>[number]) { const all = this.options.extensions; return !!all?.includes(e) || e === 'forms' && !!all?.includes('questions') || (e === 'forms' || e === 'questions') && !!all?.includes('survey'); }
   /** A form that only collects: people share the device, so nothing they type into the book may stay on it. */
   get #collects() { return this.#has('forms') && Object.values(this.options.forms ?? {}).some(f => typeof f !== 'string' && f.mode === 'collect'); }
   /** The book without anyone's entry, and what the host has changed in it since. */

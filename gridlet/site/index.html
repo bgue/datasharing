@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gridlet</title>
+<meta name="claude:search" content="The front page of Gridlet, a small open-source spreadsheet for web pages. A live sheet stands at the top, with eight ready-made sheets to choose from, such as pocket money, times tables, stock and a timesheet. Below, developers switch options on and off and copy the code for their own page. Yellow, black and white.">
+<link rel="stylesheet" href="site.css">
+<script type="module" src="site.js"></script>
+</head>
+<body>
+<header class="band top">
+  <a class="name" href="#try">Gridlet</a>
+  <nav aria-label="Page"><a href="#scripts">Scripts</a><a href="#build">For developers</a><a class="source" href="#">Source</a></nav>
+</header>
+<main>
+  <section id="try" class="band hero">
+    <h1>A small spreadsheet that does things</h1>
+    <p>Type in it. Press its buttons. What you change stays in your browser.</p>
+    <div class="picks" role="group" aria-label="Ready-made sheets"></div>
+    <div class="live"><p class="wait">Getting the sheet ready…</p></div>
+    <p class="about" role="status"></p>
+  </section>
+
+  <section id="scripts" class="band white">
+    <div class="two">
+      <div>
+        <h2>Buttons are written in plain words</h2>
+        <p>This is the whole script behind <b>Clear what is done</b> on the Tasks sheet. Choose <b>Do…</b>, then <b>Scripts…</b>, to read the others and change them. One undo takes back everything a script did.</p>
+        <p>Formulas are the ones you know: <code>=SUM(B2:B9)</code>. Or use the column's name: <code>=sum(price)</code>.</p>
+        <button id="see" class="key">Try it on the Tasks sheet</button>
+      </div>
+      <pre id="script" tabindex="0" aria-label="A script"></pre>
+    </div>
+  </section>
+
+  <section id="build" class="band work">
+    <h2>Put one in your page</h2>
+    <p>Choose what people get. The code follows.</p>
+    <div class="two wide">
+      <form id="options" aria-label="Options"></form>
+      <div class="yours"></div>
+    </div>
+    <div class="code"><button id="copy" type="button">Copy</button><pre id="snippet" tabindex="0" aria-label="The code for this"></pre></div>
+  </section>
+
+  <section class="band white">
+    <h2>What to expect</h2>
+    <dl class="facts">
+      <div><dt>280 KB</dt><dd>for a sheet, compressed. Scripts, forms and Excel files come only when someone uses them.</dd></div>
+      <div><dt>0 calls home</dt><dd>It fetches its own files from your site and calls only the services you name. A test checks this.</dd></div>
+      <div><dt>100,000 rows</dt><dd>of ten columns open in about 1.4 seconds on a computer. Not yet timed on a tablet.</dd></div>
+      <div><dt>MIT</dt><dd>licence. Use it, change it, sell what you make with it.</dd></div>
+    </dl>
+    <h3>It is early</h3>
+    <ul class="early">
+      <li>There is no released version yet, and names may still change.</li>
+      <li>It is tested in Chrome's and Safari's engines, not in Firefox.</li>
+      <li>There are no charts and no merged cells, and only one person can edit a sheet at a time.</li>
+    </ul>
+  </section>
+</main>
+<footer class="band"><span>Gridlet, MIT licence</span><a class="source" href="#">Source</a><a id="guide" href="#">Guide for developers</a></footer>
+</body>
+</html>
