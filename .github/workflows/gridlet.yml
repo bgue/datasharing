@@ -150,7 +150,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions: { contents: read, pages: write, id-token: write }
-    outputs: { ready: "${{ steps.pages.outputs.ready }}" }
+    outputs: { ready: "${{ steps.pages.outputs.ready }}", name: "${{ steps.pages.outputs.name }}" }
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
@@ -160,10 +160,12 @@ jobs:
         with: { name: dist, path: gridlet/shell/dist }
       - run: node ../site/build.mjs
       - uses: actions/upload-pages-artifact@v3
-        with: { path: gridlet/site/out }
+        # Another name each time, or running this step again would leave two of one name, and GitHub puts neither online.
+        with: { path: gridlet/site/out, name: "github-pages-${{ github.run_attempt }}" }
       - id: pages
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
+          echo "name=github-pages-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
           if gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type 2> why.txt | grep -qx workflow; then echo ready=yes >> "$GITHUB_OUTPUT"
           else cat why.txt; echo "::notice::The front page wasn't put online: choose GitHub Actions under Settings > Pages > Source."; fi
 
@@ -179,3 +181,4 @@ jobs:
     steps:
       - id: put
         uses: actions/deploy-pages@v4
+        with: { artifact_name: "${{ needs.page.outputs.name }}" }
