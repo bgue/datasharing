@@ -47,4 +47,4 @@ Built. One note to a step, so for chords record a second layer.
 Only 4 is left.
 
 ### Band Room on several phones
-Built: up to four phones, `sonic_suite/sonic-far.js` and `sonic_server/band.js`. Opened from `keys_steps_synth.html?play`, which nothing links to yet. Still to do: saving a room to a tape, Build it up, other synths, and hold-to-talk if it's wanted.
+Built: up to four phones, `sonic_suite/sonic-far.js` and `sonic_server/band.js`. Opened from `keys_steps_synth.html?play`, which nothing links to yet. Still to do: saving a room to a tape, Build it up, and other synths. Hold-to-talk is in `sonic_suite/sonic-talk.js`; nothing anybody says is kept.

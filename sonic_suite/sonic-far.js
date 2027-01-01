@@ -1,8 +1,9 @@
 /* ============================================================
    Sonic Suite: the line between phones in Band Room (sonic-far.js). Used by sonic-playroom.js, with sonic_server/band.js on the other end.
-   Only notes, sounds and settings go across, never audio. Every phone makes all the sounds itself.
+   Notes, sounds and settings go across, and every phone makes all the music itself. The only audio sent is what somebody says while they hold the talk button (sonic-talk.js).
      SonicFar.open({ id, code, name, on: { seat, here, m, last, set, gone, up, end } }) -> Promise of a line. With no id it opens a new room
      line.post({ m, last, set, out })   -> Promise of true if it got there
+     line.talk(x)                       a few seconds of talking, heard by the others as on.talk(seat, x)
      line.now()                         the server's clock in ms, from the quickest of the recent answers
      line.when(ctx, ms)                 that moment on this phone's audio clock
      line.close()
@@ -23,10 +24,10 @@
       id = j.id;
     }
     const me = store('sonic-band:' + id) || store('sonic-band:' + id, rnd());
-    async function post(b, keep) {
-      if (shut && !keep) return false; const t0 = performance.now(), ctl = window.AbortController ? new AbortController() : null, tm = setTimeout(() => ctl && ctl.abort(), 8000);
+    async function post(b, keep, talk) {
+      if (shut && !keep) return false; const t0 = performance.now(), ctl = window.AbortController ? new AbortController() : null, tm = setTimeout(() => ctl && ctl.abort(), talk ? 25000 : 8000);
       try {
-        const r = await fetch('/api/band/' + id, { method: 'POST', keepalive: !!keep, signal: keep || !ctl ? undefined : ctl.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ me }, b)) }), t1 = performance.now(); if (!r.ok) return false; const t = (await r.json()).t;
+        const r = await fetch('/api/band/' + id + (talk ? '?talk' : ''), { method: 'POST', keepalive: !!keep, signal: keep || !ctl ? undefined : ctl.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ me }, b)) }), t1 = performance.now(); if (!r.ok) return false; const t = (await r.json()).t; if (talk) return true;
         pings.push({ rtt: t1 - t0, off: t - (t0 + t1) / 2, at: t1 }); pings = pings.filter((p) => t1 - p.at < 60000).slice(-40); return true;
       } catch (e) { return false; } finally { clearTimeout(tm); }
     }
@@ -38,7 +39,7 @@
       if (x.out) return end(WHY.out);
       if (x.here) return on.here(x.here); if ('gone' in x) return on.gone(x.gone);
       if ('code' in x) { code = x.code; seat = x.seat; been = up = true; tries = 0; on.seat(x); on.up(true); return; }
-      if ('last' in x) on.last(x.seat, x.last); if ('set' in x) on.set(x.set); if ('m' in x) on.m(x.seat, x.m);
+      if ('last' in x) on.last(x.seat, x.last); if ('set' in x) on.set(x.set); if ('m' in x) on.m(x.seat, x.m); if ('talk' in x && on.talk) on.talk(x.seat, x.talk);
     }
     const live = () => '/api/band/' + id + '/live?me=' + me + '&n=' + encodeURIComponent(o.name) + '&s=' + seat;
     function dial() { if (shut) return; if (es) es.close(); es = new EventSource(live()); es.onmessage = got; es.onerror = () => { if (shut) return; if (up) { up = false; on.up(false); } if (es.readyState === 2) mend(); }; }
@@ -51,7 +52,7 @@
     }
     const beat = setInterval(() => { if (up && !document.hidden) post({}); }, 5000), back = () => { if (!document.hidden && !shut) { sync = []; if (!up && es && es.readyState === 2) mend(); else if (up) post({}).then((ok) => { if (!ok && up) { up = false; on.up(false); dial(); } }); } };
     document.addEventListener('visibilitychange', back); window.addEventListener('online', back); dial();
-    return { id, post, now, when, get code() { return code; }, get up() { return up; }, tune: async () => { for (let i = 0; i < 6; i++) { await post({}); await wait(40); } }, close: () => { if (shut) return; shut = true; clearInterval(beat); if (es) es.close(); document.removeEventListener('visibilitychange', back); window.removeEventListener('online', back); post({ bye: true }, true); } };
+    return { id, post, talk: (x) => post({ talk: x }, false, true), now, when, get code() { return code; }, get up() { return up; }, tune: async () => { for (let i = 0; i < 6; i++) { await post({}); await wait(40); } }, close: () => { if (shut) return; shut = true; clearInterval(beat); if (es) es.close(); document.removeEventListener('visibilitychange', back); window.removeEventListener('online', back); post({ bye: true }, true); } };
   }
 
   // ---------- a part of the music, short enough to send ----------
