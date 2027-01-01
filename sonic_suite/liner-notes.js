@@ -772,8 +772,8 @@ const LINER = [
   tryit: "Hang two drips and pull one down a little further than the other. Close your eyes and wait until they land together. Then add a third one.",
   listen: [["John Cage","Water Walk","1959, with a bathtub, ice cubes and a watering can"],["Hiroshi Yoshimura","Music for Nine Post Cards","1982"],["Midori Takada","Through the Looking Glass","1983"]] },
 
-{ n: 67, name: "Sound Bath", who: "Gongs, bowls and a set of steps in Croatia",
-  from: ["A sound bath has no water in it. You lie on the floor and somebody plays gongs and bowls around you for an hour. Nobody is sure who did it first. People find it relaxing, and studies agree with that much.",
+{ n: 67, name: "Sound Immersion", who: "Gongs, bowls and a set of steps in Croatia",
+  from: ["This one is modelled on a sound bath, which has no water in it. You lie on the floor and somebody plays gongs and bowls around you for an hour. Nobody is sure who did it first. People find it relaxing, and studies agree with that much.",
     "Gongs are very old. A Chinese book from the 500s says they came from a country somewhere between Tibet and Burma. The word comes from Java. There are two main kinds. A flat one crashes, and one with a bump in the middle plays a note."],
   did: ["In 2005 the city of Zadar in Croatia opened a new set of marble steps by the sea. The architect, Nikola Bašić, hid pipes underneath. Waves push air through them, so the sea plays chords all day and nobody has to do anything. The Sea tab is made after that.",
     "In the 1980s a student named Robert Rich played concerts for people who were asleep. They brought sleeping bags to his dormitory at 10 at night, and he played very quietly until 7 in the morning. Then he made tea.",

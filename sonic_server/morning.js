@@ -11,7 +11,7 @@ const fs = require('fs'), path = require('path');
 const HOUR = 16 * 3600e3, DAY = 86400e3;        // 10:00 in Alberta, which is on UTC-6 all year now
 const FIRST = Date.UTC(2026, 11, 27, 16);
 const SHARES = 5, RECORDINGS = 10, KEEP = 120, NEWS = 5;
-const START = [1, 8, 24, 27, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68];   // 808 Grid, Living Dots, Scratch Deck and Beatbox had theirs from the start, and so do Keys and Steps, Ambient Eno, the four classics, House Drums 909, Cumbia Circle, Drip Cave, Sound Bath and Water Drum
+const START = [1, 8, 24, 27, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68];   // 808 Grid, Living Dots, Scratch Deck and Beatbox had theirs from the start, and so do Keys and Steps, Ambient Eno, the four classics, House Drums 909, Cumbia Circle, Drip Cave, Sound Immersion and Water Drum
 const lastTen = (now) => Math.floor((now - HOUR) / DAY) * DAY + HOUR;
 const dayOf = (at) => new Date(at).toISOString().slice(0, 10);
 const EARLY = { '2026-12-31': Date.UTC(2026, 11, 31, 15, 30) };   // days when the notes go out before 10. Those days get no second set at 10

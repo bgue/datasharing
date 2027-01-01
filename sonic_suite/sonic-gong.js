@@ -1,4 +1,4 @@
-/* sonic-gong.js: a gong, for Sound Bath (#67).
+/* sonic-gong.js: a gong, for Sound Immersion (#67).
      const G = SonicGong({ ctx() , out(), noise() })
      G.hit(t, { kind: 'flat' or 'bump', f, vel 0-1, at 0 middle to 1 edge, size 0-2, hard 0-1 })
      G.damp(t)      a hand on it

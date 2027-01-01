@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
-<title>Sound Bath — Sonic Suite</title>
+<title>Sound Immersion — Sonic Suite</title>
   <script src="sonic-unlock.js"></script>
 <link rel="stylesheet" href="sonic-page.css" />
 <style>
@@ -28,7 +28,7 @@
 <script src="sonic-family.js"></script>
 <div class="wrap two tall">
   <header>
-    <h1>Sound Bath <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>A gong, bowls, the sea and drips. Play them, or lie down and listen.</small></h1>
+    <h1>Sound Immersion <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>A gong, bowls, the sea and drips. Play them, or lie down and listen.</small></h1>
     <div class="row"><span class="badge">#67</span><a class="home" href="index.html">← All synths</a></div>
   </header>
   <section class="panel">
@@ -65,7 +65,7 @@
 <script src="sonic-gong.js"></script>
 <script>
 /* ============================================================
-   Sound Bath — Sonic Suite #67
+   Sound Immersion — Sonic Suite #67
    One pool, four things to play in it, and all of them can play by themselves.
      Gong    tap for a hit, rub in circles for a roll    (sonic-gong.js)
      Bowls   tap for a ring, rub round one to make it sing
@@ -94,7 +94,7 @@ const pack = (s) => s ? s.who.toString(36) + s.busy.toString(36) + s.sea.toStrin
 function unpack(t) { if (!/^[0-9a-v][0-9a][0-9a][0-3][01]$/.test(t)) return null; const n = [...t].map((x) => parseInt(x, 36)); return { who: n[0], busy: n[1], sea: n[2], up: n[3], bump: n[4] }; }
 
 const P = SonicPage({
-  id: 'bath', accent: '#f0b64a', voices: [{ name: 'Sound Bath', color: '#f0b64a' }], bpm: 50, bars: 4, reverb: .34, reverbSeconds: 4, echo: 0, scale: 'pent', key: 2, low: 48, selfPlaying: true,
+  id: 'bath', accent: '#f0b64a', voices: [{ name: 'Sound Immersion', color: '#f0b64a' }], bpm: 50, bars: 4, reverb: .34, reverbSeconds: 4, echo: 0, scale: 'pent', key: 2, low: 48, selfPlaying: true,
   hello: 'Tap Record, then play, or start the bath and let it play.', play: sound,
   stage: ALL.map((t, i) => ({ name: t.name, color: t.c, a: [0, 32, 4, 27, 0][i] })), seat: (v, ev) => { const w = ev.a >> 4, n = ev.a & 15; return [w > 4 ? 0 : w, w === 1 ? (n & 7) / 4 : w === 2 ? n / 11 : w === 3 ? n / 9 : .5]; },
   midiPrograms: [89], midi: (v, ev) => {
