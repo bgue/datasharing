@@ -7,7 +7,8 @@ const $ = id => document.getElementById(id), make = (tag, cls = '', text, more =
 const assetBase = './gridlet/', grid = await createGridlet($('sheet'), { assetBase, keep: 'assistant-sample', scripts: true, style: 'professional', book: [
   { item: 'Tea', kind: 'drink', price: 2, quantity: 12 }, { item: 'Cake', kind: 'food', price: 3.5, quantity: 4 }, { item: 'Juice', kind: 'drink', price: 1.25, quantity: 0 },
   { item: 'Bread', kind: 'food', price: 2.8, quantity: 20 }, { item: 'Water', kind: 'drink', price: 1, quantity: 45 }, { item: 'Soup', kind: 'food', price: 4.5, quantity: 7 }] });
-let now = null, changed = 0; grid.on('change', () => { changed++; });
+let now = null, changed = 0, others = 0, mine = ''; // mine: the change that the assistant made last
+grid.on('change', e => { changed++; if (e.tx !== mine || e.by === 'undo') others++; });
 
 // ---- who answers
 
@@ -102,8 +103,8 @@ async function answer(card, r, seen) {
     try {
       // Someone may have typed since. Then it is tried out again, and they see what it would do now.
       if (changed !== seen) { const at = changed, again = await tryOut(await grid.save(), r.script, assetBase); for (const g of small) await g.destroy(); while (card.children.length > 1) card.lastChild.remove(); card.append(make('p', 'note', 'The sheet has changed since. This is what it would do now.')); await answer(card, { ...again, script: r.script }, at); return; }
-      await grid.run(r.script); const mine = changed, undo = make('button', '', 'Undo'); over('Done.'); row.append(undo);
-      undo.onclick = async () => { if (changed !== mine) { over('More has changed since. Use undo in the sheet.'); return; } await grid.undo(); over('Undone.'); };
+      const { tx } = await grid.run(r.script); mine = tx; others = 0; const undo = make('button', '', 'Undo'); over('Done.'); row.append(undo);
+      undo.onclick = async () => { if (mine !== tx || others) { over('More has changed since. Use undo in the sheet.'); return; } await grid.undo(); over('Undone.'); };
     } catch (e) { over(e.message); }
   };
 }

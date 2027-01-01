@@ -31,7 +31,10 @@ test('nothing is asked before someone has been chosen; then it shows what would 
   await s.choose(); await s.ask('Take 20% off the drinks', '```\n' + CUT + '\n```'); await s.last.getByText('Sheet1: changes 3 cells in price.').waitFor(); assert.equal(await s.cell(1, 3), '2'); await s.shot('preview');
   assert.equal(asked[0].key, 'Bearer secret'); assert.match(asked[0].messages[0].content, /Tea" \| "drink" \| 2 \| 12/); assert.doesNotMatch(asked[0].messages[0].content, /Bread|Soup/); // the first three rows, as the preferences say
   assert.deepEqual(await s.last.locator('.preview [role=gridcell]').allTextContents().then(l => l.filter(Boolean).slice(0, 6)), ['Tea', '2', '1.6', 'Juice', '1.25', '1']);
-  await s.press('Do it'); await until(() => s.cell(1, 3), '1.6'); await s.press('Undo'); await until(() => s.cell(1, 3), '2'); assert.deepEqual(s.wrong, []);
+  await s.press('Do it'); await until(() => s.cell(1, 3), '1.6'); await s.press('Undo'); await until(() => s.cell(1, 3), '2');
+  // Typing after it, or undoing it in the sheet, leaves the button nothing to undo.
+  await s.ask('again', CUT); await s.press('Do it'); await until(() => s.cell(1, 3), '1.6'); await p.locator('#sheet [aria-rowindex="2"]>[aria-colindex="1"]').first().click(); await p.keyboard.type('Mint'); await p.keyboard.press('Enter'); await until(() => s.cell(1, 1), 'Mint');
+  await s.press('Undo'); await s.last.getByText('More has changed since.').waitFor(); assert.equal(await s.cell(1, 3), '1.6'); assert.equal(await s.cell(1, 1), 'Mint'); assert.deepEqual(s.wrong, []);
   assert.equal(await p.evaluate(() => Object.values(localStorage).join().includes('secret')), false);
 });
 test('an answer changes nothing; what can\'t run is sent back once with the reason', async t => {
