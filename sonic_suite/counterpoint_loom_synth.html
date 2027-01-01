@@ -12,6 +12,7 @@
     .now { display: flex; justify-content: space-between; gap: 8px; margin: 0 2px 8px; font-size: 14px; color: var(--dim); } .now b { color: var(--accent); }
     #loomGrid { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; } .col { display: flex; flex-direction: column; gap: 5px; padding: 3px; border-radius: 12px; border: 2px solid transparent; } .col.now-on { border-color: var(--accent); }
     .col button { min-height: 58px; border: 0; border-radius: 9px; font: 800 18px system-ui, sans-serif; cursor: pointer; touch-action: manipulation; } .col .hi { background: #155e75; color: #cffafe; } .col .lo { background: #854d0e; color: #fef3c7; }
+    #pages { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; } #pages[hidden] { display: none; } #pages .b { flex: 1 1 64px; min-height: 42px; padding: 4px; } #pages .b.now-on { outline: 2px solid var(--accent); outline-offset: 1px; }
     .even button.b { padding: 6px 4px; } h2 { margin: 12px 2px 0; font-size: 14px; font-weight: 700; }
     button.b[aria-pressed=true] { border-color: var(--accent); color: var(--accent); }
   </style>
@@ -24,6 +25,7 @@
   <section class="panel">
     <div class="now"><span id="romanReadout">Press play</span><span>Distance apart: <b id="intervalBadge">fifth</b></span></div>
     <div id="loomGrid"></div>
+    <div id="pages" role="group" aria-label="Which bars are showing" hidden></div>
     <p class="hint">Tap a square to change its note. The top tune is blue, the low tune is brown.</p>
     <button class="go-big" id="playBtn" type="button">▶ Play both tunes</button>
     <div class="even"><button class="b" id="invertBtn" type="button" aria-pressed="false">Flip the top tune</button><button class="b" id="retroBtn" type="button" aria-pressed="false">Play it backwards</button><button class="b" id="speciesBtn" type="button" aria-pressed="false">Top tune twice as fast</button></div>
@@ -31,6 +33,7 @@
     <div class="even"><button class="b hook-btn" data-hook="pop" type="button">Pop anthem</button><button class="b hook-btn" data-hook="boss" type="button">Game boss</button><button class="b hook-btn" data-hook="bach" type="button">Old and fancy</button></div>
   </section>
   <section class="panel row">
+    <label class="t">Length <select id="lengthSelect"><option value="2" selected>2 bars</option><option value="4">4 bars</option><option value="8">8 bars</option><option value="16">16 bars</option></select></label>
     <label class="t">Key <select id="rootSelect">
         <option value="65.41">C</option>
         <option value="73.42" selected>D</option>
@@ -112,6 +115,17 @@
 
     let cantus = [0, 2, 4, 3, 5, 4, 1, 0];
     let counter = [4, 5, 6, 5, 7, 6, 4, 4];
+    let page = 0;   // 8 notes show at once, which is two bars
+    const len = () => cantus.length;
+    // Longer: the tune repeats until it fills the new length, ready to change. Shorter: the end is kept aside in case you go back
+    let longest = null;
+    function setLength(bars) {
+      const n = bars * 4, was = len(); if (![8, 16, 32, 64].includes(n)) return;
+      if (n < was) { if (!longest || was >= longest[0].length) longest = [cantus, counter]; else longest = [cantus.concat(longest[0].slice(was)), counter.concat(longest[1].slice(was))]; }
+      const more = (a, k) => { const kept = longest ? longest[k] : []; return Array.from({ length: n }, (_, i) => i < was ? a[i] : i < kept.length ? kept[i] : a[i % was]); };
+      [cantus, counter] = [more(cantus, 0), more(counter, 1)]; curStep %= n; page = Math.min(page, n / 8 - 1); document.getElementById('lengthSelect').value = String(bars); renderGrid();
+    }
+    function useTune(a, b) { const n = len(); longest = null; cantus = Array.from({ length: n }, (_, i) => a[i % a.length]); counter = Array.from({ length: n }, (_, i) => b[i % b.length]); renderGrid(); }
 
     let audioCtx = null, compressor, masterGain, delayNode, delayFb, revWet, timerId = null;
 
@@ -151,7 +165,7 @@
     function tick() {
       if (!isPlaying) return;
       const now = audioCtx.currentTime;
-      const s = retrograde ? (7 - (curStep % 8)) : (curStep % 8);
+      const n = len(), s = retrograde ? (n - 1 - (curStep % n)) : (curStep % n);
       const cfDeg = cantus[s];
       let cpDeg = counter[s];
       if (inverted) cpDeg = (7 - cpDeg + 7) % 8;
@@ -168,10 +182,11 @@
       const cpSemi = scale[cpDeg % 8] + 12;
       const diff = Math.abs(cpSemi - cfSemi) % 13;
       document.getElementById('intervalBadge').textContent = INTERVAL_NAMES[diff];
-      document.getElementById('romanReadout').textContent = `Step ${s + 1} of 8`;
+      document.getElementById('romanReadout').textContent = `Step ${s + 1} of ${n}`;
 
-      curStep = (curStep + 1) % 8;
-      renderGrid();
+      if (n > 8 && s % 8 === (retrograde ? 7 : 0) && performance.now() - looked > 4000) page = s >> 3;   // turn the page, unless somebody is in the middle of changing one
+      curStep = (curStep + 1) % n;
+      renderGrid(s);
     }
 
     function restartClock() {
@@ -180,23 +195,26 @@
       timerId = setInterval(tick, (60 / bpm) * 1000);
     }
 
-    function renderGrid() {
-      const grid = document.getElementById('loomGrid');
+    let looked = -1e9, lastOn = -1;
+    function renderGrid(on) {
+      if (on != null) lastOn = on; const grid = document.getElementById('loomGrid'), pages = document.getElementById('pages'), N = len() / 8;
+      pages.hidden = N < 2; pages.innerHTML = '';
+      if (N > 1) for (let k = 0; k < N; k++) { const b = document.createElement('button'); b.type = 'button'; b.className = 'b' + (isPlaying && lastOn >> 3 === k ? ' now-on' : ''); b.textContent = (k * 2 + 1) + '–' + (k * 2 + 2); b.setAttribute('aria-label', 'Bars ' + (k * 2 + 1) + ' and ' + (k * 2 + 2)); b.setAttribute('aria-pressed', String(k === page)); b.onpointerdown = () => { page = k; looked = performance.now(); renderGrid(); }; b.onclick = (e) => { if (e.detail === 0) b.onpointerdown(); }; pages.appendChild(b); }
       grid.innerHTML = '';
-      for (let s = 0; s < 8; s++) {
+      for (let s = page * 8; s < page * 8 + 8; s++) {
         const col = document.createElement('div');
-        const activeCol = isPlaying && ((retrograde ? (7 - ((curStep + 7) % 8)) : ((curStep + 7) % 8)) === s);
+        const activeCol = isPlaying && lastOn === s;
         col.className = 'col' + (activeCol ? ' now-on' : '');
 
         const cpBtn = document.createElement('button');
         cpBtn.type = 'button'; cpBtn.className = 'hi'; cpBtn.setAttribute('aria-label', 'Top tune, step ' + (s + 1) + ', note ' + (counter[s] % 8 + 1));
         cpBtn.textContent = String(counter[s] % 8 + 1);
-        cpBtn.addEventListener('click', () => { counter[s] = (counter[s] + 1) % 8; renderGrid(); });
+        cpBtn.addEventListener('click', () => { counter[s] = (counter[s] + 1) % 8; looked = performance.now(); renderGrid(); });
 
         const cfBtn = document.createElement('button');
         cfBtn.type = 'button'; cfBtn.className = 'lo'; cfBtn.setAttribute('aria-label', 'Low tune, step ' + (s + 1) + ', note ' + (cantus[s] % 8 + 1));
         cfBtn.textContent = String(cantus[s] % 8 + 1);
-        cfBtn.addEventListener('click', () => { cantus[s] = (cantus[s] + 1) % 8; renderGrid(); });
+        cfBtn.addEventListener('click', () => { cantus[s] = (cantus[s] + 1) % 8; looked = performance.now(); renderGrid(); });
 
         col.appendChild(cpBtn);
         col.appendChild(cfBtn);
@@ -213,6 +231,7 @@
     document.getElementById('rootSelect').addEventListener('change', (e) => { rootHz = Number(e.target.value); });
     document.getElementById('modeSelect').addEventListener('change', (e) => { currentMode = e.target.value; });
 
+    document.getElementById('lengthSelect').addEventListener('change', (e) => setLength(Number(e.target.value)));
     document.getElementById('invertBtn').addEventListener('click', (e) => { inverted = !inverted; e.target.setAttribute('aria-pressed', inverted); });
     document.getElementById('retroBtn').addEventListener('click', (e) => { retrograde = !retrograde; e.target.setAttribute('aria-pressed', retrograde); });
     document.getElementById('speciesBtn').addEventListener('click', (e) => {
@@ -223,10 +242,9 @@
     document.querySelectorAll('.hook-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         const h = btn.dataset.hook;
-        if (h === 'pop') { cantus = [0, 0, 4, 4, 5, 5, 3, 3]; counter = [4, 2, 6, 4, 7, 5, 5, 3]; }
-        else if (h === 'boss') { cantus = [0, 0, 5, 5, 6, 6, 0, 4]; counter = [2, 4, 7, 5, 4, 6, 7, 4]; }
-        else { cantus = [0, 3, 6, 2, 5, 1, 4, 0]; counter = [4, 5, 4, 4, 7, 3, 6, 4]; }
-        renderGrid();
+        if (h === 'pop') useTune([0, 0, 4, 4, 5, 5, 3, 3], [4, 2, 6, 4, 7, 5, 5, 3]);
+        else if (h === 'boss') useTune([0, 0, 5, 5, 6, 6, 0, 4], [2, 4, 7, 5, 4, 6, 7, 4]);
+        else useTune([0, 3, 6, 2, 5, 1, 4, 0], [4, 5, 4, 4, 7, 3, 6, 4]);
       });
     });
 
@@ -293,7 +311,7 @@
       function buildEnvelope() {
         const sliders = getRangeSliders(), norm = sliders.map(s => { const min = parseFloat(s.min) || 0, max = parseFloat(s.max) || 1, val = parseFloat(s.value) || 0; return max > min ? (val - min) / (max - min) : 0.5; });
         const rootEl = findControlById('rootSelect'), modeEl = findControlById('modeSelect'), bpmEl = findControlById('bpmSlider');
-        const nextEngines = Object.assign({}, preservedNativeEngines); nextEngines[SYNTH_ID] = { updatedAt: new Date().toISOString() };
+        const nextEngines = Object.assign({}, preservedNativeEngines); nextEngines[SYNTH_ID] = { updatedAt: new Date().toISOString(), low: cantus.map(x => x % 8).join(''), top: counter.map(x => x % 8).join('') };
         return {
           schemaVersion: '2.0.0',
           lineage: { patchId: Math.random().toString(36).slice(2, 8), parentPatchId: patchLineage.patchId, originSynth: SYNTH_ID, createdAt: new Date().toISOString(), history: patchLineage.history.concat(patchLineage.history[patchLineage.history.length - 1] === SYNTH_ID ? [] : [SYNTH_ID]) },
@@ -311,6 +329,8 @@
       }
       function applyEnvelope(data, fromBus) {
         if (!data || typeof data !== 'object') return;
+        const mine = data.nativeEngines && data.nativeEngines[SYNTH_ID], tune = (q) => typeof q === 'string' && /^[0-7]+$/.test(q) && [8, 16, 32, 64].includes(q.length);
+        if (mine && tune(mine.low) && tune(mine.top) && mine.low.length === mine.top.length) { longest = null; cantus = [...mine.low].map(Number); counter = [...mine.top].map(Number); page = 0; curStep = 0; document.getElementById('lengthSelect').value = String(cantus.length / 4); renderGrid(); }
         if (data.nativeEngines) preservedNativeEngines = Object.assign({}, preservedNativeEngines, data.nativeEngines);
         if (data.lineage) {
           const h = Array.isArray(data.lineage.history) ? data.lineage.history.slice(-4) : [data.lineage.originSynth || SYNTH_ID];
@@ -435,7 +455,7 @@
       const scale = SCALES[currentMode] || SCALES.major;
       const cfEvs = [];
       const cpEvs = [];
-      const steps = 8;
+      const steps = len();
 
       for (let i = 0; i < steps; i++) {
         const idx = retrograde ? (steps - 1 - i) : i;

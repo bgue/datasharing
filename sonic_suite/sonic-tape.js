@@ -368,7 +368,10 @@
   }
   function play() {
     if (busy) return;
-    if (!layers.length) { say('No layers yet. Record one, or load a tape.'); return; }
+    if (!layers.length) {   // nothing recorded, so Play starts the synth itself, if it plays by itself
+      var own = document.querySelector('#goBtn,#go,#playBtn,#startBtn,main .b.go,.wrap .b.go'), on = own && /■|❚/.test(own.textContent);
+      if (own && own.offsetParent && (on || /▶/.test(own.textContent))) { own.click(); say(on ? '' : 'Nothing’s recorded yet, so this is just the synth. To make a tape, tap Record.'); } else say('Nothing’s recorded yet. Tap Record, then play something.'); return;
+    }
     var my = ++turn; busy = true; say('Getting the synths ready…');
     if (!peek && $('bpmSlider')) write($('bpmSlider'), tapeBpm);
     wireAll().then(function () {

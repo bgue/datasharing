@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Bounce Box — Sonic Suite</title>
-  <script src="sonic-unlock.js"></script><script>window.sonicFullRate = true;</script>
+  <script src="sonic-unlock.js"></script><script src="sonic-space.js"></script><script>window.sonicFullRate = true;</script>
   <link rel="stylesheet" href="vendor/suite.css">
   <link rel="stylesheet" href="sonic-page.css">
   <style>
@@ -18,7 +18,7 @@
 <main class="wrap two">
   <header><h1>Bounce Box <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Draw trampolines, drop balls, hear every bounce</small></h1><div class="row"><span class="badge">#15</span><a class="home" href="index.html">← All synths</a></div></header>
   <section class="panel">
-    <div class="stage box"><canvas id="arenaCanvas" aria-label="Balls and trampolines"></canvas><span class="count">Balls: <span id="ballCount">2</span> · Bounces: <span id="hitCount">0</span></span><div class="note">Drag to draw a trampoline</div></div>
+    <div class="stage box"><canvas id="arenaCanvas" aria-label="Balls and trampolines"></canvas><span class="count">Balls: <span id="ballCount">2</span> · Bounces: <span id="hitCount">0</span></span><div class="note">Draw a trampoline, straight or curvy</div></div>
     <button class="go-big" id="dropBallBtn" type="button">● Drop a ball</button>
     <div class="even"><button class="b" id="add3BallsBtn" type="button">+3 balls</button><button class="b" id="clearBallsBtn" type="button">Keep 1 ball</button><button class="b" id="clearWallsBtn" type="button">Start over</button></div>
   </section>
@@ -60,9 +60,10 @@
   <section class="panel">
       <label class="slide"><span>Gravity</span><input id="gravSlider" type="range" min="0.15" max="1.2" step="0.02" value="0.45" /><b id="gravVal">45%</b></label>
       <label class="slide"><span>Bounciness</span><input id="bounceSlider" type="range" min="0.65" max="1.08" step="0.01" value="0.96" /><b id="bounceVal">96%</b></label>
-    <details class="adv"><summary>More</summary>
       <label class="slide"><span>Soft to bright</span><input id="brightSlider" type="range" min="0.1" max="1" step="0.02" value="0.65" /><b id="brightVal">65%</b></label>
-      <label class="slide"><span>Echo</span><input id="echoSlider" type="range" min="0" max="0.75" step="0.02" value="0.38" /><b id="echoVal">38%</b></label>
+      <label class="slide"><span>Echo</span><input id="echoSlider" type="range" min="0" max="0.75" step="0.02" value="0.1" /><b id="echoVal">10%</b></label>
+      <label class="slide"><span>Reverb</span><input id="reverbSlider" type="range" min="0" max="1" step="0.02" value="0.3" /><b id="reverbVal">30%</b></label>
+    <details class="adv"><summary>More</summary>
       <label class="slide"><span>Volume</span><input id="volSlider" type="range" min="0" max="1" step="0.01" value="0.80" /><b id="volVal">80%</b></label>
     </details>
   </section>
@@ -96,12 +97,13 @@
     let gravity = 0.45;
     let bounce = 0.96;
     let brightness = 0.65;
-    let echoMix = 0.38;
+    let echoMix = 0.1;
+    let reverbMix = 0.3;
     let masterVol = 0.80;
     let comboHits = 0;
 
     let audioCtx = null;
-    let compressor, masterGain, delayNode, delayFb, delayWet;
+    let compressor, masterGain, delayNode, delayFb, delayWet, reverbWet;
 
     function initAudio() {
       if (audioCtx) {
@@ -124,6 +126,8 @@
       delayFb.connect(delayNode);
       delayNode.connect(delayWet);
       delayWet.connect(compressor);
+      const reverb = audioCtx.createConvolver(); reverbWet = audioCtx.createGain(); reverbWet.gain.value = reverbMix; SonicSpace.fill(reverb, 2.8, 2.6);
+      compressor.connect(reverb); reverb.connect(reverbWet); reverbWet.connect(masterGain);
       compressor.connect(masterGain);
       masterGain.connect(audioCtx.destination);
     }
@@ -181,17 +185,21 @@
       { x: 0.35, y: 0.15, vx: 120, vy: 40, r: 10, color: '#ec4899' },
       { x: 0.65, y: 0.22, vx: -100, vy: 20, r: 10, color: '#22d3ee' }
     ];
-    let lines = [
-      { x1: 0.15, y1: 0.72, x2: 0.45, y2: 0.82 },
-      { x1: 0.55, y1: 0.82, x2: 0.85, y2: 0.72 }
-    ];
+    // A trampoline is a list of points. Two make a straight one
+    const startLines = () => [[[0.15, 0.72], [0.45, 0.82]], [[0.55, 0.82], [0.85, 0.72]]];
+    let lines = startLines(), drawn = null;
+    // Keep only the points a curve needs: drop any that sit close to the line between their neighbours
+    function tidy(p, far) {
+      let at = 0, top = 0; const a = p[0], b = p[p.length - 1], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy);
+      for (let i = 1; i < p.length - 1; i++) { const d = L > 0.001 ? Math.abs((p[i][0] - a[0]) * dy - (p[i][1] - a[1]) * dx) / L : Math.hypot(p[i][0] - a[0], p[i][1] - a[1]); if (d > top) { top = d; at = i; } }
+      return top > far ? tidy(p.slice(0, at + 1), far).slice(0, -1).concat(tidy(p.slice(at), far)) : [a, b];
+    }
+    function strokeLine(p, w, h) { ctx.beginPath(); p.forEach((q, i) => { if (i) ctx.lineTo(q[0] * w, q[1] * h); else ctx.moveTo(q[0] * w, q[1] * h); }); ctx.stroke(); }
     const bumpers = [
       { x: 0.30, y: 0.42, r: 22, flash: 0, color: '#fbbf24' },
       { x: 0.50, y: 0.32, r: 26, flash: 0, color: '#34d399' },
       { x: 0.70, y: 0.42, r: 22, flash: 0, color: '#a855f7' }
     ];
-    let drawStart = null;
-    let drawCurrent = null;
 
     function resize() {
       const r = canvas.parentElement.getBoundingClientRect();
@@ -205,22 +213,19 @@
     canvas.addEventListener('pointerdown', (e) => {
       initAudio();
       const r = canvas.getBoundingClientRect();
-      drawStart = { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
-      drawCurrent = { ...drawStart };
+      if (drawn) return; canvas.setPointerCapture(e.pointerId); drawn = { id: e.pointerId, p: [[(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]] };
     });
     canvas.addEventListener('pointermove', (e) => {
-      if (!drawStart) return;
+      if (!drawn || drawn.id !== e.pointerId || drawn.p.length > 600) return;
       const r = canvas.getBoundingClientRect();
-      drawCurrent = { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
+      const q = [Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), Math.max(0, Math.min(1, (e.clientY - r.top) / r.height))], z = drawn.p[drawn.p.length - 1]; if (Math.hypot(q[0] - z[0], q[1] - z[1]) > 0.008) drawn.p.push(q);
     });
-    canvas.addEventListener('pointerup', () => {
-      if (drawStart && drawCurrent && Math.hypot(drawCurrent.x - drawStart.x, drawCurrent.y - drawStart.y) > 0.03) {
-        lines.push({ x1: drawStart.x, y1: drawStart.y, x2: drawCurrent.x, y2: drawCurrent.y });
-        if (lines.length > 10) lines.shift();
-      }
-      drawStart = null;
-      drawCurrent = null;
+    canvas.addEventListener('pointerup', (e) => {
+      if (!drawn || drawn.id !== e.pointerId) return; const p = drawn.p; drawn = null; let L = 0; for (let i = 1; i < p.length; i++) L += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); if (L < 0.03) return;
+      let far = 0.006, t = tidy(p, far); while (t.length > 24) t = tidy(p, far *= 1.4);
+      lines.push(t.map(q => [Math.round(q[0] * 1000) / 1000, Math.round(q[1] * 1000) / 1000])); if (lines.length > 10) lines.shift();
     });
+    canvas.addEventListener('pointercancel', (e) => { if (drawn && drawn.id === e.pointerId) drawn = null; });
 
     document.getElementById('dropBallBtn').addEventListener('click', () => {
       initAudio();
@@ -241,10 +246,7 @@
       document.getElementById('ballCount').textContent = balls.length;
     });
     document.getElementById('clearWallsBtn').addEventListener('click', () => {
-      lines = [
-        { x1: 0.15, y1: 0.72, x2: 0.45, y2: 0.82 },
-        { x1: 0.55, y1: 0.82, x2: 0.85, y2: 0.72 }
-      ];
+      lines = startLines();
     });
     document.getElementById('rootSelect').addEventListener('change', (e) => { rootHz = Number(e.target.value); });
     document.getElementById('modeSelect').addEventListener('change', (e) => { currentMode = e.target.value; });
@@ -266,6 +268,11 @@
       echoMix = Number(e.target.value);
       document.getElementById('echoVal').textContent = `${Math.round(echoMix * 100)}%`;
       if (delayWet && audioCtx) delayWet.gain.setTargetAtTime(echoMix, audioCtx.currentTime, 0.03);
+    });
+    document.getElementById('reverbSlider').addEventListener('input', (e) => {
+      reverbMix = Number(e.target.value);
+      document.getElementById('reverbVal').textContent = `${Math.round(reverbMix * 100)}%`;
+      if (reverbWet && audioCtx) reverbWet.gain.setTargetAtTime(reverbMix, audioCtx.currentTime, 0.03);
     });
     document.getElementById('volSlider').addEventListener('input', (e) => {
       masterVol = Number(e.target.value);
@@ -316,12 +323,13 @@
 
         // Drawn trampoline line collisions
         lines.forEach(ln => {
-          const x1 = ln.x1 * w, y1 = ln.y1 * h, x2 = ln.x2 * w, y2 = ln.y2 * h;
-          const ldx = x2 - x1, ldy = y2 - y1;
-          const lenSq = ldx * ldx + ldy * ldy || 1;
-          const t = Math.max(0, Math.min(1, ((px - x1) * ldx + (py - y1) * ldy) / lenSq));
-          const cx = x1 + t * ldx, cy = y1 + t * ldy;
-          const dist = Math.hypot(px - cx, py - cy);
+          // the nearest spot on it, whichever bit of the curve that is
+          let cx = 0, cy = 0, dist = Infinity;
+          for (let i = 1; i < ln.length; i++) {
+            const x1 = ln[i - 1][0] * w, y1 = ln[i - 1][1] * h, ldx = ln[i][0] * w - x1, ldy = ln[i][1] * h - y1;
+            const t = Math.max(0, Math.min(1, ((px - x1) * ldx + (py - y1) * ldy) / (ldx * ldx + ldy * ldy || 1))), qx = x1 + t * ldx, qy = y1 + t * ldy, d = Math.hypot(px - qx, py - qy);
+            if (d < dist) { dist = d; cx = qx; cy = qy; }
+          }
           if (dist < b.r + 4 && dist > 0.01) {
             const nx = (px - cx) / dist, ny = (py - cy) / dist;
             px = cx + nx * (b.r + 5);
@@ -347,20 +355,9 @@
       // Draw trampolines
       ctx.strokeStyle = '#38bdf8';
       ctx.lineWidth = 4;
-      ctx.lineCap = 'round';
-      lines.forEach(ln => {
-        ctx.beginPath();
-        ctx.moveTo(ln.x1 * w, ln.y1 * h);
-        ctx.lineTo(ln.x2 * w, ln.y2 * h);
-        ctx.stroke();
-      });
-      if (drawStart && drawCurrent) {
-        ctx.strokeStyle = 'rgba(236, 72, 153, 0.7)';
-        ctx.beginPath();
-        ctx.moveTo(drawStart.x * w, drawStart.y * h);
-        ctx.lineTo(drawCurrent.x * w, drawCurrent.y * h);
-        ctx.stroke();
-      }
+      ctx.lineCap = ctx.lineJoin = 'round';
+      lines.forEach(ln => strokeLine(ln, w, h));
+      if (drawn) { ctx.strokeStyle = 'rgba(236, 72, 153, 0.7)'; strokeLine(drawn.p, w, h); }
 
       // Draw bumpers
       bumpers.forEach(bmp => {
@@ -449,6 +446,7 @@
         const rootEl = findControlById('rootSelect'), modeEl = findControlById('modeSelect');
         const nextEngines = Object.assign({}, preservedNativeEngines);
         nextEngines[SYNTH_ID] = { updatedAt: new Date().toISOString() };
+        if (JSON.stringify(lines) !== JSON.stringify(startLines())) nextEngines[SYNTH_ID].lines = lines;
         return {
           schemaVersion: '2.0.0',
           lineage: { patchId: Math.random().toString(36).slice(2, 8), parentPatchId: patchLineage.patchId, originSynth: SYNTH_ID, createdAt: new Date().toISOString(), history: patchLineage.history.concat(patchLineage.history[patchLineage.history.length - 1] === SYNTH_ID ? [] : [SYNTH_ID]) },
@@ -470,6 +468,8 @@
       }
       function applyEnvelope(data, fromBus) {
         if (!data || typeof data !== 'object') return;
+        const mine = data.nativeEngines && data.nativeEngines[SYNTH_ID], on = (q) => Array.isArray(q) && q.length === 2 && q.every(v => typeof v === 'number' && v >= 0 && v <= 1);
+        if (mine && Array.isArray(mine.lines) && mine.lines.length <= 10 && mine.lines.every(p => Array.isArray(p) && p.length > 1 && p.length <= 40 && p.every(on))) lines = mine.lines;
         if (data.nativeEngines) preservedNativeEngines = Object.assign({}, preservedNativeEngines, data.nativeEngines);
         if (data.lineage) {
           const h = Array.isArray(data.lineage.history) ? data.lineage.history.slice(-4) : [data.lineage.originSynth || SYNTH_ID];

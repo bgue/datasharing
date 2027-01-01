@@ -35,7 +35,7 @@ Two phones side by side, sharing one room. A ball goes back and forth, and each 
 ### 5. Wave Bench
 Built. It opens as an oscilloscope on the microphone. Common waves is one tap in, and the sound designer one more. Still to do:
 
-- Tapes on pads play live but don't go onto a new tape when you record. For that, the tape on the pad would have to be packed inside the new one.
+- On Wave Bench, tapes on pads play live but don't go onto a new tape. On Keys and Steps they do, if they're 12 seconds or shorter.
 
 ### 6. Keys and Steps
 
@@ -47,4 +47,4 @@ Built. One note to a step, so for chords record a second layer.
 Only 4 is left.
 
 ### Band Room on several phones
-Built: up to four phones, `sonic_suite/sonic-far.js` and `sonic_server/band.js`. Opened from `keys_steps_synth.html?play`, which nothing links to yet. Still to do: saving a room to a tape, Build it up, and other synths. Hold-to-talk is in `sonic_suite/sonic-talk.js`; nothing anybody says is kept.
+Built: up to four phones, `sonic_suite/sonic-far.js` and `sonic_server/band.js`. Opened from the main page, or `keys_steps_synth.html?play`. Still to do: saving a room to a tape, Build it up, and other synths. Hold-to-talk is in `sonic_suite/sonic-talk.js`; nothing anybody says is kept.

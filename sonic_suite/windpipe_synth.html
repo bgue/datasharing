@@ -163,7 +163,7 @@ function ensureLive() {
 function endRec() { if (!rec) return; const len = Math.max(1, Math.min(16, Math.round((core.ctx().currentTime - rec.t0) / core.stepDur()))); if (rec.e) rec.e.b = (Math.round(rec.pk * 15) << 4) | (len - 1); rec = null; }
 function startRec(m, b) { endRec(); rec = { e: core.hit({ a: m, b: Math.round(b * 15) << 4 }, mic ? 0.03 : 0), t0: core.ctx().currentTime, pk: b }; }
 function update() {   // called whenever the breath or the fingering changes
-  const b = performance.now() < tongue ? 0 : Math.max(now.mic, now.touch, now.ext), on = b > 0.03 && now.midi != null;
+  const b = performance.now() < tongue ? 0 : Math.max(now.mic, mic && blown > 0.3 ? 0 : now.touch, now.ext), on = b > 0.03 && now.midi != null;
   if (!live) { if (!on) { now.breath = b; return; } ensureLive(); }
   const t = core.ctx().currentTime;
   if (on) {
@@ -175,7 +175,7 @@ function update() {   // called whenever the breath or the fingering changes
 }
 
 // ---------- Mic breath ----------
-let mic = null, micBusy = false, lpA = 0, lpB = 0, lpC = 0, lpD = 0, floor = 0.004;
+let mic = null, micBusy = false, blown = 0, asked = 0, lpA = 0, lpB = 0, lpC = 0, lpD = 0, floor = 0.004;
 function micBlock(d) {
   const k = 1 - Math.exp(-2 * Math.PI * 120 / mic.sampleRate); let s = 0;
   for (let i = 0; i < d.length; i++) { lpA += k * (d[i] - lpA); lpB += k * (lpA - lpB); lpC += k * (lpB - lpC); lpD += k * (lpC - lpD); s += lpD * lpD; }
@@ -183,6 +183,9 @@ function micBlock(d) {
   floor = r < floor ? r : Math.min(0.02, floor * 1.0015 + 1e-6);   // room rumble
   const raw = Math.max(0, Math.min(1, (r - floor * 2.5 - need * 0.12) / need)), want = Math.pow(raw, 0.6);
   now.mic += (want - now.mic) * (want > now.mic ? 0.6 : 0.35); if (now.mic < 0.02) now.mic = 0;
+  // Until the phone has really heard you blow, the finger plays the note by itself. Some phones cut out the low sounds breath is made of
+  const secs = d.length / mic.sampleRate; if (now.mic > 0.15) blown += secs;
+  if (blown < 0.3 && fingers.size) { asked += secs; if (asked > 1.5) say('I can’t hear you blowing yet, so your finger is playing it. Blow right at the bottom edge of the phone, or turn up Sensitivity.'); } else if (blown >= 0.3 && asked) { asked = 0; say('Hold a note and blow across the bottom of the phone.'); }
   update();
 }
 $('micBtn').onclick = async () => {
@@ -191,7 +194,7 @@ $('micBtn').onclick = async () => {
   core.initAudio(); micBusy = true; $('micBtn').textContent = 'Starting…';
   try { mic = await SonicMic.open(core.ctx(), { echoCancellation: false, block: 512 }); }
   catch (e) { micBusy = false; $('micBtn').textContent = '🎤 Blow for real'; core.toast('The microphone is blocked. Allow it in Settings.'); return; }
-  micBusy = false; floor = 0.004; lpA = lpB = lpC = lpD = 0; mic.onBlock = micBlock; clearFingers();
+  micBusy = false; blown = asked = 0; floor = 0.004; lpA = lpB = lpC = lpD = 0; mic.onBlock = micBlock; clearFingers();
   $('micBtn').textContent = '■ Stop the mic'; $('micBtn').classList.add('live'); $('sensWrap').style.display = '';
   say('Hold a note and blow across the bottom of the phone.');
 };
@@ -206,7 +209,7 @@ function holeMidi() { const c = covered(), k = band.key(); return 60 + (k > 6 ? 
 function refinger() {
   if (mode === 'holes') { now.midi = fingers.size || mic ? holeMidi() : null; }
   else { let last = null; fingers.forEach(f => { last = f; }); now.midi = last ? keyMidi(+last.el.dataset.k) : null; }
-  let t = 0; if (!mic) fingers.forEach(f => { t = Math.max(t, f.y); });
+  let t = 0; fingers.forEach(f => { t = Math.max(t, f.y); });
   now.touch = t; update(); lit();
 }
 function touchY(e, el) { const r = el.getBoundingClientRect(); return Math.max(0.25, Math.min(1, 1.05 - (e.clientY - r.top) / r.height * 0.8)); }
@@ -214,7 +217,8 @@ const play = $('play');
 play.addEventListener('pointerdown', (e) => {
   const el = e.target.closest('.key,.hole'); if (!el) return;
   e.preventDefault(); if (e.target.releasePointerCapture) try { e.target.releasePointerCapture(e.pointerId); } catch (x) {}
-  core.initAudio(); fingers.set(e.pointerId, { el, y: touchY(e, el) }); refinger();
+  const c = core.initAudio(); fingers.set(e.pointerId, { el, y: touchY(e, el) }); refinger();
+  if (c.state !== 'running') setTimeout(() => { if (c.state !== 'running' && fingers.size) say('Lift your finger and press again. The first tap turns the sound on.'); }, 250);   // an iPhone waits for a finger to come up
 });
 window.addEventListener('pointermove', (e) => {
   const f = fingers.get(e.pointerId); if (!f) return;

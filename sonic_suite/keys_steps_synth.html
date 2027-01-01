@@ -75,7 +75,7 @@
   <section class="panel" id="main">
     <div class="mode" role="group" aria-label="Perform or edit"><button type="button" id="mPlay">Perform</button><button type="button" id="mEdit">Edit</button></div>
     <div class="tabs" role="tablist"><button type="button" role="tab" id="tabPads">Pads <small>the beat</small></button><button type="button" role="tab" id="tabKeys">Keys <small>the tune</small></button></div>
-    <div class="row acts" id="play"><button class="b go" id="go" type="button">▶ Play</button><button class="b" id="fill" type="button" aria-pressed="false">● Add to loop</button><button class="b" id="beatOn" type="button">Beat</button><button class="b" id="tuneOn" type="button">Tune</button></div>
+    <div class="row acts" id="play"><button class="b go" id="go" type="button">▶ Play</button><button class="b" id="fill" type="button" aria-pressed="false">● Add to loop</button><button class="b" id="beatOn" type="button">Beat</button><button class="b" id="tuneOn" type="button">Tune</button><button class="b" id="notesOn" type="button">Chords</button></div>
     <div id="padsBox" class="zone"><h2>1. Pick a pad</h2><div id="pads" role="group" aria-label="16 pads"></div></div>
     <div id="keysBox" class="zone" hidden><h2>1. Pick a sound</h2>
       <label class="t wide" style="margin-top:10px;max-width:none">Sound <select class="k-snd" aria-label="What the keys sound like"></select></label>
@@ -139,7 +139,7 @@ const FACTORY = [   // from the bottom left
 ];
 const HAND = (k) => k === 't', copyPad = (p) => Object.assign({}, p, Array.isArray(p.n) ? { n: p.n.slice() } : {});
 let smp = 'piano', mine = null, low = 48, sel = null, bar = 0, len = 1, swing = 0, lazy = 0, rec = 0, filling = false, undo = null, rigs = {}, steps = [], nowAt = -1, voiceIn = null;   // mine: { name, g }, a sound from Wave Bench
-let pads = FACTORY.map(copyPad), beat = blank(), part = 'pads', cur = 0, edit = false, off = { beat: false, tune: false }, media = {};   // media[id]: a clip or a tape, once it has been fetched from this phone
+let pads = FACTORY.map(copyPad), beat = blank(), part = 'pads', cur = 0, edit = false, off = { beat: false, tune: false, notes: false }, media = {};   // media[id]: a clip or a tape, once it has been fetched from this phone
 readTune('');
 beat[0] = line('1000001010000000'); beat[1] = line('0000200000002000'); beat[2] = line('1010101010101000'); beat[3] = line('0000000000000010');   // something to hear the first time you press Play
 if (!GUEST) try { readPads(localStorage.getItem('sonic-pads') || ''); } catch (e) {}
@@ -154,7 +154,7 @@ function readTune(q) {
 function writeBeat() { const N = len * 16; return beat.map((b, i) => { if (!b.slice(0, N).some(Boolean)) return ''; let s = i.toString(16); for (let k = 0; k < N; k += 3) s += (b[k] * 9 + (k + 1 < N ? b[k + 1] : 0) * 3 + (k + 2 < N ? b[k + 2] : 0)).toString(27); return s; }).filter(Boolean).join('.'); }
 function readBeat(q) { beat = blank(); String(q).split('.').forEach((s) => { if (!/^[0-9a-f][0-9a-q]{1,22}$/.test(s)) return; const b = beat[parseInt(s[0], 16)]; for (let k = 1; k < s.length; k++) { const v = parseInt(s[k], 27); [v / 9 | 0, (v / 3 | 0) % 3, v % 3].forEach((x, j) => { const at = (k - 1) * 3 + j; if (at < 64) b[at] = x; }); } }); }
 function onePad(p) { return [p.k, p.c, p.v, p.k === 'd' ? p.n : p.k === 'n' ? p.s + ',' + p.n.map((n) => ('0' + n.toString(36)).slice(-2)).join('') + ',' + p.r : p.id, clean(p.name)].join(':'); }
-function writePads() { return pads.map((p, i) => onePad(p) === onePad(FACTORY[i]) ? '' : i + ':' + onePad(p)).filter(Boolean).join('!'); }
+function writePads(list) { return (list || pads).map((p, i) => onePad(p) === onePad(FACTORY[i]) ? '' : i + ':' + onePad(p)).filter(Boolean).join('!'); }
 function readPads(q) {
   pads = FACTORY.map(copyPad);
   String(q).split('!').forEach((t) => {
@@ -177,11 +177,11 @@ const P = SonicPage({
   },
   onPlayed: (v, ev) => { if (v === PAD) return flash(ev.a & 15); light(ev.a & 127, true); setTimeout(() => light(ev.a & 127, false), 140); }, onVoice: picked,
   params: {
-    get: () => Object.assign({ q: writeTune(), n: len, vo: P && P.core ? core.voice : 0, bt: writeBeat(), pd: writePads(), mu: (off.beat ? 1 : 0) + (off.tune ? 2 : 0) }, mine ? { my: mine.g, myn: mine.name } : {}, smp !== 'piano' ? { sm: smp } : {}, swing ? { sw: swing } : {}, lazy ? { lz: lazy } : {}, rec ? { rc: rec } : {}),
+    get: () => Object.assign({ q: writeTune(), n: len, vo: P && P.core ? core.voice : 0, bt: writeBeat(), pd: writePads(), mu: (off.beat ? 1 : 0) + (off.tune ? 2 : 0) + (off.notes ? 4 : 0) + (off.beat ? 8 : 0) }, mine ? { my: mine.g, myn: mine.name } : {}, smp !== 'piano' ? { sm: smp } : {}, swing ? { sw: swing } : {}, lazy ? { lz: lazy } : {}, rec ? { rc: rec } : {}),
     set: (p) => {
       if (p.has('n')) len = [1, 2, 4].indexOf(+p.get('n')) < 0 ? 1 : +p.get('n'); if (p.has('q')) readTune(p.get('q')); const g = B.read(p.get('my')); if (g) mine = { g: B.write(g), name: clean(p.get('myn')) || 'Sound' };
       if (p.has('bt')) readBeat(p.get('bt')); else if (p.has('q')) { beat = blank(); part = 'keys'; }   // a link from before there were pads
-      if (p.has('pd')) readPads(p.get('pd')); if (p.has('mu')) off = { beat: !!(+p.get('mu') & 1), tune: !!(+p.get('mu') & 2) };
+      if (p.has('pd')) readPads(p.get('pd')); if (p.has('mu')) off = { beat: !!(+p.get('mu') & 1), tune: !!(+p.get('mu') & 2), notes: !!(+p.get('mu') & 4) || (+p.get('mu') & 9) === 1 };
       if (p.has('q')) { swing = clamp(Math.round(+p.get('sw')) || 0, 0, 10); lazy = clamp(Math.round(+p.get('lz')) || 0, 0, 10); rec = clamp(Math.round(+p.get('rc')) || 0, 0, SonicRecords.all.length); }
       if (SS.find(p.get('sm'))) smp = p.get('sm'); if (p.has('vo')) voiceIn = clamp(Math.round(+p.get('vo')) || 0, 0, SAMP);
     }
@@ -203,7 +203,7 @@ async function newClips() {   // clips from before they could be sent
   let any = false; for (const p of pads) { const m = p.k === 'c' && !C.is(p.id) && media[p.id]; if (!m || !m.pcm) continue; const d = Float32Array.from(m.pcm[0], (x) => x / 32767), x = await C.add(d, m.rate, p.name); if (!x.kept) continue; p.id = x.ref; media[x.ref] = { clip: 1 }; any = true; }
   if (any) { try { localStorage.setItem('sonic-pads', writePads()); } catch (e) {} core.save(); }
 }
-function fetchAll() { return Promise.all(pads.map(needs)).then(() => { if (!GUEST) newClips(); if (!GUEST) { drawPads(); help(); } }); }
+function fetchAll() { return Promise.all(pads.map(needs)).then(() => { if (!GUEST) newClips(); if (!GUEST) { drawPads(); help(); setTimeout(() => pads.forEach((p) => { if (p.k === 't') toClip(p.id); }), 1500); } }); }
 window.sonicNeeds = (L) => {   // a tape waits for these
   const c = core.initAudio(), want = [SS.load(c, L.v.sm || 'piano')], kits = [L.v.pd]; L.e.forEach((e) => { if (e[1] === 's' && e[2]) { if (e[2].sm) want.push(SS.load(c, e[2].sm)); if (e[2].pd != null) kits.push(e[2].pd); } });
   if (L.e.some((e) => e[2] === PAD)) { const was = pads; kits.forEach((k) => { readPads(k || ''); pads.forEach((p) => want.push(needs(p))); }); pads = was; } return Promise.all(want);
@@ -221,6 +221,7 @@ const late1 = () => swing * 0.032;   // how late every other sixteenth is, in st
 const behind = (p) => p.k === 'd' ? SonicFeel.lazy([35, 36, 41, 43, 45].includes(p.n) ? 'low' : p.n >= 37 && p.n <= 40 ? 'back' : 'top', lazy, core.stepDur()) : 0;   // Lazy moves the drum pads and leaves the tune alone
 function sound(v, ev, t) {
   if (ev.step % 2) t += late1() * core.stepDur();   // a tape keeps its notes on the grid, so the lateness goes back on here
+  if (v === PAD && ev.b === 2) { const p = pads[ev.a & 15]; holding = still; if (padClip[p.id]) padClip[p.id].cut(Math.max(t, core.ctx().currentTime)); return; }   // where a tape on a pad was stopped
   if (v === PAD) return padSound(pads[ev.a & 15], !!(ev.a & 16), t); seat = 2; const n = ev.a & 127, from = Math.floor(ev.b / 128), l = Math.max(1, ev.b & 127), sd = core.stepDur();
   holding = one(v === SAMP ? 's' + smp : v === MINE ? 'w' + (mine ? mine.g : SOUNDS[3].g) : 'v' + v, n, t, live ? null : (ev.a & 256 ? l : l - 0.2) * sd, { from, loud: ev.a & 128 ? 1.5 : 1 });
 }
@@ -246,7 +247,7 @@ function step(abs, t) {
   if (window.sonicRoom) return window.sonicRoom.step(abs, t);   // the play screen has the clock
   if (abs < 0 || !P.live()) return; lastAbs = abs; if (abs % 2) t += late1() * core.stepDur(); const N = len * 16, i = abs % N, s = steps[i], c = core.ctx(), d = Math.max(0, (t - c.currentTime) * 1000); setTimeout(() => { if (core.isPlaying()) { nowAt = i; mark(); } }, d);
   if (filling && i % 4 === 0 && (off.beat || !hasBeat())) { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = i ? 1000 : 1500; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.12, t + 0.002); g.gain.exponentialRampToValueAtTime(0.001, t + 0.05); o.connect(g); g.connect(core.out()); o.start(t); o.stop(t + 0.06); }
-  if (!off.beat) beat.forEach((b, k) => { if (skip.delete(k + '@' + abs) || !b[i] || HAND(pads[k].k)) return; const l = behind(pads[k]); putPad(k, b[i] === 2, t + l); setTimeout(() => flash(k), d + l * 1000); });
+  beat.forEach((b, k) => { if (skip.delete(k + '@' + abs) || !b[i] || HAND(pads[k].k) || (pads[k].k === 'n' ? off.notes : off.beat)) return; const l = behind(pads[k]); putPad(k, b[i] === 2, t + l); setTimeout(() => flash(k), d + l * 1000); });
   if (skip.delete('n@' + abs) || !s || s === -1 || off.tune) return;
   const l = lasts(i), nx = steps[(i + l) % N], from = s.s && abs ? prev(i) : 0, b = l + 128 * from, h = P.put(s.n + (s.a ? 128 : 0) + (nx && nx.s ? 256 : 0), b, t); if (h) h.b = b;   // its length is known already
   setTimeout(() => light(s.n, true), d); setTimeout(() => light(s.n, false), d + l * core.stepDur() * 900);
@@ -314,12 +315,20 @@ function wire(b, i) {
   b.oncontextmenu = (e) => { e.preventDefault(); if (edit && e.button === 2) { cur = i; draw(); padSheet(i); } };
   b.onpointerup = b.onpointercancel = b.onpointerleave = stop; b.onclick = (e) => { if (e.detail === 0) tap(i); };   // detail 0: a screen reader's or keyboard's click
 }
+// A tape on a pad goes onto a new tape as a recording of itself, so it can't be longer than a recording
+const asClip = {}, fits = (T) => T.pcm[0].length / T.rate <= C.MAX + 0.05;
+window.sonicTapePads = () => writePads(pads.map((p) => p.k === 't' && asClip[p.id] ? { k: 'c', c: p.c, v: p.v, name: p.name, id: asClip[p.id] } : p));
+async function toClip(id) {
+  const T = media[id]; if (!T || !T.pcm || asClip[id] || !fits(T)) return; const a = T.pcm[0], b = T.pcm[1] || a, d = new Float32Array(a.length); for (let k = 0; k < d.length; k++) d[k] = (a[k] + b[k]) / 65534;
+  const x = await C.add(d, T.rate, 'Tape', true); media[x.ref] = { clip: 1 }; asClip[id] = x.ref;
+}
+const onTape = (i, what, t) => { const p = pads[i]; if (window.SonicTape && SonicTape.recording() && p.k === 't' && asClip[p.id]) { const h = core.hit({ a: i, b: what, voice: PAD }, core.ctx().currentTime - t); if (h) h.b = what; } };
 function tapeGo(i) {   // a tape starts on the next bar of whatever is going, and stops when you tap it again
-  const p = pads[i], T = media[p.id], c = core.ctx(), now = c.currentTime; if (T.src) { const s = T.src; T.src = null; T.g.gain.setTargetAtTime(0, now, .02); s.stop(now + .15); return drawPads(); }
-  const going = Object.values(media).filter((x) => x.src), lead = core.isPlaying() ? core.state.bpm : going[0] ? going[0].bpm : 0; let at = now + .03;
-  if (core.isPlaying()) { const a = core.nowAbs(); at = now + (Math.ceil((a + .3) / 16) * 16 - a) * core.stepDur(); } else if (going[0]) { const q = 240 / going[0].bpm; at = going[0].t0 + Math.ceil((now + .04 - going[0].t0) / q) * q; }
-  const g = T.g = c.createGain(), s = T.src = c.createBufferSource(); s.buffer = bufOf(T); s.loop = !!T.loop; g.gain.value = 0.3 + p.v / 10; s.connect(g); g.connect(P.stage.seat(1)); s.start(at); T.t0 = at; s.onended = () => { if (T.src === s) { T.src = null; drawPads(); } };
-  tell(window.SonicTape && SonicTape.recording() ? 'You’ll hear this, but it won’t go on the tape you’re recording.' : lead && lead !== T.bpm ? 'Different tempos: this is ' + lead + ' and the tape is ' + T.bpm + '. They’ll drift apart as they play.' : lead ? 'It comes in on the next bar.' : 'Tap it again to stop.'); drawPads();
+  const p = pads[i], T = media[p.id], c = core.ctx(), now = c.currentTime; if (T.src) { const s = T.src; T.src = null; clearTimeout(T.next); onTape(i, 2, now); T.g.gain.setTargetAtTime(0, now, .02); s.stop(now + .15); return drawPads(); }
+  const going = Object.values(media).filter((x) => x.src), deck = window.SonicTape && SonicTape.beat(), lead = core.isPlaying() ? core.state.bpm : deck ? deck.bpm : going[0] ? going[0].bpm : 0; let at = now + .03;
+  if (core.isPlaying()) { const a = core.nowAbs(); at = now + (Math.ceil((a + .3) / 16) * 16 - a) * core.stepDur(); } else if (deck) { const q = 240 / deck.bpm; at = deck.t0 + Math.max(0, Math.ceil((now + .04 - deck.t0) / q)) * q; } else if (going[0]) { const q = 240 / going[0].bpm; at = going[0].t0 + Math.ceil((now + .04 - going[0].t0) / q) * q; }
+  const g = T.g = c.createGain(), s = T.src = c.createBufferSource(); s.buffer = bufOf(T); s.loop = !!T.loop; g.gain.value = 0.3 + p.v / 10; s.connect(g); g.connect(P.stage.seat(1)); s.start(at); T.t0 = at; toClip(p.id); const round = (n) => { const t = at + n * s.buffer.duration; T.next = setTimeout(() => { if (T.src !== s) return; onTape(i, 1, t); if (s.loop) round(n + 1); }, Math.max(0, (t - c.currentTime) * 1000 - 60)); }; round(0); s.onended = () => { if (T.src === s) { T.src = null; drawPads(); } };
+  tell(window.SonicTape && SonicTape.recording() ? fits(T) ? 'This goes on the tape you’re recording.' : 'You’ll hear this, but it’s longer than 12 seconds, so it won’t go on the tape you’re recording.' : lead && lead !== T.bpm ? 'Different tempos: this is ' + lead + ' and the tape is ' + T.bpm + '. They’ll drift apart as they play.' : lead ? 'It comes in on the next bar.' : 'Tap it again to stop.'); drawPads();
 }
 
 // ---------- changing a pad ----------
@@ -438,12 +447,12 @@ function draw() {
     b.className = 'st' + (on ? ' on' + (s.s ? ' sl' : '') + (a ? ' acc' : '') : s === -1 ? ' hold' : '') + (!P1 && sel === at ? ' sel' : ''); b.textContent = nm; b.disabled = P1 && HAND(p.k); b.setAttribute('aria-label', 'Step ' + (i + 1) + ', ' + (on ? (P1 ? p.name : nm) + (s.s ? ', slides' : '') + (a ? ', loud' : '') : s === -1 ? 'hold' : 'empty')); b.setAttribute('aria-pressed', String(P1 ? !!on : sel === at));
   });
   const two = both(); document.querySelector('.wrap').classList.toggle('short', two && innerHeight <= 500); $('padsBox').hidden = !P1 && !two; $('keysBox').hidden = P1 && !two; document.querySelector('.tabs').hidden = two;
-  $('main').className = 'panel ' + (edit ? 'editing' : 'perform') + (two ? ' both' : ''); [['mPlay', !edit], ['mEdit', edit]].forEach(([id, x]) => $(id).setAttribute('aria-pressed', String(x))); ['fill', 'beatOn', 'tuneOn'].forEach((id) => { $(id).hidden = edit; }); ['barsBox', 'wipe', 'stepBox'].forEach((id) => { $(id).hidden = !edit; }); $('undo').hidden = !edit && !undo; $('loopBox').hidden = !edit && !undo; $('what').textContent = P1 ? 'this pad' : 'the tune'; $('whenIs').hidden = P1 && HAND(p.k); $('stepName').textContent = ''; $('stepName').hidden = !P1; if (P1) { const b = el('button', 'b'), x = el('i'); x.style.setProperty('--c', COLORS[p.c]); b.append(x, el('span', '', p.name), el('em', '', 'Change ⋯')); b.setAttribute('aria-label', 'Change ' + p.name); b.onclick = () => padSheet(cur); $('stepName').appendChild(b); }
+  $('main').className = 'panel ' + (edit ? 'editing' : 'perform') + (two ? ' both' : ''); [['mPlay', !edit], ['mEdit', edit]].forEach(([id, x]) => $(id).setAttribute('aria-pressed', String(x))); ['fill', 'beatOn', 'tuneOn'].forEach((id) => { $(id).hidden = edit; }); $('notesOn').hidden = edit || !off.notes && !pads.some((p, i) => p.k === 'n' && beat[i].slice(0, len * 16).some(Boolean)); ['barsBox', 'wipe', 'stepBox'].forEach((id) => { $(id).hidden = !edit; }); $('undo').hidden = !edit && !undo; $('loopBox').hidden = !edit && !undo; $('what').textContent = P1 ? 'this pad' : 'the tune'; $('whenIs').hidden = P1 && HAND(p.k); $('stepName').textContent = ''; $('stepName').hidden = !P1; if (P1) { const b = el('button', 'b'), x = el('i'); x.style.setProperty('--c', COLORS[p.c]); b.append(x, el('span', '', p.name), el('em', '', 'Change ⋯')); b.setAttribute('aria-label', 'Change ' + p.name); b.onclick = () => padSheet(cur); $('stepName').appendChild(b); }
   const tabs = $('barTabs'); tabs.hidden = len < 2; tabs.innerHTML = ''; for (let i = 0; i < len; i++) { const b = document.createElement('button'); b.type = 'button'; b.className = 'b' + (i === bar ? ' on' : ''); b.textContent = 'Bar ' + (i + 1); b.setAttribute('aria-pressed', String(i === bar)); b.onclick = () => { bar = i; if (sel != null) sel = i * 16; draw(); }; tabs.appendChild(b); }
   kc('len').value = len; kc('rec').value = rec; kc('sw').value = swing; kc('lz').value = lazy; $('edit').hidden = P1 || sel == null; const c = sel == null ? null : steps[sel], on = c && c !== -1;
   $('aSlide').disabled = $('aLoud').disabled = !on; [['aSlide', on && c.s], ['aLoud', on && c.a]].forEach(([id, y]) => { $(id).className = 'b' + (y ? ' on' : ''); $(id).setAttribute('aria-pressed', String(!!y)); });
   $('wipe').textContent = P1 ? 'Clear beat' : 'Clear tune'; $('undo').disabled = !undo; $('fill').className = 'b' + (filling ? ' on' : ''); $('fill').textContent = filling ? '● Adding…' : '● Add to loop'; $('fill').setAttribute('aria-pressed', String(filling));
-  [['beatOn', off.beat], ['tuneOn', off.tune]].forEach(([id, x]) => { $(id).className = 'b' + (x ? ' off' : ''); $(id).textContent = (id === 'beatOn' ? 'Beat' : 'Tune') + (x ? ' off' : ' on'); $(id).setAttribute('aria-pressed', String(!x)); }); drawPads(); mark(); help();
+  [['beatOn', off.beat, 'Beat'], ['tuneOn', off.tune, 'Tune'], ['notesOn', off.notes, 'Chords']].forEach(([id, x, w]) => { $(id).className = 'b' + (x ? ' off' : ''); $(id).textContent = w + (x ? ' off' : ' on'); $(id).setAttribute('aria-pressed', String(!x)); }); drawPads(); mark(); help();
 }
 function mark() { Array.from($('steps').children).forEach((b, i) => b.classList.toggle('now', core.isPlaying() && nowAt === bar * 16 + i)); }
 function help() {
@@ -456,10 +465,10 @@ $('aRest').onclick = () => put(0); $('aHold').onclick = () => put(-1); $('aDone'
 $('aSlide').onclick = () => { snap(); steps[sel] = Object.assign({}, steps[sel], { s: !steps[sel].s }); edited(); }; $('aLoud').onclick = () => { snap(); steps[sel] = Object.assign({}, steps[sel], { a: !steps[sel].a }); edited(); };
 function setMode(on) { said = null; edit = on; sel = null; if (on) filling = false; draw(); }   // Perform: everything makes sound and nothing gets changed by accident. Edit: what the pads are, and the steps
 $('mPlay').onclick = () => setMode(false); $('mEdit').onclick = () => setMode(true);
-$('beatOn').onclick = () => { off.beat = !off.beat; edited(); }; $('tuneOn').onclick = () => { off.tune = !off.tune; edited(); };
+$('beatOn').onclick = () => { off.beat = !off.beat; edited(); }; $('tuneOn').onclick = () => { off.tune = !off.tune; edited(); }; $('notesOn').onclick = () => { off.notes = !off.notes; edited(); };
 $('wipe').onclick = () => { snap(); if (part === 'pads') beat = blank(); else steps = new Array(64).fill(0); sel = null; edited(); };
 $('undo').onclick = () => { if (!undo) return; const u = undo; snap(); steps = u.steps; beat = u.beat; len = u.len; sel = null; edited(); };   // again puts it back
-$('fill').onclick = () => { filling = !filling; P.wake(); if (filling) { snap(); sel = null; if (both()) off.beat = off.tune = false; else if (part === 'pads') off.beat = false; else off.tune = false; if (!core.isPlaying()) core.play(); } core.save(); draw(); };
+$('fill').onclick = () => { filling = !filling; P.wake(); if (filling) { snap(); sel = null; if (both()) off.beat = off.tune = off.notes = false; else if (part === 'pads') off.beat = off.notes = false; else off.tune = false; if (!core.isPlaying()) core.play(); } core.save(); draw(); };
 kc('len').onchange = () => { const n = +kc('len').value; snap(); while (len < n) { const at = len * 16; if (!steps.slice(at, at * 2).some(Boolean)) for (let i = 0; i < at; i++) steps[at + i] = copy(steps[i]); beat.forEach((b) => { if (!b.slice(at, at * 2).some(Boolean)) for (let i = 0; i < at; i++) b[at + i] = b[i]; }); len *= 2; } len = n; sel = null; edited(); };   // new bars start as a copy
 function copy(s) { return s && s !== -1 ? Object.assign({}, s) : s; }
 $('go').onclick = () => { P.wake(); if (core.isPlaying()) core.stop(); else core.play(); };
@@ -473,7 +482,7 @@ function putRecord(i) {   // drums, bass and chords on the pads, and a tune on t
   const was = { pads: pads.map(copyPad), beat: beat.map((b) => b.slice()), steps: steps.slice(), len, swing, lazy, rec, off, bpm: core.state.bpm, voice: core.voice, smp }, L = SonicRecords.loop(R), T = window.SonicTape, open = T && (T.recording() || T.layers().length) ? (T.beat() || {}).bpm || +(document.getElementById('tdSpeedNow') || { textContent: '' }).textContent.replace(/\D/g, '') : 0;
   pads.forEach((p, k) => { if (p.k === 't' && media[p.id] && media[p.id].src) tapeGo(k); }); undo = null; sel = null; bar = 0; filling = false;
   Object.keys(L.pads).forEach((k) => { const [kind, n, name, c, v, r, s] = L.pads[k]; pads[k] = kind === 'd' ? { k: 'd', n, name, c, v } : { k: 'n', s, n, r, name, c, v }; });
-  beat = L.beat; steps = L.tune; len = 4; swing = R.lazy; lazy = R.back || 0; rec = i; off = { beat: false, tune: false }; core.setTempo(R.bpm); voice(R.snd[1]);
+  beat = L.beat; steps = L.tune; len = 4; swing = R.lazy; lazy = R.back || 0; rec = i; off = { beat: false, tune: false, notes: false }; core.setTempo(R.bpm); voice(R.snd[1]);
   pads.forEach(needs); edited(); fetchAll().then(() => { if (rec === i) help(); });
   told(R.name + (i > SonicRecords.list.length ? '. ' : ' style. ') + (core.isPlaying() ? '' : 'Press Play. ') + 'To play your own tune over it, turn Tune off. To hear the real thing, look for ' + R.hear + '.' + (open && open !== R.bpm ? ' Your tape runs at ' + open + ' BPM and this beat at ' + R.bpm + '.' : ''), () => { ({ pads, beat, steps, len, swing, lazy, rec, off } = was); smp = was.smp; P.setVoice(was.voice); core.setTempo(was.bpm); edited(); told('Put back.'); });
 }

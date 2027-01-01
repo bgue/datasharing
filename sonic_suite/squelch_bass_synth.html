@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="sonic-page.css" />
 <style>
   :root { --bg: #0a0d07; --panel: #141a0f; --panel2: #222b1a; --accent: #a3e635; }
-  .mini { display: grid; grid-template-columns: repeat(16, 1fr); gap: 4px; align-items: end; height: 48px; margin-top: 10px; } .mini i { background: var(--panel2); border: 1px solid var(--line); border-radius: 4px; box-sizing: border-box; } .mini i.a { background: rgba(163,230,53,.45); } .mini i.now { background: var(--accent); }
+  .mini { cursor: pointer; display: grid; grid-template-columns: repeat(16, 1fr); gap: 4px; align-items: end; height: 48px; margin-top: 10px; } .mini i { background: var(--panel2); border: 1px solid var(--line); border-radius: 4px; box-sizing: border-box; } .mini i.a { background: rgba(163,230,53,.45); } .mini i.now { background: var(--accent); }
   .grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; margin-top: 6px; } .cell { min-height: 54px; min-width: 0; padding: 4px 0; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); font: 16px system-ui, sans-serif; touch-action: manipulation; cursor: pointer; } .cell b { display: block; } .cell small { display: block; min-height: 13px; font-size: 10px; white-space: nowrap; overflow: hidden; } .cell.a { background: #3b5216; } .cell.now { background: var(--accent); color: #0f0d0a; } .cell.sel { outline: 2px solid #fff; outline-offset: -1px; }
   .five { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-top: 8px; } .five .b { grid-column: span 2; min-height: 44px; min-width: 0; } .five .b:nth-child(n+4) { grid-column: span 3; }
   .kb .go { flex: 2; min-height: 48px; }
@@ -72,13 +72,14 @@ const K = SonicClassicPage({
   },
   onPlaying(x) { playBtn.forEach((b) => { b.textContent = x ? '■ Stop' : '▶ Play'; b.classList.toggle('on', x); }); if (!x) { step = -1; dot(); } },
   onKey(n) { const x = steps[at]; keep(); n -= 36; x.r = 0; x.o = n < 0 ? -1 : n > 12 ? 1 : 0; x.n = n - 12 * x.o; done(); },
-  top(K, box) { const d = K.el('div', 'row kb', null, box); go(d); const s = K.el('div', 'mini', null, box); s.setAttribute('aria-hidden', 'true'); for (let i = 0; i < 16; i++) strips.push(K.el('i', '', null, s)); K.choice(box, 'Wave', ['Saw', 'Square'], () => K.patch.wv, (i) => K.set('wv', i)); },
+  top(K, box) { const d = K.el('div', 'row kb', null, box); go(d); const w = K.el('button', 'b', 'Write your own', d); w.onclick = () => write(at); const s = K.el('div', 'mini', null, box); s.setAttribute('aria-hidden', 'true'); s.onclick = (e) => { const r = s.getBoundingClientRect(); write(Math.max(0, Math.min(15, Math.floor((e.clientX - r.left) / r.width * 16)))); }; for (let i = 0; i < 16; i++) strips.push(K.el('i', '', null, s)); K.choice(box, 'Wave', ['Saw', 'Square'], () => K.patch.wv, (i) => K.set('wv', i)); },
   boxes: [
-    { name: 'Steps', wide: true, tip: 'Tap a step, then a key to choose its note. Accent makes it loud. Slide runs it into the next one.', rows: [{ draw: drawSteps }] },
+    { name: 'Steps', wide: true, tip: 'Tap a step, then a key below to choose its note. Rest leaves a gap, and the gaps make the rhythm. Accent makes a note loud. Slide runs it into the next one.', rows: [{ draw: drawSteps }] },
     { name: 'Knobs', rows: [{ k: 'tu', name: 'Tuning', f: (x) => (x > 0 ? '+' : '') + x.toFixed(1) }, { k: 'co', name: 'Cutoff', f: hz }, { k: 're', name: 'Resonance' }, { k: 'en', name: 'Envelope', f: (x) => x.toFixed(1) + ' oct' }, { k: 'de', name: 'Decay', f: sec }, { k: 'ac', name: 'Accent' }, { k: 'vo', name: 'Volume' }] }
   ]
 });
 function go(d) { const b = K0(d); b.onclick = () => { K.core.initAudio(); scInit(); K.P.wake(); if (K.core.isPlaying()) K.core.stop(); else K.core.play(); }; (playBtn = playBtn || []).push(b); return b; }
+function write(i) { at = i; K.setMode(1); K.openBox(0); show(); K.say('Step ' + (i + 1) + '. Tap a key to choose its note, or Rest to leave a gap.'); }
 function K0(d) { const b = document.createElement('button'); b.type = 'button'; b.className = 'b go'; b.textContent = '▶ Play'; d.appendChild(b); return b; }
 function drawSteps(box) {
   const g = K.el('div', 'grid', null, box); cells = steps.map((x, i) => { const b = K.el('button', 'cell', null, g); b.onclick = () => { at = i; show(); }; return b; });

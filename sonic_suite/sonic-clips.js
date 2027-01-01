@@ -32,8 +32,8 @@
     if (rate === RATE) return d; const o = new OfflineAudioContext(1, Math.max(1, Math.round(d.length * RATE / rate)), RATE), s = o.createBufferSource(); s.buffer = o.createBuffer(1, d.length, rate); s.buffer.getChannelData(0).set(d); s.connect(o.destination); s.start(); return (await o.startRendering()).getChannelData(0);
   }
   async function idOf(b) { let h; try { h = new Uint8Array(await crypto.subtle.digest('SHA-256', b)); } catch (e) { h = crypto.getRandomValues(new Uint8Array(32)); } return '*' + btoa(String.fromCharCode.apply(null, h.subarray(0, 16))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
-  async function add(d, rate, name) {   // -> { ref, kept }
-    const wav = toWav((await at32(d, rate)).slice(0, RATE * MAX)), ref = await idOf(wav); mem[ref] = { at: Date.now(), name: name || 'Recording', wav };
+  async function add(d, rate, name, quiet) {   // -> { ref, kept }. quiet: leave it out of the list of recordings
+    const wav = toWav((await at32(d, rate)).slice(0, RATE * MAX)), ref = await idOf(wav); mem[ref] = { at: Date.now(), name: name || 'Recording', wav, got: quiet ? 1 : 0 };
     return { ref, kept: !!(await store('readwrite', (s) => s.put(plain(mem[ref]), ref))) };
   }
   function load(ref) {
