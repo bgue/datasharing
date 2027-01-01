@@ -4,6 +4,7 @@ import { Still } from '../edit/still';
 import { make } from '../grid/rows';
 import { button, cross } from '../script/parts';
 import { Idle } from './idle';
+import { browseWindow } from './browse';
 import type { Field, FormOptions, Kit } from './index';
 import { anyRow, called, fromIso, iso, key, listOf, numeral, several } from './index';
 import type { Entry } from './outbox';
@@ -61,12 +62,15 @@ export class Form {
   private over = false;
   private mine: RowId = -1;
   private idle: Idle | null = null;
+  /** Closes the window with earlier entries. */
+  private looking: (() => void) | null = null;
 
   constructor(private kit: Kit, private g: Grid, private sheet: Id, private options: FormOptions, private closed: () => void) {
     this.collect = !!options.mode; const form = make('form', '', { novalidate: '' });
     this.back = button('x go', '‹', () => { void this.go(this.row - 1); }, { 'aria-label': words.before, title: words.before }); this.on = button('x go', '›', () => { void this.go(this.row + 1); }, { 'aria-label': words.after, title: words.after });
-    this.back.hidden = this.on.hidden = this.where.hidden = !!options.one;
-    form.append(make('header', '', {}, this.head, this.back, this.where, this.on, ...options.only ? [] : [cross(words.close, () => { void this.leave(); })]), this.body, this.foot);
+    this.back.hidden = this.on.hidden = this.where.hidden = !!options.one || !!options.only && !options.browse;
+    const look = button('quiet look', words.look.open, () => { void this.look(); }); look.hidden = !options.browse || !!options.one && !this.collect;
+    form.append(make('header', '', {}, this.head, look, this.back, this.where, this.on, ...options.only ? [] : [cross(words.close, () => { void this.leave(); })]), this.body, this.foot);
     form.addEventListener('submit', e => { e.preventDefault(); void this.submit(); });
     this.el.append(form);
     this.el.addEventListener('keydown', e => {
@@ -79,15 +83,23 @@ export class Form {
     g.editor.commit(); g.notes.hide(); g.app.inert = true; g.root.append(this.el);
     const { clearAfter: after = 5, clearWarning: warning = 30 } = options;
     if (this.collect && after) this.idle = new Idle(this.el, after * 60_000, warning * 1000,
-      () => this.busy || this.body.inert ? 'no' : this.over ? 'go' : this.dirty && this.edited || this.handed || this.fields.some(f => f.input && f.input.value !== f.was) ? 'ask' : 'no',
+      () => this.busy || this.body.inert ? 'no' : this.looking ? 'ask' : this.over ? 'go' : this.dirty && this.edited || this.handed || this.fields.some(f => f.input && f.input.value !== f.was) ? 'ask' : 'no',
       () => { void this.go(null).catch(this.failed); });
   }
-  close() { if (this.gone) return; this.gone = true; this.idle?.close(); this.g.app.inert = false; this.el.remove(); this.closed(); }
+  close() { if (this.gone) return; this.gone = true; this.idle?.close(); this.looking?.(); this.g.app.inert = false; this.el.remove(); this.closed(); }
   private async enter(from: number) {
     // The answer may be what brings up the next question.
     if (this.kit.host.questions) { this.save(); await this.work; if (this.gone) return; }
     const next = this.fields.slice(from + 1).find(f => f.input && !f.input.hidden && !f.box.hidden)?.input;
     if (next) next.focus(); else if (this.options.service) void this.submit(); else this.foot.querySelector<HTMLElement>('.key')?.click();
+  }
+  /** Earlier entries: in the sheet, or at the service where nothing stays here. */
+  private async look() {
+    if (this.looking) return; this.looking = () => {}; this.save(); await this.work; if (this.gone) return;
+    try {
+      const close = await browseWindow(this.kit, this.sheet, this.el, this.collect ? this.options.service! : null, row => { void this.go(row).catch(this.failed); }, () => { this.looking = null; });
+      if (this.looking) this.looking = close; if (this.gone) close();
+    } catch (e) { this.looking = null; this.failed(e); }
   }
   private async leave() { this.save(); await this.work; this.close(); this.g.go({ row: this.row, col: 0 }); this.g.focus(); }
 
@@ -95,6 +107,7 @@ export class Form {
   async go(row: number | null, from?: Entry) {
     // Until the other row is there, nothing may be typed: it would go into this one.
     this.save(); this.body.inert = true; await this.work;
+    this.looking?.(); this.looking = null;
     if (this.collect) { await this.wipe(); this.over = false; this.handed = from?.id ?? null; this.mine = from?.rows[0] ?? anyRow(); if (this.gone) return; }
     const { outline, sheet, fields } = await this.kit.fields(this.sheet); if (this.gone) return;
     this.first = sheet.headings; this.rows = Math.max(0, sheet.dataRows - sheet.headings); this.region = outline.region;

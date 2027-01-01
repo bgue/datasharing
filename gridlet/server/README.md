@@ -6,20 +6,29 @@ It does four things:
 
 | | |
 |---|---|
-| **Shares a form by link** | Anyone who has the link can fill it in. Nobody can see what others wrote. |
+| **Shares a form by link** | Anyone who has the link can fill it in. Nobody can see what others wrote, unless you allow it for that form with **Let people look through the entries**. |
 | **Shares a sheet by link** | Anyone who has the link can read it and keep a copy. Nobody can change yours. |
 | **Keeps what is handed in** | You see it as a sheet with its photos, or download it as CSV. |
 | **Passes it on**, if you want | To a Google sheet, and a mail that tells you that something came. |
 
 ## Start it
 
-You need Node 22 or later, and nothing else.
+You need [Node](https://nodejs.org) 22.13 or later, and the file `gridlet-server.tgz`. Every run of the tests on GitHub has it, under *Artifacts*.
 
 ```
-cd shell && npm ci && node build.mjs     # needs the compiled core, see the main guide
-node ../server/build.mjs                 # makes server/out/
-node --disable-warning=ExperimentalWarning ../server/out/main.mjs --data ./data
+npx ./gridlet-server.tgz
 ```
+
+That is all. Or unpack it: on Windows, double-click `start.cmd`; on a Mac, `start.command`.
+
+**On the internet, with Docker:** unpack it, point your domain at the machine, and run this inside the folder. It gets its https certificate by itself and starts again after a reboot.
+
+```
+DOMAIN=forms.example.org docker compose up -d
+docker compose logs server        # shows your key, the first time
+```
+
+**To make the file yourself:** `cd shell && npm ci && node build.mjs && node ../server/build.mjs`. It needs the compiled core, see the main guide.
 
 The first time, it shows **your key**. Write it down: it isn't shown again. Open `http://127.0.0.1:8080/`, give the key, choose a file saved by Gridlet, and make a link.
 
@@ -109,6 +118,7 @@ A form is also an ordinary service. `POST /f/<form>/entries` takes the messages 
 | `POST /api/forms` | `{ book, sheet, title?, ends?, look? }`. With `look: true` it only tells what would go out |
 | `POST /api/forms/<form>` | `{ closed?, ends? }`, `ends` in milliseconds or `null` |
 | `DELETE /api/forms/<form>` | With all its entries |
+| `POST /api/forms/<form>` | `{ "browse": true }` lets everyone with the link read the entries, with `GET /f/<form>/entries?find=<text>&before=<n>`. Also `closed` and `ends` |
 | `GET /api/forms/<form>/entries?after=<n>` | Up to 1,000 at a time, fewer if they are big. Ask on, from the last `n`, until none come |
 | `DELETE /api/forms/<form>/entries/<n>` | One entry |
 | `GET /api/forms/<form>/entries/<n>/<photo>` | One photo |

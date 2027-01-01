@@ -123,12 +123,17 @@ Other parts are `cell`, `row-number`, `total`, `selection`, `line`, `button`, `m
 | `book` | A saved book, your rows, or CSV text |
 | `rowKey` | The column with your own ids |
 | `keep` | Saves on this device, under this name |
+| `style: 'professional'` | The look for work: blue, smaller, quieter. Your CSS still wins |
+| `titles: false` | Leaves out the columns' names |
+| `addresses: false` | Leaves out row numbers and column letters. What is left is a plain table |
+| `line: false`, `search: false` | Leaves out the line on top, or the search window |
 | `readOnly: true` | People can look and copy, not change. Your code still can |
 | `region: 'de-DE'` | How dates and numbers are read and shown |
 | `scripts: true` | People can write scripts, put dialogs together, and give them buttons |
 | `services` | Your web addresses that scripts and forms may use |
 | `extensions: ['files', 'excel', 'forms']` | People can open and save files; Excel files; forms that wait while offline. Each is downloaded when first used |
 | `forms: { Visits: { service: 'clinic', mode: 'collect' } }` | A shared tablet: one blank form after another. Nobody sees earlier entries, and each is forgotten once your service accepts it. A form left alone clears itself after 5 minutes: `clearAfter: 10` for another time, `clearAfter: false` for never, and `clearWarning: 60` for a longer warning, in seconds |
+| `forms: { Visits: { browse: true } }` | People can look through earlier entries and search them. Off if left out. With `mode: 'collect'` your service must answer `GET <url>?find=…&before=…` with `{ rows: [{ values, came }], next }` |
 | `forms: { Visits: { photoSize: 1600 } }` | A column can ask for a photo (**Do… → Check what goes in…**). It is made this small, in pixels, before it leaves the device, and where it was taken is left out |
 | `extensions: ['survey']` | People can also open and save SurveyJS forms. Brings `forms` and `questions` |
 | `services: { shop: { url, answers: 'plain', accept: 'any' } }` | Sends what SurveyJS would send: one flat object for each entry, and any 2xx answer is a yes |

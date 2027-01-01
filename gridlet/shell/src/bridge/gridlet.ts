@@ -36,6 +36,8 @@ export interface Options {
   keep?: string;
   /** People may write scripts: there is a Do… button. Buttons that run them work without this. */
   scripts?: boolean;
+  /** `professional`: for work. Smaller and quieter; answers, files and what people can do stay the same. Your CSS still wins. */
+  style?: 'friendly' | 'professional';
   /** `false` leaves out the line above the sheet, with what is in the cell and the Do… button. */
   line?: boolean;
   /** `false` leaves out the columns' names above them. */

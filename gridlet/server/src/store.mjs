@@ -15,11 +15,13 @@ export class Store {
       CREATE TABLE IF NOT EXISTS photos (entry INTEGER NOT NULL REFERENCES entries(n) ON DELETE CASCADE, name TEXT NOT NULL, data BLOB NOT NULL, PRIMARY KEY (entry, name)) STRICT;
       CREATE TABLE IF NOT EXISTS passes (form TEXT NOT NULL REFERENCES forms(id) ON DELETE CASCADE, kind TEXT NOT NULL, state TEXT NOT NULL, PRIMARY KEY (form, kind)) STRICT;
       CREATE TABLE IF NOT EXISTS sheets (id TEXT PRIMARY KEY, title TEXT NOT NULL, notes TEXT NOT NULL, size INTEGER NOT NULL, data BLOB NOT NULL, made INTEGER NOT NULL, ends INTEGER, closed INTEGER NOT NULL DEFAULT 0) STRICT;`);
+    // Files from before there was this choice.
+    if (!db.prepare('SELECT 1 FROM pragma_table_info(\'forms\') WHERE name = \'browse\'').get()) db.exec('ALTER TABLE forms ADD COLUMN browse INTEGER NOT NULL DEFAULT 0');
     const q = sql => db.prepare(sql);
     this.q = {
       fact: q('SELECT value FROM facts WHERE name = ?'), know: q('INSERT INTO facts VALUES (?, ?) ON CONFLICT (name) DO UPDATE SET value = excluded.value'),
-      form: q('SELECT * FROM forms WHERE id = ?'), forms: q('SELECT id, title, questions, notes, made, ends, closed, (SELECT count(*) FROM entries WHERE form = forms.id) AS entries, (SELECT max(came) FROM entries WHERE form = forms.id) AS latest FROM forms ORDER BY made DESC, rowid DESC'),
-      share: q('INSERT INTO forms (id, title, sheet, book, questions, notes, made, ends) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'), set: q('UPDATE forms SET closed = ?, ends = ? WHERE id = ?'), drop: q('DELETE FROM forms WHERE id = ?'),
+      form: q('SELECT * FROM forms WHERE id = ?'), forms: q('SELECT id, title, questions, notes, made, ends, closed, browse, (SELECT count(*) FROM entries WHERE form = forms.id) AS entries, (SELECT max(came) FROM entries WHERE form = forms.id) AS latest FROM forms ORDER BY made DESC, rowid DESC'),
+      share: q('INSERT INTO forms (id, title, sheet, book, questions, notes, made, ends) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'), set: q('UPDATE forms SET closed = ?, ends = ?, browse = coalesce(?, browse) WHERE id = ?'), back: q('SELECT n, came, rows FROM entries WHERE form = ? AND n < ? ORDER BY n DESC'), drop: q('DELETE FROM forms WHERE id = ?'),
       has: q('SELECT row_ids FROM entries WHERE form = ? AND key = ?'), add: q('INSERT INTO entries (form, key, came, saved, row_ids, rows) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (form, key) DO NOTHING'),
       held: q('SELECT count(*) AS n, coalesce(sum(length(CAST(rows AS BLOB))), 0) + (SELECT coalesce(sum(length(data)), 0) FROM photos WHERE entry IN (SELECT n FROM entries WHERE form = ?1)) AS bytes FROM entries WHERE form = ?1'), list: q('SELECT n, came, saved, rows FROM entries WHERE form = ? AND n > ? ORDER BY n LIMIT ?'), forget: q('DELETE FROM entries WHERE form = ? AND n = ?'), forgetMany: q('DELETE FROM entries WHERE form = ? AND came BETWEEN ? AND ?'),
       passes: q('SELECT form, kind, state FROM passes'), pass: q('INSERT INTO passes VALUES (?, ?, ?) ON CONFLICT (form, kind) DO UPDATE SET state = excluded.state'), dropPass: q('DELETE FROM passes WHERE form = ? AND kind = ?'), after: q('SELECT count(*) AS n FROM entries WHERE form = ? AND n > ?'), newest: q('SELECT coalesce(max(n), 0) AS n FROM entries WHERE form = ?'),
@@ -32,10 +34,10 @@ export class Store {
   newKey() { const key = randomBytes(24).toString('base64url'); this.q.know.run('key', hash(key)); return key; }
   hasKey() { return !!this.q.fact.get('key'); }
   isKey(key) { const kept = this.q.fact.get('key')?.value; return !!kept && timingSafeEqual(Buffer.from(kept), hash(key)); }
-  form(id) { const f = this.q.form.get(id); return f && { ...f, questions: JSON.parse(f.questions), notes: JSON.parse(f.notes), closed: !!f.closed }; }
-  forms() { return this.q.forms.all().map(f => ({ ...f, questions: JSON.parse(f.questions), notes: JSON.parse(f.notes), closed: !!f.closed })); }
+  form(id) { const f = this.q.form.get(id); return f && { ...f, questions: JSON.parse(f.questions), notes: JSON.parse(f.notes), closed: !!f.closed, browse: !!f.browse }; }
+  forms() { return this.q.forms.all().map(f => ({ ...f, questions: JSON.parse(f.questions), notes: JSON.parse(f.notes), closed: !!f.closed, browse: !!f.browse })); }
   share({ title, sheet, book, questions, notes, ends }) { const id = random(); this.q.share.run(id, title, sheet, JSON.stringify(book), JSON.stringify(questions), JSON.stringify(notes), Date.now(), ends ?? null); return id; }
-  set(id, closed, ends) { return this.q.set.run(+closed, ends ?? null, id).changes > 0; }
+  set(id, closed, ends, browse) { return this.q.set.run(+closed, ends ?? null, browse === undefined ? null : +browse, id).changes > 0; }
   drop(id) { this.#held.delete(id); return this.#gone(this.q.drop.run(id)) > 0; }
   /** Deleted is gone from the disk too, not only from the lists: the log beside the file still held it. */
   #gone({ changes }) { if (changes) this.db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); return changes; }
@@ -56,6 +58,15 @@ export class Store {
   held(form) { let h = this.#held.get(form); if (!h) this.#held.set(form, h = { ...this.q.held.get(form) }); return h; }
   /** Some of them, in order: up to 1,000, and fewer if they are big. */
   entries(form, after = 0, bytes = 4e6) { const out = []; let size = 0; for (const e of this.q.list.iterate(form, after, 1000)) { size += e.rows.length; out.push({ ...e, rows: JSON.parse(e.rows) }); if (size > bytes) break; } return out; }
+  /** The latest first, those with `text` in an answer. Looks through a part at a time: `next` is where to go on, also if this part had none. */
+  browse(form, text, before, most = 25, looks = 1000, bytes = 2e6) {
+    const rows = [], want = text.toLowerCase(), says = v => Array.isArray(v) ? v.some(says) : v !== null && typeof v !== 'object' && String(v).toLowerCase().includes(want); let n = 0, size = 0;
+    for (const e of this.q.back.iterate(form, before)) {
+      if (rows.length >= most || n++ >= looks || size > bytes) return { rows, next: before }; size += e.rows.length; before = e.n;
+      for (const values of JSON.parse(e.rows)) if (!want || Object.values(values).some(says)) rows.push({ came: e.came, values });
+    }
+    return { rows, next: null };
+  }
   *all(form) { for (let n = 0, some; (some = this.entries(form, n)).length; n = some.at(-1).n) yield* some; }
   forget(form, n) { this.#held.delete(form); return this.#gone(this.q.forget.run(form, n)) > 0; }
   /** Those that came in this time, both ends included. Says how many. */

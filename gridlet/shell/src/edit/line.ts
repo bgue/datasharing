@@ -20,7 +20,7 @@ export class Line {
       this.el.append(b);
     }
     if (g.options.onDo) {
-      const b = make('button', 'do', { type: 'button', part: 'button' }, words.do);
+      const b = make('button', 'do', { type: 'button', part: 'button' }, g.options.style === 'professional' ? words.actions : words.do);
       b.addEventListener('click', () => { g.editor.commit(); g.options.onDo!(); });
       this.el.append(b);
     }

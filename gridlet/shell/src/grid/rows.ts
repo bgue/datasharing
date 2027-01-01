@@ -119,7 +119,7 @@ export class Rows {
   private number(row: Row, r: number, place: number) {
     row.row = r; row.place = place;
     row.el.setAttribute('aria-rowindex', String(r + 2));
-    row.num.textContent = String(r + 1);
+    row.num.textContent = String(r + 1); row.el.classList.toggle('top', r < (this.s.layout.headings ?? 0));
   }
   private put(row: Row) {
     const { rows, shift, head } = this.s, top = rows.start(row.place) + (row.pinned ? 0 : head + shift), h = rows.size(row.place);
@@ -160,6 +160,8 @@ export class Rows {
         if (style.look) part += ' ' + partOf(style.look);
         if (kind === KIND.number || kind === KIND.date) cls += ' num';
         else if (kind === KIND.problem && !echo) { cls += ' num bad'; part += ' problem'; css += 'color:var(--bad)!important;'; label = words.problemIs(text); text = words.problem; }
+        // A title sits over its numbers.
+        if (row.row < (layout.headings ?? 0) && !style.align && this.numeric.has(col)) cls = cls.replace(/ num|$/, ' num');
         if (flags & FLAG.exception) cls += ' own';
         if (flags & FLAG.stale && !echo) cls += ' stale';
         if (flags & FLAG.failed) { cls += ' fail'; if (kind !== KIND.problem) part += ' problem'; }

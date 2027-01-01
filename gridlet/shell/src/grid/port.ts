@@ -42,6 +42,8 @@ export interface Layout {
   rows: { row: number; px: number }[];
   /** How many of the first rows and columns stay in view. */
   pins?: { rows: number; cols: number };
+  /** How many of the first rows are titles. */
+  headings?: number;
   /** Hidden rows as runs of positions, in order. */
   hidden: Run[];
   /** One past the last row and column that hold anything. With `more`, columns further right may too: nobody has looked. */

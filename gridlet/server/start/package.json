@@ -1,0 +1,9 @@
+{
+  "name": "gridlet-server",
+  "version": "0.0.0",
+  "description": "Shares Gridlet forms and sheets by link, and keeps what people hand in.",
+  "license": "MIT",
+  "type": "commonjs",
+  "bin": { "gridlet-server": "start.cjs" },
+  "engines": { "node": ">=22.13" }
+}

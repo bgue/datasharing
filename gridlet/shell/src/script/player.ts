@@ -42,6 +42,7 @@ const LONGEST = 2 ** 31 - 1; // of a timer, ms
 
 /** Runs scripts for a person: the buttons in the line, the questions, Stop, and what went wrong. */
 export class Player {
+  private sizes: ResizeObserver;
   private keys = make('div', 'buttons', { role: 'group', 'aria-label': words.buttons });
   private list: Button[] = [];
   private busy: { what: string; timer: number; from: Element | null } | null = null;
@@ -74,6 +75,8 @@ export class Player {
   constructor(private g: Grid, private needs: Needs) {
     try { const s = new CSSStyleSheet(); s.replaceSync(css); g.root.adoptedStyleSheets.push(s); } catch { g.root.append(make('style', '', {}, css)); }
     g.line.el.insertBefore(this.keys, g.line.el.querySelector('.do'));
+    // A fade says that there are more.
+    const cut = () => { const k = this.keys; k.classList.toggle('cut', k.scrollLeft + k.clientWidth < k.scrollWidth - 2); }; this.keys.addEventListener('scroll', cut, { passive: true }); this.sizes = new ResizeObserver(cut); this.sizes.observe(this.keys);
     this.draw();
     addEventListener('online', this.online); addEventListener('offline', this.offline);
   }
@@ -93,7 +96,7 @@ export class Player {
   }
   /** There will be something to run, so they can come now. */
   private soon() { if (!this.windows) this.ready().catch(() => {}); }
-  destroy() { this.gone = true; this.due = []; clearTimeout(this.moved); removeEventListener('online', this.online); removeEventListener('offline', this.offline); this.finished(); }
+  destroy() { this.gone = true; this.sizes.disconnect(); this.due = []; clearTimeout(this.moved); removeEventListener('online', this.online); removeEventListener('offline', this.offline); this.finished(); }
 
   /** Opens the script editor, at a mistake if there is one. */
   async write(wrong?: Wrong) { await (await this.tools())?.open(wrong); }

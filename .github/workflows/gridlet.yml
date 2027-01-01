@@ -86,6 +86,10 @@ jobs:
       # What developers download: one folder with the files, types, guide and example.
       - uses: actions/upload-artifact@v4
         with: { name: gridlet-package, path: gridlet/shell/package/*.*, retention-days: 90 }
+      - run: node ../server/build.mjs
+      - run: docker build -q -t gridlet-server ../server/out && docker run -d --name server -p 8080:8080 gridlet-server && for i in $(seq 30); do curl -sf -o /dev/null http://127.0.0.1:8080/ && exit 0; sleep 1; done; docker logs server | grep -v '^    '; exit 1
+      - uses: actions/upload-artifact@v4
+        with: { name: gridlet-server, path: gridlet/server/gridlet-server.tgz, retention-days: 90 }
 
   chrome:
     name: Chrome's engine

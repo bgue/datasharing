@@ -6,7 +6,7 @@ import { Line } from '../edit/line';
 import { Notes } from '../edit/note';
 import { cellName, type Pos, type Rect, rectName, rectOf, Shown, toRange, toRef } from './address';
 import { Axis, Scroll } from './axis';
-import { contrast, css } from './look';
+import { contrast, css, professional } from './look';
 import { pointer } from './pointer';
 import { COLS, KIND, type Layout, type News, type Port, type Result, ROWS } from './port';
 import { make, Rows, type Scene } from './rows';
@@ -20,6 +20,8 @@ export interface GridOptions {
   titles?: boolean;
   /** `false` leaves out the letters and the row numbers. */
   addresses?: boolean;
+  /** For work: smaller, quieter, and with a blue that means something. */
+  style?: 'friendly' | 'professional';
   /** Leaves out the book's own styles, so that only the page's CSS counts (SPEC 7.3). */
   lockStyles?: boolean;
   /** Do… was pressed, or Ctrl/Cmd+K. Without it there is no Do… button. */
@@ -121,9 +123,10 @@ export class Grid {
   announce(text: string) { this.live.textContent = text; }
 
   private style() {
+    const pro = this.options.style === 'professional', all = pro ? css + professional : css; this.app.classList.toggle('pro', pro);
     // A style sheet object works even where the page's security policy forbids <style>.
-    try { const s = new CSSStyleSheet(); s.replaceSync(css); this.root.adoptedStyleSheets = [s]; }
-    catch { this.root.append(make('style', '', {}, css)); }
+    try { const s = new CSSStyleSheet(); s.replaceSync(all); this.root.adoptedStyleSheets = [s]; }
+    catch { this.root.append(make('style', '', {}, all)); }
   }
   private warn() {
     const s = getComputedStyle(this.app), ratio = contrast(s.color, s.backgroundColor);

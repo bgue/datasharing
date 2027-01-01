@@ -84,8 +84,8 @@ test('columns: name one, use the name, add and delete, also after others have co
   await field.fill('sum]'); await s.key('Enter'); await s.dialog.locator('.wrong:not([hidden])').waitFor(); await shot(p, 'name');
   await field.fill('price'); await s.key('Enter'); await until(() => s.dialog.count(), 0); await until(() => s.head(2).locator('b').textContent(), 'price');
   await s.cell(6, 0).click(); await p.keyboard.type('=sum(price)'); await s.key('Enter'); await until(async () => (await s.all('a7'))[0][0], 8.5);
-  await s.right(s.head(2), 'Sort by price, smallest first'); await until(async () => (await s.all('c1:c4')).flat(), ['Price', 1, 2.5, 5]);
-  await s.right(s.head(1), 'Delete column B'); await s.have([TOP, ICE, TEA, JAM], 'deleted'); await s.right(s.head(1), 'Add up price'); await until(() => s.root.locator('.tots [aria-colindex="3"]').textContent(), '8.5');
+  await s.right(s.head(2), 'Sort by "price", smallest first'); await until(async () => (await s.all('c1:c4')).flat(), ['Price', 1, 2.5, 5]);
+  await s.right(s.head(1), 'Delete column B'); await s.have([TOP, ICE, TEA, JAM], 'deleted'); await s.right(s.head(1), 'Add up "price"'); await until(() => s.root.locator('.tots [aria-colindex="3"]').textContent(), '8.5');
   await s.number(1).click({ button: 'right' }); await s.item('Add a row below').waitFor(); await s.item('Delete this row').click(); await s.have([TOP, TEA, JAM, NONE], 'row');
 });
 

@@ -4,7 +4,7 @@ import type { Grid } from '../grid/grid';
 import { make } from '../grid/rows';
 import type { Stage } from '../bridge/view';
 import { box, button, cross } from '../script/parts';
-import { type Action, actions, area, type Around, elsewhere, placeOf } from './actions';
+import { type Action, actions, area, type Around, elsewhere, grouped, placeOf } from './actions';
 import { filterAgain, filterWindow, showAll, Strip } from './filter';
 import { files } from './files';
 import { css } from './look';
@@ -80,7 +80,8 @@ export class Menu {
       const typed = field.value.toLowerCase().split(/\s+/).filter(Boolean), [go, seek] = ((e: Action[]) => e.length > 1 ? e : [undefined, e[0]])(elsewhere(g, field.value));
       const show = [...go ? [go] : [], ...all.filter(a => typed.every(w => a.label.toLowerCase().includes(w))), ...seek ? [seek] : []];
       first = typed.length ? show[0] : undefined;
-      acts.replaceChildren(...show.map(a => { const b = button(a === first ? 'first' : '', a.label, () => this.do(list, a)); if (a.key) b.append(make('kbd', '', {}, a.key)); return b; }));
+      const item = (a: Action) => { const b = button(a === first ? 'first' : '', a.label, () => this.do(list, a)); if (a.key) b.append(make('kbd', '', {}, a.key)); return b; };
+      acts.replaceChildren(...typed.length ? show.map(item) : grouped(all, g).flatMap(([title, l]) => [...title ? [make('h3', '', {}, title)] : [], ...l.map(item)]));
       acts.scrollTop = 0;
     };
     field.addEventListener('input', draw);

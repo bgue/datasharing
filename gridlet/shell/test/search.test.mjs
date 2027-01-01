@@ -11,7 +11,7 @@ let browser, site, where;
 before(async () => {
   const page = '<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><title>t</title><script type=module src=/test.js></script><link rel=stylesheet href=/test.css><body>';
   const { outputFiles: [{ text }] } = await build({ entryPoints: [new URL('../src/menu/where.ts', import.meta.url).pathname], bundle: true, write: false, format: 'esm' }); where = await import('data:text/javascript;base64,' + Buffer.from(text).toString('base64'));
-  [browser, site] = await Promise.all([launch(), readFile(new URL('join/page.js', import.meta.url)).then(js => serve({ core: process.env.GRIDLET_CORE ?? buildCore(), more: { '/test.html': page, '/test.css': 'body{margin:8px;font-family:Arial}#a>grid-let{height:420px}', '/test.js': String(js).replace('new GridView()', 'new GridView({ scripts: options.scripts, titles: options.titles, addresses: options.addresses, line: options.line })') } }))]);
+  [browser, site] = await Promise.all([launch(), readFile(new URL('join/page.js', import.meta.url)).then(js => serve({ core: process.env.GRIDLET_CORE ?? buildCore(), more: { '/test.html': page, '/own.css': 'grid-let{--accent:#d9480f;--size:14px;--row-height:40px}', '/test.css': 'body{margin:8px;font-family:Arial}#a>grid-let{height:420px}', '/test.js': String(js).replace('new GridView()', 'new GridView({ scripts: options.scripts, titles: options.titles, addresses: options.addresses, line: options.line, style: options.style })') } }))]);
 });
 after(async () => { await browser?.close(); site?.close(); });
 const until = async (f, want, what = '') => { let got; const stop = Date.now() + 6000; for (;;) { got = await f(); try { assert.deepEqual(got, want); return; } catch (e) { if (Date.now() > stop) { e.message = `${what} ${e.message}`; throw e; } } await new Promise(r => setTimeout(r, 20)); } };
@@ -81,3 +81,9 @@ test('on a phone, in a sheet that can\'t be changed, and for the page around it'
   const off = await open(t, { search: false }); await off.root.getByRole('button', { name: 'Do…' }).click(); assert.equal(await off.dialog.getByRole('button', { name: 'Search this sheet…' }).count(), 0);
 });
 void formula;
+
+test('the professional look: other values for the same names, and a page\'s own still win', async t => {
+  const s = await open(t, { style: 'professional', scripts: true }), look = () => s.p.evaluate(() => { const r = T.el.querySelector('grid-let').shadowRoot, css = (q, k) => getComputedStyle(r.querySelector(q))[k]; return [css('.body .row', 'height'), css('.app', 'fontSize'), css('.frame', 'borderTopColor'), r.querySelector('.do').textContent]; });
+  await s.root.locator('[aria-rowindex="4"]>[aria-colindex="3"]').click(); await until(look, ['28px', '13px', 'rgb(31, 95, 209)', 'Actions']); await s.shot('professional'); await s.p.addStyleTag({ url: '/own.css' }); await until(look, ['40px', '14px', 'rgb(217, 72, 15)', 'Actions']);
+  await s.root.getByRole('button', { name: 'Actions' }).click(); await until(async () => (await s.dialog.locator('.acts h3').allTextContents()).slice(0, 5), ['Column "unit price"', 'Row 3', 'Cells', 'Sheet', 'Show and hide']);
+});

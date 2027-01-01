@@ -405,20 +405,34 @@ A host can lock appearance (`features: { styling: false }`), which ignores level
 - A page's CSS can't cross into an iframe, so iframe mode takes the same CSS as text through the `css` option, limited to the properties above.
 - Books store styles as checked data, never as raw CSS, so a file from a stranger can't restyle or load anything in the host.
 
-### 7.4 Professional style (optional)
+### 7.4 Professional style (built, optional)
 
-Embedded sheets will mostly be used at work. A host can set `style: 'professional'`, which changes the presentation only:
+Embedded sheets will mostly be used at work. `style: 'professional'`, or `<grid-let professional>`, changes only how it looks:
 
 | | Friendly (default) | Professional |
 |---|---|---|
-| Hints and offers | Shown as they become useful | Off, except warnings about losing data |
-| Suggestions in **Do…** | Everyday starters first | Recently used first |
-| Wording | "Can't add "apple", because it isn't a number" | Short, with the familiar code: "#VALUE! Text in a sum" |
-| Function suggestions | Plain names first | Excel names first |
-| Starter examples | Offered in an empty sheet | None |
-| Spacing | Roomy | Compact with a mouse; touch targets stay 44 px |
+| Colour | Yellow accent | Blue accent, grey band behind headings and numbers |
+| Size with a mouse | 15 px letters, 36 px rows | 13 px letters, 28 px rows |
+| Touch | 44 px | 44 px |
+| Selection | Black frame, yellow tint | Blue frame, pale blue tint |
+| Script buttons | Filled | Outlined |
+| The button for everything | **Do…** | **Actions** |
+| Scripts | In the sheet's typeface | In a typeface for code |
+| Form questions | As the columns are called | With a capital |
 
-**It never changes** answers, formulas, scripts, the file, undo, permissions, privacy or accessibility. A book made in one style opens unchanged in the other. It is one word list and a few settings, not a second product.
+Your own CSS still wins over either. Besides the values in 7.3 there are:
+
+| | |
+|---|---|
+| `--on-accent`, `--soft`, `--bad` | Letters on the accent; quieter letters; problems |
+| `--head`, `--field`, `--frame` | The band of the headings; edges of fields; the frame of the selection |
+| `--round`, `--wide` | Corners of buttons and fields, and of dialogs |
+| `--strength` | How strong the tint of a selection is, such as `10%` |
+| `--say`, `--press` | Letters and the height of buttons in dialogs |
+
+**It never changes** answers, formulas, scripts, the file, undo, permissions, privacy or accessibility. It is one list of values and a few rules, not a second product.
+
+*Not built:* familiar codes such as `#VALUE!` in place of sentences, Excel's function names first, and recently used actions first.
 
 ## 8. Forms, services and offline
 
@@ -457,6 +471,15 @@ A form is another view of a sheet: one row at a time, one field per column. Ther
                               ▲      │ no connection, or 5xx
                               └──────┘ try again, waiting longer each time
 ```
+
+#### Looking through earlier entries (built, off by default)
+
+`browse: true` for a form adds **Earlier entries**: a list, the latest first, with a search box.
+
+- **Where the entries are rows of the sheet**, choosing one opens it in the form.
+- **With `mode: 'collect'`** nothing stays on the device, so they come from the service, to read only: `GET <url>?find=<text>&before=<where>` gives `{ "rows": [{ "values": { "name": "Ann" }, "came": 1767225600000 }], "next": 120 }`. `next` is where to go on, or `null` at the end; a part may be empty. What was searched for is in the address, so a service shouldn't keep a log of those.
+- **Without it**, a form that stands alone (`only`) shows only new entries and the one being made.
+- **With our small server**, the owner switches it on for each form. Everyone with the link then sees every answer, but no photos, and the page says so first.
 
 ### 8.3 Submitting
 

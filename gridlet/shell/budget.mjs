@@ -12,7 +12,7 @@ const budgets = [
   { what: 'the search window', files: ['gridlet-search.js'], limit: 5 },
   { what: 'opening and saving files', files: ['gridlet-files.js'], limit: 11 },
   { what: 'the excel extension', files: ['gridlet-excel.js'], limit: 20 },
-  { what: 'the forms extension', files: ['gridlet-forms.js'], limit: 19 },
+  { what: 'the forms extension', files: ['gridlet-forms.js'], limit: 21 },
   { what: 'the questions extension', files: ['gridlet-questions.js'], limit: 3 },
   { what: 'the SurveyJS extension', files: ['gridlet-survey.js'], limit: 12 },
 ];

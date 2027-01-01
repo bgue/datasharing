@@ -33,6 +33,11 @@ export interface FormOptions {
   one?: boolean;
   /** People see only the form, never the sheet behind it. */
   only?: boolean;
+  /**
+   * People can look through earlier entries and search them. Off if left out: then a form that stands alone (`only`) shows nothing but new entries
+   * and the one being made. With `mode: 'collect'` they are read from the service, which must answer `GET url?find=…&before=…`.
+   */
+  browse?: boolean;
   /** One blank form after another, for a tablet that people share. Nobody sees earlier entries or the sheet, the book isn't kept on the device, and an entry is forgotten once the service has accepted it. Needs `service`. */
   mode?: 'collect';
   /** With `mode: 'collect'`: a form that nobody has touched for this many minutes clears itself. 5 if left out; `false` for never. */

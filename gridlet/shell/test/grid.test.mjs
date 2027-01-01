@@ -248,13 +248,13 @@ describe('input methods', () => {
 describe('looks', () => {
   test("a page's CSS styles the parts; the book's own styles win; marks can't be hidden", async t => {
     const g = await sheet(t, 'stall', { setup: { styles: { 0: { look: 'Unit price', ink: '#1b6e37' }, 1: { format: '0.00' } } } });
-    await g.type('=1/0'); await g.press('Enter'); await g.calm();
+    await g.type('=1/0'); await g.press('Enter'); await g.press('Shift+ArrowDown'); await g.calm();
     const got = await g.run(() => {
       const s = new CSSStyleSheet(); s.replaceSync(`grid-let{--ink:#222;--row-height:50px;--accent:#d9480f} grid-let::part(cell){color:blue;letter-spacing:1px;background:white} grid-let::part(heading){text-transform:uppercase} grid-let::part(style-unit-price){font-style:italic;color:red} grid-let::part(problem){color:gray}`); document.adoptedStyleSheets = [s];
       const at = (r, c) => getComputedStyle(grid.root.querySelector(`[aria-rowindex="${r + 2}"] > [aria-colindex="${c + 2}"]`)), a = at(1, 0), b = at(1, 1), bad = at(0, 0);
-      return { named: a.color, italic: a.fontStyle, host: b.color, spacing: b.letterSpacing, tint: a.backgroundImage !== 'none', bad: bad.color !== 'rgb(128, 128, 128)', heading: getComputedStyle(grid.root.querySelector('.heading')).textTransform };
+      return { named: a.color, italic: a.fontStyle, host: b.color, spacing: b.letterSpacing, tint: at(2, 0).backgroundImage !== 'none', active: a.backgroundImage === 'none' && getComputedStyle(grid.root.querySelector('.frame')).borderTopWidth, bad: bad.color !== 'rgb(128, 128, 128)', heading: getComputedStyle(grid.root.querySelector('.heading')).textTransform };
     });
-    assert.deepEqual(got, { named: 'rgb(27, 110, 55)', italic: 'italic', host: 'rgb(0, 0, 255)', spacing: '1px', tint: true, bad: true, heading: 'uppercase' });
+    assert.deepEqual(got, { named: 'rgb(27, 110, 55)', italic: 'italic', host: 'rgb(0, 0, 255)', spacing: '1px', tint: true, active: '2px', bad: true, heading: 'uppercase' });
     await g.calm(); assert.equal(await g.run(() => grid.root.querySelector('.body .row').offsetHeight), 50, 'the row height is live'); await g.shot('host-css');
   });
   test('the font comes from the page, and low contrast is warned about', async t => {

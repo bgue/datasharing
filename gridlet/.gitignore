@@ -4,3 +4,4 @@ dist/
 *.wasm
 out/
 package/
+*.tgz

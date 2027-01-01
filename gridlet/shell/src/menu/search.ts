@@ -9,10 +9,10 @@ import { button, cross } from '../script/parts';
 import { type Group, type How, type Line, quoted, read, told, write } from './where';
 
 export const words = {
-  title: 'Search this sheet', close: 'Close', show: 'Show the rows where', all: 'all of these are true', any: 'any of these is true', column: 'Column', how: 'How', value: 'Value', line: 'Add a line', group: 'Add a group', inGroup: 'Group', removeLine: 'Remove this line', removeGroup: 'Remove this group',
+  andWhere: 'and where', orWhere: 'or where', title: 'Search this sheet', close: 'Close', show: 'Show the rows where', all: 'all of these are true', any: 'any of these is true', column: 'Column', how: 'How', value: 'Value', line: 'Add a line', group: 'Add a group', inGroup: 'Group', removeLine: 'Remove this line', removeGroup: 'Remove this group',
   letter: (l: string) => `Column ${l}`, formula: 'As a formula', own: 'This formula is your own. It can\'t be shown as lines.', lines: 'Start again with lines', clear: 'Show all rows', search: 'Search', fill: 'Fill this in first.', number: 'That needs a number, such as 10.', nothing: 'Nothing on this sheet to search yet.',
   hows: { is: 'is', is_not: 'is not', has: 'has this in it', has_not: 'doesn\'t have this in it', more: 'is more than', less: 'is less than', least: 'is at least', most: 'is at most', blank: 'is blank', not_blank: 'is not blank' } satisfies Record<How, string>,
-  dates: { more: 'is after', less: 'is before', least: 'is on or after', most: 'is on or before' } as Partial<Record<How, string>>, yes: 'Yes', no: 'No',
+  dates: { more: 'is after', less: 'is before', least: 'is on or after', most: 'is on or before' } as Partial<Record<How, string>>, yes: 'TRUE', no: 'FALSE', // as the sheet shows them
 };
 type Kind = 'text' | 'number' | 'date' | 'bool';
 interface Column { word: string; label: string; kind: Kind }
@@ -55,10 +55,12 @@ export async function searchWindow(g: Grid, dialog: HTMLDialogElement, region: s
     const me: Shown = { el, read: loud => { if (how === 'blank' || how === 'not_blank') return { of: col.word, how, value: '' }; const v = value(loud); return v === null ? null : { of: col.word, how, value: v }; } }; return me;
   };
   const group = (from: Group, deep: number, gone?: (x: Shown) => void): Shown => {
-    const list: Shown[] = [], all = choose(words.show, [['all', words.all], ['any', words.any]], from.all ? 'all' : 'any'), body = make('div', 'rules'), drop = (x: Shown) => { list.splice(list.indexOf(x), 1); x.el.remove(); if (!list.length && gone) gone(me); else (body.querySelector<HTMLElement>('select') ?? add).focus(); };
-    const put = (x: Shown, focus: boolean) => { list.push(x); body.append(x.el); if (focus) { x.el.querySelector<HTMLElement>(matchMedia('(pointer: coarse)').matches ? 'select' : '.rule input:not([hidden]),.rule select')?.focus(); changed(); } };
-    const add = button('quiet', `+ ${words.line}`, () => put(row(null, drop), true)), inner = button('quiet', `+ ${words.group}`, () => put(group({ all: !(all.value === 'all'), list: [{ of: '', how: 'is', value: '' }] }, deep + 1, drop), true)); all.addEventListener('change', changed);
-    const el = make('div', deep ? 'inner' : 'outer', { role: 'group', 'aria-label': deep ? words.inGroup : words.title }, make('div', 'which', {}, make('span', '', {}, words.show), all, ...(gone ? [button('x', '', () => { gone(me); changed(); }, { 'aria-label': words.removeGroup, title: words.removeGroup })] : [])), body, make('div', 'adds', {}, add, ...(deep < DEEP ? [inner] : [])));
+    const list: Shown[] = [], say = make('span', '', {}, words.show), all = choose(words.show, [['all', words.all], ['any', words.any]], from.all ? 'all' : 'any'), body = make('div', 'rules'), drop = (x: Shown) => { list.splice(list.indexOf(x), 1); x.el.remove(); join(); if (!list.length && gone) gone(me); else (body.querySelector<HTMLElement>('select') ?? add).focus(); };
+    const put = (x: Shown, focus: boolean) => { list.push(x); body.append(x.el); join(); if (focus) { x.el.querySelector<HTMLElement>(matchMedia('(pointer: coarse)').matches ? 'select' : '.rule input:not([hidden]),.rule select')?.focus(); changed(); } };
+    const add = button('quiet', `+ ${words.line}`, () => put(row(null, drop), true)), inner = button('quiet', `+ ${words.group}`, () => put(group({ all: !(all.value === 'all'), list: [{ of: '', how: 'is', value: '' }] }, deep + 1, drop), true)); all.addEventListener('change', () => { join(); changed(); });
+    /** What stands before each group says how it goes with the lines above it. */
+    const join = () => { for (const e of body.querySelectorAll(':scope>.inner>.which>span')) e.textContent = e.closest('.inner') === body.firstElementChild ? words.show : all.value === 'all' ? words.andWhere : words.orWhere; };
+    const el = make('div', deep ? 'inner' : 'outer', { role: 'group', 'aria-label': deep ? words.inGroup : words.title }, make('div', 'which', {}, say, all, ...(gone ? [button('x', '', () => { gone(me); changed(); }, { 'aria-label': words.removeGroup, title: words.removeGroup })] : [])), body, make('div', 'adds', {}, add, ...(deep < DEEP ? [inner] : [])));
     if (gone) el.querySelector('.which .x')!.append(...cross('', () => {}).childNodes);
     const me: Shown = { el, read: loud => { const out: (Line | Group)[] = []; for (const x of list) { const r = x.read(loud); if (r) out.push(r); else if (loud) return null; } return out.length || loud ? { all: all.value === 'all', list: out } : null; } };
     for (const x of from.list) put('list' in x ? group(x, deep + 1, drop) : row(x.of ? x : null, drop), false); return me;

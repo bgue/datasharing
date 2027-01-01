@@ -8,7 +8,9 @@ import { words } from './words';
 
 /** What was pressed. */
 export type Place = 'cell' | 'column' | 'row' | 'all';
-export interface Action { label: string; run: () => unknown; key?: string; /** Where it is among the few in the small menu. */ near?: Place[]; /** Also when nothing may be changed. */ safe?: boolean }
+export interface Action { label: string; run: () => unknown; key?: string; /** Where it is among the few in the small menu. */ near?: Place[]; /** Also when nothing may be changed. */ safe?: boolean; /** What it is listed under. */ group?: Group }
+const GROUPS = ['top', 'column', 'row', 'cells', 'sheet', 'look', 'files', 'scripts'] as const;
+export type Group = typeof GROUPS[number];
 
 export interface Around {
   outline(): Promise<{ sheet: OutlineSheet; /** The id of the column at a position. */ id(col: number): Promise<ColId> }>;
@@ -37,13 +39,16 @@ export function placeOf(g: Grid): Place {
 /** Everything that can be done now, the likeliest first. */
 export async function actions(g: Grid, around: Around): Promise<Action[]> {
   const { sheet: s, id } = await around.outline(), { sel, port } = g, { sheet } = g.scene.layout, r = sel.last, at = sel.active, col = at.col, place = placeOf(g), one = sel.single;
-  const facts = s.columns.find(c => c.at === col), named = facts?.name, name = named ?? words.column(letters(col));
+  const facts = s.columns.find(c => c.at === col), named = facts?.name, name = named ? `"${named}"` : words.column(letters(col));
   const undo = { label: words.undo, run: () => { void g.send({ ask: 'undo' }); } };
   const seen = g.rows.peek(at), out: Action[] = [];
+  /** What was added since the last call goes under this. */
+  const under = (group: Group) => { for (const a of out) a.group ??= group; };
   const act = (label: string, run: () => unknown, near: Place[] = [], key?: string, safe = false) => { out.push({ label, run, near, ...(key ? { key } : {}), ...(safe ? { safe } : {}) }); };
   const change = (label: string, ...ops: Op[]) => g.apply(label, ops);
 
   if (!g.scene.locked) act(words.style, () => around.style(), ['cell', 'column', 'row', 'all']);
+  under('cells');
   if (one && place !== 'row' && place !== 'all' && r.left === r.right) {
     // The first cell with something in it below the first row says what kind of column it is.
     let text = false;
@@ -63,8 +68,9 @@ export async function actions(g: Grid, around: Around): Promise<Action[]> {
     };
     if (facts?.total) act(words.noTotal(name), total(null), ['column']); else act(words.addUp(name), total(`sum(${letters(col)}:${letters(col)})`), ['column', ...(text ? [] : ['cell' as const])]);
     act((named ? words.rename : words.name)(name), () => around.name(col, named ?? ''), ['column']);
-    if (named) act(words.unname(named), async () => change(words.labels.name, { op: 'name', target: { target: 'column', sheet, column: await id(col) }, to: null }));
+    if (named) act(words.unname(name), async () => change(words.labels.name, { op: 'name', target: { target: 'column', sheet, column: await id(col) }, to: null }));
   }
+  under('column');
   if (!sel.many && seen && seen.flags & FLAG.formula && at.row < s.dataRows - 1) act(words.down, async () => {
     const from = toRef(sheet, at);
     await g.send({ ask: 'type_all', at: g.scene.shown.blocks({ top: at.row + 1, bottom: s.dataRows - 1, left: col, right: col }).map(b => toRange(sheet, b)), from, text: await port.source(from) });
@@ -77,6 +83,7 @@ export async function actions(g: Grid, around: Around): Promise<Action[]> {
     if (last === end) last = begin;
     return g.send({ ask: 'fill', from: toRange(sheet, tall ? { ...r, bottom: last } : { ...r, right: last }), to: toRange(sheet, r) });
   }, ['cell']);
+  under('cells');
   const added = (axis: 'row' | 'column', where: number, count: number): Op => ({ op: 'insert', sheet, axis, at: where, count, ids: [{ from: axis === 'row' ? s.nextRow : s.nextCol, count }] });
   const gone = (axis: 'row' | 'column', where: number, count: number): Op => ({ ...added(axis, where, count), op: 'delete' } as Op);
   if (one && (place === 'cell' || place === 'row')) {
@@ -85,6 +92,7 @@ export async function actions(g: Grid, around: Around): Promise<Action[]> {
     if (r.bottom + 1 < ROWS) act(words.below(n), () => change(words.labels.rows, added('row', r.bottom + 1, n)), ['row']);
     act(words.removeRows(n), () => change(words.labels.removeRows, gone('row', r.top, n)), ['cell', 'row']);
   }
+  under('row');
   if (one && (place === 'cell' || place === 'column')) {
     const n = r.right - r.left + 1;
     act(words.left(n), () => change(words.labels.columns, added('column', r.left, n)), ['column']);
@@ -93,9 +101,11 @@ export async function actions(g: Grid, around: Around): Promise<Action[]> {
     const px = g.rows.fitting(col);
     if (px) act(words.fit, () => change(words.labels.width, { op: 'size', sheet, axis: 'column', at: col, count: 1, px: Math.max(24, Math.min(2000, Math.round(px))) }));
   }
+  under('column');
   const top = async () => { if (topIsHeadings(g, s) && !g.editor.box.readOnly) await change(words.labels.headings, { op: 'headings', sheet, rows: 1 }); };
   if (around.search) act(words.searchRows, async () => { await top(); around.search!((await around.outline()).sheet); }, ['all'], undefined, true);
-  act(s.headings ? words.noHeadings : words.headings, () => change(words.labels.headings, { op: 'headings', sheet, rows: s.headings ? 0 : 1 }));
+  under('top');
+  if (s.headings || topIsWords(g, s)) act(s.headings ? words.noHeadings : words.headings, () => change(words.labels.headings, { op: 'headings', sheet, rows: s.headings ? 0 : 1 }));
   // Up to where they are. More than a screenful would leave no room for the others.
   if (one) {
     const pin = (rows: number, cols: number) => change(words.labels.pin, { op: 'freeze', sheet, rows, cols });
@@ -103,27 +113,48 @@ export async function actions(g: Grid, around: Around): Promise<Action[]> {
     if (place !== 'row' && place !== 'all' && r.right < 20 && r.right + 1 !== s.frozenCols) act(words.pinColumns(letters(r.right)), () => pin(s.frozenRows, r.right + 1), ['column']);
     if (s.frozenRows || s.frozenCols) act(words.unpin, () => pin(0, 0), ['row', 'column']);
   }
+  under('sheet');
   act(words.clear, () => g.keys.clear(), ['row', 'column', 'all'], MAC ? '⌫' : 'Delete');
   act(words.cut, () => g.clip.copy(true), [], ctrl('X'));
   out.push({ label: words.copy, run: () => g.clip.copy(false), key: ctrl('C'), safe: true });
   act(words.paste, () => g.clip.paste(), [], ctrl('V'));
+  under('cells');
   act(words.undo, () => g.send({ ask: 'undo' }), [], ctrl('Z')); act(words.redo, () => g.send({ ask: 'redo' }), [], ctrl('Y'));
+  under('top');
   out.push({ label: words.several, run: () => g.selectSeveral(), safe: true });
+  under('cells');
   if (s.find || s.columns.some(c => c.keep)) act(words.showAll, () => showAll(g, s), [], undefined, true);
+  under('top');
   out.push(...around.others().map(a => ({ ...a, safe: true })), ...around.sheets());
+  under('sheet');
   for (const b of around.buttons()) act(words.run(b.label), b.run);
+  under('scripts');
   // A form needs to know which row is the headings.
-  out.push(...around.forms?.(s, at.row, col, () => id(col), top) ?? [], ...around.files());
+  out.push(...around.forms?.(s, at.row, col, () => id(col), top) ?? []);
+  under('sheet'); out.push(...around.files()); under('files');
   if (around.scripts) act(words.scripts, around.scripts);
   if (around.dialog) act(words.dialog, around.dialog);
+  under('scripts');
   const { el } = g.line;
   out.push({ label: el.hidden ? words.showLine : words.hideLine, safe: true, run: () => { el.hidden = !el.hidden; if (el.hidden) g.notes.show(words.hidden, { label: words.undo, run: () => { el.hidden = false; } }); } });
   const { addresses, titles } = g.scene;
   out.push({ label: addresses ? words.hideAddresses : words.showAddresses, safe: true, run: () => g.put({ addresses: !addresses }) });
   if (s.columns.some(c => c.name)) out.push({ label: titles ? words.hideTitles : words.showTitles, safe: true, run: () => g.put({ titles: !titles }) });
+  under('look');
   return g.editor.box.readOnly ? out.filter(a => a.safe) : out;
 }
 
+/** The actions under small titles, for the long list. */
+export function grouped(all: Action[], g: Grid): [string, Action[]][] {
+  const w = words.groups, { col, row } = g.sel.active, title: Record<Group, string> = { ...w, top: '', column: w.column(g.scene.layout.columns.find(c => c.col === col)?.name, letters(col)), row: w.row(row + 1) };
+  return GROUPS.map((k): [string, Action[]] => [title[k], all.filter(a => (a.group ?? 'sheet') === k)]).filter(([, l]) => l.length);
+}
+/** Whether row 1 could be titles: there is something in it, and no numbers. */
+function topIsWords(g: Grid, s: OutlineSheet): boolean {
+  let some = false;
+  for (let col = 0; col < Math.min(s.usedCols, 50); col++) { const c = g.rows.peek({ row: 0, col }); if (c && c.kind !== KIND.blank) { if (c.kind !== KIND.text) return false; some = true; } }
+  return some;
+}
 /** Whether row 1 holds only words, above a column that holds something else. */
 function topIsHeadings(g: Grid, s: OutlineSheet): boolean {
   if (s.headings || s.dataRows < 2) return false;

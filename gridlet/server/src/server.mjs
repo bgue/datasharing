@@ -76,7 +76,7 @@ export async function start({ data, port = 8080, host = '127.0.0.1', proxy = fal
   const who = q => home(proxy && q.headers['x-forwarded-for'] ? String(q.headers['x-forwarded-for']).split(',').at(-1) : q.socket.remoteAddress ?? '');
   /** What the page of a form fetches. The same bytes for everyone, so that many who ask at once take no more memory. */
   const book = f => {
-    let b = books.get(f.id); if (b) books.delete(f.id); else { b = { plain: Buffer.from(`{"title":${JSON.stringify(f.title)},"sheet":${JSON.stringify(f.sheet)},"book":${f.book}}`) }; b.small = brotliCompressSync(b.plain, { params: { [constants.BROTLI_PARAM_QUALITY]: 5 } }); }
+    let b = books.get(f.id); if (b) books.delete(f.id); else { b = { plain: Buffer.from(`{"title":${JSON.stringify(f.title)},"sheet":${JSON.stringify(f.sheet)},"browse":${f.browse},"book":${f.book}}`) }; b.small = brotliCompressSync(b.plain, { params: { [constants.BROTLI_PARAM_QUALITY]: 5 } }); }
     books.set(f.id, b); if (books.size > 20) books.delete(books.keys().next().value); return b;
   };
   const send = (q, a, status, body, headers = {}) => { a.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers }); a.end(q.method === 'HEAD' ? undefined : typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body)); };
@@ -202,7 +202,7 @@ export async function start({ data, port = 8080, host = '127.0.0.1', proxy = fal
       if (q.method !== 'GET') throw new Say(405, 'Not that.'); return send(q, a, 200, { questions: f.questions, entries: store.entries(id, Math.max(0, Math.trunc(Number(url.searchParams.get('after'))) || 0)) });
     }
     if (q.method === 'DELETE') { pass.gone(id); store.drop(id); return send(q, a, 200, {}); }
-    if (q.method === 'POST') { const b = await body(q, 1000); store.set(id, b.closed === undefined ? f.closed : b.closed === true, b.ends === undefined ? f.ends : when(b.ends)); return send(q, a, 200, {}); }
+    if (q.method === 'POST') { const b = await body(q, 1000); store.set(id, b.closed === undefined ? f.closed : b.closed === true, b.ends === undefined ? f.ends : when(b.ends), b.browse === undefined ? f.browse : b.browse === true); books.delete(id); return send(q, a, 200, {}); }
     throw new Say(405, 'Not that.');
   }
 
@@ -225,6 +225,12 @@ export async function start({ data, port = 8080, host = '127.0.0.1', proxy = fal
     if (!f) throw new Say(404, 'There is no such form.');
     if (what === 'book' && get) { if (over(f)) throw new Say(410, 'This form is closed.'); const wait = opening.take(who(q)); if (wait) throw slow(wait); const b = book(f), br = /\bbr\b/.test(q.headers['accept-encoding'] ?? ''); return send(q, a, 200, br ? b.small : b.plain, { Vary: 'Accept-Encoding', ...(br ? { 'Content-Encoding': 'br' } : {}) }); }
     if (what === 'entries' && q.method === 'POST') return entry(q, a, f);
+    if (what === 'entries' && q.method === 'GET') {
+      // Only where the owner has said so. A closed form shows nothing.
+      if (!f.browse) throw new Say(403, 'Earlier entries can\'t be looked at here.'); if (over(f)) throw new Say(410, 'This form is closed.'); const wait = opening.take(who(q)); if (wait) throw slow(wait);
+      const before = Number(url.searchParams.get('before') ?? Number.MAX_SAFE_INTEGER); if (!Number.isSafeInteger(before) || before < 0) throw new Say(400, 'That isn\'t a place to go on from.');
+      return send(q, a, 200, store.browse(id, (url.searchParams.get('find') ?? '').slice(0, 200), before));
+    }
     throw new Say(405, 'Not that.');
   }
   const server = http.createServer({ requestTimeout: 5 * 60_000, headersTimeout: 10_000, maxHeaderSize: 16_384 }, (q, a) => {
