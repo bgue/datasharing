@@ -186,9 +186,9 @@ Measured on a computer: 1,000,000 numbers add up in 10 ms; 100,000 rows of ten m
 | Up to about 1,000,000 | A compact file, column by column, that shows the first screen before the rest is read. Arrow and Parquet are to be timed with the 250,000 rows. JSON stays for everything else | After release 1 |
 | More | The rows stay in their database. The sheet is a window onto it, and asks it to sort, filter and add up | With the SQL add-on |
 
-### Candidates: history, tiny sheets, speed
+### Candidates: history, tiny grids, speed
 
-**A draft to discuss. Nothing here is decided or built.** H, T and P are for history, tiny sheets and performance.
+**A draft to discuss. Nothing here is decided or built.** H, T and P are for history, tiny grids and performance.
 
 **What is there already.** Every change is one transaction with an id, a time, a label and who made it (a person, the page, a script, an extension). Replaying them gives the same sheet again. But old ones are folded away once no undo needs them (200 steps), a person has no name there, and nothing says which request or model was behind a change.
 
@@ -211,22 +211,25 @@ Measured on a computer: 1,000,000 numbers add up in 10 ms; 100,000 rows of ten m
 
 **Not a blockchain:** there is one owner and one server, so nobody has to be convinced by strangers. **What a person may have erased must not be in the chain:** the chain holds a salted hash, the content lies beside it and can be deleted. That matters most for children's data and forms.
 
-**Tiny sheets**
+**Tiny grids**
+
+People keep a spreadsheet beside their system, because the system can't do that one sum. Nobody else sees it, and it goes stale. A tiny grid puts the sum where the work is: a few cells inside the quote, claim, order or page itself, kept with that record.
 
 | | Candidate | Gives | Size | Needs |
 |---|---|---|---|---|
-| T1 | **Snippet.** One answer in a line of text or a page of another system. A tap opens the few cells behind it, a link shares it | A calculation that shows its working | Medium | P1 |
-| T2 | **A sheet in a cell.** The cell shows one answer, and opens into its own few cells. What goes in is named, so nothing depends on it unseen | No more side sheets for working things out | Medium to large | T3 |
-| T3 | **Calculated object.** A small book with named inputs and answers, run without a screen in a page or on a server: `calc(book, inputs)` | Prices, scores and estimates inside other systems, which people can read and change as a sheet | Small to medium | |
-| T4 | **One that lives for months.** Inputs come in over time; each answer keeps the hash of the sheet and inputs that made it, and can be worked out again | A quote or claim that can be explained a year later | Medium | T3, H2 |
+| T1 | **Tiny grid.** A few rows and columns and nothing around them: no top line, letters, numbers or empty cells. As tall as what is in it | It looks like part of the other system | Small. Much of it is there (`line: false`, `addresses: false`) | |
+| T2 | **Kept with the record.** Named cells go in and come out: the system fills in `hours`, the grid gives back `price`. It is saved as a small piece of text in the record | No file beside the system | Small to medium | |
+| T3 | **The same without a screen**, in a page or on a server: `calc(book, inputs)` | The system can work it out again by itself, for one record or ten thousand | Small to medium | T2 |
+| T4 | **One that lives for months.** Inputs come in over time. Each answer keeps the hash of the grid and the inputs that made it | A price that can be explained a year later | Medium | T3, H2 |
+| T5 | **Snippet.** A tiny grid by link, to put in a page, a wiki or a chat, as people do with code | Sharing a calculation that shows its working | Medium | T1, P1, the server |
 
-A sheet in a cell can hide mistakes as well as a hidden sheet can. So it always has a mark, and search and **Show the formulas** look inside. First try whether a function (`to cost(price, many) … end`) isn't enough.
+Open: when the pattern of a tiny grid is improved, do the thousand records that have a copy get it too? Likely not by themselves: each keeps its own until someone says so, and can see that there is a newer one.
 
 **Speed**
 
 | | Measured | Candidate | Size |
 |---|---|---|---|
-| P1 | 30 tiny sheets on one page: ready in 0.4 s, 241 MB. Each has its own engine | One engine for all sheets on a page; draw the last answer first, and start the engine when someone touches it | Medium |
+| P1 | 30 tiny grids on one page: ready in 0.4 s, 241 MB. Each has its own engine | One engine for all grids on a page; draw the last answer first, and start the engine when someone touches it | Medium |
 | P2 | 250,000 rows open in 3.6 s, adding up a million takes 10 ms | The compact file under "Big sheets". Opening is slow, not working out | Medium |
 | P3 | 278 KB to begin, limit 280 | Move what the first screen doesn't need into parts fetched later | Small, and soon: there is no room left |
 | P4 | Only ever timed on a computer | Time it on a real tablet and a cheap phone, and keep those numbers from then on | Small |
@@ -234,7 +237,7 @@ A sheet in a cell can hide mistakes as well as a hidden sheet can. So it always 
 
 **Others worth weighing:** scripts that add columns and set colours from the assistant (it can't today) · comparing two sheets · small charts in a cell · who may see or change which column · units and currencies · a check by people who use screen readers.
 
-**Suggested order:** finish release 1 with starter sheets, the front page and the tablet test. Then P4 and P3, as both are small and the limit is near. Then **H1 and H3**, because a model now writes scripts. Then **T3**, which T1, T2 and T4 all build on. H5 only when someone must be able to prove something.
+**Suggested order:** finish release 1 with starter sheets, the front page and the tablet test. Then P4 and P3, as both are small and the limit is near. Then **H1 and H3**, because a model now writes scripts. Then **T1 and T2**, the quickest way into other systems, with P1 before anyone puts dozens on a page. H5 only when someone must be able to prove something.
 
 ### Later, in no order
 
