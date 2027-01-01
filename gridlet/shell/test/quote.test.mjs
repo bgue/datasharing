@@ -28,7 +28,9 @@ test('a quote goes through its steps, and what happened offline arrives in order
   await g.getByText('quantity can\'t be changed at the moment.').waitFor(); await p.keyboard.press('Escape'); await has('#total', '$380.94');
   // The delivery form doesn't ask for a date yet.
   const form = g.locator('.form'), delivery = async f => { await p.click('#delivery'); await form.getByText('Who do we talk to?').waitFor(); await f(); await form.getByRole('button', { name: 'Done' }).click(); await form.waitFor({ state: 'detached' }); }, when = form.getByText('When should we deliver?'), order = form.getByText('What is their order number?');
-  await delivery(async () => { assert.equal(await when.isVisible(), false); assert.equal(await order.isVisible(), false); assert.equal(await form.locator('input:visible').count(), 0); });
+  // Not even for a moment, while the form is being put together.
+  await g.evaluate(el => { globalThis.flashed = []; new MutationObserver(() => { for (const f of el.shadowRoot.querySelectorAll('.form .field')) if (!f.hidden) flashed.push(f.textContent); }).observe(el.shadowRoot, { childList: true, subtree: true, attributes: true }); });
+  await delivery(async () => { assert.deepEqual((await p.evaluate(() => flashed)).filter(t => /When should|order number/.test(t)), []); assert.equal(await when.isVisible(), false); assert.equal(await order.isVisible(), false); assert.equal(await form.locator('input:visible').count(), 0); });
   await key('Next step').click(); await d.getByText('nothing Ann can do').waitFor(); await d.getByRole('button', { name: 'OK' }).click();
 
   await p.selectOption('#who', 'Ben'); await has('#next', 'Ben can'); await step('approve it', 'Fine by me', 'approved'); await has('#got', 'Step 2: approved');

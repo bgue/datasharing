@@ -186,6 +186,56 @@ Measured on a computer: 1,000,000 numbers add up in 10 ms; 100,000 rows of ten m
 | Up to about 1,000,000 | A compact file, column by column, that shows the first screen before the rest is read. Arrow and Parquet are to be timed with the 250,000 rows. JSON stays for everything else | After release 1 |
 | More | The rows stay in their database. The sheet is a window onto it, and asks it to sort, filter and add up | With the SQL add-on |
 
+### Candidates: history, tiny sheets, speed
+
+**A draft to discuss. Nothing here is decided or built.** H, T and P are for history, tiny sheets and performance.
+
+**What is there already.** Every change is one transaction with an id, a time, a label and who made it (a person, the page, a script, an extension). Replaying them gives the same sheet again. But old ones are folded away once no undo needs them (200 steps), a person has no name there, and nothing says which request or model was behind a change.
+
+**Three different wishes, often mixed up:**
+
+| Wish | What it is | Like git? |
+|---|---|---|
+| *What happened, and can I go back?* | A history that is kept | A little |
+| *Try it, compare, accept or refuse* | Versions and proposals | Yes, in its ideas. Not its files: git merges lines, and knows nothing of cells, sorted rows or formulas |
+| *Nobody changed the history afterwards* | Each entry holds the hash of the one before, and someone else keeps the latest hash | Git has the chain. Without the second half a chain proves little: whoever owns the file can make a new one |
+
+| | Candidate | Gives | Size | Needs |
+|---|---|---|---|---|
+| H1 | **Receipts for changes.** Who, and for an assistant: the request, the model, the script's hash, the sheet's state before, and who said yes | "Why is this price 2.93?" has an answer | Small | |
+| H2 | **History that stays.** Optional. Look through it, see one cell's past, bring back an older sheet | Trust, and a calmer way to try things | Medium | H1 |
+| H3 | **Scripts trusted by their hash.** You say yes to one exact text. Changed by anyone, a model too, it asks again. Each script keeps its older texts | Today trust is for the whole book | Small to medium | |
+| H4 | **Proposals.** Several changes on a copy, shown as a comparison, taken whole or in parts. The assistant's preview is the first of these | People, scripts and models all suggest in the same way | Medium | H1 |
+| H5 | **Sealed history.** The chain of hashes, its latest one kept by the server, signed | Work that is audited: quotes, approvals, stock | Small, after H2 | H2, the server |
+| H6 | **Save as a folder** with scripts, cells and rules as plain text in a steady order | Developers use their real git | Small | |
+
+**Not a blockchain:** there is one owner and one server, so nobody has to be convinced by strangers. **What a person may have erased must not be in the chain:** the chain holds a salted hash, the content lies beside it and can be deleted. That matters most for children's data and forms.
+
+**Tiny sheets**
+
+| | Candidate | Gives | Size | Needs |
+|---|---|---|---|---|
+| T1 | **Snippet.** One answer in a line of text or a page of another system. A tap opens the few cells behind it, a link shares it | A calculation that shows its working | Medium | P1 |
+| T2 | **A sheet in a cell.** The cell shows one answer, and opens into its own few cells. What goes in is named, so nothing depends on it unseen | No more side sheets for working things out | Medium to large | T3 |
+| T3 | **Calculated object.** A small book with named inputs and answers, run without a screen in a page or on a server: `calc(book, inputs)` | Prices, scores and estimates inside other systems, which people can read and change as a sheet | Small to medium | |
+| T4 | **One that lives for months.** Inputs come in over time; each answer keeps the hash of the sheet and inputs that made it, and can be worked out again | A quote or claim that can be explained a year later | Medium | T3, H2 |
+
+A sheet in a cell can hide mistakes as well as a hidden sheet can. So it always has a mark, and search and **Show the formulas** look inside. First try whether a function (`to cost(price, many) … end`) isn't enough.
+
+**Speed**
+
+| | Measured | Candidate | Size |
+|---|---|---|---|
+| P1 | 30 tiny sheets on one page: ready in 0.4 s, 241 MB. Each has its own engine | One engine for all sheets on a page; draw the last answer first, and start the engine when someone touches it | Medium |
+| P2 | 250,000 rows open in 3.6 s, adding up a million takes 10 ms | The compact file under "Big sheets". Opening is slow, not working out | Medium |
+| P3 | 278 KB to begin, limit 280 | Move what the first screen doesn't need into parts fetched later | Small, and soon: there is no room left |
+| P4 | Only ever timed on a computer | Time it on a real tablet and a cheap phone, and keep those numbers from then on | Small |
+| P5 | Medium model: 86 right out of 100, about 3.4 s for each on this computer's processor. In a browser: not measured | Time it on a graphics card. Keep what was read about the sheet between requests | Small |
+
+**Others worth weighing:** scripts that add columns and set colours from the assistant (it can't today) · comparing two sheets · small charts in a cell · who may see or change which column · units and currencies · a check by people who use screen readers.
+
+**Suggested order:** finish release 1 with starter sheets, the front page and the tablet test. Then P4 and P3, as both are small and the limit is near. Then **H1 and H3**, because a model now writes scripts. Then **T3**, which T1, T2 and T4 all build on. H5 only when someone must be able to prove something.
+
 ### Later, in no order
 
 SQL and Python add-ons (SPEC 9.3), live mode, charts, live collaboration, pivot-style summaries, translated keywords, right-to-left sheets, extension directory.

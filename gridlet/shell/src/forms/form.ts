@@ -135,6 +135,7 @@ export class Form {
       : make('input', '', { type: date ? 'date' : 'text', autocomplete: 'off', enterkeyhint: 'next', ...(number && !date ? { inputmode: 'decimal' } : {}) });
     const out = make('output', '', { 'aria-labelledby': id + 'l' }), wrong = make('p', 'wrong', { id: id + 'w' }), help = f.help ? [make('p', 'hint', { id: id + 'h' }, f.help)] : []; wrong.hidden = true; out.hidden = !!input;
     const group = input?.getAttribute('role') === 'group', label = make(input && !group ? 'label' : 'span', 'label', { id: id + 'l' }, f.ask ?? f.label), box = make('div', 'field', {}, label, ...help, ...input ? [input] : [], out, wrong);
+    box.hidden = f.checks.some(c => c.check === 'show'); // until the sheet has said whether to ask it
     const shown: Shown = { ...f, box, input, was: '', out, wrong, touched: false, sent: 0, said: '', date, text: photo || !!f.long || !!own?.many || f.checks.some(c => c.check === 'pattern') };
     if (input) {
       input.id = id; if (group) input.setAttribute('aria-labelledby', id + 'l'); else label.setAttribute('for', id); input.setAttribute('aria-describedby', (f.help ? id + 'h ' : '') + id + 'w'); input.setAttribute('part', 'field'); if (needed) input.setAttribute('aria-required', 'true');
