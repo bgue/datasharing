@@ -322,7 +322,8 @@ export class Session {
         if (at === 'base') return this.#die(new GridletError('bad_book', 'refused' in got ? got.refused : words.badBook));
         if (at === 'none') { if (crashes > 4) return this.#die(new GridletError('crashed', words.gone)); crashes++; continue; }
         // Each one left out can make later ones impossible. Don't test a long journal over and over.
-        bad = ++aside > 8 ? entries.slice(at) : [entries[at]!];
+        const now = this.journal.entries, i = now.indexOf(at); // the base may have moved meanwhile
+        bad = ++aside > 8 && i >= 0 ? now.slice(i) : [at];
       }
       crashes = 0;
       const tx = this.#source(bad[0]!.entry);
@@ -369,19 +370,28 @@ export class Session {
     if (!('link' in got)) { this.#side.delete(link); link.kill(); }
     return got;
   }
-  /** The first entry that can't be read back, or whether it is the base, or nothing after all. */
-  async #probe(): Promise<number | 'base' | 'none'> {
-    const { base, trusted, entries } = this.journal, run = this.#run;
+  /**
+   * The first entry that can't be read back, or whether it is the base, or nothing after all. A worker can also end for reasons
+   * of its own, such as a tablet short of memory. So one crash proves nothing, and whatever is found has to be found twice:
+   * otherwise a change that was saved, and is fine, would be taken out.
+   */
+  async #probe(): Promise<Numbered | 'base' | 'none'> {
+    const { base, trusted, entries } = this.journal, run = this.#run; let stopped = false;
     const good = async (k: number) => {
-      const got = await this.#load(base!, trusted, entries.slice(0, k));
-      if ('link' in got) { this.#side.delete(got.link); got.link.kill(); }
-      return 'link' in got;
+      for (let n = 0; ; n++) {
+        const got = await this.#load(base!, trusted, entries.slice(0, k));
+        if ('link' in got) { this.#side.delete(got.link); got.link.kill(); return true; }
+        if ('crashed' in got && got.crashed === words.stopped) stopped = true; // the person waits no longer: don't make them stop it again
+        if (!('crashed' in got) || stopped || n || run !== this.#run || this.#closing) return false;
+        await new Promise(r => setTimeout(r, 300)); // such ends come in bursts
+        if (this.#stopped) { stopped = true; return false; }
+      }
     };
-    if (!await good(0) && !await good(0)) return 'base';
+    if (!await good(0)) return stopped || !await good(0) ? 'base' : 'none';
     if (await good(entries.length)) return 'none';
     let lo = 0, hi = entries.length;
     while (hi - lo > 1 && run === this.#run && !this.#closing) { const mid = (lo + hi) >> 1; if (await good(mid)) lo = mid; else hi = mid; }
-    return hi - 1;
+    return stopped || !await good(hi) ? entries[hi - 1]! : 'none';
   }
 
   // ---- moving the base forward

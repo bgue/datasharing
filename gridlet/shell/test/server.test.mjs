@@ -171,7 +171,10 @@ test('two questions of one name are refused, and days that don\'t exist', async 
 });
 test('those who ask for much and never read it take no memory, and are let go', async t => {
   const big = structuredClone(BOOK); big.sheets[1].cells = Array.from({ length: 20_000 }, (_, i) => ({ row: i + 1, col: 0, content: T(`Team ${i} ${'x'.repeat(60)}`) }));
-  const { s, share } = await up(t, { limits: { idle: 1500, life: 4000 } }), f = await share({ book: big }), before = process.memoryUsage().rss, socks = Array.from({ length: 4 }, () => { const k = net.connect(s.port, '127.0.0.1'); k.on('error', () => {}); k.pause(); k.write(`GET /f/${f}/book HTTP/1.1\r\nHost: x\r\n\r\n`.repeat(400)); return k; });
+  // The link is made before the short limits apply: on a slow machine making it takes longer than they allow.
+  const first = await up(t), f = await first.share({ book: big }); await first.s.close(); first.s.close = () => {};
+  const s = await start({ data: first.data, port: 0, say: () => {}, limits: { idle: 1500, life: 4000 } }); t.after(() => s.close()); assert.equal((await fetch(`http://127.0.0.1:${s.port}/f/${f}/book`)).status, 200);
+  const before = process.memoryUsage().rss, socks = Array.from({ length: 4 }, () => { const k = net.connect(s.port, '127.0.0.1'); k.on('error', () => {}); k.pause(); k.write(`GET /f/${f}/book HTTP/1.1\r\nHost: x\r\n\r\n`.repeat(400)); return k; });
   t.after(() => socks.forEach(k => k.destroy())); await new Promise(r => setTimeout(r, 1200)); const grew = (process.memoryUsage().rss - before) / 1e6; t.diagnostic(`1,600 unread requests took ${grew.toFixed(0)} MB`); assert.ok(grew < 200, `${grew} MB`); await until(async () => s.connections(), 0);
 });
 test('a form holds only so much, and all of it can be fetched', async t => {

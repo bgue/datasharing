@@ -20,9 +20,12 @@ test('everything there is to choose is chosen, and only its own files are fetche
   await p.goto(site.url + '/test.html'); await p.waitForFunction(() => !!globalThis.T);
   await p.evaluate(() => { globalThis.beacons = []; navigator.sendBeacon = u => { beacons.push(String(u)); return true; }; });
   const make = () => p.evaluate(async text => { await T.g?.destroy(); await T.make({ keep: 'quiet' + Math.random(), scripts: true, user: 'ann', extensions: ['files', 'excel', 'survey', 'starters'], book: [{ item: 'Tea', price: 2 }, { item: 'https://elsewhere.example/x.png', price: 3 }, { item: '=1/0', price: 4 }] }); await T.g.type('a5', 'elsewhere.example'); await T.g.type('b6', '=sum(b2:b4)'); await T.g.apply({ ops: [{ op: 'script', id: 'x', name: 'x', text }] }).catch(() => {}); }, SCRIPT);
-  await make(); const root = p.locator('#a').last(), dialog = root.getByRole('dialog'), open = async () => { await root.getByRole('button', { name: 'Do…' }).click(); await dialog.waitFor(); };
-  await open(); const all = [...new Set((await dialog.getByRole('button').allTextContents()).map(x => x.trim()).filter(Boolean))]; assert.ok(all.length > 25, `only ${all.length} things to choose`);
   const calm = async () => { for (let i = 0; i < 6 && await root.locator('dialog[open], .form').count(); i++) await p.keyboard.press('Escape'); };
+  await make(); const root = p.locator('#a').last(), dialog = root.getByRole('dialog'), open = async () => {
+    // On a slow machine the window of an earlier choice may come only now, and lie on top.
+    for (let i = 0; ; i++) { await calm(); try { await root.getByRole('button', { name: 'Do…' }).click({ timeout: 1000 }); break; } catch (e) { if (i > 4) throw e; } } await dialog.waitFor();
+  };
+  await open(); const all = [...new Set((await dialog.getByRole('button').allTextContents()).map(x => x.trim()).filter(Boolean))]; assert.ok(all.length > 25, `only ${all.length} things to choose`);
   await calm(); let chosen = 0;
   for (const name of all) {
     const b = dialog.getByRole('button').filter({ hasText: RegExp(`^\\s*${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`) }).first(); await open();

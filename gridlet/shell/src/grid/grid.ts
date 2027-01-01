@@ -100,9 +100,10 @@ export class Grid {
     this.on(this.box, 'scroll', () => this.scrolled());
     this.on(this.coarse, 'change', () => this.learn());
     pointer(this); this.clip = copyPaste(this);
-    const sizes = new ResizeObserver(() => this.measure());
+    // In the next frame: measuring changes the layout, and a browser reports that as an error while it is still telling sizes.
+    let frame = 0; const sizes = new ResizeObserver(() => { cancelAnimationFrame(frame); frame = requestAnimationFrame(() => this.measure()); });
     sizes.observe(this.box); sizes.observe(this.probe);
-    this.stop.push(() => sizes.disconnect(), port.listen(n => {
+    this.stop.push(() => { sizes.disconnect(); cancelAnimationFrame(frame); }, port.listen(n => {
       if (n.news === 'note') this.notes.show(n.message, n.stays ? { label: words.hide, run: () => {} } : undefined, n.stays);
       else if (n.news === 'state') this.state(n);
       else if (n.news === 'layout') this.relayout(n.layout);

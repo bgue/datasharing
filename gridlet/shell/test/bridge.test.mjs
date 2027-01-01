@@ -192,6 +192,19 @@ inPage('worker killed and page reloaded at random during 600 changes: nothing fi
   assert.equal(undone, 200, 'the undo history survives moving the base');
 });
 
+inPage('when workers end again and again for no fault of the book, no saved change is blamed for it', async p => {
+  // It ends while idle, twice while it starts again, and once more while the change at fault is looked for.
+  for (const next of [[true, true, false, true], [true, true, false, true, false, true], [true, true, true, false, true]]) {
+    const got = await p.evaluate(async next => {
+      const problems = [], g = await T.make({ keep: 'blame' + next.length }); g.on('problem', e => problems.push(e.message));
+      for (let i = 1; i <= 8; i++) await g.set(`a${i}`, i);
+      T.doom(next.slice()); T.kill(); const cells = await g.read('a1:a8'); T.doom([]); await g.destroy();
+      const again = await T.make({ keep: 'blame' + next.length }), kept = await again.read('a1:a8'); await again.destroy(); return { cells, kept, problems };
+    }, next), all = Array.from({ length: 8 }, (_, i) => [i + 1]);
+    assert.deepEqual(got, { cells: all, kept: all, problems: [] });
+  }
+});
+
 inPage('a change that crashes the core twice is left out, and the person is told', async (p, ctx) => {
   const got = await p.evaluate(async () => {
     const g = await T.make({ keep: 'bad' }), problems = [];
