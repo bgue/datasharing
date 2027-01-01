@@ -528,7 +528,7 @@
     document.getElementById('rootSelect').addEventListener('change', (e) => { rootHz = Number(e.target.value); renderGrids(); });
     document.getElementById('modeSelect').addEventListener('change', (e) => { currentMode = e.target.value; renderGrids(); });
     // The beats Dusty Crate has, on this grid: two bars, with their own speed, key and notes
-    SonicRecords.all.forEach((R, i) => document.getElementById(SonicRecords.lofi.includes(R) ? 'lofi' : i < SonicRecords.list.length ? 'styles' : 'beats').appendChild(new Option(R.name, 'r' + (i + 1))));
+    SonicRecords.fill(document.getElementById('beats').parentNode, (i) => 'r' + i); ['beats', 'lofi', 'styles'].forEach((id) => document.getElementById(id).remove());
     let styled = false;
     function setTo(id, v) { const e = document.getElementById(id); if (e.value === String(v)) return; e.value = v; e.dispatchEvent(new Event(e.type === 'range' ? 'input' : 'change', { bubbles: true })); }
     function loadStyle(R) {

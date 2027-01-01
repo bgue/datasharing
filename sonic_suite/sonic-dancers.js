@@ -35,13 +35,13 @@ function pose(ch, t, live, still, groove) {
   const q = { sq: 0, hip: 0, tilt: 0, nod: 0, arm: [0, 0], lift: [0, 0], e: [] };
   if (!still) ch.hits.forEach((h) => {
     const age = ((t - h.at + 1) % 64 + 64) % 64 - 1, len = Math.min(h.len || 1, 8) - 1; if (age > len + 10 || (live && age < 0)) return; const e = age < 0 ? (age + 1) * (age + 1) * 0.7 : age < len ? 1 : Math.exp(-(age - len) * 0.5), v = e * (0.55 + h.loud * 0.6), i = h.side > 0 ? 1 : 0; q.e[h.k] = age < 0 ? 0 : e;
-    if (h.lv === 1) { if (age < 0) q.lift[i] = Math.max(q.lift[i], (age + 1) * 16); else { q.sq += v * 12; q.hip += h.side * v * 7; } } else if (h.lv === 2) { q.tilt += h.side * v * 0.16; q.arm[i] += v * 0.9; } else { q.nod += h.side * v * 0.06; q.arm[i] += v * 0.6; }
+    if (h.lv === 1) { if (age < 0) q.lift[i] = Math.max(q.lift[i], (age + 1) * 16); else { q.sq += v * 12; q.hip += h.side * v * 4; } } else if (h.lv === 2) { q.tilt += h.side * v * 0.16; q.arm[i] += v * 0.9; } else { q.nod += h.side * v * 0.06; q.arm[i] += v * 0.6; }
   });
   if (groove && !still) {   // the beat everybody hears: down on it, up in between, one side and then the other
-    const b = t / 4, n = Math.floor(b), f = b - n, d = n % 2 ? -1 : 1, hit = Math.exp(-f * 3.4), to = f < 0.35 ? 1 : Math.cos((f - 0.35) / 0.65 * Math.PI), big = n % 4 ? 1 : 1.35;
-    q.sq += groove * big * (11 * hit - 2.5 * Math.sin(Math.PI * f)); q.hip += groove * d * to * 7; q.tilt -= groove * d * to * 0.13; q.arm[d > 0 ? 1 : 0] += groove * big * hit * 0.85; q.arm[d > 0 ? 0 : 1] -= groove * hit * 0.3; if (f > 0.5) q.lift[d > 0 ? 0 : 1] += groove * Math.sin((f - 0.5) * TAU) * 13;
+    const b = t / 4, n = Math.floor(b), f = b - n, d = n % 2 ? -1 : 1, hit = Math.exp(-f * 3.4), to = Math.cos(f * Math.PI), g = Math.max(0, (f - 0.3) / 0.7), up = Math.pow(g, 0.6) * (1 - Math.pow(g, 7)), foot = (v) => ch.face === v ? 0 : 1, big = n % 4 ? 1 : 1.35;
+    q.sq += groove * big * (11 * hit - 2.5 * Math.sin(Math.PI * f)); q.hip += groove * d * to * lerp(17, 14, M); q.tilt -= groove * d * to * 0.13; q.arm[d > 0 ? 1 : 0] += groove * big * hit * 0.85; q.arm[d > 0 ? 0 : 1] -= groove * hit * 0.3; q.lift[foot(-d)] += groove * big * up * 24; q.stomp = [foot(d), d, Math.max(0, 1 - f * 3.2) * groove];   // the hips swing across and that foot comes up, then both land on the beat
   }
-  q.sq = clampd(q.sq, -4, 20); q.hip = clampd(q.hip, -13, 13); q.turn = clampd(q.tilt, -0.3, 0.3); q.tilt = ch.lean + q.turn; q.nod = clampd(q.nod, -0.1, 0.1); q.arm = q.arm.map((v) => Math.min(1.3, v)); return q;
+  q.sq = clampd(q.sq, -4, 20); q.hip = clampd(q.hip, -20, 20); q.turn = clampd(q.tilt, -0.3, 0.3); q.tilt = ch.lean + q.turn; q.nod = clampd(q.nod, -0.1, 0.1); q.arm = q.arm.map((v) => Math.min(1.3, v)); return q;
 }
 // a joint between two ends: bend says which way it goes
 function joint(a, b, l, bend) { const dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 1, h = Math.sqrt(Math.max(4, l * l - d * d / 4)); return [(a[0] + b[0]) / 2 - dy / d * h * bend, (a[1] + b[1]) / 2 + dx / d * h * bend]; }
@@ -55,7 +55,7 @@ function bars(ch, q, t) {   // where the line goes, a list of points for each ba
     const d = i ? f : -f, s = up(d * w * 1.25, -30), a = ch.arm[i][0] + q.arm[i], reach = 30 + 5 * Math.cos(a), hd = [s[0] + d * Math.cos(a) * reach + (a > 1 ? -d * 3 : 0), s[1] - Math.sin(a) * reach], el = joint(s, hd, 19 + ch.arm[i][1] * 3, a > 0.2 ? d : -d), n = 2.6 * ch.fat * M, nx = hd[0] - s[0], ny = hd[1] - s[1], m = Math.hypot(nx, ny) || 1, px = -ny / m * n * d, py = nx / m * n * d;
     arms.push(s, [el[0] - px, el[1] - py], [hd[0] - px * 0.7, hd[1] - py * 0.7], [hd[0] + nx / m * 6 * M, hd[1] + (ny / m * 6 - 1) * M], [hd[0] + px * 1.3, hd[1] + py * 1.3], [el[0] + px * 1.3, el[1] + py * 1.3], up(d * w * 0.95, -22)); if (!i) arms.push(up(0, -25));
   });
-  const leg = (i) => { const d = i ? -f : f, ho = up(d * w * 0.95, -2), hi = [hp[0] + d * 1.5 * M, hp[1] + lerp(-2, 5, M)], raise = ch.leg[i][1] + q.lift[i], ft = [hp[0] * 0.3 + d * (ch.leg[i][0] + raise * 0.3), -2 - raise], k = joint([(ho[0] + hi[0]) / 2, ho[1]], ft, 27, -d), n = 3.4 * ch.fat * M; return { ho, hi, out: [[k[0] + d * n, k[1]], [ft[0] + d * 2 * M, ft[1] - 7 * M], [ft[0] + d * lerp(6, 12, M), ft[1] - M], [ft[0] + d * 6 * M, ft[1] + 2 * M], [ft[0] - d * 3 * M, ft[1] + M], [ft[0] - d * 2.5 * M, ft[1] - 9 * M], [k[0] - d * n, k[1] + 3]] }; };
+  const leg = (i) => { const d = i ? -f : f, ho = up(d * w * 0.95, -2), hi = [hp[0] + d * 1.5 * M, hp[1] + lerp(-2, 5, M)], raise = ch.leg[i][1] + q.lift[i], ft = [hp[0] * 0.1 + d * (ch.leg[i][0] + raise * 0.3), -2 - raise], k = joint([(ho[0] + hi[0]) / 2, ho[1]], ft, 27, -d), n = 3.4 * ch.fat * M; return { ho, hi, out: [[k[0] + d * n, k[1]], [ft[0] + d * 2 * M, ft[1] - 7 * M], [ft[0] + d * lerp(6, 12, M), ft[1] - M], [ft[0] + d * 6 * M, ft[1] + 2 * M], [ft[0] - d * 3 * M, ft[1] + M], [ft[0] - d * 2.5 * M, ft[1] - 9 * M], [k[0] - d * n, k[1] + 3]] }; };
   const A = leg(0), B = leg(1); return [head, arms, [up(f * w * 0.8, -18), up(f * w * 0.62, -10), A.ho].concat(A.out, [A.hi]), [A.hi, B.hi].slice(1).concat(B.out.slice().reverse(), [B.ho, up(-f * w * 0.55, -10), up(-f * w * 0.9, -21), up(0, -25 + ch.end * 8), up(f * w * 0.45, -12), up(0, -8), up(-f * w * 0.2, -14)])];
 }
 const PER = 48;   // points for each bar
@@ -76,12 +76,17 @@ function draw(c, x, y, s, ch, t, o) {
   if (n < P.length) { c.beginPath(); for (let i = Math.max(0, n - 1); i < P.length; i++) i === Math.max(0, n - 1) ? c.moveTo(P[i][0], P[i][1]) : c.lineTo(P[i][0], P[i][1]); c.strokeStyle = ch.col; c.globalAlpha = 0.2; c.lineWidth = 1.3; c.stroke(); }   // the part still to draw, very faint, so the whole body can dance from the first beat
   lv.forEach((runs, k) => { if (!runs.length) return; c.beginPath(); runs.forEach((r) => { c.moveTo(P[r[0]][0], P[r[0]][1]); for (let j = 1; j < r.length; j++) { const a = P[r[j]], b = P[Math.min(n - 1, r[j] + 1)]; c.quadraticCurveTo(a[0], a[1], (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); } });
     c.strokeStyle = ch.col; if (k && s > 0.45) { c.globalAlpha = base * [0, 0.06, 0.1, 0.16][k]; c.lineWidth = [0, 7, 9, 12][k]; c.stroke(); } c.globalAlpha = base * [0.3, 0.3, 0.36, 0.42][k]; c.lineWidth = [1.8, 3, 3.8, 4.8][k] * thin; c.stroke(); c.strokeStyle = k ? '#fff8ea' : ch.col; c.globalAlpha = base * [0.35, 0.6, 0.85, 1][k]; c.lineWidth = [0.7, 0.9, 1.2, 1.7][k] * thin; c.stroke(); });
+  if (q.stomp && q.stomp[2] > 0.05) { const [i, d, v] = q.stomp, x0 = d * (ch.leg[i][0] + ch.leg[i][1] * 0.3) + d * 4, r = 7 + (1 - v) * 12; if (!ch.leg[i][1]) { c.strokeStyle = ch.col; c.globalAlpha = Math.min(1, v * 0.9); c.lineWidth = 2.2 * thin; c.beginPath(); [[-1, 0.05], [-0.75, 0.5], [0.75, 0.5], [1, 0.05]].forEach(([a, b]) => { c.moveTo(x0 + a * r, 1 - b * r * 0.5); c.lineTo(x0 + a * (r + 6), 1 - b * (r + 6) * 0.7); }); c.stroke(); } }   // the stomp
   if (o.upto != null && n) { const p = P[n - 1]; [[9, 0.14], [5, 0.3], [2.3, 1]].forEach((z, i) => { c.globalAlpha = z[1]; c.fillStyle = i > 1 ? '#fff' : ch.col; c.beginPath(); c.arc(p[0], p[1], z[0], 0, 7); c.fill(); }); }   // the torch
   c.restore(); c.globalAlpha = 1;
 }
-function still(c, x, y, s, d, t, dpr) {   // an old one is drawn once. After that the picture bounces and rocks on the beat
+function still(c, x, y, s, d, t, dpr) {   // an old one is drawn once. After that the picture dances on the beat
   const key = s.toFixed(2) + dpr + M, W = 110 * s, Y = 150 * s; if (d.key !== key) { d.key = key; const z = d.pic = d.pic || document.createElement('canvas'); z.width = W * dpr; z.height = Y * dpr; const g = z.getContext('2d'); g.scale(dpr, dpr); draw(g, W / 2, Y - 6 * s, s, d.ch, 0, { dim: true }); }
-  const b = t / 4 + 1e-6, n = Math.floor(b), f = b - n, hit = t ? Math.exp(-f * 3.4) : 0, side = (n + d.ch.seed) % 2 ? -1 : 1; c.save(); c.translate(x, y); c.rotate(side * (f < 0.35 ? 1 : Math.cos((f - 0.35) / 0.65 * Math.PI)) * (t ? 0.06 : 0)); c.scale(1 + hit * 0.05, 1 - hit * 0.1); c.drawImage(d.pic, -W / 2, -Y + 6 * s, W, Y); c.restore();
+  const b = t / 4 + 1e-6, n = Math.floor(b), f = b - n, hit = t ? Math.exp(-f * 3.4) : 0, side = (n + d.ch.seed) % 2 ? -1 : 1; c.save(); c.translate(x, y); c.scale(1 + hit * 0.04, 1 - hit * 0.08);
+  // three pieces that meet at the hips: the feet stay put, the hips swing, the head stays put, and one leg lifts and comes down
+  const hip = 52 * s, k = t ? side * Math.cos(f * Math.PI) * 0.24 : 0, g = t ? Math.max(0, (f - 0.3) / 0.7) : 0, lift = Math.pow(g, 0.6) * (1 - Math.pow(g, 7)) * 0.3, z = d.pic, cut = z.height * (Y - 6 * s - hip) / Y, piece = (sx, sy, w, h, x0, y0, w0, h0) => c.drawImage(z, sx, sy, w, h, x0, y0, w0, h0);
+  c.save(); c.transform(1, 0, k * hip / (Y - 6 * s - hip), 1, k * hip + k * hip * hip / (Y - 6 * s - hip), 0); piece(0, 0, z.width, cut, -W / 2, -Y + 6 * s, W, Y - 6 * s - hip); c.restore();
+  [-1, 1].forEach((v) => { c.save(); c.transform(1, 0, -k, 1, 0, 0); c.translate(0, -hip); c.scale(1, v === -side ? 1 - lift : 1); piece(v < 0 ? 0 : z.width / 2, cut, z.width / 2, z.height - cut, v < 0 ? -W / 2 : 0, 0, W / 2, hip + 6 * s); c.restore(); }); c.restore();
 }
 const CELL = 8, WD = 80, HG = 150; let F = { z: 0, sig: '', n: 0 };
 function taken(room, big) {   // where the big drawing is or is going to be, as a table of sums so any box can be looked up at once

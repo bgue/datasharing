@@ -4,6 +4,7 @@
      SonicRecords.lofi            the four lo-fi beats, last in both lists below
      SonicRecords.crate           those and the lo-fi beats, for Dusty Crate. Only ever add to the end here too
      SonicRecords.all             the eight, then the drum beats (BEATS) for the 808 and the pads. Links hold the place in this list, so only ever add to the end
+     SonicRecords.fill(menu)     puts all of them in a menu, in groups. The value is the place in all, from 1
      SonicRecords.key(R)          'A sharp', say
      SonicRecords.grid(R, scale)  two bars for the 808: { drums: [bar][kick, snare, clap, hat, open hat, cowbell][step], notes: [bar][bass, pluck, pad, bell][step] }. scale: the five semitones a square can have
      SonicRecords.loop(R)         four bars for Keys and Steps: { pads: { pad: [kind, note or notes, name, colour, how loud, rings] }, beat: [pad][step], tune: [step] }
@@ -173,5 +174,10 @@
     const tune = Array(64).fill(0); const top = R.key + Math.max.apply(null, R.tune.map((x) => semi(R, x[1]))), down = top > 26 ? 12 : 0; R.tune.forEach(([at, d], k) => { const next = k + 1 < R.tune.length ? R.tune[k + 1][0] : 64; tune[at] = { n: 60 + R.key + semi(R, d) - down, s: false, a: false }; for (let i = at + 1; i < Math.min(next, at + 6); i++) tune[i] = -1; });
     return { pads, beat, tune };
   }
-  window.SonicRecords = { list: RECORDS, lofi: LOFI, crate: RECORDS.concat(LOFI), all: RECORDS.concat(BEATS, LOFI), key: (R) => NAMES[R.key], grid, loop };
+  const WORLD = { 'Cumbia': 'Colombia', 'Champeta': 'Colombia', 'Afrobeat': 'Nigeria', 'Highlife': 'Ghana', 'Soukous': 'Congo', 'Amapiano': 'South Africa', 'Bossa nova': 'Brazil', 'One drop reggae': 'Jamaica' };
+  function fill(sel, value) {   // all of them in a menu, in groups
+    const all = RECORDS.concat(BEATS, LOFI), g = {}; ['Around the world', 'Drum beats', 'Lo-fi', 'In the style of'].forEach((w) => { g[w] = document.createElement('optgroup'); g[w].label = w; sel.appendChild(g[w]); });
+    Object.keys(WORLD).map((n) => all.find((R) => R.name === n)).concat(all.filter((R) => !WORLD[R.name])).forEach((R) => { const i = all.indexOf(R) + 1, c = WORLD[R.name]; g[c ? 'Around the world' : LOFI.includes(R) ? 'Lo-fi' : i <= RECORDS.length ? 'In the style of' : 'Drum beats'].appendChild(new Option(R.name + (c ? ', ' + c : ''), value ? value(i) : i)); });
+  }
+  window.SonicRecords = { fill, list: RECORDS, lofi: LOFI, crate: RECORDS.concat(LOFI), all: RECORDS.concat(BEATS, LOFI), key: (R) => NAMES[R.key], grid, loop };
 })();
