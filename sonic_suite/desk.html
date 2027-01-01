@@ -18,6 +18,7 @@
   li small { display: block; color: #a9b4c4; font-size: 12.5px; } li b { font: 800 15px ui-monospace, Menlo, monospace; color: #fde68a; margin-right: 6px; }
   #cards li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } #cards li > span { flex: 1 1 150px; } #cards input { width: 9.5em; text-transform: uppercase; }
   #dbar { height: 12px; border-radius: 6px; background: #07090e; overflow: hidden; margin: 0 0 12px; } #dbar i { display: block; height: 100%; background: #fbbf24; }
+  #tlist i { display: block; height: 6px; border-radius: 3px; background: #5eead4; margin: 4px 0; } #tpages li { display: flex; justify-content: space-between; gap: 10px; } #tpages small { display: inline; }
   #dlist li { display: flex; gap: 10px; align-items: baseline; } #dlist li > :first-child { flex: 1; min-width: 0; text-align: left; } #dlist small { display: inline; white-space: nowrap; } #dlist button, #dpath button { background: none; border: 0; padding: 0; min-height: 0; color: #fbbf24; font-size: 15px; }
   [hidden] { display: none !important; }
 </style>
@@ -30,7 +31,7 @@
     <form class="row" id="in"><input type="text" name="username" autocomplete="username" value="desk" hidden><input type="password" id="tok" autocomplete="current-password" aria-label="Admin token" style="flex:1"><button class="go">Open</button></form></section>
   <p id="msg" role="status" hidden></p>
   <div id="desk" hidden style="display:flex;flex-direction:column;gap:14px">
-    <nav class="row" aria-label="On this page"><a href="#feed">Morning feed</a><a href="#happening">Everything, one by one</a><a href="#liner">Liner notes</a><a href="#storage">Storage</a></nav>
+    <nav class="row" aria-label="On this page"><a href="#feed">Morning feed</a><a href="#happening">Everything, one by one</a><a href="#liner">Liner notes</a><a href="#storage">Storage</a><a href="#traffic">Traffic</a></nav>
     <section id="feed"><h2>Morning feed</h2>
       <p>Every morning at 10, Alberta time, the synths that were used enough get a Liner notes button on their own page, and everybody sees this on the first synth they open. A synth needs <span id="need"></span>.</p>
       <ul id="days"></ul>
@@ -45,6 +46,10 @@
     <section id="storage"><h2>Storage</h2>
       <p id="dsum"></p><div id="dbar"><i></i></div>
       <p id="dpath"></p><ul id="dlist"></ul><p id="dsrv" style="margin:12px 0 0"></p></section>
+    <section id="traffic"><h2>Traffic</h2>
+      <div class="row" style="margin-bottom:10px"><select id="tdays" aria-label="How far back"><option value="7">Last 7 days</option><option value="14" selected>Last 14 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select></div>
+      <p id="tsum"></p><ul id="tlist"></ul>
+      <h2 style="margin-top:18px">Opened most</h2><ul id="tpages"></ul></section>
   </div>
 </main>
 <script>
@@ -110,7 +115,7 @@ async function lock(which, locked, who) {
 async function start() {
   try {
     const n = await api('notes'); cards = n.cards; locks = n.locks; drawCards();
-    $('door').hidden = true; $('desk').hidden = false; $('desk').style.display = 'flex'; $('out').hidden = false; say(''); await Promise.all([log(), mornings(), disk()]);
+    $('door').hidden = true; $('desk').hidden = false; $('desk').style.display = 'flex'; $('out').hidden = false; say(''); await Promise.all([log(), mornings(), disk(), traffic()]);
     if (location.hash) { const to = document.getElementById(location.hash.slice(1)); if (to) to.scrollIntoView(); }
     try { sessionStorage.setItem(KEY, token); } catch (e) {}
   } catch (e) { say(e.message); }
@@ -127,6 +132,13 @@ async function disk(dir) {
   if (j.moreFolders + j.moreFiles) L.append(mk('li', 'And ' + (j.moreFolders + j.moreFiles).toLocaleString() + ' more.')); if (!L.children.length) L.append(mk('li', 'Nothing in here.'));
   $('dsrv').textContent = 'The server woke up ' + new Date(j.upSince).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + '. It’s using ' + size(j.memory) + ' of memory, on Node ' + j.node.slice(1) + '.';
 }
+async function traffic() {
+  const j = await api('traffic?days=' + $('tdays').value), T = $('tlist'), P = $('tpages'), n = (x, one, more) => x.toLocaleString() + ' ' + (x === 1 ? one : more), sum = (k) => j.days.reduce((a, d) => a + (d[k] || 0), 0), top = Math.max(1, ...j.days.map((d) => d.opens)), counted = j.days.filter((d) => d.asks != null);
+  $('tsum').textContent = n(sum('opens'), 'page opened', 'pages opened') + ' on ' + n(j.phones, 'phone or computer', 'phones and computers') + '. ' + (counted.length ? size(sum('bytes')) + ' sent out' + (counted.length < j.days.length ? ' since ' + new Date(counted[counted.length - 1].day + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + '' : '') + '.' : '');
+  T.innerHTML = ''; j.days.forEach((d) => { const li = mk('li', new Date(d.day + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })), bar = mk('i'); bar.style.width = d.opens ? Math.max(1, 100 * d.opens / top) + '%' : '0'; li.append(bar, mk('small', d.opens ? n(d.opens, 'page opened', 'pages opened') + ' on ' + n(d.phones, 'phone', 'phones') + (d.bytes != null ? ', ' + size(d.bytes) + ' sent, ' + n(d.asks, 'request', 'requests') : '') + (d.errors ? ', ' + n(d.errors, 'server error', 'server errors') : '') : d.asks ? 'No pages opened, ' + n(d.asks, 'request', 'requests') + (d.errors ? ', ' + n(d.errors, 'server error', 'server errors') : '') : 'Nobody')); T.append(li); });
+  P.innerHTML = ''; j.pages.forEach((x) => { const li = mk('li', pageName(x.file)); li.append(mk('small', n(x.opens, 'time', 'times'))); P.append(li); }); if (!j.pages.length) P.append(mk('li', 'Nothing yet.'));
+}
+$('tdays').onchange = () => traffic().catch((e) => say(e.message));
 $('desk').style.display = 'none';
 $('in').onsubmit = (e) => { e.preventDefault(); token = $('tok').value.trim(); $('tok').value = ''; if (token) start(); };
 $('out').onclick = () => { leave(); say('Signed out.'); };
@@ -136,7 +148,7 @@ $('openall').onclick = () => { if (confirm('Open every card to everyone? The ini
 names = PAGES();
 if (token) start();
 function PAGES() { return { 'index.html': 'the main page', 'bird_game.html': 'the bird game', 'liner_notes.html': 'the liner notes', 'music_history.html': 'Music History', 'rcm_ear_and_theory_studio.html': 'the Ear Gym' }; }
-fetch('index.html').then((r) => r.text()).then((t) => { const m = /const ITEMS = (\[.*?\]);/s.exec(t); if (m) JSON.parse(m[1]).forEach((x) => { if (!names[x.file]) names[x.file] = x.name; }); if (token && !$('desk').hidden) log(); }).catch(() => {});
+fetch('index.html').then((r) => r.text()).then((t) => { const m = /const ITEMS = (\[.*?\]);/s.exec(t); if (m) JSON.parse(m[1]).forEach((x) => { if (!names[x.file]) names[x.file] = x.name; }); if (token && !$('desk').hidden) { log(); traffic(); } }).catch(() => {});
 </script>
 </body>
 </html>

@@ -47,6 +47,8 @@ const { createChains } = require('./chains.js');
 const { createDuo } = require('./duo.js');
 const { createBand } = require('./band.js');
 const { createRegister, PRIZES } = require('./register.js');
+const { createTraffic } = require('./traffic.js');
+let traffic = null;
 const { createMorning } = require('./morning.js');
 const createShelves = require('./shelves.js');
 const createClips = require('./clips.js');
@@ -920,6 +922,7 @@ async function admin(req, res, p) {
   let m;
   if (p === '/api/admin/backup' && req.method === 'GET') return send(res, 200, await backup());
   if (p === '/api/admin/backup' && req.method === 'POST') { const bad = await restoreBackup(body); return bad ? err(res, ...bad) : send(res, 200, { restored: keys.stats() }); }
+  if (p === '/api/admin/traffic' && req.method === 'GET') return send(res, 200, await traffic.read(Math.min(90, Math.max(1, Math.round(+new URL(req.url, 'http://x').searchParams.get('days')) || 14))), { 'Cache-Control': 'no-store' });
   if (p === '/api/admin/disk' && req.method === 'GET') return diskApi(req, res);
   if (p === '/api/admin/stats' && req.method === 'GET') return send(res, 200, Object.assign({ usedMB: +(usedBytes / 1048576).toFixed(1) }, clips.stats(), keys.stats()));
   if (p === '/api/admin/codes' && req.method === 'POST') {
@@ -1209,6 +1212,7 @@ function start() {
   scanPages();
   keys = createKeys({ dataDir: DATA_DIR, pepper: ENV.CODE_PEPPER, maxDevices: +(ENV.MAX_DEVICES_PER_CARD || 3), evictIdleDays: +(ENV.EVICT_IDLE_DAYS || 14), openPasses: !REQUIRE_CARD });
   register = createRegister({ dataDir: DATA_DIR, writeJsonAtomic });
+  traffic = createTraffic({ dataDir: DATA_DIR, writeJsonAtomic, register });
   morning = createMorning({ dataDir: DATA_DIR, writeJsonAtomic, register, synths: synthList, news: whatsNew, board: () => pointsBoard(null).slice(0, 5).map(x => ({ rank: x.rank, name: x.name, points: x.points })) });
   chains = createChains({ dataDir: DATA_DIR, ttlMs: TTL_MS, writeJsonAtomic, okName: (n) => typeof n === 'string' && isInitials(n) && !RUDE.has(n) });
   clips = createClips({ dataDir: DATA_DIR, roomFor, maxBytes: +(ENV.MAX_CLIPS_MB || 1000) * 1048576, readTape: async (id) => { const m = await readMeta(id); return m && !m.hidden && !expired(m); } });
@@ -1216,6 +1220,7 @@ function start() {
   if (!ADMIN_TOKEN) console.log('ADMIN_TOKEN is not set (or shorter than 24 characters): the admin API is off.');
   if (!REQUIRE_CARD) console.log('REQUIRE_CARD=0: anyone can upload.');
   const server = http.createServer((req, res) => {
+    traffic.count(req, res);
     handle(req, res).catch((e) => { console.error(e); if (!res.headersSent) err(res, 500, 'server', 'Something went wrong.'); else res.destroy(); });
   });
   server.requestTimeout = 60e3;
@@ -1223,8 +1228,8 @@ function start() {
   sweep().then(() => setInterval(sweep, SWEEP_MS).unref());
   server.listen(PORT, () => console.log(`Sonic Suite on :${PORT} serving ${PUBLIC_DIR}, tapes in ${TAPES_DIR}`));
   const shutdown = () => {
-    keys.flush();
-    server.close(() => process.exit(0));
+    keys.flush(); const counted = traffic.save();
+    server.close(() => counted.then(() => process.exit(0)));
     server.closeIdleConnections();
     setTimeout(() => { server.closeAllConnections(); process.exit(0); }, 5000).unref();
   };

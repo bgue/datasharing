@@ -48,6 +48,11 @@ test('Storage: what is on the volume, for the admin only', async () => {
   const k = await (await get('tapes')).json(); assert.strictEqual(k.dir, 'tapes'); assert.ok(k.folders.length + k.files.length > 0);
   for (const bad of ['..', 'tapes/../..', 'nope', '.ssh']) assert.ok([400, 404].includes((await get(bad)).status), bad);
 });
+test('Traffic: totals by day, for the admin only', async () => {
+  const get = (h) => fetch(base + '/api/admin/traffic?days=7', { headers: h }); assert.strictEqual((await get({})).status, 401);
+  const a = (await (await get(ADMIN)).json()).days; await (await fetch(base + '/index.html')).text(); await fetch(base + '/healthz'); await new Promise(r => setTimeout(r, 50));
+  const b = await (await get(ADMIN)).json(); assert.ok(a.length === 7 || a.length === 6); assert.ok(b.days[0].bytes > a[0].bytes + 5000); assert.strictEqual(b.days[0].asks, a[0].asks + 2, 'the page and the first count, not the health check'); assert.strictEqual(typeof b.phones, 'number');
+});
 test('serves the suite', async () => {
   const r = await fetch(base + '/');
   assert.strictEqual(r.status, 200);
@@ -173,7 +178,7 @@ test('by default sound files are refused and uploads stop at 256 KB', async () =
     assert.strictEqual((await fetch(b + '/api/tapes', { method: 'POST', headers: { Origin: b }, body: fd })).status, 415);
     const big = noteTape(); big.pad = 'x'.repeat(300 * 1024);
     const r = await send(big).catch(() => ({ status: 'reset' })); assert.ok(r.status === 413 || r.status === 'reset', 'got ' + r.status);
-  } finally { child.kill(); fs.rmSync(dir, { recursive: true, force: true }); }
+  } finally { await new Promise(r => { if (child.exitCode !== null) return r(); child.removeAllListeners('exit'); child.once('exit', r); child.kill(); }); fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('rate limits one device to 10 uploads per 10 minutes, wherever it is', async () => {
@@ -555,7 +560,7 @@ test('backup: holds no plain codes, and restores only onto an empty server with 
     assert.strictEqual(back.status, 200, await back.clone().text());
     const red = await fetch(u + '/api/redeem', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: u }, body: JSON.stringify({ code: minted }) });
     assert.strictEqual(red.status, 200);
-  } finally { child.kill(); fs.rmSync(dir, { recursive: true, force: true }); }
+  } finally { await new Promise(r => { if (child.exitCode !== null) return r(); child.removeAllListeners('exit'); child.once('exit', r); child.kill(); }); fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('the register, prizes, tape names and locked liner notes', async () => {
