@@ -183,6 +183,12 @@
     function told() { if (core.onPlaying) core.onPlaying(); }   // a page sets this to keep its Play button right
     core.play = function (at) { if (!playing) { start(at); told(); } };
     core.stop = function () { if (playing) { stop(); told(); } };
+    // Keep in step with another phone: step abs falls at t on the audio clock. ease: at the start of a round, take up whatever small error there is. -> the error in seconds
+    core.follow = function (abs, t, ease) {
+      if (!playing) return 0; var d = stepDur(), e = t + (absStep - abs) * d - nextT;
+      if (Math.abs(e) > 0.08) { absStep = Math.ceil(abs + (ctx.currentTime + 0.03 - t) / d); nextT = t + (absStep - abs) * d; } else if (ease) nextT += e;
+      return e;
+    };
     core.setTempo = function (b) { S.bpm = b; syncControls(); if (delay) delay.delayTime.setTargetAtTime(stepDur() * echo.steps, ctx.currentTime, 0.1); saveHash(); };
     core.initAudio = initAudio;
     // How far apart the repeats are (in 16ths) and how much of each one comes back (0 to 0.8)

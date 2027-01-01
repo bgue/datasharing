@@ -74,7 +74,7 @@
       var h = {}; try { var c = JSON.parse(localStorage.getItem('sonic-card') || 'null'); if (c && c.token) h.Authorization = 'Bearer ' + c.token; } catch (e) {}
       fetch('/api/today', { headers: h }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
         if (!j) return; n = j.open[here]; if (n) link(); else { var old = bar.querySelector('.hf-ln'); if (old) old.remove(); }
-        try { localStorage.setItem('sonic-notes-open', JSON.stringify(j.open)); if (!j.today || localStorage.getItem('sonic-news-seen') === j.today.day) return; } catch (e) { return; }
+        try { localStorage.setItem('sonic-notes-open', JSON.stringify(j.open)); if (!j.today || /[?&]play\b/.test(location.search) || localStorage.getItem('sonic-news-seen') === j.today.day) return; } catch (e) { return; }
         window.sonicToday = j.today; var nw = document.createElement('script'); nw.src = 'sonic-news.js'; document.head.appendChild(nw);
       }).catch(function () {});
     }

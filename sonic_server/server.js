@@ -21,6 +21,7 @@
      POST   /api/chains                     start a loop with bar 1; needs a card
      GET    /api/chains/<id>                how far it got (every bar once it is finished)
      POST   /api/chains/<id>/bars           add the next bar; needs a card
+     *      /api/band...                    Band Room, up to four phones (band.js); nothing is kept
      *      /api/duo...                     two phones playing together (duo.js); nothing is kept
      *      /api/scores                     the leaderboard
      POST   /api/events                     the pages say what happened (register.js); prizes come back
@@ -44,6 +45,7 @@ const crypto = require('crypto');
 const { createKeys } = require('./keys.js');
 const { createChains } = require('./chains.js');
 const { createDuo } = require('./duo.js');
+const { createBand } = require('./band.js');
 const { createRegister, PRIZES } = require('./register.js');
 const { createMorning } = require('./morning.js');
 const createShelves = require('./shelves.js');
@@ -93,6 +95,8 @@ const LIMITS = {   // [max requests, per window ms]
   move: [[30, 10 * 60e3]],                         // moving tapes to another phone
   event: [[200, 10 * 60e3], [3000, 86400e3]],       // the register, per IP: a houseful of cousins
   score: [[40, 10 * 60e3], [600, 86400e3]],         // leaderboard posts, per device token
+  band: [[30, 10 * 60e3], [300, 86400e3]],         // Band Room: new rooms, per IP
+  bandcode: [[20, 10 * 60e3], [200, 86400e3]],     // and tries at a room's five letters
   duo: [[30, 10 * 60e3], [300, 86400e3]],          // rooms for two phones, per IP
   adminFail: [[10, 10 * 60e3]]
 };
@@ -1069,6 +1073,7 @@ async function serveStatic(req, res, urlPath) {
 // ---------------------------------------------------------------------------
 // Router
 // ---------------------------------------------------------------------------
+const band = createBand({ send, err, limited, originOk, clientIp, readBody, securityHeaders });
 const duo = createDuo({ send, err, limited, originOk, clientIp, readBody, securityHeaders });
 async function handle(req, res) {
   const url = new URL(req.url, 'http://x');
@@ -1100,6 +1105,7 @@ async function handle(req, res) {
   if (p === '/api/scores' || p === '/api/scores/rename') return scoresApi(req, res, p);
   if (p === '/api/fixes') return fixesApi(req, res);
   if ((m = /^\/api\/shelf(?:\/(move|join))?$/.exec(p))) return shelfApi(req, res, m[1] || 'sync');
+  if ((m = /^\/api\/band(?:\/code\/([A-Za-z]{5})|\/([A-Za-z0-9_-]{16})(\/live)?)?$/.exec(p))) return band(req, res, { code: m[1], id: m[2], live: !!m[3], url });
   if ((m = /^\/api\/duo(?:\/([A-Za-z0-9_-]{16})(\/live)?)?$/.exec(p))) return duo(req, res, m[1], !!m[2], url);
   if (p === '/api/events') return eventsApi(req, res);
   if (p === '/api/notes') return notesApi(req, res, url);

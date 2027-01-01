@@ -498,7 +498,7 @@ kc('snd').onchange = () => { const v = kc('snd').value; if (v[0] === 's') { smp 
 P.controls.remove();
 if (voiceIn != null) { P.setVoice(voiceIn); voiceIn = null; } names(); picked(core.voice); show(part); if (!GUEST) addEventListener('load', () => setTimeout(fetchAll, 350));
 if (!GUEST) { let x = null; try { x = JSON.parse(localStorage.getItem('sonic-pad-send')); localStorage.removeItem('sonic-pad-send'); } catch (e) {} if (x && Date.now() - x.at < 6e5) { if (x.k === 'c' && C.is(x.id)) C.load(x.id).then((ok) => { if (ok) { media[x.id] = { clip: 1 }; landing(x); } }); else if (x.k === 'n' && B.read(x.g) && x.n >= 24 && x.n <= 96) landing(x); } }
-if (!GUEST && /[?&]play\b/.test(location.search)) ['sonic-dancers.js', 'sonic-playroom.js'].forEach((f) => { const x = document.createElement('script'); x.src = f; x.async = false; document.body.appendChild(x); });   // the play screen: a test, not linked from anywhere
+if (!GUEST && /[?&]play\b/.test(location.search)) ['sonic-dancers.js', 'sonic-far.js', 'sonic-playroom.js'].forEach((f) => { const x = document.createElement('script'); x.src = f; x.async = false; document.body.appendChild(x); });   // the play screen: a test, not linked from anywhere
 </script>
 <script src="sonic-tape-synths.js"></script>
 <script src="sonic-shelf.js"></script>

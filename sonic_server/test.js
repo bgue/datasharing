@@ -674,6 +674,30 @@ test('two phones: a room, two seats, messages, the time', async () => {
   assert.strictEqual((await fetch(base + '/api/duo/' + 'z'.repeat(16) + '/live?me=' + A)).status, 404);
 });
 
+test('Band Room: four seats, a code, what is kept, the leader, leaving, opening again', async () => {
+  const H = (more) => Object.assign({ 'Content-Type': 'application/json', Origin: base, 'Fly-Client-IP': freshIp() }, more || {}), K = (c) => c.repeat(16), post = (p, b, more) => fetch(base + '/api/band' + p, { method: 'POST', headers: H(more), body: JSON.stringify(b) });
+  const { id, code } = await (await post('', {})).json(); assert.match(id, /^[A-Za-z0-9_-]{16}$/); assert.match(code, /^[A-HJ-NP-Z]{5}$/);
+  assert.deepStrictEqual(await (await fetch(base + '/api/band/code/' + code.toLowerCase(), { headers: H() })).json(), { id });
+  const ip = { 'Fly-Client-IP': freshIp() }; let last; for (let i = 0; i < 21; i++) last = await fetch(base + '/api/band/code/IIIII', { headers: H(ip) }); assert.strictEqual(last.status, 429);   // nobody can try them all
+  const line = async (me, n, room) => {
+    const stop = new AbortController(), r = await fetch(base + '/api/band/' + (room || id) + '/live?me=' + me + '&n=' + (n || ''), { signal: stop.signal }); if (r.status !== 200) return { error: (await r.json()).error };
+    const rd = r.body.getReader(), got = []; let buf = ''; return { stop: () => stop.abort(), next: async () => { while (!got.length) { const x = await rd.read(); if (x.done) return 'closed'; buf += Buffer.from(x.value).toString(); let i; while ((i = buf.indexOf('\n\n')) >= 0) { const s = buf.slice(0, i); buf = buf.slice(i + 2); if (s.startsWith('data: ')) got.push(JSON.parse(s.slice(6))); } } return got.shift(); } };
+  };
+  const A = K('a'), B = K('b'), C = K('c'), a = await line(A, 'bg'); assert.deepStrictEqual([await a.next(), await a.next()], [{ seat: 0, code, set: null, last: [null, null, null, null] }, { here: [[0, 'BG', 1]] }]);
+  const t = (await (await post('/' + id, { me: A, set: { bpm: 90 }, last: ['beat'] })).json()).t; assert.ok(Math.abs(t - Date.now()) < 1000);
+  const b = await line(B, 'j<o>'); assert.deepStrictEqual(await b.next(), { seat: 1, code, set: { bpm: 90 }, last: [['beat'], null, null, null] }); assert.deepStrictEqual(await b.next(), { here: [[0, 'BG', 1], [1, 'JO', 1]] }); assert.deepStrictEqual(await a.next(), { here: [[0, 'BG', 1], [1, 'JO', 1]] });
+  await post('/' + id, { me: B, m: 7 }); assert.deepStrictEqual(await a.next(), { m: 7, seat: 1 }); await post('/' + id, { me: B });   // asking the time sends nothing on
+  assert.strictEqual((await (await post('/' + id, { me: B, set: { bpm: 200 } })).json()).error, 'not_leader'); assert.strictEqual((await (await post('/' + id, { me: B, out: 0 })).json()).error, 'not_leader');
+  assert.strictEqual((await post('/' + id, { me: C, m: 1 })).status, 403); assert.strictEqual((await post('/' + id, { me: A, m: 1 }, { Origin: 'https://evil.example' })).status, 403); assert.strictEqual((await post('/' + id, { me: A, m: 'x'.repeat(41000) })).status, 403);
+  await post('/' + id, { me: B, last: ['bass'] }); assert.deepStrictEqual(await a.next(), { last: ['bass'], seat: 1 });
+  a.stop(); assert.deepStrictEqual(await b.next(), { here: [[0, 'BG', 0], [1, 'JO', 1]] }); assert.strictEqual((await post('/' + id, { me: B, set: { bpm: 80 } })).status, 200);   // JO leads while BG is away
+  const a2 = await line(A, 'BG'); assert.deepStrictEqual(await a2.next(), { seat: 0, code, set: { bpm: 80 }, last: [['beat'], ['bass'], null, null] }); await a2.next(); await b.next();
+  const c = await line(C, 'AL'), d = await line(K('d')); assert.strictEqual((await c.next()).seat, 2); assert.strictEqual((await d.next()).seat, 3); assert.strictEqual((await line(K('e'))).error, 'full'); assert.strictEqual((await line('x')).error, 'bad_key');
+  await post('/' + id, { me: A, out: 2 }); let x; do x = await c.next(); while (!x.out); assert.strictEqual(await c.next(), 'closed'); assert.strictEqual((await line(C)).error, 'out'); assert.strictEqual((await line(K('e'))).error, 'shut');   // a room somebody was taken out of stays shut
+  await post('/' + id, { me: K('d'), bye: true }); await post('/' + id, { me: A, bye: true }); await post('/' + id, { me: B, bye: true }); assert.strictEqual((await line(A)).error, 'not_found'); assert.strictEqual((await fetch(base + '/api/band/code/' + code, { headers: H() })).status, 404);
+  assert.deepStrictEqual(await (await post('', { id, code })).json(), { id, code }); assert.deepStrictEqual(await (await post('', { id, code: 'AAAAA' })).json(), { id, code }); const off = new AbortController(), d2 = await fetch(base + '/api/band/' + id + '/live?me=' + B + '&s=1', { signal: off.signal }); assert.match(Buffer.from((await d2.body.getReader().read()).value).toString(), /"seat":1,/); off.abort();   // after a restart, whoever is first opens it again
+});
+
 test('every morning at 10: what was used enough, what happened, what is new', async () => {
   const { createMorning } = require('./morning.js'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sonic-morn-')), ten = Date.UTC(2026, 11, 27, 16), H = 3600e3;
   let now = ten - H, log = [], news = [{ title: 'A' }, { title: 'B', from: '2026-12-29' }], shut = new Set(); const ev = (what, synth, at, who) => log.push({ what, synth, at, who }), all = [[1, 'tr808_workstation_synth.html'], [8, 'cellular_groovebox_synth.html'], [2, 'air_harp_synth.html'], [54, 'wave_bench_synth.html'], [55, 'blip_synth.html']].map(([n, file]) => ({ n, file, name: 'S' + n }));

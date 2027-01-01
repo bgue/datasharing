@@ -30,7 +30,7 @@
       <label class="slide"><span>Snoring</span><input id="snore" type="range" min="0" max="10"><b id="snoreV"></b></label>
       <div class="row" id="tune" style="margin-top:8px"></div>
       <div class="row" id="sleep" style="margin-top:8px"></div>
-      <p class="hint">Stroke it slowly and it hums. Where you stroke picks the note: low by the tail, high by the head. Scratch fast and it rumbles. Pat anywhere for a drum. Tickle the foot three times and it rolls over. Leave it alone and it dreams. Good night dims the screen and stops by itself after 15 minutes, unless you pick another time here.</p>
+      <p class="hint">Stroke it slowly and it hums. Where you stroke picks the note: low by the tail, high by the head. Scratch fast and it rumbles. Pat anywhere for a drum. Tickle the foot three times and it rolls over. It likes long strokes from head to tail, slow pats, and a rub behind the ears: then it purrs. It doesn’t like being stroked backwards, hit fast, poked on the nose over and over, or pulled by the tail. Be gentle again and it forgives you. Leave it alone and it dreams. Good night dims the screen and stops by itself after 15 minutes, unless you pick another time here.</p>
     </div>
   </section>
 </div>
@@ -47,7 +47,9 @@
    One huge sleeping animal, for the youngest. Nothing needs reading.
    Loop event: a = kind * 16 + n, b = loudness 1-31.
      0 pat (n 0-4 low to high, +8 on the tummy)   1 hum (n = step of the scale)   2 rumble   3 giggle   4 breath (0 in, 1 out)
+     10 purr (0 in, 1 out)   11 a complaint (0 grumble, 1 mrrow, 2 huff)   12 chirrup   13 tail thump
      5 dream (n = step of the scale)   6 ear   7 nose (0 boop, 1 sneeze)   8 the back leg kicking   9 rolling over
+   mood runs from -1 (that's enough) to 1 (bliss). Strokes along the fur, rubs on the head and ears and slow pats raise it. Strokes against the fur, hammering, poking the nose over and over, pulling the tail and scratching one place too long lower it. It forgives by itself.
    Links: bg = how big (pitch), br = how slow it breathes, sn = snoring.
    The picture is measured in units: 100 wide, the ground at 84.
    ============================================================ */
@@ -56,8 +58,8 @@ let big = 5, slow = 5, snore = 4, wall = performance.now() / 1000, touched = -99
 const P = SonicPage({
   id: 'bigsleepy', accent: '#b4a5f5', voices: [{ name: 'Big Sleepy', color: '#b4a5f5' }], scale: 'pent', low: 48, tuneAt: $('tune'), bpm: 70, bars: 4, reverb: .24, echo: 0, selfPlaying: true,
   hello: 'Tap Record, then play with it.', play: sound,
-  stage: [{ name: 'Drum', color: '#f0abfc', a: 0 }, { name: 'Voice', color: '#b4a5f5', a: 33 }, { name: 'Dreams', color: '#fde68a', a: 5 }], seat: (v, ev) => { const k = ev.a >> 4; return [k === 5 ? 2 : k === 0 || k === 8 || k === 9 ? 0 : 1, .5]; },
-  midiPrograms: [53], midi: (v, ev) => { const k = ev.a >> 4, n = ev.a & 15, q = ev.b / 31; if (k === 1) return [{ n: P.midi(n) + pitch(), len: 5, v: q }]; if (k === 5) return [{ n: P.midi(n) + 24, len: 5, v: q * .7, p: 10 }]; return k === 0 || k === 8 || k === 9 ? [{ n: ['floor', 'floor', 'tom2', 'tom1', 'tom1'][Math.min(4, n & 7)], len: 1, v: q, drum: true }] : []; },
+  stage: [{ name: 'Drum', color: '#f0abfc', a: 0 }, { name: 'Voice', color: '#b4a5f5', a: 33 }, { name: 'Dreams', color: '#fde68a', a: 5 }], seat: (v, ev) => { const k = ev.a >> 4; return [k === 5 ? 2 : k === 0 || k === 8 || k === 9 || k === 13 ? 0 : 1, .5]; },
+  midiPrograms: [53], midi: (v, ev) => { const k = ev.a >> 4, n = ev.a & 15, q = ev.b / 31; if (k === 1) return [{ n: P.midi(n) + pitch(), len: 5, v: q }]; if (k === 5) return [{ n: P.midi(n) + 24, len: 5, v: q * .7, p: 10 }]; return k === 0 || k === 8 || k === 9 || k === 13 ? [{ n: ['floor', 'floor', 'tom2', 'tom1', 'tom1'][Math.min(4, n & 7)], len: 1, v: q, drum: true }] : []; },
   onPlayed: (v, ev) => { if (!window.__sonicGuest) seen(ev.a, ev.b); },
   params: { get: () => ({ bg: big, br: slow, sn: snore }), set: (p) => { const n = (k, d) => p.has(k) ? clamp(Math.round(+p.get(k)) || 0, 0, 10) : d; big = n('bg', big); slow = n('br', slow); snore = n('sn', snore); } },
   onLoad: () => show(), preview: () => P.now(17, 24), shareText: () => 'I made a sleeping giant hum. Tickle its foot.'
@@ -87,17 +89,25 @@ function sound(v, ev, t) {
   if (k === 6) { P.osc(t, { type: 'triangle', f: hz(5), to: hz(7), glide: .09, peak: .16 * q, a: .01, r: .1, lp: 1600 }); return P.hiss(t, { f: 3200, q: .8, peak: .06 * q, a: .01, r: .1 }); }
   if (k === 7 && n === 0) { P.osc(t, { f: hz(5) * 1.5, to: hz(5) * 2, glide: .07, peak: .24 * q, a: .004, r: .13 }); return P.hiss(t + .1, { f: 1700, to: 2600, glide: .1, q: 1.2, peak: .07 * q, a: .05, r: .06 }); }
   if (k === 7) { P.hiss(t, { f: 700, to: 2100, glide: .55, q: 1.1, peak: .14 * q, a: .5, r: .05 }); P.hiss(t + .72, { f: 2400, to: 500, glide: .3, q: .5, peak: .62 * q, a: .004, hold: .03, r: .32 }); return P.osc(t + .72, { type: 'sawtooth', f: hz(4), to: hz(0) * .6, glide: .22, peak: .25 * q, a: .005, r: .25, lp: 1500, lpTo: 300 }); }
+  if (k === 10) { const f = (n ? 23 : 27) * Math.pow(up, .35); P.osc(t, { type: 'sawtooth', f, to: f * (n ? .95 : 1.05), glide: .5, peak: .62 * q, a: .14, hold: .34, r: .26, lp: 460, q: .9 }); P.osc(t, { type: 'square', f: f * 1.004, peak: .17 * q, a: .14, hold: .34, r: .26, lp: 620, ft: 'bandpass', q: 1.6 }); return P.hiss(t, { f: n ? 340 : 520, q: .8, peak: .07 * q, a: .16, r: .5 }); }
+  if (k === 11 && n === 1) { const f = hz(4) * 1.1; [[1, .2, 1500], [1.006, .1, 1100]].forEach(([d, v, lp]) => P.osc(t, { type: 'sawtooth', f: f * d, to: f * d * .62, glide: .42, peak: v * q, a: .06, hold: .2, r: .26, lp: lp * .5, lpTo: lp, lpT: .2, q: 2.2, vib: [7, 14] })); return; }
+  if (k === 11 && n === 2) { P.hiss(t, { f: 1900, to: 700, glide: .3, q: .6, peak: .4 * q, a: .012, hold: .05, r: .3 }); return P.osc(t, { f: 95 * up, to: 60 * up, glide: .16, peak: .3 * q, a: .02, r: .2 }); }
+  if (k === 11) { const f = 62 * Math.pow(up, .7); P.osc(t, { type: 'sawtooth', f, to: f * .8, glide: .4, peak: .42 * q, a: .05, hold: .18, r: .28, lp: 480, lpTo: 260, q: 2, vib: [24, 60] }); return P.osc(t, { type: 'sawtooth', f: f * 1.5, to: f * 1.18, glide: .4, peak: .13 * q, a: .05, hold: .14, r: .24, lp: 800, lpTo: 400, q: 1.5, vib: [24, 70] }); }
+  if (k === 12) { const f = hz(7); P.osc(t, { type: 'triangle', f: f * .8, to: f * 1.35, glide: .24, peak: .24 * q, a: .03, hold: .12, r: .14, lp: 2200, vib: [26, 90] }); return P.osc(t, { type: 'sawtooth', f: f * .8, to: f * 1.35, glide: .24, peak: .05 * q, a: .03, hold: .12, r: .12, lp: 1400, vib: [26, 90] }); }
+  if (k === 13) { P.osc(t, { f: 150 * up, to: 74 * up, glide: .05, peak: .5 * q, a: .002, r: .16 }); return P.hiss(t, { f: 480, q: .6, peak: .22 * q, a: .001, r: .07 }); }
   if (k === 8) { P.osc(t, { f: 120 * up, to: 62 * up, glide: .05, peak: .5 * q, a: .002, r: .13 }); return P.hiss(t, { f: 300, q: .7, peak: .25 * q, a: .001, r: .04 }); }
   if (k === 9) { P.hiss(t, { f: 180, to: 700, glide: .5, q: .7, peak: .25 * q, a: .35, r: .3 }); P.osc(t + .1, { type: 'sawtooth', f: hz(1), to: hz(4), glide: .45, peak: .15 * q, a: .1, hold: .25, r: .3, lp: 700, q: 1.3 }); P.osc(t + .62, { f: 90 * up, to: 42 * up, glide: .1, peak: .7 * q, a: .003, r: .4 }); return P.hiss(t + .62, { f: 260, q: .5, peak: .4 * q, a: .002, r: .16 }); }
 }
 
 // ---------- Breathing and dreams ----------
-const period = () => 4.2 + slow * .56; let breath = { t: 0, T: 7 }, streams = [], dreaming = 0, step = 4;
+const period = () => 4.2 + slow * .56; let mood = 0, over = 0, cross = 0, sulk = 0, bliss = 0, breath = { t: 0, T: 7 }, streams = [], dreaming = 0, step = 4;
 const D = SonicDrift(P, {
   go: $('go'), labels: ['▶ Play', '■ Stop'], row: $('sleep'), tell: (m) => tell(m), streams: () => streams,
   begin: () => {
     first = false; touched = 0; streams = [
       { n: .4, f: (t) => { const T = period(); D.put(64, 22, t, () => { breath = { t: now(), T }; }); D.put(65, 22, t + T * .44); return t + T; } },
+      { n: 1, f: (t) => {   // it purrs while it's happy, in and out, slower and deeper the happier it is
+        if (mood < .2) return t + .25; const T = mix(.62, .95, clamp(mood, 0, 1)), a = 160 | purr; purr ^= 1; D.put(a, 7 + clamp(mood, 0, 1) * 20, t, () => seen(a, 12)); return t + T; } },
       { n: 9, f: (t) => {   // left alone for a while, it dreams a slow tune
         const quiet = t - touched; if (quiet < 9) { dreaming = 0; return touched + 9.2; } if (!dreaming) { dreaming = 1; step = 4; }
         step = clamp(step + Math.floor(R() * 5) - 2, 0, 9); const a = 80 | step; D.put(a, 15 + R() * 6, t, () => seen(a, 18)); if (R() < .16) { const b = 16 | [0, 2, 3, 5][Math.floor(R() * 4)]; D.put(b, 11, t + .1, () => seen(b, 8)); }
@@ -115,11 +125,11 @@ function fur(list, n, len, dir, lit) {   // hairs on some ovals, top ones drawn 
 const BODY = [[57, 57, 37, 27], [70, 62, 25, 21]], HEAD = [[25, 66, 18, 14.5]], FOOT = { x: 73, y: 80 }, NOSE = { x: 19.5, y: 71 }, EARS = [[13, 53, -.5], [33, 51, .45]], TUM = [[58, 57, 24, 18]];
 const body = fur(BODY, 2100, 5.6, (u, v) => [u * .9 + .35, v * .7 + .62]), head = fur(HEAD, 760, 2.9, (u, v) => [u * 1.1 + .1, v * 1.2 - .05 + Math.abs(u) * .2], .08), tum = fur(TUM, 620, 3.3, (u, v) => [u * .6, v * .5 + .5], .12), tail = [];
 const TAIL = (q) => { const a = mix(.15, 2.35, q); return [60 + Math.cos(a) * 36, 66 + Math.sin(a) * 15.5]; }; for (let i = 0; i < 420; i++) { const q = R(), p = TAIL(q), g = TAIL(Math.min(1, q + .03)), s = (R() - .5) * 2, wd = 4.6 * Math.sin(Math.PI * Math.min(1, q * .8 + .28)) + 1, x = g[0] - p[0], y = g[1] - p[1], z = Math.hypot(x, y) || 1; tail.push({ x: p[0] - y / z * s * wd, y: p[1] + x / z * s * wd, dx: x / z * 5 - y / z * s * 2, dy: y / z * 5 + x / z * s * 2, l: 5, tone: clamp(Math.floor(3.1 + (q > .86 ? 1.5 : 0) + s * -1.1 * Math.sign(-x || 1) * -1 + (R() - .5) * 2), 0, 4), bx: 0, by: 0, w: 0 }); }
-let roll = 0, rolled = false, rollAt = 0, kick = 0, ears = [0, 0], nose = 0, sneeze = 0, gust = 0, laugh = 0, humming = 0, boops = 0, tick = 0, tickAt = 0; const waves = [], lights = [], hand = { x: 0, y: 0, dx: 0, dy: 0, on: 0 };
+let lastNose = 0, overAt = 0, mouth = 0, roll = 0, rolled = false, rollAt = 0, kick = 0, purr = 0, lids = [0, 0], blink = 0, flat = 0, lash = 0, bristle = 0, bat = 0, lean = [0, 0], turned = 0, ears = [0, 0], nose = 0, sneeze = 0, gust = 0, laugh = 0, humming = 0, boops = 0, tick = 0, tickAt = 0; const waves = [], lights = [], hand = { x: 0, y: 0, dx: 0, dy: 0, on: 0 };
 const STARS = Array.from({ length: 34 }, (_, i) => [(i * .618 + .09) % 1, ((i * .377 + .03) % 1) * .42, .5 + i % 3 * .45, 0]);
 function seen(a, b) {   // what each sound does to the picture
   const k = a >> 4, n = a & 15, v = b / 31; if (k === 0) waves.push({ x: hand.on ? hand.x : 42 + (n & 7) * 9, y: hand.on ? hand.y : 52, t: 0, v, warm: .6 }); else if (k === 1) { humming = 1; waves.push({ x: hand.on ? hand.x : 84 - n * 6, y: hand.on ? hand.y : 56, t: 0, v: v * .5, warm: .9 }); }
-  else if (k === 2) humming = Math.max(humming, .7); else if (k === 3) laugh = 1; else if (k === 5) { const s = STARS[(n * 7) % STARS.length]; s[3] = 1; lights.push({ x: 22 + R() * 8, y: 50, vx: 2 + R() * 4, t: 0, c: n % 3, r: 1.1 + R() }); if (lights.length > 24) lights.shift(); } else if (k === 6) ears[n & 1] = 1; else if (k === 7) { nose = 1; if (n) sneeze = .0001; } else if (k === 8) kick = 1; else if (k === 9) { rollAt = .0001; }
+  else if (k === 2) humming = Math.max(humming, .7); else if (k === 3) laugh = 1; else if (k === 5) { const s = STARS[(n * 7) % STARS.length]; s[3] = 1; lights.push({ x: 22 + R() * 8, y: 50, vx: 2 + R() * 4, t: 0, c: n % 3, r: 1.1 + R() }); if (lights.length > 24) lights.shift(); } else if (k === 6) ears[n & 1] = 1; else if (k === 7) { nose = 1; if (n) sneeze = .0001; } else if (k === 10) humming = Math.max(humming, .35); else if (k === 11) { if (n === 1) { mouth = 1; } else if (n === 2) { bat = 1; gust = .5; } bristle = 1; } else if (k === 12) { blink = .0001; mouth = .6; } else if (k === 13) lash = 1; else if (k === 8) kick = 1; else if (k === 9) { rollAt = .0001; }
   while (waves.length > 7) waves.shift();
 }
 function mine(k, n, b) { const a = k << 4 | n; b = clamp(Math.round(b), 1, 31); P.now(a, b); seen(a, b); }
@@ -127,44 +137,58 @@ function mine(k, n, b) { const a = k << 4 | n; b = clamp(Math.round(b), 1, 31); 
 // ---------- Hands ----------
 const place = (w, h) => { const k = Math.min(w / 101, h / 92); return { k, x: w / 2 - 50 * k, y: h - 90 * k }; }, unit = (p) => { const g = place(p.w, p.h); return { x: (p.x - g.x) / g.k, y: (p.y - g.y) / g.k }; }, near = (p, x, y, r) => Math.hypot(p.x - x, p.y - y) < r;
 const note = (x, y) => clamp(Math.round((88 - x) / 7.6 + (62 - y) * .03), 0, 10), onIt = (p) => BODY.concat(HEAD).some((e) => Math.hypot((p.x - e[0]) / (e[2] + 3), (p.y - e[1]) / (e[3] + 3)) < 1) || p.y > 74;
-let lastPat = 0;
+let lastPat = 0, fast = 0, pokes = 0, chirp = 0;
+const nearTail = (u) => { for (let q = .25; q <= 1; q += .07) { const p = TAIL(q); if (near(u, p[0], p[1], 5)) return true; } return false; };
+function feel(d) {   // a good pat or a bad one
+  const was = mood; if (sulk && performance.now() < sulk) return; mood = clamp(mood + (d > 0 && mood < 0 ? d * 1.6 : d), -1, 1); const t = performance.now(), say = (gap) => { if (t - cross < gap) return false; cross = t; return true; };
+  if (d > 0) { if (was < .55 && mood >= .55 && t > chirp) { chirp = t + 12000; mine(12, 0, 22); } if (mood > .97 && !rolled && t > bliss) { bliss = t + 45000; rolled = true; mine(9, 0, 20); mood = .75; } return; }   // so happy it rolls over by itself
+  if (mood <= -.95) { mood = -.5; sulk = t + 2600; cross = t; fast = 0; over = 0; if (rolled) { rolled = false; mine(9, 0, 22); } return mine(11, 2, 26); }   // that's enough: it pushes your hand away
+  if (mood < -.55) { if (say(1300)) mine(11, 1, 21); } else if (mood < -.2) { if (say(900)) mine(R() < .5 ? 13 : 11, 0, 20); }
+}
 function tickle() { const t = performance.now(); tick = t - tickAt < 4000 ? tick + 1 : 1; tickAt = t; kick = 1; if (tick >= 3) { tick = 0; rolled = !rolled; mine(9, 0, 26); return; } mine(3, tick * 2 + (rolled ? 1 : 0), 24); }
 function rest() { touched = D.time() || 0; if (dreaming) dreaming = 0; }
 P.touch($('cv'), {
   down: (p) => {
-    const u = unit(p); if (first) D.start(); rest(); Object.assign(hand, { x: u.x, y: u.y, dx: 0, dy: 0, on: 1 }); const g = { u, far: 0, t: 0, turns: [], dir: 0, dirX: u.x, next: 0, leg: 0, kind: '' };
-    if (near(u, NOSE.x, NOSE.y, 5.5)) { boops++; if (boops % 4 === 0) mine(7, 1, 27); else mine(7, 0, 24); g.kind = 'nose'; return g; }
-    const e = EARS.findIndex((q) => near(u, q[0], q[1], 7)); if (e >= 0) { mine(6, e, 22); g.kind = 'ear'; return g; }
+    const u = unit(p); if (first) D.start(); rest(); const T0 = performance.now(), cranky = sulk && T0 < sulk; Object.assign(hand, { x: u.x, y: u.y, dx: 0, dy: 0, on: 1 }); const g = { u, far: 0, t: 0, turns: [], dir: 0, dirX: u.x, next: 0, leg: 0, kind: '' };
+    if (near(u, NOSE.x, NOSE.y, 5.5)) { pokes = T0 - lastNose < 1500 ? pokes + 1 : 0; lastNose = T0; if (pokes > 1) feel(-.14); boops++; if (boops % 4 === 0) mine(7, 1, 27); else mine(7, 0, 24); g.kind = 'nose'; return g; }
+    const e = EARS.findIndex((q) => near(u, q[0], q[1], 7)); if (e >= 0) { mine(6, e, 22); feel(.05); g.kind = 'ear'; return g; }
     if (near(u, FOOT.x, FOOT.y, 9)) { tickle(); g.kind = 'foot'; return g; }
+    if (nearTail(u) && !rolled) { mine(13, 0, 22); feel(-.05); g.kind = 'tail'; return g; }
     if (!onIt(u)) { const n = clamp(Math.round(p.x / p.w * 9), 0, 9); mine(5, n, 22); g.kind = 'sky'; g.n = n; return g; }
-    const t = performance.now(), again = t - lastPat < 1100; lastPat = t; mine(0, clamp(Math.floor((88 - u.x) / 17), 0, 4) + (rolled && Math.hypot((u.x - 58) / 26, (u.y - 57) / 20) < 1 ? 8 : 0), again ? 27 : 19); return g;
+    const t = performance.now(), again = t - lastPat < 1100; fast = t - lastPat < 240 ? fast + 1 : 0; lastPat = t; if (cranky) { mine(11, 0, 16); return g; } feel(fast > 3 ? -.11 : fast ? 0 : .045); mine(0, clamp(Math.floor((88 - u.x) / 17), 0, 4) + (rolled && Math.hypot((u.x - 58) / 26, (u.y - 57) / 20) < 1 ? 8 : 0), again ? 27 : 19); return g;
   },
   move: (p) => {
     const g = p.data, u = unit(p); if (!g) return; const dx = u.x - g.u.x, dy = u.y - g.u.y, d = Math.hypot(dx, dy), t = now(); if (d < .6) return; rest(); g.u = u; hand.x = u.x; hand.y = u.y; hand.dx += dx; hand.dy += dy; hand.on = 1; g.far += d;
     if (g.kind === 'sky') { const n = clamp(Math.round(p.x / p.w * 9), 0, 9); if (n !== g.n) { g.n = n; mine(5, n, 18); } return; }
-    if (g.kind === 'foot') { if (g.far > 9 && performance.now() - tickAt > 450) { g.far = 0; tickle(); } return; } if (g.kind === 'nose' || g.kind === 'ear') return;
+    if (g.kind === 'foot') { if (g.far > 9 && performance.now() - tickAt > 450) { g.far = 0; tickle(); } return; } if (g.kind === 'nose') return; if (g.kind === 'tail') { if (g.far > 11 && t > g.next) { g.next = t + .7; g.far = 0; mine(13, 0, 25); feel(-.2); } return; }
+    const quick = d / Math.max(.008, t - (g.last || t - .03)); g.last = t; const headed = g.kind === 'ear' || Math.hypot((u.x - 25) / 20, (u.y - 66) / 17) < 1; if (sulk && performance.now() < sulk) { if (t > g.next) { g.next = t + .8; mine(11, 0, 15); } return; }
+    if (g.kind === 'ear') { if (g.far > 5 && t > g.next) { g.next = t + .42; g.far = 0; mine(6, u.x < 23 ? 0 : 1, 14); feel(.08); } return; }   // behind the ears is always right
     const s = Math.abs(dx) > Math.abs(dy) ? Math.sign(dx) : Math.sign(dy) * 2; if (s && g.dir && s === -g.dir) g.turns.push(t); if (s) g.dir = s; g.turns = g.turns.filter((q) => t - q < 1);
-    if (g.turns.length >= 3) { if (t > g.next) { g.next = t + .36; if (rolled) { g.next = t + .75; mine(3, Math.floor(R() * 6), 23); } else mine(2, 0, 25); } if (!rolled && t > g.leg) { g.leg = t + .17; mine(8, 0, 19); } return; }
-    if (g.far > 7 && t > g.next) { g.next = t + .46; g.far = 0; mine(1, note(u.x, u.y), 22); }
+    if (g.turns.length >= 3) { if (t > g.next) { g.next = t + .36; over = over * Math.exp(-(t - (overAt || t)) / 6) + .36; overAt = t; feel(headed ? .05 : over > 3.2 ? -.13 : .03); if (rolled) { g.next = t + .75; mine(3, Math.floor(R() * 6), 23); } else if (mood > -.2) mine(2, 0, 25); } if (!rolled && mood > -.2 && t > g.leg) { g.leg = t + .17; mine(8, 0, 19); } return; }
+    g.sx = (g.sx || 0) + dx; g.sy = (g.sy || 0) + dy;
+    if (g.far > 7 && t > g.next) { g.next = t + .46; g.far = 0; const along = g.sx * .9 + g.sy * .5, wrong = !headed && !rolled && along < -Math.hypot(g.sx, g.sy) * .35; g.sx = g.sy = 0; feel(wrong ? -.075 : quick > 260 ? -.03 : .085); if (wrong && mood < -.15) { bristle = 1; return; } mine(1, note(u.x, u.y), 22); }
   },
   up: () => { hand.on = 0; rest(); }
 });
-addEventListener('keydown', (e) => { if (e.repeat || e.metaKey || e.ctrlKey || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return; const i = '1234567890'.indexOf(e.key), j = 'zxcvb'.indexOf(e.key.toLowerCase()), o = { s: [2, 0], t: 0, n: [7, 0], e: [6, 0] }[e.key.toLowerCase()]; if (i < 0 && j < 0 && o == null) return; hand.on = 0; if (i >= 0) mine(1, i, 22); else if (j >= 0) mine(0, j + (rolled ? 8 : 0), 24); else if (o) mine(o[0], o[1], 23); else tickle(); rest(); });
+addEventListener('keydown', (e) => { if (e.repeat || e.metaKey || e.ctrlKey || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return; const i = '1234567890'.indexOf(e.key), j = 'zxcvb'.indexOf(e.key.toLowerCase()), o = { s: [2, 0], t: 0, n: [7, 0], e: [6, 0] }[e.key.toLowerCase()]; if (i < 0 && j < 0 && o == null) return; hand.on = 0; if (i >= 0) mine(1, i, 22); else if (j >= 0) mine(0, j + (rolled ? 8 : 0), 24); else if (o) { mine(o[0], o[1], 23); if (o[0] === 6) feel(.08); } else tickle(); rest(); });
 
 // ---------- The picture ----------
+const glad0 = () => clamp(mood, 0, 1);
 function hairs(c, list, dt, t, pal, sway, off) {
   const cool = [[], [], [], [], []], warm = [[], [], []], soft = Math.exp(-dt * 2.4), keep = Math.exp(-dt * .9), h = hand.on, hx = hand.x, hy = hand.y;
   for (const q of list) {
     q.bx *= soft; q.by *= soft; q.w *= keep; if (h && (hand.dx || hand.dy)) { const d = Math.hypot(q.x - hx, q.y - hy); if (d < 11) { const k = (1 - d / 11) * .55; q.bx = clamp(q.bx + hand.dx * k, -6, 6); q.by = clamp(q.by + hand.dy * k, -6, 6); q.w = Math.min(1, q.w + k * .16 * Math.min(4, Math.hypot(hand.dx, hand.dy))); } }
     let ox = 0, oy = 0, lift = 0; for (const z of waves) { const X = q.x - z.x, Y = q.y - z.y, d = Math.hypot(X, Y) || 1, e = d - z.t * 62; if (e > -9 && e < 5) { const a = (1 - Math.abs(e + 2) / 7) * z.v * (1 - z.t); if (a > 0) { ox += X / d * a * 5; oy += Y / d * a * 5; lift = Math.max(lift, a * z.warm); } } }
-    const sw = Math.sin(t * 1.1 + q.x * .13 + q.y * .09) * .45 + gust * 5 * Math.sin(t * 30 + q.x), g = Math.max(q.w, lift); (g > .12 ? warm[g > .6 ? 2 : g > .32 ? 1 : 0] : cool[q.tone]).push(q.x, sway(q), q.dx + q.bx + ox + sw + gust * 7, q.dy + q.by + oy);
+    const sw = Math.sin(t * 1.1 + q.x * .13 + q.y * .09) * .45 + gust * 5 * Math.sin(t * 30 + q.x), g = Math.max(q.w * (mood < -.2 ? .3 : 1 + glad0() * .5), lift); (g > .12 ? warm[g > .6 ? 2 : g > .32 ? 1 : 0] : cool[q.tone]).push(q.x, sway(q), q.dx * (1 - bristle * .35) + q.bx + ox + sw + gust * 7, q.dy * (1 - bristle * .5) - bristle * 4.4 + q.by + oy);
   }
   c.lineCap = 'round'; cool.forEach((l, i) => stroke(l, pal[i])); warm.forEach((l, i) => stroke(l, WARM[i]));
   function stroke(l, col) { if (!l.length) return; c.strokeStyle = col; c.beginPath(); for (let i = 0; i < l.length; i += 4) { const x = l[i], y = l[i + 1], dx = l[i + 2], dy = l[i + 3]; c.moveTo(x, y); c.quadraticCurveTo(x + dx * .55 - dy * .1, y + dy * .4, x + dx, y + dy); } c.stroke(); }
 }
 function oval(c, x, y, rx, ry, a) { c.beginPath(); c.ellipse(x, y, Math.max(0, rx), Math.max(0, ry), a || 0, 0, SPAN); }
 P.canvas($('cv'), (c, w, h, dt, t) => {
-  D.frame(); const g = place(w, h), A = now(); [['kick', 9], ['nose', 4], ['laugh', 1.4], ['humming', 1.3]].forEach(([n, r]) => { const f = Math.exp(-dt * r); if (n === 'kick') kick *= f; else if (n === 'nose') nose *= f; else if (n === 'laugh') laugh *= f; else humming *= f; }); ears = ears.map((e) => e * Math.exp(-dt * 3.5)); gust *= Math.exp(-dt * 4);
+  D.frame(); const g = place(w, h), A = now(); mood *= Math.exp(-dt / (mood > 0 ? 45 : 9)); const glad = clamp(mood, 0, 1), sore = clamp(-mood, 0, 1); bristle *= Math.exp(-dt * 1.6); lash *= Math.exp(-dt * 2); mouth *= Math.exp(-dt * 2.6); bat *= Math.exp(-dt * 2.4); flat += ((sore > .2 ? Math.min(1, sore * 1.5) : 0) - flat) * Math.min(1, dt * 6); turned += ((sulk && performance.now() < sulk ? 1 : 0) - turned) * Math.min(1, dt * 5);
+  if (blink) { blink += dt; if (blink > 3.2) blink = 0; } const slowly = blink ? (blink < .8 ? blink / .8 : blink < 1.5 ? 1 : Math.max(0, 1 - (blink - 1.5) / 1.5)) * .55 : 0, peek = sore > .4 ? .62 : 0; [Math.max(slowly, peek), Math.max(slowly, sore > .75 ? .5 : 0)].forEach((v, i) => { lids[i] += ((turned > .5 ? 0 : v) - lids[i]) * Math.min(1, dt * 7); });
+  const lx = hand.on && !first ? clamp((hand.x - 25) / 30, -1, 1) : 0, ly = hand.on && !first ? clamp((hand.y - 60) / 24, -1, 1) : 0; lean[0] += (lx * glad * 2.6 - lean[0]) * Math.min(1, dt * 3); lean[1] += (ly * glad * 1.5 - lean[1]) * Math.min(1, dt * 3); [['kick', 9], ['nose', 4], ['laugh', 1.4], ['humming', 1.3]].forEach(([n, r]) => { const f = Math.exp(-dt * r); if (n === 'kick') kick *= f; else if (n === 'nose') nose *= f; else if (n === 'laugh') laugh *= f; else humming *= f; }); ears = ears.map((e) => e * Math.exp(-dt * 3.5)); gust *= Math.exp(-dt * 4);
   if (sneeze) { sneeze += dt; if (sneeze > .72) { sneeze = 0; gust = 1; } } if (rollAt) { rollAt += dt; if (rollAt > .9) rollAt = 0; } if (rolled && D.running() && !dreaming && D.time() - touched > 20 && !rollAt) { rolled = false; seen(144, 20); P.now(144, 18); } roll += ((rolled ? 1 : 0) - roll) * Math.min(1, dt * 4.5);
   const T = D.running() ? breath.T : 7, p = D.running() ? clamp((A - breath.t) / T, 0, 1) : t / 7 % 1, air = (p < .42 ? .5 - .5 * Math.cos(p / .42 * Math.PI) : .5 + .5 * Math.cos((p - .42) / .58 * Math.PI)) + (sneeze ? sneeze * .9 : 0), shake = laugh > .15 ? Math.sin(t * 46) * laugh : 0;
   c.globalAlpha = 1; c.fillStyle = '#08070f'; c.fillRect(0, 0, w, h);
@@ -178,22 +202,29 @@ P.canvas($('cv'), (c, w, h, dt, t) => {
     const k = roll, wg = Math.sin(t * 2 + i * 1.7) * .08 + (i === 3 ? kick * .5 : 0) + shake * .1; c.save(); c.translate(x, mix(60, y, k)); c.rotate(a + wg); c.fillStyle = '#2e2650'; c.strokeStyle = '#6b5ba6'; c.lineWidth = .6; c.beginPath(); c.moveTo(-4.6, 14); c.quadraticCurveTo(-5.6, 0, -4.6, -4); c.quadraticCurveTo(0, -9.5, 4.6, -4); c.quadraticCurveTo(5.6, 0, 4.6, 14); c.fill(); c.stroke(); c.fillStyle = '#d8a0a8'; oval(c, 0, -2, 2.4, 1.9); c.fill(); [-2.7, 0, 2.7].forEach((v) => { oval(c, v, -5.4 + Math.abs(v) * .22, .95, 1.05); c.fill(); }); c.restore(); });
   c.fillStyle = '#16122a'; BODY.forEach((e) => { oval(c, e[0], sway({ y: e[1] }), e[2], e[3] * sy); c.fill(); }); c.lineWidth = .34; hairs(c, body, dt, t, TONE, sway);
   if (roll > .03) { c.save(); c.translate(58, 57); c.scale(roll, roll); c.translate(-58, -57); c.fillStyle = '#4c3f68'; oval(c, 58, sway({ y: 57 }), 24, 18 * sy); c.fill(); c.lineWidth = .32; hairs(c, tum, dt, t, PALE, sway); c.restore(); }
-  c.fillStyle = '#1c1730'; c.lineWidth = .34; const wag = dreaming ? Math.sin(t * .9) * 1.2 : Math.sin(t * .5) * .4, tl = (q) => sway(q) * .25 + q.y * .75 + wag * clamp((60 - q.x) / 24, 0, 1); hairs(c, tail, dt, t, TONE, tl);
+  c.fillStyle = '#1c1730'; c.lineWidth = .34; const wag = lash > .04 || sore > .25 ? Math.sin(t * 9) * (lash * 5.5 + sore * 3) : glad > .3 ? Math.sin(t * 1.2) * 1.8 * glad : dreaming ? Math.sin(t * .9) * 1.2 : Math.sin(t * .5) * .4, tl = (q) => sway(q) * .25 + q.y * .75 + wag * clamp((60 - q.x) / 24, 0, 1); hairs(c, tail, dt, t, TONE, tl);
   // the back foot, sole towards you
   c.save(); c.translate(FOOT.x, FOOT.y - kick * 4); c.rotate(-kick * .35 + shake * .05); c.fillStyle = '#3a3164'; c.strokeStyle = '#8475c4'; c.lineWidth = .6; oval(c, 0, 0, 8, 5.4); c.fill(); c.stroke(); c.fillStyle = '#e0a7ae'; oval(c, 1.8, .5, 3.1, 2.5); c.fill(); [[-3.4, -2.3], [-4.9, .2], [-3.9, 2.8]].forEach(([x, y]) => { oval(c, x, y, 1.15, 1.05); c.fill(); }); c.restore();
   // the head, on its paw
-  const hy = air * -1.1 + (sneeze ? -sneeze * 5 : 0) + gust * 3; c.save(); c.translate(25, 78 + hy); c.rotate(roll * -.32 + shake * .03 - gust * .05); c.translate(-25, -78); c.fillStyle = '#2e2650'; c.strokeStyle = '#6b5ba6'; c.lineWidth = .6; oval(c, 31, 81, 9, 4); c.fill(); c.stroke();
-  EARS.forEach(([x, y, a], i) => { c.save(); c.translate(x, y + 5); c.rotate(a + Math.sin(t * 34) * ears[i] * .3 + (dreaming ? Math.sin(t * 1.3 + i) * .05 : 0)); c.fillStyle = '#3a3164'; c.strokeStyle = '#8475c4'; c.beginPath(); c.moveTo(-5.4, 3); c.quadraticCurveTo(-6, -8, 0, -9.5); c.quadraticCurveTo(6, -8, 5.4, 3); c.fill(); c.stroke(); c.fillStyle = '#a8748c'; c.beginPath(); c.moveTo(-2.9, 2); c.quadraticCurveTo(-3.2, -5, 0, -6.2); c.quadraticCurveTo(3.2, -5, 2.9, 2); c.fill(); c.restore(); });
+  const hy = air * -1.1 + (sneeze ? -sneeze * 5 : 0) + gust * 3; c.save(); c.translate(25 + lean[0] - turned * 2.5, 78 + hy + lean[1] - Math.abs(lean[0]) * .3); c.rotate(roll * -.32 + shake * .03 - gust * .05 + lean[0] * .045 - turned * .2); c.translate(-25, -78); c.fillStyle = '#2e2650'; c.strokeStyle = '#6b5ba6'; c.lineWidth = .6; const kn = glad > .5 ? glad : 0; oval(c, 31, 81 - kn * Math.max(0, Math.sin(t * 3.2)) * 1.8, 9, 4); c.fill(); c.stroke(); if (kn) { oval(c, 14, 81.5 - kn * Math.max(0, -Math.sin(t * 3.2)) * 1.8, 7, 3.4); c.fill(); c.stroke(); }   // paws pushing at the floor, one then the other
+  EARS.forEach(([x, y, a], i) => { c.save(); c.translate(x, y + 5); c.rotate(a + (i ? 1 : -1) * flat * .95 + (i ? -.06 : .06) * glad + Math.sin(t * 34) * ears[i] * .3 + (dreaming ? Math.sin(t * 1.3 + i) * .05 : 0)); c.scale(1, 1 - flat * .3); c.fillStyle = '#3a3164'; c.strokeStyle = '#8475c4'; c.beginPath(); c.moveTo(-5.4, 3); c.quadraticCurveTo(-6, -8, 0, -9.5); c.quadraticCurveTo(6, -8, 5.4, 3); c.fill(); c.stroke(); c.fillStyle = '#a8748c'; c.beginPath(); c.moveTo(-2.9, 2); c.quadraticCurveTo(-3.2, -5, 0, -6.2); c.quadraticCurveTo(3.2, -5, 2.9, 2); c.fill(); c.restore(); });
   c.fillStyle = '#1c1730'; oval(c, 25, 66, 18, 14.5); c.fill(); c.lineWidth = .3; hairs(c, head, dt, t, TONE, (q) => q.y);
   c.fillStyle = '#b9a9d8'; c.globalAlpha = .92; oval(c, 19.8, 73.6, 7.2, 4.9); c.fill(); c.globalAlpha = 1; const sq = sneeze ? 1 : 0;   // muzzle, shut eyes, nose, mouth
-  [[12.6, 64.4, -.1], [29.4, 63.6, .1]].forEach(([x, y, a]) => { c.fillStyle = '#54478a'; oval(c, x, y, 4.3, 3.1, a); c.fill(); c.strokeStyle = '#0d0a18'; c.lineWidth = 1.15; c.beginPath(); c.arc(x, y - 1.4, 3.3, .35 + a, Math.PI - .35 + a); c.stroke(); c.lineWidth = .6; [-.55, 0, .55].forEach((v) => { const q = Math.PI / 2 + v + a; c.beginPath(); c.moveTo(x + Math.cos(q) * 3.3, y - 1.4 + Math.sin(q) * 3.3); c.lineTo(x + Math.cos(q) * 4.7, y - 1.4 + Math.sin(q) * 4.7); c.stroke(); }); });
+  if (glad > .15) [[10, 70], [31.5, 69.5]].forEach(([x, y]) => { const q = c.createRadialGradient(x, y, 0, x, y, 5); q.addColorStop(0, 'rgba(255,160,150,' + (glad * .42).toFixed(3) + ')'); q.addColorStop(1, 'rgba(255,160,150,0)'); c.fillStyle = q; oval(c, x, y, 5, 5); c.fill(); });
+  [[12.6, 64.4, -.1], [29.4, 63.6, .1]].forEach(([x, y, a], i) => { c.fillStyle = '#54478a'; oval(c, x, y, 4.3, 3.1, a); c.fill(); if (lids[i] > .04) return eye(x, y, a, lids[i], i); c.strokeStyle = '#0d0a18'; c.lineWidth = 1.15; c.beginPath(); c.arc(x, y - 1.4, 3.3, .35 + a, Math.PI - .35 + a); c.stroke(); c.lineWidth = .6; [-.55, 0, .55].forEach((v) => { const q = Math.PI / 2 + v + a; c.beginPath(); c.moveTo(x + Math.cos(q) * 3.3, y - 1.4 + Math.sin(q) * 3.3); c.lineTo(x + Math.cos(q) * 4.7, y - 1.4 + Math.sin(q) * 4.7); c.stroke(); }); });
+  function eye(x, y, a, o, i) {   // open a little: the lid sits flat when it's cross and curved when it's pleased
+    const H = 3.1 * o, mad = sore > .3 ? 1 : 0; c.save(); c.translate(x, y); c.rotate(a + (mad ? (i ? -.28 : .28) : 0)); c.beginPath(); c.moveTo(-3.7, 0); c.quadraticCurveTo(0, mad ? -H * .7 : -H * 1.9, 3.7, 0); c.quadraticCurveTo(0, H * 1.7, -3.7, 0); c.fillStyle = '#0d0a18'; c.fill(); c.save(); c.clip(); const ex = mad ? lx * 1.3 : 0, ey = mad ? ly * .7 : 0; c.fillStyle = '#e9b949'; oval(c, ex, ey, 2.5, 2.5); c.fill(); c.fillStyle = '#0d0a18'; oval(c, ex, ey, mad ? .6 : 1.25, 2); c.fill(); c.fillStyle = 'rgba(255,255,255,.85)'; oval(c, ex - .8, ey - .9, .4, .4); c.fill(); c.restore(); c.strokeStyle = '#0d0a18'; c.lineWidth = 1.1; c.beginPath(); c.moveTo(-3.9, 0); c.quadraticCurveTo(0, mad ? -H * .7 : -H * 1.9, 3.9, 0); c.stroke(); c.restore();
+  }
   c.fillStyle = '#1a1020'; c.save(); c.translate(NOSE.x, NOSE.y - air * .2); c.scale(1 + nose * .25 + sq * .1, 1 - nose * .22); c.beginPath(); c.moveTo(-3, -1.1); c.quadraticCurveTo(0, -2.6, 3, -1.1); c.quadraticCurveTo(2.2, 1.6, 0, 2.1); c.quadraticCurveTo(-2.2, 1.6, -3, -1.1); c.fill(); c.fillStyle = 'rgba(255,255,255,.6)'; oval(c, -1, -.9, .8, .35, -.3); c.fill(); c.restore();
-  c.strokeStyle = '#1a1020'; c.lineWidth = .7; const sm = 1 + roll * .5 + laugh * .6 + humming * .25; c.beginPath(); c.moveTo(19.5, 73); c.lineTo(19.5, 74.2); c.moveTo(19.5 - 3.4 * sm, 74.3); c.quadraticCurveTo(19.5 - 1.7 * sm, 75.2 + sm, 19.5, 74.2); c.quadraticCurveTo(19.5 + 1.7 * sm, 75.2 + sm, 19.5 + 3.4 * sm, 74.3); c.stroke(); if (laugh > .2 || gust > .15) { c.fillStyle = '#5b2338'; oval(c, 19.5, 76.3, 1.8, 1.5 * Math.max(laugh, gust)); c.fill(); }
+  c.strokeStyle = '#1a1020'; c.lineWidth = .7; const sm = 1 + roll * .5 + laugh * .6 + humming * .25 + glad * .7, dn = sore * 2.6, up2 = glad * 1.1; c.beginPath(); c.moveTo(19.5, 73); c.lineTo(19.5, 74.2); c.moveTo(19.5 - 3.4 * sm, 74.3 + dn - up2); c.quadraticCurveTo(19.5 - 1.7 * sm, 75.2 + sm - dn * 1.2, 19.5, 74.2); c.quadraticCurveTo(19.5 + 1.7 * sm, 75.2 + sm - dn * 1.2, 19.5 + 3.4 * sm, 74.3 + dn - up2); c.stroke(); const gape = Math.max(laugh, gust, mouth); if (gape > .15) { c.fillStyle = '#5b2338'; oval(c, 19.5, 76.3, 1.8, 1.7 * gape); c.fill(); }
   c.strokeStyle = 'rgba(235,228,255,.55)'; c.lineWidth = .22; c.beginPath(); [-1, 1].forEach((s) => [-.6, .6, 1.9].forEach((v) => { c.moveTo(19.5 + s * 5, 73 + v); c.quadraticCurveTo(19.5 + s * 9, 72.4 + v * 1.4, 19.5 + s * 13, 73.6 + v * 2.2 + air * .6); })); c.stroke(); c.restore();
+  if (bat > .05) {   // a soft paw comes up and pushes your hand away
+    const q = Math.sin(Math.min(1, bat) * Math.PI), hx = clamp(hand.x || 44, 8, 70), hy2 = clamp(hand.y || 55, 34, 76), x = mix(34, hx, q), y = mix(80, hy2, q); c.lineCap = 'round'; c.strokeStyle = '#6b5ba6'; c.lineWidth = 9.4; c.beginPath(); c.moveTo(36, 81); c.quadraticCurveTo(mix(36, x, .3), y + 6, x, y); c.stroke(); c.strokeStyle = '#332a59'; c.lineWidth = 8.2; c.stroke(); c.fillStyle = '#d8a0a8'; oval(c, x, y + .4, 2.1, 1.7); c.fill(); [-2.4, 0, 2.4].forEach((v) => { oval(c, x + v, y - 2.4 + Math.abs(v) * .25, .85, .95); c.fill(); });
+  }
   // dreams float up
   for (let i = lights.length - 1; i >= 0; i--) { const q = lights[i]; q.t += dt / 5; if (q.t >= 1) { lights.splice(i, 1); continue; } const x = q.x + q.vx * q.t * 5 + Math.sin(q.t * 9 + q.vx) * 2.4, y = q.y - q.t * 46, a = Math.min(1, q.t * 8) * (1 - q.t), col = ['253,230,138', '196,181,253', '165,243,252'][q.c]; [[3.4, .1], [2, .22], [.8, 1]].forEach(([r, o]) => { c.fillStyle = 'rgba(' + col + ',' + (a * o).toFixed(3) + ')'; oval(c, x, y, r * q.r, r * q.r); c.fill(); }); }
   if (first) {   // nobody has touched it yet: a light shows how
-    const q = t / 4 % 1, x = mix(84, 44, q), y = 50 - Math.sin(q * Math.PI) * 9, a = Math.sin(q * Math.PI); hand.dx = -14 * dt; hand.dy = 0; hand.x = x; hand.y = y; hand.on = 1; c.globalAlpha = 1; [[7, .07], [4, .14], [1.5, .8]].forEach(([r, o]) => { c.fillStyle = 'rgba(255,217,160,' + (a * o).toFixed(3) + ')'; oval(c, x, y, r, r); c.fill(); }); } else { hand.dx = hand.dy = 0; }
+    const q = t / 4 % 1, x = mix(44, 84, q), y = 50 - Math.sin(q * Math.PI) * 9, a = Math.sin(q * Math.PI); hand.dx = 14 * dt; hand.dy = 0; hand.x = x; hand.y = y; hand.on = 1; c.globalAlpha = 1; [[7, .07], [4, .14], [1.5, .8]].forEach(([r, o]) => { c.fillStyle = 'rgba(255,217,160,' + (a * o).toFixed(3) + ')'; oval(c, x, y, r, r); c.fill(); }); } else { hand.dx = hand.dy = 0; }
   c.restore(); c.globalAlpha = 1; for (let i = waves.length - 1; i >= 0; i--) { waves[i].t += dt / 1.1; if (waves[i].t >= 1) waves.splice(i, 1); }
 });
 
