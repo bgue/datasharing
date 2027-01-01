@@ -98,7 +98,7 @@ Public API, web component, iframe, headless mode, host functions and actions, CS
 
 **Gate:** a developer who hasn't seen it embeds it in an existing app from the documentation alone, and matches it to the app's look using only CSS. Same API tests pass in all three modes. Security review passed. Q7 (licence) answered.
 
-**Optional, after the gate:** the professional style (SPEC 7.4), which removes the child-friendly hints, wording and starter examples from embedded sheets. It can ship in release 1 or a 1.1, and doesn't hold up either. To keep it cheap, all wording lives in one replaceable list from M1 on. **Done when** the same tests pass in both styles, and 8 of 10 office users prefer it for work or see no difference.
+**Built early:** the professional style (SPEC 7.4), pinned rows and columns, sheets without names or addresses, and the compound search.
 
 ### M4. Scripts
 
@@ -152,6 +152,8 @@ In this order, each useful alone. SPEC 8.7 has the shape of each.
 | 2b | Photos in forms, made small on the device | Built, in the page and the server |
 | 3 | Adds entries to Google Sheets, once each | Built, optional. Tested against a pretend Google; a first run with the real one is still to come |
 | 3b | A mail when entries come | Built, optional |
+| 3d | Lets people look through entries, where the owner allows it | Built, off by default |
+| 3e | Starts with one command, a double-click or Docker with https | Built. The Docker image is checked by GitHub's run; https needs a real domain and is untested |
 | 3c | Adds entries to an Excel file in Microsoft 365 | Medium |
 | 4 | Two-way sync | Large; only with real demand |
 
