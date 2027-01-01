@@ -27,6 +27,7 @@ pub(super) const COPY: &str = "Copy";
 pub(super) const PASTE: &str = "Paste";
 pub(super) const SORT: &str = "Sort";
 pub(super) const FILTER: &str = "Filter";
+pub(super) const FIND: &str = "Search";
 /// A script that wasn't run from a button.
 pub(super) const SCRIPT: &str = "Script";
 

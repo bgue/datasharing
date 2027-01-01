@@ -4,7 +4,7 @@ import type { Reply, Style } from '../c1';
 export const Flag = { exception: 1, stale: 2, formula: 4, spilled: 8, failed: 16 } as const;
 
 /**
- * A view, read straight from its buffer (C1 section 10). A cell is at `(row - this.row) * cols + (col - this.col)` in
+ * A view, read straight from its buffer (C1 section 10). Without `above` and `before`, a cell is at `(row - this.row) * cols + (col - this.col)` in
  * `style`, `kind` and `flags`. **Only good until the next `show` returns**: then the buffer goes back to the worker.
  */
 export class Shown {
@@ -12,6 +12,8 @@ export class Shown {
   /** First row, counted without hidden rows, and first column. */
   readonly row: number; readonly col: number;
   readonly rows: number; readonly cols: number;
+  /** How many of the sheet's first rows and columns come before the one at `row` and `col`. `rows` and `cols` count them too. */
+  readonly above: number; readonly before: number;
   /** For each row shown: its position on the sheet, and its id. */
   readonly rowAt: Uint32Array; readonly rowId: Uint32Array;
   get positions() { return this.rowAt; }
@@ -22,7 +24,7 @@ export class Shown {
 
   constructor(say: Extract<Reply, { say: 'view' }>, readonly buffer: ArrayBuffer) {
     const { rows: R, cols: C } = say, n = R * C;
-    this.sheet = say.sheet; this.row = say.row; this.col = say.col; this.rows = R; this.cols = C;
+    this.sheet = say.sheet; this.row = say.row; this.col = say.col; this.rows = R; this.cols = C; this.above = say.above ?? 0; this.before = say.before ?? 0;
     // Typed arrays use the machine's byte order; every machine that runs a browser today is little-endian.
     this.rowAt = new Uint32Array(buffer, 0, R);
     this.rowId = new Uint32Array(buffer, 4 * R, R);

@@ -89,17 +89,18 @@ export class Engine {
         const kept = checks?.filter(k => k.check !== 'from' && !('when' in k && away(k.when))); if (kept?.length !== checks?.length) rules = true;
         return { ...rest, ...(rule ? { rule } : {}), ...(total ? { total } : {}), ...(kept?.length ? { checks: kept } : {}), ...(keep ? { keep } : {}) };
       });
+      const { find, ...bare } = s, seek = away(find) ? undefined : find; if (find && !seek) rules = true;
       const whens = s.whens.filter(w => !away(w.test)); if (whens.length < s.whens.length) rules = true;
       // The engine wants cells in the order of their places.
       const rows = new Map<number, number>(), at = (id: number) => { let p = rows.get(id); if (p === undefined) rows.set(id, p = place(s.rowOrder, id)); return p; };
-      const now = () => { sheets = [{ ...s, columns, whens, cells: [...cells.values()].sort((a, b) => at(a.row) - at(b.row) || place(s.colOrder, a.col) - place(s.colOrder, b.col)) }]; }; names = names.filter(n => n.at.sheet === s.id); now();
+      const now = () => { sheets = [{ ...bare, ...(seek ? { find: seek } : {}), columns, whens, cells: [...cells.values()].sort((a, b) => at(a.row) - at(b.row) || place(s.colOrder, a.col) - place(s.colOrder, b.col)) }]; }; names = names.filter(n => n.at.sheet === s.id); now();
       // Worked out again without the others, everything must come to the same. What doesn't goes as what it was.
       for (let turn = 0; works; turn++) {
         this.load({ ...whole, sheets: sheets.map(plain), names, scripts: [] }); const is = look(), off: [number, number][] = [];
         for (let r = 0; r < height; r++) for (let c = 0; c < width; c++) if (!done.has(r * COLS + c) && !same(was[r]![c]!, is[r]![c]!)) off.push([r, c]);
         // First what a formula filled besides its own cell. That may put the others right, and then they stay formulas.
-        const bare = off.filter(([r, c]) => !cells.get(rowIds[r]! * COLS + colIds[c]!)?.content && !(r >= s.headings && columns.some(x => x.id === colIds[c] && x.rule)));
-        for (const [r, c] of bare.length ? bare : off) fix(r, c); if (!off.length) break; if (turn > 20) throw new Bad(`"${s.name}" needs the other sheets too much to go without them. Share all of them.`); now();
+        const own = off.filter(([r, c]) => !cells.get(rowIds[r]! * COLS + colIds[c]!)?.content && !(r >= s.headings && columns.some(x => x.id === colIds[c] && x.rule)));
+        for (const [r, c] of own.length ? own : off) fix(r, c); if (!off.length) break; if (turn > 20) throw new Bad(`"${s.name}" needs the other sheets too much to go without them. Share all of them.`); now();
       }
       tell(others.length > 0, others.length === 1 ? `"${others[0]!.name}" stays with you.` : `The other ${others.length} sheets stay with you.`); tell(some, 'What is worked out from them goes along as it is now, without its formula.'); tell(rules, 'Totals, checks, filters and colours that depend on them are left out.');
     }

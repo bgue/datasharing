@@ -68,6 +68,7 @@ export type Op =
   | { op: 'move'; from: Range; to: CellRef }
   | { op: 'sort'; sheet: Id; by: SortKey[]; order: Run[] }
   | { op: 'filter'; sheet: Id; column: ColId; keep: Condition | null; hidden: Run[] }
+  | { op: 'find'; sheet: Id; src: Source | null; hidden: Run[] }
   | { op: 'freeze'; sheet: Id; rows: number; cols: number }
   | { op: 'headings'; sheet: Id; rows: number }
   | { op: 'lock'; sheet: Id; on: boolean }
@@ -90,7 +91,7 @@ export interface Column { id: ColId; name?: string; px?: number; style?: Style; 
 export interface Row { id: RowId; px?: number; style?: Style }
 export interface When { id: Id; at: Range; test: Condition; style: Style }
 export interface Button { id: Id; label: string }
-export interface Sheet { id: Id; name: string; rowOrder: Run[]; colOrder: Run[]; nextRow: number; nextCol: number; headings: number; frozenRows: number; frozenCols: number; locked?: boolean; style?: Style; columns: Column[]; rows: Row[]; hidden: Run[]; cells: Cell[]; whens: When[]; buttons: Button[] }
+export interface Sheet { id: Id; name: string; rowOrder: Run[]; colOrder: Run[]; nextRow: number; nextCol: number; headings: number; frozenRows: number; frozenCols: number; find?: Source; locked?: boolean; style?: Style; columns: Column[]; rows: Row[]; hidden: Run[]; cells: Cell[]; whens: When[]; buttons: Button[] }
 export interface NamedRange { name: string; at: Range }
 export interface NamedStyle { name: string; style: Style }
 export interface Script { id: Id; source: string }
@@ -105,9 +106,10 @@ export type Request =
   | { ask: 'copy'; from: Range; to: CellRef; what: 'content' | 'style' | 'all' }
   | { ask: 'sort_by'; sheet: Id; by: SortKey[] }
   | { ask: 'filter_by'; sheet: Id; column: ColId; keep: Condition | null }
+  | { ask: 'find_by'; sheet: Id; src: Source | null }
   | { ask: 'undo' }
   | { ask: 'redo' }
-  | { ask: 'window'; sheet: Id; row: number; col: number; rows: number; cols: number }
+  | { ask: 'window'; sheet: Id; row: number; col: number; rows: number; cols: number; above?: number; before?: number }
   | { ask: 'read'; at: Range }
   | { ask: 'save' }
   | { ask: 'outline' }
@@ -127,7 +129,7 @@ export interface Asked { row: number; col: number; is: 'hidden' | 'fixed' | 'nee
 export interface Change { sheet: Id; row: RowId; col: ColId; before: Value; after: Value }
 export interface OutlineColumn { at: number; id: ColId; name?: string; px?: number; rule?: Source; total?: Source; checks?: Check[]; keep?: Condition }
 export interface RowHeight { at: number; px: number }
-export interface OutlineSheet { id: Id; name: string; headings: number; frozenRows: number; frozenCols: number; dataRows: number; shownRows: number; nextRow: number; nextCol: number; hidden: Run[]; heights: RowHeight[]; usedRows: number; usedCols: number; locked?: boolean; columns: OutlineColumn[]; buttons: Button[] }
+export interface OutlineSheet { id: Id; name: string; headings: number; frozenRows: number; frozenCols: number; dataRows: number; shownRows: number; nextRow: number; nextCol: number; hidden: Run[]; heights: RowHeight[]; usedRows: number; usedCols: number; find?: Source; locked?: boolean; columns: OutlineColumn[]; buttons: Button[] }
 export interface Outline { name: string; region: string; sheets: OutlineSheet[]; names: NamedRange[]; looks: string[]; canUndo: boolean; canRedo: boolean; listens?: Listen[] }
 export interface Listen { script: Id; handler: string }
 export interface Summary { count: number; numbers: number; sum?: string; average?: string }
@@ -136,7 +138,7 @@ export type Reply =
   | { say: 'refused'; why: Refusal; op?: number; message: string }
   | { say: 'journal'; entry: JournalEntry }
   | { say: 'pause'; pause: string; wants: unknown }
-  | { say: 'view'; sheet: Id; row: number; col: number; rows: number; cols: number }
+  | { say: 'view'; sheet: Id; row: number; col: number; rows: number; cols: number; above?: number; before?: number }
   | { say: 'crashed'; message: string };
 export interface Message { n: number; request: Request }
 export interface Answer { n: number | null; reply: Reply }

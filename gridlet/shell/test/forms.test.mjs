@@ -146,7 +146,7 @@ async function scripted(t, scripts, options = {}, how = {}) {
   t.after(() => ctx.close());
   service.behave = how.behave ?? (() => undefined); service.requests.length = 0; service.taken.clear();
   const s = await start(t, options, { ctx }); t.after(() => assert.deepEqual(s.errors, []));
-  const root = s.p.locator('#a'), cell = (r, c) => root.locator(`.body [aria-rowindex="${r + 2}"] > [aria-colindex="${c + 2}"]`);
+  const root = s.p.locator('#a'), cell = (r, c) => root.locator(`:is(.pins,.body) [aria-rowindex="${r + 2}"] > [aria-colindex="${c + 2}"]`);
   return { ...s, root, cell, note: () => root.locator('.note').textContent().catch(() => ''), click: n => root.getByRole('button', { name: n, exact: true }).click(), said: () => root.getByRole('dialog').locator('h2').textContent().catch(() => '') };
 }
 const CHECK = 'on check of Orders\nif row.quantity > 10 and row.item is "Tea" then\nmark row.quantity with "No more than 10 of " & row.item & "."\nend\nend';

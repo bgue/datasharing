@@ -27,19 +27,21 @@ export class Menu {
   private tabs: Tabs;
   private strip: Strip;
   private sheets: Sheets = { all: [], now: '' };
-  constructor(private g: Grid, around: Omit<Around, 'style' | 'name' | 'filter' | 'sheets' | 'others' | 'files'>, private more: { files?: Stage['files']; forms?: Around['forms']; region(): string; turn(id: Id): Promise<void> }) {
+  constructor(private g: Grid, around: Omit<Around, 'style' | 'search' | 'name' | 'filter' | 'sheets' | 'others' | 'files'>, private more: { search?: Stage['search']; files?: Stage['files']; forms?: Around['forms']; region(): string; turn(id: Id): Promise<void> }) {
     try { const s = new CSSStyleSheet(); s.replaceSync(css); g.root.adoptedStyleSheets.push(s); } catch { g.root.append(make('style', '', {}, css)); }
     this.around = { ...around, style: () => this.style(), name: (col, was) => this.name(col, was),
       filter: (s, col, id) => { void filterWindow(g, this.ask, more.region(), s, col, id); }, sheets: () => this.tabs.actions(), files: () => more.files ? files(g, this.ask, more.files, () => this.sheets.all.find(s => s.id === this.sheets.now)!.name) : [], ...(more.forms ? { forms: more.forms } : {}),
       others: () => this.sheets.all.filter(s => s.id !== this.sheets.now).map(s => ({ label: words.turnTo(s.name), run: () => more.turn(s.id) })) };
+    const look = (s: OutlineSheet) => { void more.search!().then(m => m.searchWindow(g, this.ask, more.region(), s, async text => { const r = await g.port.ask({ ask: 'find_by', sheet: s.id, src: text === null ? null : { text, dialect: 'patter' } }); return r.say === 'refused' ? r.message : ''; }), e => g.notes.show((e as Error).message)); };
+    if (more.search) this.around.search = look;
     this.tabs = new Tabs(g, { turn: more.turn, menu: (x, y, list) => { g.focus(); this.drop(x, y, list); }, ask: (...a) => this.naming(...a) });
     const now = async (f: (g: Grid, s: OutlineSheet) => unknown) => { g.editor.commit(); f(g, (await around.outline()).sheet); };
-    this.strip = new Strip(g, () => { void now(showAll); }, () => { void now(filterAgain); });
+    this.strip = new Strip(g, () => { void now(showAll); }, () => { void now(filterAgain); }, more.search && (() => { void now((_, s) => look(s)); }));
     const at = (cls: string, label: string) => { const d = box(g.app, cls, () => d.close()); d.setAttribute('aria-label', label); return outside(d); };
     this.pop = at('pop', words.menu); this.list = at('find', words.all); this.dress = at('dress', words.styleTitle); this.ask = at('', words.nameHint);
   }
   /** What has become of the sheets and the rows. */
-  learn(sheets: Sheets, seen: number, rows: number) { this.sheets = sheets; this.tabs.show(sheets); this.strip.show(seen, rows); }
+  learn(sheets: Sheets, seen: number, rows: number, searched: boolean) { this.sheets = sheets; this.tabs.show(sheets); this.strip.show(seen, rows, searched); }
   /** Saves a copy to a file, where that is switched on. */
   copy() { void this.around.files().find(a => a.label === words.saveCopy)?.run(); }
   private do(from: HTMLDialogElement, a: Action) { from.close(); this.g.focus(); void a.run(); }

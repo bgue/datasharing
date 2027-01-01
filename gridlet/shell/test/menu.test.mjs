@@ -38,8 +38,8 @@ async function stall(p, options = {}) {
   [[x('Item'), x('Price'), x('Many'), x('Total')], [x('Tea'), n(2.5), n(3), formula('b2 * c2')], [x('Jam'), n(5), n(2), formula('b3 * c3')], [x('Ice'), n(1), n(4), formula('b4 * c4')]]
     .forEach((r, row) => r.forEach((content, col) => cells.push({ row, col, content })));
   await p.evaluate(([book, options]) => T.make({ book, ...options }), [book(sheet({ cells })), options]);
-  const root = p.locator('#a'), cell = (r, c) => root.locator(`.body [aria-rowindex="${r + 2}"] > [aria-colindex="${c + 2}"]`);
-  const head = c => root.locator(`.heads [aria-colindex="${c + 2}"]`), number = r => root.locator(`.body [aria-rowindex="${r + 2}"] > [role=rowheader]`);
+  const root = p.locator('#a'), cell = (r, c) => root.locator(`:is(.pins,.body) [aria-rowindex="${r + 2}"] > [aria-colindex="${c + 2}"]`);
+  const head = c => root.locator(`.heads [aria-colindex="${c + 2}"]`), number = r => root.locator(`:is(.pins,.body) [aria-rowindex="${r + 2}"] > [role=rowheader]`);
   const menu = root.getByRole('menu'), item = name => menu.getByRole('menuitem', { name, exact: true }), dialog = root.getByRole('dialog');
   const right = async (l, name) => { await l.click({ button: 'right' }); await item(name).click(); await until(() => dialog.count(), 0); };
   const all = (at = 'a1:d4') => p.evaluate(at => T.g.read(at), at), have = (want, what, at) => until(() => all(at), want, what);
@@ -153,7 +153,7 @@ test('sheets: add, turn, rename, move, delete, and each keeps its place', async 
 });
 
 test('filters: by ticking, by number, by text; the strip shows all again', async t => {
-  const p = await open(t), s = await stall(p), strip = s.root.locator('.strip'), rows = want => until(() => p.evaluate(() => [...T.el.querySelector('grid-let').shadowRoot.querySelectorAll('.body .row')].slice(0, 4).map(r => r.children[1].textContent)), want, 'rows:'), ok = () => s.dialog.getByRole('button', { name: 'OK' }).click();
+  const p = await open(t), s = await stall(p), strip = s.root.locator('.strip'), rows = want => until(() => p.evaluate(() => [...T.el.querySelector('grid-let').shadowRoot.querySelectorAll(':is(.pins,.body) .row')].slice(0, 4).map(r => r.children[1].textContent)), want, 'rows:'), ok = () => s.dialog.getByRole('button', { name: 'OK' }).click();
   await s.right(s.cell(0, 0), 'More…').catch(() => {}); await s.dialog.getByRole('button', { name: 'Keep row 1 on top as headings' }).click();
   await s.right(s.head(3), 'Add up column D'); const total = s.root.locator('.tots [aria-colindex="5"]'); await until(() => total.textContent(), '21.5');
   // The little arrow in a selected heading opens the same menu.

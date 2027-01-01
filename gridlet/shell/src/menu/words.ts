@@ -24,11 +24,13 @@ export const words = {
   how: { one_of: 'is one of these', more: 'is more than', less: 'is less than', contains: 'has this in it', blank: 'is blank', not_blank: 'is not blank' },
   blanks: '(blank)', everything: 'All', tooMany: (n: number) => `Only the first ${n} are listed. To find others, choose "has this in it" above.`,
   tickOne: 'Tick at least one.', fillIn: 'Fill this in first.', notNumber: 'That needs a number, such as 10.',
-  rowsShown: (n: number, all: number) => `Showing ${n.toLocaleString()} of ${all.toLocaleString()} rows.`, showAll: 'Show all', filterAgain: 'Check again',
+  rowsShown: (n: number, all: number) => `Showing ${n.toLocaleString()} of ${all.toLocaleString()} rows.`, showAll: 'Show all', filterAgain: 'Check again', searchRows: 'Search this sheet…', changeSearch: 'Change…',
+  pinRows: (n: number) => n === 1 ? 'Keep row 1 in view' : `Keep rows 1 to ${n} in view`, pinColumns: (l: string) => l === 'A' ? 'Keep column A in view' : `Keep columns A to ${l} in view`, unpin: 'Let everything scroll',
+  hideAddresses: 'Hide row numbers and column letters', showAddresses: 'Show row numbers and column letters', hideTitles: 'Hide column names', showTitles: 'Show column names',
   styleTitle: 'Style', bold: 'Bold', italic: 'Italic', underline: 'Underline', alignLeft: 'Left', alignCentre: 'Centre', alignRight: 'Right',
   fill: 'Background', ink: 'Text colour', numbers: 'Numbers', letters: 'Text', place: 'Position', plain: 'Plain', reset: 'Remove all styling', noColour: 'No colour',
   colours: { yellow: 'Yellow', green: 'Green', blue: 'Blue', pink: 'Pink', grey: 'Grey', red: 'Red', purple: 'Purple' },
   openFile: 'Open a file…', saveCopy: 'Save a copy', saveCsv: 'Save this sheet as CSV', openExcel: 'Open an Excel file…', saveExcel: 'Save as an Excel file', openSurvey: 'Open a SurveyJS form…', saveSurvey: 'Save as a SurveyJS form',
   // Names of steps in the undo list.
-  labels: { addSheet: 'Add sheet', nameSheet: 'Rename sheet', moveSheet: 'Move sheet', removeSheet: 'Delete sheet', showAll: 'Show all rows', rows: 'Add rows', columns: 'Add columns', removeRows: 'Delete rows', removeColumns: 'Delete columns', name: 'Name column', total: 'Total', headings: 'Headings', width: 'Change width', style: 'Style' },
+  labels: { pin: 'Keep in view', addSheet: 'Add sheet', nameSheet: 'Rename sheet', moveSheet: 'Move sheet', removeSheet: 'Delete sheet', showAll: 'Show all rows', rows: 'Add rows', columns: 'Add columns', removeRows: 'Delete rows', removeColumns: 'Delete columns', name: 'Name column', total: 'Total', headings: 'Headings', width: 'Change width', style: 'Style' },
 };

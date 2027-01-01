@@ -20,11 +20,11 @@ export function pointer(g: Grid) {
 
   /** The place under a point. `row` or `col` is -1 on a heading or a row number. Points outside give the nearest cell. */
   const under = (x: number, y: number, inside = false): Pos => {
-    const b = box.getBoundingClientRect(), dx = x - b.left - box.clientLeft, dy = y - b.top - box.clientTop, foot = g.rows.hasTotals ? scene.head : 0;
+    const b = box.getBoundingClientRect(), dx = x - b.left - box.clientLeft, dy = y - b.top - box.clientTop, { foot, pins } = scene;
     if (!inside && dy > box.clientHeight - foot) return { row: -2, col: -2 };
     const inX = Math.max(scene.side, Math.min(box.clientWidth - 1, dx)), inY = Math.max(scene.head, Math.min(box.clientHeight - foot - 1, dy));
-    const top = box.scrollTop - scene.shift, place = Math.min(scene.rows.count - 1, scene.rows.find(inY - scene.head + top));
-    return { row: !inside && dy < scene.head ? -1 : scene.shown.row(place), col: !inside && dx < scene.side ? -1 : scene.cols.find(inX - scene.side + box.scrollLeft) };
+    const from = inX - scene.side, down = inY - scene.head, place = Math.min(scene.rows.count - 1, scene.rows.find(down < pins.h ? down : down + box.scrollTop - scene.shift));
+    return { row: !inside && dy < scene.head ? -1 : scene.shown.row(place), col: !inside && dx < scene.side ? -1 : scene.cols.find(from < pins.w ? from : from + box.scrollLeft) };
   };
   const firstSeen = () => under(0, 0, true);
 
@@ -157,7 +157,7 @@ export function pointer(g: Grid) {
     if (!drag || drag.do === 'size') return;
     const b = box.getBoundingClientRect(), far = (v: number, lo: number, hi: number) => v < lo ? v - lo : v > hi ? v - hi : 0, step = (d: number) => Math.sign(d) * Math.min(72, 6 + Math.abs(d) / 2);
     // A little before the right and lower edge, where the screen may end too.
-    const y = far(at.y, b.top + scene.head, b.top + box.clientHeight - 4), x = far(at.x, b.left + scene.side, b.left + box.clientWidth - 4);
+    const { pins } = scene, y = far(at.y, b.top + scene.head + (box.scrollTop ? pins.h : 0), b.top + box.clientHeight - 4), x = far(at.x, b.left + scene.side + (box.scrollLeft ? pins.w : 0), b.left + box.clientWidth - 4);
     if (!x && !y) return;
     g.scrollBy(step(x), step(y)); move();
     edge = requestAnimationFrame(pull);

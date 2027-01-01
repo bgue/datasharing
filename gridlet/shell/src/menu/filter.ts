@@ -1,4 +1,4 @@
-import type { Condition, Content, OutlineSheet, Value } from '../c1';
+import type { Condition, Content, Op, OutlineSheet, Value } from '../c1';
 import { letters } from '../grid/address';
 import type { Grid } from '../grid/grid';
 import { make } from '../grid/rows';
@@ -13,16 +13,22 @@ const contentOf = (v: Value): Content | null => v.t === 'blank' || v.t === 'numb
 export class Strip {
   readonly el = make('div', 'strip', { role: 'status' });
   private text = make('span');
-  constructor(g: Grid, clear: () => void, again: () => void) {
+  private change = button('', words.changeSearch, () => this.edit?.());
+  constructor(g: Grid, clear: () => void, again: () => void, private edit?: () => void) {
     this.el.hidden = true;
-    this.el.append(this.text, button('', words.showAll, () => { clear(); g.focus(); }), button('', words.filterAgain, () => { again(); g.focus(); }));
+    this.el.append(this.text, button('', words.showAll, () => { clear(); g.focus(); }), button('', words.filterAgain, () => { again(); g.focus(); }), this.change);
     g.app.insertBefore(this.el, g.box);
   }
-  show(seen: number, all: number) { this.el.hidden = seen === all; const t = words.rowsShown(seen, all); if (this.text.textContent !== t) this.text.textContent = t; }
+  show(seen: number, all: number, searched: boolean) { this.el.hidden = seen === all && !searched; this.change.hidden = !searched || !this.edit; const t = words.rowsShown(seen, all); if (this.text.textContent !== t) this.text.textContent = t; }
 }
-export const showAll = (g: Grid, s: OutlineSheet) => g.apply(words.labels.showAll, s.columns.filter(c => c.keep).map(c => ({ op: 'filter', sheet: s.id, column: c.id, keep: null, hidden: [] })));
+export async function showAll(g: Grid, s: OutlineSheet) {
+  const kept = s.columns.filter(c => c.keep);
+  if (!g.editor.box.readOnly) return g.apply(words.labels.showAll, [...(s.find ? [{ op: 'find', sheet: s.id, src: null, hidden: [] } satisfies Op] : []), ...kept.map(c => ({ op: 'filter', sheet: s.id, column: c.id, keep: null, hidden: [] } satisfies Op))]);
+  // Where nothing may be changed, this may all the same.
+  if (s.find) await g.send({ ask: 'find_by', sheet: s.id, src: null }); for (const c of kept) await g.send({ ask: 'filter_by', sheet: s.id, column: c.id, keep: null });
+}
 /** The core works out every column's condition together, so asking for one again brings them all up to date. */
-export function filterAgain(g: Grid, s: OutlineSheet) { const c = s.columns.find(c => c.keep); if (c) void g.send({ ask: 'filter_by', sheet: s.id, column: c.id, keep: c.keep! }); }
+export function filterAgain(g: Grid, s: OutlineSheet) { const c = s.columns.find(c => c.keep); if (s.find) void g.send({ ask: 'find_by', sheet: s.id, src: s.find }); else if (c) void g.send({ ask: 'filter_by', sheet: s.id, column: c.id, keep: c.keep! }); }
 
 export async function filterWindow(g: Grid, dialog: HTMLDialogElement, region: string, s: OutlineSheet, col: number, id: number) {
   const facts = s.columns.find(c => c.at === col), name = facts?.name ?? words.column(letters(col)), keep = facts?.keep;

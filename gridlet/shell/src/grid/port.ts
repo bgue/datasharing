@@ -13,10 +13,12 @@ export const FLAG = { exception: 1, stale: 2, formula: 4, spilled: 8, failed: 16
 /**
  * A decoded view (C1 section 10): the buffer's own arrays, so that nothing is copied per cell.
  * `row` counts without hidden rows, as in the `window` request; `positions` are places on the sheet.
- * Cell (r, c) of the window is at index `r * cols + c`.
+ * Cell (r, c) of the window is at index `r * cols + c`, after the rows `above` and the columns `before`.
  */
 export interface View {
   sheet: Id; row: number; col: number; rows: number; cols: number;
+  /** How many of the first rows and columns come before those at `row` and `col`, counted in `rows` and `cols`. */
+  above?: number; before?: number;
   positions: Uint32Array;
   style: Uint16Array;
   kind: Uint8Array;
@@ -38,6 +40,8 @@ export interface Layout {
   columns: ColumnInfo[];
   /** Rows with a height of their own, in order of position. */
   rows: { row: number; px: number }[];
+  /** How many of the first rows and columns stay in view. */
+  pins?: { rows: number; cols: number };
   /** Hidden rows as runs of positions, in order. */
   hidden: Run[];
   /** One past the last row and column that hold anything. With `more`, columns further right may too: nobody has looked. */

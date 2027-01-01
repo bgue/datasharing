@@ -1,6 +1,7 @@
 //! Packet E: names, dependencies, loops, requests. All formulas run as compiled WebAssembly, here in wasmi.
 mod engine_help;
 use engine_help::*;
+use gridlet_core::c1::{Refusal, Reply};
 use serde_json::{json, Value as Json};
 
 #[test]
@@ -287,4 +288,64 @@ fn random_edits_give_what_working_everything_out_gives() {
             }
         }
     }
+}
+
+#[test]
+fn a_search_shows_the_rows_it_is_yes_for() {
+    let mut t = T::with(json!({"headings": 1, "columns": [{"id": 0, "name": "item"}, {"id": 1, "name": "unit price"}]}));
+    for (at, v) in [("A1", "item"), ("A2", "tea"), ("A3", "milk"), ("A4", "green tea"), ("A5", "salt"), ("B2", "3"), ("B3", "1"), ("B4", "9"), ("C5", "x")] { t.typed(at, v); }
+    let hidden = |t: &mut T| t.ask(json!({"ask": "outline"}))["outline"]["sheets"][0]["hidden"].as_array().unwrap().iter().flat_map(|r| { let (a, n) = (r["from"].as_u64().unwrap(), r["count"].as_u64().unwrap()); a + 1..a + n + 1 }).collect::<Vec<_>>();
+    let find = |text: &str| json!({"ask": "find_by", "sheet": "s1", "src": {"text": text, "dialect": "patter"}});
+    t.ask(find("item contains \"tea\" and [unit price] > 5 or item is \"salt\""));
+    assert_eq!(hidden(&mut t), [2, 3]);
+    // With a column's condition, both have to hold, whichever came first.
+    t.ask(json!({"ask": "filter_by", "sheet": "s1", "column": 1, "keep": {"is": "not_blank"}}));
+    assert_eq!(hidden(&mut t), [2, 3, 5]);
+    t.ask(find("item contains \"tea\""));
+    assert_eq!(hidden(&mut t), [3, 5]);
+    // It follows the columns, as formulas do.
+    t.apply(json!([{"op": "name", "target": {"target": "column", "sheet": "s1", "column": 0}, "to": "product"}]));
+    let s = t.ask(json!({"ask": "outline"}))["outline"]["sheets"][0]["find"]["text"].clone();
+    assert_eq!(s, "product contains \"tea\"");
+    assert_eq!(t.ask(json!({"ask": "save"}))["book"]["sheets"][0]["find"]["text"], s);
+    // A mistake changes nothing. A problem in some rows leaves those out.
+    for text in ["nothing > 5", "item contains", "sum(product) + "] {
+        let Reply::Refused { why, message, .. } = t.say(find(text)) else { panic!("{text} was taken") };
+        assert!(why == Refusal::BadValue && message.len() > 8, "{text}: {message}");
+    }
+    assert_eq!(hidden(&mut t), [3, 5]);
+    t.ask(json!({"ask": "filter_by", "sheet": "s1", "column": 1, "keep": null}));
+    t.ask(find("5 / [unit price] < 2"));
+    assert_eq!(hidden(&mut t), [3, 5]);
+    // An address is that of the first data row, and goes along with the headings.
+    t.ask(find("B2 > 2"));
+    assert_eq!(hidden(&mut t), [3, 5]);
+    t.apply(json!([{"op": "headings", "sheet": "s1", "rows": 0}]));
+    assert_eq!(t.ask(json!({"ask": "outline"}))["outline"]["sheets"][0]["find"]["text"], "B1 > 2");
+    t.apply(json!([{"op": "headings", "sheet": "s1", "rows": 1}]));
+    t.ask(json!({"ask": "find_by", "sheet": "s1", "src": null}));
+    assert_eq!(hidden(&mut t), [0u64; 0]);
+    t.ask(json!({"ask": "undo"}));
+    assert_eq!(hidden(&mut t), [3, 5]);
+}
+
+#[test]
+fn a_window_can_have_the_first_rows_and_columns_in_front() {
+    let mut t = T::with(json!({"headings": 1, "hidden": [{"from": 1, "count": 1}]}));
+    for (at, v) in [("A1", "top"), ("C3", "second"), ("D21", "far"), ("A21", "left")] { t.typed(at, v); }
+    let mut view = |row: u32, col: u32| {
+        t.e.ask(json!({"n": 900 + row, "request": {"ask": "window", "sheet": "s1", "row": row, "col": col, "rows": 2, "cols": 2, "above": 2, "before": 1}}).to_string().as_bytes());
+        while t.e.more() {}
+        t.e.answers().into_iter().find_map(|(a, b)| Some((serde_json::to_value(&a.reply).ok().filter(|r| r["say"] == "view")?, b?))).unwrap()
+    };
+    let (say, buffer) = view(19, 2);
+    let at = |i: usize| u32::from_le_bytes(buffer[4 * i..4 * i + 4].try_into().unwrap());
+    assert_eq!((&say["rows"], &say["cols"], &say["row"], &say["col"], &say["above"], &say["before"]), (&json!(4), &json!(3), &json!(19), &json!(2), &json!(2), &json!(1)));
+    assert_eq!([at(0), at(1), at(2), at(3)], [0, 2, 20, 21], "hidden rows are stepped over");
+    assert!(buffer.ends_with(b"topsecondleftfar"));
+    // Never twice.
+    let (say, buffer) = view(0, 0);
+    let at = |i: usize| u32::from_le_bytes(buffer[4 * i..4 * i + 4].try_into().unwrap());
+    assert_eq!((&say["row"], &say["col"]), (&json!(2), &json!(1)));
+    assert_eq!([at(0), at(1), at(2), at(3)], [0, 2, 3, 4]);
 }

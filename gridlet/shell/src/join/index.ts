@@ -59,7 +59,7 @@ export class GridView implements View {
       outline: () => this.#facts(),
       buttons: () => this.#buttons.map(({ label }) => ({ label, run: () => { void this.#player!.run('', `click of [${label}]`, label); } })),
       ...(this.options.scripts && stage.writer ? { scripts: () => { void this.#player!.write(); }, dialog: () => { void this.#player!.build(); } } : {}),
-    }, { ...(stage.files ? { files: stage.files } : {}), ...(stage.forms ? { forms: (...a) => this.#kit?.actions(...a) ?? [] } : {}), region: () => this.#region, turn: id => this.#turn(id) });
+    }, { ...(stage.search ? { search: stage.search } : {}), ...(stage.files ? { files: stage.files } : {}), ...(stage.forms ? { forms: (...a) => this.#kit?.actions(...a) ?? [] } : {}), region: () => this.#region, turn: id => this.#turn(id) });
     this.#tellMenu();
     this.#player.buttons(this.#buttons);
     this.#state();
@@ -72,10 +72,10 @@ export class GridView implements View {
   show(shown: Shown) {
     // The outline may be a moment behind what is on the screen.
     const { used } = this.#layout, { cols, kind } = shown;
-    if (shown.sheet === this.#layout.sheet) for (let c = cols - 1; shown.col + c >= used.cols && c >= 0; c--) {
+    if (shown.sheet === this.#layout.sheet) for (let c = cols - 1; shown.col + c - shown.before >= used.cols && c >= shown.before; c--) {
       let i = c;
       while (i < kind.length && !kind[i]) i += cols;
-      if (i < kind.length) used.cols = shown.col + c + 1;
+      if (i < kind.length) used.cols = shown.col + c - shown.before + 1;
     }
     this.#hear({ news: 'view', view: shown });
   }
@@ -159,7 +159,7 @@ export class GridView implements View {
   }
   #tellMenu() {
     const { sheets } = this.#outline, s = sheets.find(s => s.id === this.#layout.sheet)!, all = Math.max(0, s.dataRows - s.headings);
-    this.#menu?.learn({ all: sheets.map(({ id, name }) => ({ id, name })), now: s.id }, all - s.hidden.reduce((n, h) => n + h.count, 0), all);
+    this.#menu?.learn({ all: sheets.map(({ id, name }) => ({ id, name })), now: s.id }, all - s.hidden.reduce((n, h) => n + h.count, 0), all, !!s.find);
   }
   /** Shows another sheet, where it was left. */
   async #turn(id: string) {
@@ -206,6 +206,7 @@ export class GridView implements View {
 function layoutOf(s: Outline['sheets'][number], totals: Map<number, string>, { hidden, heights }: RowFacts, seen: number): Layout {
   return {
     sheet: s.id, name: s.name, ...(s.locked ? { locked: true } : {}), hidden, rows: heights,
+    ...(s.headings || s.frozenRows || s.frozenCols ? { pins: { rows: Math.max(s.headings, s.frozenRows), cols: s.frozenCols } } : {}),
     columns: s.columns.map(({ at, name, px, keep }) => ({ col: at, name, px, ...(keep ? { filtered: true } : {}), ...(totals.has(at) ? { total: { text: totals.get(at)!, kind: KIND.number } } : {}) })),
     used: { rows: s.dataRows, cols: Math.max(seen, s.usedCols, ...s.columns.map(c => c.at + 1)), more: true },
   };

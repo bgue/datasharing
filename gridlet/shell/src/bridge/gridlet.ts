@@ -36,6 +36,14 @@ export interface Options {
   keep?: string;
   /** People may write scripts: there is a Do… button. Buttons that run them work without this. */
   scripts?: boolean;
+  /** `false` leaves out the line above the sheet, with what is in the cell and the Do… button. */
+  line?: boolean;
+  /** `false` leaves out the columns' names above them. */
+  titles?: boolean;
+  /** `false` leaves out the letters above the columns and the numbers beside the rows. */
+  addresses?: boolean;
+  /** `false` leaves out the window for searching. `search()` works all the same. */
+  search?: boolean;
   /** What else it can do. Each is a file of its own beside the others, fetched when it is first used. */
   extensions?: readonly ('files' | 'excel' | 'forms' | 'questions' | 'survey')[];
   /** Your services, by name: scripts can call them, and forms can send entries to them. */
@@ -94,6 +102,8 @@ export interface Gridlet {
   apply(change: { label?: string; ops: readonly HostOp[] }): Promise<Finished>;
   undo(): Promise<Finished>;
   redo(): Promise<Finished>;
+  /** Shows only the rows for which a formula such as `price > 5 and item contains "tea"` is yes; all again with null. Without `sheet`, in the first one. */
+  search(where: string | null, sheet?: string): Promise<Finished>;
   on<K extends keyof Events>(event: K, f: (e: Events[K]) => void): () => void;
   /** The same kinds of book as the `book` option. */
   load(book: Book | Rows | string, options?: { trusted?: boolean }): Promise<Finished>;
@@ -236,6 +246,7 @@ class Grid implements Gridlet {
       takeOver: () => this.takeOver(),
       reach: { services: this.options.services ?? {}, sites: this.options.sites ?? [] },
       windows: () => part<typeof import('../script/windows')>(this.#files(), 'gridlet-windows.js'),
+      ...(this.options.search !== false ? { search: () => part<typeof import('../menu/search')>(this.#files(), 'gridlet-search.js') } : {}),
       ...(this.options.scripts ? { writer: () => part<typeof import('../script/writer')>(this.#files(), 'gridlet-writer.js') } : {}),
       ...(this.#has('files') || this.#has('excel') || this.#has('survey') ? { files: {
         own: this.#has('files'), host: this.#filing(), load: () => this.#fileKit(),
@@ -250,7 +261,8 @@ class Grid implements Gridlet {
 
   #send(r: Request, by: 'user' | 'api', pass = false): Promise<Result> {
     if (this.#gone && !pass) return Promise.reject(new GridletError('destroyed', words.destroyed));
-    if (this.options.readOnly && !reads.has(r.ask)) return Promise.reject(new GridletError('read_only', words.hostReadOnly));
+    // Choosing what to look at changes nothing that was written.
+    if (this.options.readOnly && !reads.has(r.ask) && r.ask !== 'filter_by' && r.ask !== 'find_by') return Promise.reject(new GridletError('read_only', words.hostReadOnly));
     const answer = this.#session!.ask(r, by, pass);
     // An empty handler only looks for mistakes, and whoever asked is told of them.
     if (r.ask === 'run' && r.handler) answer.catch(async e => {
@@ -352,6 +364,10 @@ class Grid implements Gridlet {
         return o as Op;
       }), label);
     }));
+  }
+  async search(where: string | null, sheet?: string): Promise<Finished> {
+    const { sheets } = (await this.#send({ ask: 'outline' }, 'api')).done.outline!, s = sheet === undefined ? sheets[0]! : sheets.find(s => s.name.toLowerCase() === sheet.toLowerCase()); if (!s) throw new GridletError('unknown', `There is no sheet called "${sheet}".`);
+    return this.#finished(await this.#send({ ask: 'find_by', sheet: s.id, src: where?.trim() ? { text: where.trim().replace(/^=/, ''), dialect: 'patter' } : null }, 'api'));
   }
   async undo(): Promise<Finished> { return this.#finished(await this.#send({ ask: 'undo' }, 'api')); }
   async redo(): Promise<Finished> { return this.#finished(await this.#send({ ask: 'redo' }, 'api')); }

@@ -9,6 +9,7 @@ const budgets = [
   { what: 'everyone downloads', files: ['gridlet.js', 'gridlet-worker.js', 'gridlet_core.wasm'], limit: 280 },
   { what: 'sheets with scripts or questions, besides', files: ['gridlet_scripts.wasm', 'gridlet-windows.js'], limit: 95 },
   { what: 'the script editor and dialog builder', files: ['gridlet-writer.js'], limit: 10 },
+  { what: 'the search window', files: ['gridlet-search.js'], limit: 5 },
   { what: 'opening and saving files', files: ['gridlet-files.js'], limit: 11 },
   { what: 'the excel extension', files: ['gridlet-excel.js'], limit: 20 },
   { what: 'the forms extension', files: ['gridlet-forms.js'], limit: 19 },

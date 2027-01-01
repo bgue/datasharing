@@ -60,6 +60,8 @@ export interface Stage {
   reach: Reach;
   /** Fetches what a running script shows. */
   windows: () => Promise<typeof import('../script/windows')>;
+  /** Fetches the window for searching, unless the host has left that out. */
+  search?: () => Promise<typeof import('../menu/search')>;
   /** Fetches the script editor, with the `scripts` option only. */
   writer?: () => Promise<typeof import('../script/writer')>;
   /** With the `forms` extension only. Fetched when first asked for. */

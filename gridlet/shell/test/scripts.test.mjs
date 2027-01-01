@@ -42,7 +42,7 @@ async function stall(p, scripts, options = {}) {
   await p.evaluate(([book, options]) => T.make({ book, ...options }), [b, options]);
   const root = p.locator('#a'), button = name => root.getByRole('button', { name, exact: true });
   const all = () => p.evaluate(() => T.g.read('a1:e3'));
-  return { root, button, all, dialog: root.getByRole('dialog'), note: root.locator('.note'), stop: root.locator('.key.stop'), prices: want => until(async () => (await all()).map(r => r[1]), want, 'prices:'), cell: (r, c) => root.locator(`.body [aria-rowindex="${r + 2}"] > [aria-colindex="${c + 2}"]`) };
+  return { root, button, all, dialog: root.getByRole('dialog'), note: root.locator('.note'), stop: root.locator('.key.stop'), prices: want => until(async () => (await all()).map(r => r[1]), want, 'prices:'), cell: (r, c) => root.locator(`:is(.pins,.body) [aria-rowindex="${r + 2}"] > [aria-colindex="${c + 2}"]`) };
 }
 /** Do…, then Scripts…. */
 const scripts = async button => { await button('Do…').click(); await button('Scripts…').click(); };
@@ -209,7 +209,7 @@ test('a dialog that only says thank you, and one that only the script can change
 
 for (const device of Object.keys(DEVICES)) test(`the lemonade stand on a ${device}`, async t => {
   const p = await open(t, '/', device), root = p.locator('grid-let'), button = name => root.getByRole('button', { name, exact: true }), dialog = root.getByRole('dialog');
-  const cell = (r, c) => root.locator(`.body [aria-rowindex="${r + 2}"] > [aria-colindex="${c + 2}"]`);
+  const cell = (r, c) => root.locator(`:is(.pins,.body) [aria-rowindex="${r + 2}"] > [aria-colindex="${c + 2}"]`);
   await button('Change prices').waitFor(); await until(() => cell(0, 3).textContent(), '18.00'); await shot(p, `${device}-stand`);
   const inside = async l => { const b = await l.boundingBox(), v = p.viewportSize(); assert.ok(b.x >= 0 && b.y >= 0 && b.x + b.width <= v.width + 1 && b.y + b.height <= v.height + 1, JSON.stringify(b)); if (device !== 'desktop') assert.ok(b.height >= 43.5, `${b.height} is small for a finger`); };
   for (const name of ['Change prices', 'Big order', 'Do…']) await inside(button(name));

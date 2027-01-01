@@ -26,7 +26,7 @@ async function open(t, path = '/test.html', { ctx, ...options } = {}) {
 }
 /** Ways to use one sheet from outside, as a person does. */
 function hands(p, within = '#a') {
-  const root = p.locator(within), cell = (r, c) => root.locator(`.body [aria-rowindex="${r + 2}"] > [aria-colindex="${c + 2}"]`);
+  const root = p.locator(within), cell = (r, c) => root.locator(`:is(.pins,.body) [aria-rowindex="${r + 2}"] > [aria-colindex="${c + 2}"]`);
   const text = (r, c) => cell(r, c).textContent();
   const until = async (f, want, what = '') => {
     let got; const stop = Date.now() + 6000;

@@ -98,6 +98,8 @@ pub(super) struct Page {
     pub columns: ById<Column>,
     pub row_meta: ById<Row>,
     pub hidden: Vec<Run>,
+    /// Yes for the rows that the search shows.
+    pub find: Option<Source>,
     pub cells: Cells,
     formulas: BTreeSet<u64>,
     pub whens: Vec<When>,
@@ -120,7 +122,7 @@ impl Page {
     pub fn with(key: u32, id: Id, name: String, rows: Order, cols: Order) -> Page {
         Page {
             key, id, name, rows, cols, next_row: ROWS, next_col: COLS, headings: 0, frozen_rows: 0, frozen_cols: 0, locked: false, style: None,
-            columns: ById::default(), row_meta: ById::default(), hidden: Vec::new(), cells: Cells::default(), formulas: BTreeSet::new(),
+            columns: ById::default(), row_meta: ById::default(), hidden: Vec::new(), find: None, cells: Cells::default(), formulas: BTreeSet::new(),
             whens: Vec::new(), buttons: Vec::new(), last: std::cell::Cell::new(None),
         }
     }

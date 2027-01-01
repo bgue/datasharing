@@ -71,7 +71,7 @@ impl<M: Machine> Engine<M> {
     pub(super) fn serve(&mut self) {
         while let (Some(m), None) = (self.queue.front(), &self.opening) {
             use Request as Q;
-            let waits = matches!(m.request, Q::SortBy { .. } | Q::FilterBy { .. } | Q::Read { .. } | Q::Summary { .. } | Q::Edge { .. } | Q::TextOf { .. } | Q::Check { .. });
+            let waits = matches!(m.request, Q::SortBy { .. } | Q::FilterBy { .. } | Q::FindBy { .. } | Q::Read { .. } | Q::Summary { .. } | Q::Edge { .. } | Q::TextOf { .. } | Q::Check { .. });
             if waits && (self.job.active || self.behind()) { return }
             // The book itself is ready even while a script is busy with the cells.
             if self.job.active && (matches!(m.request, Q::Run { .. }) || matches!(m.request, Q::Save {}) && self.play.is_none()) { return }
@@ -95,7 +95,7 @@ impl<M: Machine> Engine<M> {
         use Request as Q;
         if self.play.is_some() {
             if matches!(request, Q::Load { .. }) { self.stop_script() }
-            if matches!(request, Q::Apply { .. } | Q::Type { .. } | Q::TypeAll { .. } | Q::Fill { .. } | Q::Copy { .. } | Q::Paste { .. } | Q::SortBy { .. } | Q::FilterBy { .. } | Q::Undo {} | Q::Redo {} | Q::Run { .. }) && !self.may_check(&request) { return no(Refusal::Locked, words::IN_USE) }
+            if matches!(request, Q::Apply { .. } | Q::Type { .. } | Q::TypeAll { .. } | Q::Fill { .. } | Q::Copy { .. } | Q::Paste { .. } | Q::SortBy { .. } | Q::FilterBy { .. } | Q::FindBy { .. } | Q::Undo {} | Q::Redo {} | Q::Run { .. }) && !self.may_check(&request) { return no(Refusal::Locked, words::IN_USE) }
         }
         match request {
             Request::Load { book, journal, trusted, user, questions } => { self.questions = questions == Some(true); self.user = user.unwrap_or_default(); self.load(n, book, journal, trusted); Ok(None) }
@@ -127,12 +127,13 @@ impl<M: Machine> Engine<M> {
             }
             Request::Paste { at, cells } => { let ops = self.paste(&at, &cells)?; self.make(n, words::PASTE, ops) }
             Request::SortBy { sheet, by } => match self.sorted(&sheet, &by)? { Some(order) => self.make(n, words::SORT, vec![Op::Sort { sheet, by, order }]), None => Ok(Some(done())) },
-            Request::FilterBy { sheet, column, keep } => { let hidden = self.hiding(&sheet, column, keep.as_ref())?; self.make(n, words::FILTER, vec![Op::Filter { sheet, column, keep, hidden }]) }
+            Request::FilterBy { sheet, column, keep } => { let hidden = self.hiding(&sheet, Some((column, keep.as_ref())), None)?; self.make(n, words::FILTER, vec![Op::Filter { sheet, column, keep, hidden }]) }
+            Request::FindBy { sheet, src } => { let hidden = self.hiding(&sheet, None, Some(src.as_ref()))?; self.make(n, words::FIND, vec![Op::Find { sheet, src, hidden }]) }
             Request::Undo {} if self.live()?.stays() => no(Refusal::Locked, words::STAYS),
             Request::Undo {} => Ok(self.back(n, true)),
             Request::Redo {} => Ok(self.back(n, false)),
-            Request::Window { sheet, row, col, rows, cols } => {
-                if let Err(why) = self.look(&sheet, row, col, rows, cols) { return no(why, match why { Refusal::Unknown => words::UNKNOWN, Refusal::Limit => words::TOO_MUCH, _ => words::OFF_SHEET }) }
+            Request::Window { sheet, row, col, rows, cols, above, before } => {
+                if let Err(why) = self.look(super::view::Window { sheet, row, col, rows, cols, above: above.unwrap_or(0), before: before.unwrap_or(0), sent: None }) { return no(why, match why { Refusal::Unknown => words::UNKNOWN, Refusal::Limit => words::TOO_MUCH, _ => words::OFF_SHEET }) }
                 Ok(Some(done()))
             }
             Request::Read { at } => { let values = self.values(&at)?; Ok(Some(with(|r| if let Reply::Done { values: v, .. } = r { *v = Some(values) }))) }
@@ -283,11 +284,15 @@ impl<M: Machine> Engine<M> {
             Ordering::Equal
         })
     }
-    fn hiding(&mut self, sheet: &str, column: ColId, keep: Option<&Condition>) -> R<Vec<Run>> {
+    /// The rows to hide, with one column's condition or the search as it will be.
+    fn hiding(&mut self, sheet: &str, column: Option<(ColId, Option<&Condition>)>, find: Option<Option<&Source>>) -> R<Vec<Run>> {
         let Some(s) = self.sheet_at(sheet) else { return no(Refusal::Unknown, words::UNKNOWN) };
-        let Some(col) = self.live()?.col_at(sheet, column) else { return no(Refusal::Unknown, words::UNKNOWN) };
-        let mut keeps: Vec<(u32, Condition)> = self.sheets[s as usize].info.columns.iter().filter(|c| c.0 != col).filter_map(|c| Some((c.0, c.1.keep.clone()?))).collect();
-        keeps.extend(keep.map(|k| (col, k.clone())));
+        let col = match column { Some((id, _)) => Some(self.live()?.col_at(sheet, id).ok_or(Refused { why: Refusal::Unknown, op: 0, message: words::UNKNOWN.into() })?), None => None };
+        let mut keeps: Vec<(u32, Condition)> = self.sheets[s as usize].info.columns.iter().filter(|c| Some(c.0) != col).filter_map(|c| Some((c.0, c.1.keep.clone()?))).collect();
+        if let (Some(col), Some((_, Some(keep)))) = (col, column) { keeps.push((col, keep.clone())) }
+        let src = match find { Some(src) => src.cloned(), None => self.sheets[s as usize].info.find.clone() };
+        if let (Some(_), Some(src)) = (find, &src) { if let Some(problem) = self.never(s, src) { return no(Refusal::BadValue, &problem) } }
+        keeps.extend(src.map(|src| (0, Condition::Formula { src })));
         let hidden = self.filtered(s, &keeps);
         let live = self.live()?;
         let mut ids: Vec<u32> = hidden.into_iter().filter_map(|r| live.row_id(sheet, r)).collect();

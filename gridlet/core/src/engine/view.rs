@@ -14,7 +14,7 @@ use crate::maps::HashSet;
 /// More cells than any screen shows.
 const MOST: u64 = 200_000;
 
-pub struct Window { pub sheet: Id, pub row: u32, pub col: u32, pub rows: u32, pub cols: u32, /** What was sent last: how many rows and columns, and the cells. */ sent: Option<(u32, u32, Vec<u8>)> }
+pub struct Window { pub sheet: Id, pub row: u32, pub col: u32, pub rows: u32, pub cols: u32, /** How many of the first rows and columns come in front of them. */ pub above: u32, pub before: u32, /** What was sent last: how many rows and columns, and the cells. */ pub(super) sent: Option<(u32, u32, Vec<u8>)> }
 
 /// Something a cell is compared with.
 enum With { Value(Out), Form(u32) }
@@ -75,11 +75,12 @@ impl<M: Machine> Engine<M> {
         !any
     }
 
-    pub(super) fn look(&mut self, sheet: &str, row: u32, col: u32, rows: u32, cols: u32) -> Result<(), Refusal> {
-        if self.sheet_at(sheet).is_none() { return Err(Refusal::Unknown) }
-        if rows == 0 || cols == 0 || row >= ROWS || col >= COLS { return Err(Refusal::BadRange) }
-        if rows as u64 * cols as u64 > MOST { return Err(Refusal::Limit) }
-        self.window = Some(Window { sheet: sheet.to_string(), row, col, rows, cols, sent: None });
+    pub(super) fn look(&mut self, mut w: Window) -> Result<(), Refusal> {
+        (w.row, w.col) = (w.row.max(w.above), w.col.max(w.before));
+        if self.sheet_at(&w.sheet).is_none() { return Err(Refusal::Unknown) }
+        if w.rows == 0 || w.cols == 0 || w.row >= ROWS || w.col >= COLS { return Err(Refusal::BadRange) }
+        if (w.rows as u64 + w.above as u64) * (w.cols as u64 + w.before as u64) > MOST { return Err(Refusal::Limit) }
+        self.window = Some(w);
         Ok(())
     }
     /// Sends the window if it looks different from the last time.
@@ -89,15 +90,15 @@ impl<M: Machine> Engine<M> {
         let now = self.draw(&w, s);
         // Not by comparing replies: that would bring in how to compare every type there is.
         if w.sent.as_ref() != Some(&now) {
-            self.said.push((Answer { n: None, reply: Reply::View { sheet: w.sheet.clone(), row: w.row, col: w.col, rows: now.0, cols: now.1 } }, Some(now.2.clone())));
+            self.said.push((Answer { n: None, reply: Reply::View { sheet: w.sheet.clone(), row: w.row, col: w.col, rows: now.0, cols: now.1, above: (w.above > 0).then_some(w.above), before: (w.before > 0).then_some(w.before) } }, Some(now.2.clone())));
             w.sent = Some(now);
         }
         self.window = Some(w);
     }
     fn draw(&mut self, w: &Window, s: u16) -> (u32, u32, Vec<u8>) {
         let sheet = &self.sheets[s as usize];
-        let rows: Vec<u32> = (w.row..w.row.saturating_add(w.rows)).map(|i| sheet.shown(i)).take_while(|&r| r < ROWS).collect();
-        let cols: Vec<u32> = (w.col..COLS.min(w.col.saturating_add(w.cols))).collect();
+        let rows: Vec<u32> = (0..w.above).chain(w.row..w.row.saturating_add(w.rows)).map(|i| sheet.shown(i)).take_while(|&r| r < ROWS).collect();
+        let cols: Vec<u32> = (0..w.before).chain(w.col..COLS.min(w.col.saturating_add(w.cols))).collect();
         let (n, data) = (rows.len() * cols.len(), sheet.data());
         let whens: Vec<When> = sheet.info.whens.iter().filter(|x| {
             let b = block_of(s, &x.at);
@@ -186,6 +187,18 @@ impl<M: Machine> Engine<M> {
                 f(c, values::display(Reader::new(&self.env.store).cell(at), format(&style), &self.env.region));
             }
         }
+    }
+    /// What is wrong with a search, if it has a problem in every row.
+    pub(super) fn never(&mut self, s: u16, src: &Source) -> Option<String> {
+        let (first, end) = self.sheets[s as usize].data();
+        let form = self.form_with(&src.text, Spot { sheet: s, row: first, col: 0, total: false });
+        self.forms.compile(&mut self.machine);
+        let mut said = None;
+        for row in first..end.max(first + 1) {
+            let Out::Problem(t) = values::yes_no(borrow(&self.ask_form(form, (s, row, 0)))) else { return None };
+            if said.is_none() { said = Some(values::display(V::Problem(&t), None, &self.env.region)) }
+        }
+        said
     }
     /// The rows a filter leaves out, for the conditions of these columns.
     pub(super) fn filtered(&mut self, s: u16, keeps: &[(u32, Condition)]) -> Vec<u32> {

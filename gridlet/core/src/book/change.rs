@@ -11,6 +11,7 @@ pub(super) enum Change {
     /// `len` positions from `at` swap places with `other`.
     Splice { page: u32, rows: bool, at: u32, len: u32, other: Vec<Run> },
     Hidden { page: u32, other: Vec<Run> },
+    Find { page: u32, other: Option<Source> },
     SheetName { page: u32, other: String },
     Headings { page: u32, other: u32 },
     Freeze { page: u32, rows: u32, cols: u32 },
@@ -80,6 +81,7 @@ impl Live {
                 std::mem::swap(&mut self.page_by_key(*page).hidden, other);
                 touched.looks = true;
             }
+            Change::Find { page, other } => { std::mem::swap(&mut self.page_by_key(*page).find, other); touched.looks = true }
             Change::SheetName { page, other } => {
                 std::mem::swap(&mut self.page_by_key(*page).name, other);
                 touched.meaning = true;

@@ -72,6 +72,7 @@ impl Loading {
         (p.next_row, p.next_col) = (next_row, next_col);
         (p.headings, p.frozen_rows, p.frozen_cols) = (s.headings, s.frozenRows, s.frozenCols);
         p.locked = s.locked == Some(true);
+        p.find = s.find;
         p.style = cleaned(s.style);
         p.buttons = s.buttons;
         for mut c in s.columns {

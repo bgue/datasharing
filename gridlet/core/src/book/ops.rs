@@ -225,6 +225,7 @@ impl Live {
                 }
                 if &new != column { changes.push(Change::Column { page: p.key, col: id, other: Some(Box::new(new)) }); }
             }
+            if let Some(src) = p.find.as_ref().and_then(|s| run(s, Spot::Column, p.headings, 0, false)) { changes.push(Change::Find { page: p.key, other: Some(src) }); }
             let mut whens = p.whens.clone();
             for (w, new) in p.whens.iter().zip(&mut whens) {
                 for s in sources(&mut new.test) {
@@ -267,6 +268,14 @@ impl Live {
             Op::Move { from, to } => self.move_range(from, to, log),
             Op::Sort { sheet, order, .. } => self.sort(sheet, order, log),
             Op::Filter { sheet, column, keep, hidden } => self.filter(sheet, *column, keep.as_ref(), hidden, log),
+            Op::Find { sheet, src, hidden } => {
+                let i = self.index(sheet)?;
+                if let Some(src) = src { check_source(src)?; }
+                let hidden = self.data_rows(i, hidden)?;
+                if &self.pages[i].find != src { self.go(Change::Find { page: self.pages[i].key, other: src.clone() }, log); }
+                self.set_hidden(i, hidden, log);
+                Ok(())
+            }
             Op::Freeze { sheet, rows, cols } => {
                 let i = self.index(sheet)?;
                 check(*rows <= 1000 && *cols <= 1000, Refusal::BadRange)?;
@@ -293,6 +302,10 @@ impl Live {
                             self.set_column(i, c.id, |c| c.rule = Some(Source { text, dialect }), log);
                         }
                     }
+                    let (p, none) = (&self.pages[i], |_: &str| None);
+                    let place = Place { sheet: &p.name, row: p.headings, col: 0, in_rule: true, columns: &none };
+                    let find = p.find.as_ref().and_then(|src| Some(Source { text: refs::rewrite(&src.text, &place, &Edit::Headings { by })?, dialect: src.dialect }));
+                    if find.is_some() { self.go(Change::Find { page: key, other: find }, log); }
                     self.go(Change::Headings { page: key, other: *rows }, log);
                 }
                 Ok(())
@@ -701,7 +714,14 @@ impl Live {
     fn filter(&mut self, sheet: &str, column: ColId, keep: Option<&Condition>, hidden: &[Run], log: &mut Log) -> R<()> {
         let i = self.column(sheet, column)?;
         if let Some(keep) = keep { check_condition_length(keep)?; }
-        let p = &self.pages[i];
+        let hidden = self.data_rows(i, hidden)?;
+        self.set_column(i, column, |c| c.keep = keep.cloned(), log);
+        self.set_hidden(i, hidden, log);
+        Ok(())
+    }
+    /// Rows to hide, in order and each once. Only data rows may be.
+    fn data_rows(&self, page: usize, hidden: &[Run]) -> R<Vec<Run>> {
+        let p = &self.pages[page];
         let (first, count) = p.data();
         check(length(hidden) <= u64::from(count), Refusal::BadValue)?;
         let mut rows = Vec::new();
@@ -715,9 +735,7 @@ impl Live {
         }
         crate::sort::numbers(&mut rows);
         rows.dedup();
-        self.set_column(i, column, |c| c.keep = keep.cloned(), log);
-        self.set_hidden(i, runs_of(rows), log);
-        Ok(())
+        Ok(runs_of(rows))
     }
 
     fn size(&mut self, sheet: &str, rows: bool, at: u32, count: u32, px: Option<u32>, log: &mut Log) -> R<()> {

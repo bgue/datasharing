@@ -16,7 +16,7 @@ export function make<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', at
 
 /** What is on the page now is remembered here, because reading it back from the page is slow. */
 interface Cell { el: HTMLElement; row: number; col: number; text: string; cls: string; mark: '' | ' in' | ' on'; css: string; part: string; label: string; bad: boolean }
-interface Row { el: HTMLElement; num: HTMLElement; cells: Cell[]; row: number; place: number; top: number; height: number; in: boolean }
+interface Row { el: HTMLElement; pinned: boolean; num: HTMLElement; cells: Cell[]; row: number; place: number; top: number; height: number; in: boolean }
 interface Heading { el: HTMLElement; text: string; cls: string; css: string; selected: boolean }
 
 export interface Scene {
@@ -24,7 +24,10 @@ export interface Scene {
   /** Typed text shown until the core answers, by `row,col`, with what was there before. */
   echoes: Map<string, { text: string; before: string; of: object }>;
   /** Added to a row's place on the sheet to get its place in the scrolled box. */
-  shift: number; head: number; side: number; locked: boolean;
+  shift: number; head: number; foot: number; side: number; locked: boolean;
+  /** How many of the first rows and columns stay in view, how much room they take, and how far the box has gone to the right. */
+  pins: { rows: number; cols: number; h: number; w: number; left: number };
+  titles: boolean; addresses: boolean;
 }
 const PLAIN: Style = {};
 const NUMBER = /^\s*[-+]?[$€£¥]?\s?\d[\d.,\u00a0 ]*%?\s*$/;
@@ -33,6 +36,8 @@ let ids = 0;
 /** The rows and cells on the page. A row's element keeps its row until it leaves the page, and the active row never leaves. */
 export class Rows {
   readonly body = make('div', 'body', { role: 'rowgroup' });
+  /** The first rows, when they stay in view. */
+  readonly pins = make('div', 'pins', { role: 'rowgroup' });
   readonly heads = make('div', 'heads', { role: 'row', 'aria-rowindex': '1' });
   readonly tots = make('div', 'tots', { role: 'row', 'aria-rowindex': '1048578' });
   private corner = make('div', 'number', { role: 'columnheader', 'aria-colindex': '1', part: 'heading' }, make('span', 'sr', {}, words.row));
@@ -64,7 +69,11 @@ export class Rows {
     let next: Element | null = null;
     for (const [r, place] of [...want].reverse()) {
       let row = this.rows.get(r), fresh = all || !!plan;
-      if (!row) { row = this.spare.pop() ?? this.newRow(); this.fit(row); this.rows.set(r, row); this.body.insertBefore(row.el, next); fresh = true; }
+      const pinned = place < s.pins.rows, home = pinned ? this.pins : this.body;
+      if (next && next.parentNode !== home) next = null;
+      if (!row) { row = this.spare.pop() ?? this.newRow(); this.fit(row); this.rows.set(r, row); home.insertBefore(row.el, next ?? this.end(pinned)); fresh = true; }
+      else if (row.el.parentNode !== home) { home.insertBefore(row.el, next ?? this.end(pinned)); row.top = NaN; }
+      row.pinned = pinned;
       next = row.el;
       if (row.row !== r || row.place !== place) this.number(row, r, place);
       this.put(row);
@@ -75,10 +84,12 @@ export class Rows {
     this.mark();
   }
 
+  /** The frame may be among the first rows, after them. */
+  private end(pinned: boolean) { return pinned ? this.pins.querySelector(':scope>:not(.row)') : null; }
   private newRow(): Row {
     const num = make('div', 'number', { role: 'rowheader', 'aria-colindex': '1', part: 'row-number' });
     num.style.width = this.side + 'px';
-    return { el: make('div', 'row', { role: 'row' }, num), num, cells: [], row: -1, place: -1, top: NaN, height: NaN, in: false };
+    return { el: make('div', 'row', { role: 'row' }, num), pinned: false, num, cells: [], row: -1, place: -1, top: NaN, height: NaN, in: false };
   }
   private newCell(): Cell {
     return { el: make('div', 'cell', { role: 'gridcell', part: 'cell', 'aria-selected': 'false' }, ''), row: -1, col: -1, text: '', cls: '', mark: '', css: '', part: '', label: '', bad: false };
@@ -111,15 +122,15 @@ export class Rows {
     row.num.textContent = String(r + 1);
   }
   private put(row: Row) {
-    const { rows, shift, head } = this.s, top = head + rows.start(row.place) + shift, h = rows.size(row.place);
+    const { rows, shift, head } = this.s, top = rows.start(row.place) + (row.pinned ? 0 : head + shift), h = rows.size(row.place);
     if (row.top !== top) row.el.style.top = (row.top = top) + 'px';
     if (row.height !== h) { row.height = h; row.el.style.height = h + 'px'; row.el.style.lineHeight = h - 1 + 'px'; }
   }
 
   private index(place: number, col: number): number {
     const v = this.s.view; if (!v) return -1;
-    const r = place - v.row, c = col - v.col;
-    return r < 0 || c < 0 || r >= v.rows || c >= v.cols ? -1 : r * v.cols + c;
+    const above = v.above ?? 0, before = v.before ?? 0, r = place < above ? place : above + place - v.row, c = col < before ? col : before + col - v.col;
+    return place >= above && place < v.row || col >= before && col < v.col || r >= v.rows || c >= v.cols ? -1 : r * v.cols + c;
   }
   /** What is in a cell, as far as the screen knows; `null` when the view doesn't reach it. */
   peek(p: Pos): { text: string; kind: number; flags: number; style: Style } | null {
@@ -128,12 +139,12 @@ export class Rows {
   }
 
   private draw(row: Row, rects: Rect[]) {
-    const { view: v, layout, echoes, cols: axis, side, locked } = this.s, { cols } = this;
+    const { view: v, layout, echoes, cols: axis, side, locked, pins } = this.s, { cols } = this;
     let under = -1; // up to which place in `cols` the text of an earlier cell flows
     for (let i = 0; i < cols.length; i++) {
       const col = cols[i]!, cell = row.cells[i]!, at = this.index(row.place, col);
       const echo = echoes.size ? echoes.get(row.row + ',' + col) : undefined;
-      let text = '', cls = 'cell', part = 'cell', css = '', label = '';
+      let text = '', cls = col < pins.cols ? col === pins.cols - 1 ? 'cell pin last' : 'cell pin' : 'cell', part = 'cell', css = '', label = '';
       // Out of the view's reach: what was drawn here stays until the next view, so that the active cell keeps its text
       // while it is scrolled away and nothing flickers.
       if (at < 0 && cell.row === row.row && cell.col === col && cell.text) {
@@ -231,15 +242,16 @@ export class Rows {
     const v = this.s.view; if (!v) return;
     let changed = false;
     for (let c = 0; c < v.cols; c++) {
-      if (this.numeric.has(v.col + c)) { if (v.row || this.any(v, c)) continue; this.numeric.delete(v.col + c); changed = true; }
-      else if (this.any(v, c)) { this.numeric.add(v.col + c); changed = true; }
+      const before = v.before ?? 0, col = c < before ? c : v.col + c - before;
+      if (this.numeric.has(col)) { if (v.row > (v.above ?? 0) || this.any(v, c)) continue; this.numeric.delete(col); changed = true; }
+      else if (this.any(v, c)) { this.numeric.add(col); changed = true; }
     }
     if (changed) this.drawHeadings();
   }
   private any(v: View, c: number) { for (let i = c; i < v.kind.length; i += v.cols) if (v.kind[i] === KIND.number || v.kind[i] === KIND.date) return true; return false; }
 
   private drawHeadings() {
-    const { cols } = this, { cols: axis, side } = this.s, totals = this.hasTotals;
+    const { cols } = this, { cols: axis, side, pins, titles, addresses } = this.s, totals = this.hasTotals;
     while (this.headings.length > cols.length) { this.headings.pop()!.el.remove(); this.totals.pop()!.remove(); }
     while (this.headings.length < cols.length) {
       const el = make('div', 'heading', { role: 'columnheader', part: 'heading' }), t = make('div', 'tot', { role: 'gridcell', part: 'total' });
@@ -247,16 +259,16 @@ export class Rows {
       this.headings.push({ el, text: '', cls: '', css: '', selected: false }); this.totals.push(t);
     }
     cols.forEach((col, i) => {
-      const h = this.headings[i]!, info = this.names.get(col), name = info?.name ?? '', text = letters(col) + ' ' + name;
-      const css = `left:${side + axis.start(col)}px;width:${axis.size(col)}px;`, cls = 'heading' + (name ? '' : ' only') + (this.numeric.has(col) ? ' num' : '') + (info?.filtered ? ' kept' : '');
-      if (h.text !== text) { h.text = text; h.el.replaceChildren(make('small', '', {}, letters(col)), ' ', make('b', '', {}, name), make('span', 'more'), make('span', 'grip')); if (name) h.el.title = name; else h.el.removeAttribute('title'); }
+      const h = this.headings[i]!, info = this.names.get(col), name = titles && info?.name || '', letter = addresses || !name ? letters(col) : '', text = letter + ' ' + name, pin = col < pins.cols ? col === pins.cols - 1 ? ' pin last' : ' pin' : '';
+      const css = `left:${side + axis.start(col)}px;width:${axis.size(col)}px;`, cls = 'heading' + pin + (name ? '' : ' only') + (this.numeric.has(col) ? ' num' : '') + (info?.filtered ? ' kept' : '');
+      if (h.text !== text) { h.text = text; h.el.replaceChildren(...letter ? [make('small', addresses ? '' : 'sr', {}, letter), ' '] : [], make('b', '', {}, name), make('span', 'more'), make('span', 'grip')); if (name) h.el.title = name; else h.el.removeAttribute('title'); }
       if (h.cls !== cls) { h.el.className = h.cls = cls; h.el.classList.toggle('in', h.selected); }
       if (h.css !== css) h.el.style.cssText = h.css = css;
       h.el.setAttribute('aria-colindex', String(col + 2));
       if (totals) {
         const t = this.totals[i]!;
         t.textContent = info?.total?.text ?? ''; t.style.cssText = css; t.setAttribute('aria-colindex', String(col + 2));
-        t.className = 'tot' + (info?.total && info.total.kind !== KIND.text ? ' num' : '');
+        t.className = 'tot' + pin + (info?.total && info.total.kind !== KIND.text ? ' num' : '');
       }
     });
   }

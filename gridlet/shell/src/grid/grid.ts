@@ -16,6 +16,10 @@ import { words } from './words';
 export interface GridOptions {
   /** Hides the line above the grid. */
   line?: boolean;
+  /** `false` leaves out the columns' names. */
+  titles?: boolean;
+  /** `false` leaves out the letters and the row numbers. */
+  addresses?: boolean;
   /** Leaves out the book's own styles, so that only the page's CSS counts (SPEC 7.3). */
   lockStyles?: boolean;
   /** Do… was pressed, or Ctrl/Cmd+K. Without it there is no Do… button. */
@@ -60,7 +64,7 @@ export class Grid {
   private page = { w: 0, h: 0, left: 0 };  // the part of the box that shows cells
   private boxTop = 0;                      // the box's own scroll position, as last seen
   private top = 0;                         // how far down the sheet we are, in pixels
-  private asked = { row: -1, col: -1, rows: 0, cols: 0 };
+  private asked = { row: -1, col: -1, rows: 0, cols: 0, above: 0, before: 0 };
   private asking = false;
   private askAgain = false;
   private coarse = matchMedia('(pointer: coarse)');
@@ -69,20 +73,21 @@ export class Grid {
   /** What the host's side last said may be done, and what that came to. */
   private told: Extract<News, { news: 'state' }> = { news: 'state', editable: true, banner: null };
   private allowed = '';
-  private widest = 40;
+  private widest: number;
 
   constructor(readonly host: HTMLElement, readonly port: Port, readonly options: GridOptions = {}) {
     this.root = host.shadowRoot ?? host.attachShadow({ mode: 'open' }); // the bridge has made one already
+    this.widest = options.addresses === false ? 0 : 40;
     const layout = port.layout(), shown = new Shown(layout.hidden);
-    this.scene = { layout, shown, rows: new Axis(1, 36, []), cols: new Axis(1, 120, []), sel: this.sel, view: null, echoes: new Map(), shift: 0, head: 36, side: 40, locked: !!options.lockStyles };
+    this.scene = { layout, shown, rows: new Axis(1, 36, []), cols: new Axis(1, 120, []), sel: this.sel, view: null, echoes: new Map(), shift: 0, head: 36, foot: 0, side: this.widest, pins: { rows: 0, cols: 0, h: 0, w: 0, left: 0 }, titles: options.titles !== false, addresses: options.addresses !== false, locked: !!options.lockStyles };
     this.rows = new Rows(this.scene);
     this.notes = new Notes(this);
     this.line = new Line(this);
     this.editor = new Editor(this);
     this.keys = new Keys(this);
     this.style();
-    this.trace.hidden = true;
-    this.table.append(this.rows.heads, this.rows.body, this.rows.tots);
+    this.trace.hidden = true; this.app.classList.toggle('bare', !this.scene.addresses); this.rows.setSide(this.widest);
+    this.table.append(this.rows.heads, this.rows.pins, this.rows.body, this.rows.tots);
     this.space.append(this.table, this.frame, this.trace, this.handle, this.editor.box);
     this.box.append(this.space);
     this.line.el.hidden = options.line === false;
@@ -131,10 +136,10 @@ export class Grid {
     const h = this.probe.getBoundingClientRect().height;
     if (h && h !== this.normal) { this.normal = h; return this.learn(); }
     this.app.classList.toggle('narrow', this.app.clientWidth < 600);
-    const w = this.box.clientWidth - this.widest, tall = this.box.clientHeight - this.normal * (this.rows.hasTotals ? 2 : 1);
+    const w = this.box.clientWidth - this.widest, tall = this.box.clientHeight - this.scene.head - this.scene.foot;
     if (w === this.page.w && tall === this.page.h) return;
     this.page = { ...this.page, w, h: tall };
-    this.resize(); this.render();
+    this.pin(); this.resize(); this.render();
   }
   private relayout(layout: Layout) {
     const other = layout.sheet !== this.scene.layout.sheet;
@@ -142,7 +147,7 @@ export class Grid {
     if (!other) return this.learn();
     // Another sheet, because the one shown has gone. Nothing on the screen belongs to it.
     this.scene.view = null; this.editor.cancel(); this.scene.echoes.clear(); this.source = undefined; this.wasActive = '';
-    this.asked = { row: -1, col: -1, rows: 0, cols: 0 };
+    this.asked.rows = 0;
     this.sel.stopAdding(); this.sel.to({ row: 0, col: 0 });
     this.learn(); this.look(this.sel.active);
   }
@@ -171,16 +176,30 @@ export class Grid {
   private learn() {
     const s = this.scene, { layout } = s, least = this.coarse.matches ? MIN_ROW : 4;
     s.shown = new Shown(layout.hidden);
-    s.head = this.normal;
     s.rows = new Axis(s.shown.count, this.normal, layout.rows.filter(r => !s.shown.isHidden(r.row)).map(r => ({ at: s.shown.place(r.row), px: Math.max(least, r.px) })));
     this.table.setAttribute('aria-label', words.sheet(layout.name));
     this.setColumns(layout);
     this.rows.learn();
-    this.page.h = this.box.clientHeight - this.normal * (this.rows.hasTotals ? 2 : 1);
+    // Without letters the strip on top is there for names only.
+    s.head = s.addresses || s.titles && layout.columns.some(c => c.name) ? this.normal : 0; s.foot = this.rows.hasTotals ? this.normal : 0;
+    this.rows.heads.hidden = !s.head;
+    this.page.h = this.box.clientHeight - s.head - s.foot;
     this.page.w = this.box.clientWidth - this.widest;
     this.app.classList.toggle('narrow', this.app.clientWidth < 600);
-    this.resize();
+    this.pin(); this.resize();
     this.render(true);
+  }
+  /** How many of the first rows and columns stay in view. There must be room for the others too. */
+  private pin() {
+    const { rows, cols, shown, layout: { pins: want }, pins } = this.scene, fit = (axis: Axis, n: number, room: number) => { while (n && axis.start(n) > room * .6) n--; return n; };
+    pins.rows = fit(rows, shown.place(want?.rows ?? 0), this.page.h); pins.cols = fit(cols, want?.cols ?? 0, this.page.w);
+    pins.h = rows.start(pins.rows); pins.w = cols.start(pins.cols);
+    this.rows.pins.hidden = !pins.rows; this.rows.pins.style.height = pins.h + 'px'; this.rows.pins.style.top = this.scene.head + 'px';
+  }
+  /** Shows or leaves out the columns' names, or the letters and numbers. */
+  put(what: { titles?: boolean; addresses?: boolean }) {
+    const s = this.scene; Object.assign(s, what);
+    this.widest = s.side = s.addresses ? 40 : 0; this.app.classList.toggle('bare', !s.addresses); this.rows.setSide(s.side); this.learn();
   }
   private setColumns(layout: Layout) {
     this.scene.cols = new Axis(COLS, 120, layout.columns.filter(c => c.px !== undefined).map(c => ({ at: c.col, px: c.px! })));
@@ -190,12 +209,12 @@ export class Grid {
     const columns = this.scene.layout.columns.filter(c => c.col !== col);
     columns.push({ ...this.rows.column(col), col, px }); columns.sort((a, b) => a.col - b.col);
     this.scene.layout = { ...this.scene.layout, columns };
-    this.setColumns(this.scene.layout); this.rows.learn(); this.resize(); this.render(true);
+    this.setColumns(this.scene.layout); this.rows.learn(); this.pin(); this.resize(); this.render(true);
   }
   private resize() {
     const s = this.scene;
     this.scroll = new Scroll(s.rows.total, Math.max(0, this.page.h));
-    this.space.style.height = this.scroll.height + this.normal * (this.rows.hasTotals ? 2 : 1) + 'px';
+    this.space.style.height = this.scroll.height + s.head + s.foot + 'px';
     this.space.style.width = this.widest + s.cols.total + 'px';
     this.scrollTo(this.top);
   }
@@ -223,14 +242,14 @@ export class Grid {
 
   /** Scrolls as little as possible to show a cell. */
   reveal(p: Pos, how: { rows?: boolean; cols?: boolean } = { rows: true, cols: true }) {
-    const { rows, cols, shown } = this.scene, place = shown.place(p.row);
-    if (how.rows) {
+    const { rows, cols, shown, pins } = this.scene, place = shown.place(p.row);
+    if (how.rows && place >= pins.rows) {
       const y = rows.start(place), h = rows.size(place);
-      if (y < this.top || h > this.page.h) this.scrollTo(y); else if (y + h > this.top + this.page.h) this.scrollTo(y + h - this.page.h);
+      if (y < this.top + pins.h || h > this.page.h - pins.h) this.scrollTo(y - pins.h); else if (y + h > this.top + this.page.h) this.scrollTo(y + h - this.page.h);
     }
-    if (how.cols) {
+    if (how.cols && p.col >= pins.cols) {
       const x = cols.start(p.col), w = cols.size(p.col), { left } = this.page;
-      const to = x < left || w > this.page.w ? x : x + w > left + this.page.w ? x + w - this.page.w : left;
+      const to = x < left + pins.w || w > this.page.w - pins.w ? x - pins.w : x + w > left + this.page.w ? x + w - this.page.w : left;
       if (to !== left) { this.box.scrollLeft = to; this.page.left = this.box.scrollLeft; }
     }
   }
@@ -239,26 +258,28 @@ export class Grid {
 
   /** What can be seen, as places and columns. */
   private seen() {
-    const { rows, cols } = this.scene, y = this.top, x = this.page.left;
-    return { top: rows.find(y), bottom: rows.find(y + Math.max(1, this.page.h) - 1), left: cols.find(x), right: cols.find(x + Math.max(1, this.page.w) - 1) };
+    const { rows, cols, pins } = this.scene, y = this.top, x = this.page.left;
+    return { top: rows.find(y + pins.h), bottom: rows.find(y + Math.max(1, this.page.h) - 1), left: cols.find(x + pins.w), right: cols.find(x + Math.max(1, this.page.w) - 1) };
   }
   get pageRows() { const s = this.seen(); return Math.max(1, s.bottom - s.top - 1); }
 
   render(all = false) {
     if (this.page.h <= 0 || this.page.w <= 0) return;
     const s = this.scene, see = this.seen(), last = s.rows.count - 1, active = this.sel.active;
-    s.shift = this.boxTop - this.top;
+    s.shift = this.boxTop - this.top; s.pins.left = this.page.left;
     // Wide row numbers need a wider strip. It never narrows again, so that the sheet doesn't shift back and forth.
-    const digits = String(s.shown.row(see.bottom)).length, side = Math.max(this.widest, digits < 5 ? 40 : 12 + digits * 8);
+    const digits = String(s.shown.row(see.bottom)).length, side = s.addresses ? Math.max(this.widest, digits < 5 ? 40 : 12 + digits * 8) : 0;
     if (side !== this.widest) { this.page.w -= side - this.widest; this.widest = side; this.space.style.width = side + s.cols.total + 'px'; all = true; }
     if (s.side !== side) { s.side = side; this.rows.setSide(side); this.rows.learn(); }
 
-    const places: number[] = [], cols: number[] = [], here = s.shown.place(active.row);
-    for (let p = Math.max(0, see.top - MARGIN); p <= Math.min(last, see.bottom + MARGIN); p++) places.push(p);
-    for (let c = Math.max(0, see.left - 1); c <= Math.min(COLS - 1, see.right + 1); c++) cols.push(c);
+    const places: number[] = [], cols: number[] = [], here = s.shown.place(active.row), { pins } = s;
+    for (let p = Math.max(pins.rows, see.top - MARGIN); p <= Math.min(last, see.bottom + MARGIN); p++) places.push(p);
+    for (let c = Math.max(pins.cols, see.left - 1); c <= Math.min(COLS - 1, see.right + 1); c++) cols.push(c);
     // The active cell stays on the page wherever we are, because focus names it.
-    if (!s.shown.isHidden(active.row)) { if (here < places[0]!) places.unshift(here); else if (here > places.at(-1)!) places.push(here); }
-    if (active.col < cols[0]!) cols.unshift(active.col); else if (active.col > cols.at(-1)!) cols.push(active.col);
+    if (!s.shown.isHidden(active.row) && here >= pins.rows) { if (here < places[0]!) places.unshift(here); else if (here > places.at(-1)!) places.push(here); }
+    if (active.col >= pins.cols) { if (active.col < cols[0]!) cols.unshift(active.col); else if (active.col > cols.at(-1)!) cols.push(active.col); }
+    for (let p = pins.rows; p--;) places.unshift(p);
+    for (let c = pins.cols; c--;) cols.unshift(c);
     this.rows.show(places, cols, all);
     this.place();
     this.ask(see);
@@ -266,13 +287,13 @@ export class Grid {
 
   /** Asks for a view a page larger on each side than what is seen, one at a time: while it is busy only the last wish counts. */
   private ask(see: { top: number; bottom: number; left: number; right: number }) {
-    const a = this.asked, last = this.scene.rows.count - 1;
-    const top = Math.max(0, see.top - MARGIN), bottom = Math.min(last, see.bottom + MARGIN), left = Math.max(0, see.left - 1), right = Math.min(COLS - 1, see.right + 1);
-    if (top >= a.row && bottom < a.row + a.rows && left >= a.col && right < a.col + a.cols) return;
+    const a = this.asked, last = this.scene.rows.count - 1, { rows: above, cols: before } = this.scene.pins;
+    const top = Math.max(above, see.top - MARGIN), bottom = Math.min(last, see.bottom + MARGIN), left = Math.max(before, see.left - 1), right = Math.min(COLS - 1, see.right + 1);
+    if (above === a.above && before === a.before && top >= a.row && bottom < a.row + a.rows && left >= a.col && right < a.col + a.cols) return;
     if (this.asking) { this.askAgain = true; return; }
     const tall = bottom - top + 1, wide = right - left + 1;
-    const row = Math.max(0, top - tall), col = Math.max(0, left - wide);
-    this.asked = { row, col, rows: Math.min(last, bottom + tall) - row + 1, cols: Math.min(COLS - 1, right + wide) - col + 1 };
+    const row = Math.max(above, top - tall), col = Math.max(before, left - wide);
+    this.asked = { row, col, rows: Math.min(last, bottom + tall) - row + 1, cols: Math.min(COLS - 1, right + wide) - col + 1, above, before };
     this.asking = true;
     this.port.ask({ ask: 'window', sheet: this.scene.layout.sheet, ...this.asked }).then(r => {
       this.asking = false;
@@ -283,12 +304,18 @@ export class Grid {
 
   /** Where a rectangle is inside the scrolled box, cut off just outside what is drawn. */
   pixels(r: Rect) {
-    const s = this.scene, { rows, cols } = s, see = this.seen();
+    const s = this.scene, { rows, cols, pins } = s, see = this.seen();
+    // What stays in view moves with the box, and the rest with the sheet.
+    const across = (c: number) => s.side + cols.start(c) + (c < pins.cols ? this.page.left : 0), begin = s.shown.place(r.top), end = s.shown.place(r.bottom + 1) - 1, x = across(r.left), w = across(r.right) + cols.size(r.right) - x;
+    if (begin < pins.rows) {
+      const y = s.head + this.boxTop + rows.start(begin), low = Math.min(end, see.bottom + 3);
+      return { x, y, w, h: Math.max(rows.normal, s.head + (low < pins.rows ? this.boxTop : s.shift) + rows.start(low + 1) - y), far: false };
+    }
     const first = Math.max(s.shown.place(r.top), Math.max(0, see.top - 3)), last = Math.min(s.shown.place(r.bottom + 1) - 1, see.bottom + 3);
     const far = s.shown.place(r.top) > see.bottom + 3 ? 1 : last < first ? -1 : 0; // wholly below or above: park it just outside
     const top = far > 0 ? this.top + this.page.h + 8 : far < 0 ? this.top - s.rows.normal - 60 : rows.start(first);
     const y = Math.max(0, s.head + top + s.shift);
-    return { x: s.side + cols.start(r.left), y, w: cols.start(r.right + 1) - cols.start(r.left), h: far ? rows.normal : rows.start(last + 1) - rows.start(first), far: !!far };
+    return { x, y, w, h: far ? rows.normal : rows.start(last + 1) - rows.start(first), far: !!far };
   }
   private set(el: HTMLElement, b: { x: number; y: number; w: number; h: number }) {
     el.style.transform = `translate(${b.x}px,${b.y}px)`; el.style.width = b.w + 'px'; el.style.height = b.h + 'px';
@@ -296,14 +323,22 @@ export class Grid {
   /** Puts the frame, the handle and the editor where the selection is now. */
   place() {
     const { active } = this.sel, at = this.pixels(rectOf(active, active));
-    this.set(this.frame, { ...at, w: at.w - 1, h: at.h - 1 });
+    this.home(this.frame, active, at);
     this.frame.hidden = this.editor.inCell || at.far;
-    this.editor.place(at);
+    this.editor.place(at); this.editor.box.classList.toggle('above', this.scene.shown.place(active.row) < this.scene.pins.rows || active.col < this.scene.pins.cols);
     const last = this.sel.last, whole = last.top === 0 && last.bottom === ROWS - 1 || last.left === 0 && last.right === COLS - 1;
     const shows = this.sel.single && !whole && !this.editor.open && !this.scene.shown.isHidden(last.bottom);
     const c = shows ? this.pixels({ top: last.bottom, bottom: last.bottom, left: last.right, right: last.right }) : null;
     this.handle.hidden = !c || c.far;
-    if (c) this.handle.style.transform = `translate(${c.x + c.w - 8}px,${c.y + c.h - 8}px)`;
+    if (c) { const up = this.within(this.handle, { row: last.bottom, col: last.right }); this.handle.style.transform = `translate(${c.x + c.w - 8}px,${c.y + c.h - 8 - up}px)`; }
+  }
+  private home(el: HTMLElement, p: Pos, b: { x: number; y: number; w: number; h: number }) { this.set(el, { x: b.x, y: b.y - this.within(el, p), w: b.w - 1, h: b.h - 1 }); }
+  /** Puts an element among the rows that stay in view if its cell is there, so that it moves with them. Gives how far down that begins. */
+  private within(el: HTMLElement, p: Pos): number {
+    const { pins, shown, head } = this.scene, up = shown.place(p.row) < pins.rows, to = up ? this.rows.pins : this.space;
+    if (el.parentNode !== to) { if (up) to.append(el); else to.insertBefore(el, this.trace); }
+    el.classList.toggle('aside', p.col < pins.cols);
+    return up ? head + this.boxTop : 0;
   }
   /** A dashed box: where a fill will reach, or the cells going into a formula. */
   outline(r: Rect | null) { this.trace.hidden = !r; if (r) { const b = this.pixels(r); this.set(this.trace, { ...b, w: b.w - 1, h: b.h - 1 }); } }

@@ -15,7 +15,7 @@ import { address, EVERY, Passing } from './passing.mjs';
 import { Store } from './store.mjs';
 
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', wasm: 'application/wasm' };
-const FILES = ['gridlet.js', 'gridlet-worker.js', 'gridlet_core.wasm', 'gridlet_scripts.wasm', 'gridlet_core.js', 'gridlet-fallback.js', 'gridlet-windows.js', 'gridlet-forms.js', 'gridlet-questions.js', 'gridlet-files.js', 'gridlet-excel.js'], APP = ['sheet.html', 'sheet.js', 'form.html', 'form.js', 'owner.html', 'owner.js', 'app.css'];
+const FILES = ['gridlet.js', 'gridlet-worker.js', 'gridlet_core.wasm', 'gridlet_scripts.wasm', 'gridlet_core.js', 'gridlet-fallback.js', 'gridlet-windows.js', 'gridlet-search.js', 'gridlet-forms.js', 'gridlet-questions.js', 'gridlet-files.js', 'gridlet-excel.js'], APP = ['sheet.html', 'sheet.js', 'form.html', 'form.js', 'owner.html', 'owner.js', 'app.css'];
 const POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; img-src data: blob:; worker-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'";
 /** Entries made before a form ended still count if they come soon after: a tablet may have been offline. */
 const LATE = 14 * 864e5;

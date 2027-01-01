@@ -33,7 +33,7 @@ async function open(t, path) {
 }
 
 test('the example: page and sheet follow each other, and it is there after a reload', async t => {
-  const p = await open(t, '/example/'), total = () => p.locator('#total').textContent(), cell = (r, c) => p.locator(`grid-let .body [aria-rowindex="${r + 2}"] > [aria-colindex="${c + 2}"]`);
+  const p = await open(t, '/example/'), total = () => p.locator('#total').textContent(), cell = (r, c) => p.locator(`grid-let :is(.pins,.body) [aria-rowindex="${r + 2}"] > [aria-colindex="${c + 2}"]`);
   await until(total, '39.75'); await until(() => cell(0, 4).textContent(), '13.50');
   if (process.env.GUIDE_SHOTS) await p.screenshot({ path: process.env.GUIDE_SHOTS + '/example.png' });
   await p.getByRole('button', { name: 'Undo' }).click(); await p.waitForTimeout(200); assert.equal(await cell(0, 4).textContent(), '13.50', 'the setting up stays');

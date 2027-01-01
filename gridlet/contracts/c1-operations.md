@@ -48,6 +48,7 @@ Types are in [c1-types.json](c1-types.json). This page says what they mean.
 | `move` | Content and cell styles go to the same shape at `to`; the source becomes blank. The two may overlap | `bad_range`: it doesn't fit. `limit`: as `set` |
 | `sort` | Puts **data rows** in the given order. `order` lists exactly the ids of the data rows | `bad_value`: `order` isn't those ids |
 | `filter` | Stores or removes the column's condition, and replaces the sheet's whole `hidden` list | `bad_value`: a hidden id isn't a data row |
+| `find` | Stores or removes the sheet's search, and replaces the whole `hidden` list as `filter` does | as `filter` |
 | `freeze` | Keeps the first rows and columns in view | `bad_range`: more than 1,000 |
 | `headings` | How many rows at the top are headings typed in cells | `bad_range`: more than 100 |
 | `lock` | `on`: from here on only scripts and the host change what is on the sheet. `locked` is left out of a book where it is off | `locked`: `by` is `user` |
@@ -137,7 +138,8 @@ A request is what a person or host asks for; the core turns it into operations.
   - anything else repeats, with formulas shifted. Styles repeat.
 - `copy`: hidden rows are left out of the source.
 - `sort_by`: compares calculated values, by C2 section 4. Keys are used in turn. Blanks are always last, even when `down`. Problems come just before blanks. Equal rows keep their order. If a key cell is `waiting`: refused with `waiting`. With no data rows, nothing happens.
-- `filter_by`: works out `hidden` from every column's condition together. A row shows if all hold.
+- `filter_by`: works out `hidden` from every column's condition and the sheet's search together. A row shows if all hold.
+- `find_by`: the same, for the sheet's search: a formula that is yes for the rows to show, read as in a column rule. It follows renamed and moved columns as formulas do. If it has a problem in every row, it is refused with `bad_value`, and the message says what the problem is.
 - `outline`: everything the screen needs besides cells: sheets, column names, widths and checks, buttons. `at` is the column's position, `dataRows` the position after the last data row, `shownRows` how many of all 1,048,576 rows aren't hidden, `hidden` runs of positions, `heights` only rows with their own height, `usedRows` and `usedCols` the positions after the last content. Quick for any size of book.
 - `source`: answers `text`, what the cell editor starts with: a formula with `=`, or the value, as the book's region writes it. Typing it back unchanged gives the same content.
 - `summary`: over the areas, each cell counted once and hidden rows left out. `count` is cells that aren't blank, `numbers` how many are numbers. `sum` and `average` are ready to show, and left out when there are no numbers. Problems are skipped.
@@ -154,7 +156,7 @@ A request is what a person or host asks for; the core turns it into operations.
   - The answer to `check` then has `asked`: the cells that are `hidden`, `fixed` or `needed` because of a `when`.
 - `find_rows`: answers `places`, the position of each row id, or -1 where the row has gone.
 - `read` with `rows: null` gives rows 0 up to the last with content.
-- `window`: from now on, send views of this window whenever it changes. Rows are counted **without hidden rows**.
+- `window`: from now on, send views of this window whenever it changes. Rows are counted **without hidden rows**. `above` and `before` put so many of the sheet's first rows and columns in front of the others, for those that stay in view; the window itself then begins no earlier than after them. `view` says both again, and its `rows` and `cols` count them.
 
 With hidden rows, a host or the screen sends one operation per visible block for style, clear, set and delete.
 

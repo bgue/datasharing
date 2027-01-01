@@ -164,7 +164,7 @@ impl Live {
         crate::sort::by_number(&mut columns, |c| c.0.into());
         Some(SheetInfo {
             name: p.name.clone(), headings: p.headings, data: p.data(), next_row: p.next_row, next_col: p.next_col,
-            hidden: p.hidden.clone(), whens: p.whens.clone(), columns,
+            hidden: p.hidden.clone(), find: p.find.clone(), whens: p.whens.clone(), columns,
         })
     }
     /// `SheetInfo::data` alone, which changes with every cell typed below the others.
@@ -182,7 +182,7 @@ impl Live {
             let mut heights: Vec<RowHeight> = p.row_meta.values().filter_map(|r| Some(RowHeight { at: p.rows.pos_of(r.id)?, px: r.px? })).collect();
             crate::sort::by_number(&mut heights, |r| r.at.into());
             OutlineSheet {
-                id: p.id.clone(), name: p.name.clone(), headings: p.headings, frozenRows: p.frozen_rows, frozenCols: p.frozen_cols, locked: p.locked.then_some(true),
+                id: p.id.clone(), name: p.name.clone(), headings: p.headings, frozenRows: p.frozen_rows, frozenCols: p.frozen_cols, find: p.find.clone(), locked: p.locked.then_some(true),
                 dataRows: first + count, shownRows: ROWS - hidden.len() as u32, nextRow: p.next_row, nextCol: p.next_col,
                 hidden: runs_of(hidden), heights, usedRows: p.last_content_row().map_or(0, |r| r + 1), usedCols: used_cols(&p.id),
                 columns, buttons: p.buttons.clone(),
@@ -278,7 +278,7 @@ fn save_page(p: &Page) -> Sheet {
     let cells = in_order(p).into_iter().map(|(_, row, col, d)| Cell { row, col, content: d.content.clone(), style: d.style.as_deref().cloned(), last: None }).collect();
     Sheet {
         id: p.id.clone(), name: p.name.clone(), rowOrder: p.rows.runs().to_vec(), colOrder: p.cols.runs().to_vec(),
-        nextRow: p.next_row, nextCol: p.next_col, headings: p.headings, frozenRows: p.frozen_rows, frozenCols: p.frozen_cols, locked: p.locked.then_some(true),
+        nextRow: p.next_row, nextCol: p.next_col, headings: p.headings, frozenRows: p.frozen_rows, frozenCols: p.frozen_cols, find: p.find.clone(), locked: p.locked.then_some(true),
         style: p.style.clone(), columns: columns.into_iter().map(|c| c.1.clone()).collect(),
         rows: rows.into_iter().map(|r| r.1.clone()).collect(), hidden: p.hidden.clone(), cells,
         whens: p.whens.clone(), buttons: p.buttons.clone(),
@@ -287,7 +287,7 @@ fn save_page(p: &Page) -> Sheet {
 
 pub struct SheetInfo {
     pub name: String, pub headings: u32, /** First data row and how many, C1 section 1. */ pub data: (u32, u32),
-    pub next_row: u32, pub next_col: u32, pub hidden: Vec<Run>, pub whens: Vec<When>,
+    pub next_row: u32, pub next_col: u32, pub hidden: Vec<Run>, pub find: Option<Source>, pub whens: Vec<When>,
     /// Columns with a name, rule, total, checks or filter, by position.
     pub columns: Vec<(u32, Column)>,
 }

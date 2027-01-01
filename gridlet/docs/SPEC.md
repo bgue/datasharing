@@ -83,7 +83,9 @@ The left column still works where marked ✓.
 | Style, clear or change with several selected | Applies to all of them, as one undo step |
 | Type with several selected | Enter changes one cell and offers "*Change all 6 selected*". Ctrl/Cmd+Enter changes all at once |
 | Tap the small arrow in a heading | Sort, or **filter**: tick values, or "more than 10", "contains", "is blank". Hidden rows leave a visible gap in the row numbers, and the line says "12 of 80 rows. *Show all*". Style, clear, fill, paste and delete then touch **only the rows you can see**. Formulas such as `sum` still count hidden rows, as in Excel. The filter is applied again when asked, not while typing |
-| **Do… → Keep rows above in view** | Freezes rows above and columns left of the selected cell |
+| **Do… → Keep rows 1 to 3 in view**, or columns A to B | They stay while the rest scrolls, up to the selected cell. Rows of headings stay by themselves. At most 60% of the room is used, so that something is left to scroll |
+| **Do… → Search this sheet** | Shows only the rows for which several conditions are true: lines such as *price*, *is less than*, *5*, joined by "all of these" or "any of these", with groups inside groups. Underneath it is a formula, such as `item contains "tea" and (price < 5 or sold is yes)`, which can be typed instead. It works together with the filters in the headings, can be undone, and is kept in the book. A blank is never found by "is less than 5" |
+| **Do… → Hide row numbers and column letters**, or column names | For a sheet that is just a table |
 | Tap **Do…** or press Ctrl/Cmd+K | Search actions, go to a cell or name, or find text |
 | Right-click or long-press | The five most relevant actions for what was touched |
 | Ctrl/Cmd+Z | Undoes any single action, including a whole import or macro run |
@@ -341,6 +343,15 @@ await g.destroy();                        // finishes pending changes, then free
 - **Match changes to your records by key, not position.** With `rowKey`, `change` carries `cells: [{ key, column, before, after }]` and `by`, which says whether it was the user, your own code, a script or an undo. Positions can be stale by the time an answer comes back.
 - `dialog` fires when a script opens a dialog. To show it yourself, call `const acts = d.take(show)` before your handler returns. `show` gets the dialog again after each change, and `null` when it is over. Then say what the person did with `acts.change(field, values)`, `acts.press(button, values)` or `acts.close()`.
 - **A sheet can be locked:** `apply({ ops: [{ op: 'lock', sheet: 's2', on: true }] })`, or `locked: true` on a sheet in the book. Then people only read it, and only scripts and your own calls write there. A step that wrote there can't be undone. `user` in the options is what `user()` gives in scripts. To change who is signed in: `outbox.signOut()`, `save()`, `destroy()`, and create it again with the new `user`.
+- **Titles and addresses are separate choices:**
+
+  | | Row numbers and column letters | No addresses (`addresses: false`) |
+  |---|---|---|
+  | **Column names** | The usual sheet | A plain table |
+  | **No names** (`titles: false`) | A plain grid | Cells only |
+
+  `line: false` leaves out the line on top. On the element: `no-addresses`, `no-titles`, `no-line`, `no-search`. Rows that stay in view are part of the book: `{ op: 'freeze', sheet, rows, cols }`.
+- `await g.search('price > 5 and item contains "tea"', 'Orders')` shows only those rows, and `g.search(null)` all of them. It works in a read-only sheet too. A search that can't work is refused with a sentence. `search: false` leaves the window out of **Do…**.
 - `save` fires after each committed change, at most once a second, with a function that returns the book.
 - Errors have fixed codes as well as sentences. `destroy()` is safe to call before creation has finished.
 - **You host our files** beside your own, as browsers refuse workers from another site. Nothing is ever fetched from us, including the Excel reader.
@@ -728,7 +739,7 @@ An add-on: `extensions: ['files']`. It puts *Open a file…*, *Save a copy* and 
 
 ## 11. Budgets
 
-**Now:** 272 KB for a sheet (compressed with Brotli). The limits are soft: `shell/budget.mjs` reports the sizes on every change and warns when one is passed, but stops nothing. What not everybody needs is apart and comes when it is needed: the second part of the engine, for scripts, questions and text patterns (`gridlet_scripts.wasm`, 87 KB with its tables of characters), what a running script shows (`gridlet-windows.js`, 6 KB), the script editor (`gridlet-writer.js`, 10 KB) and the add-ons. The second part is cut out of the finished core by `shell/split-core.mjs`, so there is still one engine to write and test. If it can't be fetched, only what needs it is refused, and the sheet goes on.
+**Now:** 276 KB for a sheet (compressed with Brotli). The limits are soft: `shell/budget.mjs` reports the sizes on every change and warns when one is passed, but stops nothing. What not everybody needs is apart and comes when it is needed: the second part of the engine, for scripts, questions and text patterns (`gridlet_scripts.wasm`, 87 KB with its tables of characters), what a running script shows (`gridlet-windows.js`, 6 KB), the script editor (`gridlet-writer.js`, 10 KB), the search window (`gridlet-search.js`, 4 KB) and the add-ons. The second part is cut out of the finished core by `shell/split-core.mjs`, so there is still one engine to write and test. If it can't be fetched, only what needs it is refused, and the sheet goes on.
 
 **Targets, not results.** Reference machines: a mid-range laptop and a mid-range Android phone, to be named in M0. Each becomes an automated test, and a regression over 10% blocks merging, except for the download, which only warns.
 
