@@ -42,9 +42,11 @@ What it asks of Gridlet: `save()`, `run()`, `undo()`, and `createGridlet` with `
 
 | Model | Right, of 80 |
 |---|---|
-| Medium (Qwen2.5 Coder 1.5B) | 68 |
+| Medium (Qwen2.5 Coder 1.5B) | 69 |
 | Small (0.5B) | 40 |
-| Large (3B) | Not finished measuring |
+| Large (3B) | 65 |
+
+The lesson was written while trying the small and medium ones, which may be why the large one does no better.
 
 Right means: the sheet ends up as it should, or the answer is the right one. 100 requests are in `score/requests.mjs`. Twenty were used to write the lesson, so these numbers are about the other 80. Measured with the same models in `node-llama-cpp`, not in a browser:
 

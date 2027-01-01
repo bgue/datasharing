@@ -4,8 +4,8 @@
 /** Sizes as WebLLM says: what the graphics memory has to hold. The download is a good deal smaller. */
 export const MODELS = [
   { id: 'Qwen2.5-Coder-0.5B-Instruct', name: 'Small', memory: 1.0, note: 'Wrong about half the time in our test' },
-  { id: 'Qwen2.5-Coder-1.5B-Instruct', name: 'Medium', memory: 1.7, note: 'Right 68 times out of 80 in our test' },
-  { id: 'Qwen2.5-Coder-3B-Instruct', name: 'Large', memory: 2.5, note: 'The best of the three, for a computer with a good graphics card' },
+  { id: 'Qwen2.5-Coder-1.5B-Instruct', name: 'Medium', memory: 1.7, note: 'Start with this one. Right 69 times out of 80 in our test' },
+  { id: 'Qwen2.5-Coder-3B-Instruct', name: 'Large', memory: 2.5, note: 'Right 65 times out of 80 in our test, so no better than Medium' },
 ];
 
 /** Runs in this browser, with WebLLM in a worker. Nothing that is asked leaves the device. */
