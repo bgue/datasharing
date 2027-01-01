@@ -806,5 +806,21 @@ const LINER = [
     "The boomp slides up at the end because the water rushes back in and the hole gets smaller.",
     "The middle friend plays every third step and the deep one mostly every eighth. They keep missing each other, and that’s what makes it roll along."],
   tryit: "Turn off the middle friend, set Busy to Easy and play that part yourself. Then try it for real in a bath or a pool, with one hand cupped and one hand flat.",
-  listen: [["Baka people of Cameroon","Heart of the Forest","1993, recorded in the rainforest"],["Leweton Women’s Water Music","Vanuatu Women’s Water Music","a film, on DVD"]] }
+  listen: [["Baka people of Cameroon","Heart of the Forest","1993, recorded in the rainforest"],["Leweton Women’s Water Music","Vanuatu Women’s Water Music","a film, on DVD"]] },
+{ n: 69, name: "Big Sleepy", who: "Cats, bears and elephants",
+  from: ["Press your ear to a sleeping cat and you can feel the sound as well as hear it. A purr is about 25 little pulses a second, made in the cat’s throat, and it keeps going while the cat breathes in and out.",
+    "Elephants go lower still. Some of their rumbles are too low for people to hear, and other elephants can pick them up from a few kilometres away."],
+  did: ["A black bear asleep for the winter slows right down. Scientists in Alaska listened to some and counted about 14 heartbeats a minute. Yours is probably over 70.",
+    "Scratch a dog in the right place and its back leg starts kicking. The dog isn’t deciding to do that. The leg does it by itself, to get rid of whatever is tickling.",
+    "People all over the world sing babies to sleep. Most of those songs are slow, with a tune that goes up and down gently and comes round again."],
+  here: ["**Hum Choir** is people humming, and this is one very big animal doing it.",
+    "**Sound Immersion** is another one you can leave on when you lie down.",
+    "**Night Train** is for falling asleep too, with wheels instead of breathing.",
+    "**Water Drum** also changes sound depending on where you hit it."],
+  fig: {"t":"grid","rows":[["Breathe in","x..............."],["Breathe out",".......x........"],["Dream","..x..x...x..x..."]],"cap":"One breath. Breathing out takes longer than breathing in, like yours does when you’re asleep."},
+  theory: ["The rumble is 27 pulses a second. Any faster and you’d start to hear a note. Any slower and you’d hear separate clicks.",
+    "Big things make lower sounds. Move How big, under ⋯, and the hum, the drum and the rumble all go down together.",
+    "The dream tune only uses five notes, and they all sound fine together. So it can wander anywhere without hitting a wrong one."],
+  tryit: "Breathe along with it. In when it swells up, out when it sinks. After a minute, slide Breathing further to the right and see if you slow down too.",
+  listen: [["Camille Saint-Saëns","The Elephant","1886, from The Carnival of the Animals. A double bass plays the elephant"],["Johannes Brahms","Wiegenlied","1868. It means cradle song, and you probably know it"],["Max Richter","Sleep","2015. It lasts more than eight hours, and he wants you to sleep through it"]] }
 ];

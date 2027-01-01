@@ -80,7 +80,7 @@
 
 <div class="panel">
   <h1>Print the deck</h1>
-  <p>68 instrument cards, the Ear Gym, Music History and a how-it-works card, 9 to a sheet, each sheet followed by its backs. The newest are Ambient Eno, Big Synth Moog and Squelch Bass 303 on the seventh sheet, and Warm Synth Juno, Bell Piano DX7, Music History, House Drums 909, Cumbia Circle, Drip Cave, Sound Immersion and Water Drum on the eighth, with one blank. If you already printed the rest, print only pages 13 to 16. If you only need House Drums 909, Cumbia Circle, Drip Cave, Sound Immersion and Water Drum, print 15 and 16. Tick the box for one more sheet of blanks, to invent your own. Everything is black and white, ready to colour in. Print on letter card stock, <b>two-sided, flip on long edge</b>, at <b>Actual size (100%)</b>, not "Fit to page". Then cut on the grey marks.</p>
+  <p>69 instrument cards, the Ear Gym, Music History and a how-it-works card, 9 to a sheet, each sheet followed by its backs. The newest are Ambient Eno, Big Synth Moog and Squelch Bass 303 on the seventh sheet, and Warm Synth Juno, Bell Piano DX7, Music History, House Drums 909, Cumbia Circle, Drip Cave, Sound Immersion, Water Drum and Big Sleepy on the eighth. If you already printed the rest, print only pages 13 to 16. If you only need House Drums 909, Cumbia Circle, Drip Cave, Sound Immersion, Water Drum and Big Sleepy, print 15 and 16. Tick the box for one more sheet of blanks, to invent your own. Everything is black and white, ready to colour in. Print on letter card stock, <b>two-sided, flip on long edge</b>, at <b>Actual size (100%)</b>, not "Fit to page". Then cut on the grey marks.</p>
   <div class="row">
     <label class="file">Load codes.csv (pick more than one if you have them) <input id="csv" type="file" multiple accept=".csv,text/csv" hidden></label>
     <label>Deck # <input id="deckNo" type="number" min="1" value="1"></label>
@@ -277,7 +277,9 @@ const DECK = [
   ['glow', 'Sound Immersion', 'bath67', "A gong, some bowls, a frog pond, a frozen lake. Lie down.", 'soundbath',
     "Hit the gong and wait, because the best part comes after. Tap the pond and the frogs go quiet. Or pick ten minutes, press Start and lie on the floor. If your cousins are there, everybody's phone can take one sound."],
   ['hit', 'Water Drum', 'waterdrum68', "Stand in a river and play it like a drum.", 'waterdrum',
-    "Baka women and girls in Central Africa stand in the river and play it. A cupped hand goes boomp and a flat one goes slap. You get three pools, shallow to deep, and three friends who already know what they're doing."]
+    "Baka women and girls in Central Africa stand in the river and play it. A cupped hand goes boomp and a flat one goes slap. You get three pools, shallow to deep, and three friends who already know what they're doing."],
+  ['glow', 'Big Sleepy', 'sleepy69', "A huge furry animal, asleep.", 'sleepy',
+    "Stroke it slowly and it hums. Scratch it and it rumbles, and its leg kicks. Pat it and it's a drum. Tickle its foot three times. Then leave it alone for a bit and listen to what it dreams about."]
 ];
 
 // ---------------------------------------------------------------------------
@@ -786,6 +788,16 @@ const ART = {
     for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2, r = i % 2 ? 60 : 63; s += stroke(`M${f(100 + Math.cos(a) * r)} ${f(72 + Math.sin(a) * r)} L${f(100 + Math.cos(a) * (r + 7))} ${f(72 + Math.sin(a) * (r + 7))}`, K, 2); }
     return s + [[42, 150, 20], [158, 150, 20], [100, 162, 24]].map(([x, y, r]) => path(`M${x - r} ${y - 6} Q${x - r + 2} ${y + 13} ${x} ${y + 13} Q${x + r - 2} ${y + 13} ${x + r} ${y - 6}Z`, '#fff', ` stroke="${K}" stroke-width="3"`) + `<ellipse cx="${x}" cy="${y - 6}" rx="${r}" ry="5" fill="${K}"/>`).join('');
   },
+  sleepy() {   // one big furry heap, asleep
+    const r = rng(69), e = ` stroke="${K}" stroke-width="3"`; let s = path('M150 14 A20 20 0 1 0 172 42 A16 16 0 0 1 150 14Z', '#fff', e) + [[28, 26], [62, 14], [98, 30], [46, 48], [118, 12]].map(([x, y], i) => circ(x, y, i % 2 ? 2 : 3, K)).join('');
+    s += path('M30 160 Q20 84 92 62 Q168 52 190 112 Q196 146 184 164Z', '#fff', e);
+    for (let i = 0; i < 150; i++) { const a = r() * Math.PI * 2, q = Math.sqrt(r()), x = 116 + Math.cos(a) * q * 68, y = 112 + Math.sin(a) * q * 44, l = 8 + r() * 7; if (x < 84 && y > 92) continue; s += stroke(`M${f(x)} ${f(y)} q${f((x - 104) / 68 * l * .5 + 2)} ${f(l * .35)} ${f((x - 104) / 68 * l + 2)} ${f(l)}`, K, i % 3 ? 1.5 : 2.2); }
+    for (let i = 0; i <= 26; i++) { const a = Math.PI * (1.04 + i / 26 * .94), x = 114 + Math.cos(a) * 76, y = 116 + Math.sin(a) * 56; s += stroke(`M${f(x)} ${f(y)} l${f(Math.cos(a) * 7 + 5)} ${f(Math.sin(a) * 6)}`, K, 2.2); }
+    [[24, 98, -18], [74, 92, 16]].forEach(([x, y, a]) => { s += `<g transform="rotate(${a} ${x} ${y})">` + path(`M${x - 13} ${y + 14} Q${x - 14} ${y - 15} ${x} ${y - 17} Q${x + 14} ${y - 15} ${x + 13} ${y + 14}Z`, '#fff', e) + path(`M${x - 6} ${y + 8} Q${x - 7} ${y - 8} ${x} ${y - 9} Q${x + 7} ${y - 8} ${x + 6} ${y + 8}Z`, K) + '</g>'; });
+    s += `<ellipse cx="52" cy="132" rx="44" ry="35" fill="#fff"${e}/>`; for (let i = 0; i < 34; i++) { const a = i / 34 * Math.PI * 2, x = 52 + Math.cos(a) * 43, y = 132 + Math.sin(a) * 34; s += stroke(`M${f(x)} ${f(y)} l${f(Math.cos(a) * 6)} ${f(Math.sin(a) * 5 + 2)}`, K, 2); }
+    s += stroke('M22 126 Q30 136 38 126 M58 126 Q66 136 74 126', K, 3.5) + path('M40 140 Q48 135 56 140 Q54 149 48 150 Q42 149 40 140Z', K) + stroke('M48 150 V154 M34 155 Q41 162 48 154 Q55 162 62 155', K, 2.5) + stroke('M32 148 L8 144 M32 152 L10 156 M64 148 L90 144 M64 152 L88 157', K, 1.5);
+    return s + `<ellipse cx="152" cy="158" rx="25" ry="17" fill="#fff"${e}/><ellipse cx="158" cy="160" rx="10" ry="8" fill="${K}"/>` + [[141, 151], [136, 159], [140, 167]].map(([x, y]) => circ(x, y, 3.6, K)).join('');
+  },
   waterdrum() {
     let s = [18, 40, 150, 172].map((y, i) => stroke(`M4 ${y} Q29 ${y - 8} 54 ${y} T104 ${y} T154 ${y} T196 ${y}`, K, i % 2 ? 1.6 : 2.2)).join('');
     [[50, 62, 30], [152, 74, 34], [92, 126, 44]].forEach(([x, y, r], i) => { s += `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${f(r * .62)}" fill="#fff" stroke="${K}" stroke-width="3.5"/><ellipse cx="${x}" cy="${y}" rx="${f(r * .62)}" ry="${f(r * .38)}" fill="${i > 1 ? K : 'none'}" stroke="${K}" stroke-width="2"/>`; });
@@ -867,7 +879,7 @@ function frontHtml(c) {
     return `<div class="card front">
       <div class="art">${artSvg('intro', 'none')}</div>
       <div class="ititle">Sonic<br>Suite</div>
-      <div class="txt"><div class="tag">68 instruments for the cousins of the Hamelin Drouin Vladicka Gue clan.</div></div>
+      <div class="txt"><div class="tag">69 instruments for the cousins of the Hamelin Drouin Vladicka Gue clan.</div></div>
       <div class="suits">${['hit', 'strum', 'sing', 'glow', 'twist'].map(k => `<span>${glyph(k)}${SUITS[k].word}</span>`).join('')}</div>
     </div>`;
   }
