@@ -10,10 +10,10 @@ import { scripts } from '../build.mjs';
 const here = f => fileURLToPath(new URL(f, import.meta.url));
 // As strict as a page can be and still use Gridlet: nothing inline, nothing from elsewhere, and no WebAssembly in the page.
 const POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; worker-src 'self'; connect-src 'self'";
-const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', wasm: 'application/wasm' };
+const TYPES = { svg: 'image/svg+xml', html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', wasm: 'application/wasm' };
 
 /** `more` adds files by path. `service` answers whatever goes to /service/. */
-export async function serve({ port = 0, core = process.env.GRIDLET_CORE, more = {}, connect = '', service } = {}) {
+export async function serve({ port = 0, core = process.env.GRIDLET_CORE, more = {}, connect = '', images = '', service } = {}) {
   const made = await scripts(), files = { ...more };
   for (const [name, bytes] of Object.entries(made)) files['/gridlet/' + name] = bytes;
   if (core) {
@@ -30,7 +30,7 @@ export async function serve({ port = 0, core = process.env.GRIDLET_CORE, more = 
     if (!file) { a.writeHead(404); return a.end(); }
     const type = TYPES[path === '/' ? 'html' : path.split('.').at(-1)];
     // The worker's own answer carries no policy, because that is what decides whether it may use WebAssembly (SPEC 5.2).
-    a.writeHead(200, { 'content-type': type, ...(type === TYPES.html ? { 'content-security-policy': connect ? `${POLICY} ${connect}` : POLICY } : {}) });
+    a.writeHead(200, { 'content-type': type, ...(type === TYPES.html ? { 'content-security-policy': POLICY + (connect && ` ${connect}`) + (images && `; img-src ${images}`) } : {}) });
     a.end(typeof file === 'function' ? await file() : file);
   });
   await new Promise(r => server.listen(port, '127.0.0.1', r));
