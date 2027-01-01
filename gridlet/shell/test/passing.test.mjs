@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createVerify, generateKeyPairSync } from 'node:crypto';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import http from 'node:http';
 import net from 'node:net';
 import { tmpdir } from 'node:os';
@@ -47,7 +47,7 @@ async function pretend(t) {
 }
 /** Takes mail, or says no. */
 async function post(t) {
-  const m = { got: [], no: null }; const s = net.createServer(c => { let text = '', data = false; c.on('error', () => {}); c.write('220 hi\r\n'); c.on('data', d => { text += d; for (let i; (i = text.indexOf(data ? '\r\n.\r\n' : '\r\n')) >= 0;) { const line = text.slice(0, i); text = text.slice(i + (data ? 5 : 2)); if (data) { m.got.push(line); data = false; c.write('250 ok\r\n'); } else if (/^EHLO/i.test(line)) c.write('250 hi\r\n'); else if (/^RCPT/i.test(line) && m.no) c.write(m.no + '\r\n'); else if (/^DATA/i.test(line)) { data = true; c.write('354 go\r\n'); } else if (/^QUIT/i.test(line)) c.end('221 bye\r\n'); else c.write('250 ok\r\n'); } }); });
+  const m = { got: [], no: null }; const s = net.createServer(c => { let text = '', data = false; c.on('error', () => {}); c.write('220 hi\r\n'); c.on('data', d => { text += d; for (let i; (i = text.indexOf(data ? '\r\n.\r\n' : '\r\n')) >= 0;) { const line = text.slice(0, i); text = text.slice(i + (data ? 5 : 2)); if (data) { m.got.push(line); data = false; if (m.silent) return c.destroy(); c.write('250 ok\r\n'); } else if (/^EHLO/i.test(line)) c.write('250 hi\r\n'); else if (/^RCPT/i.test(line) && m.no) c.write(m.no + '\r\n'); else if (/^DATA/i.test(line)) { data = true; c.write('354 go\r\n'); } else if (/^QUIT/i.test(line)) c.end('221 bye\r\n'); else c.write('250 ok\r\n'); } }); });
   await new Promise(r => s.listen(0, '127.0.0.1', r)); t.after(() => s.close()); m.mail = await mailer({ host: '127.0.0.1', port: s.address().port, from: 'forms@school.example' }); return m;
 }
 const sheet = columns => ({ gridlet: '0.1', name: 'Club', region: 'en-GB', names: [], looks: [], scripts: [], sheets: [{ id: 's1', name: 'Visits', rowOrder: [{ from: 0, count: 1048576 }], colOrder: [{ from: 0, count: 16384 }], nextRow: 1048576, nextCol: 16384, headings: 1, frozenRows: 0, frozenCols: 0, hidden: [], rows: [], whens: [], buttons: [], columns, cells: [] }] });
@@ -72,13 +72,29 @@ test('entries go on to a Google sheet, those from before too, and nothing in the
 });
 test('10,000 entries arrive once each and in order, while Google fails and the server is killed', async t => {
   const g = await pretend(t), data = join(dir, 'many'); (await start({ data, port: 0, say: () => {} }).then(s => s.close())); const store = new Store(join(data, 'gridlet.db')); store.db.exec('PRAGMA synchronous = OFF');
-  const form = store.share({ title: 'Visits', sheet: 's1', book: BOOK, questions: ['name', 'age', 'day'], notes: [], ends: null }), at = new Date().toISOString(), add = i => store.add(form, 'k' + i, at, [{ id: 'r1', values: { name: 'n' + i, age: i } }]); for (let i = 0; i < 9000; i++) add(i); store.pass(form, 'google', { file: FILE, tab: 7, base: 1000, seq: 0, after: 0, open: null, tries: 0, trouble: null, next: 0 });
+  const form = store.share({ title: 'Visits', sheet: 's1', book: BOOK, questions: ['name', 'age', 'day'], notes: [], ends: null }), at = new Date().toISOString(), add = i => store.add(form, 'k' + i, at, [{ id: 'r1', values: { name: 'n' + i, age: i } }]); for (let i = 0; i < 9000; i++) add(i); store.pass(form, 'google', { file: FILE, tab: 7, mark: 0, marks: [], after: 0, open: null, tries: 0, trouble: null, next: 0 });
   g.tabs.set(7, { title: 'Visits', rows: [[]] }); let turn = 0, looks = 0, faults = {}; g.fault = q => { const f = q.method === 'POST' ? [null, 'after', null, 'late', null, 'busy', null, 'before', 'broken', null][turn++ % 10] : looks++ % 7 === 3 ? 'broken' : null; if (f) faults[f] = (faults[f] ?? 0) + 1; return f; };
   const run = join(out, 'child.mjs'); await writeFile(run, `import { start } from './server.mjs'; import { Google } from './google.mjs'; await start({ data: ${JSON.stringify(data)}, port: 0, google: new Google(${JSON.stringify(KEY)}, ${JSON.stringify(g.at)}), passing: { gap: 4, gather: 10, most: 60 } }); console.log('up');`);
   let child, kills = 0; const go = () => new Promise(ok => { child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', run], { stdio: ['ignore', 'pipe', 'inherit'] }); child.stdout.once('data', ok); child.once('exit', ok); }), end = () => new Promise(ok => { if (child.exitCode !== null || child.signalCode) return ok(); child.once('exit', ok); child.kill('SIGKILL'); }); t.after(end);
   await go(); const stop = Date.now() + 50_000; let next = 9000; while (g.tab().rows.length <= 10_000 && Date.now() < stop) { await new Promise(r => setTimeout(r, 100 + Math.random() * 250)); if (kills < 25) { await end(); kills++; for (let i = 0; i < 40 && next < 10_000; i++) add(next++); await go(); } }
   await new Promise(r => setTimeout(r, 300)); store.close(); t.diagnostic(`${kills} kills, ${g.batches} batches, went wrong: ${JSON.stringify(faults)}, marks kept: ${g.marks.size}`);
   assert.deepEqual(g.tab().rows.slice(1).map(r => r[2].userEnteredValue.numberValue), Array.from({ length: 10_000 }, (_, i) => i)); assert.ok(kills > 10); assert.ok(g.marks.size < g.batches - 20); // old marks are tidied up, mostly
+});
+test('what an owner takes back stays here, and what a backup brings back is not taken for sent', async t => {
+  const g = await pretend(t), google = new Google(KEY, g.at), one = await up(t, { google }), { api, form, hand, about, data } = one, path = `forms/${form}/google`; await api(path, 'POST', { sheet: LINK }); await hand({ name: 'a' }); await until(() => g.seen().length, 1); await until(async () => (await about()).google.waiting, 0);
+  // An entry that came after the backup was made is there, and its batch has left a mark.
+  await one.close(); const old = join(dir, 'old'); await cp(data, old, { recursive: true }); const s2 = await start({ data, port: 0, say: () => {}, google, passing: { gap: 5, gather: 30 } }); s2.store.add(form, 'some-entry-b', new Date().toISOString(), [{ id: 'r1', values: { name: 'b' } }]); const api2 = (port, p, method, body) => fetch(`http://127.0.0.1:${port}/api/${p}`, { method, headers: { Authorization: `Bearer ${one.key}`, 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) }); await api2(s2.port, path, 'POST', { again: true }); await until(() => g.seen().length, 2); await new Promise(r => setTimeout(r, 50)); await s2.close();
+  const s3 = await start({ data: old, port: 0, say: () => {}, google, passing: { gap: 40, gather: 30 } }); t.after(() => s3.close()); const say = (k, name) => s3.store.add(form, k, new Date().toISOString(), [{ id: 'r1', values: { name } }]), again = () => api2(s3.port, path, 'POST', { again: true }), state = () => s3.store.passes()[0].state;
+  say('some-entry-c', 'c'); await again(); await until(() => g.seen().map(r => r[0]), ['a', 'b', 'c']); await until(() => state().trouble, null);
+  // One that is only slow isn't a mistake.
+  let posts = 0; g.fault = q => q.method === 'POST' && posts++ === 0 ? 'late' : null; say('some-entry-d', 'd'); await again(); await until(() => g.seen().map(r => r[0]), ['a', 'b', 'c', 'd']); await until(() => [state().trouble, state().open], [null, null]);
+  // While it is being tried again, one entry goes, then the whole form.
+  g.fault = q => q.method === 'POST' ? 'before' : null; say('some-entry-e', 'PRIVATE'); say('some-entry-f', 'f'); await again(); await until(() => state().trouble, 'Google can\'t be reached.'); const { n } = s3.store.entries(form, 0, 1e6).find(e => e.rows[0].name === 'PRIVATE'); assert.equal((await api2(s3.port, `forms/${form}/entries/${n}`, 'DELETE')).status, 200); g.fault = () => null; await until(() => g.seen().map(r => r[0]), ['a', 'b', 'c', 'd', 'f']);
+  const errors = [], was = console.error; console.error = (...a) => errors.push(a); t.after(() => { console.error = was; }); g.fault = q => q.method === 'POST' ? 'before' : null; say('some-entry-g', 'PRIVATE'); await again(); await until(() => state().trouble, 'Google can\'t be reached.'); assert.equal((await api2(s3.port, `forms/${form}`, 'DELETE')).status, 200); g.fault = () => null; await new Promise(r => setTimeout(r, 400)); assert.equal(g.seen().length, 5); assert.deepEqual(errors, []);
+});
+test('a mail server that never says it has the mail gets it three times at most', async t => {
+  const m = await post(t), { api, form, hand, s } = await up(t, { mail: m.mail }); await api(`forms/${form}/mail`, 'POST', { to: 'a@b.example', every: 'day', page: 'https://forms.example/x' }); assert.equal(m.got.length, 1);
+  const p = s.store.passes()[0]; m.silent = true; void p; await hand({ name: 'Ann' }); await until(() => m.got.length, 4); await until(() => s.store.passes()[0].state.open, null); await new Promise(r => setTimeout(r, 300)); assert.equal(m.got.length, 4); assert.equal(new Set(m.got.slice(1).map(x => /Message-ID: (.*)/i.exec(x)[1])).size, 1);
 });
 test('a mail says that some came, not what, and not too often', async t => {
   const m = await post(t), { api, form, hand, about, close, data } = await up(t, { mail: m.mail }), path = `forms/${form}/mail`, plain = i => m.got[i].replace(/=\r\n/g, '').replace(/=([0-9A-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));

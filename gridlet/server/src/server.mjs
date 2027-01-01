@@ -95,14 +95,16 @@ export async function start({ data, port = 8080, host = '127.0.0.1', proxy = fal
     while (coming > most.coming) { const [h] = [...from.values()].sort((a, b) => b.bytes - a.bytes), v = [...h.all].filter(x => x.reading).sort((a, b) => b.held - a.held)[0]; if (!v || v === q || h === from.get(q.ip)) busy(); v.cut = true; release(v); v.destroy(); }
   };
   const read = async (q, limit, owner) => {
-    const parts = []; let n = 0; q.reading = true;
+    // Copied into one piece: kept apart, tiny ones would take hundreds of times the room they are counted for.
+    let all = Buffer.alloc(16 * 1024), n = 0, times = 0; q.reading = true;
     try {
       for await (const c of q) {
-        if (q.cut) break; if ((n += c.length) > limit) throw new Say(413, `This is too big. ${limit >= MB ? `${limit / MB} MB` : `${Math.ceil(limit / 1024)} KB`} is the most.`, { Connection: 'close' }); parts.push(c);
+        if (q.cut) break; if ((n += c.length) > limit) throw new Say(413, `This is too big. ${limit >= MB ? `${limit / MB} MB` : `${Math.ceil(limit / 1024)} KB`} is the most.`, { Connection: 'close' }); if (++times > 5000 + n / 100) throw new Say(400, 'This comes in too many pieces.', { Connection: 'close' });
+        if (n > all.length) { const more = Buffer.alloc(Math.min(limit, Math.max(n, 2 * all.length))); all.copy(more); all = more; } c.copy(all, n - c.length);
         if (!owner && n > most.answers) { q.ip ??= who(q); let h = from.get(q.ip); if (!h) from.set(q.ip, h = { bytes: 0, all: new Set() }); const more = n - (q.held ?? 0); h.all.add(q); h.bytes += more; coming += more; q.held = n; room(q); }
       }
     } catch (e) { if (e instanceof Say) throw e; q.cut = true; } finally { q.reading = false; }
-    if (q.cut) throw new Say(400, 'It stopped on the way.'); return Buffer.concat(parts);
+    if (q.cut) throw new Say(400, 'It stopped on the way.'); return all.subarray(0, n);
   };
   const typed = q => { if (!/^application\/json\b/i.test(q.headers['content-type'] ?? '')) throw new Say(415, 'Send JSON.'); }; // Another site's page can't send this type without asking first, and it is never told yes.
   const body = async (q, limit, owner = true) => {
@@ -199,7 +201,7 @@ export async function start({ data, port = 8080, host = '127.0.0.1', proxy = fal
       const n = Number(path.split('/')[3] ?? NaN); if (q.method === 'DELETE' && n) { if (!store.forget(id, n)) throw new Say(404, 'It isn\'t there.'); return send(q, a, 200, {}); }
       if (q.method !== 'GET') throw new Say(405, 'Not that.'); return send(q, a, 200, { questions: f.questions, entries: store.entries(id, Math.max(0, Math.trunc(Number(url.searchParams.get('after'))) || 0)) });
     }
-    if (q.method === 'DELETE') { store.drop(id); return send(q, a, 200, {}); }
+    if (q.method === 'DELETE') { pass.gone(id); store.drop(id); return send(q, a, 200, {}); }
     if (q.method === 'POST') { const b = await body(q, 1000); store.set(id, b.closed === undefined ? f.closed : b.closed === true, b.ends === undefined ? f.ends : when(b.ends)); return send(q, a, 200, {}); }
     throw new Say(405, 'Not that.');
   }
