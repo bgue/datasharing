@@ -1,6 +1,6 @@
 /* sonic-drift.js: for the instruments you leave running (#49 on). Load after sonic-page.js.
      const D = SonicDrift(P, { go: button, labels: ['Start', 'Stop'], row: where the timer goes, tell(text),
-                               begin(), streams(), bed: [{ type, f, q, lfo: [Hz, 0-1], level() }] })
+                               begin(), streams(), bed: [{ type, f, q, lfo: [Hz, 0-1], level() }] })   with make(ctx) a bed plays that buffer, made the first time it's heard, and again when tag() changes
    A stream is { n, f }: n is the time of its next event in seconds since Start, and f(t) plays it and returns the one after.
    The same settings always give the same piece, so a link is enough to send one.
      D.put(a, b, t, show)   play and record a note at t; show() runs when it is heard
@@ -50,7 +50,7 @@
       if (!on) return; on = false; clearInterval(timer); endAt = 0; shows = [];
       if (faded && core.isPlaying()) core.stop(); if (o.end) o.end(ringOut);
       var ctx = core.ctx(), m = window.masterGain.gain, now = ctx.currentTime;
-      if (beds) beds.forEach(function (b) { b.g.gain.setTargetAtTime(0, now, 0.4); });
+      if (beds) beds.forEach(function (b) { if (b.g) b.g.gain.setTargetAtTime(0, now, 0.4); });
       if (ringOut || core.isPlaying()) { m.cancelScheduledValues(0); m.setValueAtTime(FULL, now); }
       else {   // long notes would ring for ten seconds after Stop, so fade them, then let the volume back up
         m.cancelScheduledValues(0); m.setValueAtTime(faded ? 0 : FULL, now); m.linearRampToValueAtTime(0, now + 1.2);
@@ -69,13 +69,18 @@
       // Record crackle: a few hundred tiny pops, mostly quiet
       var pops = function () { var p = ctx.createBuffer(2, len, ctx.sampleRate); for (var c = 0; c < 2; c++) { var d = p.getChannelData(c); for (var i = 0; i < 260; i++) { var at = Math.floor(Math.random() * (len - 80)), v = Math.pow(Math.random(), 5) * 0.9 + 0.05, sg = Math.random() < 0.5 ? -1 : 1; for (var k = 0; k < 60; k++) d[at + k] += sg * v * Math.exp(-k / 9) * Math.cos(k * 0.7); } } return p; };
       beds = o.bed.map(function (b, i) {
+        if (b.make) return { g: null, spec: b, i: i };
         var s = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), wob = ctx.createGain(), g = ctx.createGain(); s.buffer = b.crackle ? pops() : buf; s.loop = true;
         fl.type = b.type || 'lowpass'; fl.frequency.value = b.f; fl.Q.value = b.q || 0.5; wob.gain.value = 1; g.gain.value = 0;
         if (b.lfo) { var l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = b.lfo[0]; lg.gain.value = b.lfo[1] / 2; wob.gain.value = 1 - b.lfo[1] / 2; l.connect(lg); lg.connect(wob.gain); l.start(); }
         s.connect(fl); fl.connect(wob); wob.connect(g); g.connect(o.bedTo ? o.bedTo() : window.masterGain); s.start(0, i * 2.3); return { g: g, spec: b };
       });
     }
-    D.level = function () { if (on && beds) beds.forEach(function (b) { b.g.gain.setTargetAtTime(b.spec.level(), core.ctx().currentTime, 0.8); }); };
+    function own(b) {   // a bed with a sound of its own
+      var c = core.ctx(), tag = b.spec.tag ? b.spec.tag() : 1; if (b.g && b.tag === tag) return; if (b.s) { b.g.gain.setTargetAtTime(0, c.currentTime, 0.3); b.s.stop(c.currentTime + 2); }
+      b.tag = tag; b.s = c.createBufferSource(); b.g = c.createGain(); b.g.gain.value = 0; b.s.buffer = b.spec.make(c); b.s.loop = true; b.s.connect(b.g); b.g.connect(o.bedTo ? o.bedTo() : window.masterGain); b.s.start();
+    }
+    D.level = function () { if (on && beds) beds.forEach(function (b) { if (b.spec.make && b.spec.level() > 0) own(b); if (b.g) b.g.gain.setTargetAtTime(b.spec.level(), core.ctx().currentTime, 0.8); }); };
 
     // ---------- sounds ----------
     function osc(t, x) { var g = P.osc(t, x); ringing.push({ g: g, end: t + (x.a || 0) + (x.hold || 0) + (x.r || 0.2) }); }
