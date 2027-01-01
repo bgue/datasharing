@@ -817,7 +817,7 @@ const LINER = [
     "**Sound Immersion** is another one you can leave on when you lie down.",
     "**Night Train** is for falling asleep too, with wheels instead of breathing.",
     "**Water Drum** also changes sound depending on where you hit it."],
-  fig: {"t":"grid","rows":[["Breathe in","x..............."],["Breathe out",".......x........"],["Dream","..x..x...x..x..."]],"cap":"One breath. Breathing out takes longer than breathing in, like yours does when you’re asleep."},
+  fig: {"t":"grid","rows":[["In","x..............."],["Out",".......x........"],["Dream","..x..x...x..x..."]],"cap":"One breath. Breathing out takes longer than breathing in, like yours does when you’re asleep."},
   theory: ["The rumble is 27 pulses a second. Any faster and you’d start to hear a note. Any slower and you’d hear separate clicks.",
     "Big things make lower sounds. Move How big, under ⋯, and the hum, the drum and the rumble all go down together.",
     "The dream tune only uses five notes, and they all sound fine together. So it can wander anywhere without hitting a wrong one."],
