@@ -787,8 +787,8 @@ const LINER = [
   theory: ["Hit a big flat gong and the loudest part isn’t the hit. The low sound starts first, and it shakes the metal into higher and higher sounds over the next second or two. Hit it harder and the shimmer comes sooner.",
     "Each bowl plays two notes that are almost the same. They go in and out of step, and you hear that as a slow wobble. A real bowl does it because it’s never perfectly round.",
     "The two sets of waves come at different speeds. When they line up you get a chord, and then they pull apart again.",
-    "A frozen lake makes a falling sound when it cracks. High notes go through ice faster than low ones, so the top of the sound gets to you first and the bottom turns up late. From further away the gap is longer, so the fall is slower. In here the cracks at the top of the picture are the slow ones.",
-    "In Thaw, each crack leaves a drip behind on the same note. Later the drips speed up until they have the same rhythm as a frog. That’s how one thing can turn into another. They need something in common."],
+    "Ice doesn’t break all at once. One snap makes the next bit weaker, so you get a big crack and then hundreds of tiny ones running away from it. Far away the sharp part gets lost and you hear a dull rattle.",
+    "In Thaw, each crack has a drip after it. Later the drips speed up until they have the same rhythm as a frog. That’s how one thing can turn into another. They need something in common."],
   tryit: "Hit the gong once in the middle and don’t touch anything until you can’t hear it any more. Then rub it in small circles for ten seconds and let go. In Frog Pond, tap the water and see how long you have to keep still before all of them are back.",
   listen: [["Pauline Oliveros, Stuart Dempster and Panaiotis","Deep Listening","1989, recorded down in an empty water tank with a very long echo"],["Robert Rich","Somnium","2001, seven hours long, for sleeping"],["Phil Kline","Unsilent Night","1992, for a crowd of tape players"]] },
 

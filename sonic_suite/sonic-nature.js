@@ -1,10 +1,9 @@
 /* sonic-nature.js: ice and frogs, for Sound Immersion (#67).
      const N = SonicNature({ ctx(), out(), dry(), noise() })   out: where this sound goes now. dry: always the same place, for the echo
-     N.crack(t, { f, vel, far: 0 near to 3 across the lake, big })   f is the note it lands on
-     N.groan(t, { f, vel })    N.ticks(t, { n, vel })
+     N.crack(t, { vel, far: 0 near to 3 across the lake, big })    N.groan(t, { vel })  a creak    N.ticks(t, { vel })
      N.chorus(t, { f, vel, pan, far })   N.wood(t, { f, n, vel, pan })   N.toad(t, { f, vel, pan })   N.plop(t, { vel, pan })
      N.crowd(ctx, notes)       a loop of a lot of chorus frogs a long way off, as a buffer
-   Ice: high notes go through it faster, so they get to you first. The pitch falls as one over time squared. It's mostly hiss: a clean tone falling like that is a laser.
+   Ice is only crackle. Nothing in it has a pitch or slides, because that sounds like a synth.
    A chorus frog sounds like a thumb along a comb: a run of short pings that speeds up, rises and swells. Real ones are about an octave higher. */
 (function () {
   'use strict';
@@ -21,26 +20,30 @@
       return echo;
     }
 
+    // Ice is a lot of tiny snaps, each one a few thousandths of a second, and no notes at all. They're worked out once, six ways for each distance, and then only played.
+    var ice = {};
+    function snaps(kind) {
+      var c = o.ctx(), S = { 0: [0.7, 90, 2200, 7500], 1: [0.9, 75, 1700, 5200], 2: [1.1, 60, 1000, 3200], 3: [1.3, 46, 600, 1900], big: [4.6, 300, 900, 5200], creak: [2.6, 46, 260, 760], tick: [0.9, 7, 1800, 5200] }[kind], rate = c.sampleRate, len = Math.ceil((S[0] + 0.15) * rate), b = c.createBuffer(2, len, rate), L = b.getChannelData(0), Q = b.getChannelData(1), i, m, side = R() * 2 - 1, way = R() < 0.5 ? 1 : -1, at = 0;
+      for (i = 0; i < S[1]; i++) {
+        var q = R(), big = kind === 'big', t = kind === 'creak' ? (at += 0.022 + 0.06 * i / S[1] + R() * 0.02) : kind === 'tick' ? R() * S[0] : big ? S[0] * (0.5 + 0.5 * Math.sin(Math.PI * (q - 0.5))) * 0.98 : S[0] * Math.pow(q, 3.2);
+        if (t >= S[0]) continue; var u = t / S[0], v = Math.pow(R(), 2.6) * (big ? Math.pow(Math.sin(Math.PI * Math.min(1, u + 0.06)), 0.7) : kind === 'creak' ? 0.5 + 0.5 * Math.sin(Math.PI * u) : kind === 'tick' ? 0.7 : 1 - u * 0.6) + 0.03;
+        if (i < 4 && kind >= 0) { t = i * 0.006 * R(); v = 1 - i * 0.15; }   // the first snap is the loud one
+        var f = S[2] * Math.pow(S[3] / S[2], R()), d = (kind === 'creak' ? 0.006 : 0.0006) + R() * (kind === 'creak' ? 0.006 : 0.0022) * (1 + (+kind || 0) * 0.6), n = Math.min(len, Math.floor(d * 7 * rate)), p = big ? (u * 1.7 - 0.85) * way : side * 0.5 + (R() - 0.5) * 0.7, gl = Math.cos((p + 1) * Math.PI / 4), gr = Math.sin((p + 1) * Math.PI / 4), s0 = Math.floor(t * rate), w = Math.PI * 2 * f / rate, ph = R() * 6;
+        for (m = 0; m < n && s0 + m < len; m++) { var y = v * Math.exp(-m / (d * rate)) * (0.6 * (R() * 2 - 1) + 0.5 * Math.sin(w * m + ph)) * Math.min(1, m / 4 + 0.3); L[s0 + m] += y * gl; Q[s0 + m] += y * gr; }
+      }
+      return b;
+    }
+    function some(kind) { var l = ice[kind] = ice[kind] || []; if (l.length < (kind === 'big' ? 2 : 6)) l.push(snaps(kind)); return l.length < 2 ? l[0] : l[Math.floor(R() * l.length)]; }
+    function shatter(t, kind, v, dull, wet) {
+      var c = o.ctx(), s = c.createBufferSource(), f = filter('lowpass', dull, 0.4), g = gain(v), e = gain(wet); s.buffer = some(kind); s.playbackRate.value = 0.86 + R() * 0.3; s.connect(f); f.connect(g); g.connect(to(0)); g.connect(e); e.connect(far()); s.start(Math.max(t, c.currentTime));
+    }
+    function thud(t, v, f) { var g = gain(0), lp = filter('lowpass', f, 0.7); t = Math.max(t, o.ctx().currentTime); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16); hiss(t, t + 0.18, lp); lp.connect(g); g.connect(to(0)); }
     N.crack = function (t, x) {
-      var c = o.ctx(), T = x.big ? 1.5 : [0.08, 0.14, 0.34, 0.55][x.far], top = [3400, 3100, 2800, 2500][x.far], f = x.f, n = 64, k = Math.sqrt(top) / Math.sqrt(f), t0 = T / (k - 1), D = Math.sqrt(top) * t0, cur = new Float32Array(n);
-      for (var i = 0; i < n; i++) cur[i] = Math.pow(D / (t0 + T * i / (n - 1)), 2); t = Math.max(t, c.currentTime + 0.002);
-      var v = x.vel * [1, 0.8, 0.6, 0.45][x.far] * (x.big ? 1.5 : 1), end = t + T + 0.25, body = gain(0), out = to((R() - 0.5) * 1.2), dull = filter('lowpass', [7000, 4200, 2600, 1900][x.far], 0.5), g = body.gain, a = x.big ? 0.12 : 0.004 + x.far * 0.012;
-      g.setValueAtTime(0.0001, t); g.linearRampToValueAtTime(v, t + a); g.exponentialRampToValueAtTime(v * 0.35, t + T); g.exponentialRampToValueAtTime(0.0001, t + T + 0.2);
-      var bp = filter('bandpass', top, 11), ng = gain(2.6), sg = gain(0.05); bp.frequency.setValueCurveAtTime(cur, t, T); hiss(t, end, bp); bp.connect(ng); ng.connect(body); osc(t, end, 0, sg).frequency.setValueCurveAtTime(cur, t, T); sg.connect(body);
-      body.connect(dull); dull.connect(out); var e = gain([0.35, 0.5, 0.7, 0.8][x.far]); dull.connect(e); e.connect(far());
-      var tail = gain(0), tg = tail.gain, s = t + T * 0.75; tg.setValueAtTime(0.0001, s); tg.linearRampToValueAtTime(0.045 * v, s + 0.12); tg.exponentialRampToValueAtTime(0.0001, s + 2.4); osc(s, s + 2.5, f, tail); osc(s, s + 2.5, f * 1.0035, tail); tail.connect(out); tail.connect(e);
+      if (x.big) { shatter(t, 'big', x.vel * 0.75, 6000, 0.5); [0, 0.9, 1.7, 2.6].forEach(function (d) { thud(t + d + R() * 0.3, x.vel * 0.5, 240); }); return; }
+      shatter(t, x.far, x.vel * [0.3, 0.45, 0.5, 0.46][x.far], [12000, 6500, 3200, 1700][x.far], [0.18, 0.35, 0.6, 0.8][x.far]); thud(t, x.vel * [0.7, 0.5, 0.35, 0.25][x.far], [420, 340, 280, 240][x.far]);
     };
-    N.groan = function (t, x) {
-      var c = o.ctx(), L = 3.2 + R() * 1.6, f = x.f, end = t + L, g = gain(0), lp = filter('lowpass', 900, 0.8), mg = gain(0), car = osc(t, end + 0.05, f, lp), mod = osc(t, end + 0.05, f * 1.62, mg); t = Math.max(t, c.currentTime);
-      [[car, 1], [mod, 1.62]].forEach(function (p) { p[0].frequency.setValueAtTime(f * p[1], t); p[0].frequency.linearRampToValueAtTime(f * p[1] * 1.02, t + L * 0.35); p[0].frequency.linearRampToValueAtTime(f * p[1] * 0.96, end); });
-      mg.connect(car.frequency); mg.gain.setValueAtTime(f, t); mg.gain.linearRampToValueAtTime(f * 2.5, t + L * 0.45); mg.gain.linearRampToValueAtTime(f * 0.8, end);
-      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.12 * x.vel, t + L * 0.4); g.gain.linearRampToValueAtTime(0.085 * x.vel, t + L * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, end); lp.connect(g); g.connect(to((R() - 0.5) * 0.8)); var e = gain(0.5); g.connect(e); e.connect(far());
-    };
-    N.ticks = function (t, x) {
-      var n = x.n, at = t, g = gain(0), bp = filter('bandpass', 2300, 2.5), i; g.gain.setValueAtTime(0.0001, t);
-      for (i = 0; i < n; i++) { at += 0.06 + R() * 0.22; g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(x.vel * 0.5 * (0.4 + 0.6 * R()), at + 0.001); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.018); bp.frequency.setValueAtTime(1500 + R() * 1800, at); }
-      hiss(t, at + 0.05, bp); bp.connect(g); g.connect(to((R() - 0.5) * 1.4)); var e = gain(0.4); g.connect(e); e.connect(far());
-    };
+    N.groan = function (t, x) { shatter(t, 'creak', x.vel * 0.34, 1500, 0.5); };   // ice under weight: slow creaks
+    N.ticks = function (t, x) { shatter(t, 'tick', x.vel * 0.9, 9000, 0.35); };
 
     N.chorus = function (t, x) {
       var n = 12 + Math.floor(R() * 5), g = gain(0), g2 = gain(0.25), at = t, i, q, f, v; t = at = Math.max(t, o.ctx().currentTime + 0.002); var times = [];
