@@ -56,6 +56,6 @@ for (const [i, r] of REQUESTS.entries()) {
   if (got.bad) console.log('REFERENCE', r.ask, got.bad);
 }
 const right = results.filter(r => r.ok).length, kind = r => r.wrong ? 'can\'t run' : r.changes ? 'wrong change' : 'wrong or no answer', by = {}; for (const r of results) if (!r.ok) by[kind(r)] = (by[kind(r)] ?? 0) + 1;
-console.log(`${right} of ${results.length} right`, by, `${Math.round((Date.now() - started) / results.length)} ms each`);
+console.log(`${Math.round(right / results.length * 100)} out of 100 right (${right} of ${results.length} asked)`, by, `${Math.round((Date.now() - started) / results.length)} ms each`);
 if (process.env.OUT) writeFileSync(process.env.OUT, JSON.stringify(results, null, 1));
 await browser.close(); site.close(); process.exit(0);
