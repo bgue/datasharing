@@ -19,7 +19,8 @@ const circ=(x,y,r,a0,a1,n=24)=>Array.from({length:n+1},(_,i)=>{const a=a0+(a1-a0
 function even(p,n){const L=[0];for(let i=1;i<p.length;i++)L.push(L[i-1]+Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]));const T=L[L.length-1]||1,o=[];let j=0;for(let k=0;k<n;k++){const t=T*k/(n-1);while(j<L.length-2&&L[j+1]<t)j++;const f=L[j+1]==L[j]?0:(t-L[j])/(L[j+1]-L[j]);o.push([p[j][0]+(p[j+1][0]-p[j][0])*f,p[j][1]+(p[j+1][1]-p[j][1])*f])}return o}
 const clampd=(v,a,b)=>Math.max(a,Math.min(b,v)),rnd=n=>{const x=Math.sin(n*127.1+31.7)*43758.5453;return x-Math.floor(x)};
 function side(w,h,i,r,n){const W=w-i,T=h-i,q=H/2,arc=(x,y,a,b)=>circ(x,y,r,a,b,6);return[[...arc(i+r,i+r,-3*q,-2*q),...arc(W-r,i+r,-2*q,-q)],[...arc(W-r,i+r,-q,0),...arc(W-r,T-r,0,q)],[...arc(W-r,T-r,q,2*q),...arc(i+r,T-r,2*q,3*q)],[...arc(i+r,T-r,3*q,4*q),...arc(i+r,i+r,4*q,5*q)]][n]}
-function pieces(w,h,f){for(let n=0;n<4;n++){const p=even(side(w,h,9,20,n),201),g=Math.ceil(2.5/((n%2?h:w)/200));for(let q=0;q<4;q++)f(n*4+q,n,p.slice(q*50+(q?g:1),q*50+51-(q<3?g:1)))}}
+let PC={};function pieces(w,h,f){if(PC.w!==w||PC.h!==h){PC={w,h,l:[]};cut(w,h,(...a)=>PC.l.push(a))}PC.l.forEach(a=>f(...a))}   // the same border every time, so worked out once
+function cut(w,h,f){for(let n=0;n<4;n++){const p=even(side(w,h,9,20,n),201),g=Math.ceil(2.5/((n%2?h:w)/200));for(let q=0;q<4;q++)f(n*4+q,n,p.slice(q*50+(q?g:1),q*50+51-(q<3?g:1)))}}
 function glow(c,w,h,u,col){const now=Math.floor(u*16),f=u*16%1;pieces(w,h,(k,n,p)=>{if(k>now)return;const hit=k==now?1-f*.6:0,d=34+hit*34,x0=Math.min(...p.map(z=>z[0])),x1=Math.max(...p.map(z=>z[0])),y0=Math.min(...p.map(z=>z[1])),y1=Math.max(...p.map(z=>z[1])),g=n==0?c.createLinearGradient(0,0,0,d):n==1?c.createLinearGradient(w,0,w-d,0):n==2?c.createLinearGradient(0,h,0,h-d):c.createLinearGradient(0,0,d,0);
  [[0,.5],[.35,.2],[.7,.05],[1,0]].forEach(([t,v])=>{c.globalAlpha=1;g.addColorStop(t,col+Math.round(255*Math.min(1,v*(1+hit*.7))).toString(16).padStart(2,'0'))});c.fillStyle=g;n==0?c.fillRect(x0,0,x1-x0,d):n==1?c.fillRect(w-d,y0,d,y1-y0):n==2?c.fillRect(x0,h-d,x1-x0,d):c.fillRect(0,y0,d,y1-y0)})}
 function border(c,w,h,u,col){const now=Math.floor(u*16),f=u*16%1;c.lineCap=c.lineJoin='round';pieces(w,h,(k,n,p)=>{const go=(wd,cl,al)=>{c.lineWidth=wd;c.strokeStyle=cl;c.globalAlpha=al;c.beginPath();p.forEach((z,i)=>i?c.lineTo(...z):c.moveTo(...z));c.stroke()};if(k>now)return go(3,'#475569',.7);const hit=k==now?1-f*.6:0;go(7+hit*4,col,1);if(hit)go(4,'#fff',hit*.9)});c.globalAlpha=1}
@@ -120,14 +121,14 @@ function seats(free, room, list, z, keep, ov) {   // ov under 1: the crowd may s
     if (!best) return null; got.push({ d, x: best[0], y: best[1], w, h, s });
   } return got;
 }
-function floor(c, room, big, list, t, size, crowd) {
+function floor(c, room, big, list, t, size, crowd, rest) {   // rest: a finger has just landed, so the crowd can wait
   const sig = [room.w, room.h, big ? [big.x, big.y, big.s, big.ch.seed, big.ch.hits.length] : '', M, list.length, list.filter((d) => d.now).length, size].join(); if (sig !== F.sig || list.some((d) => !d.home)) {
     const free = taken(room, big), more = list.length !== F.n; room.size = size; F.sig = sig; F.n = list.length; let z = more || !F.z ? size : Math.min(size, F.z), got; for (let ov = 1; ;) { got = seats(free, room, list, z, true, ov); if (got || z < 0.1) break; if (z < 0.24 && ov > 0.85) ov -= 0.1; else z *= 0.9; }   // small enough to still see what they're doing, then closer together F.z = z;
     if (got) got.forEach((g) => { g.d.home = [g.x, g.y, g.s]; }); else { const r = Math.ceil(list.length / 2); list.forEach((d, i) => { d.home = d.home || [(i % 2 ? room.w - 16 : 16), room.h - (i >> 1) * (room.h * 0.8 / r), z]; }); }
   }
   list.forEach((d) => { const h = d.home; if (!d.spot) d.spot = h.slice(); else for (let i = 0; i < 3; i++) d.spot[i] += (h[i] - d.spot[i]) * 0.14; });
   // the crowd has a picture of its own, and the more there are, the less often it's drawn: a phone that's busy drawing is slow to notice a finger
-  const n = list.filter((d) => !d.now).length, skip = crowd && (F.tick = (F.tick || 0) + 1) % (n > 36 ? 3 : n > 14 ? 2 : 1); if (crowd && !skip) { const k = crowd.canvas.width / (parseFloat(crowd.canvas.style.width) || crowd.canvas.width); crowd.setTransform(k, 0, 0, k, 0, 0); crowd.clearRect(0, 0, 9999, 9999); }
+  const n = list.filter((d) => !d.now).length, skip = crowd && (F.tick = (F.tick || 0) + 1) % (n > 36 ? 4 : n > 14 ? 3 : n > 4 ? 2 : 1) || crowd && rest; if (crowd && !skip) { const k = crowd.canvas.width / (parseFloat(crowd.canvas.style.width) || crowd.canvas.width); crowd.setTransform(k, 0, 0, k, 0, 0); crowd.clearRect(0, 0, 9999, 9999); }
   list.slice().sort((a, b) => a.spot[1] - b.spot[1]).forEach((d) => { if (!d.now && skip) return; const s = d.spot; draw(!d.now && crowd || c, s[0], s[1], s[2], d.ch, t, { groove: t ? 0.8 : 0, even: d.now ? 2 : 1 }); });
 }
 window.SonicDancers={make,draw,floor,glow,border,clampd,style:(m)=>{M=clampd(m,0,1)}};
