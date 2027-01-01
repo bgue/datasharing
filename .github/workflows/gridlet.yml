@@ -140,3 +140,42 @@ jobs:
       - run: npm run test:pages -- --test-concurrency=1
       - run: npm run test:fallback
         if: always()
+
+  # The front page, at https://bgue.github.io/datasharing/. Only from this branch, and only when everything above has passed.
+  # Somebody has to turn Pages on first: Settings > Pages > Source: GitHub Actions. Until then, this says so and does nothing.
+  page:
+    name: Front page
+    if: github.event_name == 'push' && github.ref == 'refs/heads/claude/intelligent-ritchie-tdxv9b'
+    needs: [core, build, chrome, safari]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: { contents: read, pages: write, id-token: write }
+    outputs: { ready: "${{ steps.pages.outputs.ready }}" }
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { name: dist, path: gridlet/shell/dist }
+      - run: node ../site/build.mjs
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: gridlet/site/out }
+      - id: pages
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          if gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type 2> why.txt | grep -qx workflow; then echo ready=yes >> "$GITHUB_OUTPUT"
+          else cat why.txt; echo "::notice::The front page wasn't put online: choose GitHub Actions under Settings > Pages > Source."; fi
+
+  online:
+    name: Put it online
+    if: needs.page.outputs.ready == 'yes'
+    needs: page
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: { pages: write, id-token: write }
+    environment: { name: github-pages, url: "${{ steps.put.outputs.page_url }}" }
+    defaults: { run: { working-directory: . } }
+    steps:
+      - id: put
+        uses: actions/deploy-pages@v4

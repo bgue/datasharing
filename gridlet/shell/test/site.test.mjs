@@ -6,7 +6,7 @@ import { serve } from '../demo/serve.mjs';
 import { buildCore } from './engine/core.mjs';
 import { launch } from './browser.mjs';
 let browser, site;
-before(async () => { const f = n => readFile(new URL('../../site/' + n, import.meta.url), 'utf8'); [browser, site] = await Promise.all([launch(), Promise.all(['index.html', 'site.css', 'site.js'].map(f)).then(([a, b, c]) => serve({ core: process.env.GRIDLET_CORE ?? buildCore(), more: { '/front.html': a, '/site.css': b, '/site.js': c } }))]); });
+before(async () => { const f = n => readFile(new URL('../../site/' + n, import.meta.url), 'utf8'); [browser, site] = await Promise.all([launch(), Promise.all(['index.html', 'site.css', 'site.js', 'icon.svg'].map(f)).then(([a, b, c, d]) => serve({ core: process.env.GRIDLET_CORE ?? buildCore(), more: { '/front.html': a, '/site.css': b, '/site.js': c, '/icon.svg': d } }))]); });
 after(async () => { await browser?.close(); site?.close(); });
 for (const [name, more] of Object.entries({ computer: { viewport: { width: 1280, height: 860 } }, phone: { viewport: { width: 375, height: 760 }, hasTouch: true }, dark: { viewport: { width: 1280, height: 860 }, colorScheme: 'dark' } })) test(`the front page on a ${name === 'dark' ? 'dark screen' : name}`, async t => {
   const c = await browser.newContext({ ...more, deviceScaleFactor: process.env.SHOTS ? 2 : 1 }), p = await c.newPage(), wrong = [], away = []; p.setDefaultTimeout(8000); p.on('pageerror', e => wrong.push(e.message)); p.on('console', m => { if (['error', 'warning'].includes(m.type())) wrong.push(m.text()); }); p.on('request', r => { if (/^http/.test(r.url()) && !r.url().startsWith(site.url)) away.push(r.url()); });
