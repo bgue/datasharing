@@ -101,7 +101,11 @@ export class Grid {
     this.on(this.coarse, 'change', () => this.learn());
     pointer(this); this.clip = copyPaste(this);
     // In the next frame: measuring changes the layout, and a browser reports that as an error while it is still telling sizes.
-    let frame = 0; const sizes = new ResizeObserver(() => { cancelAnimationFrame(frame); frame = requestAnimationFrame(() => this.measure()); });
+    // Only another row height can't wait, or a finger's rows would be seen small first.
+    let frame = 0; const sizes = new ResizeObserver(() => {
+      cancelAnimationFrame(frame); const h = this.tall();
+      if (h && h !== this.normal) this.measure(); else frame = requestAnimationFrame(() => this.measure());
+    });
     sizes.observe(this.box); sizes.observe(this.probe);
     this.stop.push(() => { sizes.disconnect(); cancelAnimationFrame(frame); }, port.listen(n => {
       if (n.news === 'note') this.notes.show(n.message, n.stays ? { label: words.hide, run: () => {} } : undefined, n.stays);
@@ -110,7 +114,7 @@ export class Grid {
       else if (n.view.sheet === this.scene.layout.sheet) { this.scene.view = n.view; this.settleEchoes(); this.rows.weigh(); this.render(true); if (JSON.stringify(this.rows.peek(this.sel.active)) !== this.known) this.know(); }
       else this.scene.view = null; // the old view's buffer has gone back
     }));
-    this.learn();
+    this.normal = this.tall() || this.normal; this.learn();
     this.look();
     this.warn();
     this.on(matchMedia('(prefers-color-scheme: dark)'), 'change', () => this.warn());
@@ -136,8 +140,10 @@ export class Grid {
 
   // ---- sizes and scrolling ----
 
+  /** How tall a row is by the styles, or 0 while nothing is shown. */
+  private tall() { return this.probe.getBoundingClientRect().height; }
   private measure() {
-    const h = this.probe.getBoundingClientRect().height;
+    const h = this.tall();
     if (h && h !== this.normal) { this.normal = h; return this.learn(); }
     this.app.classList.toggle('narrow', this.app.clientWidth < 600);
     const w = this.box.clientWidth - this.widest, tall = this.box.clientHeight - this.scene.head - this.scene.foot;
