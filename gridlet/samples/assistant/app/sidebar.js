@@ -7,7 +7,7 @@ const $ = id => document.getElementById(id), make = (tag, cls = '', text, more =
 const assetBase = './gridlet/', grid = await createGridlet($('sheet'), { assetBase, keep: 'assistant-sample', scripts: true, style: 'professional', book: [
   { item: 'Tea', kind: 'drink', price: 2, quantity: 12 }, { item: 'Cake', kind: 'food', price: 3.5, quantity: 4 }, { item: 'Juice', kind: 'drink', price: 1.25, quantity: 0 },
   { item: 'Bread', kind: 'food', price: 2.8, quantity: 20 }, { item: 'Water', kind: 'drink', price: 1, quantity: 45 }, { item: 'Soup', kind: 'food', price: 4.5, quantity: 7 }] });
-let changed = 0; grid.on('change', () => { changed++; });
+let now = null, changed = 0; grid.on('change', () => { changed++; });
 
 // ---- who answers
 
@@ -36,11 +36,20 @@ $('choose').querySelector('form').onsubmit = async e => {
   choice = c; kept.id = c.id; localStorage.setItem('assistant-prefs', JSON.stringify(kept)); use(); $('choose').close(); $('text').focus();
 };
 
+// ---- out of the way
+
+function open(yes) {
+  $('side').hidden = !yes; $('show').hidden = yes; document.querySelector('main').classList.toggle('closed', !yes); $('show-text').textContent = now ? 'Thinking…' : 'Ask the sheet';
+  kept.hidden = !yes; localStorage.setItem('assistant-prefs', JSON.stringify(kept)); if (yes) $('log').lastElementChild.scrollIntoView({ block: 'end' });
+}
+$('hide').onclick = () => { open(false); $('show').focus(); };
+// On a tablet the keyboard would jump up over what was just opened.
+$('show').onclick = () => { open(true); (matchMedia('(pointer:coarse)').matches ? $('hide') : $('text')).focus({ preventScroll: true }); };
+
 // ---- asking
 
 for (const t of ['Take 20% off the drinks', 'What is all our stock worth?', 'Delete everything that is sold out', 'Add coffee, a drink, for 3, we have 30']) { const b = make('button', '', t, { type: 'button' }), li = make('li'); b.onclick = () => { $('text').value = t; $('ask').requestSubmit(); }; li.append(b); $('ideas').append(li); }
 $('text').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('ask').requestSubmit(); } };
-let now = null;
 $('ask').onsubmit = async e => {
   e.preventDefault(); if (now) { now.abort(); return; }
   const text = $('text').value.trim(); if (!text) return; if (!model) { prefs(); return; }
@@ -51,7 +60,7 @@ $('ask').onsubmit = async e => {
     const seen = changed, book = await grid.save(), r = await draft(book, text, model, { assetBase, signal: now.signal });
     say.remove(); await answer(card, r, seen);
   } catch (e) { say.textContent = now?.signal.aborted ? 'Stopped.' : e.message; }
-  now = null; $('send').textContent = 'Ask'; card.scrollIntoView({ block: 'end' });
+  now = null; $('send').textContent = 'Ask'; $('show-text').textContent = 'Answer ready'; card.scrollIntoView({ block: 'end' });
 };
 
 const s = n => n === 1 ? '' : 's';
@@ -98,4 +107,5 @@ async function answer(card, r, seen) {
     } catch (e) { over(e.message); }
   };
 }
-document.querySelector('aside').inert = false; // now everything in it works
+if (kept.hidden) open(false);
+$('side').inert = false; // now everything in it works

@@ -51,3 +51,13 @@ test('rows deleted, added and sorted are told apart, and a sheet that changed me
 test('it says so when a script writes where the preview doesn\'t look', async t => {
   const s = await open(t); await s.choose(); await s.ask('x', 'set h3 to 5'); await s.last.getByText('It also changes cells that aren\'t shown here: Sheet1, column H.').waitFor();
 });
+test('it can be put out of the way: the sheet gets the room, an answer is announced, and it stays so next time', async t => {
+  for (const size of [{ width: 1180, height: 760 }, { width: 400, height: 800 }]) {
+    const s = await open(t, size), { p } = s, show = p.locator('#show'), box = l => p.locator(l).boundingBox(), before = await box('#sheet'); await s.choose(); await p.getByLabel('Your request').fill('half');
+    await p.getByRole('button', { name: 'Hide' }).click(); await p.locator('aside').waitFor({ state: 'hidden' }); assert.ok(await show.evaluate(b => b === document.activeElement)); await s.shot(`hidden-${size.width}`);
+    const sheet = await box('#sheet'), strip = await box('#show'); assert.ok(sheet.width * sheet.height > before.width * before.height * 1.3); assert.ok(sheet.x + sheet.width <= strip.x + 1 || sheet.y + sheet.height <= strip.y + 1); assert.ok(Math.min(strip.width, strip.height) >= 44);
+    await until(() => p.locator('#sheet grid-let').boundingBox().then(b => Math.round(b.height)), Math.round(sheet.height)); await show.click(); assert.equal(await p.getByLabel('Your request').inputValue(), 'half');
+    let go; const wait = new Promise(r => { go = r; }); await p.route('**/chat/completions', async r => { await wait; await r.continue(); }); says.push('tell 7'); await p.keyboard.press('Enter'); await p.getByRole('button', { name: 'Hide' }).click(); await show.getByText('Thinking…').waitFor(); go(); await show.getByText('Answer ready').waitFor();
+    await show.click(); await s.last.locator('.said').getByText('7').waitFor(); await p.getByRole('button', { name: 'Hide' }).click(); await p.reload(); await show.getByText('Ask the sheet').waitFor(); assert.equal(await p.locator('aside').isVisible(), false); assert.deepEqual(s.wrong, []);
+  }
+});

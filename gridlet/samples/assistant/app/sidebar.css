@@ -5,6 +5,9 @@ html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
 main{display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr) 380px;height:100%}
 grid-let{display:block;height:100%;--accent:light-dark(#0b4f8a,#8fc1ee);--corner:0px}
+/* Hidden, it is a strip beside the sheet, never on top of its cells. */
+main.closed{grid-template-columns:minmax(0,1fr) 44px}
+#show{border:0;border-radius:0;background:var(--side);color:var(--accent);font-weight:600;padding:0;height:100%}#show span{writing-mode:vertical-rl}#show:focus-visible{outline-offset:-3px}
 aside{display:flex;flex-direction:column;min-height:0;background:var(--side)}
 header{display:flex;align-items:center;justify-content:space-between;padding:12px 18px}
 h1{margin:0;font-size:20px}h2{margin:0 0 12px;font-size:20px}p{margin:0}
@@ -35,5 +38,5 @@ fieldset{margin:0;padding:0;border:0}legend{position:absolute;clip-path:inset(50
 #models small{display:block;font-size:14px;color:var(--soft)}#models label:has(:disabled){cursor:default;color:var(--soft)}
 #own{display:grid;gap:10px;margin-top:10px}#own p{font-size:14px;color:var(--soft)}#own label{font-size:14px;font-weight:600}#own input{margin-top:3px;font-size:16px;font-weight:400}
 #wrong{color:light-dark(#b3261e,#ff9a90)}
-@media(max-width:800px){main{grid-template-columns:minmax(0,1fr);grid-template-rows:38% minmax(0,1fr)}header{padding:6px 16px}#log{padding-inline:16px}#ask{padding:10px 16px 14px}}
+@media(max-width:800px){main{grid-template-columns:minmax(0,1fr);grid-template-rows:38% minmax(0,1fr)}main.closed{grid-template:minmax(0,1fr) 48px/minmax(0,1fr)}#show span{writing-mode:horizontal-tb}header{padding:6px 16px}#log{padding-inline:16px}#ask{padding:10px 16px 14px}}
 [hidden]{display:none!important}

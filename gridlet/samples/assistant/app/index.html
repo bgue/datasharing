@@ -11,8 +11,8 @@
 <body>
 <main>
   <section id="sheet" aria-label="Spreadsheet"></section>
-  <aside aria-label="Assistant" inert>
-    <header><h1>Ask the sheet</h1><button id="prefs" class="plain">Preferences</button></header>
+  <aside id="side" aria-label="Assistant" inert>
+    <header><h1>Ask the sheet</h1><div class="row"><button id="prefs" class="plain">Preferences</button><button id="hide" class="plain" aria-expanded="true" aria-controls="side">Hide</button></div></header>
     <div id="log" role="log" aria-live="polite">
       <div id="start">
         <p>Say what you want done, or ask something. You see what would change before it does.</p>
@@ -25,6 +25,7 @@
       <div class="row"><textarea id="text" rows="2" maxlength="400" placeholder="Take 20% off the drinks"></textarea><button id="send" class="main">Ask</button></div>
     </form>
   </aside>
+  <button id="show" aria-expanded="false" aria-controls="side" hidden><span id="show-text" role="status">Ask the sheet</span></button>
 </main>
 <dialog id="choose" aria-labelledby="choose-title">
   <form method="dialog">

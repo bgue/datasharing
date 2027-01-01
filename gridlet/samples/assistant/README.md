@@ -43,7 +43,8 @@ What it asks of Gridlet: `save()`, `run()`, `undo()`, and `createGridlet` with `
 | Model | Right, of 80 |
 |---|---|
 | Medium (Qwen2.5 Coder 1.5B) | 68 |
-| Small and large | Not finished measuring |
+| Small (0.5B) | 40 |
+| Large (3B) | Not finished measuring |
 
 Right means: the sheet ends up as it should, or the answer is the right one. 100 requests are in `score/requests.mjs`. Twenty were used to write the lesson, so these numbers are about the other 80. Measured with the same models in `node-llama-cpp`, not in a browser:
 
@@ -57,3 +58,4 @@ node score/run.mjs model.gguf --unseen
 
 - Add columns, formulas, colours or charts. Scripts can't do that yet.
 - Find its way in columns without names.
+- We have not yet seen a model answer inside a browser: here, without a graphics card, the browser gave up. The same models, grammar and page are tested separately.
