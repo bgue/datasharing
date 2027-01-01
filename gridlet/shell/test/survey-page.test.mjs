@@ -21,7 +21,7 @@ async function start(t, options = {}, more = {}) {
   await p.goto(site.url + '/test.html'); await p.waitForFunction(() => !!globalThis.T); t.after(async () => { await ctx.close(); assert.deepEqual(errors, []); });
   await p.evaluate(o => T.make({ extensions: ['survey'], scripts: true, services: { pizza: { url: '/service/pizza', answers: 'plain', ...o.pizza } }, forms: { 'Pizza order': { service: 'pizza' } }, book: [{ item: 'Tea' }], ...o.options }), { options, pizza: more.service ?? {} });
   const root = p.locator('#a'), dialog = root.getByRole('dialog'), form = p.locator('.form'), press = n => dialog.getByRole('button', { name: n, exact: true }).click(), act = async n => { await root.getByRole('button', { name: 'Do…' }).click(); await press(n); };
-  const field = n => form.getByLabel(n, { exact: true }).and(form.locator('input,select,textarea'));
+  const field = n => form.locator('.fields:not([inert])').getByLabel(n, { exact: true }).and(form.locator('input,select,textarea'));
   return { p, root, dialog, form, field, press, act, asked: r => asked.filter(a => r.test(a)).length, state: () => form.locator('.state').textContent(), shot: async n => { if (process.env.SURVEY_SHOTS) await p.screenshot({ path: `${process.env.SURVEY_SHOTS}/${n}.png` }); }, open: async (json, name = 'form.json') => { const wait = p.waitForEvent('filechooser'); await act('Open a SurveyJS form…'); await (await wait).setFiles({ name, mimeType: 'application/json', buffer: Buffer.from(typeof json === 'string' ? json : JSON.stringify(json)) }); } };
 }
 test('a form is opened, filled in and handed in as SurveyJS would', async t => {
