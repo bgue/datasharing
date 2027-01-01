@@ -64,7 +64,7 @@ function draw(c, x, y, s, ch, t, o) {
   const q = pose(ch, t, o.upto != null, o.dim), P = line(ch, q, o.dim ? 0 : t), n = o.upto == null ? P.length : clampd(Math.ceil(o.upto / 64 * P.length), 0, P.length), lv = [[], [], [], []], base = o.dim ? 0.5 : 1;
   const lit = (i) => { const p = P[i], e = p[3] >= 0 ? q.e[p[3]] || 0 : 0, near = o.upto != null ? Math.max(0, 1 - (n - i) / 26) : 0; return Math.min(1, p[2] + e * 0.6 + near * 0.5); };
   for (let i = 0, was = -1, run; i < n - 1; i++) { const k = Math.min(3, Math.floor(lit(i) * 3.6)); if (k !== was) { run = [i]; lv[k].push(run); was = k; } run.push(i + 1); }
-  c.save(); c.translate(x, y); c.scale(s, s); c.lineCap = c.lineJoin = 'round'; c.globalCompositeOperation = 'lighter'; const thin = Math.max(1, 0.9 / s);
+  c.save(); c.translate(x, y); c.scale(s, s); c.lineCap = c.lineJoin = 'round'; c.globalCompositeOperation = 'lighter'; const thin = clampd(0.62 / s, 1, 1.7);   // small ones keep a fine line
   lv.forEach((runs, k) => { if (!runs.length) return; c.beginPath(); runs.forEach((r) => { c.moveTo(P[r[0]][0], P[r[0]][1]); for (let j = 1; j < r.length; j++) { const a = P[r[j]], b = P[Math.min(n - 1, r[j] + 1)]; c.quadraticCurveTo(a[0], a[1], (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); } });
     c.strokeStyle = ch.col; if (k && s > 0.45) { c.globalAlpha = base * [0, 0.06, 0.1, 0.16][k]; c.lineWidth = [0, 7, 9, 12][k]; c.stroke(); } c.globalAlpha = base * [0.3, 0.3, 0.36, 0.42][k]; c.lineWidth = [1.8, 3, 3.8, 4.8][k] * thin; c.stroke(); c.strokeStyle = k ? '#fff8ea' : ch.col; c.globalAlpha = base * [0.35, 0.6, 0.85, 1][k]; c.lineWidth = [0.7, 0.9, 1.2, 1.7][k] * thin; c.stroke(); });
   if (o.upto != null && n) { const p = P[n - 1]; [[9, 0.14], [5, 0.3], [2.3, 1]].forEach((z, i) => { c.globalAlpha = z[1]; c.fillStyle = i > 1 ? '#fff' : ch.col; c.beginPath(); c.arc(p[0], p[1], z[0], 0, 7); c.fill(); }); }   // the torch
@@ -73,7 +73,7 @@ function draw(c, x, y, s, ch, t, o) {
 function name(c, x, y, s, n, col, a) { const z = clampd(15 * s, 11, 20); c.globalAlpha = a; c.font = '800 ' + z + 'px system-ui,sans-serif'; c.textAlign = 'center'; c.fillStyle = col; c.fillText(n, x, y + z * 1.15); c.globalAlpha = 1; }
 function still(c, x, y, s, d, t, dpr) {   // an old one is drawn once, then it only sways
   const key = s.toFixed(2) + dpr, W = 110 * s, Y = 150 * s; if (d.key !== key) { d.key = key; const z = d.pic = d.pic || document.createElement('canvas'); z.width = W * dpr; z.height = Y * dpr; const g = z.getContext('2d'); g.scale(dpr, dpr); draw(g, W / 2, Y - 6 * s, s, d.ch, 0, { dim: true }); }
-  c.save(); c.translate(x, y); c.rotate(Math.sin(t * Math.PI / 8 + d.ch.seed % 7) * 0.035); c.drawImage(d.pic, -W / 2, -Y + 6 * s, W, Y); c.restore(); if (d.name && s > 0.2) name(c, x, y, s, d.name, d.ch.col, 0.65);
+  c.save(); c.translate(x, y); c.rotate(Math.sin(t * Math.PI / 8 + d.ch.seed % 7) * 0.035); c.drawImage(d.pic, -W / 2, -Y + 6 * s, W, Y); c.restore(); if (d.name && s > 0.34) name(c, x, y, s, d.name, d.ch.col, 0.65);
 }
 function floor(c, areas, list, t, big, dpr) {
   const Wd = 84, Hg = 158; let z = big + .03, A; do { z -= .03; A = areas.map(([x, y, w, h]) => ({ x, y, w, h: h - 12, cols: Math.max(1, Math.floor(w / (Wd * z))), rows: Math.max(1, Math.floor((h - 12) / (Hg * z))) })); } while (z > .13 && A.reduce((s, a) => s + a.cols * a.rows, 0) < list.length);
