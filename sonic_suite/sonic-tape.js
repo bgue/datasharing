@@ -849,6 +849,14 @@
       audio().then(function () { out.gain.value = 0; bounce('raw', function (chs, m) { end(); if (chs) ok({ chs: chs, rate: ctx.sampleRate, bpm: t.bpm, bars: n, name: t.name }); else no(new Error(m)); }); }, function () { end(); no(new Error('The sound had not started. Try that again.')); });
     });
   }
+  // The open tape as sound, once round, for a long mp3 (sonic-cloud.js)
+  function loopSound(tick) {
+    if (rec || busy || peek) return Promise.reject(new Error('The tape deck is busy. Try again in a moment.'));
+    return new Promise(function (ok, no) {
+      var said = say, end = function () { say = said; }; say = function (w) { said(w); if (tick) tick(w); };
+      audio().then(function () { bounce('raw', function (chs, m) { end(); if (chs) { say(''); ok({ chs: chs, rate: ctx.sampleRate, name: title }); } else { say(m); no(new Error(m)); } }); }, function () { end(); no(new Error('The sound had not started. Try that again.')); });
+    });
+  }
   function bounce(kind, got) {
     if (busy) return; if (playing) stop(); if (M) { M.solo([]); M.before(false); }
     busy = true; say('Getting the synths ready…');
@@ -1115,6 +1123,7 @@
     mute: mute, parts: stageFor, tapes: myTapes, rename: setName, send: share, more: moreMenu
   };
   window.SonicTape = {
+    loopSound: loopSound, hasSound: function () { return layers.some(function (L) { return !L.m; }); },
     room: room, bounce: bounce, tidyX: tidyX, tidyMix: tidyMix,
     _guest: prepareGuest, toSound: toSound,
     _ready: function (n, api) { var w = waiting[n]; delete waiting[n]; if (w) w(api); },

@@ -64,11 +64,12 @@
     // Two meters say when it's quiet: own hears the page, all hears the page and the tape.
     try {
       var real = c.destination, gate = c.createGain(), own = c.createAnalyser(), all = c.createAnalyser(); own.fftSize = all.fftSize = 32768;
-      own.connect(gate); gate.connect(all); all.connect(real); Object.defineProperty(c, 'destination', { get: function () { return own; } }); c.sonicOut = all; c.sonicGate = gate; c.sonicMeters = [own, all];
+      own.connect(gate); gate.connect(all); all.connect(real); Object.defineProperty(c, 'destination', { get: function () { return own; } }); c.sonicOut = all; c.sonicReal = real; c.sonicGate = gate; c.sonicMeters = [own, all];
     } catch (e) {}
     pastSwitch();   // the first tap is often the one that creates the audio, so don't wait for the next
     return c;
   }
+  window.sonicAudio = function () { return live; };   // every sound this page has running, for sonic-cloud.js
   Wrapped.prototype = Native.prototype;
   window.AudioContext = Wrapped;
   if (window.webkitAudioContext) window.webkitAudioContext = Wrapped;

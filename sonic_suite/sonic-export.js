@@ -88,7 +88,7 @@
     return script('vendor/lame.js', function () { return window.lamejs; }).then(function () {
       return new Promise(function (ok, no) {
         if (!window.lamejs) return no(new Error('no encoder'));
-        var enc = new window.lamejs.Mp3Encoder(2, rate, 160), n = chs[0].length, at = 0, STEP = 1152, parts = [];
+        var enc = new window.lamejs.Mp3Encoder(2, rate, 256), n = chs[0].length, at = 0, STEP = 1152, parts = [];
         var ints = function (c) { var a = new Int16Array(Math.min(STEP, n - at)); for (var i = 0; i < a.length; i++) a[i] = Math.max(-1, Math.min(1, c[at + i])) * 32767; return a; };
         (function go() {
           try {
@@ -196,6 +196,7 @@
     var loops = parts.loop.filter(function (x) { return x.at.offsetParent; });   // Pass the Loop: only once it is finished
     if (loops.length) b = b.concat([['This loop']], loops);
     if (tape && tape.length) b = b.concat([['This tape']], tape);
+    b.push(['SoundCloud'], ['MP3 for SoundCloud', function () { script('sonic-cloud.js', function () { return window.SonicCloud; }).then(function () { if (window.SonicCloud) window.SonicCloud.open(); }); }, 'Make a long track from this synth, then upload it.']);
     if (parts.sound.length) b = b.concat([['This sound']], parts.sound);
     if (tabs) {
       var sync = document.getElementById('interopSyncToggleBtn'), ghost = document.getElementById('interopGhostBtn'), room = document.getElementById('interopRoomInput'), on = function (e) { return /: ON/.test(e.textContent) ? '✓ ' : ''; };
@@ -378,5 +379,5 @@
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fold); else setTimeout(fold, 0);
 
-  window.SonicExport = { ask: ask, out: out, name: name, menu: menu, more: more, share: share, who: who, initials: initials, qr: qr, midi: midi, midiData: midiData, clips: clips, saveMidi: saveMidi, saveFile: saveFile, mp3: mp3, wav: wav, saveWavs: saveWavs, zip: zip, DRUM: DRUM, help: help };
+  window.SonicExport = { style: style, ask: ask, out: out, name: name, menu: menu, more: more, share: share, who: who, initials: initials, qr: qr, midi: midi, midiData: midiData, clips: clips, saveMidi: saveMidi, saveFile: saveFile, mp3: mp3, wav: wav, saveWavs: saveWavs, zip: zip, DRUM: DRUM, help: help };
 })();
