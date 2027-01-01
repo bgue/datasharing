@@ -8,7 +8,7 @@
   function list(a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
   function show() {
     if (document.querySelector('.hf-card')) return;   // they're already reading something. Next page, then
-    try { localStorage.setItem(KEY, d.day); } catch (e) { return; }
+    try { localStorage.setItem(KEY, d.mark || d.day); } catch (e) { return; }
     var c = el('div'), box = el('div'), row = el('div'), b = el('button', 'Got it'), from = document.activeElement;
     c.className = 'hf-card hf-notes'; c.setAttribute('role', 'dialog'); c.setAttribute('aria-modal', 'true'); c.setAttribute('aria-label', 'What’s new'); box.appendChild(el('h2', 'What’s new'));
     box.appendChild(el('small', new Date(d.day + 'T12:00:00').toLocaleDateString('en-CA', { weekday: 'long', month: 'long', day: 'numeric' })));
@@ -19,7 +19,7 @@
     }
     if (d.news.length) {
       box.appendChild(el('h3', 'New today'));
-      d.news.forEach(function (x) { var p = el('p'); p.appendChild(el('strong', x.title)); p.appendChild(document.createTextNode(' ' + x.words)); if (x.link && x.link.split('?')[0] !== here) { p.appendChild(document.createTextNode(' ')); var a = el('a', x.label); a.href = x.link; p.appendChild(a); } box.appendChild(p); });
+      d.news.forEach(function (x) { var p = el('p'); p.appendChild(el('strong', x.title)); p.appendChild(document.createTextNode(' ' + x.words)); if (x.link && x.link !== here) { p.appendChild(document.createTextNode(' ')); var a = el('a', x.label); a.href = x.link; p.appendChild(a); } box.appendChild(p); });
     }
     var did = [], n = d.did; if (n.recordings) did.push(many(n.recordings, 'recording', 'recordings')); if (n.saved) did.push(many(n.saved, 'tape saved', 'tapes saved')); if (n.shares) did.push(many(n.shares, 'thing sent', 'things sent')); if (n.loops) did.push(many(n.loops, 'loop finished', 'loops finished'));
     if (did.length || (d.board && d.board.length)) {

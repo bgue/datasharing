@@ -53,9 +53,15 @@ function createMorning({ dataDir, writeJsonAtomic, register, synths, board, news
     const next = { upto: cut, counts, open, told: s.told.concat(fresh.map(x => x.title)).slice(-300), days: [d].concat(s.days).slice(0, KEEP) };
     await writeJsonAtomic(FILE, next); s = next;
   }
+  // A note dated today that came with a release after this morning's went out. It goes on top of today's, and today's card shows once more
+  const late = () => { const d = s.days[0]; return d ? news().filter(x => x.from === d.day && !s.told.includes(x.title)) : []; };
+  async function addLate(l) {
+    const d = s.days[0], next = Object.assign({}, s, { told: s.told.concat(l.map(x => x.title)).slice(-300), days: [Object.assign({}, d, { news: l.concat(d.news), late: (d.late || 0) + 1 })].concat(s.days.slice(1)) });
+    await writeJsonAtomic(FILE, next); s = next;
+  }
   function tick() {
-    const cut = lastCut(now()); if (cut < FIRST || s.upto >= cut) return Promise.resolve();
-    return busy || (busy = make(cut).catch(e => console.error('[morning]', e.message)).finally(() => { busy = null; }));
+    const cut = lastCut(now()); if (cut < FIRST) return Promise.resolve(); const due = s.upto < cut, l = due ? [] : late(); if (!due && !l.length) return Promise.resolve();
+    return busy || (busy = (due ? make(cut) : addLate(l)).catch(e => console.error('[morning]', e.message)).finally(() => { busy = null; }));
   }
   return {
     // For the synths. Names and points only go to phones that may see the leaderboard.
@@ -63,7 +69,7 @@ function createMorning({ dataDir, writeJsonAtomic, register, synths, board, news
       await tick();
       const open = {}, d = s.days[0]; for (const y of synths()) if (s.open[y.n] && register.canRead(y.n)) open[y.file] = y.n;
       const busyDay = d && (d.unlocked.length || d.news.length || d.did.recordings + d.did.saved + d.did.shares + d.did.loops);
-      return { open, today: busyDay ? { day: d.day, since: d.since, unlocked: d.unlocked, news: d.news, did: d.did, top: d.top, board: names ? d.board.slice(0, 3) : undefined } : null };
+      return { open, today: busyDay ? { day: d.day, mark: d.day + (d.late ? '+' + d.late : ''), since: d.since, unlocked: d.unlocked, news: d.news, did: d.did, top: d.top, board: names ? d.board.slice(0, 3) : undefined } : null };
     },
     // For the desk
     async feed() {

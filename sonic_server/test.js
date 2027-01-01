@@ -737,6 +737,8 @@ test('every morning at 10: what was used enough, what happened, what is new', as
   now += 2 * 60e3; const e = await m.today(true); assert.deepStrictEqual([e.today.day, e.today.news.map(x => x.title)], ['2026-12-31', ['C']]);
   news.push({ title: 'D' }); now = Date.UTC(2026, 11, 31, 17); const n0 = (await m.feed()).days.length; assert.strictEqual((await m.today(true)).today.day, '2026-12-31'); assert.strictEqual((await m.feed()).next, Date.UTC(2027, 0, 1, 16)); assert.strictEqual(n0, (await m.feed()).days.length);   // nothing more at 10
   now = Date.UTC(2027, 0, 1, 16, 1); assert.deepStrictEqual((await m.today(true)).today.news.map(x => x.title), ['D']);
+  // dated today, and released after 10: it goes on today's, once, and the card has a new mark so it shows again
+  news.push({ title: 'E', from: '2027-01-01' }, { title: 'F', from: '2027-01-02' }); now += 3600e3; for (const k of [1, 2]) { const t = (await m.today(true)).today; assert.deepStrictEqual([t.day, t.mark, t.news.map(x => x.title)], ['2027-01-01', '2027-01-01+1', ['E', 'D']]); }
   fs.rmSync(dir, { recursive: true, force: true });
   // and the real one
   const r = await fetch(base + '/api/today'), j = await r.json(); assert.strictEqual(r.status, 200); assert.strictEqual(j.open['tr808_workstation_synth.html'], 1);
