@@ -6,6 +6,7 @@ const SOURCE = 'https://github.com/bgue/datasharing/tree/claude/intelligent-ritc
 const $ = s => document.querySelector(s), assetBase = new URL('./gridlet/', import.meta.url).href;
 const make = (tag, text, more = {}) => Object.assign(document.createElement(tag), text === undefined ? {} : { textContent: text }, more);
 for (const a of document.querySelectorAll('.source')) a.href = SOURCE; $('#guide').href = SOURCE + '/guide/README.md';
+for (const a of document.querySelectorAll('.source, #guide')) Object.assign(a, { target: '_blank', rel: 'noopener' }); // GitHub won't open inside another page
 /** On claude.ai a page may not start downloads by itself, and asks for them this way. */
 async function onFile(file) {
   const downloads = await self.claude?.use('downloads').catch(() => null);
