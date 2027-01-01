@@ -3,17 +3,30 @@
    It covers Keys and Steps and uses its pads, sounds and clock. Rounds of 4 bars (64 steps). One phone: tap somebody's initials to hand it to them, and what was playing is kept.
    Four jobs: beat, chords, bass, tune. What you play in a round plays back in the next one, in place of what that job played before.
    Keep it locks a part in, so the next one goes on top. Six parts at most, and one bass.
+   Key and scale belong to everybody and move every part. The sound, the octave and the kind of chord stay with each part. A beat can come from the menu, and brings its speed, key, swing and lazy.
    ============================================================ */
 (function () {
   'use strict';
   if (window.sonicRoom || window.__sonicGuest) return;
   const D = window.SonicDancers, ROUND = 64, MOST = 6, COLS = ['#fbbf24', '#5eead4', '#f472b6', '#93c5fd', '#a3e635', '#fb923c', '#c4b5fd', '#f87171'], GREY = '#64748b', calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const TRIADS = [['C', [48, 55, 60, 64]], ['G', [43, 55, 59, 62]], ['Am', [45, 57, 60, 64]], ['F', [41, 57, 60, 65]], ['Dm', [50, 57, 62, 65]], ['Em', [52, 55, 59, 64]], ['Am7', [45, 55, 60, 64]], ['Fmaj7', [41, 57, 60, 64]]].map((x) => [x[0], x[1].map((n) => n < 52 ? n + 12 : n)]);   // nothing low: that's for the beat and the bass
+  // Key and scale are for everybody, so moving them moves every part. The sound, how high, and the kind of chord go with the part you play next.
+  const SC = SonicPage.SCALES, PARENT = { pent: 'major', majch: 'major', open3: 'major', mpent: 'minor', minch: 'minor', blues: 'minor', hira: 'minor', insen: 'minor' }, KINDS = [['Three notes', [0, 2, 4]], ['Four notes', [0, 2, 4, 6]], ['Floaty', [0, 3, 4]], ['Power', [0, 4, 7]], ['One by one', [0, 2, 4, 7]]], DEG = [0, 4, 5, 3, 1, 2, 6, 7];
+  const set = { key: 0, scale: 'pent', kind: 0, snd: { chords: 'sepiano', bass: 'v2', tune: 'v5' }, oct: { bass: 0, tune: 0 }, rec: 0 };
+  const scaleOf = (id) => SC.find((x) => x.id === id).s, full = () => scaleOf(PARENT[set.scale] || set.scale), deg = (s, d) => Math.floor(d / s.length) * 12 + s[((d % s.length) + s.length) % s.length];
+  function chordAt(i, kind) {   // [name, notes]
+    const s = full(), d = DEG[i]; let root = deg(s, d), iv = KINDS[kind][1].map((x) => deg(s, d + x) - root); const has = (...x) => x.every((v) => iv.some((n) => n % 12 === v));
+    if (has(3, 6) && !has(7)) { root = deg(s, 4); iv = [0, 5, 7]; } if (kind === 3) iv = [0, 7, 12];   // the sour one is swapped for one that rests
+    const nm = NOTE[(root + set.key) % 12] + (has(4, 7, 11) ? 'maj7' : has(4, 7, 10) ? '7' : has(3, 7, 10) ? 'm7' : has(4, 7) ? '' : has(3, 7) ? 'm' : has(3, 6) ? 'dim' : has(4, 8) ? '+' : has(5, 7) ? 'sus' : iv.length === 3 && iv[1] === 7 ? '5' : '*');
+    const up = (n, lo) => { while (n < lo) n += 12; while (n >= lo + 12) n -= 12; return n; }; if (kind === 3) { const r = up(root + set.key, 48); return [nm, [r, r + 7, r + 12]]; } if (kind === 4) { const r = up(root + set.key, 52); return [nm, iv.map((x) => r + x)]; }
+    return [nm + (d === 7 && i === 7 && kind < 2 ? ' high' : ''), d === 7 ? iv.map((x) => up(root + set.key + x, 60)).sort((a, b) => a - b) : iv.map((x) => up(root + set.key + x, 53)).sort((a, b) => a - b)];   // nothing low: that's for the beat and the bass
+  }
+  const noteAt = (j, i, oct) => { const s = j === 'bass' ? full() : scaleOf(set.scale), base = j === 'bass' ? 31 + ((set.key + 5) % 12) : 67 + ((set.key + 5) % 12); return base + deg(s, i) + 12 * (oct || 0); };
+  const padList = (j) => Array.from({ length: j === 'tune' ? 12 : 8 }, (_, i) => j === 'chords' ? { name: chordAt(i, set.kind)[0] } : { name: NOTE[noteAt(j, i, 0) % 12] });
   const JOBS = {
     beat: { name: 'Beat', word: 'beat' },
-    chords: { name: 'Chords', word: 'chords', tint: 265, pads: TRIADS.map((x) => ({ name: x[0], n: x[1] })) },
-    bass: { name: 'Bass', word: 'bass', tint: 20, pads: [33, 36, 38, 40, 41, 43, 45, 48].map((n) => ({ name: NOTE[n % 12], n: [n] })) },
-    tune: { name: 'Tune', word: 'tune', tint: 175, pads: [69, 72, 74, 76, 79, 81, 84, 86, 88, 91, 93, 96].map((n) => ({ name: NOTE[n % 12], n: [n] })) }
+    chords: { name: 'Chords', word: 'chords', tint: 265, get pads() { return padList('chords'); } },
+    bass: { name: 'Bass', word: 'bass', tint: 20, get pads() { return padList('bass'); } },
+    tune: { name: 'Tune', word: 'tune', tint: 175, get pads() { return padList('tune'); } }
   };
   let job = 'beat', on = true, kept = [], now = {}, takes = {}, past = [], undo = [], settled = 0, shrink = null, tick = true, who = 0, build = { r: -1, ch: null }, ghost = null, wasUp, wl = null, downs = {}, open = true;
   const people = [], my = () => people[who] || { name: '', col: COLS[0] }, tidy = (v) => String(v || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3);
@@ -23,14 +36,14 @@
   const quieter = () => 1 / Math.sqrt(Math.max(1, all().length * 0.5));   // six parts are about as loud as two
   function play(j, h, t, held) {   // held: a finger is on it, so it rings until it lifts
     const len = held ? null : h.len * core.stepDur() * 0.95, v = (h.loud ? 1.4 : 1) * quieter();
-    if (j === 'beat') { const p = pads[h.i]; if (!HAND(p.k)) padSound(Object.assign({}, p, { v: p.v * v }), false, t); return null; }
-    const p = JOBS[j].pads[h.i], s = j === 'chords' ? (SS.find('epiano') ? 'sepiano' : 'v0') : j === 'bass' ? 'v2' : 'v5'; seat = j === 'bass' ? 0 : j === 'chords' ? 1 : 2;
-    return p.n.map((n) => one(s, n, t, len, { loud: v * (j === 'chords' ? 0.55 : j === 'bass' ? 1 : 0.9) }));
+    if (j === 'beat') { const p = h.p || pads[h.i]; if (!held) t += behind(p); if (!HAND(p.k)) padSound(Object.assign({}, p, { v: p.v * v }), false, t); return null; }
+    const s = h.s, notes = j === 'chords' ? chordAt(h.i, h.c)[1] : [noteAt(j, h.i, h.o)], roll = j === 'chords' && h.c === 4 ? 2 * core.stepDur() : 0; seat = j === 'bass' ? 0 : j === 'chords' ? 1 : 2;
+    return notes.map((n, k) => one(s, n, t + k * roll, len && Math.max(len - k * roll, core.stepDur()), { loud: v * (j === 'chords' ? 0.55 : j === 'bass' ? 1 : 0.9) }));
   }
   const lag = () => { const c = core.ctx(); return c ? (c.outputLatency || 0.025) + (c.baseLatency || 0.005) : 0; };   // you play along to what you hear, and that comes out a little late
   function at() { const a = core.nowAbs(); return a == null ? null : a - lag() / core.stepDur(); }
   function press(id, i, loud) {
-    const c = core.ctx() || core.initAudio() || core.ctx(), h = { i, loud: !!loud, len: job === 'beat' ? 1 : 2, off: 0 }, a = at();
+    const c = core.ctx() || core.initAudio() || core.ctx(), h = { i, loud: !!loud, len: job === 'beat' ? 1 : 2, off: 0, s: set.snd[job], o: set.oct[job], c: set.kind }, a = at();
     if (job === 'bass') Object.keys(downs).forEach((k) => { if (downs[k].j === 'bass') lift(k); });   // one note at a time
     downs[id] = { j: job, v: play(job, h, c.currentTime, true), h, t: c.currentTime, el: $('pg').children[place(i)] }; if (downs[id].el) downs[id].el.classList.add('lit'); P.wake();   // the sound goes first, everything else after
     if (a == null || !on) return; const q = Math.max(0, Math.round(a)), r = Math.floor(q / ROUND); h.at = q % ROUND; h.off = a - q;   // a tap just before the 1 counts as the 1
@@ -50,12 +63,12 @@
   // ---------- parts ----------
   const LOW = [35, 36, 41, 43, 45, 47], MID = [37, 38, 39, 40, 48, 50];
   function look(j, h) {   // how a hit is drawn: low, middle or high, and how loud
-    const p = j === 'beat' ? pads[h.i] : null, lv = p ? (p.k !== 'd' ? 2 : LOW.includes(p.n) ? 1 : MID.includes(p.n) ? 2 : 3) : 1 + Math.min(2, Math.floor(h.i / JOBS[j].pads.length * 3));
+    const p = j === 'beat' ? h.p || pads[h.i] : null, lv = p ? (p.k !== 'd' ? 2 : LOW.includes(p.n) ? 1 : MID.includes(p.n) ? 2 : 3) : 1 + Math.min(2, Math.floor(h.i / (j === 'tune' ? 12 : 8) * 3));
     return { at: h.at, lv, loud: p ? clamp(p.v / 10 + (h.loud ? 0.3 : 0), 0.2, 1) : 0.6, len: p ? 1 : h.len };
   }
-  function part(j, hits) { const o = people[hits[0].who] || my(); return { job: j, hits, dance: { ch: D.make(hits.map((h) => look(j, h)), o.col), name: o.name, now: true } }; }
+  function part(j, hits) { const o = people[hits[0].who] || my(); return { job: j, hits, dance: { ch: D.make(hits.map((h) => look(j, h)), o.col), now: true }, who: o.name }; }
   function marks() { const r = Math.floor(Math.round(at() || 0) / ROUND), T = takes[r], l = []; if (T) Object.keys(T).forEach((j) => T[j].forEach((h) => l.push(look(j, h)))); build = { r, ch: l.length ? D.make(l, my().col) : null }; }
-  function save() { undo.push({ kept: kept.slice(), now: Object.assign({}, now), past: past.slice() }); if (undo.length > 30) undo.shift(); }
+  function save() { undo.push({ kept: kept.slice(), now: Object.assign({}, now), past: past.slice(), key: set.key, scale: set.scale, rec: set.rec, bpm: core.state.bpm, swing, lazy }); if (undo.length > 30) undo.shift(); }
   function retire(p) { if (!p) return; past.push(Object.assign({}, p.dance, { now: false, pic: null, key: '' })); while (past.length + all().length > 48) past.shift(); }
   function settle(r) {
     if (build.r !== r) build.ch = null;
@@ -72,8 +85,12 @@
     gone(); if (i !== who) { const l = Object.keys(now).filter((j) => now[j]); if (l.length) { save(); l.forEach((j) => { kept.push(now[j]); now[j] = null; }); } who = i; shrink = null; say(my().name + (kept.length ? ', you’re on. Play something on top.' : ', you’re on.')); } draw();
   }
   function add(v) { v = tidy(v); if (!v) return; const i = people.findIndex((p) => p.name === v); if (i >= 0) return turn(i); if (people.length >= 8) return say('Eight people is the most.'); people.push({ name: v, col: COLS[people.length] }); if (people.length > 1) turn(people.length - 1); else draw(); }
-  function out(p) { save(); kept = kept.filter((x) => x !== p); Object.keys(now).forEach((j) => { if (now[j] === p) now[j] = null; }); say((p.dance.name ? p.dance.name + '’s ' : 'That ') + JOBS[p.job].word + (p.job === 'chords' ? ' are out.' : ' is out.') + ' Tap Undo to bring ' + (p.job === 'chords' ? 'them' : 'it') + ' back.'); draw(); }
-  function back() { const u = undo.pop(); if (!u) return; kept = u.kept; now = u.now; past = u.past; shrink = null; say('Put back.'); draw(); }
+  function out(p) { save(); kept = kept.filter((x) => x !== p); Object.keys(now).forEach((j) => { if (now[j] === p) now[j] = null; }); say((p.who ? p.who + '’s ' : 'That ') + JOBS[p.job].word + (p.job === 'chords' ? ' are out.' : ' is out.') + ' Tap Undo to bring ' + (p.job === 'chords' ? 'them' : 'it') + ' back.'); draw(); }
+  function back() { const u = undo.pop(); if (!u) return; kept = u.kept; now = u.now; past = u.past; set.key = u.key; set.scale = u.scale; set.rec = u.rec; swing = u.swing; lazy = u.lazy; if (core.state.bpm !== u.bpm) core.setTempo(u.bpm); shrink = null; say('Put back.'); tools(); lay(); draw(); }
+  function menuBeat(i) {   // a beat from the same list as Keys and Steps. It brings its speed, key, scale, swing and lazy with it
+    const X = SonicRecords.all[i - 1]; if (!X) { set.rec = 0; return; } const L = SonicRecords.loop(X), hits = []; L.beat.forEach((row, k) => { const q = L.pads[k] || L.pads[String(k)], p = q ? (q[0] === 'd' ? { k: 'd', n: q[1], name: q[2], c: q[3], v: q[4] } : null) : pads[k].k === 'd' ? pads[k] : null; if (p) row.forEach((v, n) => { if (v && n < ROUND) hits.push({ i: k, p, at: n, len: 1, loud: v === 2, off: 0, who }); }); });
+    if (!hits.length) return; if (!now.beat && all().length >= MOST) { say('Six parts is the most. Tap a dancer to take one out.'); return tools(); } save(); SS.load(core.ctx(), 'drums'); const old = now.beat; now.beat = part('beat', hits); retire(old); set.rec = i; set.key = X.key; set.scale = X.scale; swing = X.lazy || 0; lazy = X.back || 0; core.setTempo(X.bpm); say(X.name + (i > SonicRecords.list.length ? '' : ' style') + '. To hear the real thing, look for ' + X.hear + '.'); tools(); lay(); draw();
+  }
 
   // ---------- the screen ----------
   const css = document.createElement('style'); css.textContent =
@@ -81,27 +98,36 @@
     '#room button{font:800 15px system-ui,sans-serif;color:#fff;border:0;border-radius:11px;min-height:44px;padding:0 8px;background:#1f2937;cursor:pointer;touch-action:manipulation}#room button:disabled{opacity:.4}' +
     '#rb{position:absolute;left:22px;right:22px;bottom:calc(20px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px}#rs{min-height:20px;text-align:center;font-weight:600;font-size:14px;color:#e2e8f0;text-shadow:0 0 6px #0a0c11,0 0 6px #0a0c11}' +
     '#pg{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;touch-action:none}#room #pg button{height:var(--ph);min-height:44px;background:var(--c);color:#14101c;font-size:13px;line-height:1.1;padding:2px;overflow:hidden;opacity:.86;touch-action:none}#room #pg button.lit{opacity:1;background:#fff}' +
-    '.rr{display:grid;gap:6px;grid-auto-flow:column;grid-auto-columns:1fr}#rj button.has{box-shadow:inset 0 -5px 0 ' + COLS[0] + '}#rj button[aria-pressed=true]{background:#f1f5f9;color:#111}#room #on[aria-pressed=false]{background:' + GREY + '}' +
+    '#rc{display:flex;gap:6px}#rc label{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:2px;font:600 11px system-ui,sans-serif;color:#94a3b8}#rc select{width:100%;min-width:0;height:36px;box-sizing:border-box;border:1px solid #334155;border-radius:9px;background:#111827;color:#f1f5f9;font:700 16px system-ui,sans-serif;padding:0 4px;text-overflow:ellipsis}#rc input{width:100%;min-width:0;height:36px;margin:0;accent-color:' + COLS[0] + '}#rc .w{flex:1.7 1 0}' +
+    '#rc span{white-space:nowrap}#rz{display:flex;flex-direction:column;gap:8px}.rr{display:grid;gap:6px;grid-auto-flow:column;grid-auto-columns:1fr}#rj button.has{box-shadow:inset 0 -5px 0 ' + COLS[0] + '}#rj button[aria-pressed=true]{background:#f1f5f9;color:#111}#room #on[aria-pressed=false]{background:' + GREY + '}' +
     '#rt{position:absolute;right:20px;top:calc(20px + env(safe-area-inset-top));display:flex;gap:6px;align-items:center}#ppl{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;max-width:calc(100vw - 250px)}#ppl::-webkit-scrollbar{display:none}#room #ppl button{flex:none;min-width:48px;border:2px solid var(--c);color:var(--c);background:#0a0c11cc}#room #ppl button[aria-pressed=true]{background:var(--c);color:#111}#room.quiet #ppl button[aria-pressed=true]{background:#64748b;border-color:#64748b}#room input.ini{font:800 24px system-ui,sans-serif;width:120px;min-height:52px;box-sizing:border-box;text-align:center;letter-spacing:.1em;color:#fff;background:#1f2937;border:2px solid #475569;border-radius:14px;text-transform:uppercase}#nw{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;background:rgba(10,12,17,.9)}#nw[hidden]{display:none}#nw p{margin:0;font-size:18px}#rt button{min-width:44px;background:#1f2937cc}' +
     '#go0{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:28px;background:rgba(10,12,17,.86)}#go0[hidden]{display:none}#room #go0 button{background:' + COLS[0] + ';color:#111;font-size:22px;min-height:72px;min-width:200px;border-radius:36px}#go0 p{margin:0;max-width:320px;font-weight:500;line-height:1.45;color:#cbd5e1}' +
     '#rm{position:absolute;right:20px;top:calc(72px + env(safe-area-inset-top));width:min(300px,calc(100vw - 40px));box-sizing:border-box;padding:14px;border-radius:16px;background:#111827;border:1px solid #334155;display:flex;flex-direction:column;gap:12px}#rm[hidden]{display:none}#rm label{display:flex;align-items:center;gap:10px}#rm input[type=range]{flex:1;min-width:0;height:36px;accent-color:' + COLS[0] + '}' +
-    '@media (orientation:landscape) and (max-height:600px){#rb{left:46%;gap:6px}#room button{min-height:38px}#rs{min-height:18px;font-size:13px}}@media (min-width:700px) and (min-height:601px){#rb{max-width:620px;margin:0 auto}}';
+    '@media (orientation:landscape) and (max-height:600px){#rb{left:46%;gap:6px}#room button{min-height:38px}#rs{min-height:18px;font-size:13px}#rc span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}#rz{flex-direction:row;gap:6px}#rz .rr{flex:4 1 0}#rz .rr+.rr{flex:3 1 0}#room #rz button{font-size:12px;padding:0 2px}}@media (max-height:620px) and (orientation:portrait){#rb,#rz{gap:6px}#rc span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}}@media (min-width:700px) and (min-height:601px){#rb{max-width:620px;margin:0 auto}}';
   document.head.appendChild(css);
   const R = document.createElement('div'); R.id = 'room'; R.setAttribute('role', 'dialog'); R.setAttribute('aria-modal', 'true'); R.setAttribute('aria-label', 'Play screen');
   R.innerHTML = '<canvas aria-hidden="true"></canvas><canvas aria-hidden="true"></canvas><div id="rt"><div id="ppl" role="group" aria-label="Who’s playing"></div><button type="button" id="rplus" aria-label="Add somebody">＋</button><button type="button" id="rmB" aria-label="More" aria-expanded="false">⋯</button><button type="button" id="rx" aria-label="Leave">✕</button></div>' +
-    '<div id="rb"><div id="rs" role="status"></div><div id="pg" role="group" aria-label="Pads"></div><div class="rr" id="rj" role="group" aria-label="What you’re playing"></div><div class="rr"><button type="button" id="rk">Keep it</button><button type="button" id="ra">Try again</button><button type="button" id="ru">Undo</button></div></div>' +
-    '<div id="rm" hidden><label>Slow <input type="range" id="rbpm" min="50" max="140" aria-label="Speed"> Fast</label><button type="button" id="on" aria-pressed="true">Just listen</button><button type="button" id="rtk"></button><button type="button" id="rn">Start again</button></div>' +
+    '<div id="rb"><div id="rs" role="status"></div><div id="pg" role="group" aria-label="Pads"></div><div id="rc" role="group" aria-label="Sound"></div><div id="rz"><div class="rr" id="rj" role="group" aria-label="What you’re playing"></div><div class="rr"><button type="button" id="rk">Keep it</button><button type="button" id="ra">Try again</button><button type="button" id="ru">Undo</button></div></div></div>' +
+    '<div id="rm" hidden><label>Stick man <input type="range" id="rp" min="0" max="100" aria-label="Stick man to Picasso"> Picasso</label><label>Slow <input type="range" id="rbpm" min="50" max="140" aria-label="Speed"> Fast</label><button type="button" id="on" aria-pressed="true">Just listen</button><button type="button" id="rtk"></button><button type="button" id="rn">Start again</button></div>' +
     '<div id="nw" hidden><p>Who’s next?</p><input class="ini" id="nwI" maxlength="3" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC" aria-label="Their initials"><div class="rr"><button type="button" id="nwX">Cancel</button><button type="button" id="nwGo">They’re on</button></div></div>' +
     '<div id="go0"><input class="ini" id="rme" maxlength="3" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC" aria-label="Your initials"><button type="button" id="rgo">▶ Play</button><p>Put your initials in, then tap the pads. A light draws you while you play. When the border closes, it plays back and your drawing dances to it.</p></div>';
   document.body.appendChild(R); const [bg, cv] = R.querySelectorAll('canvas'), g = cv.getContext('2d'), bc = bg.getContext('2d'); document.body.classList.add('rooming'); let drawn = '', rbTop = 0, cw = 0, ch = 0, W = 0, H = 0, sayT = 0;
-  Object.keys(JOBS).forEach((j) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = JOBS[j].name; b.onclick = () => { Object.keys(downs).forEach(lift); job = j; lay(); draw(); }; b.dataset.j = j; $('rj').appendChild(b); });
+  Object.keys(JOBS).forEach((j) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = JOBS[j].name; b.onclick = () => { Object.keys(downs).forEach(lift); job = j; tools(); lay(); draw(); }; b.dataset.j = j; $('rj').appendChild(b); });
   const place = (i) => { const n = job === 'beat' ? 16 : JOBS[job].pads.length; return n - 4 - (i >> 2) * 4 + (i & 3); };   // low sounds at the bottom
   function say(w) { $('rs').textContent = w; clearTimeout(sayT); sayT = setTimeout(() => { $('rs').textContent = ''; }, 5000); }
+  function tools() {   // the row above the pads: what this job can change
+    const box = $('rc'); box.textContent = ''; const add = (name, el, w) => { const l = document.createElement('label'), n = document.createElement('span'); n.textContent = name; if (w) l.className = 'w'; l.append(n, el); box.appendChild(l); return el; }, sel = (name, list, v, f, w) => { const s = document.createElement('select'); list.forEach((x, i) => s.add(new Option(x[0], x[1] == null ? i : x[1]))); s.value = v; s.onchange = () => { f(s.value); s.blur(); }; return add(name, s, w); }, slide = (name, v, f) => { const r = document.createElement('input'); r.type = 'range'; r.min = 0; r.max = 10; r.value = v; r.oninput = () => f(+r.value); add(name, r); };
+    if (job === 'beat') { const s = sel('Beat', [['My own', 0]], 0, (v) => menuBeat(+v), true), g = ['Drum beats', 'Lo-fi', 'In the style of'].map((w) => { const x = document.createElement('optgroup'); x.label = w; s.appendChild(x); return x; }); SonicRecords.all.forEach((X, i) => g[SonicRecords.lofi.includes(X) ? 1 : i < SonicRecords.list.length ? 2 : 0].appendChild(new Option(X.name, i + 1))); s.value = set.rec; slide('Swing', swing, (v) => { swing = v; }); return slide('Lazy', lazy, (v) => { lazy = v; }); }
+    sel('Key', NOTE.map((n) => [n]), set.key, (v) => { set.key = +v; lay(); hear(); }); const sc = document.createElement('select'); SonicPage.scaleMenu(sc); Array.from(sc.querySelectorAll('option')).forEach((o) => { o.value = SC[+o.value].id; }); sc.value = set.scale; sc.onchange = () => { set.scale = sc.value; sc.blur(); lay(); hear(); }; add('Scale', sc, true);
+    if (job === 'chords') sel('Chord', KINDS.map((x) => [x[0]]), set.kind, (v) => { set.kind = +v; lay(); hear(); }, true); else sel('Octave', [['Low', -1], ['Mid', 0], ['High', 1]], set.oct[job], (v) => { set.oct[job] = +v; hear(); });
+    const s = document.createElement('select'); menu(s, set.snd[job], true); s.onchange = () => { const v = s.value; if (v[0] === 's') { say('Getting the sound…'); SS.load(core.initAudio() || core.ctx(), v.slice(1)).then((ok) => { if (ok === false) return say('That sound didn’t load. Try again.'); say(''); set.snd[job] = v; hear(); }); } else { set.snd[job] = v; hear(); } s.blur(); }; add('Sound', s, true);
+  }
+  function hear() { if (!core.ctx() || $('go0').hidden === false) return; play(job, { i: 0, s: set.snd[job], o: set.oct[job], c: set.kind, len: 3 }, core.ctx().currentTime); }   // one note, so you know what you picked
   function lay() {   // the pads for this job, and how big they can be
     const box = $('pg'), list = job === 'beat' ? pads : JOBS[job].pads, n = list.length, els = []; box.textContent = ''; W = innerWidth; H = innerHeight;
     list.forEach((p, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = p.name; b.dataset.i = i; if (p.name.split(' ').some((w) => w.length > 8)) b.style.fontSize = Math.min(13, (innerWidth > innerHeight ? innerWidth * 0.5 : innerWidth) / 36) + 'px'; b.style.setProperty('--c', job === 'beat' ? COLORS[p.c] : 'hsl(' + (JOBS[job].tint + (i & 3) * 9) + ',75%,' + (62 + (i >> 2) * 6) + '%)'); if (job === 'beat' && HAND(p.k)) b.disabled = true;
       b.onpointerdown = (e) => { if (e.button) return; e.preventDefault(); try { b.releasePointerCapture(e.pointerId); } catch (x) {} press(e.pointerId, i); }; b.oncontextmenu = (e) => e.preventDefault(); b.onclick = (e) => { if (e.detail === 0) { press('c', i); lift('c'); } }; els[place(i)] = b; });
-    els.forEach((b) => box.appendChild(b)); const wide = W > H && H <= 600, rows = n / 4, room = wide ? H - 170 : H * 0.36; box.style.setProperty('--ph', Math.round(clamp((room - (rows - 1) * 7) / rows, wide ? 34 : 44, 200)) + 'px');
+    els.forEach((b) => box.appendChild(b)); const wide = W > H && H <= 600, rows = n / 4, room = wide ? H - 210 : H * (H < 620 ? 0.3 : 0.34); box.style.setProperty('--ph', Math.round(clamp((room - (rows - 1) * 7) / rows, wide ? 34 : 44, 200)) + 'px');
     rbTop = $('rb').offsetTop; cw = wide ? Math.ceil(W * 0.45) : W; ch = wide ? H : Math.min(H, rbTop + 14);   // the dancers only get the part of the screen they use: a big picture makes the phone slow to notice a finger
     [[cv, Math.min(1.5, devicePixelRatio || 1), cw, ch], [bg, 1, W, H]].forEach((x) => { const w = Math.round(x[2] * x[1]), h = Math.round(x[3] * x[1]); if (x[0].width !== w || x[0].height !== h) { x[0].width = w; x[0].height = h; } x[0].style.width = x[2] + 'px'; x[0].style.height = x[3] + 'px'; }); drawn = '';
   }
@@ -112,15 +138,15 @@
   function frame(ms) {
     if (!open) return; setTimeout(() => requestAnimationFrame(frame), core.isPlaying() ? 32 : 120);   // ask for a picture only when one is due, so the phone is free to notice a finger in between
     if (W !== innerWidth || H !== innerHeight) lay();
-    const a = Math.max(0, at() || 0), going = core.isPlaying(), u = going ? (a % ROUND) / ROUND : 0, d = cv.width / cw, col = on ? my().col : GREY, wide = W > H && H <= 600, top = 74, bot = (wide ? H - 20 : rbTop) - 18, sw = wide ? W * 0.45 : W;
+    const a = Math.max(0, at() || 0), going = core.isPlaying(), u = going ? (a % ROUND) / ROUND : 0, d = cv.width / cw, col = on ? my().col : GREY, wide = W > H && H <= 600, top = 74, bot = (wide ? H - 20 : rbTop) - 8, sw = wide ? W * 0.45 : W;
     // the border, the glow and the number only change a few times a beat, so they have a picture of their own
     const big = clamp(Math.min(W, H) * 0.2, 54, 110), b16 = Math.floor(u * 16), f = u * 16 % 1, ph = f < 0.16 ? 0 : f < 0.4 ? 0.3 : 0.9, key = [b16, ph, col, going, W, H].join(); if (key !== drawn) {
       drawn = key; const z = bg.width / W, v = going ? (b16 + ph) / 16 : 0; bc.setTransform(z, 0, 0, z, 0, 0); bc.globalAlpha = 1; bc.fillStyle = '#0a0c11'; bc.fillRect(0, 0, W, H); if (going) { D.glow(bc, W, H, v, col); bc.globalAlpha = 1; bc.font = '800 ' + big + 'px system-ui,sans-serif'; bc.textAlign = 'left'; bc.fillStyle = '#fff'; bc.fillText(b16 % 4 + 1, 28, 22 + big * 0.78); } D.border(bc, W, H, v, col);
     }
-    g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, cw, ch); const k = Math.min(3, (bot - top) / 145), px = sw / 2, side = Math.max(48, sw / 2 - 42 * k - 16), y0 = Math.max(top, 30 + big * 0.9), t = calm ? 0 : a % ROUND;
-    const ds = past.concat(all().map((p) => p.dance)); if (ds.length) D.floor(g, [[16, y0, side, bot + 6 - y0], [sw - 16 - side, y0, side, bot + 6 - y0]], ds, t, clamp(side / 92, 0.3, 0.9), d);
-    if (!going) return; if (shrink && u < 0.12 && shrink.spot && !calm) { const s = shrink.spot, e = (1 - u / 0.12) * (1 - u / 0.12); D.draw(g, s[0] + (px - s[0]) * e, s[1] + (bot - s[1]) * e, s[2] + (k - s[2]) * e, shrink.ch, t, {}); }   // last round's drawing goes to the side
-    else if (on) { if (!ghost || ghost.col !== col) ghost = D.make([], col); D.draw(g, px, bot, k, build.ch || ghost, t, { upto: a % ROUND }); }
+    g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, cw, ch); const crowd = past.length + all().length, k = Math.min(3, (bot - top) / (crowd ? 168 : 152)), px = sw / 2, t = calm ? 0 : a % ROUND;
+    const ds = past.concat(all().map((p) => p.dance)); if (ds.length) { const mine = going && on && !shrink ? build.ch || ghost : null; D.floor(g, { w: sw - 14, h: bot + 6, no: [[0, 0, sw, wide ? 66 : 68], [0, 0, 30 + big * 0.62, 26 + big * 0.85], [0, 0, 16, bot + 6]] }, mine || on && going ? { ch: mine || ghost || (ghost = D.make([], col)), x: px, y: bot, s: k } : null, ds, t, clamp(Math.min(sw / 430, (bot - top) / 300), 0.34, 0.8), d); }
+    if (!going) return; if (shrink && u < 0.12 && shrink.spot && !calm) { const s = shrink.spot, e = (1 - u / 0.12) * (1 - u / 0.12); D.draw(g, s[0] + (px - s[0]) * e, s[1] + (bot - s[1]) * e, s[2] + (k - s[2]) * e, shrink.ch, t, { groove: 0.8 }); }   // last round's drawing goes to the side
+    else if (on) { if (!ghost || ghost.col !== col) ghost = D.make([], col); D.draw(g, px, bot, k, build.ch || ghost, t, { upto: a % ROUND, groove: calm ? 0 : 1.15 }); }
   }
   cv.onpointerdown = (e) => { let best = null, far = 44; all().forEach((p) => { const s = p.dance.spot; if (!s) return; const q = Math.hypot(e.clientX - s[0], e.clientY - (s[1] - 55 * s[2])); if (q < far) { far = q; best = p; } }); if (best) out(best); };
   const up = (e) => lift(e.pointerId); ['pointerup', 'pointercancel'].forEach((n) => addEventListener(n, up)); const gone = () => Object.keys(downs).forEach(lift); addEventListener('blur', gone);
@@ -131,14 +157,15 @@
   const seen = () => { if (!document.hidden && open && core.isPlaying()) awake(); }; document.addEventListener('visibilitychange', seen);
   function fresh() { kept = []; now = {}; takes = {}; past = []; undo = []; settled = 0; shrink = null; }
   function start() { const v = tidy($('rme').value); if (v) try { localStorage.setItem('sonic-initials', v); } catch (e) {} if (!people.length) add(v || 'ME'); $('rme').blur(); P.wake(); core.initAudio(); SS.load(core.ctx(), 'epiano'); wasUp = window.sonicStayUp; window.sonicStayUp = true; if (core.isPlaying()) core.stop(); fresh(); core.play(); settled = Math.floor(Math.max(0, core.nowAbs() || 0) / ROUND); $('go0').hidden = true; awake(); draw(); say('Tap the pads. Everything you play goes in.'); }
-  function leave() { open = false; gone(); core.stop(); window.sonicStayUp = wasUp; if (wl) wl.release().catch(() => {}); window.sonicRoom = null; document.body.classList.remove('rooming'); document.removeEventListener('keydown', kd, true); document.removeEventListener('keyup', ku, true); document.removeEventListener('visibilitychange', seen); R.remove(); css.remove(); }
+  function leave() { open = false; gone(); core.stop(); window.sonicStayUp = wasUp; kc('sw').value = swing; kc('lz').value = lazy; if (wl) wl.release().catch(() => {}); window.sonicRoom = null; document.body.classList.remove('rooming'); document.removeEventListener('keydown', kd, true); document.removeEventListener('keyup', ku, true); document.removeEventListener('visibilitychange', seen); R.remove(); css.remove(); }
   try { $('rme').value = tidy(localStorage.getItem('sonic-initials')); } catch (e) {}
   const ask = (o) => { $('nw').hidden = !o; if (o) { gone(); $('nwI').value = ''; $('nwI').focus(); } }, yes = () => { const v = $('nwI').value; $('nwI').blur(); ask(false); add(v); }; $('rplus').onclick = () => ask(true); $('nwX').onclick = () => ask(false); $('nwGo').onclick = yes; $('nwI').onkeydown = (e) => { if (e.key === 'Enter') yes(); }; $('rme').onkeydown = (e) => { if (e.key === 'Enter') start(); };
   $('rgo').onclick = start; $('rx').onclick = leave; $('rk').onclick = keep; $('ra').onclick = again; $('ru').onclick = back;
   $('rmB').onclick = () => { const m = $('rm'); m.hidden = !m.hidden; $('rmB').setAttribute('aria-expanded', String(!m.hidden)); $('rbpm').value = core.state.bpm; };
+  let pic = 1; try { const v = localStorage.getItem('sonic-picasso'); if (v != null) pic = clamp(+v || 0, 0, 1); } catch (e) {} D.style(pic); $('rp').value = pic * 100; $('rp').oninput = () => { pic = $('rp').value / 100; D.style(pic); try { localStorage.setItem('sonic-picasso', pic); } catch (e) {} };
   $('rbpm').oninput = () => core.setTempo(+$('rbpm').value);
   $('on').onclick = () => { on = !on; $('rm').hidden = true; draw(); say(on ? 'You’re on. What you play goes in.' : 'Only you hear this. Nothing goes in until you tap Play along.'); }; $('rtk').onclick = () => { tick = !tick; draw(); };
   $('rn').onclick = () => { $('rm').hidden = true; if (!all().length) return; save(); all().forEach(retire); kept = []; now = {}; say('All clear. Tap Undo to bring it back.'); draw(); };
   window.sonicRoom = { step, leave, state: () => ({ people, who, kept, now, past, takes, settled, at: at() }) };
-  lay(); draw(); requestAnimationFrame(frame); $('rgo').focus();
+  tools(); lay(); draw(); requestAnimationFrame(frame); $('rgo').focus();
 })();

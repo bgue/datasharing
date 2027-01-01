@@ -5,8 +5,10 @@
    The line goes where the beat goes. A low sound is a big loop, a middle one a swerve, a high one a small curl, each where it falls in time. Where nobody plays, the light goes dim.
    The pose comes from the same hits. When it plays back, each loop lights up on its own sound and the body dances to it.
    make(hits, colour)                      hits: [{ at 0-63, lv 1 low to 3 high, loud 0-1, len }]
-   draw(c, x, y, s, who, t, o)             feet at x, y. t: where we are, in steps. o: { upto: steps drawn so far, dim, name }
-   floor(c, [[x, y, w, h]], list, t, big, dpr)   list: [{ ch, now, name }]. They shrink until everybody fits
+   style(m)                                0 stick man to 1 Picasso. It's the same line, so the slider can sit anywhere between
+   draw(c, x, y, s, who, t, o)             feet at x, y. t: where we are, in steps. o: { upto: steps drawn so far, dim, groove: how hard it dances to the beat }
+   floor(c, room, big, list, t, size, dpr)   room: { w, h, no: [[x, y, w, h]] }. big: { ch, x, y, s }, the drawing in the middle. list: [{ ch, now }]
+                                           Small ones go in the gaps round the big one. They stay where they are until it needs the space, then walk somewhere else. They shrink until everybody fits
    glow(c, w, h, u, colour), border(c, w, h, u, colour)   four sides are four bars, a piece for every beat
    ============================================================ */
 (function () {
@@ -19,7 +21,7 @@ function pieces(w,h,f){for(let n=0;n<4;n++){const p=even(side(w,h,9,20,n),201),g
 function glow(c,w,h,u,col){const now=Math.floor(u*16),f=u*16%1;pieces(w,h,(k,n,p)=>{if(k>now)return;const hit=k==now?1-f*.6:0,d=34+hit*34,x0=Math.min(...p.map(z=>z[0])),x1=Math.max(...p.map(z=>z[0])),y0=Math.min(...p.map(z=>z[1])),y1=Math.max(...p.map(z=>z[1])),g=n==0?c.createLinearGradient(0,0,0,d):n==1?c.createLinearGradient(w,0,w-d,0):n==2?c.createLinearGradient(0,h,0,h-d):c.createLinearGradient(0,0,d,0);
  [[0,.5],[.35,.2],[.7,.05],[1,0]].forEach(([t,v])=>{c.globalAlpha=1;g.addColorStop(t,col+Math.round(255*Math.min(1,v*(1+hit*.7))).toString(16).padStart(2,'0'))});c.fillStyle=g;n==0?c.fillRect(x0,0,x1-x0,d):n==1?c.fillRect(w-d,y0,d,y1-y0):n==2?c.fillRect(x0,h-d,x1-x0,d):c.fillRect(0,y0,d,y1-y0)})}
 function border(c,w,h,u,col){const now=Math.floor(u*16),f=u*16%1;c.lineCap=c.lineJoin='round';pieces(w,h,(k,n,p)=>{const go=(wd,cl,al)=>{c.lineWidth=wd;c.strokeStyle=cl;c.globalAlpha=al;c.beginPath();p.forEach((z,i)=>i?c.lineTo(...z):c.moveTo(...z));c.stroke()};if(k>now)return go(3,'#475569',.7);const hit=k==now?1-f*.6:0;go(7+hit*4,col,1);if(hit)go(4,'#fff',hit*.9)});c.globalAlpha=1}
-const lerp = (a, b, t) => a + (b - a) * t, TAU = Math.PI * 2;
+const lerp = (a, b, t) => a + (b - a) * t, TAU = Math.PI * 2; let M = 1;
 function make(hits, col) {
   const bar = [[], [], [], []], count = {}, ch = { col, bar, seed: 7 }; ch.hits = hits.slice().sort((a, b) => a.at - b.at).map((h, k) => { const n = count[h.lv] = (count[h.lv] || 0) + 1, q = Object.assign({}, h, { k, side: n % 2 ? -1 : 1 }); bar[h.at >> 4].push(q); ch.seed = (ch.seed * 31 + h.at * 7 + h.lv * 3) % 9973; return q; });
   const r = (n) => { const v = Math.sin((ch.seed + 1) * (n + 1) * 12.9898) * 43758.5453; return v - Math.floor(v); }, off = ch.hits.filter((h) => h.at % 4).length / (ch.hits.length || 1), mean = (l, d) => l.length ? l.reduce((s, h) => s + h.lv, 0) / l.length : d, half = (l, i) => l.filter((h) => h.at % 16 > 7 === !!i);
@@ -29,25 +31,31 @@ function make(hits, col) {
   ch.leg = [0, 1].map((i) => { const l = bar[2 + i], low = l.filter((h) => h.lv === 1).length; return [9 + Math.min(4, low) * 4 + r(7 + i) * 6, l.length && off > 0.35 && r(9 + i) > 0.45 ? 14 + r(11) * 20 : 0]; }); if (ch.leg[0][1] && ch.leg[1][1]) ch.leg[1][1] = 0;
   ch.end = r(12); return ch;
 }
-function pose(ch, t, live, still) {
-  const q = { sq: 0, hip: 0, tilt: ch.lean, nod: 0, arm: [0, 0], lift: [0, 0], e: [] };
+function pose(ch, t, live, still, groove) {
+  const q = { sq: 0, hip: 0, tilt: 0, nod: 0, arm: [0, 0], lift: [0, 0], e: [] };
   if (!still) ch.hits.forEach((h) => {
     const age = ((t - h.at + 1) % 64 + 64) % 64 - 1, len = Math.min(h.len || 1, 8) - 1; if (age > len + 10 || (live && age < 0)) return; const e = age < 0 ? (age + 1) * (age + 1) * 0.7 : age < len ? 1 : Math.exp(-(age - len) * 0.5), v = e * (0.55 + h.loud * 0.6), i = h.side > 0 ? 1 : 0; q.e[h.k] = age < 0 ? 0 : e;
-    if (h.lv === 1) { if (age < 0) q.lift[i] = Math.max(q.lift[i], (age + 1) * 16); else { q.sq += v * 12; q.hip += h.side * v * 7; } } else if (h.lv === 2) { q.tilt += h.side * v * 0.16; q.arm[i] += v * 0.9; } else { q.nod += h.side * v * 0.22; q.arm[i] += v * 0.45; }
+    if (h.lv === 1) { if (age < 0) q.lift[i] = Math.max(q.lift[i], (age + 1) * 16); else { q.sq += v * 12; q.hip += h.side * v * 7; } } else if (h.lv === 2) { q.tilt += h.side * v * 0.16; q.arm[i] += v * 0.9; } else { q.nod += h.side * v * 0.06; q.arm[i] += v * 0.6; }
   });
-  q.sq = Math.min(18, q.sq); q.hip = clampd(q.hip, -10, 10); q.tilt = clampd(q.tilt, -0.45, 0.45); q.nod = clampd(q.nod, -0.45, 0.45); q.arm = q.arm.map((v) => Math.min(1.3, v)); return q;
+  if (groove && !still) {   // the beat everybody hears: down on it, up in between, one side and then the other
+    const b = t / 4, n = Math.floor(b), f = b - n, d = n % 2 ? -1 : 1, hit = Math.exp(-f * 3.4), to = f < 0.35 ? 1 : Math.cos((f - 0.35) / 0.65 * Math.PI), big = n % 4 ? 1 : 1.35;
+    q.sq += groove * big * (11 * hit - 2.5 * Math.sin(Math.PI * f)); q.hip += groove * d * to * 7; q.tilt -= groove * d * to * 0.13; q.arm[d > 0 ? 1 : 0] += groove * big * hit * 0.85; q.arm[d > 0 ? 0 : 1] -= groove * hit * 0.3; if (f > 0.5) q.lift[d > 0 ? 0 : 1] += groove * Math.sin((f - 0.5) * TAU) * 13;
+  }
+  q.sq = clampd(q.sq, -4, 20); q.hip = clampd(q.hip, -13, 13); q.turn = clampd(q.tilt, -0.3, 0.3); q.tilt = ch.lean + q.turn; q.nod = clampd(q.nod, -0.1, 0.1); q.arm = q.arm.map((v) => Math.min(1.3, v)); return q;
 }
 // a joint between two ends: bend says which way it goes
 function joint(a, b, l, bend) { const dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 1, h = Math.sqrt(Math.max(4, l * l - d * d / 4)); return [(a[0] + b[0]) / 2 - dy / d * h * bend, (a[1] + b[1]) / 2 + dx / d * h * bend]; }
 function bars(ch, q, t) {   // where the line goes, a list of points for each bar
-  const f = ch.face, sway = Math.sin(t * Math.PI / 8 + ch.seed) * 1.5, hp = [q.hip + sway * 0.3, -52 + q.sq], up = (x, y) => { const c = Math.cos(q.tilt), s = Math.sin(q.tilt); return [hp[0] + x * c + y * -s, hp[1] + x * s + y * c]; }, w = 9 * ch.fat;
-  const R = ch.R, L = R * ch.long, hc = up(sway * 0.4, -38 - L), cn = Math.cos(q.nod + q.tilt * 0.6), sn = Math.sin(q.nod + q.tilt * 0.6), H = (x, y) => { const X = x * R * f, Y = y * L; return [hc[0] + X * cn - Y * sn, hc[1] + X * sn + Y * cn]; };
+  const f = ch.face, sway = Math.sin(t * Math.PI / 8 + ch.seed) * 1.5, hp = [q.hip + sway * 0.3, -52 + q.sq], up = (x, y) => { const c = Math.cos(q.tilt), s = Math.sin(q.tilt); return [hp[0] + x * c + y * -s, hp[1] + x * s + y * c]; }, w = 9 * ch.fat * M;
+  const R = ch.R, L = R * lerp(1, ch.long, M), ht = ch.lean + q.turn * 0.35, hr = 38 + L, ha = q.nod + ch.lean * 0.6 + q.turn * 0.15, hc = [hp[0] * 0.55 + hr * Math.sin(ht), -52 + q.sq * 0.75 - hr * Math.cos(ht)], cn = Math.cos(ha), sn = Math.sin(ha),   // the head stays fairly still over a body that's moving
+    H = (x, y) => { const X = x * R * f, Y = y * L; return [hc[0] + X * cn - Y * sn, hc[1] + X * sn + Y * cn]; };
   const head = [up(f * w * 0.5, -33), H(0.3, 1.15), H(0.72, 0.9), H(0.62, 0.6), H(0.86, 0.48), H(0.72, 0.34), H(1.28, 0.16), H(0.78, -0.26), H(0.42, -0.36), H(0.1, -0.12), H(0.42, 0.04), H(0.62, -0.18), H(0.74, -0.62), H(0.2, -1.08), H(-0.55, -0.95), H(-1, -0.25), H(-0.72, 0.5), H(-0.3, 0.9), up(-f * w * 0.5, -32)];
+  if (M < 1) for (let i = 1; i < 18; i++) { const a = (i - 1) / 16 * TAU, z = H(Math.sin(a), Math.cos(a)); head[i] = [lerp(z[0], head[i][0], M), lerp(z[1], head[i][1], M)]; }   // a stick man's head is round
   const arms = []; [0, 1].forEach((i) => {
-    const d = i ? f : -f, s = up(d * w * 1.25, -30), a = ch.arm[i][0] + q.arm[i], reach = 30 + 5 * Math.cos(a), hd = [s[0] + d * Math.cos(a) * reach + (a > 1 ? -d * 3 : 0), s[1] - Math.sin(a) * reach], el = joint(s, hd, 19 + ch.arm[i][1] * 3, a > 0.2 ? d : -d), n = 2.6 * ch.fat, nx = hd[0] - s[0], ny = hd[1] - s[1], m = Math.hypot(nx, ny) || 1, px = -ny / m * n * d, py = nx / m * n * d;
-    arms.push(s, [el[0] - px, el[1] - py], [hd[0] - px * 0.7, hd[1] - py * 0.7], [hd[0] + nx / m * 6, hd[1] + ny / m * 6 - 1], [hd[0] + px * 1.3, hd[1] + py * 1.3], [el[0] + px * 1.3, el[1] + py * 1.3], up(d * w * 0.95, -22)); if (!i) arms.push(up(0, -25));
+    const d = i ? f : -f, s = up(d * w * 1.25, -30), a = ch.arm[i][0] + q.arm[i], reach = 30 + 5 * Math.cos(a), hd = [s[0] + d * Math.cos(a) * reach + (a > 1 ? -d * 3 : 0), s[1] - Math.sin(a) * reach], el = joint(s, hd, 19 + ch.arm[i][1] * 3, a > 0.2 ? d : -d), n = 2.6 * ch.fat * M, nx = hd[0] - s[0], ny = hd[1] - s[1], m = Math.hypot(nx, ny) || 1, px = -ny / m * n * d, py = nx / m * n * d;
+    arms.push(s, [el[0] - px, el[1] - py], [hd[0] - px * 0.7, hd[1] - py * 0.7], [hd[0] + nx / m * 6 * M, hd[1] + (ny / m * 6 - 1) * M], [hd[0] + px * 1.3, hd[1] + py * 1.3], [el[0] + px * 1.3, el[1] + py * 1.3], up(d * w * 0.95, -22)); if (!i) arms.push(up(0, -25));
   });
-  const leg = (i) => { const d = i ? -f : f, ho = up(d * w * 0.95, -2), hi = [hp[0] + d * 1.5, hp[1] + 5], raise = ch.leg[i][1] + q.lift[i], ft = [hp[0] * 0.3 + d * (ch.leg[i][0] + raise * 0.3), -2 - raise], k = joint([(ho[0] + hi[0]) / 2, ho[1]], ft, 27, -d), n = 3.4 * ch.fat; return { ho, hi, out: [[k[0] + d * n, k[1]], [ft[0] + d * 2, ft[1] - 7], [ft[0] + d * 12, ft[1] - 1], [ft[0] + d * 6, ft[1] + 2], [ft[0] - d * 3, ft[1] + 1], [ft[0] - d * 2.5, ft[1] - 9], [k[0] - d * n, k[1] + 3]] }; };
+  const leg = (i) => { const d = i ? -f : f, ho = up(d * w * 0.95, -2), hi = [hp[0] + d * 1.5 * M, hp[1] + lerp(-2, 5, M)], raise = ch.leg[i][1] + q.lift[i], ft = [hp[0] * 0.3 + d * (ch.leg[i][0] + raise * 0.3), -2 - raise], k = joint([(ho[0] + hi[0]) / 2, ho[1]], ft, 27, -d), n = 3.4 * ch.fat * M; return { ho, hi, out: [[k[0] + d * n, k[1]], [ft[0] + d * 2 * M, ft[1] - 7 * M], [ft[0] + d * lerp(6, 12, M), ft[1] - M], [ft[0] + d * 6 * M, ft[1] + 2 * M], [ft[0] - d * 3 * M, ft[1] + M], [ft[0] - d * 2.5 * M, ft[1] - 9 * M], [k[0] - d * n, k[1] + 3]] }; };
   const A = leg(0), B = leg(1); return [head, arms, [up(f * w * 0.8, -18), up(f * w * 0.62, -10), A.ho].concat(A.out, [A.hi]), [A.hi, B.hi].slice(1).concat(B.out.slice().reverse(), [B.ho, up(-f * w * 0.55, -10), up(-f * w * 0.9, -21), up(0, -25 + ch.end * 8), up(f * w * 0.45, -12), up(0, -8), up(-f * w * 0.2, -14)])];
 }
 const PER = 48;   // points for each bar
@@ -56,29 +64,47 @@ function line(ch, q, t) {   // the points, with the loops in
   parts.forEach((p, b) => { const before = b ? parts[b - 1][parts[b - 1].length - 2] : p[0], after = b < 3 ? parts[b + 1][1] : p[p.length - 1], P = [before].concat(p, [after]), c = []; for (let i = 1; i < P.length - 2; i++) for (let j = 0; j < 6; j++) { const u = j / 6, a = P[i - 1], m = P[i], n = P[i + 1], d = P[i + 2], k = (z) => 0.5 * (2 * m[z] + (n[z] - a[z]) * u + (2 * a[z] - 5 * m[z] + 4 * n[z] - d[z]) * u * u + (3 * m[z] - a[z] - 3 * n[z] + d[z]) * u * u * u); c.push([k(0), k(1)]); } c.push(p[p.length - 1]); const e = even(c, PER + 1); if (b < 3) e.pop(); e.forEach((v) => out.push([v[0], v[1], 0.16, -1])); });
   const few = clampd(1.25 - ch.hits.length / 70, 0.5, 1);
   ch.hits.forEach((h) => {
-    const mid = (h.at + 0.5) * PER / 16, big = h.loud * 0.5 + 0.7, r = [0, 6, 4.6, 2.5][h.lv] * big * few * (h.at < 16 ? 0.62 : 1) * (1 + (q.e[h.k] || 0) * 0.5), wd = [0, 5.5, 4, 3][h.lv] + Math.min(8, (h.len || 1) - 1) * 1.2, i0 = Math.max(1, Math.ceil(mid - wd)), i1 = Math.min(out.length - 2, Math.floor(mid + wd)), a = out[i0 - 1], z = out[i1 + 1], dx = z[0] - a[0], dy = z[1] - a[1], m = Math.hypot(dx, dy) || 1, ux = dx / m, uy = dy / m, sd = h.side;
+    const mid = (h.at + 0.5) * PER / 16, big = h.loud * 0.5 + 0.7, r = [0, 6, 4.6, 2.5][h.lv] * big * few * (h.at < 16 ? 0.62 : 1) * (1 + (q.e[h.k] || 0) * (h.at < 16 ? 0.12 : 0.5)) * M, wd = [0, 5.5, 4, 3][h.lv] + Math.min(8, (h.len || 1) - 1) * 1.2, i0 = Math.max(1, Math.ceil(mid - wd)), i1 = Math.min(out.length - 2, Math.floor(mid + wd)), a = out[i0 - 1], z = out[i1 + 1], dx = z[0] - a[0], dy = z[1] - a[1], m = Math.hypot(dx, dy) || 1, ux = dx / m, uy = dy / m, sd = h.side;
     for (let i = i0; i <= i1; i++) { const v = (i - mid + wd) / (2 * wd), o = out[i]; if (h.lv === 2) { const z = Math.sin(Math.PI * clampd(v, 0, 1)), k = r * z * z * 1.3; o[0] += -uy * k * sd; o[1] += ux * k * sd; } else { const g = v * TAU, k = r * Math.min(1, Math.sin(Math.PI * clampd(v, 0, 1)) * 3); o[0] += Math.sin(g) * k * ux - (1 - Math.cos(g)) * k * uy * sd; o[1] += Math.sin(g) * k * uy + (1 - Math.cos(g)) * k * ux * sd; } o[2] = Math.max(o[2], 0.5 + h.loud * 0.35); o[3] = h.k; }
   }); return out;
 }
 function draw(c, x, y, s, ch, t, o) {
-  const q = pose(ch, t, o.upto != null, o.dim), P = line(ch, q, o.dim ? 0 : t), n = o.upto == null ? P.length : clampd(Math.ceil(o.upto / 64 * P.length), 0, P.length), lv = [[], [], [], []], base = o.dim ? 0.5 : 1;
+  const q = pose(ch, t, o.upto != null, o.dim, o.groove), P = line(ch, q, o.dim ? 0 : t), n = o.upto == null ? P.length : clampd(Math.ceil(o.upto / 64 * P.length), 0, P.length), lv = [[], [], [], []], base = o.dim ? 0.5 : 1;
   const lit = (i) => { const p = P[i], e = p[3] >= 0 ? q.e[p[3]] || 0 : 0, near = o.upto != null ? Math.max(0, 1 - (n - i) / 26) : 0; return Math.min(1, p[2] + e * 0.6 + near * 0.5); };
   for (let i = 0, was = -1, run; i < n - 1; i++) { const k = Math.min(3, Math.floor(lit(i) * 3.6)); if (k !== was) { run = [i]; lv[k].push(run); was = k; } run.push(i + 1); }
   c.save(); c.translate(x, y); c.scale(s, s); c.lineCap = c.lineJoin = 'round'; c.globalCompositeOperation = 'lighter'; const thin = clampd(0.62 / s, 1, 1.7);   // small ones keep a fine line
+  if (n < P.length) { c.beginPath(); for (let i = Math.max(0, n - 1); i < P.length; i++) i === Math.max(0, n - 1) ? c.moveTo(P[i][0], P[i][1]) : c.lineTo(P[i][0], P[i][1]); c.strokeStyle = ch.col; c.globalAlpha = 0.2; c.lineWidth = 1.3; c.stroke(); }   // the part still to draw, very faint, so the whole body can dance from the first beat
   lv.forEach((runs, k) => { if (!runs.length) return; c.beginPath(); runs.forEach((r) => { c.moveTo(P[r[0]][0], P[r[0]][1]); for (let j = 1; j < r.length; j++) { const a = P[r[j]], b = P[Math.min(n - 1, r[j] + 1)]; c.quadraticCurveTo(a[0], a[1], (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); } });
     c.strokeStyle = ch.col; if (k && s > 0.45) { c.globalAlpha = base * [0, 0.06, 0.1, 0.16][k]; c.lineWidth = [0, 7, 9, 12][k]; c.stroke(); } c.globalAlpha = base * [0.3, 0.3, 0.36, 0.42][k]; c.lineWidth = [1.8, 3, 3.8, 4.8][k] * thin; c.stroke(); c.strokeStyle = k ? '#fff8ea' : ch.col; c.globalAlpha = base * [0.35, 0.6, 0.85, 1][k]; c.lineWidth = [0.7, 0.9, 1.2, 1.7][k] * thin; c.stroke(); });
   if (o.upto != null && n) { const p = P[n - 1]; [[9, 0.14], [5, 0.3], [2.3, 1]].forEach((z, i) => { c.globalAlpha = z[1]; c.fillStyle = i > 1 ? '#fff' : ch.col; c.beginPath(); c.arc(p[0], p[1], z[0], 0, 7); c.fill(); }); }   // the torch
-  c.restore(); if (o.name) name(c, x, y, s, o.name, ch.col, o.dim ? 0.6 : 1); c.globalAlpha = 1;
+  c.restore(); c.globalAlpha = 1;
 }
-function name(c, x, y, s, n, col, a) { const z = clampd(15 * s, 11, 20); c.globalAlpha = a; c.font = '800 ' + z + 'px system-ui,sans-serif'; c.textAlign = 'center'; c.fillStyle = col; c.fillText(n, x, y + z * 1.15); c.globalAlpha = 1; }
-function still(c, x, y, s, d, t, dpr) {   // an old one is drawn once, then it only sways
-  const key = s.toFixed(2) + dpr, W = 110 * s, Y = 150 * s; if (d.key !== key) { d.key = key; const z = d.pic = d.pic || document.createElement('canvas'); z.width = W * dpr; z.height = Y * dpr; const g = z.getContext('2d'); g.scale(dpr, dpr); draw(g, W / 2, Y - 6 * s, s, d.ch, 0, { dim: true }); }
-  c.save(); c.translate(x, y); c.rotate(Math.sin(t * Math.PI / 8 + d.ch.seed % 7) * 0.035); c.drawImage(d.pic, -W / 2, -Y + 6 * s, W, Y); c.restore(); if (d.name && s > 0.34) name(c, x, y, s, d.name, d.ch.col, 0.65);
+function still(c, x, y, s, d, t, dpr) {   // an old one is drawn once. After that the picture bounces and rocks on the beat
+  const key = s.toFixed(2) + dpr + M, W = 110 * s, Y = 150 * s; if (d.key !== key) { d.key = key; const z = d.pic = d.pic || document.createElement('canvas'); z.width = W * dpr; z.height = Y * dpr; const g = z.getContext('2d'); g.scale(dpr, dpr); draw(g, W / 2, Y - 6 * s, s, d.ch, 0, { dim: true }); }
+  const b = t / 4 + 1e-6, n = Math.floor(b), f = b - n, hit = t ? Math.exp(-f * 3.4) : 0, side = (n + d.ch.seed) % 2 ? -1 : 1; c.save(); c.translate(x, y); c.rotate(side * (f < 0.35 ? 1 : Math.cos((f - 0.35) / 0.65 * Math.PI)) * (t ? 0.06 : 0)); c.scale(1 + hit * 0.05, 1 - hit * 0.1); c.drawImage(d.pic, -W / 2, -Y + 6 * s, W, Y); c.restore();
 }
-function floor(c, areas, list, t, big, dpr) {
-  const Wd = 84, Hg = 158; let z = big + .03, A; do { z -= .03; A = areas.map(([x, y, w, h]) => ({ x, y, w, h: h - 12, cols: Math.max(1, Math.floor(w / (Wd * z))), rows: Math.max(1, Math.floor((h - 12) / (Hg * z))) })); } while (z > .13 && A.reduce((s, a) => s + a.cols * a.rows, 0) < list.length);
-  const spots = [], most = Math.max(...A.map((a) => a.rows * a.cols)); for (let i = 0; i < most; i++) A.forEach((a) => { if (i < a.rows * a.cols) { const row = Math.floor(i / a.cols), col = i % a.cols; spots.push([a.x + (col + .5 + (row % 2 ? .1 : -.1) * (a.cols > 1)) * a.w / a.cols, a.y + a.h - row * Math.min(a.h / a.rows, 165 * z)]); } });
-  list.map((d, i) => [d, spots[list.length - 1 - i]]).filter((v) => v[1]).sort((a, b) => a[1][1] - b[1][1]).forEach(([d, [x, y]]) => { const s = d.now ? Math.max(z, Math.min(.5, z * 1.3)) : z; d.spot = [x, y, s]; d.now ? draw(c, x, y, s, d.ch, t, { name: d.name }) : still(c, x, y, s, d, t, dpr); });
+const CELL = 8, WD = 80, HG = 150; let F = { z: 0, sig: '', n: 0 };
+function taken(room, big) {   // where the big drawing is or is going to be, as a table of sums so any box can be looked up at once
+  const X = Math.ceil(room.w / CELL), Y = Math.ceil(room.h / CELL), o = new Uint8Array(X * Y), put = (x, y, r) => { for (let j = Math.max(0, Math.floor((y - r) / CELL)); j <= Math.min(Y - 1, Math.floor((y + r) / CELL)); j++) for (let i = Math.max(0, Math.floor((x - r) / CELL)); i <= Math.min(X - 1, Math.floor((x + r) / CELL)); i++) o[j * X + i] = 1; };
+  if (big) { const hs = big.ch.hits; [0, 4.5].concat([0.1, 0.35, 0.6, 0.9].map((v) => hs.length ? hs[Math.floor(v * hs.length)].at + 0.5 : 2.5)).forEach((t) => { const P = line(big.ch, pose(big.ch, t, false, false, 1.15), t); for (let i = 0; i < P.length; i += 3) put(big.x + P[i][0] * big.s, big.y + P[i][1] * big.s, 5 + 6 * big.s); }); for (let y = -105; y < -4; y += 5) put(big.x, big.y + y * big.s, 7); }
+  room.no.forEach(([x, y, w, h]) => { for (let j = y; j < y + h; j += CELL) for (let i = x; i < x + w; i += CELL) put(i, j, 1); });
+  const S = new Int32Array((X + 1) * (Y + 1)); for (let j = 0; j < Y; j++) for (let i = 0; i < X; i++) S[(j + 1) * (X + 1) + i + 1] = o[j * X + i] + S[j * (X + 1) + i + 1] + S[(j + 1) * (X + 1) + i] - S[j * (X + 1) + i];
+  return (x, y, w, h) => { const a = Math.floor(x / CELL), b = Math.floor(y / CELL), p = Math.ceil((x + w) / CELL), q = Math.ceil((y + h) / CELL); return a >= 0 && b >= 0 && p <= X && q <= Y && S[q * (X + 1) + p] - S[b * (X + 1) + p] - S[q * (X + 1) + a] + S[b * (X + 1) + a] === 0; };
 }
-window.SonicDancers={make,draw,floor,glow,border,clampd};
+function seats(free, room, list, z, keep) {   // newest first. Null when somebody has no room
+  const got = [], mid = room.w / 2; for (let n = list.length - 1; n >= 0; n--) {
+    const d = list[n], s = z * (d.now ? 1.25 : 1), w = WD * s, h = HG * s, ok = (x, y) => free(x - w / 2, y - h, w, h) && !got.some((g) => Math.abs(g.x - x) < (g.w + w) / 2 && y - h < g.y && g.y - g.h < y); let best = null, low = Infinity;
+    if (keep && d.home && ok(d.home[0], d.home[1])) best = d.home; else for (let y = room.h - 2; y > h; y -= CELL) { if ((room.h - y) * 1.2 > low) break; for (let x = w / 2 + 1; x < room.w - w / 2; x += CELL) { const v = (room.h - y) * 1.2 + Math.abs(x - mid) * 0.35 + (got.length % 2 === (x < mid ? 1 : 0) ? 0 : 45); if (v < low && ok(x, y)) { low = v; best = [x, y]; } } }
+    if (!best) return null; got.push({ d, x: best[0], y: best[1], w, h, s });
+  } return got;
+}
+function floor(c, room, big, list, t, size, dpr) {
+  const sig = [room.w, room.h, big ? [big.x, big.y, big.s, big.ch.seed, big.ch.hits.length] : '', M, list.length, list.filter((d) => d.now).length, size].join(); if (sig !== F.sig || list.some((d) => !d.home)) {
+    const free = taken(room, big), more = list.length !== F.n; F.sig = sig; F.n = list.length; let z = more || !F.z ? size : Math.min(size, F.z), got; for (;;) { got = seats(free, room, list, z, true); if (got || z < 0.1) break; z *= 0.9; } F.z = z;
+    if (got) got.forEach((g) => { g.d.home = [g.x, g.y, g.s]; }); else { const r = Math.ceil(list.length / 2); list.forEach((d, i) => { d.home = d.home || [(i % 2 ? room.w - 16 : 16), room.h - (i >> 1) * (room.h * 0.8 / r), z]; }); }
+  }
+  list.forEach((d) => { const h = d.home; if (!d.spot) d.spot = h.slice(); else for (let i = 0; i < 3; i++) d.spot[i] += (h[i] - d.spot[i]) * 0.14; });
+  list.slice().sort((a, b) => a.spot[1] - b.spot[1]).forEach((d) => { const s = d.spot; d.now ? draw(c, s[0], s[1], s[2], d.ch, t, { groove: t ? 0.8 : 0 }) : still(c, s[0], s[1], d.home[2], d, t, dpr); });
+}
+window.SonicDancers={make,draw,floor,glow,border,clampd,style:(m)=>{M=clampd(m,0,1)}};
 })();
