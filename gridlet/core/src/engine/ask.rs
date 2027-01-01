@@ -143,7 +143,7 @@ impl<M: Machine> Engine<M> {
             Request::Summary { at } => { let s = self.summary(&at)?; Ok(Some(with(|r| if let Reply::Done { summary, .. } = r { *summary = Some(s) }))) }
             Request::Edge { from, down, right } => { let c = self.edge(&from, down, right)?; Ok(Some(with(|r| if let Reply::Done { cell, .. } = r { *cell = Some(c) }))) }
             Request::TextOf { at } => { let t = self.text_of(&at)?; Ok(Some(with(|r| if let Reply::Done { text, .. } = r { *text = Some(t) }))) }
-            Request::Run { script, handler, at, with } => self.begin_script(n, &script, &handler, at, with),
+            Request::Run { script, handler, at, with, source } => self.begin_script(n, &script, &handler, at, with, source),
             Request::Answer { pause, value } => self.answer_script(&pause, value),
             Request::Stop {} => Ok(Some(done())),
             Request::Check { at } => { let (l, ids, a) = self.failing(&at)?; Ok(Some(with(|r| if let Reply::Done { failed, rows, asked, .. } = r { (*failed, *rows, *asked) = (Some(l), Some(ids), (!a.is_empty()).then_some(a)) }))) }

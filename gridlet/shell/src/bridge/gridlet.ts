@@ -102,6 +102,11 @@ export interface Gridlet {
   /** The same as a person typing it. */
   type(place: string, text: string): Promise<Finished>;
   apply(change: { label?: string; ops: readonly HostOp[] }): Promise<Finished>;
+  /**
+   * Runs a few lines of script once, without keeping them, as one step to undo. Rejects with what is wrong, having changed nothing.
+   * With no view (`view: null`) what it tells comes back as `said`, and it may not ask, call or wait.
+   */
+  run(script: string, options?: { /** The sheet it is about. What is shown if left out. */ sheet?: string; label?: string }): Promise<Finished & { said?: string[] }>;
   undo(): Promise<Finished>;
   redo(): Promise<Finished>;
   /** Shows only the rows for which a formula such as `price > 5 and item contains "tea"` is yes; all again with null. Without `sheet`, in the first one. */
@@ -202,7 +207,7 @@ class Grid implements Gridlet {
         outline: () => this.#tell({ news: 'outline' }),
         restarted: () => this.#tell({ news: 'restarted', message: words.restarted }),
         problem: (code, message) => { this.#emit('problem', { code, message }); this.#tell({ news: 'problem', code, message }); },
-        pause: (pause, wants) => this.#tell({ news: 'pause', pause, wants }),
+        pause: (pause, wants) => { if (this.#alone) this.#alone(pause, wants as { want: string; text?: string }); else this.#tell({ news: 'pause', pause, wants }); },
       }, options.rowKey, { ...this.tune, only: options.engine, scripts: options.scripts, user: options.user, questions: this.#has('questions') });
       const status = () => { this.#emit('status', this.status); this.#tell({ news: 'status', status: this.status }); };
       journal.onstatus = status;
@@ -267,7 +272,7 @@ class Grid implements Gridlet {
     if (this.options.readOnly && !reads.has(r.ask) && r.ask !== 'filter_by' && r.ask !== 'find_by') return Promise.reject(new GridletError('read_only', words.hostReadOnly));
     const answer = this.#session!.ask(r, by, pass);
     // An empty handler only looks for mistakes, and whoever asked is told of them.
-    if (r.ask === 'run' && r.handler) answer.catch(async e => {
+    if (r.ask === 'run' && r.handler && r.source === undefined) answer.catch(async e => {
       if (!(e instanceof GridletError) || !/^Line \d/m.test(e.message)) return;
       const book = await this.#session!.ask({ ask: 'save' }, 'api').then(x => x.done.book, () => null), text = trace(e, book?.scripts ?? [], r.script, r.handler);
       if (text) console.error(text);
@@ -293,6 +298,31 @@ class Grid implements Gridlet {
     // The mark keeps ids apart after a reload and between tabs.
     return { ask: 'apply', tx: { id: `h${this.#mark}-${++this.#txs}`, by, label, ops, now: localDays(new Date()), seed: newSeed() } };
   }
+
+  /** Answers a script when there is nobody to ask. */
+  #alone: ((pause: string, wants: { want: string; text?: string }) => void) | null = null;
+  async run(script: string, { sheet, label = words.script }: { sheet?: string; label?: string } = {}): Promise<Finished & { said?: string[] }> {
+    const outline = await this.#session!.known(), on = sheet === undefined ? null : outline.sheets.find(s => s.name.toLowerCase() === sheet.toLowerCase());
+    if (on === undefined) throw new GridletError('unknown', words.noSheet(sheet!));
+    const request: Request = { ask: 'run', script: '', handler: 'click of [ ]', source: `on click of [ ]\n${script}\nend`, ...(on ? { at: { sheet: on.id, row: 0, col: 0 } } : {}) };
+    const go = () => this.#send(request, 'user').then(this.#answered);
+    // The line that we put above it isn't theirs.
+    const theirs = (e: unknown) => { throw e instanceof GridletError ? new GridletError(e.code, e.message.replace(/^Line (\d+)/gm, (_, n: string) => `Line ${Math.max(1, +n - 1)}`), { cause: e }) : e; };
+    if (this.#view?.run) return this.#view.run(go, label).then(({ tx, saved }) => ({ ...(tx === undefined ? {} : { tx }), saved }), theirs);
+    const done = this.#turn.catch(() => {}).then(async () => {
+      const said: string[] = []; let asked = '';
+      this.#alone = (pause, w) => {
+        if (w.want === 'note' || w.want === 'tell') said.push(w.text ?? '');
+        if (w.want === 'tell') void this.#send({ ask: 'answer', pause, value: { t: 'blank' } }, 'user', true).catch(() => {});
+        else if (['ask', 'dialog', 'call', 'submit', 'wait'].includes(w.want)) { asked = w.want; void this.#send({ ask: 'stop' }, 'user', true).catch(() => {}); }
+      };
+      try { const { tx, saved } = await go(); return { ...(tx === undefined ? {} : { tx }), saved, said }; }
+      catch (e) { if (asked) throw new GridletError('needs_view', words.needsView(asked)); return theirs(e); }
+      finally { this.#alone = null; }
+    });
+    this.#turn = done; return done;
+  }
+  #turn: Promise<unknown> = Promise.resolve();
 
   async get(place: string): Promise<Plain> {
     let one = false;

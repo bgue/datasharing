@@ -92,7 +92,7 @@
   "edge": {"from": "CellRef", "down": "i32", "right": "i32"},
   "text_of": {"at": "Range"},
   "paste": {"at": "CellRef", "cells": "string[][]"},
-  "run": {"script": "Id", "handler": "string", "at?": "CellRef", "with?": "string"},
+  "run": {"script": "Id", "handler": "string", "at?": "CellRef", "with?": "string", "source?": "string"},
   "answer": {"pause": "string", "value": "Value"},
   "stop": {},
   "check": {"at": "Range"},

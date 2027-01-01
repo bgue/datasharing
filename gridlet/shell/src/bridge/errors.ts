@@ -4,6 +4,7 @@ import type { Refusal } from '../c1';
 export type ErrorCode = Refusal
   | 'bad_place' | 'bad_book' | 'no_key'
   | 'not_on' | 'bad_file'
+  | 'needs_view'
   | 'no_files' | 'no_wasm' | 'bad_core'
   | 'crashed' | 'stopped' | 'cancelled' | 'destroyed';
 

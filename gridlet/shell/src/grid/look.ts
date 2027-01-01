@@ -4,7 +4,7 @@ import type { Edge, Style } from '../c1';
 // rules for the element, which is what lets a host restyle the sheet.
 // `light-dark` follows the page's `color-scheme`, so a sheet in a light-only page stays light on a dark device.
 export const css = `
-:host{display:block;position:relative;height:480px;min-width:0;contain:inline-size;contain-intrinsic-inline-size:320px;
+:host{display:block;position:relative;height:480px;min-width:0;contain:size;contain-intrinsic-size:320px 480px; /* never as tall as its rows: more would be drawn, and it would grow for ever */
   --ink:#161615;--paper:#fff;--soft:#5d5d58;--lines:#e3e3df;--bad:#b3261e;--accent:#ffe600;--on-accent:#161615;
   --size:15px;--row-height:36px;--corner:10px;
   /* Made of the others unless a host says more: bands, edges of fields, the frame, corners of buttons and dialogs, how strong the selection is. */

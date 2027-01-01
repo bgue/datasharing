@@ -77,6 +77,8 @@ export interface View {
   /** `shown` is only good until the next `show` returns. */
   show(shown: Shown): void;
   tell?(news: News): void;
+  /** Runs one of the host's own scripts, showing what it asks. Without this it can ask nothing. */
+  run?(go: () => Promise<Answered>, label: string): Promise<Answered>;
   /** The grid is about to be closed: send whatever is still being typed. */
   finish?(): void;
   destroy(): void;

@@ -51,6 +51,14 @@ Use `set` for your data: text that begins with `=` stays text. Only `type` makes
 
 **Your own ids.** Say which column holds them with `rowKey: 'id'`. Then `grid.set({ key: 'A-17', column: 'price' }, 3)` finds the row, even after someone has sorted the sheet.
 
+**Run a few lines of script**, without keeping them. It is one step to undo. If something is wrong with them, it throws a sentence that says what, and nothing has changed:
+
+```js
+await grid.run('insert row in Sheet1 with item: "Honey", price: 5');
+```
+
+To see first what a script would do, run it on a copy that nobody sees: `createGridlet(document.createElement('div'), { view: null, book: await grid.save() })`. There `run` also gives back what the script tells, and it can't ask, call or send anything. The assistant sample in Gridlet's source, in `samples/assistant`, works this way.
+
 **Several things as one step to undo:**
 
 ```js

@@ -1,0 +1,8 @@
+{
+  "name": "gridlet-assistant-sample",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": { "start": "node serve.mjs", "score": "node score/run.mjs" },
+  "dependencies": { "@mlc-ai/web-llm": "0.2.89" }
+}

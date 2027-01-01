@@ -110,6 +110,8 @@ jobs:
       # Two tests build a small core of their own, without the network.
       - run: for f in $(find test -name Cargo.toml -not -path '*/target/*'); do cargo fetch --manifest-path "$f"; done
       - run: npm install --global "playwright@$PLAYWRIGHT" && playwright install --with-deps chromium
+      # The assistant sample, with a pretend model, and its reference scripts.
+      - run: export NODE_PATH=$(npm root -g) && node --test ../samples/assistant/test/assistant.test.mjs && node ../samples/assistant/score/run.mjs check
       - run: npm test -- --test-concurrency=2
 
   safari:

@@ -165,6 +165,13 @@ The full function list, exact edge cases.
 
 **Gate:** 95% of formula cells match on the fixed set, and the rate is published. A file opened, saved and reopened in Excel loses nothing that the report didn't mention.
 
+### Samples
+
+| Sample | Shows | State |
+|---|---|---|
+| Quote (`shell/demo/quote.html`) | Steps, roles, sending | Built |
+| **Assistant** (`samples/assistant`) | A sidebar that turns plain words into scripts, tries them on a copy, and asks before it changes anything. The person chooses the model | Built. What it taught us: `run()` was missing, a grid without a height grew for ever, and scripts can't add a column yet |
+
 ### M8. Google Sheets and LibreOffice packs
 
 Reuses M7's reports and test method. **Gate:** as M7, for each vendor.

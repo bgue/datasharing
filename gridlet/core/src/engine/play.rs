@@ -191,12 +191,14 @@ fn calling(c: &Asking) -> Any {
 
 impl<M: Machine> Engine<M> {
     /// Begins a script, or with no handler only looks for mistakes. Without an id, whichever script has the handler.
-    pub(super) fn begin_script(&mut self, n: u32, id: &str, handler: &str, at: Option<CellRef>, with: Option<String>) -> R<Option<Reply>> {
-        if !self.trusted { return no(Refusal::Locked, words::NOT_TRUSTED) }
+    /// `text`: a script of the host's own, which isn't in the book, and so needs no trust in it.
+    pub(super) fn begin_script(&mut self, n: u32, id: &str, handler: &str, at: Option<CellRef>, with: Option<String>, text: Option<String>) -> R<Option<Reply>> {
+        if !self.trusted && text.is_none() { return no(Refusal::Locked, words::NOT_TRUSTED) }
         let event = script::event(handler);
-        if let Some(Event::Change(_)) = event { return self.begin_due(n, id) }
+        let own = text.is_some();
+        if let (Some(Event::Change(_)), false) = (&event, own) { return self.begin_due(n, id) }
         let Some(live) = &self.live else { return no(Refusal::Unknown, words::NOTHING_OPEN) };
-        let sources: Vec<String> = live.scripts().iter().filter(|s| id.is_empty() || s.id == id).map(|s| s.source.clone()).collect();
+        let sources: Vec<String> = text.map_or_else(|| live.scripts().iter().filter(|s| id.is_empty() || s.id == id).map(|s| s.source.clone()).collect(), |t| vec![t]);
         if sources.is_empty() && !id.is_empty() { return no(Refusal::Unknown, words::NO_SCRIPT) }
         let (sheets, shown) = (live.outline(&|_| 0).sheets, self.window.as_ref().and_then(|w| self.sheet_at(&w.sheet)));
         self.desk.home = shown.unwrap_or(0);
@@ -221,7 +223,7 @@ impl<M: Machine> Engine<M> {
             let inside = script::area(p, self).is_some_and(|a| a.sheet == sheet && (whole || col >= a.col && col - a.col < a.cols && a.rows.is_none_or(|(from, n)| row >= from && row - from < n)));
             if !inside { return Ok(Some(super::ask::done())) }
         }
-        if let Event::Reply(_) = event { if let Some(s) = spot { self.desk.home = s.0 } }
+        if own || matches!(event, Event::Reply(_)) { if let Some(s) = spot { self.desk.home = s.0 } }
         let start = Start { row, change: None, looks: matches!(event, Event::Check(_)), reply: with.and_then(|t| script::parsed(&t)) };
         if let Event::Click(name) = &event {
             // The one on the sheet that is shown, if there are more.

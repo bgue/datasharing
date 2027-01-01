@@ -118,7 +118,7 @@ export type Request =
   | { ask: 'edge'; from: CellRef; down: number; right: number }
   | { ask: 'text_of'; at: Range }
   | { ask: 'paste'; at: CellRef; cells: string[][] }
-  | { ask: 'run'; script: Id; handler: string; at?: CellRef; with?: string }
+  | { ask: 'run'; script: Id; handler: string; at?: CellRef; with?: string; source?: string }
   | { ask: 'answer'; pause: string; value: Value }
   | { ask: 'stop' }
   | { ask: 'check'; at: Range }

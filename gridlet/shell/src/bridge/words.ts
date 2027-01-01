@@ -32,5 +32,7 @@ export const words = {
   noKeyColumn: 'Finding a row by key needs the rowKey option, and a column with that name.',
   noKey: (key: string) => `No row has the key "${key}".`,
   twoKeys: (key: string) => `More than one row has the key "${key}".`,
+  script: 'Script',
+  needsView: (what: string) => what === 'call' ? 'This script calls a web service, which needs a sheet on the screen.' : what === 'submit' ? 'This script sends entries, which needs a sheet on the screen.' : what === 'wait' ? 'This script waits, which needs a sheet on the screen.' : 'This script asks a question, and nobody is there to answer it.',
   badValue: 'A cell can hold a number, text, yes or no, a date, or nothing.',
 };

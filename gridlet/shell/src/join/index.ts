@@ -89,6 +89,7 @@ export class GridView implements View {
     }
   }
   finish() { this.#grid?.editor.commit(); this.#kit?.finish(); }
+  async run(go: () => Promise<Answered>, label: string) { return this.#player ? this.#player.host(go, label) : go(); }
   destroy() { this.#gone = true; this.#kit = null; this.#player?.destroy(); this.#player = null; this.#grid?.destroy(); this.#grid = null; this.#hear = () => {}; }
 
   // ---- what the grid asks

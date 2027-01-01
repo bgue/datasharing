@@ -161,6 +161,17 @@ export class Player {
     const show = this.needs.writer && { label: words.showMe, run: () => { void this.write({ script, handler, message: r.message }); } };
     g.notes.show(words.failed(what, m[1]!, m[2] ?? '', m[3]!), show ?? { label: words.hide, run: () => {} }, true);
   }
+  /** A script of the host's: `go` starts it, and whoever asked hears how it went. */
+  async host<T>(go: () => Promise<T>, what: string): Promise<T> {
+    const { g } = this;
+    while (this.busy) await new Promise(r => setTimeout(r, 50)); // at most one at a time
+    g.editor.commit(); g.notes.hide();
+    this.busy = { what, from: g.root.activeElement, timer: window.setTimeout(() => this.offerStop(), STOP_AFTER) };
+    for (const b of this.keys.children) b.setAttribute('aria-disabled', 'true');
+    try { if (!this.windows) await this.ready(); this.question?.mayStop(false); this.filler?.mayStop(false); this.forgotten = false; const r = await go(); this.needs.settle?.(!this.forgotten); return r; }
+    catch (e) { this.needs.settle?.(false); throw e; }
+    finally { this.finished(); setTimeout(() => this.next()); }
+  }
   private reply = (pause: string, value: Value) => this.needs.ask({ ask: 'answer', pause, value });
   private dialog(pause: string, d: Extract<Wants, { want: 'dialog' }>) {
     if (d.fresh) {

@@ -426,3 +426,18 @@ test('a host shows a dialog in its own way', async t => {
   await p.evaluate(() => acts.press(0, {})); await until(async () => (await last()).marks, ['place']);
   await p.evaluate(() => acts.press(0, { place: 5, quantity: '7' })); await until(last, null); await until(async () => (await s.all())[0].slice(0, 2), ['Add order/Cy/Jam//Zoo', 7]);
 });
+test('the host runs a few lines once: one undo, questions as usual, and nothing changed when it goes wrong', async t => {
+  const p = await open(t); const s = await stall(p, {}), run = (x, o) => p.evaluate(([x, o]) => T.g.run(x, o).then(r => ({ ...r, tx: !!r.tx }), e => `${e.code}: ${e.message}`), [x, o]), prices = () => p.evaluate(() => T.g.read('b1:b3').then(r => r.flat())), scripts = () => p.evaluate(() => T.g.save().then(b => b.scripts.length));
+  const each = 'repeat for each row in Sheet1\n  set row.price to row.price * 2\nend', name = await p.evaluate(() => T.g.save().then(b => b.sheets[0].name)); const all = each.replace('Sheet1', name);
+  assert.equal((await run(all)).tx, true); assert.deepEqual(await prices(), [4, 2, 10]); assert.equal(await scripts(), 0); await p.evaluate(() => T.g.undo()); assert.deepEqual(await prices(), [2, 1, 5]);
+  assert.match(await run('set b1 to 9\nset b2 to worth'), /^bad_value: Line 2: .*worth/); assert.match(await run(`set b1 to 9\nset b2 to 1 / 0`), /^bad_value: Line 2: /); assert.deepEqual(await prices(), [2, 1, 5]);
+  const asked = run('ask "How much?" as number into n\nset b1 to n'); await s.dialog.getByText('How much?').waitFor(); await p.keyboard.type('7'); await p.keyboard.press('Enter'); assert.equal((await asked).tx, true); assert.deepEqual(await prices(), [7, 1, 5]);
+  assert.match(await run('set b1 to 1', { sheet: 'Nowhere' }), /^unknown: /);
+});
+test('with nothing on the screen a script may tell, but not ask, call, send or wait; and a book that isn\'t trusted stays so', async t => {
+  const p = await open(t); const got = await p.evaluate(async () => {
+    const g = await T.createGridlet(document.createElement('div'), { assetBase: '/gridlet/', view: null, trusted: false, book: [{ item: 'Tea', price: 2 }], services: { shop: { url: 'https://shop.example' } } }), run = x => g.run(x).then(r => [!!r.tx, r.said], e => e.code);
+    const all = await Promise.all([run('tell "a"\ntell "b" quietly\nset b1 to 3'), run('ask "x" into y'), run('call shop.x into y'), run('set b1 to 8\nwait 1 seconds'), run('tell Sheet1.price & ""').then(x => x), g.get('b1')]); await g.destroy(); return all;
+  });
+  assert.deepEqual(got.slice(0, 4), [[true, ['a', 'b']], 'needs_view', 'needs_view', 'needs_view']); assert.equal(await p.evaluate(async () => { const g = await T.createGridlet(document.createElement('div'), { assetBase: '/gridlet/', view: null, readOnly: true }); const r = await g.run('set a1 to 1').catch(e => e.code); await g.destroy(); return r; }), 'read_only');
+});

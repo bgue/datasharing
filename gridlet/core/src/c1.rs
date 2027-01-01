@@ -419,7 +419,7 @@ pub enum Request {
   Edge { from: CellRef, down: i32, right: i32 },
   TextOf { at: Range },
   Paste { at: CellRef, cells: Vec<Vec<String>> },
-  Run { script: Id, handler: String, at: Option<CellRef>, with: Option<String> },
+  Run { script: Id, handler: String, at: Option<CellRef>, with: Option<String>, source: Option<String> },
   Answer { pause: String, value: Value },
   Stop {  },
   Check { at: Range },
@@ -447,7 +447,7 @@ impl Json for Request {
     17 => { let f = t.fields(n, ["from", "down", "right"]); Request::Edge { from: t.get(f[0]), down: t.get(f[1]), right: t.get(f[2]) } }
     18 => { let f = t.fields(n, ["at"]); Request::TextOf { at: t.get(f[0]) } }
     19 => { let f = t.fields(n, ["at", "cells"]); Request::Paste { at: t.get(f[0]), cells: t.get(f[1]) } }
-    20 => { let f = t.fields(n, ["script", "handler", "at", "with"]); Request::Run { script: t.get(f[0]), handler: t.get(f[1]), at: t.get(f[2]), with: t.get(f[3]) } }
+    20 => { let f = t.fields(n, ["script", "handler", "at", "with", "source"]); Request::Run { script: t.get(f[0]), handler: t.get(f[1]), at: t.get(f[2]), with: t.get(f[3]), source: t.get(f[4]) } }
     21 => { let f = t.fields(n, ["pause", "value"]); Request::Answer { pause: t.get(f[0]), value: t.get(f[1]) } }
     22 => { Request::Stop {  } }
     23 => { let f = t.fields(n, ["at"]); Request::Check { at: t.get(f[0]) } }
@@ -474,7 +474,7 @@ impl Json for Request {
     Request::Edge { from, down, right } => { w.open("ask", "edge"); w.put("from", from); w.put("down", down); w.put("right", right); }
     Request::TextOf { at } => { w.open("ask", "text_of"); w.put("at", at); }
     Request::Paste { at, cells } => { w.open("ask", "paste"); w.put("at", at); w.put("cells", cells); }
-    Request::Run { script, handler, at, with } => { w.open("ask", "run"); w.put("script", script); w.put("handler", handler); w.maybe("at", at); w.maybe("with", with); }
+    Request::Run { script, handler, at, with, source } => { w.open("ask", "run"); w.put("script", script); w.put("handler", handler); w.maybe("at", at); w.maybe("with", with); w.maybe("source", source); }
     Request::Answer { pause, value } => { w.open("ask", "answer"); w.put("pause", pause); w.put("value", value); }
     Request::Stop {  } => { w.open("ask", "stop"); }
     Request::Check { at } => { w.open("ask", "check"); w.put("at", at); }

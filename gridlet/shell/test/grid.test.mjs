@@ -246,6 +246,10 @@ describe('input methods', () => {
 });
 
 describe('looks', () => {
+  test('a page that gives it no height gets a grid of a fair size, not one that grows for ever', async t => {
+    const g = await sheet(t, 'stall'); const tall = () => g.run(() => new Promise(ok => { const host = grid.root.host; host.parentElement.style.height = 'auto'; host.style.height = '100%'; setTimeout(() => requestAnimationFrame(() => ok(host.offsetHeight)), 400); }));
+    assert.equal(await tall(), 480); assert.equal(await tall(), 480);
+  });
   test("a page's CSS styles the parts; the book's own styles win; marks can't be hidden", async t => {
     const g = await sheet(t, 'stall', { setup: { styles: { 0: { look: 'Unit price', ink: '#1b6e37' }, 1: { format: '0.00' } } } });
     await g.type('=1/0'); await g.press('Enter'); await g.press('Shift+ArrowDown'); await g.calm();

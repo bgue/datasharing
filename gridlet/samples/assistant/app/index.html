@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ask the sheet</title>
+<meta name="claude:search" content="A sample of Gridlet, a small embeddable spreadsheet, with an assistant beside it. People write what they want in plain words, see on a copy what would change, and then say yes or no. They choose in the preferences which AI model answers.">
+<link rel="stylesheet" href="sidebar.css">
+<script type="module" src="sidebar.js"></script>
+</head>
+<body>
+<main>
+  <section id="sheet" aria-label="Spreadsheet"></section>
+  <aside aria-label="Assistant" inert>
+    <header><h1>Ask the sheet</h1><button id="prefs" class="plain">Preferences</button></header>
+    <div id="log" role="log" aria-live="polite">
+      <div id="start">
+        <p>Say what you want done, or ask something. You see what would change before it does.</p>
+        <ul id="ideas"></ul>
+      </div>
+    </div>
+    <form id="ask">
+      <p id="who" role="status"></p>
+      <label for="text">Your request</label>
+      <div class="row"><textarea id="text" rows="2" maxlength="400" placeholder="Take 20% off the drinks"></textarea><button id="send" class="main">Ask</button></div>
+    </form>
+  </aside>
+</main>
+<dialog id="choose" aria-labelledby="choose-title">
+  <form method="dialog">
+    <h2 id="choose-title">Who should answer?</h2>
+    <fieldset id="models"><legend>A model</legend></fieldset>
+    <div id="own" hidden>
+      <label>Address <input id="url" type="url" placeholder="http://localhost:11434/v1" autocomplete="off"></label>
+      <label>Model <input id="model" autocomplete="off" placeholder="qwen2.5-coder:3b"></label>
+      <label>Key, if it needs one <input id="key" type="password" autocomplete="off"></label>
+      <p>Your request, the columns' names and the first three rows of each sheet go to this address. The key is forgotten when you close the tab.</p>
+    </div>
+    <p id="wrong" role="alert"></p>
+    <div class="row end"><button id="forget" type="button" class="plain" hidden>Delete what was downloaded</button><button id="cancel" type="button">Cancel</button><button id="save" class="main">Use it</button></div>
+  </form>
+</dialog>
+</body>
+</html>
