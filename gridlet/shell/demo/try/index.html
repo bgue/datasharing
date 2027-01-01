@@ -15,7 +15,7 @@ nav{flex:none;display:flex;align-items:center;gap:4px;padding:6px 12px}
 nav button{min-height:44px;padding:0 14px;border:0;border-radius:8px;background:none;color:inherit;font:inherit;cursor:pointer}
 nav button[aria-selected=true],nav button[aria-expanded=true]{background:var(--paper);font-weight:600}
 nav button:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
-#tips{margin-left:auto}
+#look{margin-left:auto;display:flex;align-items:center;gap:8px;min-height:44px;padding:0 6px;white-space:nowrap;cursor:pointer}#look input{width:20px;height:20px}#tips{white-space:nowrap}
 main{flex:1;min-height:0;padding:0 12px 12px}
 section{height:100%}
 [hidden]{display:none!important}
@@ -27,7 +27,7 @@ iframe{display:block;width:100%;height:100%;border:0;border-radius:10px;backgrou
 #help ul{margin:0;padding-left:18px}#help li{margin:7px 0}#help p{margin:12px 0 0;font-size:14px}
 .fail{padding:24px;border-radius:12px;background:var(--paper);overflow-wrap:anywhere}
 @media(max-width:760px){#form{flex-direction:column}#orders{flex:1;height:auto;min-height:0}aside{flex:0 0 auto;max-height:30%;padding:6px 16px 10px}aside h2{margin:4px 0}}
-@media(max-width:600px){main{padding:0}nav{padding:4px}nav button{padding:0 10px}}
+@media(max-width:600px){main{padding:0}nav{padding:4px;flex-wrap:wrap}nav button{padding:0 10px}}
 </style>
 </head>
 <body>
@@ -35,10 +35,15 @@ iframe{display:block;width:100%;height:100%;border:0;border-radius:10px;backgrou
   <div role="tablist" aria-label="Try-out">
     <button role="tab" id="t-sheet" aria-controls="sheet" aria-selected="true">Sheet</button><button role="tab" id="t-form" aria-controls="form" aria-selected="false">Order form</button><button role="tab" id="t-page" aria-controls="page" aria-selected="false">In a web page</button><button role="tab" id="t-quote" aria-controls="quote" aria-selected="false">Quote</button>
   </div>
+  <label id="look"><input type="checkbox" id="pro" disabled autocomplete="off"> Work look</label>
   <button id="tips" aria-expanded="false" aria-controls="help">Things to try</button>
 </nav>
 <div id="help" hidden>
   <ul>
+    <li>Tick <b>Work look</b> at the top: the same sheet, dressed for an office.</li>
+    <li>Choose <b>Do…</b>, then <b>Search this sheet…</b>. Add lines and groups, such as <b>price is more than 1</b> and <b>quantity is less than 10</b>.</li>
+    <li>Under <b>Do…</b> there is also <b>Hide row numbers and column letters</b>, and <b>Keep rows … in view</b>.</li>
+    <li>Under <b>Order form</b>, submit two orders, then press <b>Earlier entries</b>.</li>
     <li>Tap a price twice, change it, and watch its total.</li>
     <li>In B6, type <b>=sum(price)</b> or <b>=B1+B2</b>.</li>
     <li>Press <b>Change prices</b> and answer the question. Then undo it.</li>

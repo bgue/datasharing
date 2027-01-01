@@ -1,5 +1,5 @@
 import { ASK, GUARD, NEW, ORDER, PRICES, TIDY } from './scripts.js';
-const $ = id => document.getElementById(id), element = document.querySelector('grid-let');
+const $ = id => document.getElementById(id), element = () => document.querySelector('#sheet grid-let'), look = () => $('pro').checked ? 'professional' : 'friendly';
 const tabs = ['sheet', 'form', 'page', 'quote'], pages = { page: ['order.html', 'An order form with a sheet in it'], quote: ['quote.html', 'A quote with steps and a history'] };
 const open = name => {
   for (const t of tabs) { $(t).hidden = t !== name; $('t-' + t).setAttribute('aria-selected', t === name); $('t-' + t).tabIndex = t === name ? 0 : -1; }
@@ -22,12 +22,12 @@ async function receive({ id, body }) {
   }
   return { status: 200, body: JSON.stringify({ rows: [{ id: row.id, values: { answer: `Order ${all[id].number} is in` } }] }) };
 }
-let shopping;
+let shopping, again;
 const shop = () => shopping ??= (async () => {
   showOrders(); const { createGridlet } = await import('./gridlet.js');
   const names = ['name', 'item', 'quantity', 'price', 'total', 'day', 'answer'], check = [[1, { check: 'needed' }, { check: 'list', values: ['Lemonade', 'Cookies', 'Muffins', 'Juice'] }], [2, { check: 'needed' }, { check: 'number', min: 1, whole: true }], [5, { check: 'date' }]];
-  const options = { assetBase: './', keep: 'tryout-orders', user: 'shop', extensions: ['forms', 'questions'], services: { shop: { url: 'https://shop.example/orders', send: receive } }, forms: { Orders: { service: 'shop', title: 'Order from the stall', given: ['answer'] } } };
-  let grid = await createGridlet($('orders'), options);
+  const options = { assetBase: './', keep: 'tryout-orders', user: 'shop', extensions: ['forms', 'questions'], services: { shop: { url: 'https://shop.example/orders', send: receive } }, forms: { Orders: { service: 'shop', title: 'Order from the stall', given: ['answer'], browse: true } } };
+  let grid = await createGridlet($('orders'), { ...options, style: look() });
   if (!(await grid.save()).sheets[0].columns.some(c => c.name)) {
     await grid.apply({ ops: [{ op: 'name', target: { target: 'sheet', sheet: 's1' }, to: 'Orders' }, ...names.map((to, column) => ({ op: 'name', target: { target: 'column', sheet: 's1', column }, to })),
       ...check.map(([column, ...checks]) => ({ op: 'check', sheet: 's1', column, checks })),
@@ -38,9 +38,9 @@ const shop = () => shopping ??= (async () => {
   $('offline').onchange = () => grid.outbox.hold($('offline').checked); if ($('offline').checked) await grid.outbox.hold(true);
   await grid.openForm('Orders');
   // The same form for a tablet that people share. It starts from a copy without anyone's orders.
-  $('collect').onchange = async () => {
+  again = $('collect').onchange = async () => {
     $('collect').disabled = true; const on = $('collect').checked, book = await grid.save(); book.sheets[0].cells = []; await grid.destroy();
-    grid = await createGridlet($('orders'), on ? { ...options, book, forms: { Orders: { ...options.forms.Orders, mode: 'collect', clearAfter: 1, clearWarning: 20 } } } : options);
+    grid = await createGridlet($('orders'), on ? { ...options, style: look(), book, forms: { Orders: { ...options.forms.Orders, browse: false, mode: 'collect', clearAfter: 1, clearWarning: 20 } } } : { ...options, style: look() });
     if ($('offline').checked) await grid.outbox.hold(true); if (!on) await grid.openForm('Orders'); $('collect').disabled = false;
   };
   $('collect').disabled = false;
@@ -53,7 +53,7 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && !$('help').hidden) 
 const fail = e => {
   const p = document.createElement('p'); p.className = 'fail';
   p.textContent = `The sheet couldn't start on this device. ${e?.message ?? e} (${e?.code ?? 'unknown'}${e?.cause ? ': ' + (e.cause.message ?? e.cause) : ''})`;
-  element.replaceWith(p); $('state').textContent = 'Not working.';
+  element()?.replaceWith(p); $('state').textContent = 'Not working.';
 };
 /** Prices from the same pretend shop, a little different each time. */
 const priced = async () => {
@@ -61,7 +61,7 @@ const priced = async () => {
   const near = p => Math.round(p * (0.8 + Math.random() * 0.4) * 20) / 20;
   return { status: 200, body: JSON.stringify({ prices: [['Lemonade', 1.5], ['Cookies', 0.75], ['Muffins', 2], ['Juice', 1.25]].map(([item, p]) => ({ item, price: near(p) })) }) };
 };
-element.options = { services: { shop: { url: 'https://shop.example', send: priced } }, book: [
+const settings = { services: { shop: { url: 'https://shop.example', send: priced } }, book: [
   { item: 'Lemonade', price: 1.5, quantity: 12 },
   { item: 'Cookies', price: 0.75, quantity: 20 },
   { item: 'Muffins', price: 2, quantity: 9 },
@@ -72,8 +72,10 @@ element.options = { services: { shop: { url: 'https://shop.example', send: price
   if (downloads) return downloads.save({ filename: file.name, data: file }).then(() => {}, e => { throw Error(e.code === 'declined' ? 'The file wasn\'t saved.' : e.message); });
   const url = URL.createObjectURL(file); Object.assign(document.createElement('a'), { href: url, download: file.name }).click(); setTimeout(() => URL.revokeObjectURL(url), 60000);
 } };
-element.addEventListener('problem', e => fail(e.detail));
-element.addEventListener('ready', async ({ detail: grid }) => {
+const begin = el => { el.options = { ...settings, style: look() }; el.addEventListener('problem', e => fail(e.detail)); el.addEventListener('ready', started); };
+let sheet;
+const started = async ({ detail: grid }) => {
+  sheet = grid; $('pro').disabled = false;
   const tell = () => { $('state').textContent = grid.status.storage === 'kept' ? 'Changes are saved on this device only.' : `Changes aren't being saved here: ${grid.status.message}`; };
   tell(); grid.on('status', tell);
   try {
@@ -105,6 +107,11 @@ element.addEventListener('ready', async ({ detail: grid }) => {
     localStorage.setItem('tryout-scripts', '4');
     if (fresh) await grid.load(await grid.save()); // a loaded book has no history, so nobody can undo the setting up
   } catch (e) { fail(e); }
-});
+};
+begin(element());
+// The same sheet with the other look.
+$('pro').onchange = async () => {
+  $('pro').disabled = true; const old = element(), next = old.cloneNode(); await sheet.destroy(); begin(next); old.replaceWith(next); if (shopping) { await shopping; await again(); }
+};
 // Last, because an element already in the page starts as soon as the package is loaded.
 import('./gridlet.js').catch(fail);
