@@ -16,6 +16,8 @@
   .chord.on { border-color: var(--accent); background: rgba(45,212,191,.22); transform: scale(.97); }
   .voices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .voices.three { grid-template-columns: repeat(3, minmax(0, 1fr)); } .voices button.b { min-height: 48px; font-size: 14px; padding: 6px 4px; } .voices button.b.on { background: var(--accent); color: #14101c; border-color: transparent; outline: 0; }
   @media (min-width: 560px) { .voices { grid-template-columns: repeat(4, minmax(0, 1fr)); } } @media (min-width: 1000px) and (orientation: landscape) { section + section .voices:not(.three) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .pair { display: flex; gap: 8px; } .pair + .pair { margin-top: 8px; } .pair.hidden + .chords { margin-top: 10px; } .pair .go-big { flex: 1 1 0; min-width: 0; margin: 0; padding-left: 6px; padding-right: 6px; } #clipBtn { background: #be123c; color: #fff; } .pair .b { min-height: 48px; } .clip .go-big.on { background: #15803d; color: #fff; }
+  #wordsAt { margin: 0 0 10px; }
   .go-big.live { background: #15803d; color: #fff; }
   .hidden { display: none !important; } .keysonly { display: none; } @media (hover: hover) and (min-width: 700px) { .keysonly { display: block; } }
   #settingsMount .sc-ctl { background: var(--panel2); flex: 1 1 100%; min-height: 44px; font-size: 13px; } #settingsMount .sc-ctl input { flex: 1; min-width: 0; accent-color: var(--accent); } #settingsMount .sc-ctl b { width: 30px; text-align: right; color: var(--text); }
@@ -26,13 +28,15 @@
 <body>
 <script src="sonic-family.js"></script>
 <div class="wrap two">
-  <header><h1>Robot Voice <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Talk or rap into the mic. A robot sings it back in chords.</small></h1><div class="row"><span class="badge">#32</span><a class="home" href="index.html">← All synths</a></div></header>
+  <header><h1>Robot Voice <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Talk or rap, live or recorded. A robot sings it back in chords.</small></h1><div class="row"><span class="badge">#32</span><a class="home" href="index.html">← All synths</a></div></header>
 
   <section class="panel">
     <canvas class="bands" id="bands" aria-label="A robot head that lights up when you talk"></canvas>
-    <button class="go-big" id="micBtn" type="button">🎤 Start the mic</button>
+    <div id="wordsAt" class="hidden"></div>
+    <div class="pair" id="ways"><button class="go-big" id="micBtn" type="button">🎤 Live mic</button><button class="go-big" id="clipBtn" type="button">● Record a clip</button></div>
+    <div class="pair clip hidden" id="clipRow"><button class="go-big" id="clipPlay" type="button">▶ Play clip</button><button class="b" id="clipEdit" type="button">Trim</button><button class="b" id="clipOff" type="button">Remove</button></div>
     <div class="chords" id="chords"></div><span id="now" hidden></span>
-    <p class="hint">Hold a chord and talk. When you let go, the robot stays on that chord. Use headphones, or the robot hears itself.</p>
+    <p class="hint" id="how" aria-live="polite"></p>
     <p class="hint keysonly">On a keyboard, 1 to 6 play the chords.</p>
   </section>
 
@@ -66,12 +70,14 @@
 <script src="sonic-space.js"></script>
 <script src="sonic-core.js"></script>
 <script src="sonic-mic.js"></script>
+<script src="sonic-clips.js"></script>
 <script>
 /* ============================================================
    Robot Vocoder — Sonic Suite #32
    16 analysis bands on the mic (bandpass -> rectify -> smooth)
    control the volume of the same 16 bands of a chord carrier.
-   Loop events: a = chord (0..5), b = length in steps.
+   Loop events: a = chord (0..5), and 6 more if that tap started the clip from the top, b = length in steps.
+   A recorded clip goes through the same bands. Its name (*<id>, sonic-clips.js) is in the link as say=, so it goes along when a link or a tape is sent.
    ============================================================ */
 const NOTE = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
 const MAJ = [0, 2, 4, 5, 7, 9, 11], MIN = [0, 2, 3, 5, 7, 8, 10];
@@ -97,18 +103,18 @@ const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
 
 // ---------- Vocoder graph ----------
 let core, voc = null, mic = null;
-function buildVocoder() {
-  const ctx = core.initAudio();
-  const V = VOICES[core.voice];
+function buildVocoder(v = core.voice, c = chord, at) {   // at: when it starts, for a clip
+  const ctx = core.initAudio(), t0 = at || 0;
+  const V = VOICES[v];
   const input = ctx.createGain(); input.gain.value = 2.5;
   const carrier = ctx.createGain(); carrier.gain.value = 0.5;
-  const oscs = chordMidis(chord).map((m, i) => { const o = ctx.createOscillator(); o.type = V.type; o.frequency.value = hz(m); o.detune.value = V.det[i]; o.connect(carrier); o.start(); return o; });
+  const oscs = chordMidis(c).map((m, i) => { const o = ctx.createOscillator(); o.type = V.type; o.frequency.value = hz(m); o.detune.value = V.det[i]; o.connect(carrier); o.start(t0); return o; });
   // a little noise so "s", "t", "k" come through
   const ns = ctx.createBufferSource(); ns.buffer = core.noise(); ns.loop = true;
-  const ng = ctx.createGain(); ng.gain.value = 0.18; ns.connect(ng); ng.connect(carrier); ns.start();
+  const ng = ctx.createGain(); ng.gain.value = 0.18; ns.connect(ng); ng.connect(carrier); ns.start(t0);
   let carrierOut = carrier;
   if (V.ring) {   // ring-mod wobble for the alien voice
-    const ring = ctx.createGain(); ring.gain.value = 0; const lfo = ctx.createOscillator(); lfo.frequency.value = 110; lfo.connect(ring.gain); lfo.start(); carrier.connect(ring); carrierOut = ring; oscs.push(lfo);
+    const ring = ctx.createGain(); ring.gain.value = 0; const lfo = ctx.createOscillator(); lfo.frequency.value = 110; lfo.connect(ring.gain); lfo.start(t0); carrier.connect(ring); carrierOut = ring; oscs.push(lfo);
   }
   const outG = ctx.createGain(); outG.gain.value = 1.0;
   const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = V.lp; outG.connect(lp); lp.connect(core.out());
@@ -127,7 +133,45 @@ function buildVocoder() {
     carrierOut.connect(c1); c1.connect(vca); amt.connect(vca.gain); vca.connect(outG);
     const an = ctx.createAnalyser(); an.fftSize = 32; sm.connect(an); levels.push(an);
   });
-  return { input, oscs, ns, outG, levels, voice: core.voice };
+  return { input, oscs, ns, outG, levels, voice: v };
+}
+function sing(v, c, t) { const ms = chordMidis(c); v.oscs.forEach((o, i) => { if (i < ms.length) o.frequency.setTargetAtTime(hz(ms[i]), t, 0.015); }); }
+
+// ---------- A recorded clip, through the same vocoder ----------
+// A chord starts the clip. Another chord while it plays only changes the notes under it. The same chord again starts it over.
+const C = window.SonicClips, runs = {}; let clip = '', ready = false, lost = false, round = false, maker = null, seen = null, tryOut = null;
+function clipBuf(ctx, whole) {   // whole: with quiet added at the end, so it comes round on a beat
+  const d = C._pcm(clip), beat = core.stepDur() * 4, n = whole ? Math.ceil(d.length / 32000 / beat - 0.05) * beat * 32000 : 0, b = ctx.createBuffer(1, Math.max(d.length, Math.round(n)), 32000); b.getChannelData(0).set(d); return b;
+}
+function endRun(v, t) {
+  const r = runs[v]; if (!r) return; delete runs[v]; r.voc.outG.gain.setTargetAtTime(0, t, 0.02); [r.src, r.voc.ns].concat(r.voc.oscs).forEach((n) => { try { n.stop(t + 0.15); } catch (e) {} });
+}
+function startRun(v, c, t, loop) {
+  endRun(v, t); const ctx = core.ctx(), b = clipBuf(ctx, loop), voc = buildVocoder(v, c, t), src = ctx.createBufferSource(), g = ctx.createGain(), end = loop ? Infinity : t + b.duration;
+  src.buffer = b; src.loop = !!loop; g.gain.value = 0.17; src.connect(g); g.connect(voc.input); src.start(t); if (!loop) [voc.ns].concat(voc.oscs).forEach((n) => n.stop(end + 0.3));
+  src.onended = () => setTimeout(() => { try { voc.input.disconnect(); voc.outG.disconnect(); } catch (e) {} if (runs[v] && runs[v].voc === voc) delete runs[v]; if (seen === voc) seen = null; }, 400);
+  runs[v] = { voc, src, c, end, loop }; seen = voc;
+}
+function words(v, c, t, top) {   // top: start the clip again whatever it's doing. -> did it start?
+  const r = runs[v]; if (!top && r && t < r.end - 0.03 && (r.loop || r.c !== c)) { r.c = c; sing(r.voc, c, t); return false; } startRun(v, c, t); return true;
+}
+function alone(v, c) { const t = core.initAudio().currentTime; Object.keys(runs).forEach((k) => { if (+k !== v) endRun(k, t); }); if (round && !runs[v]) { startRun(v, c, t + 0.02, true); return false; } return words(v, c, t); }   // one voice at a time when you're the one playing
+function hushClip() { round = false; if (core && core.ctx()) Object.keys(runs).forEach((v) => endRun(v, core.ctx().currentTime)); paintClip(); }
+async function setClip(ref) {
+  hushClip(); clip = C && C.is(ref) ? ref : ''; ready = lost = false; paintClip(); if (!clip) return; const me = clip, ok = await C.load(me); if (me !== clip) return; ready = ok; lost = !ok; paintClip(ok ? '' : 'The clip didn’t load. Check your connection and open this again.');
+}
+function paintClip(msg) {
+  const $ = (id) => document.getElementById(id); $('clipRow').classList.toggle('hidden', !clip || !!maker); $('ways').classList.toggle('hidden', !!maker); $('wordsAt').classList.toggle('hidden', !maker); $('clipBtn').textContent = clip ? '● New clip' : '● Record a clip'; $('clipPlay').disabled = $('clipEdit').disabled = !ready; $('clipPlay').textContent = round ? '■ Stop' : clip && !ready && !lost ? 'Loading…' : '▶ Play clip'; $('clipPlay').classList.toggle('on', round);
+  $('how').textContent = msg || (maker ? 'Tap the chords and voices while it plays to try them on your clip.' : mic ? 'Hold a chord and talk. When you let go, the robot stays on that chord. Use headphones, or the robot hears itself.' : clip ? 'Tap a chord to hear your clip. Tap another one while it plays and the notes change. If you send this, your clip goes with it.' : 'Talk live, or record a clip and play it with the chords. For live, use headphones, or the robot hears itself.');
+}
+function playRound() { if (round) return hushClip(); if (mic) toggleMic(); const t = core.initAudio().currentTime + 0.03; round = true; startRun(core.voice, chord, t, true); paintClip(); }
+function dropTry() { const v = tryOut; tryOut = null; if (!v) return; const t = core.ctx().currentTime; v.outG.gain.setTargetAtTime(0, t, 0.02); v.oscs.concat(v.ns).forEach((o) => { try { o.stop(t + 0.15); } catch (e) {} }); setTimeout(() => { try { v.input.disconnect(); v.outG.disconnect(); } catch (e) {} }, 400); if (seen === v) seen = null; }
+function openMaker(from) {
+  if (maker || !C) return; if (window.SonicTape && SonicTape.recording()) return core.toast('You’re recording a tape. Try again when it’s done.'); if (core.isPlaying()) core.stop(); hushClip(); if (mic) toggleMic();
+  const at = document.getElementById('wordsAt'), pre = core.initAudio().createGain(), join = () => { dropTry(); tryOut = buildVocoder(); seen = tryOut; pre.disconnect(); pre.connect(tryOut.input); }; pre.gain.value = 0.21; join();
+  const done = () => { const m = maker; maker = null; m.close(); dropTry(); at.innerHTML = ''; paintClip(); };
+  maker = C.maker(at, { ctx: () => core.initAudio(), out: () => pre, color: '#2dd4bf', from, start: !from, name: from ? 'Robot clip' : '', use: from ? 'Done' : 'Use this clip', onUse: (ref) => { done(); setClip(ref).then(() => { if (ready) words(core.voice, chord, core.initAudio().currentTime); }); core.save(); } }); maker.join = join;
+  const x = document.createElement('button'); x.type = 'button'; x.className = 'b'; x.textContent = 'Cancel'; x.style.marginTop = '8px'; x.onclick = done; at.appendChild(x); paintClip();
 }
 function teardown() {
   if (!voc) return;
@@ -139,24 +183,28 @@ function teardown() {
 }
 function setCarrier(c, t) {
   chord = c;
-  if (voc) { const ms = chordMidis(c); voc.oscs.forEach((o, i) => { if (i < ms.length) o.frequency.setTargetAtTime(hz(ms[i]), t || core.ctx().currentTime, 0.015); }); }
+  if (voc) sing(voc, c, t || core.ctx().currentTime); if (tryOut) sing(tryOut, c, t || core.ctx().currentTime);
   document.getElementById('now').textContent = 'Chord: ' + chordName(c);
   litChords();
 }
 
 async function toggleMic() {
   const btn = document.getElementById('micBtn');
-  if (mic) { mic.close(); mic = null; teardown(); btn.textContent = '🎤 Start the mic'; btn.classList.remove('live'); return; }
+  if (mic) { mic.close(); mic = null; teardown(); btn.textContent = '🎤 Live mic'; btn.classList.remove('live'); paintClip(); return; }
+  hushClip();
   core.initAudio();
   btn.textContent = 'Starting…'; btn.disabled = true;   // a second tap would open a second mic
   try { mic = await SonicMic.open(core.ctx(), { echoCancellation: true, block: 1024 }); }
-  catch (e) { btn.textContent = '🎤 Start the mic'; core.toast('Microphone blocked: allow it in Settings'); return; }
+  catch (e) { btn.textContent = '🎤 Live mic'; core.toast('Microphone blocked: allow it in Settings'); return; }
   finally { btn.disabled = false; }
   voc = buildVocoder();
   core.ctx().createMediaStreamSource(mic.stream).connect(voc.input);
-  btn.textContent = '■ Stop the mic'; btn.classList.add('live');
+  btn.textContent = '■ Mic off'; btn.classList.add('live'); paintClip();
 }
 document.getElementById('micBtn').onclick = toggleMic;
+document.getElementById('clipBtn').onclick = () => openMaker(); document.getElementById('clipEdit').onclick = () => openMaker(clip); document.getElementById('clipPlay').onclick = playRound;
+document.getElementById('clipOff').onclick = () => { setClip(''); core.save(); };
+document.addEventListener('visibilitychange', () => { if (document.hidden && round) hushClip(); });
 
 // ---------- Robot "ahh" for loops and mic-less play ----------
 function robotChord(voice, c, t, dur, vel) {
@@ -192,8 +240,9 @@ function chordDown(c) {
   chordUp();
   held = true; setCarrier(c);
   padT0 = ctx.currentTime;
-  if (!mic) padNote = robotChord(core.voice, c, ctx.currentTime, null, 1);
-  rec = core.hit({ a: c, b: 1 });
+  let top = false; if (!mic && ready && !maker) top = alone(core.voice, c);
+  else if (!mic && !maker) padNote = robotChord(core.voice, c, ctx.currentTime, null, 1);
+  rec = maker ? null : core.hit({ a: top ? c + 6 : c, b: 1 });
 }
 let padNote = null;
 function chordUp() {
@@ -236,7 +285,7 @@ function draw() {
   let loud = 0;
   for (let i = 0; i < NB; i++) {
     let v = 0;
-    if (voc) { voc.levels[i].getFloatTimeDomainData(tmp); v = Math.min(1, tmp[tmp.length - 1] * 9 * (1 + i / NB)); }
+    const on = voc || seen; if (on) { on.levels[i].getFloatTimeDomainData(tmp); v = Math.min(1, tmp[tmp.length - 1] * 9 * (1 + i / NB)); }
     v = Math.max(v, draw.ghost[i] || 0); draw.ghost[i] = (draw.ghost[i] || 0) * 0.9;
     lv[i] = Math.max(v, lv[i] * 0.8); loud = Math.max(loud, lv[i]);
   }
@@ -307,7 +356,7 @@ function draw() {
   c.fillStyle = 'rgba(0,0,0,.55)'; rr(c, 10, ty - 15, tw, 22, 11); c.fill();
   c.fillStyle = mic ? '#86efac' : col; c.fillText(label, 20, ty);
   c.restore();
-  if (held && !mic) ghostChord();   // the robot "sings" while a pad is held
+  if (held && !mic && !ready && !maker) ghostChord();   // the robot "sings" while a pad is held
   spark *= 0.9;
   requestAnimationFrame(draw);
 }
@@ -329,13 +378,13 @@ core = SonicCore.create({
   midi: (voice, ev) => chordMidis(ev.a % 6).map(n => ({ n, len: Math.max(1, ev.b), v: 0.7 })),
   hello: 'Pick chords and talk, then tap Record.',
   play: (voice, ev, t) => {
-    robotChord(voice, ev.a % 6, t, ev.b * core.stepDur(), 0.9);
+    if (ready) words(voice, ev.a % 6, Math.max(t, core.ctx().currentTime), ev.a > 5); else robotChord(voice, ev.a % 6, t, ev.b * core.stepDur(), 0.9);
     if (!held) { const c = ev.a % 6; setTimeout(() => { if (!held) setCarrier(c); }, Math.max(0, (t - core.ctx().currentTime) * 1000)); }
   },
-  onPlayed: () => ghostChord(),
+  onPlayed: () => { if (!ready) ghostChord(); },
   params: {
-    get: () => ({ key, mood }),
-    set: (p) => { if (p.has('key')) key = Math.max(0, Math.min(11, +p.get('key') || 0)); if (p.has('mood')) mood = Math.max(0, Math.min(2, +p.get('mood') || 0)); }
+    get: () => Object.assign({ key, mood }, clip ? { say: clip } : {}),
+    set: (p) => { if (p.has('key')) key = Math.max(0, Math.min(11, +p.get('key') || 0)); if (p.has('mood')) mood = Math.max(0, Math.min(2, +p.get('mood') || 0)); if ((p.get('say') || '') !== clip) setClip(p.get('say') || ''); }
   },
   onLoad: () => { syncSel(); buildChords(); setCarrier(0); },
   shareText: () => 'Turn your voice into a robot!',
@@ -347,13 +396,13 @@ function buildVoices() {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'b' + (i === core.voice ? ' on' : ''); b.setAttribute('aria-pressed', i === core.voice); b.textContent = v.name;
     b.onclick = () => {
       core.voice = i; buildVoices();
-      if (voc) { teardown(); voc = buildVocoder(); core.ctx().createMediaStreamSource(mic.stream).connect(voc.input); }
-      else robotChord(i, chord, core.initAudio().currentTime, 0.4, 1);
+      if (maker) return maker.join(); if (voc) { teardown(); voc = buildVocoder(); core.ctx().createMediaStreamSource(mic.stream).connect(voc.input); }
+      else if (ready) alone(i, chord); else robotChord(i, chord, core.initAudio().currentTime, 0.4, 1);
     };
     row.appendChild(b);
   });
 }
-syncSel(); buildChords(); buildVoices(); setCarrier(0);
+syncSel(); buildChords(); buildVoices(); setCarrier(0); paintClip();
 requestAnimationFrame(draw);
 </script>
 <script src="sonic-stage.js"></script>

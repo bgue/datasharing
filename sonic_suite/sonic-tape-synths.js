@@ -96,7 +96,7 @@
     color_scanner_synth: core12('Colour Beats', '#f43f5e', 12, {}, { auto: function () { return slots.some(Boolean); } }),
     doodle_wave_synth: core12('Doodle Wave', '#facc15', 4, {}, { len: 'low' }),
     hum_harmonizer_synth: core12('Hum Choir', '#38bdf8', 48, {}, { len: 'all' }),
-    robot_vocoder_synth: core12('Robot Voice', '#2dd4bf', 54, {}, { len: 'all', warn: function () { return mic ? 'Your words stay here. Friends hear the robot sing the chords.' : ''; } }),
+    robot_vocoder_synth: core12('Robot Voice', '#2dd4bf', 54, { say: '' }, { len: 'all', warn: function () { return mic ? 'What you say live isn’t on the tape, only the chords. To put words on a tape, record a clip first.' : ''; } }),
     saber_swing_synth: core12('Glow Stick', '#fbbf24', 12, { ns: 0 }),
     say_it_again_synth: core12('Say It Again', '#fb923c', 54, { snd: '', shz: 0 }, { warn: function () { return custom && !inLink ? 'Your own sound is not on the tape. Tick “Put my sound in the link” and record again to send it.' : ''; } }),
     body_band_synth: core12('Body Band', '#facc15', 81, {}, { auto: function () { return true; } }),
