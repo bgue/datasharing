@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Wind Harp — Sonic Suite</title>
+  <script src="sonic-unlock.js"></script>
+  <link rel="stylesheet" href="vendor/suite.css">
+  <link rel="stylesheet" href="sonic-page.css">
+  <style>
+    body { --accent: #2dd4bf; --bg: #071013; --panel: #0d191d; --panel2: #16292f; --line: rgba(94,234,212,.18); --dim: #9dbdbd; }
+    .stage.box canvas { cursor: ew-resize; }
+    .even button.b { min-height: 54px; font-size: 15px; }
+  </style>
+  <link rel="stylesheet" href="sonic-layout.css">
+</head>
+<body>
+<script src="sonic-family.js"></script>
+<main class="wrap two">
+  <header><h1>Wind Harp <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Wind blows through a canyon and makes six wires sing</small></h1><div class="row"><span class="badge">#13</span><a class="home" href="index.html">← All synths</a></div></header>
+  <section class="panel">
+    <div class="stage box"><canvas id="canyonCanvas" aria-label="A canyon with six wires across it. Drag sideways to move the walls"></canvas></div>
+    <button class="go-big" id="windBtn" type="button">▶ Start the wind</button>
+    <div class="even"><button class="b" id="gustBtn" type="button">Big gust</button></div>
+  </section>
+  <section class="panel row">
+    <label class="t">Key <select id="rootSelect">
+        <option value="55">A</option>
+        <option value="61.74">B</option>
+        <option value="73.42" selected>D</option>
+        <option value="82.41">E</option>
+      </select></label>
+    <label class="t wide">Notes <select id="modeSelect">
+        <optgroup label="Simple">
+          <option value="octaves">Octaves (easiest)</option>
+          <option value="fifths" selected>Fifths (open &amp; strong)</option>
+          <option value="fourths">Fourths (floaty)</option>
+          <option value="majchord">One happy chord (major)</option>
+          <option value="minchord">One sad chord (minor)</option>
+        </optgroup>
+        <optgroup label="Moods">
+          <option value="pentatonic">Can't miss (pentatonic)</option>
+          <option value="minpenta">Cool (minor pentatonic)</option>
+          <option value="lydian">Dreamy (Lydian)</option>
+          <option value="mixolydian">Sunny (Mixolydian)</option>
+          <option value="dorian">Smooth (Dorian)</option>
+        </optgroup>
+        <optgroup label="Far-out">
+          <option value="phrygian">Desert (Phrygian dominant)</option>
+          <option value="harmminor">Spooky (harmonic minor)</option>
+          <option value="hirajoshi">Misty (Hirajoshi)</option>
+          <option value="insen">Moonlit (In Sen)</option>
+          <option value="wholetone">Floating (whole tone)</option>
+          <option value="just">Pure (natural overtones)</option>
+        </optgroup>
+      </select></label>
+  </section>
+  <section class="panel">
+      <label class="slide"><span>Wind speed</span><input id="windSlider" type="range" min="0.1" max="1" step="0.02" value="0.55" /><b id="windVal">55%</b></label>
+      <label class="slide"><span>Narrow canyon</span><input id="narrowSlider" type="range" min="0.1" max="0.85" step="0.02" value="0.45" /><b id="narrowVal">45%</b></label>
+      <label class="slide"><span>Wild wind</span><input id="turbSlider" type="range" min="0" max="1" step="0.02" value="0.40" /><b id="turbVal">40%</b></label>
+      <label class="slide"><span>High sparkle</span><input id="shimSlider" type="range" min="0" max="1" step="0.02" value="0.70" /><b id="shimVal">70%</b></label>
+      <label class="slide"><span>Canyon echo</span><input id="echoSlider" type="range" min="0" max="0.9" step="0.02" value="0.65" /><b id="echoVal">65%</b></label>
+      <label class="slide"><span>Volume</span><input id="volSlider" type="range" min="0" max="1" step="0.01" value="0.80" /><b id="volVal">80%</b></label>
+    <div hidden><button id="exportBtn" type="button"></button><input id="importInput" type="file" accept=".json" /></div>
+  </section>
+  <div hidden><i id="mEnergy"></i><i id="bEnergy"></i><i id="mTension"></i><i id="bTension"></i><i id="mRegister"></i><i id="bRegister"></i><i id="mBalance"></i><i id="bBalance"></i></div>
+</main>
+
+  <script>
+    const MODES = {
+      fifths: [1, 1.5, 2.0, 2.25, 3.0, 4.0],
+      lydian: [1, 1.5, 2.0, 2.25, 2.8125, 3.0],
+      pentatonic: [1, 1.25, 1.5, 2.0, 2.5, 3.0],
+      just: [1, 1.5, 2.0, 2.5, 3.0, 3.5],
+      octaves: [1, 2, 1, 2, 4, 4],
+      fourths: [1, 1.3348, 2, 2.6697, 4, 5.3394],
+      majchord: [1, 1.4983, 2, 2.5198, 2.9966, 4],
+      minchord: [1, 1.4983, 2, 2.3784, 2.9966, 4],
+      minpenta: [1, 1.4983, 1.7818, 2, 2.3784, 2.9966],
+      mixolydian: [1, 1.4983, 1.7818, 2, 2.5198, 2.9966],
+      dorian: [1, 1.4983, 1.6818, 2, 2.3784, 2.9966],
+      phrygian: [1, 1.4983, 2, 2.1189, 2.5198, 2.9966],
+      harmminor: [1, 1.4983, 2, 2.3784, 3.1748, 3.7755],
+      hirajoshi: [1, 1.4983, 2, 2.2449, 2.3784, 3.1748],
+      insen: [1, 1.4983, 2, 2.1189, 2.6697, 3.5636],
+      wholetone: [1, 1.2599, 1.5874, 2, 2.2449, 2.8284]
+    };
+
+    let rootHz = 73.42;
+    let currentMode = 'fifths';
+    let isWindActive = false;
+    let windSpeed = 0.55;
+    let gustBoost = 0;
+    let canyonNarrow = 0.45;
+    let turbulence = 0.40;
+    let shimmer = 0.70;
+    let echoMix = 0.65;
+    let masterVol = 0.80;
+
+    let audioCtx = null;
+    let wireVoices = [];
+    let noiseFilter, noiseGain, delayNode, delayFb, echoWet, compressor, masterGain;
+
+    function initAudio() {
+      if (audioCtx) {
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        return;
+      }
+      const AC = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AC();
+
+      compressor = audioCtx.createDynamicsCompressor();
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = 0;
+
+      delayNode = audioCtx.createDelay(2.0);
+      delayNode.delayTime.value = 0.48;
+      delayFb = audioCtx.createGain();
+      delayFb.gain.value = 0.58;
+      echoWet = audioCtx.createGain();
+      echoWet.gain.value = echoMix;
+
+      // Wind air-rush noise
+      const len = audioCtx.sampleRate * 2;
+      const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      const noise = audioCtx.createBufferSource();
+      noise.buffer = buf;
+      noise.loop = true;
+
+      noiseFilter = audioCtx.createBiquadFilter();
+      noiseFilter.type = 'bandpass';
+      noiseFilter.frequency.value = 600;
+      noiseFilter.Q.value = 3.5;
+      noiseGain = audioCtx.createGain();
+      noiseGain.gain.value = 0.08;
+
+      noise.connect(noiseFilter);
+      noiseFilter.connect(noiseGain);
+      noiseGain.connect(compressor);
+      noiseGain.connect(delayNode);
+      noise.start();
+
+      // 6 Aeolian wire oscillators
+      for (let i = 0; i < 6; i++) {
+        const osc = audioCtx.createOscillator();
+        const osc2 = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = 'sine';
+        osc2.type = 'triangle';
+        g.gain.value = 0.08;
+        osc.connect(g);
+        osc2.connect(g);
+        g.connect(compressor);
+        g.connect(delayNode);
+        osc.start();
+        osc2.start();
+        wireVoices.push({ osc, osc2, g });
+      }
+
+      delayNode.connect(delayFb);
+      delayFb.connect(delayNode);
+      delayNode.connect(echoWet);
+      echoWet.connect(compressor);
+
+      compressor.connect(masterGain);
+      masterGain.connect(audioCtx.destination);
+      updateAeolianSound();
+    }
+
+    function updateAeolianSound() {
+      const effectiveWind = Math.min(1, windSpeed + gustBoost + canyonNarrow * 0.45);
+      const reg = 1 + canyonNarrow * 1.1;
+
+      document.getElementById('mEnergy').textContent = effectiveWind.toFixed(2);
+      document.getElementById('bEnergy').style.width = `${effectiveWind * 100}%`;
+      document.getElementById('mTension').textContent = turbulence.toFixed(2);
+      document.getElementById('bTension').style.width = `${turbulence * 100}%`;
+      document.getElementById('mRegister').textContent = `${reg.toFixed(2)}x`;
+      document.getElementById('bRegister').style.width = `${canyonNarrow * 100}%`;
+
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const ratios = MODES[currentMode];
+
+      noiseFilter.frequency.setTargetAtTime(300 + effectiveWind * 1800, now, 0.06);
+      noiseFilter.Q.setTargetAtTime(2 + (1 - turbulence) * 6, now, 0.06);
+      noiseGain.gain.setTargetAtTime(0.03 + turbulence * effectiveWind * 0.14, now, 0.06);
+
+      wireVoices.forEach((v, i) => {
+        const harmShift = (i >= 3 && canyonNarrow > 0.55) ? 2.0 : 1.0;
+        const hz = rootHz * ratios[i] * harmShift;
+        v.osc.frequency.setTargetAtTime(hz, now, 0.08);
+        v.osc2.frequency.setTargetAtTime(hz * (1 + 0.003 * (1 + turbulence)), now, 0.08);
+
+        const weight = i < 3 ? (0.14 * effectiveWind) : (0.11 * effectiveWind * shimmer);
+        v.g.gain.setTargetAtTime(weight, now, 0.08);
+      });
+    }
+
+    document.getElementById('windBtn').addEventListener('click', (e) => {
+      initAudio();
+      isWindActive = !isWindActive;
+      e.target.textContent = isWindActive ? '❚❚ Calm the wind' : '▶ Start the wind';
+      masterGain.gain.setTargetAtTime(isWindActive ? masterVol : 0, audioCtx.currentTime, 0.08);
+    });
+
+    document.getElementById('gustBtn').addEventListener('click', () => {
+      initAudio();
+      if (!isWindActive) document.getElementById('windBtn').click();
+      gustBoost = 0.45;
+    });
+
+    document.getElementById('rootSelect').addEventListener('change', (e) => { rootHz = Number(e.target.value); updateAeolianSound(); });
+    document.getElementById('modeSelect').addEventListener('change', (e) => { currentMode = e.target.value; updateAeolianSound(); });
+
+    document.getElementById('windSlider').addEventListener('input', (e) => {
+      windSpeed = Number(e.target.value);
+      document.getElementById('windVal').textContent = `${Math.round(windSpeed * 100)}%`;
+      updateAeolianSound();
+    });
+    document.getElementById('narrowSlider').addEventListener('input', (e) => {
+      canyonNarrow = Number(e.target.value);
+      document.getElementById('narrowVal').textContent = `${Math.round(canyonNarrow * 100)}%`;
+      updateAeolianSound();
+    });
+    document.getElementById('turbSlider').addEventListener('input', (e) => {
+      turbulence = Number(e.target.value);
+      document.getElementById('turbVal').textContent = `${Math.round(turbulence * 100)}%`;
+      updateAeolianSound();
+    });
+    document.getElementById('shimSlider').addEventListener('input', (e) => {
+      shimmer = Number(e.target.value);
+      document.getElementById('shimVal').textContent = `${Math.round(shimmer * 100)}%`;
+      updateAeolianSound();
+    });
+    document.getElementById('echoSlider').addEventListener('input', (e) => {
+      echoMix = Number(e.target.value);
+      document.getElementById('echoVal').textContent = `${Math.round(echoMix * 100)}%`;
+      if (echoWet && audioCtx) echoWet.gain.setTargetAtTime(echoMix, audioCtx.currentTime, 0.04);
+    });
+    document.getElementById('volSlider').addEventListener('input', (e) => {
+      masterVol = Number(e.target.value);
+      document.getElementById('volVal').textContent = `${Math.round(masterVol * 100)}%`;
+      if (masterGain && audioCtx && isWindActive) masterGain.gain.setTargetAtTime(masterVol, audioCtx.currentTime, 0.04);
+    });
+
+    document.getElementById('exportBtn').addEventListener('click', () => {
+      const payload = {
+        schemaVersion: '2.0.0',
+        originSynth: 'wind-harp-canyon',
+        musicalContext: { rootHz, mode: currentMode },
+        universalMacros: { energy: Math.min(1, windSpeed + canyonNarrow * 0.4), tension: turbulence, register: 1 + canyonNarrow, balance: 0 },
+        nativeEngines: { 'wind-harp-canyon': { windSpeed, canyonNarrow, turbulence, shimmer } }
+      };
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
+      a.download = 'wind_harp_canyon.synth.json';
+      a.click();
+    });
+
+    document.getElementById('importInput').addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const r = new FileReader();
+      r.onload = () => {
+        try {
+          const d = JSON.parse(r.result);
+          if (d.musicalContext?.rootHz) { const hz = Number(d.musicalContext.rootHz); if (hz >= 20 && hz <= 2000) rootHz = hz; }
+          if (d.universalMacros?.energy !== undefined) { const mv = Number(d.universalMacros.energy); if (Number.isFinite(mv)) windSpeed = Math.max(0, Math.min(2, mv)); }
+          updateAeolianSound();
+        } catch (_) {}
+      };
+      r.readAsText(file);
+    });
+
+    // Canyon Canvas & Wind Streamlines
+    const canvas = document.getElementById('canyonCanvas');
+    const ctx = canvas.getContext('2d');
+    let draggingWall = false;
+    const particles = Array.from({ length: 70 }, () => ({ x: Math.random(), y: Math.random(), s: 0.4 + Math.random() * 0.8 }));
+
+    function resize() {
+      const r = canvas.parentElement.getBoundingClientRect();
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = r.width * dpr;
+      canvas.height = r.height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resize);
+
+    function adjustWall(e) {
+      const r = canvas.getBoundingClientRect();
+      const distFromCenter = Math.abs((e.clientX - r.left) / r.width - 0.5) * 2;
+      canyonNarrow = Math.max(0.1, Math.min(0.85, 0.95 - distFromCenter));
+      document.getElementById('narrowSlider').value = canyonNarrow;
+      document.getElementById('narrowVal').textContent = `${Math.round(canyonNarrow * 100)}%`;
+      updateAeolianSound();
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      initAudio();
+      if (!isWindActive) document.getElementById('windBtn').click();
+      draggingWall = true;
+      try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+      adjustWall(e);
+    });
+    canvas.addEventListener('pointermove', (e) => { if (draggingWall) adjustWall(e); });
+    canvas.addEventListener('pointerup', () => { draggingWall = false; });
+    canvas.addEventListener('pointercancel', () => { draggingWall = false; });
+
+    // Seeded rock profiles so the walls keep their shape between frames
+    function seeded(n, seed) {
+      let s = seed; const out = [];
+      const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+      let v = 0;
+      for (let i = 0; i < n; i++) { v = v * 0.6 + (rnd() - 0.5) * 0.9; out.push(v); }
+      return out;
+    }
+    const JAG_L = seeded(48, 1234), JAG_R = seeded(48, 98765);
+    const STARS = Array.from({ length: 40 }, (_, i) => ({ x: (i * 0.6180339) % 1, y: ((i * 0.37) % 1) * 0.55, s: 0.6 + ((i * 7) % 5) * 0.25 }));
+    const STRATA = ['#3b1d14', '#5a2a17', '#7a3a1c', '#934a22', '#a65a2a', '#7a3a1c', '#5f2e18', '#8a4520'];
+    let smoothNarrow = canyonNarrow, smoothWind = 0;
+
+    function wallEdge(side, y, h, cx, gapHalf) {
+      const jag = side < 0 ? JAG_L : JAG_R;
+      const t = Math.max(0, Math.min(0.9999, y / h)) * (jag.length - 1);
+      const i = Math.floor(t), f = t - i;
+      const j = jag[i] * (1 - f) + jag[i + 1] * f;
+      const flare = (1 - y / h) * 0.10 * gapHalf; // canyon opens a little toward the sky
+      return cx + side * (gapHalf + flare + j * 16);
+    }
+
+    function wallPath(side, w, h, cx, gapHalf) {
+      ctx.beginPath();
+      const outer = side < 0 ? -2 : w + 2;
+      ctx.moveTo(outer, -2);
+      for (let y = 0; y <= h; y += 8) ctx.lineTo(wallEdge(side, y, h, cx, gapHalf), y);
+      ctx.lineTo(wallEdge(side, h, h, cx, gapHalf), h + 2);
+      ctx.lineTo(outer, h + 2);
+      ctx.closePath();
+    }
+
+    let lastT = performance.now();
+    function draw(now) {
+      const dt = Math.min(0.04, (now - lastT) / 1000);
+      lastT = now;
+      if (gustBoost > 0) {
+        gustBoost = Math.max(0, gustBoost - dt * 0.25);
+        updateAeolianSound();
+      }
+
+      const r = canvas.getBoundingClientRect();
+      const w = r.width, h = r.height;
+      const cx = w / 2;
+      smoothNarrow += (canyonNarrow - smoothNarrow) * Math.min(1, dt * 10);
+      const targetWind = isWindActive ? Math.min(1, windSpeed + gustBoost + canyonNarrow * 0.45) : 0;
+      smoothWind += (targetWind - smoothWind) * Math.min(1, dt * 3);
+      const gapHalf = w * (0.44 - smoothNarrow * 0.32);
+
+      // Dusk sky
+      const sky = ctx.createLinearGradient(0, 0, 0, h);
+      sky.addColorStop(0, '#120c2e');
+      sky.addColorStop(0.45, '#3b1f4f');
+      sky.addColorStop(0.75, '#a2473a');
+      sky.addColorStop(1, '#f59e4b');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, w, h);
+      STARS.forEach((s, i) => {
+        const tw = 0.4 + 0.6 * Math.abs(Math.sin(now * 0.001 * s.s + i));
+        ctx.fillStyle = `rgba(255,248,220,${0.55 * tw})`;
+        ctx.fillRect(s.x * w, s.y * h, s.s * 1.6, s.s * 1.6);
+      });
+      // Low sun glow in the gap
+      const sun = ctx.createRadialGradient(cx, h * 0.98, 4, cx, h * 0.98, h * 0.55);
+      sun.addColorStop(0, 'rgba(255,214,140,0.85)');
+      sun.addColorStop(0.25, 'rgba(255,170,90,0.35)');
+      sun.addColorStop(1, 'rgba(255,140,60,0)');
+      ctx.fillStyle = sun;
+      ctx.fillRect(0, 0, w, h);
+      // Far mesa silhouette
+      ctx.fillStyle = '#4a2230';
+      ctx.beginPath();
+      ctx.moveTo(0, h);
+      ctx.lineTo(0, h * 0.82);
+      ctx.lineTo(w * 0.22, h * 0.80); ctx.lineTo(w * 0.26, h * 0.74); ctx.lineTo(w * 0.42, h * 0.74);
+      ctx.lineTo(w * 0.46, h * 0.81); ctx.lineTo(w * 0.62, h * 0.83); ctx.lineTo(w * 0.66, h * 0.77);
+      ctx.lineTo(w * 0.8, h * 0.77); ctx.lineTo(w * 0.84, h * 0.84); ctx.lineTo(w, h * 0.85); ctx.lineTo(w, h);
+      ctx.fill();
+
+      // Wind wisps blowing through the pass
+      const spd = 0.08 + smoothWind * 0.55;
+      particles.forEach(p => {
+        p.x += spd * p.s * dt * (isWindActive ? 1 : 0.3);
+        if (p.x > 1.2) { p.x -= 1.4; p.y = Math.random(); }
+        const px = p.x * w;
+        const py = h * (0.08 + p.y * 0.84) + Math.sin(now * 0.0015 + p.s * 11 + p.x * 6) * (6 + turbulence * 14);
+        const len = 18 + smoothWind * 60 * p.s;
+        const a = (0.06 + smoothWind * 0.3) * (0.5 + p.s * 0.5);
+        const g = ctx.createLinearGradient(px - len, 0, px, 0);
+        g.addColorStop(0, 'rgba(255,236,210,0)');
+        g.addColorStop(1, `rgba(255,236,210,${a})`);
+        ctx.strokeStyle = g;
+        ctx.lineWidth = 1 + p.s;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(px - len, py + Math.sin(p.x * 9) * 3);
+        ctx.quadraticCurveTo(px - len * 0.5, py - 4 - turbulence * 6, px, py);
+        ctx.stroke();
+      });
+
+      // Canyon walls with sandstone strata
+      [-1, 1].forEach(side => {
+        ctx.save();
+        wallPath(side, w, h, cx, gapHalf);
+        ctx.clip();
+        for (let b = 0; b < 16; b++) {
+          const y0 = b * h / 14 - 10;
+          ctx.fillStyle = STRATA[(b + (side > 0 ? 3 : 0)) % STRATA.length];
+          ctx.beginPath();
+          ctx.moveTo(-10, y0);
+          for (let x = 0; x <= w + 20; x += 30) ctx.lineTo(x, y0 + Math.sin(x * 0.02 + b) * 4 + side * (x - cx) * 0.04);
+          ctx.lineTo(w + 20, y0 + h / 14 + 12);
+          ctx.lineTo(-10, y0 + h / 14 + 12);
+          ctx.fill();
+        }
+        // Lit inner face and shadowed outer side
+        const edgeX = wallEdge(side, h * 0.5, h, cx, gapHalf);
+        const lg = ctx.createLinearGradient(edgeX, 0, side < 0 ? 0 : w, 0);
+        lg.addColorStop(0, 'rgba(255,170,90,0.28)');
+        lg.addColorStop(0.12, 'rgba(255,140,70,0.05)');
+        lg.addColorStop(1, 'rgba(10,4,20,0.55)');
+        ctx.fillStyle = lg;
+        ctx.fillRect(0, 0, w, h);
+        ctx.restore();
+        // Rim light along the edge
+        ctx.strokeStyle = 'rgba(255,196,120,0.55)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        for (let y = 0; y <= h; y += 8) {
+          const x = wallEdge(side, y, h, cx, gapHalf);
+          y === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      });
+
+      // Six harp wires strung wall to wall
+      const ratios = MODES[currentMode];
+      for (let i = 0; i < 6; i++) {
+        const wy = h * (0.2 + i * 0.105);
+        const xL = wallEdge(-1, wy, h, cx, gapHalf) - 6;
+        const xR = wallEdge(1, wy, h, cx, gapHalf) + 6;
+        const weight = i < 3 ? 1 : 0.4 + shimmer * 0.6;
+        const amp = smoothWind * weight * (4.5 + i * 0.8) * (0.85 + 0.15 * Math.sin(now * 0.004 * ratios[i] + i));
+        const col = i < 3 ? '94,234,212' : '252,211,77';
+        if (amp > 0.3) {
+          ctx.save();
+          ctx.shadowColor = `rgba(${col},0.9)`;
+          ctx.shadowBlur = 8 + amp * 2;
+          ctx.strokeStyle = `rgba(${col},${0.18 + smoothWind * 0.2})`;
+          ctx.lineWidth = 1;
+          [-1, 1].forEach(sg => {
+            ctx.beginPath();
+            for (let s = 0; s <= 24; s++) {
+              const t = s / 24, x = xL + (xR - xL) * t;
+              const y = wy + sg * amp * Math.sin(Math.PI * t);
+              s === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+          });
+          ctx.restore();
+          // travelling standing wave
+          ctx.strokeStyle = `rgba(${col},${0.25 + smoothWind * 0.35})`;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          for (let s = 0; s <= 48; s++) {
+            const t = s / 48, x = xL + (xR - xL) * t;
+            const y = wy + amp * 0.7 * Math.sin(Math.PI * t * (i % 3 + 2)) * Math.sin(now * 0.02 * (1 + i * 0.3));
+            s === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+        }
+        ctx.strokeStyle = `rgba(${col},${0.55 + smoothWind * 0.45})`;
+        ctx.lineWidth = 2.2 - i * 0.2;
+        ctx.beginPath(); ctx.moveTo(xL, wy); ctx.lineTo(xR, wy); ctx.stroke();
+        // brass anchor bolts
+        [xL, xR].forEach(x => {
+          const g = ctx.createRadialGradient(x - 1, wy - 1, 0.5, x, wy, 5);
+          g.addColorStop(0, '#fff1c1'); g.addColorStop(0.5, '#d4a24a'); g.addColorStop(1, '#6b4a14');
+          ctx.fillStyle = g;
+          ctx.beginPath(); ctx.arc(x, wy, 4.5, 0, Math.PI * 2); ctx.fill();
+        });
+      }
+
+      // Gust dust
+      if (gustBoost > 0.02) {
+        for (let k = 0; k < 24; k++) {
+          const a = now * 0.003 + k * 0.7;
+          const rr = 20 + (k * 13) % 90;
+          ctx.fillStyle = `rgba(255,214,160,${gustBoost * 0.6})`;
+          ctx.fillRect(cx + Math.cos(a) * rr * (gapHalf / 120), h * 0.55 + Math.sin(a * 1.3) * rr * 0.6, 2, 2);
+        }
+      }
+
+      if (!isWindActive) {
+        ctx.font = '600 14px system-ui, sans-serif';
+        const msg = 'Tap to start the wind · drag sideways to move the walls';
+        const tw = ctx.measureText(msg).width;
+        const bw = Math.min(w - 24, tw + 28);
+        ctx.fillStyle = 'rgba(15,8,25,0.72)';
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(cx - bw / 2, h - 52, bw, 32, 16); else ctx.rect(cx - bw / 2, h - 52, bw, 32);
+        ctx.fill();
+        ctx.fillStyle = '#fde7c4';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(msg, cx, h - 36, w - 40);
+        ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+      }
+
+      requestAnimationFrame(draw);
+    }
+
+    window.onload = () => { resize(); requestAnimationFrame(draw); };
+  </script>
+
+  <!-- Unified SynthAsyncInterop v2 Dock: Patch Sharing, Lineage, Ghost Performer & Live Room Bus -->
+  
+
+  <footer id="synthInteropDock" class="border-t border-slate-800/90 bg-[#080c14]/95 backdrop-blur px-3 py-2 z-30">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-slate-900 border border-slate-700 mono text-[11px] text-amber-300">
+          <span id="interopBusDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span id="interopLineageBadge">Wind Harp</span>
+        </span>
+        <div class="flex items-center gap-1 bg-slate-900 border border-slate-800 rounded px-2 py-1">
+          <span class="text-[10px] uppercase text-slate-400 mono">Room</span>
+          <input id="interopRoomInput" type="text" value="studio-alpha" class="bg-transparent text-cyan-300 mono text-xs w-24 focus:outline-none" />
+        </div>
+        <button id="interopSyncToggleBtn" class="px-2.5 py-1 rounded bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-300 font-semibold transition">
+          🌐 Match my other tabs: ON
+        </button>
+        <button id="interopGhostBtn" class="px-2.5 py-1 rounded bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/40 text-purple-300 font-medium transition">
+          👻 Ghost hands: OFF
+        </button>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button id="interopShareUrlBtn" class="px-2.5 py-1 rounded bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 font-medium transition">
+          🔗 Send link
+        </button>
+        <button id="interopDownloadBtn" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium transition">
+          ⬇ Save sound
+        </button>
+        <label class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium cursor-pointer transition">
+          ⬆ Load sound
+          <input id="interopUploadInput" type="file" accept=".json" class="hidden" />
+        </label>
+        <span id="interopToast" class="hidden px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 mono text-[11px]">
+          Saved
+        </span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function() {
+      const SYNTH_ID = "wind-harp-canyon";
+      const SYNTH_LABEL = "Wind Harp";
+      let roomName = "studio-alpha";
+      let roomSyncEnabled = true;
+      let ghostActive = false;
+      let ghostStep = 0;
+      let ghostTimer = null;
+
+      let patchLineage = {
+        patchId: Math.random().toString(36).slice(2, 8),
+        parentPatchId: null,
+        originSynth: SYNTH_ID,
+        history: [SYNTH_ID]
+      };
+
+      let importedMorphTimeline = [
+        { step: 0, energy: 0.35, tension: 0.20, register: 1.0, balance: -0.2 },
+        { step: 1, energy: 0.55, tension: 0.35, register: 1.1, balance: 0.0 },
+        { step: 2, energy: 0.80, tension: 0.65, register: 1.25, balance: 0.25 },
+        { step: 3, energy: 0.60, tension: 0.45, register: 1.15, balance: 0.1 },
+        { step: 4, energy: 0.90, tension: 0.80, register: 1.4, balance: -0.3 },
+        { step: 5, energy: 0.45, tension: 0.30, register: 0.9, balance: 0.2 },
+        { step: 6, energy: 0.70, tension: 0.55, register: 1.2, balance: -0.1 },
+        { step: 7, energy: 0.50, tension: 0.25, register: 1.0, balance: 0.0 }
+      ];
+
+      let preservedNativeEngines = {};
+
+      function safeSetControl(el, v) {
+        // Imported tapes/links come from other people: never trust the value.
+        if (!el || v === undefined || v === null || typeof v === 'object' || el.type === 'file') return;
+        if (el.type === 'checkbox') { el.checked = v === true || v === 'true' || v === 1 || v === 'on'; return; }
+        if (el.tagName === 'SELECT') {
+          const opts = Array.from(el.options); if (!opts.length) return;
+          let hit = opts.find(o => o.value === String(v));
+          if (!hit && Number.isFinite(+v)) { let bd = Infinity; opts.forEach(o => { const d = Math.abs(+o.value - +v); if (d < bd) { bd = d; hit = o; } }); }
+          if (hit) el.value = hit.value; return;
+        }
+        if (el.type === 'range' || el.type === 'number') { const n = +v; if (Number.isFinite(n)) el.value = String(n); return; }
+        el.value = String(v).slice(0, 200);
+      }
+      function findControlById(idName) {
+        const list = document.querySelectorAll('select, input');
+        for (let i = 0; i < list.length; i++) {
+          if (list[i].id === idName) return list[i];
+        }
+        return null;
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById('interopToast');
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.remove('hidden');
+        setTimeout(() => el.classList.add('hidden'), 2400);
+      }
+
+      function getRangeSliders() {
+        return Array.from(document.querySelectorAll('input[type="range"]'));
+      }
+
+      function readCurrentControls() {
+        const controls = {};
+        document.querySelectorAll('input[type="range"], select').forEach((el, idx) => {
+          const key = el.id || ('ctrl_' + idx);
+          controls[key] = el.value;
+        });
+        return controls;
+      }
+
+      function extractUniversalMacros() {
+        const sliders = getRangeSliders();
+        const norm = sliders.map(s => {
+          const min = parseFloat(s.min) || 0;
+          const max = parseFloat(s.max) || 1;
+          const val = parseFloat(s.value) || 0;
+          return max > min ? (val - min) / (max - min) : 0.5;
+        });
+        return {
+          energy: Number((norm[0] ?? 0.65).toFixed(3)),
+          tension: Number((norm[1] ?? 0.40).toFixed(3)),
+          register: Number((0.5 + (norm[2] ?? 0.5) * 1.5).toFixed(3)),
+          balance: Number((((norm[3] ?? 0.5) * 2) - 1).toFixed(3))
+        };
+      }
+
+      function extractMusicalContext() {
+        const rootEl = findControlById('rootSelect');
+        const modeEl = findControlById('modeSelect') || findControlById('scaleSelect') || findControlById('tuningSelect');
+        const bpmEl = findControlById('bpmSlider') || findControlById('morphSpeedSlider');
+        return {
+          rootHz: rootEl ? Number(rootEl.value) || 73.42 : 73.42,
+          mode: modeEl ? modeEl.value : 'fifths',
+          bpm: bpmEl ? Number(bpmEl.value) || 116 : 116
+        };
+      }
+
+      function buildEnvelope() {
+        const macros = extractUniversalMacros();
+        const ctx = extractMusicalContext();
+        const nextEngines = Object.assign({}, preservedNativeEngines);
+        nextEngines[SYNTH_ID] = {
+          controls: readCurrentControls(),
+          updatedAt: new Date().toISOString()
+        };
+        return {
+          schemaVersion: '2.0.0',
+          lineage: {
+            patchId: Math.random().toString(36).slice(2, 8),
+            parentPatchId: patchLineage.patchId,
+            originSynth: SYNTH_ID,
+            createdAt: new Date().toISOString(),
+            history: patchLineage.history.concat(
+              patchLineage.history[patchLineage.history.length - 1] === SYNTH_ID ? [] : [SYNTH_ID]
+            )
+          },
+          musicalContext: ctx,
+          universalMacros: macros,
+          morphTimeline: importedMorphTimeline,
+          nativeEngines: nextEngines
+        };
+      }
+
+      function applyUniversalMacrosToSliders(macros) {
+        if (!macros) return;
+        const sliders = getRangeSliders();
+        const targets = [
+          macros.energy ?? 0.6,
+          macros.tension ?? 0.4,
+          ((macros.register ?? 1.0) - 0.5) / 1.5,
+          ((macros.balance ?? 0.0) + 1) / 2
+        ];
+        targets.forEach((normVal, idx) => {
+          const s = sliders[idx];
+          if (!s) return;
+          const min = parseFloat(s.min) || 0;
+          const max = parseFloat(s.max) || 1;
+          const clamped = Math.max(0, Math.min(1, normVal));
+          s.value = String(min + clamped * (max - min));
+          s.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+      }
+
+      function applyEnvelope(data, fromRealtimeBus) {
+        if (!data || typeof data !== 'object') return;
+        if (data.nativeEngines && typeof data.nativeEngines === 'object') {
+          preservedNativeEngines = Object.assign({}, preservedNativeEngines, data.nativeEngines);
+        }
+        if (data.lineage) {
+          const h = Array.isArray(data.lineage.history) ? data.lineage.history.slice(-4) : [data.lineage.originSynth || SYNTH_ID];
+          patchLineage = {
+            patchId: data.lineage.patchId || patchLineage.patchId,
+            parentPatchId: data.lineage.parentPatchId || null,
+            originSynth: data.lineage.originSynth || SYNTH_ID,
+            history: h
+          };
+          const badge = document.getElementById('interopLineageBadge');
+          if (badge) {
+            badge.textContent = SYNTH_LABEL + (h.length > 1 ? ' · remixed' : '');
+          }
+        }
+        if (Array.isArray(data.morphTimeline) && data.morphTimeline.length > 0) {
+          importedMorphTimeline = data.morphTimeline;
+        }
+        if (data.musicalContext) {
+          const rootEl = findControlById('rootSelect');
+          if (rootEl && data.musicalContext.rootHz) {
+            safeSetControl(rootEl, data.musicalContext.rootHz);
+            rootEl.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+          const modeEl = findControlById('modeSelect') || findControlById('scaleSelect');
+          if (modeEl && data.musicalContext.mode) {
+            Array.from(modeEl.options).forEach(opt => {
+              if (opt.value === data.musicalContext.mode) {
+                modeEl.value = data.musicalContext.mode;
+                modeEl.dispatchEvent(new Event('change', { bubbles: true }));
+              }
+            });
+          }
+        }
+        if (!fromRealtimeBus && data.nativeEngines && data.nativeEngines[SYNTH_ID] && data.nativeEngines[SYNTH_ID].controls) {
+          const ctrls = data.nativeEngines[SYNTH_ID].controls;
+          Object.keys(ctrls).forEach(k => {
+            const el = findControlById(k);
+            if (el) {
+              safeSetControl(el, ctrls[k]);
+              el.dispatchEvent(new Event('input', { bubbles: true }));
+              el.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+          });
+        } else if (data.universalMacros) {
+          applyUniversalMacrosToSliders(data.universalMacros);
+        }
+        if (!fromRealtimeBus) {
+          showToast('Sound loaded');
+        }
+      }
+
+      let bc = null;
+      try {
+        if (window.BroadcastChannel) {
+          bc = new BroadcastChannel('sonic_suite_collab_bus');
+          bc.onmessage = (ev) => {
+            const msg = ev.data;
+            if (!roomSyncEnabled || !msg || msg.room !== roomName || msg.sender === SYNTH_ID) return;
+            if (msg.type === 'PATCH_STATE' && msg.envelope) {
+              applyEnvelope(msg.envelope, true);
+              const dot = document.getElementById('interopBusDot');
+              if (dot) {
+                dot.className = 'w-2 h-2 rounded-full bg-cyan-400 shadow-[0_0_8px_#22d3ee]';
+                setTimeout(() => { dot.className = 'w-2 h-2 rounded-full bg-emerald-400'; }, 250);
+              }
+            }
+          };
+        }
+      } catch (_) {}
+
+      function broadcastState() {
+        if (!roomSyncEnabled) return;
+        const env = buildEnvelope();
+        try {
+          if (bc) bc.postMessage({ type: 'PATCH_STATE', room: roomName, sender: SYNTH_ID, envelope: env });
+        } catch (_) {}
+        try {
+          localStorage.setItem('sonic_room_' + roomName, JSON.stringify({ sender: SYNTH_ID, envelope: env, t: Date.now() }));
+        } catch (_) {}
+      }
+
+      let bcastTimeout = null;
+      document.addEventListener('input', (e) => {
+        if (e.target && e.target.id === 'interopRoomInput') {
+          roomName = e.target.value.trim() || 'studio-alpha';
+          return;
+        }
+        if (!e.isTrusted) return;
+        clearTimeout(bcastTimeout);
+        bcastTimeout = setTimeout(broadcastState, 90);
+      });
+
+      const syncBtn = document.getElementById('interopSyncToggleBtn');
+      if (syncBtn) {
+        syncBtn.addEventListener('click', () => {
+          roomSyncEnabled = !roomSyncEnabled;
+          syncBtn.textContent = roomSyncEnabled ? '🌐 Match my other tabs: ON' : '🌐 Match my other tabs: OFF';
+          syncBtn.className = roomSyncEnabled
+            ? 'px-2.5 py-1 rounded bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-300 font-semibold transition'
+            : 'px-2.5 py-1 rounded bg-slate-800 text-slate-400 border border-slate-700 font-medium transition';
+        });
+      }
+
+      const ghostBtn = document.getElementById('interopGhostBtn');
+      if (ghostBtn) {
+        ghostBtn.addEventListener('click', () => {
+          ghostActive = !ghostActive;
+          ghostBtn.textContent = ghostActive ? '👻 Ghost hands: ON' : '👻 Ghost hands: OFF';
+          ghostBtn.className = ghostActive
+            ? 'px-2.5 py-1 rounded bg-purple-500/30 border border-purple-400 text-purple-200 font-semibold transition shadow-md shadow-purple-500/20'
+            : 'px-2.5 py-1 rounded bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/40 text-purple-300 font-medium transition';
+          if (ghostTimer) clearInterval(ghostTimer);
+          if (ghostActive) {
+            ghostTimer = setInterval(() => {
+              const frame = importedMorphTimeline[ghostStep % importedMorphTimeline.length];
+              ghostStep = (ghostStep + 1) % importedMorphTimeline.length;
+              if (frame) applyUniversalMacrosToSliders(frame);
+            }, 650);
+          }
+        });
+      }
+
+      const dlBtn = document.getElementById('interopDownloadBtn');
+      if (dlBtn) {
+        dlBtn.addEventListener('click', () => {
+          const env = buildEnvelope();
+          const blob = new Blob([JSON.stringify(env, null, 2)], { type: 'application/json' });
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = SYNTH_ID + '_' + env.lineage.patchId + '.synth.json';
+          a.click();
+          showToast('Sound saved');
+        });
+      }
+
+      const upInput = document.getElementById('interopUploadInput');
+      if (upInput) {
+        upInput.addEventListener('change', (e) => {
+          const f = e.target.files && e.target.files[0];
+          if (!f) return;
+          const r = new FileReader();
+          r.onload = () => {
+            try { applyEnvelope(JSON.parse(r.result), false); broadcastState(); } catch (_) {}
+          };
+          r.readAsText(f);
+        });
+      }
+
+      // Send link: a sheet with a QR code, Send and Copy
+      function sendPatchLink(url) { window.SonicExport.share({ url: url }); }
+      document.getElementById('interopShareUrlBtn').addEventListener('click', () => {
+        let url;
+        try {
+          url = location.href.split('#')[0] + '#patch=' + btoa(unescape(encodeURIComponent(JSON.stringify(buildEnvelope()))));
+          try { history.replaceState(null, '', url); } catch (_) {}
+        } catch (_) { showToast('Could not make a link'); return; }
+        sendPatchLink(url);
+      });
+
+      window.addEventListener('dragover', (e) => { e.preventDefault(); });
+      window.addEventListener('drop', (e) => {
+        e.preventDefault();
+        const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (!f) return;
+        const r = new FileReader();
+        r.onload = () => {
+          try { applyEnvelope(JSON.parse(r.result), false); broadcastState(); } catch (_) {}
+        };
+        r.readAsText(f);
+      });
+
+      function checkUrlHash() {
+        const h = window.location.hash || '';
+        if (h.startsWith('#patch=')) {
+          try {
+            const raw = decodeURIComponent(escape(atob(h.slice(7))));
+            applyEnvelope(JSON.parse(raw), false);
+          } catch (_) {}
+        }
+      }
+      window.addEventListener('hashchange', checkUrlHash);
+      setTimeout(checkUrlHash, 120);
+    })();
+  
+  </script>
+
+
+<script src="sonic-export.js"></script>
+<!-- TRACKDECK_V3_START -->
+  <section id="trackDeckBar" class="border-t border-slate-800 bg-[#0b101b] px-3 py-2 text-xs">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span class="font-extrabold text-amber-300 uppercase tracking-wider text-[10px] mr-1">📼 Tape deck</span>
+        <button id="tdRecBtn" type="button" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold transition">● Record</button>
+        <button id="tdRedoBtn" type="button" class="hidden px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold transition">↻ Redo mine</button>
+        <button id="tdPlayBtn" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition">▶ Play</button>
+        <button id="tdShareBtn" type="button" class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-semibold transition">🔗 Send tape</button>
+        <label class="cursor-pointer px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 font-semibold transition">
+          📂 Load
+          <input id="tdLoadInput" type="file" accept=".mid,.midi,audio/midi,audio/x-midi,.json" class="hidden" />
+        </label>
+        <button id="tdExportBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold transition">⋯</button>
+      </div>
+      <span id="tdStatus" class="font-mono text-[11px] text-slate-400">Record a take, then add another synth</span>
+    </div>
+    <div id="tdLayersRow" class="max-w-7xl mx-auto flex flex-wrap items-center gap-1.5 mt-1.5"></div>
+  </section>
+<!-- TRACKDECK_V3_END -->
+<script src="sonic-stage.js"></script>
+<script src="sonic-tape-synths.js"></script>
+<script src="sonic-shelf.js"></script>
+<script src="sonic-tape.js"></script>
+</body>
+</html>

@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Thumb Piano — Sonic Suite</title>
+  <script src="sonic-unlock.js"></script>
+  <script src="sonic-space.js"></script>
+  <link rel="stylesheet" href="vendor/suite.css">
+  <link rel="stylesheet" href="sonic-page.css">
+  <style>
+    body { --accent: #fbbf24; --bg: #0d0906; --panel: #1b130d; --panel2: #2d2016; --line: rgba(251,191,36,.2); --text: #fef3c7; --dim: #cbb795; }
+    .stage.box { height: clamp(430px, 58vh, 620px); }
+    .even button.b { min-height: 54px; font-size: 15px; }
+    button.b[aria-pressed=true] { border-color: var(--accent); color: var(--accent); }
+    #space label { flex: 1 1 130px; min-width: 0; min-height: 44px; } #space input { flex: 1; min-width: 0; accent-color: var(--accent) !important; }
+  </style>
+  <link rel="stylesheet" href="sonic-layout.css">
+</head>
+<body>
+<script src="sonic-family.js"></script>
+<main class="wrap two">
+  <header><h1>Thumb Piano <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Flick the metal keys with your thumbs. Cover the hole for a wah.</small></h1><div class="row"><span class="badge">#21</span><a class="home" href="index.html">← All synths</a></div></header>
+  <section class="panel">
+    <div class="stage box"><canvas id="mbiraCanvas" aria-label="A wooden thumb piano with thirteen metal keys"></canvas></div>
+    <div class="even"><button class="b" id="tuningBtn" type="button">Notes: Traditional</button><button class="b" id="buzzBtn" type="button" aria-pressed="true">Bottle caps: on</button></div>
+  </section>
+  <section class="panel row" id="space"></section>
+</main>
+
+  <script>
+    const space = SonicSpace({ mount: document.getElementById('space'), rev: 0, echo: 0 });
+    let audioCtx = null;
+    let masterGain = null;
+    let gourdFilter = null;
+    let bpm = 116;
+
+    const TUNINGS = [
+      {
+        name: 'Traditional',
+        notes: [220.00, 261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25, 783.99, 880.00, 1046.50, 1174.66],
+        labels: ['A3','C4','D4','E4','G4','A4','C5','D5','E5','G5','A5','C6','D6']
+      },
+      {
+        name: "Can't miss (pentatonic)",
+        notes: [196.00, 220.00, 246.94, 293.66, 329.63, 392.00, 440.00, 493.88, 587.33, 659.25, 783.99, 880.00, 987.77],
+        labels: ['G3','A3','B3','D4','E4','G4','A4','B4','D5','E5','G5','A5','B5']
+      },
+      {
+        name: 'Smooth (Dorian)',
+        notes: [146.83, 174.61, 196.00, 220.00, 261.63, 293.66, 329.63, 349.23, 392.00, 440.00, 493.88, 523.25, 587.33],
+        labels: ['D3','F3','G3','A3','C4','D4','E4','F4','G4','A4','B4','C5','D5']
+      },
+      {
+        name: 'One happy chord',
+        notes: [130.81, 164.81, 196.0, 261.63, 329.63, 392.0, 523.25, 659.26, 783.99, 1046.5, 1318.51, 1567.98, 2093.0],
+        labels: ['C3', 'E3', 'G3', 'C4', 'E4', 'G4', 'C5', 'E5', 'G5', 'C6', 'E6', 'G6', 'C7']
+      },
+      {
+        name: 'Dreamy (Lydian)',
+        notes: [174.61, 196.0, 220.0, 246.94, 261.63, 293.66, 329.63, 349.23, 392.0, 440.0, 493.88, 523.25, 587.33],
+        labels: ['F3', 'G3', 'A3', 'B3', 'C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5', 'D5']
+      },
+      {
+        name: 'Misty (Hirajoshi)',
+        notes: [146.83, 164.81, 174.61, 220.0, 233.08, 293.66, 329.63, 349.23, 440.0, 466.16, 587.33, 659.26, 698.46],
+        labels: ['D3', 'E3', 'F3', 'A3', 'Bb3', 'D4', 'E4', 'F4', 'A4', 'Bb4', 'D5', 'E5', 'F5']
+      },
+      {
+        name: 'Desert (Phrygian dominant)',
+        notes: [146.83, 155.56, 185.0, 196.0, 220.0, 233.08, 261.63, 293.66, 311.13, 369.99, 392.0, 440.0, 466.16],
+        labels: ['D3', 'Eb3', 'F#3', 'G3', 'A3', 'Bb3', 'C4', 'D4', 'Eb4', 'F#4', 'G4', 'A4', 'Bb4']
+      }
+    ];
+
+    // V-shaped traditional mbira layout: longest bass tines in the middle, shortest treble tines outside
+    const LAYOUT_ORDER = [11, 9, 7, 5, 3, 1, 0, 2, 4, 6, 8, 10, 12];
+
+    const state = {
+      tuningIdx: 0,
+      buzzOn: true,
+      gourdCup: 0.0, // 0 = open hole, 1 = cupped over sound hole
+      capJiggle: 0
+    };
+
+    const tines = LAYOUT_ORDER.map((noteIdx, slot) => ({
+      slot,
+      noteIdx,
+      bend: 0,       // visual downward thumb bend (0..1)
+      vib: 0,        // damped oscillation amplitude
+      phase: 0,
+      glow: 0
+    }));
+
+    function initAudio() {
+      if (audioCtx) {
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        return;
+      }
+      const AC = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AC();
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = 0.78;
+
+      // Resonant calabash gourd cavity filter
+      gourdFilter = audioCtx.createBiquadFilter();
+      gourdFilter.type = 'peaking';
+      gourdFilter.frequency.value = 310;
+      gourdFilter.Q.value = 2.1;
+      gourdFilter.gain.value = 5;
+
+      gourdFilter.connect(masterGain);
+      masterGain.connect(audioCtx.destination);
+      space.add(audioCtx, masterGain, audioCtx.destination);
+    }
+
+    function updateGourd() {
+      if (!gourdFilter || !audioCtx) return;
+      const now = audioCtx.currentTime;
+      gourdFilter.frequency.setTargetAtTime(340 - state.gourdCup * 185, now, 0.025);
+      gourdFilter.gain.setTargetAtTime(5 + state.gourdCup * 8, now, 0.025);
+    }
+
+    function pluckTine(tine, strength = 0.85) {
+      initAudio();
+      const now = audioCtx.currentTime;
+      const sc = TUNINGS[state.tuningIdx];
+      const hz = sc.notes[tine.noteIdx];
+      const vel = Math.max(0.35, Math.min(1.25, strength));
+
+      // Fundamental warm woody tine tone
+      const osc1 = audioCtx.createOscillator();
+      osc1.type = 'sine';
+      osc1.frequency.setValueAtTime(hz * (1 + 0.014 * vel), now);
+      osc1.frequency.exponentialRampToValueAtTime(hz, now + 0.06);
+
+      // Metallic cantilever beam 2nd mode (~6.27x, tamed to 2.92x for musical bell shimmer)
+      const osc2 = audioCtx.createOscillator();
+      osc2.type = 'triangle';
+      osc2.frequency.value = hz * 2.92;
+
+      const g1 = audioCtx.createGain();
+      g1.gain.setValueAtTime(0.001, now);
+      g1.gain.linearRampToValueAtTime(0.32 * vel, now + 0.005);
+      g1.gain.exponentialRampToValueAtTime(0.0008, now + 2.4);
+
+      const g2 = audioCtx.createGain();
+      g2.gain.setValueAtTime(0.001, now);
+      g2.gain.linearRampToValueAtTime(0.11 * vel, now + 0.003);
+      g2.gain.exponentialRampToValueAtTime(0.0005, now + 0.42);
+
+      // Crisp thumb-nail pluck click
+      const clickLen = Math.floor(audioCtx.sampleRate * 0.015);
+      const clickBuf = audioCtx.createBuffer(1, clickLen, audioCtx.sampleRate);
+      const cd = clickBuf.getChannelData(0);
+      for (let i = 0; i < clickLen; i++) cd[i] = (Math.random() * 2 - 1) * Math.exp(-i / (clickLen * 0.2));
+      const clickSrc = audioCtx.createBufferSource();
+      clickSrc.buffer = clickBuf;
+      const clickBp = audioCtx.createBiquadFilter();
+      clickBp.type = 'bandpass';
+      clickBp.frequency.value = 1800 + hz;
+      const clickG = audioCtx.createGain();
+      clickG.gain.value = 0.16 * vel;
+
+      osc1.connect(g1); g1.connect(gourdFilter);
+      osc2.connect(g2); g2.connect(gourdFilter);
+      clickSrc.connect(clickBp); clickBp.connect(clickG); clickG.connect(gourdFilter);
+
+      osc1.start(now); osc2.start(now); clickSrc.start(now);
+      osc1.stop(now + 2.5); osc2.stop(now + 0.5);
+
+      // Bottle-cap machachara sympathetic rattle
+      if (state.buzzOn) {
+        const bLen = Math.floor(audioCtx.sampleRate * 0.36);
+        const bBuf = audioCtx.createBuffer(1, bLen, audioCtx.sampleRate);
+        const bd = bBuf.getChannelData(0);
+        for (let i = 0; i < bLen; i++) {
+          const t = i / audioCtx.sampleRate;
+          const flutter = 0.5 + 0.5 * Math.sin(2 * Math.PI * (34 + (tine.noteIdx % 5) * 7) * t);
+          bd[i] = (Math.random() * 2 - 1) * flutter * Math.exp(-t * 7.5);
+        }
+        const bSrc = audioCtx.createBufferSource();
+        bSrc.buffer = bBuf;
+        const bHp = audioCtx.createBiquadFilter();
+        bHp.type = 'bandpass';
+        bHp.frequency.value = 4600;
+        bHp.Q.value = 1.6;
+        const bG = audioCtx.createGain();
+        bG.gain.value = 0.11 * vel;
+        bSrc.connect(bHp); bHp.connect(bG); bG.connect(masterGain);
+        bSrc.start(now);
+        state.capJiggle = Math.min(1.3, state.capJiggle + 0.7 * vel);
+      }
+
+      tine.vib = 1.0 * vel;
+      tine.glow = 1.0;
+    }
+
+    // ===== Canvas & Layout =====
+    const canvas = document.getElementById('mbiraCanvas');
+    const ctx = canvas.getContext('2d');
+    let W = 800, H = 500;
+
+    function resize() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = rect.width; H = rect.height;
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resize);
+
+    function getLayout() {
+      const small = W < 500, boardW = small ? W - 8 : Math.min(W * 0.86, 680);
+      const boardH = H * 0.88;
+      const boardX = (W - boardW) / 2;
+      const boardY = (H - boardH) / 2;
+      const bridgeY = boardY + boardH * 0.16;
+      const hole = { x: W / 2, y: boardY + boardH * 0.63, r: Math.min(boardW * 0.13, boardH * 0.16, 62) };
+      const capBar = { x: boardX + boardW * 0.16, y: boardY + boardH * 0.83, w: boardW * 0.68, h: boardH * 0.11 };
+
+      const tineSpan = boardW * (small ? 0.93 : 0.82);
+      const startX = boardX + (boardW - tineSpan) / 2;
+      const tineRects = tines.map((t, i) => {
+        const x = startX + (i + 0.5) * (tineSpan / tines.length);
+        const w = Math.max(16, (tineSpan / tines.length) * 0.62);
+        // Longest in center (noteIdx 0), shorter on edges
+        const normLen = 1 - (t.noteIdx / 13) * 0.44;
+        const len = boardH * (0.28 + normLen * 0.25);
+        return { tine: t, x, y: bridgeY, w, len };
+      });
+
+      return { boardX, boardY, boardW, boardH, bridgeY, hole, capBar, tineRects };
+    }
+
+    function render() {
+      const L = getLayout();
+      const sc = TUNINGS[state.tuningIdx];
+      state.capJiggle *= 0.91;
+      ctx.clearRect(0, 0, W, H);
+
+      // Carved Mahogany Soundboard
+      ctx.save();
+      const wood = ctx.createLinearGradient(L.boardX, L.boardY, L.boardX + L.boardW, L.boardY + L.boardH);
+      wood.addColorStop(0, '#5c2e16');
+      wood.addColorStop(0.45, '#7c3f1d');
+      wood.addColorStop(0.75, '#4b230f');
+      wood.addColorStop(1, '#311508');
+      ctx.fillStyle = wood;
+      ctx.strokeStyle = '#9a5b32';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(L.boardX, L.boardY, L.boardW, L.boardH, 32);
+      ctx.fill();
+      ctx.stroke();
+
+      // Subtle vertical woodgrain lines
+      ctx.strokeStyle = 'rgba(0,0,0,0.12)';
+      ctx.lineWidth = 1.5;
+      for (let gx = L.boardX + 24; gx < L.boardX + L.boardW - 20; gx += 18) {
+        ctx.beginPath();
+        ctx.moveTo(gx, L.boardY + 12);
+        ctx.quadraticCurveTo(gx + Math.sin(gx) * 8, H / 2, gx, L.boardY + L.boardH - 12);
+        ctx.stroke();
+      }
+
+      // Calabash Resonance Sound Hole (interactive wah!)
+      ctx.beginPath();
+      ctx.arc(L.hole.x, L.hole.y, L.hole.r + 5, 0, Math.PI * 2);
+      ctx.strokeStyle = '#b45309';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+
+      const holeGrad = ctx.createRadialGradient(L.hole.x, L.hole.y, 4, L.hole.x, L.hole.y, L.hole.r);
+      holeGrad.addColorStop(0, '#070402');
+      holeGrad.addColorStop(0.85, '#1c0d06');
+      holeGrad.addColorStop(1, '#3b1d0e');
+      ctx.beginPath();
+      ctx.arc(L.hole.x, L.hole.y, L.hole.r, 0, Math.PI * 2);
+      ctx.fillStyle = holeGrad;
+      ctx.fill();
+
+      // Visual palm shadow when cupping gourd hole
+      if (state.gourdCup > 0.03) {
+        ctx.beginPath();
+        ctx.arc(L.hole.x, L.hole.y, L.hole.r * (0.35 + 0.65 * state.gourdCup), 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(251, 191, 36, ${0.22 * state.gourdCup})`;
+        ctx.fill();
+      }
+      ctx.font = '700 13px system-ui, sans-serif';
+      ctx.fillStyle = 'rgba(254,243,199,0.85)';
+      ctx.textAlign = 'center';
+      if (H > 400) ctx.fillText(state.gourdCup > 0.05 ? `Wah ${Math.round(state.gourdCup * 100)}%` : 'Cover for a wah', L.hole.x, L.hole.y + L.hole.r + 16);
+
+      // Forged Iron Bridge Bar + Bolts
+      ctx.fillStyle = '#27272a';
+      ctx.strokeStyle = '#52525b';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(L.boardX + 26, L.bridgeY - 12, L.boardW - 52, 22, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      // 13 Spring-Steel Tines with Bend & Elastic Recoil
+      L.tineRects.forEach(tr => {
+        const t = tr.tine;
+        t.vib *= 0.94;
+        t.glow *= 0.92;
+        t.phase += 0.72;
+
+        const vibOffset = Math.sin(t.phase) * t.vib * 7.5;
+        const tipY = tr.y + tr.len + t.bend * 22;
+        const tipX = tr.x + vibOffset;
+
+        // Cast shadow under tine
+        ctx.fillStyle = 'rgba(0,0,0,0.42)';
+        ctx.beginPath();
+        ctx.roundRect(tr.x - tr.w / 2 + 3, tr.y + 8, tr.w, tr.len + t.bend * 22, 6);
+        ctx.fill();
+
+        // Brushed forged steel tine body
+        const steel = ctx.createLinearGradient(tr.x - tr.w / 2, tr.y, tr.x + tr.w / 2, tipY);
+        steel.addColorStop(0, '#52525b');
+        steel.addColorStop(0.35, t.glow > 0.15 ? '#fde68a' : '#d4d4d8');
+        steel.addColorStop(0.75, '#71717a');
+        steel.addColorStop(1, t.glow > 0.15 ? '#f59e0b' : '#a1a1aa');
+
+        ctx.beginPath();
+        ctx.moveTo(tr.x - tr.w * 0.44, tr.y - 6);
+        ctx.lineTo(tr.x + tr.w * 0.44, tr.y - 6);
+        ctx.quadraticCurveTo(tr.x + tr.w * 0.48, tr.y + tr.len * 0.5, tipX + tr.w * 0.48, tipY - 6);
+        ctx.arc(tipX, tipY - 6, tr.w * 0.48, 0, Math.PI);
+        ctx.quadraticCurveTo(tr.x - tr.w * 0.48, tr.y + tr.len * 0.5, tr.x - tr.w * 0.44, tr.y - 6);
+        ctx.closePath();
+        ctx.fillStyle = steel;
+        ctx.fill();
+        ctx.strokeStyle = t.bend > 0.05 ? '#fbbf24' : '#27272a';
+        ctx.lineWidth = t.bend > 0.05 ? 2 : 1.2;
+        ctx.stroke();
+
+        // Stamped note label on tine tip
+        ctx.font = '800 12px system-ui, sans-serif';
+        ctx.fillStyle = '#18181b';
+        ctx.textAlign = 'center';
+        ctx.fillText(sc.labels[t.noteIdx], tipX, tipY - 12);
+      });
+
+      // Stamped Tin Plate with 5 Crimped Bottle-Cap Buzzers
+      ctx.fillStyle = state.buzzOn ? '#3f3f46' : '#27272a';
+      ctx.strokeStyle = '#71717a';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(L.capBar.x, L.capBar.y, L.capBar.w, L.capBar.h, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      for (let c = 0; c < 5; c++) {
+        const cx = L.capBar.x + L.capBar.w * (0.14 + c * 0.18) + (state.buzzOn ? (Math.random() - 0.5) * state.capJiggle * 5 : 0);
+        const cy = L.capBar.y + L.capBar.h / 2 + (state.buzzOn ? (Math.random() - 0.5) * state.capJiggle * 4 : 0);
+        const cr = Math.min(14, L.capBar.h * 0.36);
+        ctx.beginPath();
+        ctx.arc(cx, cy, cr, 0, Math.PI * 2);
+        ctx.fillStyle = state.buzzOn ? '#d97706' : '#52525b';
+        ctx.fill();
+        ctx.strokeStyle = '#fef3c7';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([3, 3]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        // Center pin
+        ctx.beginPath();
+        ctx.arc(cx, cy, 3, 0, Math.PI * 2);
+        ctx.fillStyle = '#18181b';
+        ctx.fill();
+      }
+      ctx.restore();
+
+      requestAnimationFrame(render);
+    }
+
+    // ===== Multi-Touch Bend & Snap Interaction =====
+    const active = new Map(); // pointerId -> { mode: 'tine'|'hole', tineIdx, startY }
+
+    function getPos(e) {
+      const rect = canvas.getBoundingClientRect();
+      return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    }
+
+    function hitTine(p, L) {
+      for (let i = 0; i < L.tineRects.length; i++) {
+        const tr = L.tineRects[i];
+        if (Math.abs(p.x - tr.x) <= tr.w * 0.65 && p.y >= tr.y - 10 && p.y <= tr.y + tr.len + 26) {
+          return i;
+        }
+      }
+      return -1;
+    }
+
+    canvas.addEventListener('pointerdown', e => {
+      initAudio();
+      canvas.setPointerCapture(e.pointerId);
+      const p = getPos(e);
+      const L = getLayout();
+
+      // Bottle cap bar toggle on tap
+      if (p.x >= L.capBar.x && p.x <= L.capBar.x + L.capBar.w && p.y >= L.capBar.y && p.y <= L.capBar.y + L.capBar.h) {
+        state.buzzOn = !state.buzzOn;
+        document.getElementById('buzzBtn').textContent = 'Bottle caps: ' + (state.buzzOn ? 'on' : 'off'); document.getElementById('buzzBtn').setAttribute('aria-pressed', state.buzzOn);
+        state.capJiggle = 1.0;
+        return;
+      }
+
+      // Check tines first
+      const ti = hitTine(p, L);
+      if (ti >= 0) {
+        tines[ti].bend = 0.45;
+        active.set(e.pointerId, { mode: 'tine', tineIdx: ti, startY: p.y });
+        return;
+      }
+
+      // Check calabash wah sound hole
+      if (Math.hypot(p.x - L.hole.x, p.y - L.hole.y) <= L.hole.r + 16) {
+        state.gourdCup = 0.85;
+        updateGourd();
+        active.set(e.pointerId, { mode: 'hole' });
+      }
+    });
+
+    canvas.addEventListener('pointermove', e => {
+      const rec = active.get(e.pointerId);
+      if (!rec) return;
+      const p = getPos(e);
+      const L = getLayout();
+
+      if (rec.mode === 'hole') {
+        const d = Math.hypot(p.x - L.hole.x, p.y - L.hole.y);
+        state.gourdCup = Math.max(0, Math.min(1, 1 - d / (L.hole.r * 1.4)));
+        updateGourd();
+        return;
+      }
+
+      if (rec.mode === 'tine') {
+        const cur = hitTine(p, L);
+        if (cur !== rec.tineIdx) {
+          // Slid off previous tine -> snap-pluck it!
+          if (rec.tineIdx >= 0) {
+            const prev = tines[rec.tineIdx];
+            const str = 0.55 + prev.bend * 0.7;
+            prev.bend = 0;
+            pluckTine(prev, str);
+          }
+          rec.tineIdx = cur;
+          rec.startY = p.y;
+          if (cur >= 0) tines[cur].bend = 0.4;
+        } else if (cur >= 0) {
+          const dy = Math.max(0, p.y - rec.startY);
+          tines[cur].bend = Math.min(1, 0.35 + dy / 55);
+        }
+      }
+    });
+
+    function releaseTouch(e) {
+      const rec = active.get(e.pointerId);
+      if (!rec) return;
+      active.delete(e.pointerId);
+      if (rec.mode === 'tine' && rec.tineIdx >= 0) {
+        const t = tines[rec.tineIdx];
+        const str = 0.55 + t.bend * 0.75;
+        t.bend = 0;
+        pluckTine(t, str);
+      } else if (rec.mode === 'hole') {
+        state.gourdCup = 0;
+        updateGourd();
+      }
+    }
+    canvas.addEventListener('pointerup', releaseTouch);
+    canvas.addEventListener('pointercancel', releaseTouch);
+
+    document.getElementById('tuningBtn').addEventListener('click', () => {
+      initAudio();
+      state.tuningIdx = (state.tuningIdx + 1) % TUNINGS.length;
+      document.getElementById('tuningBtn').textContent = 'Notes: ' + TUNINGS[state.tuningIdx].name;
+    });
+    document.getElementById('buzzBtn').addEventListener('click', () => {
+      state.buzzOn = !state.buzzOn;
+      document.getElementById('buzzBtn').textContent = 'Bottle caps: ' + (state.buzzOn ? 'on' : 'off'); document.getElementById('buzzBtn').setAttribute('aria-pressed', state.buzzOn);
+      state.capJiggle = 0.9;
+    });
+
+    window.addEventListener('load', () => {
+      resize();
+      render();
+    });
+  </script>
+
+<script src="sonic-export.js"></script>
+<!-- TRACKDECK_V3_START -->
+  <section id="trackDeckBar" class="border-t border-slate-800 bg-[#0b101b] px-3 py-2 text-xs">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span class="font-extrabold text-amber-300 uppercase tracking-wider text-[10px] mr-1">📼 Tape deck</span>
+        <button id="tdRecBtn" type="button" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold transition">● Record</button>
+        <button id="tdRedoBtn" type="button" class="hidden px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold transition">↻ Redo mine</button>
+        <button id="tdPlayBtn" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition">▶ Play</button>
+        <button id="tdShareBtn" type="button" class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-semibold transition">🔗 Send tape</button>
+        <label class="cursor-pointer px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 font-semibold transition">
+          📂 Load
+          <input id="tdLoadInput" type="file" accept=".mid,.midi,audio/midi,audio/x-midi,.json" class="hidden" />
+        </label>
+        <button id="tdExportBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold transition">⋯</button>
+      </div>
+      <span id="tdStatus" class="font-mono text-[11px] text-slate-400">Record a take, then add another synth</span>
+    </div>
+    <div id="tdLayersRow" class="max-w-7xl mx-auto flex flex-wrap items-center gap-1.5 mt-1.5"></div>
+  </section>
+<!-- TRACKDECK_V3_END -->
+<script src="sonic-stage.js"></script>
+<script src="sonic-tape-synths.js"></script>
+<script src="sonic-shelf.js"></script>
+<script src="sonic-tape.js"></script>
+</body>
+</html>

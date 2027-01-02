@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>Squelch Bass 303 — Sonic Suite</title>
+  <script src="sonic-unlock.js"></script>
+<link rel="stylesheet" href="sonic-page.css" />
+<style>
+  :root { --bg: #0a0d07; --panel: #141a0f; --panel2: #222b1a; --accent: #a3e635; }
+  .mini { cursor: pointer; display: grid; grid-template-columns: repeat(16, 1fr); gap: 4px; align-items: end; height: 48px; margin-top: 10px; } .mini i { background: var(--panel2); border: 1px solid var(--line); border-radius: 4px; box-sizing: border-box; } .mini i.a { background: rgba(163,230,53,.45); } .mini i.now { background: var(--accent); }
+  .grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; margin-top: 6px; } .cell { min-height: 54px; min-width: 0; padding: 4px 0; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); font: 16px system-ui, sans-serif; touch-action: manipulation; cursor: pointer; } .cell b { display: block; } .cell small { display: block; min-height: 13px; font-size: 10px; white-space: nowrap; overflow: hidden; } .cell.a { background: #3b5216; } .cell.now { background: var(--accent); color: #0f0d0a; } .cell.sel { outline: 2px solid #fff; outline-offset: -1px; }
+  .five { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-top: 8px; } .five .b { grid-column: span 2; min-height: 44px; min-width: 0; } .five .b:nth-child(n+4) { grid-column: span 3; }
+  .kb .go { flex: 2; min-height: 48px; }
+</style>
+<link rel="stylesheet" href="sonic-layout.css">
+</head>
+<body>
+<script src="sonic-family.js"></script>
+<div class="wrap two">
+  <header>
+    <h1>Squelch Bass 303 <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>A bass line that plays while you turn the knobs.</small></h1>
+    <div class="row"><span class="badge">#61</span><a class="home" href="index.html">← All synths</a></div>
+  </header>
+  <section class="panel" id="main"></section>
+</div>
+
+<script src="sonic-export.js"></script>
+<script src="sonic-space.js"></script>
+<script src="sonic-core.js"></script>
+<script src="sonic-page.js"></script>
+<script src="sonic-stage.js"></script>
+<script src="sonic-classic.js"></script>
+<script src="sonic-classic-page.js"></script>
+<script>
+/* ============================================================
+   Squelch Bass 303 — Sonic Suite #61
+   Modelled on the Roland TB-303: one oscillator, a filter that squelches, and 16 steps that can be loud (accent) or run into the next (slide).
+   The sound itself is in sonic-classic.js. Links: p= the settings, q= two letters a step: ((note 0-12 * 3 + octave) * 8 + rest 1, accent 2, slide 4).
+   ============================================================ */
+const SC = window.SonicClassic, ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_', NOTES = SonicPage.NOTE.concat('C'), st = (k, x) => SC.step('acid', k, x);
+const hz = (x) => x < 1000 ? Math.round(x) + ' Hz' : (x / 1000).toFixed(1) + ' kHz', sec = (x) => x < 1 ? Math.round(x * 1000) + ' ms' : x.toFixed(1) + ' s';
+// A line: 'note octave flags', - is a rest, ' goes up an octave and , down, ! is an accent, _ slides into the next one
+function line(s) { return s.trim().split(/\s+/).map((x) => { if (x === '-') return { n: 0, o: 0, r: 1, a: 0, s: 0 }; return { n: parseInt(x, 10), o: /'/.test(x) ? 1 : /,/.test(x) ? -1 : 0, r: 0, a: /!/.test(x) ? 1 : 0, s: /_/.test(x) ? 1 : 0 }; }); }
+const L = (name, bpm, co, re, en, de, ac, wv, s, say) => ({ name, bpm, say, open: 'Steps', line: s, set: { co: st('co', co), re, en, de: st('de', de), ac, wv, vo: 46 } });
+const SOUNDS = [
+  L('Bounce', 124, 300, 50, 38, .45, 48, 0, "9 9! - 9' 9 - 9!_ 0' 9 - 9' 9! - 7_ 9 9'!", 'Turn up Resonance, then move Cutoff slowly.'),
+  L('Rolling', 128, 240, 54, 44, .3, 56, 0, "4 4 4'! 4 4 7_ 4 4! 4 4 4'! 4 2'_ 4 7! 4"),
+  L('Climb', 118, 260, 46, 40, .6, 40, 0, "0 - 0 3! 5_ 7 - 7 10! - 10 0'_ 3' - 0'! 10"),
+  L('Low and slow', 90, 200, 44, 46, 1.1, 40, 1, "2, - - 2,_ 2 - - 5! - 2, - - 0_ 2 - 9,!"),
+  L('Slides', 112, 340, 52, 34, .8, 44, 0, "9_ 9'_ 9 - 7_ 9 - 4! 9_ 0'_ 9 - 4_ 7 9! -"),
+  L('Hollow', 122, 380, 40, 36, .35, 50, 1, "7 - 7! - 7'_ 5' 7 - 7 7! - 10_ 7 - 5! 3"),
+  L('Loud ones', 130, 220, 58, 30, .25, 63, 0, "0 0! 0! 0! 0 0'! - 0 0 0! 0! 0'! 0! 3_ 0 -"),
+  L('Space', 108, 420, 48, 42, 1.4, 48, 0, "5! - - - 5'_ 3' - - - - 0! - - 5,_ 5 -")
+];
+let steps = line(SOUNDS[0].line), at = 0, step = -1, back = null, cells = [], strips = [];
+const wr = () => steps.map((x) => { const v = (x.n * 3 + x.o + 1) * 8 + x.r + x.a * 2 + x.s * 4; return ABC[v >> 6] + ABC[v & 63]; }).join('');
+function rd(q) { if (!/^[\w-]{32}$/.test(q || '')) return; const got = []; for (let i = 0; i < 16; i++) { const v = ABC.indexOf(q[i * 2]) * 64 + ABC.indexOf(q[i * 2 + 1]), p = v >> 3; if (v >= 312) return; got.push({ n: p / 3 | 0, o: p % 3 - 1, r: v & 1, a: v >> 1 & 1, s: v >> 2 & 1 }); } steps = got; }
+const midi = (x) => 36 + x.n + 12 * x.o;
+let playBtn;
+const K = SonicClassicPage({
+  id: 'squelch', kind: 'acid', accent: '#a3e635', name: 'Squelch Bass 303', sounds: SOUNDS, bpm: 124, tempo: true, low: 36, from: 24, to: 60, keysIn: 'edit', reverb: .06, hello: 'Tap Record, then turn the knobs.',
+  macros: [['co', 'Cutoff'], ['re', 'Resonance'], ['en', 'Envelope'], ['de', 'Decay'], ['ac', 'Accent']],
+  params: { get: () => ({ q: wr() }), set: (p) => rd(p.get('q')) }, shareText: () => 'I made this bass line. Press Play and turn the knobs.',
+  alike: (i) => { const a = line(SOUNDS[i].line); return JSON.stringify(a) === JSON.stringify(steps); },
+  onSound(i) { steps = line(SOUNDS[i].line); K.core.setTempo(SOUNDS[i].bpm); back = null; show(); },
+  onLoad() { show(); }, onMode() { show(); },
+  onStep(abs, t) {
+    const i = abs % 16, x = steps[i], p = steps[(i + 15) % 16], n = steps[(i + 1) % 16]; if (!x.r) scStep(midi(x), x.a | (p.s && !p.r && (abs > 0) ? 2 : 0), x.s && !n.r ? 1 : .55, t);
+    setTimeout(() => { if (K.core.isPlaying()) { step = i; dot(); } }, Math.max(0, (t - K.core.ctx().currentTime) * 1000));
+  },
+  onPlaying(x) { playBtn.forEach((b) => { b.textContent = x ? '■ Stop' : '▶ Play'; b.classList.toggle('on', x); }); if (!x) { step = -1; dot(); } },
+  onKey(n) { const x = steps[at]; keep(); n -= 36; x.r = 0; x.o = n < 0 ? -1 : n > 12 ? 1 : 0; x.n = n - 12 * x.o; done(); },
+  top(K, box) { const d = K.el('div', 'row kb', null, box); go(d); const w = K.el('button', 'b', 'Write your own', d); w.onclick = () => write(at); const s = K.el('div', 'mini', null, box); s.setAttribute('aria-hidden', 'true'); s.onclick = (e) => { const r = s.getBoundingClientRect(); write(Math.max(0, Math.min(15, Math.floor((e.clientX - r.left) / r.width * 16)))); }; for (let i = 0; i < 16; i++) strips.push(K.el('i', '', null, s)); K.choice(box, 'Wave', ['Saw', 'Square'], () => K.patch.wv, (i) => K.set('wv', i)); },
+  boxes: [
+    { name: 'Steps', wide: true, tip: 'Tap a step, then a key below to choose its note. Rest leaves a gap, and the gaps make the rhythm. Accent makes a note loud. Slide runs it into the next one.', rows: [{ draw: drawSteps }] },
+    { name: 'Knobs', rows: [{ k: 'tu', name: 'Tuning', f: (x) => (x > 0 ? '+' : '') + x.toFixed(1) }, { k: 'co', name: 'Cutoff', f: hz }, { k: 're', name: 'Resonance' }, { k: 'en', name: 'Envelope', f: (x) => x.toFixed(1) + ' oct' }, { k: 'de', name: 'Decay', f: sec }, { k: 'ac', name: 'Accent' }, { k: 'vo', name: 'Volume' }] }
+  ]
+});
+function go(d) { const b = K0(d); b.onclick = () => { K.core.initAudio(); scInit(); K.P.wake(); if (K.core.isPlaying()) K.core.stop(); else K.core.play(); }; (playBtn = playBtn || []).push(b); return b; }
+function write(i) { at = i; K.setMode(1); K.openBox(0); show(); K.say('Step ' + (i + 1) + '. Tap a key to choose its note, or Rest to leave a gap.'); }
+function K0(d) { const b = document.createElement('button'); b.type = 'button'; b.className = 'b go'; b.textContent = '▶ Play'; d.appendChild(b); return b; }
+function drawSteps(box) {
+  const g = K.el('div', 'grid', null, box); cells = steps.map((x, i) => { const b = K.el('button', 'cell', null, g); b.onclick = () => { at = i; show(); }; return b; });
+  const d = K.el('div', 'five', null, box), bt = (name, on, fn) => { const b = K.el('button', 'b', name, d); b.show = () => { const v = on(); b.classList.toggle('on', !!v); b.setAttribute('aria-pressed', String(!!v)); }; b.onclick = () => { keep(); fn(); done(); }; return b; };
+  drawSteps.btns = [bt('Rest', () => steps[at].r, () => { steps[at].r ^= 1; }), bt('Accent', () => steps[at].a, () => { steps[at].a ^= 1; }), bt('Slide', () => steps[at].s, () => { steps[at].s ^= 1; }), bt('Octave down', () => steps[at].o < 0, () => { steps[at].o = steps[at].o < 0 ? 0 : -1; }), bt('Octave up', () => steps[at].o > 0, () => { steps[at].o = steps[at].o > 0 ? 0 : 1; })];
+  const e = K.el('div', 'row kb', null, box), p = go(e); playBtn = [playBtn[0], p]; p.textContent = K.core.isPlaying() ? '■ Stop' : '▶ Play'; p.classList.toggle('on', K.core.isPlaying());
+  const u = K.el('button', 'b', 'Undo', e), c = K.el('button', 'b', 'Clear', e); u.onclick = () => { if (!back) return K.say('Nothing to undo.'); const x = wr(); rd(back); back = x; done(); }; c.onclick = () => { keep(); steps = steps.map(() => ({ n: 0, o: 0, r: 1, a: 0, s: 0 })); at = 0; done(); }; show();
+}
+function keep() { back = wr(); } function done() { K.core.save(); K.marks(); show(); }
+function dot() { cells.forEach((b, i) => b.classList.toggle('now', i === step)); strips.forEach((b, i) => b.classList.toggle('now', i === step)); }
+function show() {
+  if (window.__sonicGuest) return;
+  strips.forEach((b, i) => { const x = steps[i]; b.style.height = x.r ? '3px' : 8 + (midi(x) - 24) * .9 + 'px'; b.className = x.r ? 'r' : x.a ? 'a' : ''; });
+  cells.forEach((b, i) => { const x = steps[i]; b.innerHTML = ''; K.el('b', '', x.r ? '·' : NOTES[x.n], b); K.el('small', '', x.r ? '' : [x.o > 0 ? '▲' : x.o < 0 ? '▼' : '', x.a ? '!' : '', x.s ? '→' : ''].filter(Boolean).join(' '), b); b.classList.toggle('sel', i === at); b.classList.toggle('a', !x.r && !!x.a); b.setAttribute('aria-pressed', String(i === at)); b.setAttribute('aria-label', 'Step ' + (i + 1) + ': ' + (x.r ? 'rest' : NOTES[x.n] + (x.o > 0 ? ', octave up' : x.o < 0 ? ', octave down' : '') + (x.a ? ', accent' : '') + (x.s ? ', slides into the next' : ''))); });
+  (drawSteps.btns || []).forEach((b) => b.show()); dot();
+}
+if (!K.guest) { show(); if (!K.core.fromLink) K.say('Press Play, then move Cutoff.'); }
+</script>
+<script src="sonic-tape-synths.js"></script>
+<script src="sonic-shelf.js"></script>
+<script src="sonic-tape.js"></script>
+</body>
+</html>

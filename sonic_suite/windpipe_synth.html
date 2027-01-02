@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>Windpipe — Sonic Suite</title>
+  <script src="sonic-unlock.js"></script>
+<link rel="stylesheet" href="sonic-page.css" />
+<style>
+  :root { --bg: #071013; --panel: #0f1a1f; --panel2: #18272e; --line: rgba(203,213,225,.16); --text: #f1f5f9; --dim: #94a3b8; --accent: #5eead4; }
+  #micBtn { font-size: 15px; padding: 12px 16px; background: #0f766e; border-color: transparent; } #micBtn.live { background: #be123c; }
+  .voices { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 8px; } .voices button { padding: 9px 4px; }
+  .scope { width: 100%; height: 190px; display: block; border-radius: 14px; background: #000; margin-top: 8px; }
+  .play { touch-action: none; user-select: none; -webkit-user-select: none; margin-top: 8px; }
+  .keys { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 5px; }
+  .key { height: 150px; border-radius: 14px; background: var(--panel2); border: 1px solid var(--line); display: flex; flex-direction: column; justify-content: flex-end; align-items: center; padding-bottom: 8px; font-weight: 800; font-size: 14px; cursor: pointer; }
+  .key.safe { border-color: var(--accent); box-shadow: inset 0 -5px 0 var(--accent); } .key.lit { background: var(--accent); color: #042f2e; }
+  .holes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .side { display: grid; gap: 10px; } .hole { height: 82px; border-radius: 41px; background: #040a0c; border: 3px solid #475569; display: flex; align-items: center; justify-content: center; font: 700 12px system-ui; color: var(--dim); cursor: pointer; }
+  .hole.lit { background: var(--accent); border-color: var(--accent); color: #042f2e; }
+  .chart { display: grid; grid-template-columns: repeat(auto-fit, minmax(44px, 1fr)); gap: 4px; margin-top: 8px; }
+  .fing { text-align: center; border-radius: 8px; padding: 4px 0; background: var(--panel2); font: 700 12px system-ui; color: var(--dim); } .fing.on { background: var(--accent); color: #042f2e; }
+  .fing svg { display: block; margin: 2px auto 0; }
+  .oct { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
+  .moves { display: grid; gap: 6px; margin-top: 8px; } .moves[hidden] { display: none; }
+  .moves button { display: grid; grid-template-columns: 1fr 74px; align-items: center; gap: 10px; text-align: left; width: 100%; } .moves small { display: block; font-weight: 500; color: var(--dim); font-size: 12px; } .moves button:not([aria-pressed=true]) { opacity: .55; } .moves .fwd { display: block; text-align: center; opacity: 1 !important; }
+  .moves i { display: block; position: relative; height: 8px; border-radius: 4px; background: #040a0c; overflow: hidden; } .moves i b { position: absolute; top: 0; bottom: 0; left: 50%; width: 0; background: var(--accent); }
+  button.go-big#micBtn { background: var(--accent); color: #042f2e; padding: 0; } button.go-big#micBtn.live { background: #be123c; color: #fff; }
+  .scope { margin-top: 0; } .voices button, .oct button { min-height: 46px; } .key { font-size: 16px; } .hole { font-size: 13px; }
+  .play { -webkit-touch-callout: none; }
+</style>
+<link rel="stylesheet" href="sonic-layout.css">
+</head>
+<body>
+<script src="sonic-family.js"></script>
+<div class="wrap two">
+  <header>
+    <h1>Windpipe <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Blow on your phone. Harder is louder.</small></h1>
+    <div class="row"><span class="badge">#38</span><a class="home" href="index.html">← All synths</a></div>
+  </header>
+
+  <section class="panel">
+    <canvas class="scope" id="cv" aria-label="How hard you are blowing and which note is playing"></canvas>
+    <p class="say" id="say">Hold a note. Slide your finger up the button to blow harder.</p>
+    <div class="play" id="play"></div>
+    <div class="oct" id="octRow"></div>
+    <button class="go-big" id="micBtn" type="button">🎤 Blow for real</button>
+    <div class="voices" id="voiceRow"></div>
+    <div class="row" style="margin-top: 10px;">
+      <label class="t" id="sensWrap" style="display: none;">Puff needed <input id="sens" type="range" min="1" max="10" value="5" aria-label="How hard you have to blow" /></label>
+      <label class="t wide">Buttons <select id="modeSel"><option value="keys">One button per note</option><option value="holes">Four finger holes</option></select></label>
+      <button class="b" id="moveBtn" type="button" aria-pressed="false">📱 Play by moving: off</button><button class="b" id="movesBtn" type="button" aria-label="Choose which moves do something" aria-expanded="false" style="display: none;">⋯</button>
+      <button class="b" id="midiBtn" type="button" style="display: none;">🔌 Plug in a wind controller</button>
+    </div>
+    <div class="moves" id="moves" hidden></div>
+    <p class="hint">Blow across the bottom of the phone, where the microphone is. Headphones help, because then it only hears you. On the flute, a really hard blow jumps up an octave.</p>
+  </section>
+
+  <section class="panel" id="bandMount" aria-label="Backing band"></section>
+  <section class="panel row" id="settingsMount" aria-label="Tempo"></section>
+
+<!-- TRACKDECK_V3_START -->
+  <section id="trackDeckBar" class="panel st-deck" aria-label="Tape deck">
+    <div class="st-row">
+      <span class="st-title">📼 Tape deck</span>
+      <button id="tdRecBtn" type="button">● Record</button>
+      <button id="tdRedoBtn" type="button" class="hidden">↻ Redo mine</button>
+      <button id="tdPlayBtn" type="button">▶ Play</button>
+      <button id="tdShareBtn" type="button">🔗 Send tape</button>
+      <label>📂 Load <input id="tdLoadInput" type="file" accept=".mid,.midi,audio/midi,audio/x-midi,.json" class="hidden" /></label>
+      <button id="tdExportBtn" type="button">⋯</button>
+    </div>
+    <div id="tdStatus">Record a take, then add another synth</div>
+    <div id="tdLayersRow"></div>
+  </section>
+<!-- TRACKDECK_V3_END -->
+</div>
+
+<script src="sonic-mic.js"></script>
+<script src="sonic-drums.js"></script>
+<script src="sonic-band.js"></script>
+<script src="sonic-export.js"></script>
+<script src="sonic-space.js"></script>
+<script src="sonic-core.js"></script>
+<script>
+/* ============================================================
+   Windpipe — Sonic Suite #38
+   A breath-controlled solo voice, in the spirit of the 1980s wind controllers: breath sets loudness
+   and brightness, fingers set the pitch, and moving the phone does the rest. One note at a time, and notes slur together
+   while you keep blowing.
+   Breath comes from the mic (only the rumble below about 120 Hz, which a phone's speaker can't make),
+   from how high you touch a button, or from a MIDI wind controller (CC 2).
+   Loop events: a = midi note, b = breath (high 4 bits) and length in steps - 1 (low 4 bits).
+   ============================================================ */
+const VOICES = [
+  { name: '🎷 Reed', color: '#fbbf24' },
+  { name: '🪈 Flute', color: '#5eead4' },
+  { name: '🎺 Brass', color: '#fb923c' },
+  { name: '🚀 Synth', color: '#a78bfa' }
+];
+const NOTE = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
+const HOLE = [5, 4, 2, 1];   // semitones each open hole adds, so four holes cover a whole octave
+const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+const $ = (id) => document.getElementById(id);
+let core, band, oct = 0, mode = 'keys', linkParams;
+
+// ---------- The voice ----------
+let curve = null, reedWave = null;
+function makeVoice(v, t) {
+  const ctx = core.ctx(), src = ctx.createGain(), lp = ctx.createBiquadFilter(), amp = ctx.createGain(), oscs = [], extra = [];
+  amp.gain.value = 0; lp.type = 'lowpass'; lp.Q.value = [2.5, 0.7, 1.5, 6][v];
+  const add = (type, mul, det, lev) => { const o = ctx.createOscillator(), g = ctx.createGain(); if (type === 'reed') o.setPeriodicWave(reedWave); else o.type = type; o._m = mul; o.detune.value = det; o._d = det; g.gain.value = lev; o.connect(g); g.connect(src); o.start(t); oscs.push(o); };
+  if (!reedWave) { const re = new Float32Array(20), im = new Float32Array(20); for (let k = 1; k < 20; k++) im[k] = (k % 2 ? 1 : 0.45) / Math.pow(k, 0.85); reedWave = ctx.createPeriodicWave(re, im); }
+  if (v === 0) { add('reed', 1, 0, 0.55); add('sawtooth', 1, 5, 0.12); }
+  else if (v === 1) { add('sine', 1, 0, 0.8); add('sine', 2, 0, 0.16); add('triangle', 1, 0, 0.12); }
+  else if (v === 2) { add('sawtooth', 1, -3, 0.4); add('sawtooth', 1, 4, 0.4); }
+  else { add('sawtooth', 1, -9, 0.32); add('square', 1, 8, 0.25); add('square', 0.5, 0, 0.2); }
+  let head = src;
+  if (v !== 1) { if (!curve) { curve = new Float32Array(513); for (let i = 0; i < 513; i++) { const x = i / 256 - 1; curve[i] = Math.tanh(x * 1.8 + 0.12) - Math.tanh(0.12); } } const ws = ctx.createWaveShaper(); ws.curve = curve; src.connect(ws); head = ws; }
+  // a second note on top, for when you turn around: a plain copy of the first oscillator
+  const o2 = ctx.createOscillator(), g2 = ctx.createGain(); if (v === 0) o2.setPeriodicWave(reedWave); else o2.type = v === 1 ? 'triangle' : 'sawtooth'; g2.gain.value = 0; o2.connect(g2); g2.connect(src); o2.start(t); o2._d = 0;
+  head.connect(lp); lp.connect(amp); amp.connect(core.out());
+  const ns = ctx.createBufferSource(), nf = ctx.createBiquadFilter(), ng = ctx.createGain();   // air
+  ns.buffer = core.noise(); ns.loop = true; nf.type = 'bandpass'; nf.Q.value = v === 1 ? 3 : 1; ng.gain.value = 0; ns.connect(nf); nf.connect(ng); ng.connect(core.out()); ns.start(t);
+  const vib = ctx.createOscillator(), vg = ctx.createGain(); vib.frequency.value = 5.2; vg.gain.value = 0; vib.connect(vg); oscs.concat(o2).forEach(o => vg.connect(o.detune)); vib.start(t);
+  const sg = ctx.createGain(); sg.gain.value = 0; vib.connect(sg); oscs.concat(o2).forEach(o => sg.connect(o.detune));   // vibrato from shaking the phone
+  let f0 = 440, over = false, tone = 0, last = 0;
+  return {
+    note(m, tt, glide) { f0 = hz(m + (over ? 12 : 0)); oscs.forEach(o => glide ? o.frequency.setTargetAtTime(f0 * o._m, tt, glide) : o.frequency.setValueAtTime(f0 * o._m, tt)); nf.frequency.setTargetAtTime(Math.min(9000, f0 * (v === 1 ? 2 : 3)), tt, 0.01); vg.gain.cancelScheduledValues(tt); vg.gain.setTargetAtTime(0, tt, 0.02); vg.gain.setTargetAtTime([14, 12, 9, 16][v], tt + 0.45, 0.25); this.m = m; },
+    breath(b, tt, slew) {
+      slew = slew || 0.018;
+      if (v === 1) { const was = over; over = over ? b > 0.72 : b > 0.93; if (was !== over && this.m != null) { f0 = hz(this.m + (over ? 12 : 0)); oscs.forEach(o => o.frequency.setTargetAtTime(f0 * o._m, tt, 0.012)); } }
+      last = b; const k = Math.pow(2, tone * 1.6), lo = f0 * [1.2, 2, 0.9, 1][v] * Math.min(1, k), hi = Math.min(14000, f0 * [9, 5, 13, 14][v] * k);
+      lp.frequency.setTargetAtTime(lo * Math.pow(hi / lo, Math.pow(b, 0.8)), tt, slew);
+      amp.gain.setTargetAtTime(b < 0.01 ? 0 : [0.34, 0.42, 0.3, 0.26][v] * Math.pow(b, 1.15), tt, slew);
+      ng.gain.setTargetAtTime(b * [0.035, 0.13, 0.02, 0.012][v], tt, slew);
+    },
+    bend(c, tt) { oscs.concat(o2).forEach(o => o.detune.setTargetAtTime(o._d + c, tt, 0.03)); },
+    shake(x, tt) { sg.gain.setTargetAtTime(x * 60, tt, 0.05); },
+    tone(x, tt) { if (Math.abs(x - tone) < 0.02) return; tone = x; if (last) this.breath(last, tt, 0.05); },
+    second(m, tt) { if (m) o2.frequency.setTargetAtTime(hz(m), tt, g2.gain.value > 0.01 ? 0.012 : 0.0001); g2.gain.setTargetAtTime(m ? [0.4, 0.45, 0.45, 0.35][v] : 0, tt, 0.03); },
+    stop(tt) { oscs.concat([ns, vib, o2]).forEach(o => o.stop(tt)); }
+  };
+}
+function loopNote(voice, ev, t) {
+  if (!core.ctx()) return;
+  t = Math.max(t, core.ctx().currentTime);
+  const br = 0.2 + (ev.b >> 4) / 15 * 0.8, len = ((ev.b & 15) + 1) * core.stepDur(), v = makeVoice(voice, t);
+  v.note(ev.a, t); v.breath(br * 0.75, t, 0.012); v.breath(Math.min(0.92, br), t + 0.05, len * 0.3); v.breath(0, t + len * 0.92, 0.03); v.stop(t + len + 0.35);
+}
+
+// ---------- Breath + fingers -> the live voice ----------
+const now = { midi: null, breath: 0, touch: 0, mic: 0, ext: 0, sounding: false };
+let live = null, liveVoice = -1, rec = null, bendC = 0;
+const trail = [];
+function ensureLive() {
+  const ctx = core.initAudio();
+  if (live && liveVoice === core.voice) return;
+  if (live) { live.breath(0, ctx.currentTime); live.stop(ctx.currentTime + 0.3); }
+  live = makeVoice(core.voice, ctx.currentTime); liveVoice = core.voice; now.sounding = false; shape();
+}
+function endRec() { if (!rec) return; const len = Math.max(1, Math.min(16, Math.round((core.ctx().currentTime - rec.t0) / core.stepDur()))); if (rec.e) rec.e.b = (Math.round(rec.pk * 15) << 4) | (len - 1); rec = null; }
+function startRec(m, b) { endRec(); rec = { e: core.hit({ a: m, b: Math.round(b * 15) << 4 }, mic ? 0.03 : 0), t0: core.ctx().currentTime, pk: b }; }
+function update() {   // called whenever the breath or the fingering changes
+  const b = performance.now() < tongue ? 0 : Math.max(now.mic, mic && blown > 0.3 ? 0 : now.touch, now.ext), on = b > 0.03 && now.midi != null;
+  if (!live) { if (!on) { now.breath = b; return; } ensureLive(); }
+  const t = core.ctx().currentTime;
+  if (on) {
+    if (live.m !== now.midi || !now.sounding) { live.note(now.midi, t, now.sounding ? 0.009 : 0); live.second(partner(now.midi), t); startRec(now.midi, b); }
+    else if (rec) rec.pk = Math.max(rec.pk, b);
+  } else if (now.sounding) endRec();
+  if (on !== now.sounding || Math.abs(b - now.breath) > 0.002 || !on) live.breath(on ? b : 0, t, on ? 0.018 : 0.03);
+  now.breath = b; now.sounding = on;
+}
+
+// ---------- Mic breath ----------
+let mic = null, micBusy = false, blown = 0, asked = 0, lpA = 0, lpB = 0, lpC = 0, lpD = 0, floor = 0.004;
+function micBlock(d) {
+  const k = 1 - Math.exp(-2 * Math.PI * 120 / mic.sampleRate); let s = 0;
+  for (let i = 0; i < d.length; i++) { lpA += k * (d[i] - lpA); lpB += k * (lpA - lpB); lpC += k * (lpB - lpC); lpD += k * (lpC - lpD); s += lpD * lpD; }
+  const r = Math.sqrt(s / d.length), need = 0.24 * Math.pow(0.78, 10 - +$('sens').value);
+  floor = r < floor ? r : Math.min(0.02, floor * 1.0015 + 1e-6);   // room rumble
+  const raw = Math.max(0, Math.min(1, (r - floor * 2.5 - need * 0.12) / need)), want = Math.pow(raw, 0.6);
+  now.mic += (want - now.mic) * (want > now.mic ? 0.6 : 0.35); if (now.mic < 0.02) now.mic = 0;
+  // Until the phone has really heard you blow, the finger plays the note by itself. Some phones cut out the low sounds breath is made of
+  const secs = d.length / mic.sampleRate; if (now.mic > 0.15) blown += secs;
+  if (blown < 0.3 && fingers.size) { asked += secs; if (asked > 1.5) say('I can’t hear you blowing yet, so your finger is playing it. Blow right at the bottom edge of the phone, or turn up Sensitivity.'); } else if (blown >= 0.3 && asked) { asked = 0; say('Hold a note and blow across the bottom of the phone.'); }
+  update();
+}
+$('micBtn').onclick = async () => {
+  if (micBusy) return;
+  if (mic) { mic.close(); mic = null; now.mic = 0; update(); $('micBtn').textContent = '🎤 Blow for real'; $('micBtn').classList.remove('live'); $('sensWrap').style.display = 'none'; say('Hold a note. Slide your finger up the button to blow harder.'); buildPlay(); return; }
+  core.initAudio(); micBusy = true; $('micBtn').textContent = 'Starting…';
+  try { mic = await SonicMic.open(core.ctx(), { echoCancellation: false, block: 512 }); }
+  catch (e) { micBusy = false; $('micBtn').textContent = '🎤 Blow for real'; core.toast('The microphone is blocked. Allow it in Settings.'); return; }
+  micBusy = false; blown = asked = 0; floor = 0.004; lpA = lpB = lpC = lpD = 0; mic.onBlock = micBlock; clearFingers();
+  $('micBtn').textContent = '■ Stop the mic'; $('micBtn').classList.add('live'); $('sensWrap').style.display = '';
+  say('Hold a note and blow across the bottom of the phone.');
+};
+function say(t) { if ($('say').textContent !== t) $('say').textContent = t; }
+
+// ---------- Fingers ----------
+const fingers = new Map();   // pointer -> { el, y }
+function clearFingers() { fingers.clear(); now.touch = 0; now.midi = mode === 'holes' && mic ? holeMidi() : null; update(); lit(); }
+function keyMidi(i) { return band.scaleNote(i) + oct * 12; }
+function covered() { const c = [0, 0, 0, 0]; fingers.forEach(f => { if (f.el.dataset.h != null) c[+f.el.dataset.h] = 1; }); return c; }
+function holeMidi() { const c = covered(), k = band.key(); return 60 + (k > 6 ? k - 12 : k) + oct * 12 + HOLE.reduce((s, v, i) => s + (c[i] ? 0 : v), 0); }
+function refinger() {
+  if (mode === 'holes') { now.midi = fingers.size || mic ? holeMidi() : null; }
+  else { let last = null; fingers.forEach(f => { last = f; }); now.midi = last ? keyMidi(+last.el.dataset.k) : null; }
+  let t = 0; fingers.forEach(f => { t = Math.max(t, f.y); });
+  now.touch = t; update(); lit();
+}
+function touchY(e, el) { const r = el.getBoundingClientRect(); return Math.max(0.25, Math.min(1, 1.05 - (e.clientY - r.top) / r.height * 0.8)); }
+const play = $('play');
+play.addEventListener('pointerdown', (e) => {
+  const el = e.target.closest('.key,.hole'); if (!el) return;
+  e.preventDefault(); if (e.target.releasePointerCapture) try { e.target.releasePointerCapture(e.pointerId); } catch (x) {}
+  const c = core.initAudio(); fingers.set(e.pointerId, { el, y: touchY(e, el) }); refinger();
+  if (c.state !== 'running') setTimeout(() => { if (c.state !== 'running' && fingers.size) say('Lift your finger and press again. The first tap turns the sound on.'); }, 250);   // an iPhone waits for a finger to come up
+});
+window.addEventListener('pointermove', (e) => {
+  const f = fingers.get(e.pointerId); if (!f) return;
+  if (mode === 'keys') { const el = document.elementFromPoint(e.clientX, e.clientY), k = el && el.closest && el.closest('.key'); if (k) f.el = k; }   // slide across to slur
+  f.y = touchY(e, f.el); refinger();
+});
+['pointerup', 'pointercancel'].forEach(n => window.addEventListener(n, (e) => { if (fingers.delete(e.pointerId)) refinger(); }));
+window.addEventListener('blur', () => { if (fingers.size) clearFingers(); });
+const KEYS = 'asdfghjk', down = new Set();
+document.addEventListener('keydown', (e) => {
+  if (/INPUT|SELECT/.test(e.target.tagName) || e.metaKey || e.ctrlKey) return;
+  const i = KEYS.indexOf(e.key.toLowerCase()); if (e.repeat || e.key.length !== 1 || i < 0) return;
+  const el = play.querySelector(mode === 'keys' ? `[data-k="${i}"]` : `[data-h="${i}"]`); if (el) { down.add(i); fingers.set('k' + i, { el, y: 0.75 }); refinger(); }
+});
+document.addEventListener('keyup', (e) => { const i = KEYS.indexOf(e.key.toLowerCase()); if (down.delete(i)) { fingers.delete('k' + i); refinger(); } });
+
+function buildPlay() {
+  play.innerHTML = '';
+  if (mode === 'keys') {
+    const g = document.createElement('div'); g.className = 'keys';
+    for (let i = 0; i < 8; i++) { const k = document.createElement('div'); k.className = 'key'; k.dataset.k = i; g.appendChild(k); }
+    play.appendChild(g);
+  } else {
+    play.innerHTML = '<div class="holes"><div class="side"><div class="hole" data-h="0">left pointer</div><div class="hole" data-h="1">left middle</div></div><div class="side"><div class="hole" data-h="2">right pointer</div><div class="hole" data-h="3">right middle</div></div></div>';
+    const ch = document.createElement('div'); ch.className = 'chart';
+    [0, 2, 4, 5, 7, 9, 11, 12].forEach(s => {
+      let c = [1, 1, 1, 1], best = null; for (let m = 0; m < 16; m++) { const o = [m & 8, m & 4, m & 2, m & 1].map(x => x ? 1 : 0); if (HOLE.reduce((a, v, i) => a + o[i] * v, 0) === s && (!best || o.join('') > best.join(''))) best = o; } c = best.map(x => 1 - x);
+      const f = document.createElement('div'); f.className = 'fing'; f.dataset.s = s; f.innerHTML = '<span></span><svg width="26" height="26" aria-hidden="true">' + [[7, 7], [7, 19], [19, 7], [19, 19]].map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="4.5" fill="${c[i] ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.5"/>`).join('') + '</svg>'; ch.appendChild(f);
+    });
+    play.appendChild(ch);
+    if (!mic) say('Cover holes with your fingers. Filled dots in the chart are fingers down. The last note needs no fingers, so it only plays with the mic.');
+  }
+  const or = $('octRow'); or.innerHTML = '';
+  [['Low', -1], ['Middle', 0], ['High', 1]].forEach(([n, v]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'b' + (oct === v ? ' on' : ''); b.textContent = n; b.onclick = () => { oct = v; buildPlay(); refinger(); core.save(); }; or.appendChild(b); });
+  lit();
+}
+function lit() {
+  if (!band) return;
+  play.querySelectorAll('.key').forEach(k => { const m = keyMidi(+k.dataset.k), nm = NOTE[m % 12]; if (k.textContent !== nm) k.textContent = nm; k.classList.toggle('lit', now.midi === m && fingers.size > 0); k.classList.toggle('safe', !band.style().off && band.isSafe(m)); });
+  const c = covered(); play.querySelectorAll('.hole').forEach(h => h.classList.toggle('lit', !!c[+h.dataset.h]));
+  const k = band.key(), root = 60 + (k > 6 ? k - 12 : k) + oct * 12;
+  play.querySelectorAll('.fing').forEach(f => { f.firstChild.textContent = NOTE[(root + +f.dataset.s) % 12]; f.classList.toggle('on', now.midi === root + +f.dataset.s); });
+}
+
+// ---------- Playing by moving the phone ----------
+// lean (gravity) bends, tipping (gravity) changes the tone, shaking (gyroscope) is vibrato, turning round (compass) adds
+// a second note, and a knock on the back (accelerometer) starts the note again.
+const MOVES = [
+  { id: 'lean', name: 'Lean left or right', what: 'Bends the note' }, { id: 'tip', name: 'Tip it towards you or away', what: 'Darker or brighter' },
+  { id: 'shake', name: 'Shake it a little', what: 'Vibrato' }, { id: 'turn', name: 'Turn yourself around', what: 'Adds a second note' }, { id: 'knock', name: 'Tap the back', what: 'Starts the note again' }
+];
+const use = { lean: 1, tip: 1, shake: 1, turn: 1, knock: 1 };
+const move = { on: false, tone: 0, shake: 0, quarter: 0, home: null, lean0: null, tip0: null, head: 0, seen: false };
+let tongue = 0, slowRate = [0, 0, 0], wob = 0, was = null, quiet = 0;
+const near = (a) => ((a + 540) % 360) - 180, unit = (x) => Math.max(-1, Math.min(1, x));
+// Which note goes with this one: nothing facing forward, a third above to the right, an octave below behind you, a fifth above to the left
+function partner(m) {
+  if (!m || !move.quarter) return 0; if (move.quarter === 2) return m - 12;
+  const up = []; for (let i = -14; i < 22; i++) { const x = band.scaleNote(i); if (x > m && !up.includes(x)) up.push(x); } up.sort((a, b) => a - b);
+  const n = up[move.quarter === 1 ? 1 : 3], d = n - m; return n && (move.quarter === 1 ? d >= 3 && d <= 5 : d >= 6 && d <= 8) ? n : m + (move.quarter === 1 ? 4 : 7);
+}
+function shape() { if (!live) return; const t = core.ctx().currentTime; live.bend(bendC, t); live.tone(move.tone, t); live.shake(move.shake, t); live.second(partner(now.midi), t); }
+function onOrient(e) {
+  if (!move.on || e.beta == null || e.gamma == null) return; move.seen = true;
+  // From the phone's angles to which way is down and which way it faces. Works lying flat and standing up.
+  const r = Math.PI / 180, a = (e.webkitCompassHeading != null ? -e.webkitCompassHeading : e.alpha || 0) * r, b = e.beta * r, g = e.gamma * r, sa = Math.sin(a), ca = Math.cos(a), sb = Math.sin(b), cb = Math.cos(b), sg = Math.sin(g), cg = Math.cos(g);
+  const lean = -Math.atan2(-cb * sg, Math.hypot(sb, cb * cg)) / r, tip = Math.atan2(sb, cb * cg) / r;
+  const fx = -cb * sa - (ca * sg + cg * sa * sb), fy = ca * cb - (sa * sg - ca * cg * sb); if (Math.hypot(fx, fy) > 0.2) move.head = Math.atan2(fx, fy) / r;
+  if (move.home == null) move.home = move.head;
+  if (move.lean0 == null || !now.sounding) { move.lean0 = lean; move.tip0 = tip; }   // however you hold it when the note starts is the middle
+  const d = lean - move.lean0, k = near(tip - move.tip0);
+  bendC = use.lean ? unit(Math.sign(d) * Math.max(0, Math.abs(d) - 5) / 32) * 200 : 0;
+  move.tone = use.tip ? unit(-Math.sign(k) * Math.max(0, Math.abs(k) - 6) / 34) : 0;
+  const h = near(move.head - move.home); if (!use.turn) move.quarter = 0; else if (Math.abs(near(h - [0, 90, 180, -90][move.quarter])) > 55) { move.quarter = (Math.round(h / 90) + 4) % 4; }   // 55, so it doesn't flicker at the edge
+  shape(); lamps();
+}
+function onMotion(e) {
+  if (!move.on) return; const q = e.rotationRate, a = e.acceleration && e.acceleration.x != null ? e.acceleration : e.accelerationIncludingGravity, t = performance.now();
+  if (q && q.alpha != null) {
+    move.seen = true; let s = 0; [q.alpha, q.beta, q.gamma].forEach((x, i) => { slowRate[i] += (x - slowRate[i]) * 0.12; s += (x - slowRate[i]) ** 2; });   // only the wobble, not a slow turn
+    s = Math.sqrt(s); wob += (s - wob) * (s > wob ? 0.2 : 0.05); const was = move.shake; move.shake = use.shake ? Math.round(unit(Math.max(0, wob - 14) / 110) * 50) / 50 : 0; if (was !== move.shake) shape();
+  }
+  if (a && a.x != null) {
+    if (was && use.knock && now.sounding && t > quiet && Math.abs(a.z - was.z) > 7 && Math.abs(a.z - was.z) > 1.5 * Math.hypot(a.x - was.x, a.y - was.y) && wob < 90) { quiet = t + 160; tongue = t + 45; move.tap = t; update(); setTimeout(update, 48); }
+    was = { x: a.x, y: a.y, z: a.z };
+  }
+}
+let lampAt = 0;
+function lamps() {
+  if ($('moves').hidden || performance.now() - lampAt < 60) return; lampAt = performance.now();
+  const v = { lean: bendC / 200, tip: move.tone, shake: move.shake, turn: near(move.head - (move.home || 0)) / 180, knock: performance.now() - (move.tap || 0) < 200 ? 1 : 0 };
+  $('moves').querySelectorAll('i b').forEach(b => { const x = v[b.dataset.m]; b.style.left = (x < 0 ? 50 + x * 50 : 50) + '%'; b.style.width = Math.abs(x) * 50 + '%'; });
+}
+MOVES.forEach(m => {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'b'; b.setAttribute('aria-pressed', 'true'); b.innerHTML = `<span>${m.name}<small>${m.what}</small></span><i><b data-m="${m.id}"></b></i>`;
+  b.onclick = () => { use[m.id] = use[m.id] ? 0 : 1; b.setAttribute('aria-pressed', String(!!use[m.id])); if (!use[m.id]) { if (m.id === 'lean') bendC = 0; if (m.id === 'tip') move.tone = 0; if (m.id === 'shake') move.shake = 0; if (m.id === 'turn') move.quarter = 0; } shape(); };
+  $('moves').appendChild(b);
+});
+{ const b = document.createElement('button'); b.type = 'button'; b.className = 'b fwd'; b.textContent = 'This way is forward'; b.onclick = () => { move.home = null; move.quarter = 0; shape(); }; $('moves').appendChild(b); }
+$('movesBtn').onclick = () => { const o = $('moves').hidden; $('moves').hidden = !o; $('movesBtn').setAttribute('aria-expanded', String(o)); };
+$('moveBtn').onclick = async () => {
+  const T = [window.DeviceMotionEvent, window.DeviceOrientationEvent].find(x => x && typeof x.requestPermission === 'function');   // one question covers both on an iPhone
+  if (!move.on && T) {
+    try { if (await T.requestPermission() !== 'granted') { core.toast('Motion is switched off in Settings.'); return; } } catch (e) { return; }
+  }
+  move.on = !move.on; bendC = 0; Object.assign(move, { tone: 0, shake: 0, quarter: 0, home: null, lean0: null, seen: false }); wob = 0; was = null; shape();
+  const f = move.on ? 'addEventListener' : 'removeEventListener'; window[f]('deviceorientation', onOrient); window[f]('devicemotion', onMotion);
+  $('moveBtn').textContent = '📱 Play by moving: ' + (move.on ? 'on' : 'off'); $('moveBtn').classList.toggle('on', move.on); $('moveBtn').setAttribute('aria-pressed', String(move.on)); $('movesBtn').style.display = move.on ? '' : 'none'; if (!move.on) { $('moves').hidden = true; $('movesBtn').setAttribute('aria-expanded', 'false'); }
+  if (move.on) { say('Hold a note, then lean, tip, shake, or turn around.'); setTimeout(() => { if (move.on && !move.seen) say('This one has no motion sensors. Try it on a phone.'); }, 1500); }
+};
+
+// ---------- A real MIDI wind controller (Chrome, Edge and Firefox; Safari has no MIDI) ----------
+let extNotes = [], extCC = false;
+function onMidi(e) {
+  const [s, a, b] = e.data, k = s & 0xf0;
+  if (k === 0x90 && b) { extNotes = extNotes.filter(n => n !== a).concat(a); now.midi = a; if (!extCC) now.ext = b / 127; core.initAudio(); }
+  else if (k === 0x80 || k === 0x90) { extNotes = extNotes.filter(n => n !== a); if (extNotes.length) now.midi = extNotes[extNotes.length - 1]; else now.ext = 0; }
+  else if (k === 0xb0 && (a === 2 || a === 11)) { extCC = true; now.ext = extNotes.length ? b / 127 : 0; }   // breath
+  else if (k === 0xd0) { extCC = true; now.ext = extNotes.length ? a / 127 : 0; }   // some send breath as aftertouch
+  else if (k === 0xe0) { if (live) live.bend((((b << 7) | a) - 8192) / 8192 * 200, core.ctx().currentTime); return; }
+  else return;
+  update(); lit();
+}
+if (navigator.requestMIDIAccess) {
+  $('midiBtn').style.display = '';
+  $('midiBtn').onclick = async () => {
+    core.initAudio();
+    try {
+      const acc = await navigator.requestMIDIAccess(), hook = () => { const names = []; acc.inputs.forEach(i => { i.onmidimessage = onMidi; names.push(i.name); }); $('midiBtn').textContent = names.length ? '🔌 ' + names[0] : '🔌 Nothing plugged in yet'; };
+      hook(); acc.onstatechange = hook;
+    } catch (e) { core.toast('This browser said no to MIDI.'); }
+  };
+}
+
+// ---------- Picture: a pipe drawn in lines on an old screen ----------
+// Each ring is one moment: how wide is the breath, how high is the pitch. New rings are nearest and move away from you.
+const cv = $('cv'), cx = cv.getContext('2d'), low = document.createElement('canvas'), lx = low.getContext('2d'), RINGS = 40, SIDES = 10;
+let roll = 0, look = 0, tiltView = 0, floorAt = 0;
+function draw() {
+  requestAnimationFrame(draw);
+  const dpr = Math.min(2, window.devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight; if (!w) return;
+  const W = Math.round(w / 2), H = Math.round(h / 2), px = Math.round(2 * dpr);   // one line of the old screen is two of the page's pixels
+  if (cv.width !== W * px || cv.height !== H * px || low.width !== W) { cv.width = W * px; cv.height = H * px; low.width = W; low.height = H; lx.fillRect(0, 0, W, H); }
+  const col = VOICES[core.voice].color, b = now.sounding ? now.breath : 0, m = now.midi == null ? (trail.length ? trail[trail.length - 1].m : 66) : now.midi + bendC / 100;
+  trail.push({ b, m, c: col, p: now.sounding ? partner(now.midi) : 0, s: move.shake }); while (trail.length > RINGS) trail.shift();
+  look += ((bendC / 200 + (move.on && use.turn ? near(move.head - (move.home || 0)) / 180 : 0)) * 0.5 - look) * 0.12; tiltView += (move.tone * 0.35 - tiltView) * 0.12; roll += 0.02 + b * 0.07;
+  lx.globalAlpha = 0.55; lx.fillStyle = '#000'; lx.fillRect(0, 0, W, H); lx.globalAlpha = 1; lx.lineWidth = 1; lx.lineJoin = 'round';   // the last picture fades instead of vanishing
+  const vx = W * (0.14 + look * 0.5), vy = H * (0.4 + tiltView * 0.5), F = H * 0.95, X = (x, z) => vx + (x * F + (W * 0.68 - vx)) / z, Y = (y, z) => vy + (y * F + (H * 0.55 - vy)) / z;
+  const line = (pts, shut) => { lx.beginPath(); pts.forEach(([x, y], i) => i ? lx.lineTo(x, y) : lx.moveTo(x, y)); if (shut) lx.closePath(); lx.stroke(); };
+  // floor
+  lx.strokeStyle = '#94a3b8'; floorAt = (floorAt + 0.05 + b * 0.12) % 1;
+  for (let i = 0; i < 11; i++) { const z = 1 + (i + floorAt) * 0.8; lx.globalAlpha = 0.34 / z; line([[0, Y(0.46, z)], [W, Y(0.46, z)]]); }
+  for (let i = -12; i <= 9; i++) { lx.globalAlpha = 0.16; line([[X(i * 0.34, 1), Y(0.46, 1)], [X(i * 0.34, 9), Y(0.46, 9)]]); }
+  // pipe, far end first
+  const n = trail.length, ring = (q, z, k) => { const r = 0.012 + q.b * 0.27, y = 0.3 - Math.max(0, Math.min(1, ((k ? k : q.m) - 46) / 42)) * 0.62, out = []; for (let i = 0; i < SIDES; i++) { const a = roll + i / SIDES * 6.2832, rr = r * (1 + q.s * 0.35 * Math.sin(a * 3 + z * 5)) * (k ? 0.4 : 1); out.push([X(Math.cos(a) * rr, z), Y(y + Math.sin(a) * rr, z)]); } return out; };
+  let before = null, before2 = null;
+  trail.forEach((q, i) => {
+    const z = 1 + (n - 1 - i) * 0.14, pts = ring(q, z), pts2 = q.p ? ring(q, z, q.p) : null; lx.strokeStyle = q.c; lx.globalAlpha = Math.min(1, 1.25 / Math.pow(z, 0.75));
+    if (q.b > 0.02 || i % 4 === 0) line(pts, true); if (before) for (let k = 0; k < SIDES; k += q.b > 0.02 ? 2 : 5) line([before[k], pts[k]]);
+    if (pts2) { lx.strokeStyle = '#f1f5f9'; line(pts2, true); if (before2) for (let k = 0; k < SIDES; k += 5) line([before2[k], pts2[k]]); } before = pts; before2 = pts2;
+  });
+  // how hard you're blowing, and the note
+  const raw = Math.max(now.mic, now.touch, now.ext), bars = Math.floor((H - 10) / 5); for (let i = 0; i < bars; i++) { const lit = raw > (i + 0.3) / bars; lx.globalAlpha = lit ? 1 : 0.2; lx.fillStyle = lit && i > bars * 0.93 ? '#fb7185' : col; lx.fillRect(W - 12, H - 8 - i * 5, 8, 2); }
+  lx.globalAlpha = 1; lx.fillStyle = '#f1f5f9'; lx.font = '700 15px ui-monospace, Menlo, monospace'; lx.textAlign = 'left';
+  if (now.sounding) { const p = partner(now.midi); lx.fillText(NOTE[now.midi % 12] + (p ? ' + ' + NOTE[p % 12] : ''), 6, 16); }
+  cx.imageSmoothingEnabled = false; cx.drawImage(low, 0, 0, cv.width, cv.height); cx.fillStyle = 'rgba(0,0,0,.5)'; const gap = Math.max(1, Math.round(px * 0.35)); for (let y = px - gap; y < cv.height; y += px) cx.fillRect(0, y, cv.width, gap);
+}
+
+// ---------- Looper and band ----------
+core = SonicCore.create({
+  id: 'windpipe', accent: '#5eead4', voices: VOICES, bpm: 126, bars: 4, reverb: 0.28, echo: 0.12, reverbSeconds: 2.4,
+  hello: 'Tap Start for the band, then blow over the top.',
+  onStep: (abs, t) => { if (band) band.step(abs, t); },
+  play: (voice, ev, t) => loopNote(voice, ev, t + (band ? band.swing(ev.step) : 0)),
+  midiPrograms: [65, 73, 56, 81],
+  midi: (voice, ev) => [{ n: ev.a, len: (ev.b & 15) + 1, v: 0.3 + (ev.b >> 4) / 15 * 0.7, late: band.swing(ev.step) / core.stepDur() }],
+  midiExtra: (steps) => band.midi(steps), midiSteps: () => band.steps(),
+  params: { get: () => band ? Object.assign(band.params(), { oct, fing: mode }) : {}, set: (p) => { linkParams = p; if (band) loadParams(); } },
+  onLoad: () => { buildVoices(); buildPlay(); },
+  shareText: () => 'Blow on your phone with me!',
+  mount: { settings: $('settingsMount') }
+});
+band = SonicBand.create({ core, mount: $('bandMount'), style: 'jazz251', onChord: () => lit(), onChange: (tempo) => { if (tempo) core.setTempo(band.style().bpm); else core.save(); refinger(); } });
+function loadParams() { band.load(linkParams); oct = Math.max(-1, Math.min(1, Math.round(+linkParams.get('oct') || 0))); mode = linkParams.get('fing') === 'holes' ? 'holes' : 'keys'; $('modeSel').value = mode; }
+if (core.fromLink && linkParams) loadParams();
+$('modeSel').onchange = (e) => { mode = e.target.value; clearFingers(); say(mode === 'keys' ? 'Hold a note. Slide your finger up the button to blow harder.' : ''); buildPlay(); core.save(); };
+function buildVoices() {
+  const row = $('voiceRow'); row.innerHTML = '';
+  VOICES.forEach((v, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'b' + (i === core.voice ? ' on' : ''); b.textContent = v.name; b.onclick = () => { endRec(); core.voice = i; buildVoices(); ensureLive(); }; row.appendChild(b); });
+}
+buildVoices(); buildPlay();
+requestAnimationFrame(draw);
+</script>
+<script src="sonic-stage.js"></script>
+<script src="sonic-tape-synths.js"></script>
+<script src="sonic-shelf.js"></script>
+<script src="sonic-tape.js"></script>
+</body>
+</html>

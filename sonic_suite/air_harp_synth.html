@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Light Harp — Sonic Suite</title>
+  <script src="sonic-unlock.js"></script>
+  <link rel="stylesheet" href="vendor/suite.css">
+  <link rel="stylesheet" href="sonic-page.css">
+  <style>
+    body { --accent: #38bdf8; --bg: #080c14; --panel: #101624; --panel2: #1a2338; }
+    .count { position: absolute; right: 10px; top: 10px; padding: 4px 10px; border-radius: 10px; background: rgba(8,11,20,.78); font-size: 13px; font-weight: 700; pointer-events: none; }
+    .stage.box { height: clamp(360px, 48vh, 560px); }
+  </style>
+  <link rel="stylesheet" href="sonic-layout.css">
+</head>
+<body>
+<script src="sonic-family.js"></script>
+<main class="wrap two">
+  <header><h1>Light Harp <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Swipe across the light beams to strum</small></h1><div class="row"><span class="badge">#02</span><a class="home" href="index.html">← All synths</a></div></header>
+  <section class="panel">
+    <div class="stage box"><video id="camVideo" playsinline autoplay muted class="hidden absolute inset-0 w-full h-full object-cover opacity-25 scale-x-[-1] pointer-events-none"></video><canvas id="harpCanvas" aria-label="A row of light beams"></canvas><span class="count" id="lastNoteReadout">Ready</span></div>
+    <button class="go-big" id="arpeggioBtn" type="button">▶ Play by itself</button>
+    <div class="even"><button class="b" id="cameraBtn" type="button">📷 Wave to strum</button></div>
+    <p class="hint">Swipe slowly for long rolls. Higher up sounds brighter. Wave to strum uses the camera, so you can play with your hands in the air.</p>
+  </section>
+  <section class="panel row">
+    <label class="t">Key <select id="rootSelect">
+        <option value="130.81">C</option>
+        <option value="146.83" selected>D</option>
+        <option value="164.81">E</option>
+        <option value="174.61">F</option>
+        <option value="196.00">G</option>
+        <option value="220.00">A</option>
+      </select></label>
+    <label class="t wide">Notes <select id="scaleSelect">
+        <optgroup label="Simple">
+          <option value="octaves">Octaves (easiest)</option>
+          <option value="fifths">Fifths (open &amp; strong)</option>
+          <option value="majchord">One happy chord (major)</option>
+          <option value="minchord">One sad chord (minor)</option>
+        </optgroup>
+        <optgroup label="Moods">
+          <option value="major">Happy (major)</option>
+          <option value="minor">Sad (minor)</option>
+          <option value="pentatonic">Can't miss (pentatonic)</option>
+          <option value="minpenta">Cool (minor pentatonic)</option>
+          <option value="blues">Bluesy (blues)</option>
+          <option value="lydian">Dreamy (Lydian)</option>
+          <option value="mixolydian">Sunny (Mixolydian)</option>
+          <option value="dorian" selected>Smooth (Dorian)</option>
+        </optgroup>
+        <optgroup label="Far-out">
+          <option value="phrygian">Desert (Phrygian dominant)</option>
+          <option value="harmminor">Spooky (harmonic minor)</option>
+          <option value="hirajoshi">Misty (Hirajoshi)</option>
+          <option value="insen">Moonlit (In Sen)</option>
+          <option value="wholetone">Floating (whole tone)</option>
+          <option value="hungarian">Mysterious (Hungarian minor)</option>
+        </optgroup>
+      </select></label>
+  </section>
+  <section class="panel">
+      <label class="slide"><span>Beams</span><input id="beamsSlider" type="range" min="6" max="14" step="1" value="10" /><b id="valBeams">10</b></label>
+      <label class="slide"><span>Ring</span><input id="decaySlider" type="range" min="0.4" max="5" step="0.1" value="2.4" /><b id="valDecay">2.4s</b></label>
+      <label class="slide"><span>BPM</span><input id="bpmSlider" type="range" min="20" max="160" step="1" value="108" /><b id="valBpm">108</b></label>
+    <details class="adv"><summary>More</summary>
+      <label class="slide"><span>Sparkle echo</span><input id="shimmerSlider" type="range" min="0" max="100" step="1" value="45" /><b id="valShimmer">45%</b></label>
+      <label class="slide"><span>Warm to bright</span><input id="warmthSlider" type="range" min="10" max="100" step="1" value="68" /><b id="valWarmth">68%</b></label>
+    </details>
+  </section>
+</main>
+
+  <!-- Unified #synthInteropDock -->
+  <footer id="synthInteropDock" class="border-t border-slate-800/90 px-4 py-2 text-xs flex flex-wrap items-center justify-between gap-2" style="background: var(--synth-panel-alt);">
+    <div class="flex items-center gap-2">
+      <span class="mono text-[11px] text-sky-300 font-bold">Light Harp</span>
+      <span id="interopStatus" class="text-[11px] text-slate-400">Room: studio-alpha</span>
+    </div>
+    <div class="flex flex-wrap items-center gap-1.5">
+      <button id="exportPatchBtn" type="button" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium transition">⬇ Save sound</button>
+      <label class="cursor-pointer px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium transition">
+        ⬆ Load sound
+        <input id="importPatchInput" type="file" accept=".json,.synth.json" class="hidden" />
+      </label>
+      <button id="exportMidiBtn" type="button" class="px-2.5 py-1 rounded bg-amber-600/80 hover:bg-amber-500 text-white font-semibold transition">🎹 Save as MIDI</button>
+    </div>
+  </footer>
+
+  <script>
+    const SCALES = {
+      major:      [0, 2, 4, 5, 7, 9, 11],
+      dorian:     [0, 2, 3, 5, 7, 9, 10],
+      lydian:     [0, 2, 4, 6, 7, 9, 11],
+      minor:      [0, 2, 3, 5, 7, 8, 10],
+      pentatonic: [0, 2, 4, 7, 9],
+      fifths:     [0, 7, 12, 14, 19, 24],
+      octaves: [0, 12, 24],
+      majchord: [0, 4, 7],
+      minchord: [0, 3, 7],
+      minpenta: [0, 3, 5, 7, 10],
+      blues: [0, 3, 5, 6, 7, 10],
+      mixolydian: [0, 2, 4, 5, 7, 9, 10],
+      phrygian: [0, 1, 4, 5, 7, 8, 10],
+      harmminor: [0, 2, 3, 5, 7, 8, 11],
+      hirajoshi: [0, 2, 3, 7, 8],
+      insen: [0, 1, 5, 7, 10],
+      wholetone: [0, 2, 4, 6, 8, 10],
+      hungarian: [0, 2, 3, 6, 7, 8, 11]
+    };
+
+    const state = {
+      rootHz: 146.83,
+      scale: 'dorian',
+      beamCount: 10,
+      decay: 2.4,
+      shimmer: 0.45,
+      warmth: 0.68,
+      bpm: 108,
+      autoSweep: false,
+      cameraOn: false
+    };
+
+    const beams = [];
+    const recentMidiNotes = [];
+    let audioCtx = null, masterGain = null, delayL = null, delayFb = null, wetGain = null;
+    let lastBeamIdx = -1, pointerDown = false, sweepTimer = null, sweepIdx = 0;
+    let camStream = null, camPrevFrame = null, camCanvas = null, camCtx = null;
+
+    const canvas = document.getElementById('harpCanvas');
+    const ctx = canvas.getContext('2d');
+    const bus = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('sonic_suite_collab_bus') : null;
+
+    function initAudio() {
+      if (audioCtx) { if (audioCtx.state === 'suspended') audioCtx.resume(); return; }
+      const AC = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AC();
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = 0.75;
+      delayL = audioCtx.createDelay(1.0);
+      delayL.delayTime.value = 0.34;
+      delayFb = audioCtx.createGain();
+      delayFb.gain.value = 0.42;
+      wetGain = audioCtx.createGain();
+      wetGain.gain.value = state.shimmer * 0.6;
+      delayL.connect(delayFb);
+      delayFb.connect(delayL);
+      delayL.connect(wetGain);
+      wetGain.connect(masterGain);
+      masterGain.connect(audioCtx.destination);
+    }
+
+    function rebuildBeams() {
+      beams.length = 0;
+      const sc = SCALES[state.scale] || SCALES.dorian;
+      for (let i = 0; i < state.beamCount; i++) {
+        const oct = Math.floor(i / sc.length);
+        const semi = sc[i % sc.length] + oct * 12;
+        const hz = state.rootHz * Math.pow(2, semi / 12);
+        const midi = Math.max(36, Math.min(108, Math.round(69 + 12 * Math.log2(hz / 440))));
+        beams.push({ idx: i, hz, midi, glow: 0, phase: 0 });
+      }
+    }
+
+    function pluckBeam(idx, yNorm = 0.5) {
+      if (idx < 0 || idx >= beams.length) return;
+      initAudio();
+      const b = beams[idx];
+      b.glow = 1.0;
+      b.phase = Math.PI * 2;
+      const now = audioCtx.currentTime;
+
+      const osc1 = audioCtx.createOscillator();
+      const osc2 = audioCtx.createOscillator();
+      osc1.type = 'triangle';
+      osc2.type = 'sine';
+      osc1.frequency.setValueAtTime(b.hz, now);
+      osc2.frequency.setValueAtTime(b.hz * 2, now);
+
+      const g2 = audioCtx.createGain();
+      g2.gain.value = 0.22 + (1 - yNorm) * 0.3;
+
+      const filt = audioCtx.createBiquadFilter();
+      filt.type = 'lowpass';
+      const cutoff = 500 + state.warmth * 3200 + (1 - yNorm) * 2600;
+      filt.frequency.setValueAtTime(cutoff, now);
+      filt.frequency.exponentialRampToValueAtTime(Math.max(260, cutoff * 0.25), now + state.decay);
+
+      const env = audioCtx.createGain();
+      env.gain.setValueAtTime(0.001, now);
+      env.gain.linearRampToValueAtTime(0.24, now + 0.012);
+      env.gain.exponentialRampToValueAtTime(0.0008, now + state.decay);
+
+      osc1.connect(filt);
+      osc2.connect(g2);
+      g2.connect(filt);
+      filt.connect(env);
+      env.connect(masterGain);
+      env.connect(delayL);
+
+      osc1.start(now); osc2.start(now);
+      osc1.stop(now + state.decay + 0.05); osc2.stop(now + state.decay + 0.05);
+
+      const noteNames = ['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'];
+      const label = noteNames[b.midi % 12] + (Math.floor(b.midi / 12) - 1);
+      document.getElementById('lastNoteReadout').textContent = label;
+
+      recentMidiNotes.push({ midi: b.midi, t: performance.now() });
+      if (recentMidiNotes.length > 32) recentMidiNotes.shift();
+    }
+
+    let W = 300, H = 300;
+    function resize() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = Math.max(260, rect.width); H = Math.max(260, rect.height);
+      canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function drawFrame() {
+      const w = W, h = H;
+      ctx.clearRect(0, 0, w, h);
+
+      // Subtle radial backdrop
+      const bg = ctx.createLinearGradient(0, 0, 0, h);
+      bg.addColorStop(0, '#070b14');
+      bg.addColorStop(1, '#0d1526');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, w, h);
+
+      const pad = 22;
+      const step = beams.length > 1 ? (w - pad * 2) / (beams.length - 1) : 0;
+
+      beams.forEach((b, i) => {
+        const x = pad + i * step;
+        b.glow = Math.max(0, b.glow - 0.028);
+        const hue = 190 + (i / Math.max(1, beams.length - 1)) * 90;
+
+        // Beam glow
+        ctx.save();
+        ctx.strokeStyle = `hsla(${hue}, 90%, ${55 + b.glow * 35}%, ${0.28 + b.glow * 0.72})`;
+        ctx.lineWidth = 2 + b.glow * 7;
+        ctx.beginPath();
+        for (let y = 18; y <= h - 18; y += 16) {
+          const vib = b.glow > 0.02 ? Math.sin(y * 0.05 + b.phase * 6) * b.glow * 7 * Math.sin(((y - 18) / (h - 36)) * Math.PI) : 0;
+          if (y === 18) ctx.moveTo(x + vib, y); else ctx.lineTo(x + vib, y);
+        }
+        ctx.stroke();
+
+        // Emitter cap
+        ctx.fillStyle = `hsl(${hue}, 90%, 65%)`;
+        ctx.beginPath();
+        ctx.arc(x, h - 16, 4.5 + b.glow * 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+
+      if (state.cameraOn && camVideoReady()) detectCameraMotion();
+      requestAnimationFrame(drawFrame);
+    }
+
+    function camVideoReady() {
+      const v = document.getElementById('camVideo');
+      return v && v.readyState >= 2 && v.videoWidth > 0;
+    }
+
+    function detectCameraMotion() {
+      const v = document.getElementById('camVideo');
+      if (!camCanvas) {
+        camCanvas = document.createElement('canvas');
+        camCanvas.width = 64; camCanvas.height = 36;
+        camCtx = camCanvas.getContext('2d', { willReadFrequently: true });
+      }
+      camCtx.save();
+      camCtx.scale(-1, 1);
+      camCtx.drawImage(v, -64, 0, 64, 36);
+      camCtx.restore();
+      const frame = camCtx.getImageData(0, 0, 64, 36).data;
+      if (camPrevFrame) {
+        const colW = 64 / beams.length;
+        for (let i = 0; i < beams.length; i++) {
+          let diff = 0;
+          const xStart = Math.floor(i * colW), xEnd = Math.floor((i + 1) * colW);
+          for (let y = 4; y < 32; y += 2) {
+            for (let x = xStart; x < xEnd; x++) {
+              const p = (y * 64 + x) * 4;
+              diff += Math.abs(frame[p] - camPrevFrame[p]);
+            }
+          }
+          if (diff > 2400 && beams[i].glow < 0.25) pluckBeam(i, 0.4);
+        }
+      }
+      camPrevFrame = new Uint8ClampedArray(frame);
+    }
+
+    function handlePointer(e) {
+      const rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const yNorm = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+      const pad = 22;
+      const step = beams.length > 1 ? (rect.width - pad * 2) / (beams.length - 1) : 1;
+      const idx = Math.round((x - pad) / step);
+      if (idx >= 0 && idx < beams.length && idx !== lastBeamIdx) {
+        lastBeamIdx = idx;
+        pluckBeam(idx, yNorm);
+      }
+    }
+
+    function exportPatch() {
+      const patch = {
+        schemaVersion: '2.0.0',
+        lineage: { patchId: 'air_' + Date.now().toString(36), originSynth: 'air_harp', createdAt: new Date().toISOString(), history: ['air_harp'] },
+        musicalContext: { rootHz: state.rootHz, mode: state.scale, bpm: state.bpm, beatsPerBar: 4 },
+        universalMacros: { energy: 0.55, tension: 0.25, register: 1.2, balance: (state.warmth - 0.5) * 2 },
+        nativeEngines: { air_harp: { ...state } }
+      };
+      const blob = new Blob([JSON.stringify(patch, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `air_harp_${state.scale}.synth.json`;
+      a.click();
+    }
+
+    function exportMidi() {
+      const notes = recentMidiNotes.length >= 4 ? recentMidiNotes.map(n => n.midi) : beams.map(b => b.midi);
+      const ppq = 480, step = 240;
+      const mpqn = Math.round(60000000 / state.bpm);
+      const vlq = v => { let out = [v & 0x7f]; v >>= 7; while (v > 0) { out.unshift((v & 0x7f) | 0x80); v >>= 7; } return out; };
+      const trk = [0x00, 0xff, 0x51, 0x03, (mpqn >> 16) & 255, (mpqn >> 8) & 255, mpqn & 255];
+      notes.forEach((m, i) => {
+        trk.push(...vlq(i === 0 ? 0 : 0), 0x90, m, 92);
+        trk.push(...vlq(step), 0x80, m, 0);
+      });
+      trk.push(0x00, 0xff, 0x2f, 0x00);
+      const len = trk.length;
+      const bytes = new Uint8Array([
+        0x4d,0x54,0x68,0x64, 0,0,0,6, 0,0, 0,1, (ppq>>8)&255, ppq&255,
+        0x4d,0x54,0x72,0x6b, (len>>>24)&255, (len>>>16)&255, (len>>>8)&255, len&255,
+        ...trk
+      ]);
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([bytes], { type: 'audio/midi' }));
+      a.download = `air_harp_${state.scale}.mid`;
+      a.click();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      rebuildBeams();
+      resize();
+      window.addEventListener('resize', resize);
+      requestAnimationFrame(drawFrame);
+
+      canvas.addEventListener('pointerdown', e => { pointerDown = true; lastBeamIdx = -1; handlePointer(e); });
+      canvas.addEventListener('pointermove', e => { if (pointerDown) handlePointer(e); });
+      window.addEventListener('pointerup', () => { pointerDown = false; lastBeamIdx = -1; });
+
+      document.getElementById('rootSelect').addEventListener('change', e => { state.rootHz = Number(e.target.value); rebuildBeams(); });
+      document.getElementById('scaleSelect').addEventListener('change', e => { state.scale = e.target.value; rebuildBeams(); });
+      document.getElementById('beamsSlider').addEventListener('input', e => { state.beamCount = Number(e.target.value); document.getElementById('valBeams').textContent = state.beamCount; rebuildBeams(); });
+      document.getElementById('decaySlider').addEventListener('input', e => { state.decay = Number(e.target.value); document.getElementById('valDecay').textContent = `${state.decay.toFixed(1)}s`; });
+      document.getElementById('shimmerSlider').addEventListener('input', e => { state.shimmer = Number(e.target.value) / 100; document.getElementById('valShimmer').textContent = `${e.target.value}%`; if (wetGain) wetGain.gain.value = state.shimmer * 0.6; });
+      document.getElementById('warmthSlider').addEventListener('input', e => { state.warmth = Number(e.target.value) / 100; document.getElementById('valWarmth').textContent = `${e.target.value}%`; });
+      document.getElementById('bpmSlider').addEventListener('input', e => { state.bpm = Number(e.target.value); document.getElementById('valBpm').textContent = state.bpm; });
+
+      document.getElementById('arpeggioBtn').addEventListener('click', e => {
+        state.autoSweep = !state.autoSweep;
+        clearInterval(sweepTimer);
+        if (state.autoSweep) {
+          e.target.textContent = '❚❚ Stop';
+          const ms = Math.round((60000 / state.bpm) / 2);
+          sweepTimer = setInterval(() => {
+            pluckBeam(sweepIdx % beams.length, 0.35);
+            sweepIdx++;
+          }, ms);
+        } else {
+          e.target.textContent = '▶ Play by itself';
+        }
+      });
+
+      document.getElementById('cameraBtn').addEventListener('click', sonicOnce(async e => {
+        const vid = document.getElementById('camVideo');
+        if (!state.cameraOn) {
+          try {
+            camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } });
+            vid.srcObject = camStream;
+            vid.classList.remove('hidden');
+            state.cameraOn = true;
+            e.target.textContent = 'Stop the camera';
+          } catch {
+            document.getElementById('lastNoteReadout').textContent = 'No camera. Use your finger.';
+          }
+        } else {
+          if (camStream) camStream.getTracks().forEach(t => t.stop());
+          vid.classList.add('hidden');
+          state.cameraOn = false;
+          e.target.textContent = '📷 Wave to strum';
+        }
+      }));
+
+      document.getElementById('exportPatchBtn').addEventListener('click', exportPatch);
+      document.getElementById('exportMidiBtn').addEventListener('click', exportMidi);
+      document.getElementById('importPatchInput').addEventListener('change', e => {
+        const f = e.target.files[0]; if (!f) return;
+        const r = new FileReader();
+        r.onload = ev => {
+          try {
+            const p = JSON.parse(ev.target.result);
+            if (p.musicalContext) {
+              { const hz = Number(p.musicalContext.rootHz); if (hz >= 20 && hz <= 2000) state.rootHz = hz; }
+              if (SCALES[p.musicalContext.mode]) state.scale = p.musicalContext.mode;
+              { const bpm = Number(p.musicalContext.bpm); if (bpm >= 20 && bpm <= 240) state.bpm = bpm; }
+              document.getElementById('scaleSelect').value = state.scale;
+              rebuildBeams();
+            }
+          } catch {}
+        };
+        r.readAsText(f);
+      });
+
+      if (bus) {
+        bus.onmessage = ev => {
+          if (ev.data && ev.data.musicalContext) {
+            state.bpm = ev.data.musicalContext.bpm || state.bpm;
+            document.getElementById('interopStatus').textContent = `Synced: ${state.bpm} BPM`;
+          }
+        };
+      }
+    });
+  </script>
+
+<script src="sonic-export.js"></script>
+<!-- TRACKDECK_V3_START -->
+  <section id="trackDeckBar" class="border-t border-slate-800 bg-[#0b101b] px-3 py-2 text-xs">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span class="font-extrabold text-amber-300 uppercase tracking-wider text-[10px] mr-1">📼 Tape deck</span>
+        <button id="tdRecBtn" type="button" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold transition">● Record</button>
+        <button id="tdRedoBtn" type="button" class="hidden px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold transition">↻ Redo mine</button>
+        <button id="tdPlayBtn" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition">▶ Play</button>
+        <button id="tdShareBtn" type="button" class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-semibold transition">🔗 Send tape</button>
+        <label class="cursor-pointer px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 font-semibold transition">
+          📂 Load
+          <input id="tdLoadInput" type="file" accept=".mid,.midi,audio/midi,audio/x-midi,.json" class="hidden" />
+        </label>
+        <button id="tdExportBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold transition">⋯</button>
+      </div>
+      <span id="tdStatus" class="font-mono text-[11px] text-slate-400">Record a take, then add another synth</span>
+    </div>
+    <div id="tdLayersRow" class="max-w-7xl mx-auto flex flex-wrap items-center gap-1.5 mt-1.5"></div>
+  </section>
+<!-- TRACKDECK_V3_END -->
+<script src="sonic-stage.js"></script>
+<script src="sonic-tape-synths.js"></script>
+<script src="sonic-shelf.js"></script>
+<script src="sonic-tape.js"></script>
+</body>
+</html>

@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Brian's desk</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #080c14; color: #f1f5f9; font: 15px/1.45 system-ui, -apple-system, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 16px 14px 60px; display: flex; flex-direction: column; gap: 14px; }
+  h1 { margin: 0; font-size: 22px; } h2 { margin: 0 0 8px; font-size: 17px; } a { color: #fbbf24; }
+  section { background: #111623; border: 1px solid rgba(148,163,184,.18); border-radius: 16px; padding: 14px; }
+  p { margin: 0 0 10px; color: #cbd5e1; font-size: 14px; } .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  input, select, button { font: 16px system-ui, sans-serif; min-height: 42px; padding: 8px 12px; border-radius: 11px; border: 1px solid rgba(203,213,225,.25); background: #07090e; color: #f1f5f9; max-width: 100%; }
+  button { background: #1f2937; font-weight: 700; font-size: 14px; cursor: pointer; } button.go { background: #2563eb; border-color: transparent; } button.on { background: #fbbf24; color: #1c1402; }
+  ul { list-style: none; margin: 10px 0 0; padding: 0; } li { padding: 8px 2px; border-top: 1px solid rgba(203,213,225,.1); overflow-wrap: anywhere; }
+  li small { display: block; color: #a9b4c4; font-size: 12.5px; } li b { font: 800 15px ui-monospace, Menlo, monospace; color: #fde68a; margin-right: 6px; }
+  #cards li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } #cards li > span { flex: 1 1 150px; } #cards input { width: 9.5em; text-transform: uppercase; }
+  #dbar { height: 12px; border-radius: 6px; background: #07090e; overflow: hidden; margin: 0 0 12px; } #dbar i { display: block; height: 100%; background: #fbbf24; }
+  #tlist i { display: block; height: 6px; border-radius: 3px; background: #5eead4; margin: 4px 0; } #tpages li { display: flex; justify-content: space-between; gap: 10px; } #tpages small { display: inline; }
+  #dlist li { display: flex; gap: 10px; align-items: baseline; } #dlist li > :first-child { flex: 1; min-width: 0; text-align: left; } #dlist small { display: inline; white-space: nowrap; } #dlist button, #dpath button { background: none; border: 0; padding: 0; min-height: 0; color: #fbbf24; font-size: 15px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<script src="sonic-family.js"></script>
+<main>
+  <div class="row" style="justify-content:space-between"><h1>Brian’s desk <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:4px;opacity:.75;white-space:nowrap">HDVG Cousins</span></h1><span class="row"><a href="practice.html">Practice</a><a href="index.html">All synths</a><button type="button" id="out" hidden>Sign out</button></span></div>
+  <section id="door"><p>This page needs the admin token, the one you set on the server as ADMIN_TOKEN. It's forgotten when you close the tab.</p>
+    <form class="row" id="in"><input type="text" name="username" autocomplete="username" value="desk" hidden><input type="password" id="tok" autocomplete="current-password" aria-label="Admin token" style="flex:1"><button class="go">Open</button></form></section>
+  <p id="msg" role="status" hidden></p>
+  <div id="desk" hidden style="display:flex;flex-direction:column;gap:14px">
+    <nav class="row" aria-label="On this page"><a href="#feed">Morning feed</a><a href="#happening">Everything, one by one</a><a href="#liner">Liner notes</a><a href="#storage">Storage</a><a href="#traffic">Traffic</a></nav>
+    <section id="feed"><h2>Morning feed</h2>
+      <p>Every morning at 10, Alberta time, the synths that were used enough get a Liner notes button on their own page, and everybody sees this on the first synth they open. A synth needs <span id="need"></span>.</p>
+      <ul id="days"></ul>
+      <button type="button" id="older" hidden>Show older mornings</button></section>
+    <section id="happening"><h2>What's been happening</h2>
+      <div class="row"><select id="what" aria-label="Kind"></select><input id="who" maxlength="3" placeholder="ABC" aria-label="Initials" style="width:5.5em;text-transform:uppercase"><select id="back" aria-label="How far back"><option value="1">Last day</option><option value="7" selected>Last week</option><option value="30">Last 30 days</option><option value="3650">Everything</option></select><button type="button" id="again">Refresh</button></div>
+      <ul id="log"></ul></section>
+    <section id="liner"><h2>Liner notes</h2>
+      <p>Every card starts open to everyone. Lock one and only the initials you type can read it. Put spaces between them: ABC DEF. Somebody could type another cousin's initials, so don't count on it for real secrets.</p>
+      <div class="row"><button type="button" id="lockall">Lock them all</button><button type="button" id="openall">Open them all</button></div>
+      <ul id="cards"></ul></section>
+    <section id="storage"><h2>Storage</h2>
+      <p id="dsum"></p><div id="dbar"><i></i></div>
+      <p id="dpath"></p><ul id="dlist"></ul><p id="dsrv" style="margin:12px 0 0"></p></section>
+    <section id="traffic"><h2>Traffic</h2>
+      <div class="row" style="margin-bottom:10px"><select id="tdays" aria-label="How far back"><option value="7">Last 7 days</option><option value="14" selected>Last 14 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select></div>
+      <p id="tsum"></p><ul id="tlist"></ul>
+      <h2 style="margin-top:18px">Opened most</h2><ul id="tpages"></ul></section>
+  </div>
+</main>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id), KEY = 'sonic-desk';
+const mk = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+const WORDS = { open: 'opened', record: 'recorded on', save: 'saved a tape on', play: 'opened a tape on', tape: 'sent a tape from', setup: 'sent a set-up from', sound: 'saved the sound from', midi: 'saved a MIDI file from', loopstart: 'started a loop in', loop: 'finished a loop in', game: 'played', fix: 'asked for a fix on', prize: 'won' };
+const KINDS = { open: 'Pages opened', record: 'Layers recorded', save: 'Tapes saved', tape: 'Tapes sent', play: 'Tapes opened', setup: 'Set-ups sent', sound: 'Sound files', midi: 'MIDI files', loopstart: 'Loops started', loop: 'Loops finished', game: 'Bird games', prize: 'Prizes', fix: 'Fixes asked for' };
+let token = ''; try { token = sessionStorage.getItem(KEY) || ''; } catch (e) {}
+let names = {}, locks = {}, cards = [];
+function say(t) { $('msg').hidden = !t; $('msg').textContent = t || ''; }
+async function api(path, body) {
+  const r = await fetch('/api/admin/' + path, { method: body ? 'POST' : 'GET', headers: Object.assign({ Authorization: 'Bearer ' + token }, body ? { 'Content-Type': 'application/json' } : {}), body: body && JSON.stringify(body) });
+  if (r.status === 401 || r.status === 429) { leave(); throw new Error(r.status === 429 ? 'Too many tries. Wait ten minutes.' : 'That is not the token.'); }
+  if (r.status === 404) throw new Error('The server has no ADMIN_TOKEN set, so this page is switched off.');
+  const j = await r.json(); if (!r.ok) throw new Error(j.message); return j;
+}
+function leave() { token = ''; try { sessionStorage.removeItem(KEY); } catch (e) {} $('desk').style.display = 'none'; $('door').hidden = false; $('out').hidden = true; }
+const pageName = (f) => names[f] || String(f || '').replace(/_synth\.html$|\.html$/, '').replace(/_/g, ' ');
+async function log() {
+  const j = await api('events?limit=300&days=' + $('back').value + '&what=' + $('what').value + '&who=' + encodeURIComponent($('who').value.toUpperCase())), was = $('what').value;
+  $('what').innerHTML = ''; $('what').append(new Option('Everything', ''));
+  Object.keys(KINDS).forEach((k) => $('what').append(new Option(KINDS[k] + ' (' + (j.counts[k] || 0) + ')', k))); $('what').value = was;
+  $('log').innerHTML = '';
+  j.events.forEach((x) => {
+    const li = mk('li'); li.append(mk('b', x.who || '?'), (WORDS[x.what] || x.what) + ' ' + (x.what === 'prize' ? x.name : pageName(x.synth)) + (x.name && x.what !== 'prize' ? ': ' + x.name : ''));
+    li.append(mk('small', new Date(x.at).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + (x.phone ? ' · ' + x.phone : '') + (x.d ? ' · phone ' + x.d : ''))); $('log').append(li);
+  });
+  if (!j.events.length) $('log').append(mk('li', 'Nothing here yet.')); else if (j.total > j.events.length) $('log').append(mk('li', 'And ' + (j.total - j.events.length) + ' older ones.'));
+}
+// The same news everybody gets, plus who did what
+let feed = null, shown = 7;
+async function mornings() { feed = await api('feed'); drawDays(); }
+function drawDays() {
+  const count = (o) => [['opens', 'page opened', 'pages opened'], ['recordings', 'recording', 'recordings'], ['saved', 'tape saved', 'tapes saved'], ['shares', 'thing sent', 'things sent'], ['loops', 'loop finished', 'loops finished']].filter((k) => o[k[0]]).map((k) => o[k[0]] + ' ' + k[o[k[0]] === 1 ? 1 : 2]).join(', ') || 'Nothing yet';
+  const when = (at) => new Date(at).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const line = (head, d, extra) => {
+    const li = mk('li', head); li.style.fontWeight = 700; const say = (t) => { const s = mk('small', t); s.style.fontWeight = 400; li.append(s); };
+    say(count(d.did) + (d.top ? '. Opened most: ' + d.top.name : '') + '.');
+    if (extra) extra.filter(Boolean).forEach(say);
+    Object.keys(d.people).sort().forEach((w) => say(w + ': ' + count(d.people[w])));
+    if (d.board.length) say('Points: ' + d.board.map((x) => x.name + ' ' + x.points).join(', '));
+    $('days').append(li);
+  };
+  $('need').textContent = feed.need.shares + ' shares or ' + feed.need.recordings + ' recordings'; $('days').innerHTML = '';
+  line('So far, since ' + when(feed.now.since), feed.now, ['Next one: ' + when(feed.next), feed.close.length && 'On the way: ' + feed.close.map((x) => x.name + ' (' + x.shares + ' shares, ' + x.recordings + ' recordings)').join(', '), 'Liner notes on the synth now: ' + feed.open.join(', ')]);
+  feed.days.slice(0, shown).forEach((d) => line(when(d.at), d, [d.unlocked.length && 'Liner notes unlocked: ' + d.unlocked.map((x) => x.name + (x.why ? ' (' + x.why + ')' : '')).join(', '), d.news.length && 'New: ' + d.news.map((x) => x.title + ' ' + x.words).join(' ')]));
+  $('older').hidden = feed.days.length <= shown;
+}
+$('older').onclick = () => { shown += 14; drawDays(); };
+function drawCards() {
+  $('cards').innerHTML = '';
+  cards.forEach((c) => {
+    const li = mk('li'), shut = !!locks[c.n], i = mk('input'), b = mk('button', shut ? 'Save' : 'Lock', shut ? 'go' : ''); i.value = (locks[c.n] || []).join(' '); i.placeholder = 'ABC DEF'; i.setAttribute('aria-label', 'Who can read ' + c.name); b.type = 'button';
+    li.append(mk('span', (shut ? '🔒 ' : '') + c.n + '. ' + c.name), i, b); b.onclick = () => lock([c.n], true, i.value.split(/[\s,]+/).filter(Boolean));
+    i.onkeydown = (e) => { if (e.key === 'Enter') b.click(); };
+    if (shut) { const o = mk('button', 'Open to all'); o.type = 'button'; o.onclick = () => lock([c.n], false); li.append(o); } $('cards').append(li);
+  });
+}
+async function lock(which, locked, who) {
+  try { locks = (await api('notes', { cards: which, locked, who })).locks; drawCards(); say(which === 'all' ? (locked ? 'Every card is locked.' : 'Every card is open.') : cards.find((c) => c.n === which[0]).name + (!locked ? ' is open to everyone.' : who.length ? ' is open to ' + who.join(', ').toUpperCase() + ' only.' : ' is locked for everybody.')); } catch (e) { say(e.message); }
+}
+async function start() {
+  try {
+    const n = await api('notes'); cards = n.cards; locks = n.locks; drawCards();
+    $('door').hidden = true; $('desk').hidden = false; $('desk').style.display = 'flex'; $('out').hidden = false; say(''); await Promise.all([log(), mornings(), disk(), traffic()]);
+    if (location.hash) { const to = document.getElementById(location.hash.slice(1)); if (to) to.scrollIntoView(); }
+    try { sessionStorage.setItem(KEY, token); } catch (e) {}
+  } catch (e) { say(e.message); }
+}
+const size = (b) => b == null ? '?' : b < 1024 ? b + ' bytes' : b < 1048576 ? (b / 1024).toFixed(b < 10240 ? 1 : 0) + ' KB' : b < 1073741824 ? (b / 1048576).toFixed(b < 10485760 ? 1 : 0) + ' MB' : (b / 1073741824).toFixed(1) + ' GB';
+const HOLDS = { tapes: 'tapes people sent', shelves: 'My Tapes, saved on the site', clips: 'recordings for pads', chains: 'loops passed around', keys: 'card codes' };
+async function disk(dir) {
+  const j = await api('disk?dir=' + encodeURIComponent(dir || '')), used = j.total - j.free, L = $('dlist'), many = (n) => n.toLocaleString() + (n === 1 ? ' file' : ' files'), go = (d, t) => { const b = mk('button', t); b.type = 'button'; b.onclick = () => disk(d).catch((e) => say(e.message)); return b; };
+  $('dsum').textContent = j.total ? size(used) + ' used of ' + size(j.total) + '. ' + size(j.free) + ' free.' : 'The server can’t tell how big the disk is.'; $('dbar').hidden = !j.total; $('dbar').firstChild.style.width = Math.max(1, 100 * used / j.total) + '%';
+  $('dpath').innerHTML = ''; $('dpath').append(go('', 'Everything')); let at = ''; j.dir.split('/').filter(Boolean).forEach((x) => { at += (at ? '/' : '') + x; $('dpath').append(' / ', go(at, x)); });
+  L.innerHTML = ''; const row = (a, b) => { const li = mk('li'); li.append(a, mk('small', b)); L.append(li); };
+  j.folders.forEach((f) => { const s = mk('span'); s.append(go((j.dir ? j.dir + '/' : '') + f.name, f.name)); if (!j.dir && HOLDS[f.name]) s.append(mk('small', '  ' + HOLDS[f.name])); row(s, many(f.files) + ', ' + size(f.bytes)); });
+  j.files.forEach((f) => row(mk('span', f.name), size(f.bytes) + ', ' + new Date(f.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })));
+  if (j.moreFolders + j.moreFiles) L.append(mk('li', 'And ' + (j.moreFolders + j.moreFiles).toLocaleString() + ' more.')); if (!L.children.length) L.append(mk('li', 'Nothing in here.'));
+  $('dsrv').textContent = 'The server woke up ' + new Date(j.upSince).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + '. It’s using ' + size(j.memory) + ' of memory, on Node ' + j.node.slice(1) + '.';
+}
+async function traffic() {
+  const j = await api('traffic?days=' + $('tdays').value), T = $('tlist'), P = $('tpages'), n = (x, one, more) => x.toLocaleString() + ' ' + (x === 1 ? one : more), sum = (k) => j.days.reduce((a, d) => a + (d[k] || 0), 0), top = Math.max(1, ...j.days.map((d) => d.opens)), counted = j.days.filter((d) => d.asks != null);
+  $('tsum').textContent = n(sum('opens'), 'page opened', 'pages opened') + ' on ' + n(j.phones, 'phone or computer', 'phones and computers') + '. ' + (counted.length ? size(sum('bytes')) + ' sent out' + (counted.length < j.days.length ? ' since ' + new Date(counted[counted.length - 1].day + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + '' : '') + '.' : '');
+  T.innerHTML = ''; j.days.forEach((d) => { const li = mk('li', new Date(d.day + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })), bar = mk('i'); bar.style.width = d.opens ? Math.max(1, 100 * d.opens / top) + '%' : '0'; li.append(bar, mk('small', d.opens ? n(d.opens, 'page opened', 'pages opened') + ' on ' + n(d.phones, 'phone', 'phones') + (d.bytes != null ? ', ' + size(d.bytes) + ' sent, ' + n(d.asks, 'request', 'requests') : '') + (d.errors ? ', ' + n(d.errors, 'server error', 'server errors') : '') : d.asks ? 'No pages opened, ' + n(d.asks, 'request', 'requests') + (d.errors ? ', ' + n(d.errors, 'server error', 'server errors') : '') : 'Nobody')); T.append(li); });
+  P.innerHTML = ''; j.pages.forEach((x) => { const li = mk('li', pageName(x.file)); li.append(mk('small', n(x.opens, 'time', 'times'))); P.append(li); }); if (!j.pages.length) P.append(mk('li', 'Nothing yet.'));
+}
+$('tdays').onchange = () => traffic().catch((e) => say(e.message));
+$('desk').style.display = 'none';
+$('in').onsubmit = (e) => { e.preventDefault(); token = $('tok').value.trim(); $('tok').value = ''; if (token) start(); };
+$('out').onclick = () => { leave(); say('Signed out.'); };
+['what', 'back'].forEach((i) => { $(i).onchange = () => log().catch((e) => say(e.message)); }); $('who').onchange = () => log().catch((e) => say(e.message)); $('again').onclick = () => Promise.all([log(), mornings()]).catch((e) => say(e.message));
+$('lockall').onclick = () => { if (confirm('Lock all ' + cards.length + ' cards? Any that are already locked stay as they are.')) lock('all', true, []); };
+$('openall').onclick = () => { if (confirm('Open every card to everyone? The initials you typed are cleared.')) lock('all', false); };
+names = PAGES();
+if (token) start();
+function PAGES() { return { 'index.html': 'the main page', 'bird_game.html': 'the bird game', 'liner_notes.html': 'the liner notes', 'music_history.html': 'Music History', 'rcm_ear_and_theory_studio.html': 'the Ear Gym' }; }
+fetch('index.html').then((r) => r.text()).then((t) => { const m = /const ITEMS = (\[.*?\]);/s.exec(t); if (m) JSON.parse(m[1]).forEach((x) => { if (!names[x.file]) names[x.file] = x.name; }); if (token && !$('desk').hidden) { log(); traffic(); } }).catch(() => {});
+</script>
+</body>
+</html>

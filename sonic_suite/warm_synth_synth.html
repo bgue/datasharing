@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>Warm Synth Juno — Sonic Suite</title>
+  <script src="sonic-unlock.js"></script>
+<link rel="stylesheet" href="sonic-page.css" />
+<style>
+  :root { --bg: #080d12; --panel: #101922; --panel2: #1b2835; --accent: #38bdf8; }
+</style>
+<link rel="stylesheet" href="sonic-layout.css">
+</head>
+<body>
+<script src="sonic-family.js"></script>
+<div class="wrap two">
+  <header>
+    <h1>Warm Synth Juno <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Six notes at once, with a wide chorus.</small></h1>
+    <div class="row"><span class="badge">#62</span><a class="home" href="index.html">← All synths</a></div>
+  </header>
+  <section class="panel" id="main"></section>
+</div>
+
+<script src="sonic-export.js"></script>
+<script src="sonic-space.js"></script>
+<script src="sonic-core.js"></script>
+<script src="sonic-page.js"></script>
+<script src="sonic-stage.js"></script>
+<script src="sonic-classic.js"></script>
+<script src="sonic-classic-page.js"></script>
+<script>
+/* ============================================================
+   Warm Synth Juno — Sonic Suite #62
+   Modelled on the Roland Juno-60: six voices, one oscillator each, one envelope, and a chorus at the end.
+   The sound itself is in sonic-classic.js, the page round it in sonic-classic-page.js. Links: p= the settings, ar= the arpeggiator.
+   ============================================================ */
+const SC = window.SonicClassic, st = (k, x) => SC.step('juno', k, x), SAW = 1, PULSE = 2, SUB = 4, DOWN = 8, ENV = 16;
+const sec = (x) => x < 1 ? Math.round(x * 1000) + ' ms' : x.toFixed(1) + ' s', hz = (x) => x < 1000 ? (x < 10 ? x.toFixed(1) : Math.round(x)) + ' Hz' : (x / 1000).toFixed(1) + ' kHz';
+const S = (name, open, say, rg, sw, x) => { const p = { rg, sw }; Object.keys(x).forEach((k) => { p[k] = { co: 1, at: 1, dc: 1, rl: 1, lr: 1 }[k] ? st(k, x[k]) : x[k]; }); return { name, open, say, set: p }; };
+const SOUNDS = [
+  S('Warm chords', 'Chorus', 'Tap Hold, then play three keys.', 1, SAW | PULSE | ENV, { co: 900, re: 8, ve: 12, at: .05, dc: 1.6, su: 40, rl: 1.2, pm: 1, lr: .5, dp: 34, ch: 1, vo: 48 }),
+  S('Strings', 'Envelope', 'It fades in, and takes a while to go.', 1, SAW | ENV, { co: 2600, re: 4, ve: 4, at: .5, dc: 2, su: 54, rl: 1.6, hp: 1, ch: 2, vo: 46 }),
+  S('Brass', 'Filter', 'The filter opens a moment after the note starts.', 1, SAW | ENV, { co: 380, re: 6, ve: 27, at: .09, dc: .8, su: 42, rl: .25, ch: 1, vo: 48 }),
+  S('Soft bass', 'Oscillator', 'Play the low keys. There’s a square wave an octave down.', 0, SAW | SUB | ENV, { co: 320, re: 14, ve: 20, ds: 50, at: .001, dc: .45, su: 26, rl: .15, ch: 0, vo: 48 }),
+  S('Organ', 'Oscillator', 'It stays the same for as long as you hold it.', 1, PULSE | SUB | ENV, { co: 2400, re: 0, ve: 0, dp: 20, ds: 46, dc: 1, su: 63, rl: .06, ch: 3, vo: 32 }),
+  S('Pluck', 'Envelope', 'Good with the arpeggio on.', 1, PULSE | ENV, { co: 700, re: 22, ve: 30, dp: 26, at: .001, dc: .8, su: 0, rl: .5, ch: 1, vo: 48 }),
+  S('Slow sweep', 'Filter', 'Hold a chord and wait.', 1, SAW | PULSE | SUB | ENV, { co: 260, re: 32, ve: 26, at: 1.8, dc: 5, su: 30, rl: 3, pm: 2, dp: 40, ds: 30, ch: 2, vo: 48 }),
+  S('Wobble', 'Wobble', 'The wobble starts half a second after the note.', 2, SAW | ENV, { co: 1200, re: 12, ve: 8, at: .03, dc: 1, su: 48, rl: .6, lr: 5.5, ly: 16, dl: 16, vl: 14, ch: 1, vo: 50 })
+];
+const K = SonicClassicPage({
+  id: 'warmsynth', kind: 'juno', accent: '#38bdf8', name: 'Warm Synth Juno', sounds: SOUNDS, bpm: 100, tempo: true, arp: true, low: 48, from: 36, to: 96, reverb: .08, hello: 'Tap Record, then play a chord.',
+  macros: [['co', 'Bright', 200, 1023], ['rl', 'Fade']], wheels: [['pw', 'Bend', true]], shareText: () => 'I made this sound on Warm Synth Juno. Play a chord.',
+  top(K, at) { K.choice(at, 'Chorus', ['Off', 'I', 'II', 'Both'], () => K.patch.ch, (i) => K.set('ch', i)); },
+  boxes: [
+    { name: 'Oscillator', tip: 'Each key gets one oscillator. You can mix four sounds from it.', rows: [{ k: 'rg', name: 'Octave', opts: ['16′', '8′', '4′'] }, { bits: [[0, 'Saw'], [1, 'Pulse'], [2, 'Octave down']] }, { k: 'ds', name: 'Octave down' }, { k: 'dn', name: 'Noise' }, { k: 'pm', name: 'Pulse width', opts: ['By hand', 'Wobble', 'Envelope'] }, { k: 'dp', name: 'How narrow' }] },
+    { name: 'Wobble', tip: 'A slow wave that moves other things. On the real one it’s called the LFO.', rows: [{ k: 'lr', name: 'Speed', f: hz }, { k: 'ly', name: 'Wait', f: sec }, { k: 'dl', name: 'Moves pitch' }, { k: 'vl', name: 'Moves filter' }] },
+    { name: 'Filter', tip: 'High-pass takes away the low end. Cutoff takes away the top.', rows: [{ k: 'hp', name: 'High-pass', opts: ['Off', '1', '2', '3'] }, { k: 'co', name: 'Cutoff', f: hz }, { k: 're', name: 'Resonance' }, { k: 've', name: 'Envelope', f: (x) => x.toFixed(1) + ' oct' }, { bits: [[3, 'Envelope pushes it down']] }, { k: 'vk', name: 'Follow keys' }] },
+    { name: 'Envelope', tip: 'One shape, shared by the filter and the volume.', rows: [{ k: 'at', name: 'Attack', f: sec }, { k: 'dc', name: 'Decay', f: sec }, { k: 'su', name: 'Sustain' }, { k: 'rl', name: 'Release', f: sec }, { bits: [[4, 'Volume follows it too']] }] },
+    { name: 'Chorus', tip: 'Two slightly late copies, one in each ear, always speeding up and slowing down. Try it with headphones.', rows: [{ k: 'ch', name: 'Chorus', opts: ['Off', 'I', 'II', 'Both'] }, { k: 'vo', name: 'Volume' }] }
+  ]
+});
+if (!K.guest && !K.core.fromLink) K.say('Tap Hold, then play three keys.');
+</script>
+<script src="sonic-tape-synths.js"></script>
+<script src="sonic-shelf.js"></script>
+<script src="sonic-tape.js"></script>
+</body>
+</html>

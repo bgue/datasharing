@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>Glow Stick — Sonic Suite</title>
+  <script>window.sonicStayUp = true;</script><script src="sonic-unlock.js"></script>
+<link rel="stylesheet" href="sonic-page.css" />
+<style>
+  :root { --bg: #07070b; --panel: #12131a; --panel2: #1c1e28; --line: rgba(203,213,225,.16); --text: #f1f5f9; --dim: #94a3b8; --accent: #fbbf24; }
+  #goBtn { font-size: 16px; padding: 13px 18px; background: #b45309; border-color: transparent; }
+  .voices { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
+  .voices button { padding: 9px 4px; }
+  .stage { position: relative; height: 330px; border-radius: 16px; overflow: hidden; background: #050508; touch-action: none; user-select: none; -webkit-user-select: none; margin-top: 8px; cursor: pointer; }
+  .stage canvas { width: 100%; height: 100%; display: block; }
+  .moves { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
+  .move { border-radius: 12px; background: var(--panel2); border: 1px solid var(--line); padding: 8px 4px; text-align: center; font-size: 12px; color: var(--dim); transition: background .15s, color .15s; }
+  .move b { display: block; color: var(--text); font-size: 13px; }
+  .move.hit { background: #78350f; color: #fef3c7; }
+  .phone { display: block; width: 18px; height: 32px; border: 2px solid #e2e8f0; border-radius: 5px; margin: 4px auto 8px; transform-origin: 50% 130%; }
+  .mv-flick { animation: flick 1.4s ease-in infinite; } .mv-tilt { animation: tilt 2.6s ease-in-out infinite; transform-origin: 50% 50%; }
+  .mv-hard { animation: hard 1.4s ease-in infinite; } .mv-shake { animation: shake .22s linear infinite; }
+  @keyframes flick { 0%, 55%, 100% { transform: rotate(-14deg); } 70% { transform: rotate(24deg); } }
+  @keyframes hard { 0%, 50%, 100% { transform: rotate(-38deg); } 64% { transform: rotate(48deg); } }
+  @keyframes tilt { 0%, 100% { transform: perspective(90px) rotateX(62deg); } 50% { transform: none; } }
+  @keyframes shake { 0%, 100% { transform: translateX(-4px); } 50% { transform: translateX(4px); } }
+  @media (prefers-reduced-motion: reduce) { .phone { animation: none !important; } }
+  .say { font-size: 13px; color: #e2e8f0; margin: 8px 0 0; min-height: 1.4em; }
+  label.t select { font: 600 13px system-ui; color: var(--text); background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+  button.go-big#goBtn { background: var(--accent); color: #14101c; padding: 0; } .stage { margin-top: 0; } .voices button { min-height: 46px; }
+</style>
+<link rel="stylesheet" href="sonic-layout.css">
+</head>
+<body>
+<script src="sonic-family.js"></script>
+<div class="wrap two page-saber">
+  <header>
+    <h1>Glow Stick <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Flick your phone like a drumstick. Every hit is in tune.</small></h1>
+    <div class="row"><span class="badge">#35</span><a class="home" href="index.html">← All synths</a></div>
+  </header>
+
+  <section class="panel">
+    <div class="stage" id="stage"><canvas id="cv" aria-label="Tap or slide: higher up plays higher notes"></canvas></div>
+    <button class="go-big" id="goBtn" type="button">▶ Start</button>
+    <p class="say" id="say">Tap Start, then flick from the wrist. No motion sensor? Tap the glow, or slide up and down it.</p>
+    <div class="moves" id="moves">
+      <div class="move" data-m="note"><i class="phone mv-flick"></i><b>Flick</b>one note</div>
+      <div class="move" data-m="tilt"><i class="phone mv-tilt"></i><b>Tip up</b>higher</div>
+      <div class="move" data-m="big"><i class="phone mv-hard"></i><b>Hard flick</b>big hit</div>
+      <div class="move" data-m="shake"><i class="phone mv-shake"></i><b>Shake</b>shaker</div>
+    </div>
+    <div class="voices" id="voiceRow"></div>
+    <div class="row" style="margin-top: 8px"><label class="t wide">Notes <select id="noteSel"><option value="chord">Only ones that fit the chord</option><option value="scale">The whole scale</option></select></label></div>
+    <p class="hint">Hold on tight, and check who is standing next to you.</p>
+  </section>
+
+  <section class="panel" id="bandMount" aria-label="Backing band"></section>
+  <section class="panel row" id="settingsMount" aria-label="Tempo"></section>
+
+<!-- TRACKDECK_V3_START -->
+  <section id="trackDeckBar" class="panel st-deck" aria-label="Tape deck">
+    <div class="st-row">
+      <span class="st-title">📼 Tape deck</span>
+      <button id="tdRecBtn" type="button">● Record</button>
+      <button id="tdRedoBtn" type="button" class="hidden">↻ Redo mine</button>
+      <button id="tdPlayBtn" type="button">▶ Play</button>
+      <button id="tdShareBtn" type="button">🔗 Send tape</button>
+      <label>📂 Load <input id="tdLoadInput" type="file" accept=".mid,.midi,audio/midi,audio/x-midi,.json" class="hidden" /></label>
+      <button id="tdExportBtn" type="button">⋯</button>
+    </div>
+    <div id="tdStatus">Record a take, then add another synth</div>
+    <div id="tdLayersRow"></div>
+  </section>
+<!-- TRACKDECK_V3_END -->
+</div>
+
+<script src="sonic-drums.js"></script>
+<script src="sonic-band.js"></script>
+<script src="sonic-export.js"></script>
+<script src="sonic-space.js"></script>
+<script src="sonic-core.js"></script>
+<script>
+/* ============================================================
+   Glow Stick — Sonic Suite #35 (the file keeps its first name so printed cards and old links work)
+   The phone is a mallet. A flick plays when the wrist snaps to a stop, like a stick landing.
+   Events: a = 0..7 note (steps up the chord or the scale), 8 big hit, 9 shaker. +16 = whole-scale note.
+   Notes are stored as steps, so a loop follows the band's chords.
+   ============================================================ */
+const VOICES = [
+  { name: '🪵 Mallets', color: '#fbbf24' },
+  { name: '🔔 Bells', color: '#67e8f9' },
+  { name: '🎸 Plucks', color: '#a3e635' },
+  { name: '🪘 Drums', color: '#fb7185' }
+];
+const HUES = [8, 32, 50, 95, 150, 195, 250, 310];
+const DRUMS = ['kick', 'floor', 'conga', 'tom2', 'congahi', 'tom1', 'bongo', 'wood'];
+const NOTE = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
+const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+let core, band, wholeScale = false;
+const $ = (id) => document.getElementById(id);
+
+// ---------- Sounds ----------
+function env(g, t, pk, dc, at) { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(pk, t + (at || 0.002)); g.gain.exponentialRampToValueAtTime(0.0001, t + dc); }
+function tone(type, f, t, pk, dc, f1, sweep) {
+  const ctx = core.ctx(), o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.setValueAtTime(f, t);
+  if (f1) o.frequency.exponentialRampToValueAtTime(f1, t + sweep);
+  env(g, t, pk, dc); o.connect(g); g.connect(core.out()); o.start(t); o.stop(t + dc + 0.05); return o;
+}
+function hiss(type, f, q, t, pk, dc, at) {
+  const ctx = core.ctx(), s = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), g = ctx.createGain();
+  s.buffer = core.noise(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; env(g, t, pk, dc, at); s.connect(fl); fl.connect(g); g.connect(core.out()); s.start(t, Math.random() * 0.8); s.stop(t + dc + 0.05);
+}
+function strike(voice, m, t, vel) {
+  const f = hz(m);
+  if (voice === 0) { tone('sine', f, t, 0.5 * vel, 0.7); tone('sine', f * 4, t, 0.2 * vel, 0.14); tone('sine', f * 9.9, t, 0.08 * vel * vel, 0.04); hiss('bandpass', 1400, 1, t, 0.25 * vel, 0.02); }
+  else if (voice === 1) {
+    const ctx = core.ctx(), c = tone('sine', f * 2, t, 0.26 * vel, 2.2), md = ctx.createOscillator(), mg = ctx.createGain();
+    md.frequency.value = f * 7; mg.gain.setValueAtTime(f * 3 * vel, t); mg.gain.exponentialRampToValueAtTime(1, t + 0.9); md.connect(mg); mg.connect(c.frequency); md.start(t); md.stop(t + 2.3);
+    tone('sine', f, t, 0.14 * vel, 1.4);
+  } else {   // pluck: bright at the start, brighter when hit harder
+    const ctx = core.ctx(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
+    lp.type = 'lowpass'; lp.Q.value = 3; lp.frequency.setValueAtTime(Math.min(9000, f * (4 + vel * 10)), t); lp.frequency.exponentialRampToValueAtTime(f * 1.3, t + 0.35);
+    env(g, t, 0.3 * vel, 0.8); lp.connect(g); g.connect(core.out());
+    [[-12, 'sawtooth', 0.8], [0, 'sawtooth', 1], [0, 'square', 0.4]].forEach(([iv, ty, a], i) => { const o = ctx.createOscillator(), og = ctx.createGain(); o.type = ty; o.frequency.value = hz(m + iv); o.detune.value = i * 5 - 5; og.gain.value = a; o.connect(og); og.connect(lp); o.start(t); o.stop(t + 0.85); });
+  }
+}
+function drum(i, t, vel) {
+  const d = DRUMS[i];
+  if (d === 'conga' || d === 'congahi' || d === 'bongo') { const f = { conga: 190, congahi: 270, bongo: 390 }[d]; tone('sine', f * 1.35, t, 0.8 * vel, 0.3, f, 0.03); tone('triangle', f * 2.3, t, 0.15 * vel, 0.08); hiss('bandpass', f * 6, 1.2, t, 0.3 * vel, 0.03); }
+  else if (d === 'wood') { tone('sine', 1150, t, 0.5 * vel, 0.06); tone('sine', 2700, t, 0.2 * vel, 0.03); }
+  else SonicDrums.play(core, 1, d, t, vel, 0);
+}
+function noteFor(a, abs) { return a & 16 ? band.scaleNote(a & 7) : band.note(a & 7, abs); }
+function sound(voice, a, t, vel, abs) {
+  const ctx = core.ctx(); if (!ctx) return;
+  t = Math.max(t, ctx.currentTime);
+  const k = a & 15;
+  if (k === 9) { hiss('bandpass', 6500, 1.2, t, 0.45 * vel, 0.06, 0.012); hiss('bandpass', 7800, 1.2, t + 0.05, 0.28 * vel, 0.05, 0.01); return; }
+  if (k === 8) {   // the whole chord with a thump under it
+    SonicDrums.play(core, 1, 'kick', t, vel, 0); SonicDrums.play(core, 1, 'crash', t, vel * 0.45, 0.2);
+    if (voice === 3) SonicDrums.play(core, 1, 'snare', t, vel, 0); else [0, 1, 2, 3].forEach(i => strike(voice, band.note(i, abs), t + i * 0.012, vel * 0.75));
+    return;
+  }
+  if (voice === 3) drum(k & 7, t, vel); else strike(voice, noteFor(a, abs), t, vel);
+}
+
+// ---------- Playing ----------
+const hits = []; let tip = 0.4, tipShown = 0.4;   // tip 0..1: how high the phone (or finger) points
+const rung = () => Math.max(0, Math.min(7, Math.floor(tip * 8)));
+const moveT = {};
+function litMove(m) { const e = document.querySelector(`.move[data-m="${m}"]`); e.classList.add('hit'); clearTimeout(moveT[m]); moveT[m] = setTimeout(() => e.classList.remove('hit'), 220); }
+function fire(a, vel, ago) {
+  const ctx = core.initAudio();
+  if (a < 8 && wholeScale) a |= 16;
+  sound(core.voice, a, ctx.currentTime, vel);
+  core.hit({ a, b: Math.max(1, Math.min(31, Math.round(vel * 31))) }, ago || 0);
+  glow(a, vel);
+  const k = a & 15; litMove(k === 9 ? 'shake' : k === 8 ? 'big' : 'note');
+  if (k < 8) say(core.voice === 3 ? 'Tip the phone up for smaller drums.' : `${NOTE[noteFor(a) % 12]}${band.style().off ? '' : ' over ' + band.chord().name}${vel > 0.85 ? '. That was loud.' : ''}`);
+}
+function glow(a, vel) { hits.push({ a: a & 15, v: vel, t: performance.now() }); if (hits.length > 24) hits.shift(); }
+function say(t) { const e = $('say'); if (e.textContent !== t) e.textContent = t; }
+
+// ---------- Motion ----------
+let motionOn = false, gotMotion = false, snap = null, ready = true, elev = 0, lastHit = 0, lastShake = 0, lastDir = 0, turns = [];
+function onMotion(e) {
+  const r = e.rotationRate || {}, a = e.acceleration || {}, now = performance.now();
+  if (r.alpha == null && a.x == null) return;
+  gotMotion = true;
+  const g = Math.hypot(r.alpha || 0, r.beta || 0, r.gamma || 0), acc = Math.hypot(a.x || 0, a.y || 0, a.z || 0);
+  // Shake: the push changes direction again and again with little turning.
+  const ax = [a.x || 0, a.y || 0, a.z || 0], big = ax.reduce((m, v) => Math.abs(v) > Math.abs(m) ? v : m, 0), dir = acc > 9 ? Math.sign(big) : 0;
+  if (dir && dir !== lastDir) { turns.push(now); lastDir = dir; }
+  turns = turns.filter(x => now - x < 420);
+  if (turns.length >= 3 && g < 240 && now - lastShake > 110 && now - lastHit > 160) { lastShake = now; fire(9, Math.min(1, 0.35 + acc / 40), 0.03); return; }
+  // Flick: wait for the fastest moment, then play as the wrist stops.
+  if (g < 150) ready = true;   // the wrist has to settle before the next hit
+  if (!snap && ready && g > 230 && now - lastHit > 90) snap = { peak: g, t: now, tip, elev };
+  if (snap) {
+    if (g > snap.peak) { snap.peak = g; }
+    if (g < snap.peak * 0.7 || now - snap.t > 160) {
+      ready = false; const pk = snap.peak, at = snap.tip, rose = elev - snap.elev; snap = null;
+      if (rose > 8) return;   // lifting the stick back up is silent
+      lastHit = now;
+      const keep = tip; tip = at;   // the pitch you were aiming at before the flick moved the phone
+      if (pk > 950) fire(8, Math.min(1, 0.6 + pk / 3500), 0.03); else fire(rung(), Math.max(0.3, Math.min(1, pk / 750)), 0.03);
+      tip = keep;
+    }
+  }
+}
+function onOrient(e) {
+  if (e.beta == null) return;
+  elev = Math.asin(Math.sin(e.beta * Math.PI / 180)) * 180 / Math.PI;   // how far above flat the top edge points
+  if (snap) return;
+  const up = Math.max(0, Math.min(0.999, (elev - 5) / 75));
+  tip += (up - tip) * 0.12;   // slow, so the wind-up before a flick doesn't change the note
+}
+async function startMotion() {
+  if (motionOn) return;
+  try {
+    if (window.DeviceMotionEvent && typeof DeviceMotionEvent.requestPermission === 'function') {
+      const p = await DeviceMotionEvent.requestPermission();
+      if (p !== 'granted') { say('Motion is switched off, so tap the glow instead.'); return; }
+      if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function') await DeviceOrientationEvent.requestPermission().catch(() => {});
+    }
+  } catch (e) { say('Motion is not available here, so tap the glow instead.'); return; }
+  window.addEventListener('devicemotion', onMotion); window.addEventListener('deviceorientation', onOrient);
+  motionOn = true;
+  setTimeout(() => say(gotMotion ? 'Go on, flick it.' : 'No motion sensor here. Tap the glow, or slide up and down it.'), 800);
+}
+
+// ---------- Touch ----------
+const stage = $('stage'), fingers = new Map();
+function tipAt(e) { const r = stage.getBoundingClientRect(); return Math.max(0, Math.min(0.999, 1 - (e.clientY - r.top) / r.height)); }
+stage.addEventListener('pointerdown', (e) => { try { stage.setPointerCapture(e.pointerId); } catch (x) {} tip = tipAt(e); fingers.set(e.pointerId, rung()); fire(rung(), 0.8); });
+stage.addEventListener('pointermove', (e) => { if (!fingers.has(e.pointerId)) return; tip = tipAt(e); if (rung() !== fingers.get(e.pointerId)) { fingers.set(e.pointerId, rung()); fire(rung(), 0.6); } });
+['pointerup', 'pointercancel'].forEach(n => stage.addEventListener(n, (e) => fingers.delete(e.pointerId)));
+document.querySelector('[data-m="big"]').onclick = () => fire(8, 0.9);
+document.querySelector('[data-m="shake"]').onclick = () => fire(9, 0.8);
+document.querySelector('[data-m="note"]').onclick = () => fire(rung(), 0.8);
+document.addEventListener('keydown', (e) => {
+  if (e.repeat || /INPUT|SELECT|BUTTON/.test(e.target.tagName)) return;
+  const k = e.key.toLowerCase();
+  if (k >= '1' && k <= '8') { tip = (+k - 0.5) / 8; fire(+k - 1, 0.85); } else if (k === 'c') fire(8, 0.9); else if (k === 's') fire(9, 0.8); else if (k === ' ') { e.preventDefault(); $('goBtn').click(); }
+});
+
+// ---------- The glow ----------
+const cv = $('cv'), cx = cv.getContext('2d');
+function draw() {
+  requestAnimationFrame(draw);
+  const dpr = Math.min(2, window.devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight, now = performance.now();
+  if (!w) return;
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.globalCompositeOperation = 'source-over'; cx.fillStyle = '#050508'; cx.fillRect(0, 0, w, h);
+  tipShown += (tip - tipShown) * 0.25;
+  while (hits.length && now - hits[0].t > 1100) hits.shift();
+  cx.globalCompositeOperation = 'lighter';
+  const orb = (x, y, r, hue, a, l) => { const g = cx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `hsla(${hue},95%,${l || 68}%,${a})`); g.addColorStop(0.35, `hsla(${hue},95%,55%,${a * 0.45})`); g.addColorStop(1, `hsla(${hue},95%,45%,0)`); cx.fillStyle = g; cx.fillRect(x - r, y - r, r * 2, r * 2); };
+  hits.forEach(k => {
+    const age = (now - k.t) / 1100, f = Math.pow(1 - age, 2) * k.v, hue = k.a < 8 ? HUES[k.a] : 45;
+    if (k.a === 9) { for (let i = 0; i < 9; i++) orb(w * (0.1 + 0.1 * i), h * (0.5 + 0.3 * Math.sin(i * 7 + k.t)), 26, 45, f * 0.7, 80); return; }
+    const y = k.a === 8 ? h / 2 : h * (1 - (k.a + 0.5) / 8);
+    orb(w / 2, y, (k.a === 8 ? 1.1 : 0.55) * w * (0.6 + age * 0.6), hue, f);
+  });
+  const hue = HUES[rung()], loud = hits.reduce((m, k) => Math.max(m, k.v * Math.max(0, 1 - (now - k.t) / 350)), 0), y0 = h * (1 - tipShown);
+  orb(w / 2, y0, 95 + loud * 80 + Math.sin(now / 700) * 5, hue, 0.75 + loud * 0.25); orb(w / 2, y0, 26 + loud * 18, hue, 1, 90);
+  cx.globalCompositeOperation = 'source-over';
+  // what each height plays
+  cx.textAlign = 'left'; cx.textBaseline = 'middle';
+  for (let k = 0; k < 8; k++) {
+    const y = h * (1 - (k + 0.5) / 8), on = k === rung();
+    cx.font = `${on ? 800 : 600} ${on ? 16 : 12}px system-ui`; cx.fillStyle = on ? '#fff' : 'rgba(226,232,240,.5)';
+    cx.fillText(core.voice === 3 ? DRUMS[k].replace('congahi', 'high conga').replace('tom1', 'high tom').replace('tom2', 'mid tom').replace('floor', 'low tom') : NOTE[noteFor(k | (wholeScale ? 16 : 0)) % 12], 14, y);
+  }
+}
+
+// ---------- Looper and band ----------
+core = SonicCore.create({
+  id: 'saber', accent: '#fbbf24', voices: VOICES, bpm: 108, bars: 2, reverb: 0.22, echo: 0.1, reverbSeconds: 2,
+  hello: 'Flick along with the band, then tap Record.',
+  onStep: (abs, t) => { if (band) band.step(abs, t); },
+  play: (voice, ev, t, abs) => sound(voice, ev.a, t + (band ? band.swing(ev.step) : 0), ev.b / 31, abs),
+  midiPrograms: [12, 9, 27, 0],
+  midi: (voice, ev, abs) => {
+    const k = ev.a & 15, v = ev.b / 31;
+    if (k === 9) return [{ n: 'shaker', drum: true, v }];
+    if (k === 8) return [{ n: 'kick', drum: true, v }, { n: 'crash', drum: true, v: v * 0.5 }].concat(voice === 3 ? [{ n: 'snare', drum: true, v }] : [0, 1, 2, 3].map(i => ({ n: band.note(i, abs), len: 4, v: v * 0.8 })));
+    return voice === 3 ? [{ n: DRUMS[k & 7], drum: true, v }] : [{ n: noteFor(ev.a, abs) + (voice === 1 ? 12 : 0), len: 2, v }];
+  },
+  midiExtra: (steps) => band.midi(steps), midiSteps: () => band.steps(),
+  onPlayed: (voice, ev) => glow(ev.a, ev.b / 31 * 0.8),
+  params: { get: () => band ? Object.assign(band.params(), wholeScale ? { ns: 1 } : {}) : {}, set: (p) => { linkParams = p; if (band) loadParams(); } },
+  onLoad: () => buildVoices(),
+  shareText: () => 'Flick your phone with me!',
+  mount: { settings: $('settingsMount') }
+});
+var linkParams;   // the link is read before the band exists
+band = SonicBand.create({ core, mount: $('bandMount'), style: 'pop4', onChange: (tempo) => { if (tempo) core.setTempo(band.style().bpm); else core.save(); } });
+function loadParams() { band.load(linkParams); wholeScale = linkParams.get('ns') === '1'; $('noteSel').value = wholeScale ? 'scale' : 'chord'; }
+if (core.fromLink && linkParams) loadParams();
+$('noteSel').onchange = (e) => { wholeScale = e.target.value === 'scale'; core.save(); };
+$('goBtn').onclick = () => {
+  if (core.isPlaying()) core.stop(); else { core.initAudio(); core.play(); startMotion(); }
+};
+core.onPlaying = () => { const t = core.isPlaying() ? '■ Stop' : '▶ Start'; if ($('goBtn').textContent !== t) $('goBtn').textContent = t; }; setInterval(core.onPlaying, 200);
+function buildVoices() {
+  const row = $('voiceRow'); row.innerHTML = '';
+  VOICES.forEach((v, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'b' + (i === core.voice ? ' on' : ''); b.textContent = v.name; b.onclick = () => { core.voice = i; buildVoices(); fire(rung(), 0.7); }; row.appendChild(b); });
+}
+buildVoices();
+requestAnimationFrame(draw);
+</script>
+<script src="sonic-stage.js"></script>
+<script src="sonic-tape-synths.js"></script>
+<script src="sonic-shelf.js"></script>
+<script src="sonic-tape.js"></script>
+</body>
+</html>

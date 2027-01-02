@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Slow Bow — Sonic Suite</title>
+  <script>window.sonicFullRate = true;</script><script src="sonic-unlock.js"></script>
+  <link rel="stylesheet" href="vendor/suite.css">
+  <link rel="stylesheet" href="sonic-page.css">
+  <style>
+    body { --accent: #fb923c; --bg: #0f0a08; --panel: #1c120f; --panel2: #2e1e18; --line: rgba(251,146,60,.2); --dim: #c9ab9a; }
+    .stage.box { height: clamp(430px, 56vh, 620px); } .stage.box canvas { cursor: grab; }
+    @media (max-width: 480px) { label.t.wide { flex-basis: 100%; } }
+    .nodes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 7px; margin-top: 8px; } .nodes button.b { min-height: 58px; padding: 4px 0; font-size: 18px; line-height: 1.2; } .nodes small { display: block; font-size: 12px; font-weight: 600; opacity: .75; }
+    button.b[aria-pressed=true] { background: var(--accent); color: #14101c; border-color: transparent; }
+  </style>
+  <link rel="stylesheet" href="sonic-layout.css">
+</head>
+<body>
+<script src="sonic-family.js"></script>
+<main class="wrap two">
+  <header><h1>Slow Bow <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Drag the bow across the strings. Go slow and lean in.</small></h1><div class="row"><span class="badge">#12</span><a class="home" href="index.html">← All synths</a></div></header>
+  <section class="panel">
+    <div class="stage box"><canvas id="bowCanvas" aria-label="A cello and a bow to drag across it"></canvas></div>
+    <button class="go-big" id="autoBowBtn" type="button">▶ Bow by itself</button>
+    <div class="nodes"><button class="b node-btn" data-ratio="1" type="button" aria-pressed="true">C<small>1</small></button><button class="b node-btn" data-ratio="1.25" type="button" aria-pressed="false">E<small>2</small></button><button class="b node-btn" data-ratio="1.5" type="button" aria-pressed="false">G<small>3</small></button><button class="b node-btn" data-ratio="2" type="button" aria-pressed="false">C<small>4</small></button><button class="b node-btn" data-ratio="3" type="button" aria-pressed="false">G<small>5</small></button><button class="b node-btn" data-ratio="4" type="button" aria-pressed="false">C<small>6</small></button></div>
+    <p class="hint">Six places for your finger, low to high. Bow near the bottom for a rougher sound.</p>
+  </section>
+  <section class="panel row">
+    <label class="t">Key <select id="rootSelect">
+        <option value="55">A</option>
+        <option value="61.74">B</option>
+        <option value="65.41" selected>C</option>
+        <option value="73.42">D</option>
+        <option value="98.00">G</option>
+      </select></label>
+    <label class="t wide">Notes <select id="modeSelect">
+        <optgroup label="Simple">
+          <option value="octaves">Octaves (easiest)</option>
+          <option value="fifths" selected>One happy chord (major)</option>
+          <option value="openfifths">Fifths (open &amp; strong)</option>
+          <option value="minchord">One sad chord (minor)</option>
+        </optgroup>
+        <optgroup label="Moods">
+          <option value="major">Happy (major)</option>
+          <option value="aeolian">Sad (minor)</option>
+          <option value="pentatonic">Can't miss (pentatonic)</option>
+          <option value="blues">Bluesy (blues)</option>
+          <option value="lydian">Dreamy (Lydian)</option>
+          <option value="dorian">Smooth (Dorian)</option>
+        </optgroup>
+        <optgroup label="Far-out">
+          <option value="phrygian">Desert (Phrygian dominant)</option>
+          <option value="harmminor">Spooky (harmonic minor)</option>
+          <option value="hirajoshi">Misty (Hirajoshi)</option>
+          <option value="insen">Moonlit (In Sen)</option>
+          <option value="wholetone">Floating (whole tone)</option>
+          <option value="just">Pure (natural overtones)</option>
+        </optgroup>
+      </select></label>
+  </section>
+  <section class="panel">
+      <label class="slide"><span>Scratchy</span><input id="gritSlider" type="range" min="0" max="1" step="0.02" value="0.50" /><b id="gritVal">50%</b></label>
+      <label class="slide"><span>Glassy shine</span><input id="bloomSlider" type="range" min="0" max="1" step="0.02" value="0.65" /><b id="bloomVal">65%</b></label>
+      <label class="slide"><span>Low growl</span><input id="subSlider" type="range" min="0" max="1" step="0.02" value="0.40" /><b id="subVal">40%</b></label>
+    <details class="adv"><summary>More</summary>
+      <label class="slide"><span>Dark to bright</span><input id="bodySlider" type="range" min="400" max="4800" step="50" value="1600" /><b id="bodyVal">1600</b></label>
+      <label class="slide"><span>Big hall echo</span><input id="hallSlider" type="range" min="0" max="0.85" step="0.02" value="0.50" /><b id="hallVal">50%</b></label>
+    </details>
+      <label class="slide"><span>Volume</span><input id="volSlider" type="range" min="0" max="1" step="0.01" value="0.80" /><b id="volVal">80%</b></label>
+    <div hidden><button id="exportBtn" type="button"></button><input id="importInput" type="file" accept=".json" /></div>
+  </section>
+  <div hidden><i id="mEnergy"></i><i id="bEnergy"></i><i id="mTension"></i><i id="bTension"></i><i id="mRegister"></i><i id="bRegister"></i><i id="mBalance"></i><i id="bBalance"></i></div>
+</main>
+
+  <script>
+    let rootHz = 65.41;
+    let currentMode = 'fifths';
+    // The six finger spots play these notes (semitones above the key note)
+    const MODES = {
+      fifths: [0, 4, 7, 12, 19, 24],
+      octaves: [0, 12, 24, 36, 24, 12],
+      openfifths: [0, 7, 12, 19, 24, 31],
+      minchord: [0, 3, 7, 12, 15, 19],
+      major: [0, 2, 4, 5, 7, 12],
+      aeolian: [0, 3, 5, 7, 8, 12],
+      pentatonic: [0, 2, 4, 7, 9, 12],
+      blues: [0, 3, 5, 6, 7, 10],
+      lydian: [0, 4, 6, 7, 11, 12],
+      dorian: [0, 3, 5, 7, 9, 12],
+      phrygian: [0, 1, 4, 5, 7, 12],
+      harmminor: [0, 3, 7, 8, 11, 12],
+      hirajoshi: [0, 2, 3, 7, 8, 12],
+      insen: [0, 1, 5, 7, 10, 12],
+      wholetone: [0, 2, 4, 6, 8, 10]
+    };
+    const JUST_NODES = [1, 2, 3, 4, 5, 6];   // the natural overtones of one string
+    let nodeIdx = 0;
+    let nodeRatio = 1.0;
+    let rosinGrit = 0.50;
+    let overtoneBloom = 0.65;
+    let subLevel = 0.40;
+    let bodyCutoff = 1600;
+    let hallMix = 0.50;
+    let masterVol = 0.80;
+
+    let autoBow = false;
+    let bowSpeed = 0;
+    let bowPressure = 0.5;
+    let bowX = 0.5;
+
+    let audioCtx = null;
+    let fundOsc, harmOsc, subOsc, bowVca, harmGain, subGain, bodyFilter, shaper, delayNode, delayFb, hallWet, compressor, masterGain;
+
+    function makeRosinCurve(grit) {
+      const k = 1 + grit * 24;
+      const n = 512;
+      const c = new Float32Array(n);
+      for (let i = 0; i < n; i++) {
+        const x = (i * 2) / (n - 1) - 1;
+        c[i] = Math.tanh(x * k);
+      }
+      return c;
+    }
+
+    function initAudio() {
+      if (audioCtx) {
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        return;
+      }
+      const AC = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AC();
+
+      compressor = audioCtx.createDynamicsCompressor();
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = masterVol;
+
+      fundOsc = audioCtx.createOscillator();
+      fundOsc.type = 'sawtooth';
+      harmOsc = audioCtx.createOscillator();
+      harmOsc.type = 'sine';
+      subOsc = audioCtx.createOscillator();
+      subOsc.type = 'triangle';
+
+      harmGain = audioCtx.createGain();
+      harmGain.gain.value = overtoneBloom * 0.4;
+      subGain = audioCtx.createGain();
+      subGain.gain.value = subLevel * 0.35;
+
+      bowVca = audioCtx.createGain();
+      bowVca.gain.value = 0;
+
+      shaper = audioCtx.createWaveShaper();
+      shaper.curve = makeRosinCurve(rosinGrit);
+
+      bodyFilter = audioCtx.createBiquadFilter();
+      bodyFilter.type = 'lowpass';
+      bodyFilter.frequency.value = bodyCutoff;
+      bodyFilter.Q.value = 2.4;
+
+      delayNode = audioCtx.createDelay(1.5);
+      delayNode.delayTime.value = 0.36;
+      delayFb = audioCtx.createGain();
+      delayFb.gain.value = 0.48;
+      hallWet = audioCtx.createGain();
+      hallWet.gain.value = hallMix;
+
+      fundOsc.connect(shaper);
+      harmOsc.connect(harmGain);
+      harmGain.connect(shaper);
+      subOsc.connect(subGain);
+      subGain.connect(shaper);
+
+      shaper.connect(bodyFilter);
+      bodyFilter.connect(bowVca);
+      bowVca.connect(compressor);
+
+      bowVca.connect(delayNode);
+      delayNode.connect(delayFb);
+      delayFb.connect(delayNode);
+      delayNode.connect(hallWet);
+      hallWet.connect(compressor);
+
+      compressor.connect(masterGain);
+      masterGain.connect(audioCtx.destination);
+
+      fundOsc.start();
+      harmOsc.start();
+      subOsc.start();
+      updateBowedSound();
+    }
+
+    function updateBowedSound() {
+      document.getElementById('mEnergy').textContent = bowSpeed.toFixed(2);
+      document.getElementById('bEnergy').style.width = `${bowSpeed * 100}%`;
+      document.getElementById('mTension').textContent = bowPressure.toFixed(2);
+      document.getElementById('bTension').style.width = `${bowPressure * 100}%`;
+      document.getElementById('mRegister').textContent = `${nodeRatio.toFixed(2)}x`;
+      document.getElementById('bRegister').style.width = `${Math.min(100, (nodeRatio / 4) * 100)}%`;
+      document.getElementById('mBalance').textContent = (bowX * 2 - 1).toFixed(2);
+      document.getElementById('bBalance').style.width = `${bowX * 100}%`;
+
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const hz = rootHz * nodeRatio;
+      fundOsc.frequency.setTargetAtTime(hz, now, 0.03);
+      harmOsc.frequency.setTargetAtTime(hz * 2.0, now, 0.03);
+      subOsc.frequency.setTargetAtTime(hz * 0.5, now, 0.03);
+
+      // Light pressure favors glassy flageolet harmonic; heavy pressure boosts gritty sub
+      harmGain.gain.setTargetAtTime((1.1 - bowPressure * 0.6) * overtoneBloom * 0.5, now, 0.04);
+      subGain.gain.setTargetAtTime((0.2 + bowPressure * 0.8) * subLevel * 0.45, now, 0.04);
+
+      const cutoff = Math.max(220, bodyCutoff * (0.4 + bowSpeed * 1.4) * (1.2 - bowPressure * 0.3));
+      bodyFilter.frequency.setTargetAtTime(cutoff, now, 0.04);
+      bowVca.gain.setTargetAtTime(Math.min(0.42, bowSpeed * 0.42), now, 0.04);
+    }
+
+    document.getElementById('autoBowBtn').addEventListener('click', (e) => {
+      initAudio();
+      autoBow = !autoBow;
+      e.target.textContent = autoBow ? '❚❚ Stop' : '▶ Bow by itself';
+    });
+
+    document.getElementById('rootSelect').addEventListener('change', (e) => { rootHz = Number(e.target.value); updateBowedSound(); });
+    document.getElementById('modeSelect').addEventListener('change', (e) => { currentMode = e.target.value; syncNodes(); updateBowedSound(); });
+    document.getElementById('rootSelect').addEventListener('change', () => syncNodes());
+    function syncNodes() {
+      const names = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
+      document.querySelectorAll('.node-btn').forEach((b, i) => {
+        const r = currentMode === 'just' ? JUST_NODES[i] : (i === 1 && currentMode === 'fifths' ? 1.25 : Math.pow(2, (MODES[currentMode] || MODES.fifths)[i] / 12));
+        b.dataset.ratio = r;
+        b.innerHTML = names[((Math.round(69 + 12 * Math.log2(rootHz * r / 440)) % 12) + 12) % 12] + '<small>' + (i + 1) + '</small>';
+      });
+      nodeRatio = Number(document.querySelectorAll('.node-btn')[nodeIdx].dataset.ratio);
+    }
+
+    document.querySelectorAll('.node-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        initAudio();
+        nodeRatio = Number(btn.dataset.ratio);
+        nodeIdx = [...document.querySelectorAll('.node-btn')].indexOf(btn);
+        document.querySelectorAll('.node-btn').forEach(b => {
+          b.setAttribute('aria-pressed', b === btn);
+        });
+        updateBowedSound();
+      });
+    });
+
+    document.getElementById('gritSlider').addEventListener('input', (e) => {
+      rosinGrit = Number(e.target.value);
+      document.getElementById('gritVal').textContent = `${Math.round(rosinGrit * 100)}%`;
+      if (shaper) shaper.curve = makeRosinCurve(rosinGrit);
+    });
+    document.getElementById('bloomSlider').addEventListener('input', (e) => {
+      overtoneBloom = Number(e.target.value);
+      document.getElementById('bloomVal').textContent = `${Math.round(overtoneBloom * 100)}%`;
+      updateBowedSound();
+    });
+    document.getElementById('subSlider').addEventListener('input', (e) => {
+      subLevel = Number(e.target.value);
+      document.getElementById('subVal').textContent = `${Math.round(subLevel * 100)}%`;
+      updateBowedSound();
+    });
+    document.getElementById('bodySlider').addEventListener('input', (e) => {
+      bodyCutoff = Number(e.target.value);
+      document.getElementById('bodyVal').textContent = bodyCutoff;
+      updateBowedSound();
+    });
+    document.getElementById('hallSlider').addEventListener('input', (e) => {
+      hallMix = Number(e.target.value);
+      document.getElementById('hallVal').textContent = `${Math.round(hallMix * 100)}%`;
+      if (hallWet && audioCtx) hallWet.gain.setTargetAtTime(hallMix, audioCtx.currentTime, 0.03);
+    });
+    document.getElementById('volSlider').addEventListener('input', (e) => {
+      masterVol = Number(e.target.value);
+      document.getElementById('volVal').textContent = `${Math.round(masterVol * 100)}%`;
+      if (masterGain && audioCtx) masterGain.gain.setTargetAtTime(masterVol, audioCtx.currentTime, 0.03);
+    });
+
+    document.getElementById('exportBtn').addEventListener('click', () => {
+      const payload = {
+        schemaVersion: '2.0.0',
+        originSynth: 'bow-and-rosin',
+        musicalContext: { rootHz, mode: currentMode },
+        universalMacros: { energy: Math.max(0.5, bowSpeed), tension: bowPressure, register: nodeRatio, balance: bowX * 2 - 1 },
+        nativeEngines: { 'bow-and-rosin': { nodeRatio, rosinGrit, overtoneBloom, subLevel } }
+      };
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
+      a.download = 'bow_and_rosin.synth.json';
+      a.click();
+    });
+
+    document.getElementById('importInput').addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const r = new FileReader();
+      r.onload = () => {
+        try {
+          const d = JSON.parse(r.result);
+          if (d.musicalContext?.rootHz) { const hz = Number(d.musicalContext.rootHz); if (hz >= 20 && hz <= 2000) rootHz = hz; }
+          if (d.universalMacros?.register !== undefined) { const mv = Number(d.universalMacros.register); if (Number.isFinite(mv)) nodeRatio = Math.max(0.5, Math.min(4, mv)); }
+          updateBowedSound();
+        } catch (_) {}
+      };
+      r.readAsText(file);
+    });
+
+    // Bow Canvas
+    const canvas = document.getElementById('bowCanvas');
+    const ctx = canvas.getContext('2d');
+    let isBowing = false;
+    let lastX = 0.5;
+
+    function resize() {
+      const r = canvas.parentElement.getBoundingClientRect();
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = r.width * dpr;
+      canvas.height = r.height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resize);
+
+    function handleBowPointer(e) {
+      const r = canvas.getBoundingClientRect();
+      const nx = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+      const ny = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
+      const dx = Math.abs(nx - lastX);
+      lastX = nx;
+      bowX = nx;
+      bowPressure = ny;
+      bowSpeed = Math.min(1, bowSpeed * 0.6 + dx * 18);
+      updateBowedSound();
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      initAudio();
+      isBowing = true;
+      canvas.setPointerCapture(e.pointerId);
+      handleBowPointer(e);
+    });
+    canvas.addEventListener('pointermove', (e) => { if (isBowing) handleBowPointer(e); });
+    canvas.addEventListener('pointerup', () => { isBowing = false; });
+
+    const dust = [];
+    function rr(c, x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+    // Cello body outline: upper bout, C-bout waist, lower bout (half-width profile mirrored)
+    function bodyPath(c, cx, top, H, W) {
+      const prof = [[0, 0.30], [0.05, 0.43], [0.14, 0.47], [0.24, 0.44], [0.33, 0.36], [0.40, 0.30], [0.47, 0.33], [0.55, 0.44], [0.68, 0.50], [0.82, 0.49], [0.93, 0.42], [1, 0.28]];
+      // a closed loop of points, then smoothed through midpoints
+      const pts = [[cx, top - H * 0.01]];
+      prof.forEach(([t, s]) => pts.push([cx + s * W, top + t * H]));
+      pts.push([cx + 0.12 * W, top + H * 1.02], [cx - 0.12 * W, top + H * 1.02]);
+      for (let i = prof.length - 1; i >= 0; i--) pts.push([cx - prof[i][1] * W, top + prof[i][0] * H]);
+      const n = pts.length, mid = (i) => [(pts[i % n][0] + pts[(i + 1) % n][0]) / 2, (pts[i % n][1] + pts[(i + 1) % n][1]) / 2];
+      c.beginPath(); const m0 = mid(0); c.moveTo(m0[0], m0[1]);
+      for (let i = 1; i <= n; i++) { const p = pts[i % n], m = mid(i); c.quadraticCurveTo(p[0], p[1], m[0], m[1]); }
+      c.closePath();
+    }
+    function draw(now) {
+      const r = canvas.getBoundingClientRect();
+      const w = r.width, h = r.height;
+      ctx.clearRect(0, 0, w, h);
+
+      if (autoBow && !isBowing) {
+        bowX = 0.5 + Math.sin(now * 0.0018) * 0.38;
+        bowSpeed = 0.55 + Math.abs(Math.cos(now * 0.0018)) * 0.35;
+        updateBowedSound();
+      } else if (!isBowing) {
+        bowSpeed = Math.max(0, bowSpeed * 0.92);
+        updateBowedSound();
+      }
+      const S = bowSpeed;
+      // backdrop: warm stage light
+      const bg = ctx.createRadialGradient(w / 2, h * 0.6, 10, w / 2, h * 0.6, Math.max(w, h) * 0.8);
+      bg.addColorStop(0, '#2a1508'); bg.addColorStop(1, '#0b0604'); ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+
+      const cx = w / 2, H = h * 0.62, W = Math.min(w * 0.62, H * 0.62), top = h * 0.36;
+      // neck + scroll going up
+      const nw = W * 0.16;
+      ctx.fillStyle = '#3b1d0c'; rr(ctx, cx - nw / 2, h * 0.02, nw, top - h * 0.02 + 10, 6); ctx.fill();
+      ctx.save(); ctx.translate(cx, h * 0.045); const sr = nw * 0.62;
+      const sg = ctx.createRadialGradient(-sr * 0.3, -sr * 0.3, 1, 0, 0, sr); sg.addColorStop(0, '#c2410c'); sg.addColorStop(1, '#431407');
+      ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(0, 0, sr, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = 1.5; ctx.beginPath(); for (let a = 0; a < 9; a += 0.2) { const rad = sr * (1 - a / 10); ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad); } ctx.stroke();
+      ctx.restore();
+      // pegs
+      [[-1, 0.06], [1, 0.08], [-1, 0.11], [1, 0.13]].forEach(([s, y]) => { ctx.fillStyle = '#1c0f08'; rr(ctx, cx + s * nw * 0.45 - (s < 0 ? nw * 0.5 : 0), h * y, nw * 0.5, 6, 3); ctx.fill(); });
+      // body: varnished maple with flame and a glow that swells with the sound
+      ctx.save();
+      ctx.shadowColor = 'rgba(0,0,0,.7)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 10;
+      bodyPath(ctx, cx, top, H, W);
+      const vg = ctx.createRadialGradient(cx - W * 0.15, top + H * 0.35, 10, cx, top + H * 0.55, W * 0.9);
+      vg.addColorStop(0, '#f59e0b'); vg.addColorStop(0.35, '#c2410c'); vg.addColorStop(0.8, '#7c2d12'); vg.addColorStop(1, '#3b1206');
+      ctx.fillStyle = vg; ctx.fill(); ctx.restore();
+      ctx.save(); bodyPath(ctx, cx, top, H, W); ctx.clip();
+      for (let i = 0; i < 26; i++) { const yy = top + i / 26 * H * 1.05; ctx.strokeStyle = `rgba(255,220,160,${0.04 + (i % 3) * 0.02})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cx - W, yy); ctx.quadraticCurveTo(cx, yy + 8 * Math.sin(i), cx + W, yy); ctx.stroke(); }
+      const glow = ctx.createRadialGradient(cx, top + H * 0.6, 4, cx, top + H * 0.6, W * 0.8); glow.addColorStop(0, `rgba(253,186,116,${0.35 * S})`); glow.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = glow; ctx.fillRect(cx - W, top, W * 2, H * 1.1);
+      ctx.restore();
+      ctx.strokeStyle = 'rgba(30,10,2,.9)'; ctx.lineWidth = 2.5; bodyPath(ctx, cx, top, H, W); ctx.stroke();       // purfling
+      ctx.strokeStyle = 'rgba(255,200,140,.25)'; ctx.lineWidth = 1; bodyPath(ctx, cx, top + 4, H - 8, W * 0.95); ctx.stroke();
+      // f-holes
+      [-1, 1].forEach(s => { const fx = cx + s * W * 0.27, fy = top + H * 0.62; ctx.strokeStyle = '#140802'; ctx.lineWidth = 3.5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(fx - s * 4, fy - H * 0.13); ctx.bezierCurveTo(fx + s * 10, fy - H * 0.04, fx - s * 10, fy + H * 0.04, fx + s * 4, fy + H * 0.13); ctx.stroke(); ctx.fillStyle = '#140802'; ctx.beginPath(); ctx.arc(fx - s * 4, fy - H * 0.13, 3.5, 0, Math.PI * 2); ctx.arc(fx + s * 4, fy + H * 0.13, 3.5, 0, Math.PI * 2); ctx.fill(); });
+      // fingerboard (ebony) from the neck down over the upper body
+      const fbBot = top + H * 0.42;
+      const fb = ctx.createLinearGradient(cx - nw, 0, cx + nw, 0); fb.addColorStop(0, '#0a0a0a'); fb.addColorStop(0.5, '#262626'); fb.addColorStop(1, '#0a0a0a');
+      ctx.fillStyle = fb; ctx.beginPath(); ctx.moveTo(cx - nw * 0.45, h * 0.09); ctx.lineTo(cx + nw * 0.45, h * 0.09); ctx.lineTo(cx + nw * 0.8, fbBot); ctx.lineTo(cx - nw * 0.8, fbBot); ctx.closePath(); ctx.fill();
+      // bridge + tailpiece
+      const brY = top + H * 0.74;
+      ctx.fillStyle = '#fde68a'; ctx.beginPath(); ctx.moveTo(cx - nw * 1.3, brY + 8); ctx.lineTo(cx - nw * 1.0, brY - 4); ctx.lineTo(cx + nw * 1.0, brY - 4); ctx.lineTo(cx + nw * 1.3, brY + 8); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#0c0a09'; ctx.beginPath(); ctx.moveTo(cx - nw * 0.9, brY + 18); ctx.lineTo(cx + nw * 0.9, brY + 18); ctx.lineTo(cx + nw * 0.4, top + H * 0.98); ctx.lineTo(cx - nw * 0.4, top + H * 0.98); ctx.closePath(); ctx.fill();
+      // harmonic node dots on the fingerboard: where the ratio buttons put your finger
+      [2, 3, 4].forEach(k => { const y = h * 0.09 + (brY - h * 0.09) / k; ctx.fillStyle = Math.round(nodeRatio) === k ? '#fbbf24' : 'rgba(253,230,138,.35)'; ctx.beginPath(); ctx.arc(cx + nw * 0.95, y, Math.round(nodeRatio) === k ? 5 : 3, 0, Math.PI * 2); ctx.fill(); });
+      // four strings, vibrating with the bow speed (inner strings most)
+      const y0 = h * 0.09, y1 = top + H * 0.97;
+      for (let i = 0; i < 4; i++) {
+        const tx = cx + (i - 1.5) * nw * 0.22, bx0 = cx + (i - 1.5) * nw * 0.45;
+        const amp = S * (i === 1 || i === 2 ? 5 : 3) * (0.7 + 0.3 * Math.sin(now * 0.09 + i));
+        // a vibrating string reads as a soft blur between its two extremes
+        const loops = Math.max(1, Math.round(nodeRatio));
+        [-1, 1, 0].forEach(side => {
+          ctx.strokeStyle = side ? 'rgba(231,229,228,.4)' : (i < 2 ? '#d6d3d1' : '#f5f5f4'); ctx.lineWidth = (2.2 - i * 0.35) * (side ? 1.2 : 1);
+          if (side && amp < 0.4) return;
+          ctx.beginPath();
+          for (let k = 0; k <= 48; k++) {
+            const t = k / 48, y = y0 + (y1 - y0) * t, xs = tx + (bx0 - tx) * Math.min(1, t * 1.35);
+            const x = xs + side * Math.abs(Math.sin(t * Math.PI * loops)) * amp * (k % 2 ? 1 : 1) * Math.sign(Math.sin(t * Math.PI * loops) || 1);
+            k ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+          }
+          ctx.stroke();
+        });
+      }
+      // the bow: contact height = pressure point (fingerboard = glassy, bridge = gritty)
+      const by = h * 0.18 + bowPressure * (brY - h * 0.2);
+      const bcx = bowX * w, BL = w * 0.86;
+      const tilt = (0.5 - bowX) * 0.08;
+      ctx.save(); ctx.translate(bcx, by); ctx.rotate(tilt);
+      // hair
+      ctx.fillStyle = 'rgba(250,245,235,.9)'; ctx.fillRect(-BL / 2 + 26, 2, BL - 40, 3.5);
+      // stick
+      const st = ctx.createLinearGradient(0, -6, 0, 0); st.addColorStop(0, '#a16207'); st.addColorStop(1, '#451a03');
+      ctx.strokeStyle = st; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-BL / 2 + 10, -3); ctx.quadraticCurveTo(0, -9, BL / 2, -1); ctx.stroke();
+      // frog with a pearl eye, and the tip
+      ctx.fillStyle = '#111'; rr(ctx, -BL / 2, -6, 34, 16, 4); ctx.fill(); ctx.fillStyle = '#e0f2fe'; ctx.beginPath(); ctx.arc(-BL / 2 + 17, 2, 3, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#e7e5e4'; ctx.beginPath(); ctx.moveTo(BL / 2, -3); ctx.lineTo(BL / 2 + 6, 5); ctx.lineTo(BL / 2 - 10, 6); ctx.closePath(); ctx.fill();
+      ctx.restore();
+      // rosin dust where the hair meets the strings
+      if (S > 0.25 && Math.random() < S) for (let k = 0; k < 2; k++) dust.push({ x: cx + (Math.random() - 0.5) * nw * 0.8, y: by + 4, vx: (Math.random() - 0.5) * 0.6, vy: -0.2 - Math.random() * 0.6, life: 1, grit: bowPressure });
+      for (let i = dust.length - 1; i >= 0; i--) { const d = dust[i]; d.x += d.vx; d.y += d.vy; d.vy += 0.02; d.life -= 0.025; if (d.life <= 0) { dust.splice(i, 1); continue; } ctx.fillStyle = `rgba(255,${Math.round(240 - d.grit * 80)},${Math.round(200 - d.grit * 120)},${d.life * 0.8})`; ctx.fillRect(d.x, d.y, 2, 2); }
+      if (dust.length > 300) dust.splice(0, dust.length - 300);
+      // idle hint
+      if (!isBowing && !autoBow && S < 0.02) {
+        ctx.font = '600 13px system-ui'; ctx.textAlign = 'center'; const msg = 'Drag sideways across the strings to bow';
+        const tw = ctx.measureText(msg).width + 24; ctx.fillStyle = 'rgba(0,0,0,.55)'; rr(ctx, w / 2 - tw / 2, h - 36, tw, 26, 13); ctx.fill();
+        ctx.fillStyle = '#fed7aa'; ctx.fillText(msg, w / 2, h - 18); ctx.textAlign = 'left';
+      }
+      requestAnimationFrame(draw);
+    }
+
+    window.onload = () => { resize(); requestAnimationFrame(draw); };
+  </script>
+
+  <!-- Unified SynthAsyncInterop v2 Dock: Patch Sharing, Lineage, Ghost Performer & Live Room Bus -->
+  <footer id="synthInteropDock" class="border-t border-slate-800/90 bg-[#080c14]/95 backdrop-blur px-3 py-2 z-30">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-slate-900 border border-slate-700 mono text-[11px] text-amber-300">
+          <span id="interopBusDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span id="interopLineageBadge">Slow Bow</span>
+        </span>
+        <div class="flex items-center gap-1 bg-slate-900 border border-slate-800 rounded px-2 py-1">
+          <span class="text-[10px] uppercase text-slate-400 mono">Room</span>
+          <input id="interopRoomInput" type="text" value="studio-alpha" class="bg-transparent text-cyan-300 mono text-xs w-24 focus:outline-none" />
+        </div>
+        <button id="interopSyncToggleBtn" class="px-2.5 py-1 rounded bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-300 font-semibold transition">
+          🌐 Match my other tabs: ON
+        </button>
+        <button id="interopGhostBtn" class="px-2.5 py-1 rounded bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/40 text-purple-300 font-medium transition">
+          👻 Ghost hands: OFF
+        </button>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button id="interopShareUrlBtn" class="px-2.5 py-1 rounded bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 font-medium transition">
+          🔗 Send link
+        </button>
+        <button id="interopDownloadBtn" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium transition">
+          ⬇ Save sound
+        </button>
+        <label class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium cursor-pointer transition">
+          ⬆ Load sound
+          <input id="interopUploadInput" type="file" accept=".json" class="hidden" />
+        </label>
+        <span id="interopToast" class="hidden px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 mono text-[11px]">
+          Saved
+        </span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function() {
+      const SYNTH_ID = "bow-and-rosin";
+      const SYNTH_LABEL = "Slow Bow";
+      let roomName = "studio-alpha";
+      let roomSyncEnabled = true;
+      let ghostActive = false;
+      let ghostStep = 0;
+      let ghostTimer = null;
+
+      let patchLineage = {
+        patchId: Math.random().toString(36).slice(2, 8),
+        parentPatchId: null,
+        originSynth: SYNTH_ID,
+        history: [SYNTH_ID]
+      };
+
+      let importedMorphTimeline = [
+        { step: 0, energy: 0.35, tension: 0.20, register: 1.0, balance: -0.2 },
+        { step: 1, energy: 0.55, tension: 0.35, register: 1.1, balance: 0.0 },
+        { step: 2, energy: 0.80, tension: 0.65, register: 1.25, balance: 0.25 },
+        { step: 3, energy: 0.60, tension: 0.45, register: 1.15, balance: 0.1 },
+        { step: 4, energy: 0.90, tension: 0.80, register: 1.4, balance: -0.3 },
+        { step: 5, energy: 0.45, tension: 0.30, register: 0.9, balance: 0.2 },
+        { step: 6, energy: 0.70, tension: 0.55, register: 1.2, balance: -0.1 },
+        { step: 7, energy: 0.50, tension: 0.25, register: 1.0, balance: 0.0 }
+      ];
+
+      let preservedNativeEngines = {};
+
+      function safeSetControl(el, v) {
+        // Imported tapes/links come from other people: never trust the value.
+        if (!el || v === undefined || v === null || typeof v === 'object' || el.type === 'file') return;
+        if (el.type === 'checkbox') { el.checked = v === true || v === 'true' || v === 1 || v === 'on'; return; }
+        if (el.tagName === 'SELECT') {
+          const opts = Array.from(el.options); if (!opts.length) return;
+          let hit = opts.find(o => o.value === String(v));
+          if (!hit && Number.isFinite(+v)) { let bd = Infinity; opts.forEach(o => { const d = Math.abs(+o.value - +v); if (d < bd) { bd = d; hit = o; } }); }
+          if (hit) el.value = hit.value; return;
+        }
+        if (el.type === 'range' || el.type === 'number') { const n = +v; if (Number.isFinite(n)) el.value = String(n); return; }
+        el.value = String(v).slice(0, 200);
+      }
+      function findControlById(idName) {
+        const list = document.querySelectorAll('select, input');
+        for (let i = 0; i < list.length; i++) {
+          if (list[i].id === idName) return list[i];
+        }
+        return null;
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById('interopToast');
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.remove('hidden');
+        setTimeout(() => el.classList.add('hidden'), 2400);
+      }
+
+      function getRangeSliders() {
+        return Array.from(document.querySelectorAll('input[type="range"]'));
+      }
+
+      function readCurrentControls() {
+        const controls = {};
+        document.querySelectorAll('input[type="range"], select').forEach((el, idx) => {
+          const key = el.id || ('ctrl_' + idx);
+          controls[key] = el.value;
+        });
+        return controls;
+      }
+
+      function extractUniversalMacros() {
+        const sliders = getRangeSliders();
+        const norm = sliders.map(s => {
+          const min = parseFloat(s.min) || 0;
+          const max = parseFloat(s.max) || 1;
+          const val = parseFloat(s.value) || 0;
+          return max > min ? (val - min) / (max - min) : 0.5;
+        });
+        return {
+          energy: Number((norm[0] ?? 0.65).toFixed(3)),
+          tension: Number((norm[1] ?? 0.40).toFixed(3)),
+          register: Number((0.5 + (norm[2] ?? 0.5) * 1.5).toFixed(3)),
+          balance: Number((((norm[3] ?? 0.5) * 2) - 1).toFixed(3))
+        };
+      }
+
+      function extractMusicalContext() {
+        const rootEl = findControlById('rootSelect');
+        const modeEl = findControlById('modeSelect') || findControlById('scaleSelect') || findControlById('tuningSelect');
+        const bpmEl = findControlById('bpmSlider') || findControlById('morphSpeedSlider');
+        return {
+          rootHz: rootEl ? Number(rootEl.value) || 73.42 : 73.42,
+          mode: modeEl ? modeEl.value : 'fifths',
+          bpm: bpmEl ? Number(bpmEl.value) || 116 : 116
+        };
+      }
+
+      function buildEnvelope() {
+        const macros = extractUniversalMacros();
+        const ctx = extractMusicalContext();
+        const nextEngines = Object.assign({}, preservedNativeEngines);
+        nextEngines[SYNTH_ID] = {
+          controls: readCurrentControls(),
+          updatedAt: new Date().toISOString()
+        };
+        return {
+          schemaVersion: '2.0.0',
+          lineage: {
+            patchId: Math.random().toString(36).slice(2, 8),
+            parentPatchId: patchLineage.patchId,
+            originSynth: SYNTH_ID,
+            createdAt: new Date().toISOString(),
+            history: patchLineage.history.concat(
+              patchLineage.history[patchLineage.history.length - 1] === SYNTH_ID ? [] : [SYNTH_ID]
+            )
+          },
+          musicalContext: ctx,
+          universalMacros: macros,
+          morphTimeline: importedMorphTimeline,
+          nativeEngines: nextEngines
+        };
+      }
+
+      function applyUniversalMacrosToSliders(macros) {
+        if (!macros) return;
+        const sliders = getRangeSliders();
+        const targets = [
+          macros.energy ?? 0.6,
+          macros.tension ?? 0.4,
+          ((macros.register ?? 1.0) - 0.5) / 1.5,
+          ((macros.balance ?? 0.0) + 1) / 2
+        ];
+        targets.forEach((normVal, idx) => {
+          const s = sliders[idx];
+          if (!s) return;
+          const min = parseFloat(s.min) || 0;
+          const max = parseFloat(s.max) || 1;
+          const clamped = Math.max(0, Math.min(1, normVal));
+          s.value = String(min + clamped * (max - min));
+          s.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+      }
+
+      function applyEnvelope(data, fromRealtimeBus) {
+        if (!data || typeof data !== 'object') return;
+        if (data.nativeEngines && typeof data.nativeEngines === 'object') {
+          preservedNativeEngines = Object.assign({}, preservedNativeEngines, data.nativeEngines);
+        }
+        if (data.lineage) {
+          const h = Array.isArray(data.lineage.history) ? data.lineage.history.slice(-4) : [data.lineage.originSynth || SYNTH_ID];
+          patchLineage = {
+            patchId: data.lineage.patchId || patchLineage.patchId,
+            parentPatchId: data.lineage.parentPatchId || null,
+            originSynth: data.lineage.originSynth || SYNTH_ID,
+            history: h
+          };
+          const badge = document.getElementById('interopLineageBadge');
+          if (badge) {
+            badge.textContent = SYNTH_LABEL + (h.length > 1 ? ' · remixed' : '');
+          }
+        }
+        if (Array.isArray(data.morphTimeline) && data.morphTimeline.length > 0) {
+          importedMorphTimeline = data.morphTimeline;
+        }
+        if (data.musicalContext) {
+          const rootEl = findControlById('rootSelect');
+          if (rootEl && data.musicalContext.rootHz) {
+            safeSetControl(rootEl, data.musicalContext.rootHz);
+            rootEl.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+          const modeEl = findControlById('modeSelect') || findControlById('scaleSelect');
+          if (modeEl && data.musicalContext.mode) {
+            Array.from(modeEl.options).forEach(opt => {
+              if (opt.value === data.musicalContext.mode) {
+                modeEl.value = data.musicalContext.mode;
+                modeEl.dispatchEvent(new Event('change', { bubbles: true }));
+              }
+            });
+          }
+        }
+        if (!fromRealtimeBus && data.nativeEngines && data.nativeEngines[SYNTH_ID] && data.nativeEngines[SYNTH_ID].controls) {
+          const ctrls = data.nativeEngines[SYNTH_ID].controls;
+          Object.keys(ctrls).forEach(k => {
+            const el = findControlById(k);
+            if (el) {
+              safeSetControl(el, ctrls[k]);
+              el.dispatchEvent(new Event('input', { bubbles: true }));
+              el.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+          });
+        } else if (data.universalMacros) {
+          applyUniversalMacrosToSliders(data.universalMacros);
+        }
+        if (!fromRealtimeBus) {
+          showToast('Sound loaded');
+        }
+      }
+
+      let bc = null;
+      try {
+        if (window.BroadcastChannel) {
+          bc = new BroadcastChannel('sonic_suite_collab_bus');
+          bc.onmessage = (ev) => {
+            const msg = ev.data;
+            if (!roomSyncEnabled || !msg || msg.room !== roomName || msg.sender === SYNTH_ID) return;
+            if (msg.type === 'PATCH_STATE' && msg.envelope) {
+              applyEnvelope(msg.envelope, true);
+              const dot = document.getElementById('interopBusDot');
+              if (dot) {
+                dot.className = 'w-2 h-2 rounded-full bg-cyan-400 shadow-[0_0_8px_#22d3ee]';
+                setTimeout(() => { dot.className = 'w-2 h-2 rounded-full bg-emerald-400'; }, 250);
+              }
+            }
+          };
+        }
+      } catch (_) {}
+
+      function broadcastState() {
+        if (!roomSyncEnabled) return;
+        const env = buildEnvelope();
+        try {
+          if (bc) bc.postMessage({ type: 'PATCH_STATE', room: roomName, sender: SYNTH_ID, envelope: env });
+        } catch (_) {}
+        try {
+          localStorage.setItem('sonic_room_' + roomName, JSON.stringify({ sender: SYNTH_ID, envelope: env, t: Date.now() }));
+        } catch (_) {}
+      }
+
+      let bcastTimeout = null;
+      document.addEventListener('input', (e) => {
+        if (e.target && e.target.id === 'interopRoomInput') {
+          roomName = e.target.value.trim() || 'studio-alpha';
+          return;
+        }
+        if (!e.isTrusted) return;
+        clearTimeout(bcastTimeout);
+        bcastTimeout = setTimeout(broadcastState, 90);
+      });
+
+      const syncBtn = document.getElementById('interopSyncToggleBtn');
+      if (syncBtn) {
+        syncBtn.addEventListener('click', () => {
+          roomSyncEnabled = !roomSyncEnabled;
+          syncBtn.textContent = roomSyncEnabled ? '🌐 Match my other tabs: ON' : '🌐 Match my other tabs: OFF';
+          syncBtn.className = roomSyncEnabled
+            ? 'px-2.5 py-1 rounded bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-300 font-semibold transition'
+            : 'px-2.5 py-1 rounded bg-slate-800 text-slate-400 border border-slate-700 font-medium transition';
+        });
+      }
+
+      const ghostBtn = document.getElementById('interopGhostBtn');
+      if (ghostBtn) {
+        ghostBtn.addEventListener('click', () => {
+          ghostActive = !ghostActive;
+          ghostBtn.textContent = ghostActive ? '👻 Ghost hands: ON' : '👻 Ghost hands: OFF';
+          ghostBtn.className = ghostActive
+            ? 'px-2.5 py-1 rounded bg-purple-500/30 border border-purple-400 text-purple-200 font-semibold transition shadow-md shadow-purple-500/20'
+            : 'px-2.5 py-1 rounded bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/40 text-purple-300 font-medium transition';
+          if (ghostTimer) clearInterval(ghostTimer);
+          if (ghostActive) {
+            ghostTimer = setInterval(() => {
+              const frame = importedMorphTimeline[ghostStep % importedMorphTimeline.length];
+              ghostStep = (ghostStep + 1) % importedMorphTimeline.length;
+              if (frame) applyUniversalMacrosToSliders(frame);
+            }, 650);
+          }
+        });
+      }
+
+      const dlBtn = document.getElementById('interopDownloadBtn');
+      if (dlBtn) {
+        dlBtn.addEventListener('click', () => {
+          const env = buildEnvelope();
+          const blob = new Blob([JSON.stringify(env, null, 2)], { type: 'application/json' });
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = SYNTH_ID + '_' + env.lineage.patchId + '.synth.json';
+          a.click();
+          showToast('Sound saved');
+        });
+      }
+
+      const upInput = document.getElementById('interopUploadInput');
+      if (upInput) {
+        upInput.addEventListener('change', (e) => {
+          const f = e.target.files && e.target.files[0];
+          if (!f) return;
+          const r = new FileReader();
+          r.onload = () => {
+            try { applyEnvelope(JSON.parse(r.result), false); broadcastState(); } catch (_) {}
+          };
+          r.readAsText(f);
+        });
+      }
+
+      // Send link: a sheet with a QR code, Send and Copy
+      function sendPatchLink(url) { window.SonicExport.share({ url: url }); }
+      document.getElementById('interopShareUrlBtn').addEventListener('click', () => {
+        let url;
+        try {
+          url = location.href.split('#')[0] + '#patch=' + btoa(unescape(encodeURIComponent(JSON.stringify(buildEnvelope()))));
+          try { history.replaceState(null, '', url); } catch (_) {}
+        } catch (_) { showToast('Could not make a link'); return; }
+        sendPatchLink(url);
+      });
+
+      window.addEventListener('dragover', (e) => { e.preventDefault(); });
+      window.addEventListener('drop', (e) => {
+        e.preventDefault();
+        const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (!f) return;
+        const r = new FileReader();
+        r.onload = () => {
+          try { applyEnvelope(JSON.parse(r.result), false); broadcastState(); } catch (_) {}
+        };
+        r.readAsText(f);
+      });
+
+      function checkUrlHash() {
+        const h = window.location.hash || '';
+        if (h.startsWith('#patch=')) {
+          try {
+            const raw = decodeURIComponent(escape(atob(h.slice(7))));
+            applyEnvelope(JSON.parse(raw), false);
+          } catch (_) {}
+        }
+      }
+      window.addEventListener('hashchange', checkUrlHash);
+      setTimeout(checkUrlHash, 120);
+    })();
+  </script>
+
+
+<script src="sonic-export.js"></script>
+<!-- TRACKDECK_V3_START -->
+  <section id="trackDeckBar" class="border-t border-slate-800 bg-[#0b101b] px-3 py-2 text-xs">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span class="font-extrabold text-amber-300 uppercase tracking-wider text-[10px] mr-1">📼 Tape deck</span>
+        <button id="tdRecBtn" type="button" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold transition">● Record</button>
+        <button id="tdRedoBtn" type="button" class="hidden px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold transition">↻ Redo mine</button>
+        <button id="tdPlayBtn" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition">▶ Play</button>
+        <button id="tdShareBtn" type="button" class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-semibold transition">🔗 Send tape</button>
+        <label class="cursor-pointer px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 font-semibold transition">
+          📂 Load
+          <input id="tdLoadInput" type="file" accept=".mid,.midi,audio/midi,audio/x-midi,.json" class="hidden" />
+        </label>
+        <button id="tdExportBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold transition">⋯</button>
+      </div>
+      <span id="tdStatus" class="font-mono text-[11px] text-slate-400">Record a take, then add another synth</span>
+    </div>
+    <div id="tdLayersRow" class="max-w-7xl mx-auto flex flex-wrap items-center gap-1.5 mt-1.5"></div>
+  </section>
+<!-- TRACKDECK_V3_END -->
+<script src="sonic-stage.js"></script>
+<script src="sonic-tape-synths.js"></script>
+<script src="sonic-shelf.js"></script>
+<script src="sonic-tape.js"></script>
+</body>
+</html>

@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>Singing Bowl — Sonic Suite</title>
+  <script src="sonic-unlock.js"></script>
+<link rel="stylesheet" href="sonic-page.css" />
+<style>
+  :root { --bg: #0b0a07; --panel: #15130d; --panel2: #221f15; --accent: #fcd34d; }
+  .stage canvas { height: min(100vw, 400px); background: #07090c; }
+</style>
+<link rel="stylesheet" href="sonic-layout.css" />
+</head>
+<body>
+<script src="sonic-family.js"></script>
+<div class="wrap two tall">
+  <header>
+    <h1>Singing Bowl <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Move the phone in small circles and the bowl starts to ring.</small></h1>
+    <div class="row"><span class="badge">#56</span><a class="home" href="index.html">← All synths</a></div>
+  </header>
+  <section class="panel">
+    <div class="stage under"><canvas id="cv" role="img" aria-label="Three bowls, one inside the other, seen from above"></canvas><div class="note" id="note" aria-live="polite"></div></div>
+    <div class="row"><button class="b go" id="moveBtn" type="button" aria-pressed="false">📱 Play by moving</button><button class="b" id="hitBtn" type="button">Strike it</button></div>
+    <div class="row" id="sizes" style="margin-top:10px"></div>
+    <div class="row" style="margin-top:10px"><label class="t">Note <select class="k-key" aria-label="Note"></select></label></div>
+    <p class="hint" id="hint"></p>
+  </section>
+</div>
+
+<script src="sonic-export.js"></script>
+<script src="sonic-space.js"></script>
+<script src="sonic-core.js"></script>
+<script src="sonic-page.js"></script>
+<script src="sonic-stage.js"></script>
+<script src="sonic-tilt.js"></script>
+<script>
+/* ============================================================
+   Singing Bowl — Sonic Suite #56
+   Three bowls. The one you picked rings while you go round it, and the others fade by themselves.
+     circles   louder as you go faster. Past FAST it rattles.   (the phone, or a finger round the rim)
+     a knock   strikes it   (the back of the phone, or a tap in the middle)
+   A strike is an ordinary recorded hit. The circling is G.rub, sampled by the tape deck (sonic-tape-synths.js).
+   ============================================================ */
+const $ = (id) => document.getElementById(id), kSel = document.querySelector('.k-key'), clamp = SonicPage.clamp, NOTE = SonicPage.NOTE;
+const BOWLS = [{ name: 'Big', n: 0, fade: 3.6 }, { name: 'Middle', n: 7, fade: 2.8 }, { name: 'Small', n: 12, fade: 2.1 }], PART = [1, 2.71, 5.15, 8.2], FAST = 3;
+const G = { rub: 0 }, set = { key: 0 }, note = (i) => 48 + set.key + BOWLS[i].n, hz = (i) => 440 * Math.pow(2, (note(i) - 69) / 12), loud = (r) => clamp((r - 0.3) / 1.6, 0, 1);
+
+const P = SonicPage({
+  id: 'bowl', accent: '#fcd34d', voices: BOWLS.map((b) => ({ name: b.name, color: '#fcd34d' })), bpm: 60, bars: 4, reverb: 0.35, echo: 0, scale: null,
+  hello: 'Get a bowl ringing, then press Record.', play: strike, midi: (v, ev) => [{ n: note(v), v: clamp(ev.b, 0.1, 1), len: 8 }],
+  params: { get: () => ({ key: set.key }), set: (p) => { if (p.has('key')) set.key = clamp(Math.round(+p.get('key')) || 0, 0, 11); retune(); } },
+  onLoad: () => { kSel.value = set.key; }, onVoice: () => rubbing(), onPlayed: (v, ev) => { lev[v] = Math.max(lev[v], ev.b); }
+});
+
+// ---------- struck ----------
+let lev = [0, 0, 0], struck = [];
+function strike(v, ev, t) {
+  const c = core.ctx(), f = hz(v), hard = clamp(ev.b, 0, 1), out = c.createGain(), end = t + BOWLS[v].fade * 5, o = []; out.gain.value = 1; out.connect(core.out());
+  PART.forEach((p, i) => [0, 1].forEach((two) => {   // each part is two notes a hair apart, so it wavers
+    const x = c.createOscillator(), g = c.createGain(); x.frequency.value = f * p + two * (0.7 + i * 0.5); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime([0.2, 0.17, 0.1 * hard, 0.06 * hard][i] * (0.25 + 0.75 * hard) * (two ? 0.6 : 1), t + 0.006 + (i ? 0 : 0.02));
+    g.gain.setTargetAtTime(0, t + 0.03, BOWLS[v].fade / (1 + i * 1.1)); x.connect(g); g.connect(out); x.start(t); x.stop(end); o.push(x); }));
+  o[0].onended = () => out.disconnect(); struck = struck.filter((s) => s.end > t); struck.push({ v, out, end });
+  const same = struck.filter((s) => s.v === v); if (same.length > 3) { const s = same[0]; s.out.gain.setTargetAtTime(0, t, 0.15); struck = struck.filter((x) => x !== s); }
+  lev[v] = Math.max(lev[v], hard);
+}
+
+// ---------- rubbed ----------
+const A = [null, null, null];
+function sing(i) {
+  const seat = P.stage.seat(i); if (A[i]) { clearTimeout(A[i].gone); A[i].gone = null; return A[i]; }
+  const c = core.initAudio(), t = c.currentTime, out = c.createGain(), hi = c.createGain(), buzz = c.createGain(), o = []; out.gain.value = hi.gain.value = buzz.gain.value = 0; [out, hi, buzz].forEach((g) => g.connect(seat));
+  PART.slice(0, 2).forEach((p, n) => [0, 1].forEach((two) => { const x = c.createOscillator(), g = c.createGain(); g.gain.value = (n ? 0.13 : 0.28) * (two ? 0.55 : 1); x.connect(g); g.connect(n ? hi : out); x.start(t); o.push({ x, p, add: two * (0.7 + n * 0.5) }); }));
+  const r = c.createOscillator(), bp = c.createBiquadFilter(); r.type = 'sawtooth'; r.frequency.value = 27; bp.type = 'bandpass'; bp.Q.value = 5; r.connect(bp); bp.connect(buzz); r.start(t);   // the stick bouncing on the rim
+  A[i] = { out, hi, buzz, bp, o, r, gone: null }; tune(i); return A[i];
+}
+function tune(i) { const a = A[i], t = core.ctx().currentTime; a.o.forEach((q) => q.x.frequency.setTargetAtTime(hz(i) * q.p + q.add, t, 0.03)); a.bp.frequency.setTargetAtTime(hz(i) * PART[2], t, 0.03); }
+function retune() { A.forEach((a, i) => { if (a) tune(i); }); }
+function rubbing() {
+  BOWLS.forEach((b, i) => {
+    const on = i === core.voice ? loud(G.rub) : 0; if (on) sing(i); const a = A[i]; if (!a) return; const t = core.ctx().currentTime, bad = i === core.voice ? clamp((G.rub - FAST) / 1.5, 0, 1) : 0;
+    a.out.gain.setTargetAtTime(on * (1 - 0.4 * bad), t, on ? 0.9 : b.fade * 0.7); a.hi.gain.setTargetAtTime(on * on * (1 - 0.4 * bad), t, on ? 1.2 : b.fade * 0.4); a.buzz.gain.setTargetAtTime(bad * 1.4, t, 0.08);
+    if (!on && !a.gone) a.gone = setTimeout(() => { A[i] = null; a.o.forEach((q) => q.x.stop()); a.r.stop(); [a.out, a.hi, a.buzz].forEach((g) => g.disconnect()); }, b.fade * 5000);
+  });
+}
+function rub(r) { r = Math.round(Math.abs(r) * 10) / 10; if (r < 0.3) r = 0; if (r !== G.rub) { G.rub = r; if (r) P.wake(); rubbing(); } }
+
+// ---------- playing ----------
+let spin = 0, way = 0, drag = null, fed = 0;   // spin: circles a second, way: where the stick is on the rim
+function knock(v) { P.wake(); P.now(0, Math.round(v * 20) / 20); }
+function tell(m) { if ($('note').textContent !== m) $('note').textContent = m; }
+function at(p) { const x = p.x - p.w / 2, y = p.y - p.h / 2; return { a: Math.atan2(y, x), r: Math.hypot(x, y) / (Math.min(p.w, p.h) / 2 - 20) }; }
+const tilt = SonicTilt({ swirl: (r) => { fed = performance.now(); if (!drag) spin = r; }, tap: (v) => knock(v) });
+P.touch($('cv'), {
+  down: (p) => { const q = at(p); core.initAudio(); if (q.r < 0.4) knock(0.75); drag = { a: q.a, far: 0, mid: q.r < 0.4, t: performance.now() }; },
+  move: (p) => { if (!drag) return; const q = at(p); if (q.r < 0.15) return; let d = q.a - drag.a; d -= Math.round(d / (2 * Math.PI)) * 2 * Math.PI; drag.a = way = q.a; drag.far += Math.abs(d); if (!tilt.on()) spin += d / (2 * Math.PI) / 0.35; },
+  up: () => { if (drag && !drag.mid && drag.far < 0.1 && performance.now() - drag.t < 300) knock(0.5); drag = null; }
+});
+$('hitBtn').onclick = () => { core.initAudio(); knock(0.75); };
+tilt.button($('moveBtn'), { before: () => core.initAudio(), say: tell, change: (on) => { window.sonicStayUp = on; spin = 0; mode(); } });
+function mode() { $('hint').textContent = tilt.on() ? 'Hold the phone flat and move it in small circles, like swirling a cup. Faster is louder, until it rattles. Tap the back to strike it. Pick another size while this one is still ringing and you get two notes.' : 'Go round the rim with your finger to make it ring. Faster is louder, until it rattles. Tap the middle to strike it.'; help(); }
+function help() { tell(G.rub > FAST ? 'Too fast. It’s rattling.' : G.rub > 0 ? '' : Math.max(...lev) > 0.15 ? 'Fading' : tilt.on() ? 'Make small circles' : 'Go round the rim with a finger'); }
+
+// ---------- settings ----------
+NOTE.forEach((n, i) => kSel.add(new Option(n, i))); kSel.onchange = () => { set.key = +kSel.value; retune(); core.save(); }; $('sizes').appendChild(P.controls.firstChild); P.controls.remove();
+
+// ---------- the picture ----------
+P.canvas($('cv'), (c, w, h, dt, t) => {
+  if (!tilt.on() || performance.now() - fed > 250) spin *= Math.exp(-dt / 0.35); if (P.live()) { rub(spin); help(); } if (!drag) way += spin * 2 * Math.PI * dt;
+  const X = w / 2, Y = h / 2, R = Math.min(w, h) / 2 - 20; c.clearRect(0, 0, w, h);
+  BOWLS.forEach((b, i) => {
+    const go = i === core.voice ? loud(G.rub) : 0; lev[i] += (go - lev[i]) * Math.min(1, dt / (go > lev[i] ? 0.9 : b.fade)); const mine = i === core.voice, l = lev[i], r0 = R * [0.94, 0.72, 0.5][i], bad = mine && G.rub > FAST ? 2 : 0;
+    for (const s of [1, -1]) {   // a ringing bowl bends into an oval, back and forth
+      c.strokeStyle = mine ? '#fcd34d' : '#a08d5a'; c.lineWidth = mine ? 3 : 1.5; c.globalAlpha = mine ? 0.9 : 0.35 + 0.6 * l; c.beginPath();
+      for (let k = 0; k <= 72; k++) { const a = k / 72 * 2 * Math.PI, r = r0 + s * l * 7 * Math.cos(2 * (a - way * (mine ? 1 : 0))) * (0.8 + 0.2 * Math.sin(t * 17 + i)) + bad * Math.sin(k * 2.4 + t * 60); c.lineTo(X + Math.cos(a) * r, Y + Math.sin(a) * r); } c.closePath(); c.stroke();
+    }
+    c.globalAlpha = 1; if (mine) { c.fillStyle = '#fff'; c.beginPath(); c.arc(X + Math.cos(way) * r0, Y + Math.sin(way) * r0, 8, 0, 7); c.fill(); }
+    c.fillStyle = mine ? '#fff' : '#b8a878'; c.font = (mine ? '800 16px' : '600 14px') + ' system-ui,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(NOTE[note(i) % 12], X, Y - r0 + 20);
+  });
+});
+kSel.value = set.key; mode();
+</script>
+<script src="sonic-tape-synths.js"></script>
+<script src="sonic-shelf.js"></script>
+<script src="sonic-tape.js"></script>
+</body>
+</html>

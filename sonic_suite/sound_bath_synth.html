@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>Sound Immersion — Sonic Suite</title>
+  <script src="sonic-unlock.js"></script>
+<link rel="stylesheet" href="sonic-page.css" />
+<style>
+  :root { --bg: #080b10; --panel: #10161e; --panel2: #1a2330; --accent: #f0b64a; }
+  .stage canvas { height: clamp(230px, min(126vw, calc(100vh - 372px)), 620px); cursor: pointer; background: #060a10; }
+  .tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(60px, 1fr)); gap: 6px; margin-top: 8px; }
+  .tabs button { font: inherit; font-weight: 800; font-size: 15px; min-width: 0; min-height: 46px; padding: 0 2px; cursor: pointer; color: #cbd5e1; background: transparent; border: 0; border-bottom: 3px solid rgba(203,213,225,.18); touch-action: manipulation; }
+  .tabs button[aria-selected=true] { color: #fff; border-bottom-color: var(--c); }
+  .cards { display: flex; gap: 8px; margin: 10px -10px 0; padding: 3px 10px; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; scroll-padding: 0 40px; } .cards::-webkit-scrollbar { display: none; }
+  .cards button { flex: 0 0 auto; font: 700 14px/1.15 system-ui, sans-serif; color: #cbd5e1; background: var(--panel2); border: 2px solid transparent; border-radius: 14px; padding: 4px 14px 4px 8px; min-height: 52px; display: flex; gap: 8px; align-items: center; white-space: nowrap; cursor: pointer; touch-action: manipulation; }
+  .cards button[aria-checked=true] { color: #fff; border-color: var(--c); background: #1c2836; } .cards button:disabled { opacity: .4; } .cards svg { width: 54px; height: 36px; fill: none; stroke: var(--c); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .tabs[hidden] { display: none; }
+  .chips { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 6px; }
+  .chips button { min-width: 0; min-height: 44px; padding: 4px 2px; }
+  .chips button.on { outline: none; background: var(--c); color: #0b1017; }
+  .scenes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 6px; } .scenes button { min-height: 44px; } .scenes button.new { color: #94a3b8; border-style: dashed; }
+  .lead { margin: 14px 0 0; font-size: 13px; font-weight: 700; color: var(--text); }
+  #more .row { margin-top: 8px; }
+  #room { margin-top: 12px; padding: 12px; border-radius: 12px; background: var(--panel2); } #room h2 { margin: 0 0 6px; font-size: 16px; }
+  #qr { display: block; width: 210px; max-width: 100%; margin: 10px auto; padding: 10px; border-radius: 10px; background: #fff; } #qr svg { display: block; width: 100%; height: auto; } #qr:empty { display: none; }
+</style>
+<link rel="stylesheet" href="sonic-layout.css">
+</head>
+<body>
+<script src="sonic-family.js"></script>
+<div class="wrap two tall">
+  <header>
+    <h1>Sound Immersion <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Pick one and lie down. Or play along.</small></h1>
+    <div class="row"><span class="badge">#67</span><a class="home" href="index.html">← All synths</a></div>
+  </header>
+  <section class="panel">
+    <div class="stage under"><canvas id="cv" role="tabpanel"></canvas><div class="note" id="note" aria-live="polite"></div></div>
+    <div class="tabs" id="tabs" role="tablist" aria-label="What you play"></div>
+    <div class="cards" id="cards" role="radiogroup" aria-label="What you hear"></div>
+    <div class="row" style="margin-top:10px"><button class="b go" id="go" type="button">▶ Start</button><label class="t">Length <select id="len"><option value="0">No end</option><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="20">20 minutes</option></select></label></div>
+    <div id="room" hidden><h2 id="roomT"></h2><p class="hint" id="roomP" style="margin:0"></p><div id="qr"></div><div class="chips" id="seats" role="group" aria-label="This phone plays"></div><button class="b" id="roomX" type="button" style="margin-top:10px">Close</button></div>
+    <p class="hint">It sounds best on headphones or a speaker. Keep it quiet.</p>
+    <div class="row" id="sleep" style="margin-top:8px"></div>
+    <div class="row" style="margin-top:8px"><button class="b" id="roomBtn" type="button">👥 Fill the room</button><button class="b" id="moveBtn" type="button" aria-pressed="false">📱 Play by moving</button><button class="b" id="extra" type="button" aria-label="More" aria-expanded="false">⋯</button></div>
+    <div id="more" hidden>
+      <p class="lead">Playing by itself</p>
+      <div class="chips" id="who" role="group" aria-label="Who plays by itself"></div>
+      <div id="poolOnly"><p class="lead">Scenes</p>
+      <div class="scenes" id="scenes" role="group" aria-label="Scenes"></div>
+      <p class="hint">Each scene remembers who’s playing and these settings. Tap another one and it takes over from the next sound.</p></div>
+      <label class="slide"><span>Busy</span><input id="busy" type="range" min="0" max="10"><b id="busyV"></b></label>
+      <label class="slide" id="wavesRow"><span>Waves</span><input id="waves" type="range" min="0" max="10"><b id="wavesV"></b></label>
+      <div id="poolMore"><div class="row"><label class="t wide">Moves <select id="up"><option value="0">Home</option><option value="1">Up a fourth</option><option value="2">Up a fifth</option><option value="3">Down a step</option></select></label></div>
+      <div class="row"><label class="t">Gong <select id="bump"><option value="0">Flat</option><option value="1">Bumped</option></select></label><label class="t">Size <select id="size"><option value="0">Huge</option><option value="1">Big</option><option value="2">Small</option></select></label><label class="t">Mallet <select id="mallet"><option value="0">Soft</option><option value="1">Medium</option><option value="2">Hard</option></select></label></div></div>
+      <div class="row"><button class="b" id="damp" type="button">✋ Stop the gong ringing</button><button class="b" id="fresh" type="button">🎲 A different one</button></div>
+    </div>
+  </section>
+</div>
+
+<script src="vendor/qrcode.js"></script>
+<script src="sonic-export.js"></script>
+<script src="sonic-space.js"></script>
+<script src="sonic-core.js"></script>
+<script src="sonic-page.js"></script>
+<script src="sonic-stage.js"></script>
+<script src="sonic-drift.js"></script>
+<script src="sonic-tilt.js"></script>
+<script src="sonic-gong.js"></script>
+<script src="sonic-nature.js"></script>
+<script>
+/* ============================================================
+   Sound Immersion — Sonic Suite #67
+   Cards under the picture: the pool, a pond, a frozen lake, and mixes of them (MIXES). Each is a few players, one of them leading at a time.
+   The pool has four things to play in it, and all of them can play by themselves.
+     Gong    tap for a hit, rub in circles for a roll    (sonic-gong.js)
+     Bowls   tap for a ring, rub round one to make it sing
+     Sea     drag a wave along: it pushes air through a row of pipes, big waves in the low ones
+     Drips   tap the water
+   A piece of 5, 10 or 20 minutes has four parts: settling in, building up, the big part, and the way down. See arc().
+   Every player has its own list of random numbers from the seed, so a link always gives the same piece and phones in a room agree without talking to each other.
+   Loop event: a = player << 4 | note, b = loudness 1-31 | move << 5   (move: how far from home, see MOVE)
+     0 gong and 5 bumped gong: 0 middle to 9 edge, 15 a hand on it    1 bowls: 0-4, + 8 rubbed    2 sea: pipe 0-11    3 drips: step 0-9    4 the low note, a step of the scale
+     6 crack: how far 0-3 << 2 | step, 12 the long crack: step    7 creak    8 ticks: how many, less 3    9 chorus frog 0-5, + 8 across the water    10 wood frog: chuckles, less 2    11 toad: step, less 2    13 a plop
+   What you touch is only on this phone. What plays by itself comes from the seed and the time and nothing else, or phones that join late would hear something different.
+   Links: sc = the four scenes, cs = which one, ln = minutes, sd = seed, sz, ml = gong size and mallet, tb = tab, rm = when a room started, in seconds, mx = the card (none: the pool), mt = who is off on it, bz = how busy.
+   ============================================================ */
+const $ = (id) => document.getElementById(id), clamp = SonicPage.clamp, SPAN = Math.PI * 2;
+const TABS = [
+  { name: 'Gong', c: '#f0b64a', note: 'Tap it, or rub in circles', aria: 'A gong. Tap it to hit it, or rub in circles for a roll. The middle is deep and the edge is bright.' },
+  { name: 'Bowls', c: '#c4b5fd', note: 'Tap a bowl, or rub around it', aria: 'Five metal bowls. Tap one to ring it, or rub around it to make it sing.' },
+  { name: 'Sea', c: '#5eead4', note: 'Drag a wave along the pipes', aria: 'The sea in front of a row of pipes, low on the left and high on the right. Drag to push a wave into them.' },
+  { name: 'Drips', c: '#7dd3fc', note: 'Tap the water', aria: 'Still water. Tap it for a drop, low on the left and high on the right.' }
+], ALL = TABS.concat([{ name: 'Low note', c: '#a8b3c4' }]);
+TABS.push({ name: 'Ice', c: '#a5d8ff', note: 'Tap the ice, or drag a crack across', aria: 'A round sheet of ice. Tap it for a crack: near you at the bottom, far away at the top. Drag to send one across.' }, { name: 'Pond', c: '#a3e635', note: 'Tap a frog, or tap the water to hush them', aria: 'Nine rings on dark water, one for each frog. Tap a ring and that frog sings. Tap the water and the ones nearby go quiet.' });
+const WHO = ALL.slice(); WHO[6] = { name: 'Cracks', c: '#a5d8ff' }; WHO[7] = { name: 'Creaks', c: '#818cf8' }; WHO[9] = { name: 'Frogs', c: '#a3e635' }; WHO[10] = { name: 'Wood frogs', c: '#fdba74' }; WHO[11] = { name: 'Toad', c: '#fde047' };
+// The cards. who: the players. lv: how loud each is in the four parts, then with no end. tabs: what you can play. bed: water, far frogs and wind, the same five numbers.
+const MIXES = [
+  { id: 'pool', name: 'The Pool', c: '#f0b64a', tabs: [0, 1, 2, 3], who: [0, 1, 2, 3, 4], say: 'A gong, bowls, the sea and drips.', art: '<ellipse cx="36" cy="26" rx="30" ry="17"/><ellipse cx="36" cy="26" rx="19" ry="10"/><ellipse cx="36" cy="26" rx="8" ry="4"/>' },
+  { id: 'pond', name: 'Frog Pond', c: '#a3e635', scale: 'pent', tabs: [5], who: [9, 10, 11, 4], say: 'Chorus frogs, wood frogs and a toad. One starts, and the rest join in.', lv: { 9: [.6, .85, 1, .6, .85], 10: [0, .8, .9, .4, .7], 11: [0, .8, .9, .6, .8], 4: [.6, .5, .45, .6, .5] }, water: [.5, .45, .35, .5, .45], far: [.1, .5, 1, .3, .55], art: '<circle cx="25" cy="26" r="17"/><path d="M25 16v4M25 32v4M15 26h4M31 26h4M18 19l3 3M29 30l3 3M32 19l-3 3M21 30l-3 3"/><circle cx="55" cy="14" r="7"/><circle cx="57" cy="36" r="9"/><circle cx="57" cy="36" r="3.5"/>' },
+  { id: 'farf', name: 'Far Frogs', c: '#5eead4', scale: 'pent', tabs: [5, 1], who: [9, 1, 4], say: 'Frogs across the water, and bowls. Good for falling asleep.', len: 20, lv: { 9: [.5, .6, .6, .35, .5], 1: [.75, .65, .6, .75, .65], 4: [.7, .7, .7, .7, .7] }, water: [.5, .5, .4, .5, .45], far: [.4, 1, 1.2, .7, 1], art: '<ellipse cx="36" cy="25" rx="31" ry="19" stroke-dasharray=".1 7"/><circle cx="36" cy="25" r="10"/><circle cx="36" cy="25" r="4"/>' },
+  { id: 'fbow', name: 'Frogs and Bowls', c: '#c4b5fd', scale: 'pent', tabs: [1, 5], who: [1, 9, 11, 4], say: 'A bowl rings and the frogs stop to listen. Then they answer.', lv: { 1: [1, .85, .8, 1, .9], 9: [.5, .85, 1, .5, .85], 11: [0, .5, .8, .4, .6], 4: [.5, .5, .5, .5, .5] }, water: [.4, .4, .3, .4, .35], far: [0, .2, .5, .1, .25], art: '<circle cx="24" cy="25" r="18"/><circle cx="24" cy="25" r="13"/><circle cx="57" cy="25" r="10"/><path d="M57 19v2M57 29v2M51 25h2M61 25h2"/>' },
+  { id: 'ice', name: 'Lake Ice', c: '#a5d8ff', scale: 'mpent', tabs: [4], who: [6, 7, 2, 4], sea: 3, call: { 2: 'Wind' }, say: 'A frozen lake at night. It cracks and creaks, and the wind blows.', lv: { 6: [.6, .85, 1, .6, .85], 7: [0, .8, 1, .5, .8], 2: [.4, .9, .7, .9, .75], 4: [.5, .5, .55, .5, .5] }, wind: [.5, .8, 1, .7, .75], art: '<circle cx="36" cy="25" r="20"/><path d="M19 35l9-7 7 1 8-8 10-5M35 29l4 9 1 6M28 28l-3-10 2-10"/>' },
+  { id: 'thaw', name: 'Thaw', c: '#7dd3fc', scale: 'mpent', tabs: [4, 3, 5], who: [6, 3, 9, 4], lens: [10, 20], say: 'Ice turns into drips. Drips turn into frogs.', lv: {}, art: '<circle cx="14" cy="25" r="11"/><path d="M5 30l7-5 4 1 7-6"/><circle cx="36" cy="25" r="6"/><circle cx="36" cy="25" r="1.5"/><circle cx="59" cy="25" r="10"/><path d="M59 19v2M59 29v2M53 25h2M63 25h2"/>' }
+];
+const WITH = { 8: 6, 12: 6, 13: 9 };   // ticks go with the cracks
+const MOVE = [0, 5, 7, -2], BOWLS = [0, 7, 12, 14, 19], MALLET = [[.12, 17], [.45, 22], [.85, 28]], PIPES = 12, DROPS = 10;
+const HOME = [[.5, .53, .2], [.2, .28, .145], [.8, .28, .13], [.2, .78, .115], [.8, .78, .1]];   // where the bowls sit: across, down, size
+let mx = 0, mute = 0, easy = 5, tab = 0, len = 0, seed = 7, size = 1, mallet = 1, cur = 0, room = 0, mySeat = -1, joining = false;
+const BOWL = (i) => { const s = P.scale(), want = BOWLS[i]; if (s.includes(want % 12)) return want; if (i === 3 && s.includes(5)) return 17; return [1, -1, 2, -2].map((d) => want + d).find((n) => s.includes((n + 12) % 12)); };   // root, fifth, octave, ninth, fifth, or the nearest note the scale has
+const plain = () => ({ who: 31, busy: 5, sea: 5, up: 0, bump: 0 }); let scenes = [plain(), null, null, null];
+const X = () => MIXES[mx], called = (w) => X().call && X().call[w] || WHO[w].name, S = () => mx ? { who: 31, busy: easy, sea: X().sea || 0, up: 0, bump: 0 } : scenes[cur];
+const has = (w) => X().who.includes(w), plays = (w) => { if (WITH[w] !== undefined) w = WITH[w]; if (X().id === 'thaw') w = w === 7 ? 6 : w > 9 ? 9 : w; return mx ? has(w) && !(mute >> w & 1) : !!(scenes[cur].who >> w & 1); };   // is this one playing by itself?
+const pack = (s) => s ? s.who.toString(36) + s.busy.toString(36) + s.sea.toString(36) + s.up + s.bump : '';
+function unpack(t) { if (!/^[0-9a-v][0-9a][0-9a][0-3][01]$/.test(t)) return null; const n = [...t].map((x) => parseInt(x, 36)); return { who: n[0], busy: n[1], sea: n[2], up: n[3], bump: n[4] }; }
+
+const P = SonicPage({
+  id: 'bath', accent: '#f0b64a', voices: [{ name: 'Sound Immersion', color: '#f0b64a' }], bpm: 50, bars: 4, reverb: .34, reverbSeconds: 4, echo: 0, scale: 'pent', key: 2, low: 48, selfPlaying: true,
+  hello: 'Tap Record, then play, or tap Start and let it play.', play: sound,
+  stage: ALL.map((t, i) => ({ name: t.name, color: t.c, a: [0, 32, 4, 27, 0][i] })), seat: (v, ev) => { const w = ev.a >> 4, n = ev.a & 15; if (w > 5) return [[3, 0, 1, 3, 2, 1, 0, 3][w - 6], w === 9 ? (n & 7) / 5 : .5]; return [w > 4 ? 0 : w, w === 1 ? (n & 7) / 4 : w === 2 ? n / 11 : w === 3 ? n / 9 : .5]; },
+  midiPrograms: [89], midi: (v, ev) => {
+    const w = ev.a >> 4, n = ev.a & 15, up = MOVE[ev.b >> 5 & 3], q = (ev.b & 31) / 31;
+    if (w === 0) return n > 9 ? [] : [{ n: 'crash', len: 8, v: q, drum: true }]; if (w === 5) return n > 9 ? [] : [{ n: P.midi(0) - 12 + up, len: 12, v: q, p: 14 }];
+    if (w === 1) return [{ n: P.midi(0) + 12 + BOWL(Math.min(4, n & 7)) + up, len: 10, v: q, p: n & 8 ? 92 : 14 }]; if (w === 2) return [{ n: P.midi(n) + up, len: 12, v: q, p: 79 }]; if (w === 3) return [{ n: P.midi(n) + 12 + up, len: 4, v: q, p: 12 }];
+    if (w === 9) return [{ n: P.midi(n & 7) + 36, len: 1, v: q, p: 12 }]; if (w === 11) return [{ n: P.midi(2 + (n & 3)) + 24, len: 7, v: q, p: 75 }]; if (w > 7) return [];
+    return [{ n: P.midi(n) - 12 + up, len: 32, v: q, p: 89 }];
+  },
+  onPlayed: (v, ev) => { if (!window.__sonicGuest) show(ev.a, ev.b & 31); },
+  params: {
+    get: () => { const o = { sc: scenes.map(pack).join('.'), cs: cur, ln: len, sd: seed, sz: size, ml: mallet, tb: tab }; if (room) o.rm = room; if (mx) { o.mx = X().id; if (mute) o.mt = mute; if (easy !== 5) o.bz = easy; } return o; },
+    set: (p) => {
+      const n = (k, d, m) => p.has(k) && Number.isFinite(+p.get(k)) ? clamp(Math.round(+p.get(k)), 0, m) : d;
+      if (p.has('sc')) { const l = String(p.get('sc')).split('.').slice(0, 4).map(unpack); while (l.length < 4) l.push(null); if (l.some(Boolean)) scenes = l; }
+      cur = n('cs', cur, 3); if (!scenes[cur]) cur = scenes.findIndex(Boolean); len = n('ln', len, 20); if (![0, 5, 10, 20].includes(len)) len = 0; seed = n('sd', seed, 9999); size = n('sz', size, 2); mallet = n('ml', mallet, 2); mx = Math.max(0, MIXES.findIndex((m) => m.id === p.get('mx'))); mute = n('mt', 0, 65535); easy = n('bz', 5, 10); tab = n('tb', X().tabs[0], 5); if (!X().tabs.includes(tab)) tab = X().tabs[0]; if (X().lens && !X().lens.includes(len)) len = 20; room = window.__sonicGuest ? 0 : n('rm', 0, 4e9);
+    }
+  },
+  onLoad: () => { sync(); if ($('cards').children.length) seeCard(); ask(); }, preview: () => P.now([gongA(3), 16, 36, 53, 6 << 4 | 4, 9 << 4 | 2][tab], 20 | S().up << 5), shareText: () => room ? 'Join in with your phone.' : 'Put this on, lie down and listen.'
+});
+const core = P.core, G = SonicGong({ ctx: () => core.ctx(), noise: () => core.noise(), out: () => P.stage ? P.stage.seat(0, .5) : core.out() });
+const N = SonicNature({ ctx: () => core.ctx(), noise: () => core.noise(), out: () => core.out(), dry: () => P.stage ? core.dry() : core.out() });
+const frogHz = (i) => P.mhz(P.midi(i) + 36) * Math.pow(2, [-.28, .33, -.2, .38, .25, -.35][i] / 12);   // real frogs aren't in tune with each other
+const gongA = (at) => (S().bump ? 5 : 0) << 4 | at;
+
+// ---------- The sounds ----------
+function sound(v, ev, t) {
+  const w = ev.a >> 4, n = ev.a & 15, vel = clamp(ev.b & 31, 1, 31) / 31, up = MOVE[ev.b >> 5 & 3], hz = (m) => P.mhz(m + up); t = Math.max(t, core.ctx().currentTime);
+  if (w === 0 || w === 5) { if (n > 9) return G.damp(t); return G.hit(t, { kind: w ? 'bump' : 'flat', f: w ? hz(P.midi(0) - 12 + [0, 7, 12][size]) : [52, 70, 104][size], vel, at: n / 9, size, hard: MALLET[mallet][0] }); }
+  if (w === 1) {
+    const f = hz(P.midi(0) + 12 + BOWL(Math.min(4, n & 7))), rub = n & 8, k = f > 520 ? .7 : 1;   // two tones a hair apart make the slow wobble a real bowl has
+    if (rub) { [[1, .1, 0], [1.0035, .07, 0], [2.71, .022, .4]].forEach(([r, p, d]) => P.osc(t + d, { f: f * r, peak: p * vel * k, a: 1.5, hold: .5, r: 3.2 })); return P.hiss(t, { f: f * 2.71, q: 9, peak: .012 * vel, a: 1, hold: .4, r: 1.2 }); }
+    return [[1, .17, 6], [1.0035, .1, 6], [2.71, .05, 3.2], [5.15, .02, 1.4]].forEach(([r, p, l]) => P.osc(t, { f: f * r, peak: p * vel * k, a: .012, r: l }));
+  }
+  if (w === 2) {   // air through a pipe: slow to speak, with some wind in it
+    const f = hz(P.midi(Math.min(PIPES - 1, n))), low = f < 260 ? 1.25 : f > 520 ? .7 : 1; P.osc(t, { f, peak: .11 * vel * low, a: 1.1, hold: .7, r: 2.6, vib: [4.1, 5] }); P.osc(t + .1, { f: f * 2.003, peak: .035 * vel * low, a: 1.2, hold: .4, r: 1.8 }); P.osc(t, { f: f * 3, peak: .014 * vel * low, a: .8, hold: .3, r: 1.2 });
+    return P.hiss(t, { f: f * 2, q: 3, peak: .05 * vel, a: .7, hold: .5, r: 1.6 });
+  }
+  if (w === 3) { const f = hz(P.midi(Math.min(DROPS - 1, n)) + 12); P.osc(t, { f: f * 2, to: f * 2.2, glide: .06, peak: .1 * vel, a: .002, r: .08 }); [[1, .15, 1.9], [2.76, .022, .5]].forEach(([r, p, l]) => P.osc(t + .003, { f: f * r, peak: p * vel, a: .005, r: l })); return P.hiss(t, { f: 3300, q: 1.4, peak: .022 * vel, a: .001, r: .035 }); }
+  if (w > 5) { const u = Math.max(.02, (ev.b & 31) / 31), side = [-.7, .55, -.25, .8, .15, -.5];
+    if (w === 6) return N.crack(t, { vel: u, far: n >> 2 }); if (w === 12) return N.crack(t, { vel: u, big: 1 });
+    if (w === 7) return N.groan(t, { vel: u }); if (w === 8) return N.ticks(t, { vel: u });
+    if (w === 9) return N.chorus(t, { f: frogHz(Math.min(5, n & 7)), vel: u, pan: side[Math.min(5, n & 7)], far: n & 8 }); if (w === 10) return N.wood(t, { f: 320 + (n >> 2) * 45, n: 2 + (n & 3), vel: u, pan: n >> 2 & 1 ? .6 : -.45 });
+    if (w === 11) return N.toad(t, { f: P.mhz(P.midi(2 + (n & 3)) + 24), vel: u, pan: .3 }); return N.plop(t, { vel: u, pan: n / 7.5 - 1 }); }
+  const f = hz(P.midi(n) - 12); P.osc(t, { f, peak: .15 * vel, a: 4, hold: 3, r: 8 }); P.osc(t, { type: 'triangle', f: f * 2.002, peak: .07 * vel, a: 5, hold: 2, r: 7, lp: 700 }); P.osc(t, { f: f * 3, peak: .035 * vel, a: 6, hold: 1, r: 6 });
+}
+
+// ---------- Playing by itself ----------
+let streams = [], t0 = 0, off = 0, skip = false, rolls = 0;   // off: how far into the bath this phone started, when it joins a room late
+const pace = () => 50 / core.state.bpm, pos = () => D.running() ? core.ctx().currentTime - t0 + off : 0;
+function arc(p) {   // k: how much is going on. v: how loud. part: 0-3, or -1 with no end
+  if (!len) return { k: .55 + .25 * Math.sin(p / 71), v: .85, u: 0, part: -1 }; const u = p / (len * 60), q = u < .15 ? u / .15 : u < .45 ? (u - .15) / .3 : u < .65 ? 0 : clamp((u - .65) / .32, 0, 1);
+  return u < .15 ? { k: .16 * q, v: .45 + .15 * q, u, part: 0 } : u < .45 ? { k: .16 + .64 * q, v: .6 + .3 * q, u, part: 1 } : u < .65 ? { k: 1, v: 1, u, part: 2 } : { k: .85 * Math.pow(1 - q, 1.3), v: .15 + .75 * (1 - q), u, part: 3 };
+}
+const KNOT = [0, .15, .45, .65, 1];
+function table(l, p) { if (!l) return 0; if (!len) return l[4]; const u = clamp(p / (len * 60), 0, 1); let i = 0; while (i < 3 && u > KNOT[i + 1]) i++; const q = clamp((u - KNOT[i]) / .05, 0, 1); return i ? l[i - 1] + (l[i] - l[i - 1]) * q : l[0]; }   // each part's number, sliding into the next one
+const level = (w, p) => { const l = X().lv && X().lv[WITH[w] === undefined ? w : WITH[w]]; return l ? table(l, p) : 1; };
+const over = (p, share) => len && p > len * 60 * share, gap = (slow, fast, p, r) => slow * Math.pow(fast / slow, arc(p).k) * Math.pow(2, (5 - S().busy) / 5) * pace() * (.7 + r() * .6);
+const moved = (p) => mx ? 0 : S().up || (len >= 10 && arc(p).part === 2 ? 1 : 0);   // a long bath goes up a fourth for the big part, then comes home
+function put(w, n, vel, p) {
+  const big = w === 6 || w === 12; if (big) scratch(w === 12 ? 2 : n >> 2, w === 12, p, vel / 31);   // the ice keeps every line, seen or not
+  if (skip || !(room && mySeat >= 0 ? (WITH[w] === undefined ? w : WITH[w]) === mySeat || (X().id === 'thaw' && (w === 7 && mySeat === 6 || w > 9 && mySeat === 9)) : plays(w))) return; const at = t0 + p - off, now = core.ctx().currentTime; if (at < now - .3) return;
+  if (w === 9 && hush[n & 7] > at) return; const k = level(w, p); if (!k) return;   // a frog you frightened sits this one out, on this phone only
+  const a = (w === 0 && S().bump ? 5 : w) << 4 | n, b = clamp(Math.round(vel * k), 1, 31); P.put(a, b | moved(p) << 5, Math.max(at, now)); D.show(at, () => show(a, b));
+}
+function player(i, first, f) { const s = { r: D.rng(seed * 11 + i * 1301 + 3), p: first }; s.n = first; s.f = (t) => { const p = t + off; s.p = f(p, s.r); return s.p - off; }; return s; }
+// A player that can plan ahead: f(p, r, later) returns when to ask it again, and later(seconds, player, note, loudness) is played on the way there.
+function script(i, first, f) { const q = []; let next = first; return player(i, first, (p, r) => { while (q.length && q[0][0] <= p + .002) { const e = q.shift(); put(e[1], e[2], e[3], e[0]); } if (p >= next - .002) next = f(p, r, (dt, w, n, v) => { q.push([p + dt, w, n, v]); q.sort((a, b) => a[0] - b[0]); }); return Math.min(next, q.length ? q[0][0] : Infinity); }); }
+const dice = (r, l) => { let x = r() * l.reduce((a, b) => a + b, 0), i = 0; while (i < l.length - 1 && (x -= l[i]) > 0) i++; return i; };
+// The pond: frogs take turns for half a minute, then everybody stops for a while. k says how many join in.
+function bout(r, later, from, secs, k, v, far) {
+  const most = far ? 2 : clamp(1 + Math.round(k * 5), 1, 6), lead = Math.floor(r() * 6), order = [0, 1, 2, 3, 4, 5].map((x) => (lead + x * 5) % 6); let t = from, turn = 0;
+  while (t < from + secs) { const q = (t - from) / secs, full = Math.min(1, q * 3, (1 - q) * 4 + .2), now = Math.max(1, Math.round(most * full)); later(t, 9, order[turn++ % now], (13 + 11 * full * (.5 + k / 2) + r() * 4) * v); t += (far ? 4.5 : 2.3 - 1.55 * full * Math.min(1, k + .25)) * (.8 + r() * .5); }
+}
+function hum(i, step) { return player(i, .1, (p) => { const A = arc(p); if (over(p, .94)) return Infinity; put(4, step ? step(p) : 0, 12 + 10 * A.v, p); return p + 8.5; }); }
+function pond(far) {
+  return [hum(7), script(8, 3, (p, r, later) => {
+    const A = arc(p), secs = (far ? 16 : 20) + r() * 20 * (.4 + A.k), rest = (far ? 12 : 5) + r() * 10, quiet = r(), T = r(), n = Math.floor(r() * 3), m = Math.floor(r() * 8); if (over(p, .98)) return Infinity; if (over(p, .9)) { later(0, 9, 0, 20 * (A.v + .35)); if (T < .5) later(1.5, 9, 0, 17 * (A.v + .35)); return p + 13 + quiet * 7; }   // one frog left
+    bout(r, later, 0, secs, A.k, A.v, far); if (!far) { if (quiet < .5) later(secs + 1.5, 11, n, (15 + 6 * T) * A.v); if (T < .4) later(secs * .55, 10, m, 18 * A.v); } return p + secs + rest * (2 - S().busy / 5) + (quiet < .5 ? 3 : 0);
+  })].concat(far ? [player(9, 10, (p, r) => { const A = arc(p), n = dice(r, [4, 3, 2, 1, 1]); if (over(p, .95)) return Infinity; put(1, n | 8, (14 + r() * 7) * A.v, p); return p + gap(30, 17, p, r); })] : []);
+}
+const ANSWER = [0, 3, 0, 1, 3];   // the frog that has each bowl's note
+function listen() {   // a bowl, then nothing, then one frog on its note, then the rest
+  return [hum(7), script(10, 2, (p, r, later) => {
+    const A = arc(p), n = dice(r, [4, 3, 2, 2, 1]), secs = 18 + r() * 18 * (.5 + A.k), two = r(), T = r(); if (over(p, .9)) { if (!over(p, .97)) later(0, 1, 0, 15 * A.v); return Infinity; }
+    later(0, 1, n, 20 * Math.min(1, A.v + .2)); if (two < .35) later(1.6, 1, (n + 2) % 5, 14 * A.v); later(7.5, 9, ANSWER[n], 19 * Math.min(1, A.v + .2)); later(9.4, 9, ANSWER[n], 21 * Math.min(1, A.v + .2)); bout(r, later, 11.5, secs, A.k, A.v); if (T < .3 && A.k > .3) later(12 + secs * .5, 11, Math.floor(T * 10), 16 * A.v);
+    return p + 12 + secs + 1 + r() * 3 * (2 - S().busy / 5);
+  })];
+}
+function lake() {
+  let huge = len ? len * 60 * .55 : 170;
+  return [hum(7), script(11, 5, (p, r, later) => {   // ticks first, then the crack. Sometimes another one answers from further off
+    const A = arc(p), u = len ? A.u : .5, far = dice(r, u < .15 ? [0, 1, 3, 5] : u < .65 ? [2, 3, 3, 2] : [0, 2, 3, 4]), n = dice(r, [4, 2, 3, 2]), k = Math.floor(r() * 5), back = r(), run = .7 + r() * .8, m = dice(r, [3, 2, 3, 1]); if (over(p, .96)) return Infinity;
+    if (p > huge) { huge = len ? Infinity : p + 300 + r() * 120; later(0, 7, 0, 22); later(2.4, 8, 5, 16); later(4.2, 8, 9, 22); later(6.6, 12, 0, 20); return p + 26; }   // the long one, then nothing for a while
+    later(0, 8, k, (9 + 8 * r()) * A.v); if (A.part !== 0 || back > .3) { later(run, 6, far << 2 | n, (14 + 6 * r()) * A.v); if (back > .72) later(run + 1.2 + r(), 6, 12 | m, 14 * A.v); } return p + run + Math.max(6, gap(24, 9, p, r));
+  }), player(12, 20, (p, r) => { const A = arc(p), n = dice(r, [4, 2, 2, 1]); if (over(p, .93)) return Infinity; put(7, n, (14 + 8 * r()) * A.v, p); return p + gap(48, 20, p, r); }), player(13, 8, (p, r) => wave(p, r, 97, 13.7))];
+}
+// Ice turns into drips one at a time: every crack has a drip after it. Drips turn into frogs by sharing a rhythm: they speed up into the frog's own run.
+function melt() {
+  let runs = 0; const u = (p) => p / (len * 60);
+  return [hum(7, (p) => u(p) < .53 ? 0 : 1), player(12, 16, (p, r) => { const n = dice(r, [4, 2, 2, 1]); if (u(p) > .34) return Infinity; put(7, n, 15 + 6 * r(), p); return p + 24 + r() * 20; }), script(14, 4, (p, r, later) => {
+    const q = u(p), n = dice(r, [4, 2, 3, 2]), x = r(), y = r(), m = clamp((q - .2) / .32, 0, 1);   // m: how melted it is
+    if (q > .97) return Infinity;
+    if (q < .55) {
+      const far = q < .15 ? 2 + Math.round(x) : Math.max(0, Math.round((1 - m) * 2.4 + x - .6)), run = .6 + y * .7, lead = m < .5; if (lead) later(0, 8, Math.floor(x * 5), 13); later(run, 6, far << 2 | n, (18 - 9 * m) * (.8 + .3 * y));
+      if (q > .14) { const t = run + .6 - .25 * m; later(t, 3, n, 10 + 9 * m); if (m > .3) later(t + .5, 3, n + (x > .5 ? 2 : 1), 9 + 7 * m); if (m > .6) [1.1, 1.5, 1.9].forEach((d, i) => later(t + d, 3, clamp(n + i + (y > .5 ? 1 : 0), 0, 9), 10 + 5 * m)); } return p + run + 11 - 6.5 * m + y * 3;
+    }
+    if (q < .66) { const c = 4 + Math.floor(x * 3); let t = 0, d = .3; for (let i = 0; i < c; i++) { later(t, 3, clamp(n + i, 0, 9), 13 + i); t += d; d *= .74; } runs++; if (runs > 1) { const f = runs < 4 ? 1 : Math.floor(y * 6); later(t + .25, 9, f, 17 + Math.min(6, runs)); if (runs > 4) later(t + 1.5, 9, (f + 2) % 6, 19); } return p + t + 4.5 - Math.min(2, runs * .3); }
+    const z = clamp((q - .66) / .3, 0, 1), k = z < .5 ? 1 : Math.pow(1 - (z - .5) * 2, 1.2), secs = 18 + x * 16; if (q > .92) { later(0, 3, 1, 12); later(1.2, 9, 1, 15); return Infinity; } bout(r, later, 0, secs, k, .55 + .4 * k); later(secs + 1.5, 3, n, 13); if (y < .4) later(secs + 3, 11, 0, 15); return p + secs + 6 + y * 8;
+  })];
+}
+const PLAY = { pond: () => pond(false), farf: () => pond(true), fbow: listen, ice: lake, thaw: melt };
+function renew() {
+  let roll = 0, rollN = 0; map = []; lines = 0;
+  streams = mx ? PLAY[X().id]() : [
+    player(0, 4, (p, r) => {   // one hit, or in a busy stretch sometimes a soft roll that swells and stops
+      const A = arc(p); if (over(p, .93)) return Infinity;
+      if (roll) { const q = 1 - roll / rollN; put(0, 6, (3 + 13 * q) * A.v, p); roll--; return p + (roll ? .13 + r() * .03 : gap(44, 18, p, r) + 5); }
+      if (r() < A.k * .4) { rollN = roll = 26 + Math.floor(r() * 16); return p + .05; } put(0, Math.floor(r() * 6), (9 + r() * 9) * A.v, p); return p + gap(44, 18, p, r);
+    }),
+    player(1, 9, (p, r) => { const A = arc(p), x = r(), n = x < .34 ? 0 : x < .56 ? 1 : x < .76 ? 2 : x < .9 ? 3 : 4, rub = r() < .45 ? 8 : 0; if (over(p, .95)) return Infinity; put(1, n | rub, (13 + r() * 9) * A.v, p); return p + gap(32, 11, p, r); }),
+    player(2, 1.5, (p, r) => wave(p, r, 97, 11.3)), player(3, 7, (p, r) => wave(p, r, 61, 17.1)),
+    player(4, 14, (p, r) => { const A = arc(p), n = Math.floor(r() * DROPS), two = r() < .2, m = r(); if (over(p, .94)) return Infinity; put(3, n, (10 + m * 11) * A.v, p); if (two) put(3, Math.min(DROPS - 1, n + 2), 7 * A.v, p + .12); return p + gap(28, 9, p, r); }),
+    player(5, .1, (p) => { const A = arc(p); if (over(p, .93)) return Infinity; put(4, 0, 12 + 10 * A.v, p); return p + 8.5; })
+  ];
+  if (len) streams.push(player(6, len * 60 - 7, (p) => { if (p < len * 60 - 1) { if (!skip && !mx) { const was = scenes[cur].who; scenes[cur].who |= 2; put(1, 4, 9, p); scenes[cur].who = was; } return len * 60; } setTimeout(() => { if (D.running()) { D.stop(true); const dark = $('sd-dark'); if (dark && has(6)) dark.click(); tell('That’s the end. Take your time getting up.', 60); } }, 0); return Infinity; }));   // a small bell, then stop
+  skip = true; streams.forEach((s) => { let g = 0; while (s.p < off - .2 && g++ < 90000) s.f(s.p - off); s.n = s.p - off; }); skip = false;
+}
+function wave(p, r, slow, each) {   // two sets of waves at different speeds, so they line up and pull apart. A bigger wave reaches the lower pipes
+  const A = arc(p), big = clamp(.5 + .42 * Math.sin(p / slow * SPAN) + (r() - .5) * .3, 0, 1), sea = S().sea, j = r(); if (over(p, .95)) return Infinity; const n = clamp(Math.round((1 - big * (.4 + sea * .06)) * 11 + (j - .5) * 2), 0, PIPES - 1);
+  if (sea) { put(2, n, (6 + big * 9 + (mx ? 5 : sea)) * (len ? 1.1 - .45 * A.k : .85) * (A.part === 3 ? A.v + .15 : 1), p); } return p + each * pace();
+}
+const D = SonicDrift(P, {
+  go: $('go'), labels: ['▶ Start', '■ Stop'], row: $('sleep'), tell: (m) => tell(m), streams: () => streams,
+  begin: () => { t0 = core.ctx().currentTime - D.time(); off = room ? clamp(clock() / 1000 - room, 0, 4e4) : 0; renew(); sync(); }, end: () => { streams = []; if (room) { room = 0; mySeat = -1; $('room').hidden = true; core.save(); } setTimeout(sync, 0); },
+  bed: [{ f: 420, lfo: [.09, .85], level: () => hiss() * .011 }, { type: 'bandpass', f: 1400, q: .4, lfo: [.058, .95], level: () => hiss() * .0032 },
+    { f: 300, lfo: [.13, .5], level: () => bed('water') * .016 }, { type: 'bandpass', f: 430, q: 1.1, lfo: [.047, .9], level: () => bed('wind') * .045 },
+    { make: (c) => N.crowd(c, [0, 1, 2, 3, 4, 5].map(frogHz)), tag: () => P.key + '/' + P.scaleI, level: () => bed('far') * 2 }]
+});
+function bed(k) { const x = X(), w = k === 'wind' ? 2 : 9, p = pos(); if (x.id === 'thaw') { const u = p / (len * 60); if (room && mySeat >= 0 && mySeat !== (k === 'wind' ? 6 : 9)) return 0; return k === 'wind' ? (mute & 64 ? 0 : clamp(1 - u / .42, 0, 1) * .8) : k === 'water' ? clamp((u - .25) / .3, 0, 1) * .5 : mute & 512 ? 0 : u < .66 || u > .93 ? 0 : .8 * Math.sin(Math.PI * (u - .66) / .27); }
+  if (!x[k] || (room && mySeat >= 0 ? mySeat !== w : k !== 'water' && mute >> w & 1)) return 0; return table(x[k], p) * (len && over(p, .96) ? .15 : 1) * (k === 'far' ? .75 + .25 * Math.sin(p / 23) : 1); }
+function hiss() { if (mx) return 0; const on = room && mySeat >= 0 ? mySeat === 2 : S().who >> 2 & 1, A = arc(pos()); return on ? S().sea * .8 * (len ? (over(pos(), .93) ? .2 : 1.1 - .5 * A.k) : 1) : 0; }
+const timer = $('sleepSel').parentNode; timer.style.display = 'none';   // the Length menu does this job here
+let lastTouch = Date.now(), partSaid = -1; ['pointerdown', 'keydown'].forEach((n) => document.addEventListener(n, () => { lastTouch = Date.now(); }, true));
+setInterval(() => {
+  if (!D.running()) { partSaid = -1; return; } D.level(); if (X().id === 'thaw' && Date.now() - tabAt > 30000) { const u = pos() / (len * 60), v = u < .42 ? 4 : u < .6 ? 3 : 5; if (v !== tab) { tab = v; tell(''); sync(); } } const A = arc(pos()); if (A.part >= 0 && A.part !== partSaid) { partSaid = A.part; tell(['Settling in', 'Building up', 'The big part', 'On the way down'][A.part], 6); }
+  if (len && !joining && !window.sonicDark && Date.now() - lastTouch > 60000 && !(window.SonicTape && SonicTape.recording())) $('dimBtn').click();
+}, 2000);
+
+// ---------- A room full of phones ----------
+// The code on the screen says when the bath began. Every phone works out where it should be by now, so nobody has to wait and nothing goes through the server.
+let slip = 0; const clock = () => Date.now() + slip;
+if (!window.__sonicGuest) fetch(location.pathname, { method: 'HEAD', cache: 'no-store' }).then((r) => { const d = Date.parse(r.headers.get('date')); if (d && Math.abs(d + 500 - Date.now()) > 1500) slip = d + 500 - Date.now(); }).catch(() => {});   // in case this phone's clock is wrong
+function seatPicker() {
+  $('seats').innerHTML = ''; X().who.forEach((i) => { const t = WHO[i], b = document.createElement('button'); b.type = 'button'; b.className = 'b' + (i === mySeat ? ' on' : ''); b.style.setProperty('--c', t.c); b.textContent = called(i); b.setAttribute('aria-pressed', String(i === mySeat)); b.onclick = () => take(i); $('seats').appendChild(b); });
+}
+function take(i) { P.wake(); core.initAudio(); mySeat = i; const v = { 0: 0, 1: 1, 2: 2, 3: 3, 6: 4, 7: 4, 9: 5, 10: 5, 11: 5 }[i]; if (X().tabs.includes(v)) { tab = v; tabAt = Date.now(); } joining = false; if (!D.running()) D.start(); else D.level(); words(); seatPicker(); sync(); core.save(); }
+function words() { $('roomT').textContent = joining ? 'Pick a sound for this phone' : 'This phone plays: ' + (mySeat < 0 ? 'nothing yet' : called(mySeat)); $('roomP').textContent = joining ? 'It joins in where everybody else is. Then put the phone down somewhere in the room.' : 'Point the other phones’ cameras at this. Each one picks a sound. Then spread them out on the floor.'; }
+function code() {   // only what the other phones need, so the squares stay big enough to scan
+  return location.origin + location.pathname + '#v=1&key=' + P.key + '&scale=' + SonicPage.SCALES[P.scaleI].id + '&sc=' + pack(S()) + '&ln=' + len + '&sd=' + seed + '&sz=' + size + '&ml=' + mallet + '&rm=' + room + (mx ? '&mx=' + X().id + (easy !== 5 ? '&bz=' + easy : '') : '') + '&bpm=' + core.state.bpm;
+}
+$('roomBtn').onclick = () => {   // it starts again with everybody's phone in it
+  if (room && mySeat >= 0 && D.running()) { $('room').hidden = !$('room').hidden; return; } P.wake(); core.initAudio(); if (D.running()) D.stop(true); room = Math.round(clock() / 1000); $('room').hidden = false; $('qr').innerHTML = ''; take(mx ? X().who[0] : tab);
+  $('qr').innerHTML = SonicExport.qr(code()); $('room').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+};
+$('roomX').onclick = () => { $('room').hidden = true; if (joining) { joining = false; room = 0; core.save(); } };
+function ask() {   // this page came from somebody's code
+  if (window.__sonicGuest || !room || mySeat >= 0) return; const gone = clock() / 1000 - room; if (gone > (len ? len * 60 - 5 : 10800) || gone < -120) { room = 0; core.save(); tell('That one has finished. You can start your own.', 20); return; } joining = true; $('room').hidden = false; $('qr').innerHTML = ''; words(); seatPicker();
+}
+
+// ---------- Playing it yourself ----------
+let tabAt = 0, map = [], lines = 0, waves = [], frost = 0, threads = [], lastCall = null; const hush = [0, 0, 0, 0, 0, 0], FROG = [[.2, .2, .95], [.77, .17, .85], [.48, .17, .7], [.86, .47, .9], [.68, .82, 1.1], [.15, .8, 1]], OTHER = [[.16, .5], [.41, .84]], TOAD = [.5, .5], puff = new Array(9).fill(0);   // where they sit: across, down, size
+const disc = (p) => { const g = mid(p.w, p.h), x = (p.x - g.x) / g.r, y = (p.y - g.y) / g.r, d = Math.hypot(x, y), k = d > .9 ? .9 / d : 1; return { x: x * k, y: y * k, far: clamp(3 - Math.floor((y * k + 1) * 2), 0, 3), n: clamp(Math.floor((x * k + 1) * 2), 0, 3) }; };
+function scratch(far, big, p, v, x, y, along) {   // a crack in the ice. Where it goes comes from its number, so every phone draws the same night
+  const r = x == null && p >= 0 ? D.rng(seed * 31 + lines++ * 977 + 5) : Math.random, pts = [], arms = []; if (y == null) { y = [.66, .2, -.26, -.68][far] + (r() - .5) * .2; x = (r() * 2 - 1) * Math.sqrt(1 - y * y) * .8; } let a = along == null ? r() * SPAN : along; const size = [.62, .46, .32, .2][far];
+  const walk = (px, py, a, len, n, curl) => { const q = [[px, py]]; let bend = (r() - .5) * curl; for (let i = 0; i < n; i++) { bend = bend * .7 + (r() - .5) * curl; a += bend; px += Math.cos(a) * len / n; py += Math.sin(a) * len / n; const d = Math.hypot(px, py); if (d >= 1) { q.push([px / d, py / d]); break; } q.push([px, py]); } return q; };
+  if (big) { a = (r() - .5) * .7; const b = a + Math.PI + (r() - .5) * .6; pts.push(...walk(Math.cos(b), Math.sin(b), a, 2.5, 34, .2)); x = pts[0][0]; y = pts[0][1]; } else { const one = walk(x, y, a, size * .55, 9, .3), two = walk(x, y, a + Math.PI + (r() - .5) * .5, size * .45, 8, .3); pts.push(one, two); }
+  const main = big ? [pts.slice()] : pts.slice(); main.forEach((l) => { for (let i = 2; i < l.length - 1; i++) if (r() < (big ? .3 : .24)) { const b = Math.atan2(l[i][1] - l[i - 1][1], l[i][0] - l[i - 1][0]) + (r() < .5 ? 1 : -1) * (.9 + r() * .4); arms.push(walk(l[i][0], l[i][1], b, (big ? .5 : size * .5) * (.3 + r() * .7), 6, .22)); } });
+  map.push({ p, main, arms, v, w: big ? 1.7 : [1.5, 1.25, 1, .8][far], t: big ? 1.5 : .1 + far * .12 }); if (map.length > 260) map.shift(); if (p < 0 || D.running()) waves.push({ p, x, y, v: v * [1, .8, .55, .4][big ? 0 : far], b: 0 }); while (waves.length > 7) waves.shift();
+}
+const cv = $('cv'), vib = [0, 0, 0, 0, 0], pipe = new Array(PIPES).fill(0); let mark = null, spin = 0, swell = 0, nextHit = 0, where = 5, hump = null, lastBowl = 0, rings = [], lev = 0, shine = 0, low = 0;
+function called2(k) { const now = performance.now(); if (lastCall && lastCall.k !== k && now - lastCall.at < 5000) { threads.push({ a: lastCall.k, b: k, t: 0 }); if (threads.length > 12) threads.shift(); } lastCall = { k, at: now }; }   // who answered whom
+function ripple(x, y, c, v, slow) { rings.push({ x, y, c, v, t: 0, s: slow || 1 }); if (rings.length > 34) rings.shift(); }
+function show(a, b) {   // what somebody played, as rings on the water
+  const w = a >> 4, n = a & 15, v = b / 31; if (w > 5) { const k = w === 9 ? Math.min(5, n & 7) : w === 10 ? 6 + (n >> 2 & 1) : w === 11 ? 8 : -1; if (k >= 0) called2(k); if (w === 6 || w === 8 || w === 12) frost = Math.max(frost, v); if (w === 9) { const q = FROG[Math.min(5, n & 7)]; puff[Math.min(5, n & 7)] = 1; ripple(q[0], q[1], '#bef264', v * .5, .8); } else if (w === 10) { const q = OTHER[n >> 2 & 1]; puff[6 + (n >> 2 & 1)] = 1; ripple(q[0], q[1], '#fdba74', v * .5, .8); } else if (w === 11) { puff[8] = 3.5; ripple(TOAD[0], TOAD[1], ALL[0].c, v * .5, 1.8); } else if (w === 7) low = .6; return; } if (w === 0 || w === 5) { if (n > 9) return; mark = { a: n, v, t: 0, dir: mark && b < 16 ? mark.dir + .7 : -SPAN / 4 }; if (b > 15 || Math.random() < .15) ripple(.5, .52, ALL[0].c, v, 2.4); }
+  else if (w === 1) { const q = HOME[Math.min(4, n & 7)]; vib[Math.min(4, n & 7)] = Math.max(vib[Math.min(4, n & 7)], v * 1.2); ripple(q[0], q[1], ALL[1].c, v, n & 8 ? 2.6 : 1.7); } else if (w === 2) { pipe[Math.min(11, n)] = Math.max(v * 1.2, pipe[Math.min(11, n)]); ripple((n + .5) / PIPES, .8, ALL[2].c, v * .8, 2.2); } else if (w === 3) ripple((n + .5) / DROPS * .9 + .05, .3 + (n * .618 + b * .13) % 1 * .45, ALL[3].c, v, 1); else low = 1;
+}
+function mine(w, n, b) { P.wake(); const a = w === 0 ? gongA(n) : w << 4 | n; b = clamp(Math.round(b), 1, 31); P.now(a, b | moved(pos()) << 5); show(a, b); }
+function frighten(x, y, w, h) {   // the near ones stop first and start again last
+  const now = core.ctx().currentTime, l = FROG.map((f, i) => [Math.hypot((f[0] - x) * w, (f[1] - y) * h) / Math.min(w, h), i]).filter((q) => q[0] < .55).sort((a, b) => b[0] - a[0]); l.forEach((q, k) => { hush[q[1]] = now + 6 + k * 1.8; }); clearTimeout(frighten.t);
+  if (l.length && plays(9)) frighten.t = setTimeout(() => { if (Date.now() - lastTouch > 4500 && tab === 5) { hush[l[0][1]] = 0; mine(9, l[0][1], 15); } }, 6200);   // the bravest one tries first
+}
+const mid = (w, h) => ({ x: w / 2, y: h * .52, r: Math.min(w * .42, h * .42) }), turn = (d) => d - Math.round(d / SPAN) * SPAN;
+const bowlAt = (p) => HOME.findIndex((q) => Math.hypot(p.x - q[0] * p.w, p.y - q[1] * p.h) < q[2] * Math.min(p.w, p.h) * 1.25), sing = (g) => { const now = core.ctx().currentTime; if (now > (g.next || 0)) { g.next = now + 1.15; g.up = Math.min(24, (g.up || 11) + 2); mine(1, g.b | 8, g.up); } };
+function seaHit(p, g) { const n = clamp(Math.floor(p.x / p.w * PIPES), 0, PIPES - 1), y = clamp(1 - p.y / p.h, 0, 1), now = core.ctx().currentTime; hump = { x: p.x / p.w, h: y, life: 1 }; if (n !== g.n || now > g.next) { g.n = n; g.next = now + 1.2; mine(2, n, 9 + y * 20); } }
+P.touch(cv, {
+  down: (p) => {
+    if (tab === 4) { const q = disc(p); mine(6, q.far << 2 | q.n, 19); scratch(q.far, false, -1, .7, q.x, q.y); return { x: p.x, y: p.y, n: q.n, t: 0 }; }
+    if (tab === 5) { const u = Math.min(p.w, p.h), i = FROG.concat(OTHER, [TOAD]).findIndex((f, k) => here(k) && Math.hypot(p.x - f[0] * p.w, p.y - f[1] * p.h) < u * (k === 8 ? .15 : .105)); if (i >= 0) { hush[i] = 0; i < 6 ? mine(9, i, 21) : i < 8 ? mine(10, (i - 6) << 2 | Math.floor(Math.random() * 3), 20) : mine(11, 1, 18); return null; } mine(13, clamp(Math.round(p.x / p.w * 15), 0, 15), 17); ripple(p.x / p.w, p.y / p.h, '#e7ffd1', .9, 1.5); frighten(p.x / p.w, p.y / p.h, p.w, p.h); return null; }
+    if (tab === 0) { const g = mid(p.w, p.h), r = Math.hypot(p.x - g.x, p.y - g.y) / g.r; if (r > 1.2) return null; const a = Math.atan2(p.y - g.y, p.x - g.x); mine(0, clamp(Math.round(Math.min(1, r) * 9), 0, 9), MALLET[mallet][1]); if (mark) mark.dir = a; return { a, far: 0 }; }
+    if (tab === 1) { const b = bowlAt(p); if (b < 0) return null; lastBowl = b; mine(1, b, 21); const q = HOME[b]; return { b, a: Math.atan2(p.y - q[1] * p.h, p.x - q[0] * p.w), far: 0 }; }
+    if (tab === 2) { const g = { n: -1, next: 0 }; core.initAudio(); seaHit(p, g); return g; }
+    const n = clamp(Math.floor((p.x / p.w - .05) / .9 * DROPS), 0, DROPS - 1); mine(3, n, 21); rings[rings.length - 1].x = p.x / p.w; rings[rings.length - 1].y = p.y / p.h; return { n };
+  },
+  move: (p) => {
+    const g = p.data; if (!g) return; if (tab === 4) { const d = Math.hypot(p.x - g.x, p.y - g.y), now = core.ctx().currentTime; if (d < p.w * .13 || now < g.t) return; const q = disc(p), z = disc({ x: g.x, y: g.y, w: p.w, h: p.h }); g.t = now + .16; mine(q.n === g.n ? 8 : 6, q.n === g.n ? 1 : q.far << 2 | q.n, 16); scratch(Math.min(2, q.far), false, -1, .6, z.x, z.y, Math.atan2(p.y - g.y, p.x - g.x)); g.x = p.x; g.y = p.y; g.n = q.n; return; } if (tab > 4) return; if (tab === 2) return seaHit(p, g);
+    if (tab === 3) { const n = clamp(Math.floor((p.x / p.w - .05) / .9 * DROPS), 0, DROPS - 1); if (n !== g.n) { g.n = n; mine(3, n, 16); rings[rings.length - 1].x = p.x / p.w; rings[rings.length - 1].y = p.y / p.h; } return; }
+    const m = mid(p.w, p.h), q = tab ? HOME[g.b] : null, x = p.x - (q ? q[0] * p.w : m.x), y = p.y - (q ? q[1] * p.h : m.y), a = Math.atan2(y, x), d = turn(a - g.a); g.a = a; if (Math.hypot(x, y) < 5) return; g.far += Math.abs(d); if (g.far < .7) return;
+    if (tab === 1) return sing(g); where = clamp(Math.round(Math.hypot(x, y) / m.r * 9), 0, 9); spin = Math.min(4, spin + Math.abs(d) / SPAN / .4);
+  }, up: () => {}
+});
+function roll(dt) {   // soft hits about nine a second, louder the longer it goes on
+  if (spin < .25) { swell = Math.max(0, swell - dt * 1.5); return; } swell = Math.min(1, swell + dt * (.1 + .09 * Math.min(2, spin))); const now = core.ctx().currentTime; if (now < nextHit) return; nextHit = now + .1 + Math.random() * .025; mine(0, where, 2 + swell * 17 + Math.random() * 2);
+}
+let fed = 0; const hand = { b: 0 };
+const tilt = SonicTilt({
+  swirl: (r) => { r = Math.abs(r); fed = performance.now(); if (tab === 0) { where = 6; spin = r < .4 ? 0 : Math.min(4, r); } else if (r > .4 && core.ctx()) { if (tab === 1) { hand.b = lastBowl; sing(hand); } else if (tab === 2) { const now = core.ctx().currentTime; if (now > (hand.sea || 0)) { hand.sea = now + 1.3; mine(2, clamp(Math.round(11 - r * 4 + Math.random() * 2), 0, 11), 12 + r * 5); } } } },
+  tap: (v) => { const k = 8 + v * 20; if (tab === 0) mine(0, 3, k); else if (tab === 1) mine(1, lastBowl, k); else if (tab === 2) mine(2, 2, k); else if (tab === 4) mine(6, 1 << 2 | Math.floor(Math.random() * 4), k); else if (tab === 5) { mine(13, 8, k); frighten(.5, .6, 1, 1); } else mine(3, Math.floor(Math.random() * DROPS), k); }
+});
+tilt.button($('moveBtn'), { before: () => core.initAudio(), say: (m) => tell(m, 5), change: (on) => { window.sonicStayUp = on; spin = 0; if (on) tell(tab === 3 ? 'Knock on the back of the phone.' : 'Hold it flat and move it in small circles. Knock on the back for a hit.', 6); } });
+addEventListener('keydown', (e) => { if (e.repeat || e.metaKey || e.ctrlKey || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return; const i = '1234567890'.indexOf(e.key); if (i < 0) return; if (tab === 0) mine(0, i, 22); else if (tab === 1) { if (i < 5) { lastBowl = i; mine(1, i, 21); } } else if (tab === 4) { if (i < 4) { mine(6, 4 | i, 19); scratch(1, false, -1, .7); } } else if (tab === 5) { if (i < 6) mine(9, i, 20); } else mine(tab, i, 20); });
+
+// ---------- The picture ----------
+const RAYS = Array.from({ length: 80 }, (_, i) => [i / 80 * SPAN + (i * .618 % 1) * .05, .55 + (i * .377 % 1) * .3, .06 + (i * .71 % 1) * .13]);
+P.canvas(cv, (c, w, h, dt, t) => {
+  D.frame(); if (!tilt.on() || performance.now() - fed > 250) spin *= Math.exp(-dt / .3); if (tab === 0 && P.live()) roll(dt); lev += (G.level() - lev) * Math.min(1, dt * 14); shine += (G.shine() - shine) * Math.min(1, dt * 5); low *= Math.exp(-dt / 5);
+  c.globalAlpha = 1; c.fillStyle = '#060a10'; c.fillRect(0, 0, w, h); const m = mid(w, h), R = Math.min(w, h) * .47; c.lineCap = 'round';
+  const pool = c.createRadialGradient(w / 2, h * .52, 0, w / 2, h * .52, Math.max(w, h) * .6); pool.addColorStop(0, '#15293c'); pool.addColorStop(1, 'rgba(21,41,60,0)'); c.globalAlpha = .5 + low * .5; c.fillStyle = pool; c.fillRect(0, 0, w, h); c.globalAlpha = 1; if (tab > 3) { c.lineJoin = 'round'; (tab === 4 ? ice : water)(c, w, h, dt, t); }
+  for (let i = rings.length - 1; i >= 0 && tab !== 4; i--) {   // everybody's rings are always there, whichever one you're playing
+    const r = rings[i]; r.t += dt / (2.2 * r.s); if (r.t >= 1) { rings.splice(i, 1); continue; } c.strokeStyle = r.c; [0, .13, .27].forEach((o, k) => { const q = r.t - o; if (q <= 0) return; c.globalAlpha = (1 - r.t) * (.25 + .6 * r.v) * (1 - k * .25); c.lineWidth = 2.4 * (1 - r.t) + .5; const a = 4 + q * w * .42 * (.6 + r.v * .5); c.beginPath(); c.ellipse(r.x * w, r.y * h, a, a * .82, 0, 0, SPAN); c.stroke(); });
+  }
+  if (len && D.running() && tab > 3) { c.globalAlpha = .18; c.fillStyle = '#fff'; c.fillRect(14, 10, w - 28, 3); c.globalAlpha = .85; c.fillRect(14, 10, (w - 28) * clamp(pos() / (len * 60), 0, 1), 3); } else if (len && D.running()) { const u = clamp(pos() / (len * 60), 0, 1); c.lineWidth = 3; c.globalAlpha = .18; c.strokeStyle = '#fff'; c.beginPath(); c.arc(w / 2, h * .52, R, 0, SPAN); c.stroke(); c.globalAlpha = .85; c.beginPath(); c.arc(w / 2, h * .52, R, -SPAN / 4, -SPAN / 4 + u * SPAN); c.stroke(); }
+  c.globalAlpha = 1; [gong, bowls, sea, drops, null, frogs][tab] && [gong, bowls, sea, drops, null, frogs][tab](c, w, h, dt, t, m); c.globalAlpha = 1;
+});
+const wob = (c, x, y, r, amp, lobes, turn) => { c.beginPath(); for (let k = 0; k <= 72; k++) { const a = k / 72 * SPAN, z = r + amp * Math.cos(a * lobes + turn); c.lineTo(x + Math.cos(a) * z, y + Math.sin(a) * z); } };   // a ring that is ringing
+const SPOT = Array.from({ length: 30 }, (_, i) => [(i * .618 + .07) % 1, (i * .377 + .05) % 1, .6 + i % 4 * .5]);   // stars in the water, bubbles in the ice
+function ice(c, w, h, dt, t) {   // one sheet of ice from above, struck like a gong: near you at the bottom, far away at the top
+  const g = mid(w, h), now = D.running() ? pos() : 1e9, col = TABS[4].c; frost *= Math.exp(-dt / 1.1); c.fillStyle = '#0b1622'; c.beginPath(); c.arc(g.x, g.y, g.r, 0, SPAN); c.fill(); c.globalAlpha = .05 + frost * .1 + low * .08; c.fillStyle = col; c.fill(); c.strokeStyle = col;
+  [1, .93, .7, .46, .22].forEach((q, i) => { const e = i ? low * 5 + frost * 2.5 : 0; for (const s of e > .15 ? [1, -1] : [1]) { c.globalAlpha = i ? .2 + low * .4 + frost * .15 : 1; c.lineWidth = i ? 1.1 : 3; wob(c, g.x, g.y, g.r * q, s * e * (.6 + .4 * Math.sin(t * (low > .3 ? 5 : 17) + i)), 3 + i * 2, i); c.stroke(); } });
+  c.strokeStyle = '#e0f2fe'; c.lineWidth = 1; RAYS.forEach(([a, , l], i) => { const k = .12 + frost * (.4 + .5 * Math.abs(Math.sin(t * (6 + i % 7) + i))); c.globalAlpha = Math.min(1, k); const r1 = g.r * .925, r2 = g.r * (.925 - l * (.25 + frost * .8)); c.beginPath(); c.moveTo(g.x + Math.cos(a) * r1, g.y + Math.sin(a) * r1); c.lineTo(g.x + Math.cos(a) * r2, g.y + Math.sin(a) * r2); c.stroke(); });   // frost round the rim
+  c.save(); c.beginPath(); c.arc(g.x, g.y, g.r - 1.5, 0, SPAN); c.clip();
+  // the sound crossing the ice. High notes travel through it faster than low ones, so the rings are close together in front and far apart behind
+  for (let i = waves.length - 1; i >= 0; i--) { const z = waves[i]; if (z.p > now) continue; z.b += dt; const u = z.b / 1.9; if (u >= 1) { waves.splice(i, 1); continue; } c.strokeStyle = '#bae6fd'; c.lineWidth = 1; const front = g.r * 2.1 * Math.pow(u, .8); let back = 0; for (let k = 0; k < 15; k++) { back += 2.2 + k * k * .28; const q = front - back * (1 + u * 1.5); if (q <= 2) break; c.globalAlpha = Math.min(1, z.v * (1 - u) * .85 * (1 - k / 16)); c.beginPath(); c.arc(g.x + z.x * g.r, g.y + z.y * g.r, q, 0, SPAN); c.stroke(); } }
+  const line = (q, upto) => { const e = (q.length - 1) * upto, n = Math.floor(e), X = (v) => g.x + v * g.r, Y = (v) => g.y + v * g.r; c.moveTo(X(q[0][0]), Y(q[0][1])); for (let i = 1; i <= n; i++) c.lineTo(X(q[i][0]), Y(q[i][1])); if (e > n) { const a = q[n], b = q[n + 1]; c.lineTo(X(a[0] + (b[0] - a[0]) * (e - n)), Y(a[1] + (b[1] - a[1]) * (e - n))); } };
+  map.forEach((m) => { if (m.p > now) return; if (!m.b) m.b = t; const age = m.p < now - 8 && m.p >= 0 && D.running() ? 99 : t - m.b, q = clamp(age / m.t, 0, 1), q2 = clamp((age - m.t * .6) / (m.t * 1.4), 0, 1), hot = Math.exp(-age / 1.9), old = Math.max(.15, .55 * Math.exp(-age / 50));
+    c.strokeStyle = hot > .12 ? '#f0f9ff' : col; c.globalAlpha = old + (1 - old) * hot; c.lineWidth = m.w * (.6 + hot * .5); c.beginPath(); m.main.forEach((l) => line(l, q)); c.stroke(); if (q2 > 0) { c.globalAlpha *= .6; c.lineWidth = m.w * .6; c.beginPath(); m.arms.forEach((l) => line(l, q2)); c.stroke(); } });
+  c.restore(); c.globalAlpha = 1;
+}
+function water(c, w, h, dt, t) {   // the pond from above at night, with the moon crossing it while the piece goes on
+  const u = len && D.running() ? clamp(pos() / (len * 60), 0, 1) : .4, s = Math.min(w, h), x = w * (.12 + .76 * u), y = h * (.36 - .16 * Math.sin(u * Math.PI)), g = c.createRadialGradient(x, y, 0, x, y, s * .34); g.addColorStop(0, 'rgba(190,220,235,.2)'); g.addColorStop(1, 'rgba(190,220,235,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+  c.strokeStyle = '#dbeafe'; c.lineWidth = 1; [.05, .075, .11].forEach((k, i) => { c.globalAlpha = .26 - i * .08; wob(c, x, y, s * k, s * .0035, 5 + i * 2, t * .5 + i); c.stroke(); });
+  c.fillStyle = '#dbeafe'; SPOT.forEach(([a, b, r], i) => { c.globalAlpha = .12 + .14 * Math.abs(Math.sin(t * .5 + i * 2)); c.beginPath(); c.arc(a * w, b * h, r * .8, 0, SPAN); c.fill(); });
+  const f = Math.min(1, bed('far')) * (D.running() ? 1 : 0); if (f) { c.fillStyle = '#d9f99d'; for (let i = 0; i < 40; i++) { const a = i / 40 * SPAN + Math.sin(i * 5) * .05; c.globalAlpha = f * (.1 + .8 * Math.pow(Math.max(0, Math.sin(t * 3.6 + i * 2.4)), 3)); c.beginPath(); c.arc(w / 2 + Math.cos(a) * (w / 2 - 9), h / 2 + Math.sin(a) * (h / 2 - 9), 1.8, 0, SPAN); c.fill(); } }   // the far side of the pond, all round the edge
+}
+const here = (i) => i < 6 || !mx || X().id === 'pond' || i === 8 && (X().id === 'thaw' || X().id === 'fbow');   // which frogs live in this one
+function frogs(c, w, h, dt, t) {   // a ring for each frog, and what its voice does to it: a comb for the chorus frogs, a chuckle for the wood frogs, a long trill for the toad
+  const u = Math.min(w, h), now = core.ctx() ? core.ctx().currentTime : 0, z = u * .088; puff.forEach((v, i) => { puff[i] = Math.max(0, v - dt / .95); });
+  const at = (k) => { const f = k < 6 ? FROG[k] : k < 8 ? OTHER[k - 6].concat(.8) : TOAD.concat(1.6), r = z * f[2]; return [f[0] * w + Math.sin(t * .33 + k * 2) * r * .04, f[1] * h + Math.cos(t * .27 + k) * r * .04, r]; };
+  for (let i = threads.length - 1; i >= 0; i--) {   // a thread from one that called to the one that answered
+    const q = threads[i]; q.t += dt / 3; if (q.t >= 1) { threads.splice(i, 1); continue; } const A = at(q.a), B = at(q.b), dx = B[0] - A[0], dy = B[1] - A[1], l = Math.hypot(dx, dy) || 1, e = Math.min(1, q.t * 7), bow = l * .16, mx2 = (A[0] + B[0]) / 2 - dy / l * bow, my = (A[1] + B[1]) / 2 + dx / l * bow; c.strokeStyle = '#ecfccb'; c.lineWidth = 1; c.globalAlpha = (1 - q.t) * .6; c.beginPath();
+    for (let k = 0; k <= 24; k++) { const s = (A[2] / l + (1 - (A[2] + B[2]) / l) * k / 24 * e), a = (1 - s) * (1 - s), b = 2 * s * (1 - s), d = s * s; c.lineTo(a * A[0] + b * mx2 + d * B[0], a * A[1] + b * my + d * B[1]); } c.stroke();
+  }
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  [8, 6, 7, 0, 1, 2, 3, 4, 5].filter(here).forEach((k) => {
+    const [x, y, r] = at(k), col = k === 8 ? ALL[0].c : k > 5 ? '#d9f99d' : TABS[5].c, p = Math.min(1, k === 8 ? puff[k] : puff[k] * 1.6), run = 1 - Math.min(1, puff[k]), shy = k < 6 && hush[k] > now, ring = (q, amp, lobes, turn, o, lw) => { c.globalAlpha = o; c.lineWidth = lw; wob(c, x, y, r * q, r * amp, lobes, turn); c.stroke(); };
+    c.globalAlpha = 1; c.fillStyle = k === 8 ? '#1b150c' : '#10190e'; c.beginPath(); c.arc(x, y, r, 0, SPAN); c.fill(); c.strokeStyle = col; if (shy) { ring(1, 0, 1, 0, .35, 1.2); ring(.3, 0, 1, 0, .2, 1); return; }   // it heard you
+    if (p > .02) { c.globalAlpha = p * .3; c.fillStyle = col; c.fill(); } for (const s of p > .03 ? [1, -1] : [1]) ring(1, s * p * .05 * Math.sin(t * 21 + k), 6, 0, .95, 3);
+    if (k === 8) { [[.84, 24], [.66, 18], [.48, 12], [.28, 6]].forEach(([q, l], i) => { for (const s of p > .03 ? [1, -1] : [1]) ring(q, s * p * .045 * (.6 + .4 * Math.sin(t * 24 + i)), l, t * .3 * (i % 2 ? 1 : -1), .42 + p * .5, 1.3); }); return; }
+    if (k > 5) { for (let i = 0; i < 3; i++) { const a = i / 3 * SPAN + k + t * .15, d = r * (.34 + p * .1 * Math.sin(t * 19 + i * 2.1)); c.globalAlpha = .45 + p * .5; c.lineWidth = 1.3; c.beginPath(); c.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, r * (.34 + p * .08 * Math.sin(t * 23 + i)), 0, SPAN); c.stroke(); } return; }
+    for (let i = 0; i < 22; i++) { const a = i / 22 * SPAN - SPAN / 4 + k, lit = p > 0 && run * 1.5 * 22 > i, e = lit ? 1 - clamp(run * 1.5 - i / 22, 0, 1) * .7 : 0; c.globalAlpha = .28 + e * .72; c.lineWidth = lit ? 1.8 : 1.1; c.strokeStyle = lit ? '#f7fee7' : col; const r1 = r * .66, r2 = r * (.82 + e * .08); c.beginPath(); c.moveTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1); c.lineTo(x + Math.cos(a) * r2, y + Math.sin(a) * r2); c.stroke(); } c.strokeStyle = col;
+    ring(.54, p * .05 * Math.sin(t * 27), 5 + k, 0, .4 + p * .4, 1.3); c.globalAlpha = .9; c.fillStyle = '#f8fafc'; c.font = '700 13px system-ui,sans-serif'; c.fillText(P.name(k), x, y + .5);
+  });
+}
+function gong(c, w, h, dt, t, g) {
+  const col = ALL[0].c, bump = S().bump; c.fillStyle = '#1b150c'; c.beginPath(); c.arc(g.x, g.y, g.r, 0, SPAN); c.fill(); c.globalAlpha = .06 + lev * .16; c.fillStyle = col; c.fill(); c.strokeStyle = col;
+  (bump ? [1, .93, .66, .27] : [1, .95, .8, .62, .44, .25]).forEach((q, i) => { for (const s of lev > .02 ? [1, -1] : [1]) { c.globalAlpha = i < 1 ? 1 : .5 + lev * .4; c.lineWidth = i < 1 ? 4 : 1.6; c.beginPath(); for (let k = 0; k <= 64; k++) { const a = k / 64 * SPAN, r = g.r * q + (i < 1 ? 0 : s * lev * 7 * Math.cos(a * (2 + i) + i) * (.7 + .3 * Math.sin(t * (13 + i * 3)))); c.lineTo(g.x + Math.cos(a) * r, g.y + Math.sin(a) * r); } c.stroke(); } });
+  if (bump) { c.globalAlpha = 1; c.fillStyle = '#3a2415'; c.beginPath(); c.arc(g.x, g.y, g.r * .27, 0, SPAN); c.fill(); c.lineWidth = 3; c.stroke(); c.lineWidth = 2; c.beginPath(); c.arc(g.x - g.r * .03, g.y - g.r * .03, g.r * .18, Math.PI * 1.05, Math.PI * 1.55); c.stroke(); }
+  if (shine > .02) { c.strokeStyle = '#fff3d0'; c.lineWidth = 1.2; RAYS.forEach(([a, r, l], i) => { c.globalAlpha = Math.min(1, shine * 1.2) * (.35 + .65 * Math.abs(Math.sin(t * (5 + i % 7) + i))); const x = Math.cos(a), y = Math.sin(a), r1 = g.r * r, r2 = g.r * Math.min(.94, r + l * (.5 + shine)); c.beginPath(); c.moveTo(g.x + x * r1, g.y + y * r1); c.lineTo(g.x + x * r2, g.y + y * r2); c.stroke(); }); }
+  if (mark) { mark.t += dt; const f = Math.max(0, 1 - mark.t * 2.2), r = g.r * mark.a / 9 * .96; if (f) { c.globalAlpha = f; c.fillStyle = '#fff'; c.beginPath(); c.arc(g.x + Math.cos(mark.dir) * r, g.y + Math.sin(mark.dir) * r, 6 + 12 * mark.v * f, 0, SPAN); c.fill(); } }
+}
+function bowls(c, w, h, dt, t) {
+  const col = ALL[1].c, u = Math.min(w, h); c.textAlign = 'center'; c.textBaseline = 'middle';
+  HOME.forEach((q, i) => {
+    vib[i] *= Math.exp(-dt / 1.6); const x = q[0] * w, y = q[1] * h, r = q[2] * u, v = Math.min(1, vib[i]); c.globalAlpha = 1; c.fillStyle = '#17142a'; c.beginPath(); c.arc(x, y, r, 0, SPAN); c.fill(); c.globalAlpha = v * .4; c.fillStyle = col; c.fill(); c.strokeStyle = col;
+    for (const s of v > .03 ? [1, -1] : [1]) { c.globalAlpha = .95; c.lineWidth = 3.5; c.beginPath(); for (let k = 0; k <= 48; k++) { const a = k / 48 * SPAN, z = r + s * v * r * .07 * Math.cos(a * 4) * Math.sin(t * 17 + i); c.lineTo(x + Math.cos(a) * z, y + Math.sin(a) * z); } c.stroke(); }
+    c.globalAlpha = .5; c.lineWidth = 1.5; c.beginPath(); c.arc(x, y, r * .78, 0, SPAN); c.stroke(); c.globalAlpha = .95; c.fillStyle = '#f8fafc'; c.font = '700 ' + (r > 50 ? 16 : 14) + 'px system-ui,sans-serif'; c.fillText(SonicPage.NOTE[(P.midi(0) + BOWL(i) + MOVE[S().up] + 24) % 12], x, y);
+  });
+}
+function sea(c, w, h, dt, t) {
+  const col = ALL[2].c, top = h * .74, step = w / PIPES, big = S().sea / 10; if (hump) { hump.life *= Math.exp(-dt / .9); if (hump.life < .02) hump = null; }
+  const y = (x) => { const q = x / w, z = hump ? hump.life * hump.h * Math.exp(-Math.pow((q - hump.x) / .13, 2)) : 0; return h * .5 - (Math.sin(q * 7 - t * .55 / pace()) * .55 + Math.sin(q * 4.3 - t * .36 / pace() + 1) * .75) * h * (.02 + .065 * big) - z * h * .36; };
+  c.fillStyle = 'rgba(45,150,150,.28)'; c.beginPath(); c.moveTo(0, top); for (let x = 0; x <= w; x += 6) c.lineTo(x, y(x)); c.lineTo(w, top); c.fill(); c.strokeStyle = col; c.lineWidth = 2.5; c.beginPath(); for (let x = 0; x <= w; x += 6) c.lineTo(x, y(x)); c.stroke();
+  c.fillStyle = '#d9dde3'; c.fillRect(0, top, w, 6); c.fillStyle = '#1a2230'; c.fillRect(0, top + 6, w, h - top); c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 13px system-ui,sans-serif';
+  for (let i = 0; i < PIPES; i++) { pipe[i] *= Math.exp(-dt / 1.5); const x = (i + .5) * step, l = (h - top - 34) * (1 - i / PIPES * .6), v = Math.min(1, pipe[i]), pw = step * .56; c.globalAlpha = 1; c.fillStyle = '#0a1018'; c.fillRect(x - pw / 2, top + 6, pw, l); c.globalAlpha = v; c.fillStyle = col; c.fillRect(x - pw / 2, top + 6, pw, l); c.globalAlpha = .8; c.strokeStyle = col; c.lineWidth = 1.5; c.strokeRect(x - pw / 2, top + 6, pw, l); c.globalAlpha = .9; c.fillStyle = '#e2e8f0'; c.fillText(P.name(i), x, h - 12); }
+}
+function drops(c, w, h) { c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 13px system-ui,sans-serif'; c.fillStyle = 'rgba(226,240,250,.7)'; for (let i = 0; i < DROPS; i++) c.fillText(P.name(i), w * (.05 + .9 * (i + .5) / DROPS), h - 14); }
+
+// ---------- Controls ----------
+let told = 0; function tell(m, sec) { clearTimeout(told); $('note').textContent = m || TABS[tab].note; if (m) told = setTimeout(() => { $('note').textContent = TABS[tab].note; }, (sec || 4) * 1000); }
+MIXES.forEach((M, i) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'radio'); b.style.setProperty('--c', M.c); b.innerHTML = '<svg viewBox="0 0 72 48" aria-hidden="true">' + M.art + '</svg><span>' + M.name + '</span>'; b.onclick = () => pickMix(i); $('cards').appendChild(b); });
+function seeCard() { const b = $('cards').children[mx], q = $('cards'); q.scrollLeft = b.offsetLeft - q.offsetLeft - (q.clientWidth - b.offsetWidth) / 2; }
+function pickMix(i) {
+  if (i === mx) { tell(MIXES[i].say, 6); return; } const was = D.running(); if (was) D.stop(true); mx = i; const M = X(); mute = 0; tab = M.tabs[0]; tabAt = 0; map = []; spin = 0; hump = null; rings = []; waves = []; threads = []; hush.fill(0);
+  P.setScale(M.scale || 'pent'); if (M.lens && !M.lens.includes(len)) len = 20; else if (M.len && !len) len = M.len; if (was) D.start(); sync(); seeCard(); core.save(); tell(M.say, 8);
+}
+TABS.forEach((T, i) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'tab'); b.style.setProperty('--c', T.c); b.textContent = T.name; b.onclick = () => { tab = i; tabAt = Date.now(); spin = 0; hump = null; tell(''); sync(); core.save(); }; $('tabs').appendChild(b); });
+WHO.forEach((T, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'b'; b.dataset.w = i; b.style.setProperty('--c', T.c); b.textContent = T.name; b.onclick = () => { if (mx) mute ^= 1 << i; else scenes[cur].who ^= 1 << i; D.level(); sync(); core.save(); }; $('who').appendChild(b); });
+scenes.forEach((_, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'b'; b.onclick = () => { const fresh = !scenes[i]; if (fresh) scenes[i] = Object.assign({}, S()); cur = i; D.level(); if (fresh) tell('Scene ' + 'ABCD'[i] + ' starts as a copy. Now change it.', 6); sync(); core.save(); }; $('scenes').appendChild(b); });
+$('len').onchange = () => { len = +$('len').value; core.save(); if (D.running()) { D.stop(true); D.start(); } tell(len ? 'It ends by itself after ' + len + ' minutes.' : 'It plays until you stop it.', 5); };
+[['busy', 'busy'], ['waves', 'sea']].forEach(([id, k]) => { $(id).oninput = () => { if (mx) easy = +$('busy').value; else S()[k] = +$(id).value; D.level(); sync(); core.save(); }; });
+[['up', 'up'], ['bump', 'bump']].forEach(([id, k]) => { $(id).onchange = () => { S()[k] = +$(id).value; sync(); core.save(); }; }); $('size').onchange = () => { size = +$('size').value; core.save(); mine(0, 3, 20); }; $('mallet').onchange = () => { mallet = +$('mallet').value; core.save(); mine(0, 3, MALLET[mallet][1]); };
+$('damp').onclick = () => { spin = 0; swell = 0; P.now(gongA(15), 20); }; $('fresh').onclick = () => { seed = 1 + Math.floor(Math.random() * 9998); core.save(); if (D.running() && !room) { D.stop(true); D.start(); } tell('New bath, same settings.' + (D.running() ? '' : ' Press Start.'), 5); };
+$('extra').onclick = () => { const o = $('more').hidden; $('more').hidden = !o; $('extra').setAttribute('aria-expanded', String(o)); };
+function sync() {
+  if (window.__sonicGuest || !$('scenes').children.length) return; const s = S();
+  [...$('cards').children].forEach((b, i) => { b.setAttribute('aria-checked', String(i === mx)); b.disabled = !!room && (D.running() || joining); }); [...$('tabs').children].forEach((b, i) => { b.setAttribute('aria-selected', String(i === tab)); b.hidden = !X().tabs.includes(i); b.style.order = X().tabs.indexOf(i); }); $('tabs').hidden = X().tabs.length < 2; $('poolOnly').hidden = $('poolMore').hidden = $('wavesRow').hidden = $('damp').hidden = mx > 0; [...$('len').options].forEach((q) => { q.disabled = !!X().lens && !X().lens.includes(+q.value); }); cv.setAttribute('aria-label', TABS[tab].aria); if ($('note').textContent === '' || TABS.some((q) => q.note === $('note').textContent)) $('note').textContent = TABS[tab].note;
+  [...$('who').children].forEach((b) => { const i = +b.dataset.w, on = plays(i); b.hidden = !has(i); b.textContent = called(i); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.disabled = !!room && D.running(); }); [...$('scenes').children].forEach((b, i) => { b.classList.toggle('on', i === cur); b.classList.toggle('new', !scenes[i]); b.textContent = scenes[i] ? 'ABCD'[i] : '+'; b.setAttribute('aria-label', scenes[i] ? 'Scene ' + 'ABCD'[i] : 'Add scene ' + 'ABCD'[i]); b.setAttribute('aria-pressed', String(i === cur)); });
+  $('len').value = len; $('busy').value = s.busy; $('busyV').textContent = s.busy; $('waves').value = s.sea; $('wavesV').textContent = s.sea; $('up').value = s.up; $('bump').value = s.bump; $('size').value = size; $('mallet').value = mallet; $('len').disabled = !!room && D.running();
+}
+sync(); seeCard(); ask();
+</script>
+<script src="sonic-tape-synths.js"></script>
+<script src="sonic-shelf.js"></script>
+<script src="sonic-tape.js"></script>
+</body>
+</html>

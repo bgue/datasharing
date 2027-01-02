@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="robots" content="noindex" />
+<title>Practice — Sonic Suite</title>
+  <script src="sonic-unlock.js"></script>
+<link rel="stylesheet" href="sonic-page.css" />
+<style>
+  :root { --bg: #0b0c0e; --panel: #14171b; --panel2: #20252b; --accent: #7dd3fc; }
+  html, body { height: 100%; } body { display: flex; flex-direction: column; overflow: hidden; }
+  main { flex: 1; min-height: 0; width: 100%; max-width: 1100px; margin: 0 auto; padding: 6px 10px 0; display: flex; flex-direction: column; gap: 8px; }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; } h1 { font-size: 17px; }
+  .tabs { display: flex; gap: 6px; } button.b { min-height: 44px; font-size: 14px; } .tabs button[aria-pressed=true], .part[aria-pressed=true] { background: var(--accent); color: #0b1218; }
+  .parts { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; } .part { padding: 4px 2px !important; font-size: 12px !important; line-height: 1.15; } .part small { display: block; font-weight: 500; opacity: .85; }
+  .clock { display: flex; align-items: center; gap: 10px; } .clock b { font: 800 34px/1 ui-monospace, Menlo, monospace; font-variant-numeric: tabular-nums; min-width: 3.1em; } .clock .say { flex: 1; min-width: 0; font-size: 14px; line-height: 1.3; }
+  .clock.over b { color: #fcd34d; } #go { min-width: 92px; min-height: 48px; font-size: 16px; } #go.stop { background: #ef4444; color: #fff; }
+  .bar { position: relative; height: 8px; border-radius: 4px; background: var(--panel2); overflow: hidden; } .bar i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--accent); } .bar u { position: absolute; top: 0; bottom: 0; width: 2px; background: #fff; }
+  #last { font-size: 14px; line-height: 1.35; margin: 0; padding: 8px 10px; border-radius: 10px; background: var(--panel2); }
+  .play { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; } .frames { position: relative; flex: 1; min-height: 0; border-radius: 14px 14px 0 0; overflow: hidden; background: #0a0806; }
+  .frames iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; opacity: 0; pointer-events: none; z-index: 0; } .frames iframe.front { opacity: 1; pointer-events: auto; z-index: 1; }
+  .body { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; } .listen { position: absolute; inset: 0; z-index: 5; background: var(--bg); overflow: auto; padding-bottom: 16px; -webkit-overflow-scrolling: touch; } .run { margin-bottom: 10px; } .run h2 { font-size: 16px; margin: 0; } .run p { margin: 2px 0 8px; font-size: 13px; color: var(--dim); } .run audio { width: 100%; display: block; }
+  .run label { display: block; font-size: 14px; margin: 8px 0; } .run input { display: block; box-sizing: border-box; width: 100%; margin-top: 4px; padding: 10px; font: inherit; font-size: 16px; color: var(--text); background: #0b0d10; border: 1px solid var(--line); border-radius: 10px; }
+  @media (max-width: 480px) { #opts { flex-wrap: nowrap; } #opts label { flex: 1 1 0; min-width: 0; padding: 6px; } #opts select { flex: 1; min-width: 0; width: 100%; } .part { font-size: 11px !important; } }
+  @media (max-height: 500px) { .hf-bar { display: none !important; } .clock b { font-size: 26px; } main { gap: 5px; } .top h1 { display: none; } #last { display: none; } }
+  @media (max-height: 500px) and (orientation: landscape) { .play { display: grid; grid-template-columns: 300px minmax(0, 1fr); grid-template-rows: repeat(4, auto) 1fr; align-items: start; } .frames { grid-column: 2; grid-row: 1 / -1; height: 100%; } .parts { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+</style>
+</head>
+<body>
+<script src="sonic-family.js"></script>
+<main>
+  <div class="top"><h1>Practice</h1><div class="tabs"><button class="b" id="tPlay" type="button" aria-pressed="true">Play</button><button class="b" id="tListen" type="button" aria-pressed="false">Listen back</button></div></div>
+  <div class="body">
+  <section class="play" id="play">
+    <div class="parts" id="parts" role="group" aria-label="What to practise"></div>
+    <div class="row" id="opts">
+      <label class="t">For <select id="len" aria-label="How long"><option value="1">1 minute</option><option value="5" selected>5 minutes</option><option value="10">10 minutes</option><option value="20">20 minutes</option><option value="0">As long as in the piece</option></select></label>
+      <label class="t">Record <select id="src" aria-label="What to record"><option value="phone">This phone</option><option value="room">The room</option></select></label>
+    </div>
+    <div><div class="clock" id="clock"><b id="time" role="timer">0:00</b><span class="say" id="say" aria-live="polite"></span><button class="b go" id="go" type="button">Start</button></div>
+    <div class="bar" id="bar" style="margin-top:8px"><i></i></div></div>
+    <p id="last" hidden></p>
+    <div class="frames" id="frames"></div>
+  </section>
+  <section class="listen" id="listen" hidden><p class="hint" style="margin:0 2px 10px">Runs stay on this phone and aren’t sent anywhere. The phone may clear them if you don’t open the site for a week, so save the ones you want to keep.</p><div id="runs"></div></section>
+  </div>
+</main>
+<script>
+/* ============================================================
+   Practice: play one part of a piece, or all of it, against a clock, and record every run.
+   The real instruments run in frames and share this page's audio, so one part can keep sounding while you play the next, and one recorder hears them all.
+   Only the instrument in front feels the phone move. The ones behind stay as you left them.
+   ============================================================ */
+const $ = (id) => document.getElementById(id);
+const INST = { drone: ['Long Drone', 'long_drone_synth.html'], bowl: ['Singing Bowl', 'singing_bowl_synth.html'], clock: ['Clockwork', 'ratchet_escapement_synth.html'] };
+const PIECE = [['drone', 8, 'Long Drone'], ['bowl', 10, 'Singing Bowl'], ['clock', 14, 'Clockwork'], ['drone', 8, 'Drone again']], ALL = PIECE.length, TOTAL = PIECE.reduce((a, p) => a + p[1], 0), OVER = 300;   // a forgotten run stops 5 minutes after its time
+const mmss = (s) => { s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }, nameOf = (p) => p === ALL ? 'Whole piece' : PIECE[p][2];
+let part = 0, front = '', run = null, ctx = null, busy = false, lock = null, runs = [], tab = 'play';
+
+// ---------- the sound ----------
+function audio() { if (!ctx) ctx = new AudioContext(); if (ctx.state !== 'running') ctx.resume().catch(() => {}); hush(); return ctx; }
+function hush() { if (ctx && ctx.sonicGate) ctx.sonicGate.gain.setTargetAtTime(tab === 'play' ? 1 : 0, ctx.currentTime, 0.05); }   // quiet while you listen back
+
+// ---------- the instruments ----------
+const frames = {};
+function open(id) {
+  if (frames[id]) return; const f = frames[id] = document.createElement('iframe'); f.title = INST[id][0]; f.allow = 'accelerometer; gyroscope; magnetometer'; f.src = INST[id][1];
+  f.onload = () => {
+    const w = f.contentWindow, d = f.contentDocument; w.sonicStayUp = true;   // it can't hear itself, so it would think nobody is playing
+    w.AudioContext = w.webkitAudioContext = function () { return audio(); };
+    ['touchend', 'pointerup', 'click', 'keydown'].forEach((e) => w.addEventListener(e, () => { if (ctx) audio(); }, true));
+    ['deviceorientation', 'devicemotion'].forEach((e) => w.addEventListener(e, (x) => { if (front !== id) x.stopImmediatePropagation(); }, true));
+    const s = d.createElement('style'); s.textContent = '.hf-bar, header, #trackDeckBar, #synthInteropDock { display: none !important; }'; d.head.appendChild(s); w.dispatchEvent(new w.Event('resize'));
+  };
+  $('frames').appendChild(f);
+}
+function show(id) { open(id); front = id; Object.keys(frames).forEach((k) => { const on = k === id; frames[k].className = on ? 'front' : ''; frames[k].tabIndex = on ? 0 : -1; frames[k].setAttribute('aria-hidden', String(!on)); }); }
+
+// ---------- choosing ----------
+const chips = PIECE.concat([[null, TOTAL, 'Whole piece']]).map((p, i) => { const b = document.createElement('button'); b.className = 'b part'; b.type = 'button'; b.append(p[2]); const s = document.createElement('small'); s.textContent = p[1] + ' min'; b.appendChild(s); b.onclick = () => pick(i); $('parts').appendChild(b); return b; });
+function pick(i) {
+  if (run && run.part === ALL) { if (i !== ALL) { run.at = i; show(PIECE[i][0]); paint(); } return; }   // during the whole piece these buttons change instrument
+  if (run) return; part = i; if (i === ALL) { PIECE.forEach((p) => open(p[0])); show(PIECE[0][0]); if (+$('len').value && +$('len').value < 5) $('len').value = '20'; } else show(PIECE[i][0]); last(); paint();
+}
+function secs() { return (+$('len').value || (part === ALL ? TOTAL : PIECE[part][1])) * 60; }
+function ends(total) { let a = 0; return PIECE.map((p) => (a += p[1]) / TOTAL * total); }
+function last() { const r = runs.find((x) => x.part === part && x.note); $('last').hidden = !r; if (r) $('last').textContent = 'Last time you wrote: ' + r.note; }
+
+// ---------- a run ----------
+function kind() { const t = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg']; return window.MediaRecorder ? t.find((x) => MediaRecorder.isTypeSupported(x)) : ''; }
+async function start() {
+  if (busy) return; const type = kind(); if (!type) { $('say').textContent = 'This browser can’t record. Update it and try again.'; return; } busy = true;
+  const c = audio(); let stream, mic = null, tap = null, trim = null;
+  try {
+    if ($('src').value === 'room') stream = mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    else { tap = c.createMediaStreamDestination(); trim = c.createGain(); trim.gain.value = 0.7; (c.sonicOut || c.destination).connect(trim); trim.connect(tap); stream = tap.stream; }   // turned down a little, as three instruments at once can add up to more than a recording holds
+    const rec = new MediaRecorder(stream, { mimeType: type, audioBitsPerSecond: 128000 }), r = { part, at: part === ALL ? 0 : part, total: secs(), t0: performance.now(), date: Date.now(), rec, bits: [], type, room: !!mic, mic, trim };
+    rec.ondataavailable = (e) => { if (e.data && e.data.size) r.bits.push(e.data); }; rec.onstop = () => done(r); rec.onerror = () => stop(); rec.start(5000); run = r; if (part === ALL) show(PIECE[0][0]);
+  } catch (e) { if (mic) { mic.getTracks().forEach((t) => t.stop()); sonicMicOff(); } $('say').textContent = $('src').value === 'room' ? 'It needs the microphone to record the room. Allow it, or choose This phone.' : 'The recording didn’t start. Reload the page and try again.'; busy = false; return; }
+  busy = false; window.sonicStayUp = true; awake(); mode(); paint();
+}
+function stop() { if (run && run.rec.state !== 'inactive') run.rec.stop(); }
+async function done(r) {
+  if (run !== r) return; run = null; window.sonicStayUp = false; if (lock) { lock.release().catch(() => {}); lock = null; }
+  if (r.trim) try { (ctx.sonicOut || ctx.destination).disconnect(r.trim); } catch (e) {} if (r.mic) { r.mic.getTracks().forEach((t) => t.stop()); sonicMicOff(); }
+  const blob = new Blob(r.bits, { type: r.type }), x = { id: r.date, part: r.part, date: r.date, secs: (performance.now() - r.t0) / 1000, total: r.total, room: r.room, type: r.type, note: '', blob };
+  mode(); if (!blob.size) { paint(); $('say').textContent = 'Nothing was recorded. Try again.'; return; }
+  runs.unshift(x); x.kept = await keep(x); list(); go('listen'); const f = document.querySelector('.run input'); if (f) f.closest('.run').scrollIntoView({ block: 'nearest' });
+}
+async function awake() { try { if (navigator.wakeLock) { const l = await navigator.wakeLock.request('screen'); if (run) lock = l; else l.release(); } } catch (e) {} }
+document.addEventListener('visibilitychange', () => { if (run && !document.hidden) { awake(); audio(); } });
+window.addEventListener('beforeunload', (e) => { if (run) { e.preventDefault(); e.returnValue = ''; } });
+$('go').onclick = () => run ? stop() : start(); $('len').onchange = paint;
+
+function mode() { const on = !!run; $('go').textContent = on ? 'Finish' : 'Start'; $('go').className = 'b go' + (on ? ' stop' : ''); $('opts').hidden = on; $('tListen').disabled = on; if (on) $('last').hidden = true; else last(); chips.forEach((b, i) => { b.disabled = on && (run.part !== ALL || i === ALL); }); }
+let marks = '';
+function paint() {
+  const total = run ? run.total : secs(), p = run ? run.part : part, whole = p === ALL, t = run ? (performance.now() - run.t0) / 1000 : 0, e = ends(total), left = total - t; let say;
+  chips.forEach((b, i) => b.setAttribute('aria-pressed', String(i === (run && whole ? run.at : p))));
+  if (!run) say = whole ? 'Tap an instrument above to change to it. The others keep sounding.' : 'Press Start, then play.';
+  else if (left <= 0) say = 'Time’s up. End it when you’re ready, then press Finish.';
+  else if (whole) { const n = e.findIndex((x) => t < x), to = e[n] - t; say = run.at < n ? 'Time to change to ' + nameOf(run.at + 1) + '.' : run.at > n ? 'You’re ahead of the clock.' : n === ALL - 1 ? 'Last part. ' + mmss(Math.ceil(left)) + ' left.' : (to <= 20 ? 'Get ready. ' : '') + nameOf(n + 1) + ' in ' + mmss(Math.ceil(to)) + '.'; }
+  else say = mmss(Math.ceil(left)) + ' left';
+  if ($('say').textContent !== say) $('say').textContent = say; $('time').textContent = run ? mmss(t) : mmss(total); $('clock').classList.toggle('over', !!run && left <= 0);
+  const m = whole ? 'w' : ''; if (m !== marks) { marks = m; $('bar').querySelectorAll('u').forEach((u) => u.remove()); if (whole) e.slice(0, -1).forEach((x) => { const u = document.createElement('u'); u.style.left = x / total * 100 + '%'; $('bar').appendChild(u); }); }
+  $('bar').firstElementChild.style.width = Math.min(100, t / total * 100) + '%'; if (run && t > total + OVER) stop();
+}
+setInterval(() => { if (run) paint(); }, 200);
+
+// ---------- the runs, kept on this phone ----------
+let db = null;
+const ready = new Promise((ok) => { try { const q = indexedDB.open('sonic-practice', 1); q.onupgradeneeded = () => q.result.createObjectStore('runs', { keyPath: 'id' }); q.onsuccess = () => { db = q.result; ok(); }; q.onerror = q.onblocked = () => ok(); } catch (e) { ok(); } });
+function tx(how, f) { return ready.then(() => new Promise((ok) => { if (!db) return ok(false); try { const t = db.transaction('runs', how), q = f(t.objectStore('runs')); t.oncomplete = () => ok(q && q.result !== undefined ? q.result : true); t.onerror = t.onabort = () => ok(false); } catch (e) { ok(false); } })); }
+async function keep(x) { try { const data = x.data || (x.data = await x.blob.arrayBuffer()); return !!(await tx('readwrite', (s) => s.put({ id: x.id, part: x.part, date: x.date, secs: x.secs, total: x.total, room: x.room, type: x.type, note: x.note, data }))); } catch (e) { return false; } }
+tx('readonly', (s) => s.getAll()).then((a) => { if (Array.isArray(a)) runs = runs.concat(a.reverse().filter((x) => PIECE[x.part] || x.part === ALL).map((x) => Object.assign(x, { kept: true, blob: new Blob([x.data], { type: x.type }) }))); list(); if (!run) last(); });
+function el(tag, words, cls) { const e = document.createElement(tag); if (words) e.textContent = words; if (cls) e.className = cls; return e; }
+let urls = [];
+function list() {
+  urls.forEach((u) => URL.revokeObjectURL(u)); urls = []; $('runs').textContent = ''; if (!runs.length) $('runs').appendChild(el('p', 'No runs yet. Press Play above, then Start.', 'hint'));
+  runs.forEach((x) => {
+    const box = el('div', '', 'panel run'), d = new Date(x.date), url = URL.createObjectURL(x.blob); urls.push(url);
+    box.append(el('h2', nameOf(x.part)), el('p', d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) + ', ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) + '. ' + mmss(x.secs) + ' of ' + mmss(x.total) + (x.room ? ', the room' : '') + '.' + (x.kept ? '' : ' This phone couldn’t keep it, so save it now.')));
+    const a = el('audio'); a.controls = true; a.preload = 'metadata'; a.src = url; a.onplay = () => document.querySelectorAll('.run audio').forEach((o) => { if (o !== a) o.pause(); });
+    a.onloadedmetadata = () => { if (a.duration === Infinity) { a.ontimeupdate = () => { a.ontimeupdate = null; a.currentTime = 0; }; a.currentTime = 1e7; } };   // some browsers leave the length out of a recording until asked for its end
+    const l = el('label', 'One thing to change next time'), i = el('input'); i.type = 'text'; i.maxLength = 200; i.value = x.note; i.onchange = () => { x.note = i.value.trim(); keep(x); last(); }; l.appendChild(i);
+    const row = el('div', '', 'row'), save = el('a', 'Save'), del = el('button', 'Delete', 'b'); save.className = 'b'; save.href = url; save.download = 'practice-' + nameOf(x.part).toLowerCase().replace(/ /g, '-') + '-' + d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + '-' + String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0') + (/mp4/.test(x.type) ? '.m4a' : /ogg/.test(x.type) ? '.ogg' : '.webm');
+    save.style.cssText = 'display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);color:var(--text);font-weight:700;font-size:14px;text-decoration:none';
+    let sure = 0; del.type = 'button'; del.onclick = () => { if (!sure) { sure = setTimeout(() => { sure = 0; del.textContent = 'Delete'; }, 4000); del.textContent = 'Tap again to delete'; return; } clearTimeout(sure); runs = runs.filter((y) => y !== x); tx('readwrite', (s) => s.delete(x.id)); list(); last(); };
+    row.append(save, del); box.append(a, l, row); $('runs').appendChild(box);
+  });
+}
+function go(t) { tab = t; $('play').inert = t !== 'play'; $('play').setAttribute('aria-hidden', String(t !== 'play')); $('listen').hidden = t !== 'listen'; $('tPlay').setAttribute('aria-pressed', String(t === 'play')); $('tListen').setAttribute('aria-pressed', String(t === 'listen')); if (t === 'play') { document.querySelectorAll('.run audio').forEach((a) => a.pause()); last(); paint(); } hush(); }
+$('tPlay').onclick = () => go('play'); $('tListen').onclick = () => go('listen');
+pick(0); mode();
+</script>
+</body>
+</html>

@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Glide Strings — Sonic Suite</title>
+  <script src="sonic-unlock.js"></script>
+  <link rel="stylesheet" href="vendor/suite.css">
+  <link rel="stylesheet" href="sonic-page.css">
+  <style>
+    body { --accent: #22d3ee; --bg: #0c0a14; --panel: #131020; --panel2: #211c35; }
+    .pedals { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin-top: 8px; } .pedals button.b { grid-column: span 2; min-height: 54px; padding: 6px 4px; font-size: 14px; } .pedals button.b:nth-child(n+4) { grid-column: span 3; }
+    .pedals small { display: block; font-size: 12px; font-weight: 500; color: var(--dim); } .pedals [aria-pressed=true] small { color: inherit; }
+    .keys { display: none; } @media (hover: hover) and (min-width: 700px) { .keys { display: block; } }
+    button.b[aria-pressed=true] { border-color: var(--accent); color: var(--accent); }
+  </style>
+  <link rel="stylesheet" href="sonic-layout.css">
+</head>
+<body>
+<script src="sonic-family.js"></script>
+<main class="wrap two">
+  <header><h1>Glide Strings <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Slide the glass bar and let the notes cry</small></h1><div class="row"><span class="badge">#11</span><a class="home" href="index.html">← All synths</a></div></header>
+  <section class="panel">
+    <div class="stage box"><canvas id="steelCanvas" aria-label="Six strings and a glass bar"></canvas><div class="note">Drag sideways to slide the bar</div></div>
+    <button class="go-big" id="strumBtn" type="button">▶ Strum</button>
+    <div class="pedals"><button class="b pedal-btn" data-pedal="A" type="button" aria-pressed="false">Pedal A<small>lifts, sweet</small></button><button class="b pedal-btn" data-pedal="B" type="button" aria-pressed="false">Pedal B<small>lifts, hopeful</small></button><button class="b pedal-btn" data-pedal="C" type="button" aria-pressed="false">Pedal C<small>lifts, big</small></button><button class="b pedal-btn" data-pedal="LKL" type="button" aria-pressed="false">Lever 1<small>tense</small></button><button class="b pedal-btn" data-pedal="RKR" type="button" aria-pressed="false">Lever 2<small>turns sad</small></button></div>
+    <p class="hint keys">On a keyboard, hold 1, 2, 3, Q or W for the pedals and levers.</p>
+  </section>
+  <section class="panel row">
+    <label class="t">Key <select id="rootSelect">
+        <option value="61.74">B</option>
+        <option value="73.42" selected>D</option>
+        <option value="82.41">E</option>
+        <option value="98.00">G</option>
+      </select></label>
+    <label class="t wide">Notes <select id="modeSelect">
+        <optgroup label="Simple">
+          <option value="octaves">Octaves (easiest)</option>
+          <option value="fifths" selected>One happy chord (major)</option>
+          <option value="openfifths">Fifths (open &amp; strong)</option>
+          <option value="fourths">Fourths (floaty)</option>
+        </optgroup>
+        <optgroup label="Moods">
+          <option value="minor">One sad chord (minor)</option>
+          <option value="lydian">Dreamy (Lydian)</option>
+          <option value="mixolydian">Sunny (7th)</option>
+          <option value="dorian">Smooth (minor 6th)</option>
+          <option value="dreamy7">Warm (major 7th)</option>
+        </optgroup>
+        <optgroup label="Far-out">
+          <option value="phrygian">Desert (flat 9th)</option>
+          <option value="wholetone">Floating (augmented)</option>
+        </optgroup>
+      </select></label>
+  </section>
+  <section class="panel">
+      <label class="slide"><span>Swell</span><input id="swellSlider" type="range" min="0" max="1" step="0.01" value="0.85" /><b id="swellVal">85%</b></label>
+      <label class="slide"><span>Slow slide</span><input id="glideSlider" type="range" min="0.01" max="0.35" step="0.01" value="0.08" /><b id="glideVal">80ms</b></label>
+      <label class="slide"><span>Shaky hand</span><input id="vibSlider" type="range" min="0" max="1" step="0.02" value="0.30" /><b id="vibVal">30%</b></label>
+    <details class="adv"><summary>More</summary>
+      <label class="slide"><span>Dark to bright</span><input id="toneSlider" type="range" min="700" max="6000" step="50" value="2800" /><b id="toneVal">2800</b></label>
+      <label class="slide"><span>Canyon echo</span><input id="shimSlider" type="range" min="0" max="0.9" step="0.02" value="0.60" /><b id="shimVal">60%</b></label>
+      <label class="slide"><span>Volume</span><input id="volSlider" type="range" min="0" max="1" step="0.01" value="0.80" /><b id="volVal">80%</b></label>
+    </details>
+    <div hidden><button id="exportBtn" type="button"></button><input id="importInput" type="file" accept=".json" /></div>
+  </section>
+  <div hidden><i id="mEnergy"></i><i id="bEnergy"></i><i id="mTension"></i><i id="bTension"></i><i id="mRegister"></i><i id="bRegister"></i><i id="mBalance"></i><i id="bBalance"></i></div>
+</main>
+
+  <script>
+    // 6-String Open Voicing Semitones: Root(0), 5th(7), Oct(12), Maj3rd(16), 5th(19), Oct(24)
+    const BASE_SEMITONES = [0, 7, 12, 16, 19, 24];
+    // What the six open strings are tuned to, per menu choice
+    const MODES = {
+      fifths: BASE_SEMITONES,
+      octaves: [0, 0, 12, 12, 24, 24],
+      openfifths: [0, 7, 12, 19, 24, 31],
+      minor: [0, 7, 12, 15, 19, 24],
+      lydian: [0, 7, 11, 16, 18, 23],
+      mixolydian: [0, 7, 10, 16, 19, 24],
+      dorian: [0, 7, 9, 15, 19, 24],
+      fourths: [0, 7, 12, 17, 19, 24],
+      dreamy7: [0, 7, 11, 16, 19, 23],
+      wholetone: [0, 8, 12, 16, 20, 24],
+      phrygian: [0, 7, 13, 16, 19, 24]
+    };
+    const PEDAL_OFFSETS = {
+      A:   [0, 2, 0, 0, 2, 0],   // Raises 5ths by +2 semitones to 6th (I -> vimaj/IV)
+      B:   [0, 0, 0, 1, 0, 0],   // Raises 3rd by +1 semitone to 4th (I -> IV / sus4)
+      C:   [0, 0, 2, 0, 2, 0],   // Raises Root & 5th (+2st)
+      LKL: [1, 0, 1, 0, 0, 1],   // Raises roots +1st
+      RKR: [0, 0, 0, -1, 0, 0]   // Lowers 3rd by -1st to minor 3rd
+    };
+
+    let rootHz = 73.42;
+    let currentMode = 'fifths';
+    let barFret = 0; // 0 to 12
+    let swellLevel = 0.85;
+    let glideTime = 0.08;
+    let vibDepth = 0.30;
+    let toneHz = 2800;
+    let shimmerMix = 0.60;
+    let masterVol = 0.80;
+
+    const activePedals = { A: false, B: false, C: false, LKL: false, RKR: false };
+    const stringEnergy = [0.6, 0.6, 0.6, 0.6, 0.6, 0.6];
+
+    let audioCtx = null;
+    let voices = [];
+    let swellGain, pickupFilter, delayNode, delayFb, shimmerWet, compressor, masterGain, vibLfo, vibGain;
+
+    function initAudio() {
+      if (audioCtx) {
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        return;
+      }
+      const AC = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AC();
+
+      compressor = audioCtx.createDynamicsCompressor();
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = masterVol;
+
+      swellGain = audioCtx.createGain();
+      swellGain.gain.value = swellLevel * 0.45;
+
+      pickupFilter = audioCtx.createBiquadFilter();
+      pickupFilter.type = 'lowpass';
+      pickupFilter.frequency.value = toneHz;
+      pickupFilter.Q.value = 2.6;
+
+      delayNode = audioCtx.createDelay(1.5);
+      delayNode.delayTime.value = 0.38;
+      delayFb = audioCtx.createGain();
+      delayFb.gain.value = 0.55;
+      shimmerWet = audioCtx.createGain();
+      shimmerWet.gain.value = shimmerMix;
+
+      vibLfo = audioCtx.createOscillator();
+      vibLfo.frequency.value = 5.2;
+      vibGain = audioCtx.createGain();
+      vibGain.gain.value = vibDepth * 2.5;
+      vibLfo.connect(vibGain);
+      vibLfo.start();
+
+      for (let i = 0; i < 6; i++) {
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = i < 2 ? 'sawtooth' : 'triangle';
+        g.gain.value = 0.14;
+        vibGain.connect(osc.frequency);
+        osc.connect(g);
+        g.connect(pickupFilter);
+        osc.start();
+        voices.push({ osc, g });
+      }
+
+      pickupFilter.connect(swellGain);
+      swellGain.connect(compressor);
+
+      swellGain.connect(delayNode);
+      delayNode.connect(delayFb);
+      delayFb.connect(delayNode);
+      delayNode.connect(shimmerWet);
+      shimmerWet.connect(compressor);
+
+      compressor.connect(masterGain);
+      masterGain.connect(audioCtx.destination);
+
+      updateStringPitches();
+    }
+
+    function getStringSemitone(idx) {
+      let semi = (MODES[currentMode] || BASE_SEMITONES)[idx] + barFret;
+      Object.keys(activePedals).forEach(k => {
+        if (activePedals[k]) semi += PEDAL_OFFSETS[k][idx];
+      });
+      return semi;
+    }
+
+    function updateStringPitches() {
+      const bendCount = Object.values(activePedals).filter(Boolean).length;
+      document.getElementById('mTension').textContent = (bendCount / 5).toFixed(2);
+      document.getElementById('bTension').style.width = `${(bendCount / 5) * 100}%`;
+      const reg = Math.pow(2, barFret / 12);
+      document.getElementById('mRegister').textContent = `${reg.toFixed(2)}x`;
+      document.getElementById('bRegister').style.width = `${(barFret / 12) * 100}%`;
+
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      voices.forEach((v, i) => {
+        const semi = getStringSemitone(i);
+        const hz = rootHz * Math.pow(2, semi / 12);
+        v.osc.frequency.setTargetAtTime(hz, now, glideTime);
+      });
+    }
+
+    function strumStrings() {
+      initAudio();
+      const now = audioCtx.currentTime;
+      voices.forEach((v, i) => {
+        stringEnergy[i] = 1.0;
+        v.g.gain.cancelScheduledValues(now);
+        v.g.gain.setValueAtTime(0.02, now + i * 0.03);
+        v.g.gain.linearRampToValueAtTime(0.24, now + i * 0.03 + 0.015);
+        v.g.gain.exponentialRampToValueAtTime(0.11, now + i * 0.03 + 1.8);
+      });
+    }
+
+    // Pedal Buttons & Keyboard Shortcuts (1, 2, 3, Q, W)
+    function setPedal(code, state) {
+      if (!(code in activePedals)) return;
+      initAudio();
+      activePedals[code] = state;
+      document.querySelectorAll('.pedal-btn').forEach(btn => {
+        btn.setAttribute('aria-pressed', activePedals[btn.dataset.pedal]);
+      });
+      updateStringPitches();
+    }
+
+    document.querySelectorAll('.pedal-btn').forEach(btn => {
+      const p = btn.dataset.pedal;
+      btn.addEventListener('pointerdown', () => setPedal(p, !activePedals[p]));
+    });
+
+    const KEY_TO_PEDAL = { '1': 'A', '2': 'B', '3': 'C', 'q': 'LKL', 'w': 'RKR' };
+    window.addEventListener('keydown', (e) => {
+      const p = KEY_TO_PEDAL[e.key.toLowerCase()];
+      if (p && !activePedals[p]) setPedal(p, true);
+    });
+    window.addEventListener('keyup', (e) => {
+      const p = KEY_TO_PEDAL[e.key.toLowerCase()];
+      if (p) setPedal(p, false);
+    });
+
+    document.getElementById('strumBtn').addEventListener('click', () => strumStrings());
+    document.getElementById('rootSelect').addEventListener('change', (e) => { rootHz = Number(e.target.value); updateStringPitches(); });
+    document.getElementById('modeSelect').addEventListener('change', (e) => { currentMode = e.target.value; updateStringPitches(); });
+
+    document.getElementById('swellSlider').addEventListener('input', (e) => {
+      swellLevel = Number(e.target.value);
+      document.getElementById('swellVal').textContent = `${Math.round(swellLevel * 100)}%`;
+      document.getElementById('mEnergy').textContent = swellLevel.toFixed(2);
+      document.getElementById('bEnergy').style.width = `${swellLevel * 100}%`;
+      if (swellGain && audioCtx) swellGain.gain.setTargetAtTime(swellLevel * 0.45, audioCtx.currentTime, 0.03);
+    });
+    document.getElementById('glideSlider').addEventListener('input', (e) => {
+      glideTime = Number(e.target.value);
+      document.getElementById('glideVal').textContent = `${Math.round(glideTime * 1000)}ms`;
+    });
+    document.getElementById('vibSlider').addEventListener('input', (e) => {
+      vibDepth = Number(e.target.value);
+      document.getElementById('vibVal').textContent = `${Math.round(vibDepth * 100)}%`;
+      document.getElementById('mBalance').textContent = vibDepth.toFixed(2);
+      document.getElementById('bBalance').style.width = `${vibDepth * 100}%`;
+      if (vibGain && audioCtx) vibGain.gain.setTargetAtTime(vibDepth * 2.5, audioCtx.currentTime, 0.03);
+    });
+    document.getElementById('toneSlider').addEventListener('input', (e) => {
+      toneHz = Number(e.target.value);
+      document.getElementById('toneVal').textContent = toneHz;
+      if (pickupFilter && audioCtx) pickupFilter.frequency.setTargetAtTime(toneHz, audioCtx.currentTime, 0.03);
+    });
+    document.getElementById('shimSlider').addEventListener('input', (e) => {
+      shimmerMix = Number(e.target.value);
+      document.getElementById('shimVal').textContent = `${Math.round(shimmerMix * 100)}%`;
+      if (shimmerWet && audioCtx) shimmerWet.gain.setTargetAtTime(shimmerMix, audioCtx.currentTime, 0.03);
+    });
+    document.getElementById('volSlider').addEventListener('input', (e) => {
+      masterVol = Number(e.target.value);
+      document.getElementById('volVal').textContent = `${Math.round(masterVol * 100)}%`;
+      if (masterGain && audioCtx) masterGain.gain.setTargetAtTime(masterVol, audioCtx.currentTime, 0.03);
+    });
+
+    // Export / Import .synth.json
+    document.getElementById('exportBtn').addEventListener('click', () => {
+      const payload = {
+        schemaVersion: '2.0.0',
+        originSynth: 'pedal-steel-prism',
+        musicalContext: { rootHz, mode: currentMode },
+        universalMacros: { energy: swellLevel, tension: Object.values(activePedals).filter(Boolean).length / 5, register: Math.pow(2, barFret / 12), balance: vibDepth },
+        nativeEngines: { 'pedal-steel-prism': { barFret, activePedals } }
+      };
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
+      a.download = 'pedal_steel_prism.synth.json';
+      a.click();
+    });
+
+    document.getElementById('importInput').addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const r = new FileReader();
+      r.onload = () => {
+        try {
+          const d = JSON.parse(r.result);
+          if (d.musicalContext?.rootHz) { const hz = Number(d.musicalContext.rootHz); if (hz >= 20 && hz <= 2000) rootHz = hz; }
+          if (d.universalMacros?.register) { const reg = Number(d.universalMacros.register); if (reg > 0 && Number.isFinite(reg)) barFret = Math.max(0, Math.min(12, Math.log2(reg) * 12)); }
+          updateStringPitches();
+        } catch (_) {}
+      };
+      r.readAsText(file);
+    });
+
+    // Canvas & Sliding Glass Tone-Bar
+    const canvas = document.getElementById('steelCanvas');
+    const ctx = canvas.getContext('2d');
+    let draggingBar = false;
+
+    function resize() {
+      const r = canvas.parentElement.getBoundingClientRect();
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = r.width * dpr;
+      canvas.height = r.height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resize);
+
+    function moveBar(e) {
+      const r = canvas.getBoundingClientRect();
+      const ratio = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+      barFret = ratio * 12;
+      const sIdx = Math.min(5, Math.max(0, Math.floor(((e.clientY - r.top) / r.height) * 6)));
+      stringEnergy[sIdx] = 1.0;
+      updateStringPitches();
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      initAudio();
+      draggingBar = true;
+      canvas.setPointerCapture(e.pointerId);
+      moveBar(e);
+    });
+    canvas.addEventListener('pointermove', (e) => { if (draggingBar) moveBar(e); });
+    canvas.addEventListener('pointerup', () => { draggingBar = false; });
+
+    function draw(now) {
+      const r = canvas.getBoundingClientRect();
+      const w = r.width, h = r.height;
+      ctx.clearRect(0, 0, w, h);
+
+      // Fret markers
+      for (let f = 1; f <= 12; f++) {
+        const fx = (f / 12) * w;
+        ctx.strokeStyle = [3, 5, 7, 12].includes(f) ? 'rgba(56, 189, 248, 0.45)' : 'rgba(148, 163, 184, 0.2)';
+        ctx.lineWidth = f === 12 ? 2.5 : 1;
+        ctx.beginPath();
+        ctx.moveTo(fx, 0);
+        ctx.lineTo(fx, h);
+        ctx.stroke();
+      }
+
+      // 6 Strings with pedal bend deflection
+      for (let i = 0; i < 6; i++) {
+        const sy = ((i + 0.5) / 6) * h;
+        stringEnergy[i] = Math.max(0.15, stringEnergy[i] * 0.985);
+        const bendDiff = getStringSemitone(i) - (BASE_SEMITONES[i] + barFret);
+
+        ctx.strokeStyle = bendDiff !== 0 ? '#38bdf8' : '#cbd5e1';
+        ctx.lineWidth = 3.2 - i * 0.35;
+        ctx.beginPath();
+        for (let x = 0; x <= w; x += 14) {
+          const vib = Math.sin(now * 0.03 + i) * stringEnergy[i] * 4;
+          const bendPull = bendDiff * 4.5 * Math.sin((x / w) * Math.PI);
+          x === 0 ? ctx.moveTo(x, sy + vib - bendPull) : ctx.lineTo(x, sy + vib - bendPull);
+        }
+        ctx.stroke();
+      }
+
+      // Glass Tone-Bar
+      const bx = (barFret / 12) * w;
+      const grad = ctx.createLinearGradient(bx - 12, 0, bx + 12, 0);
+      grad.addColorStop(0, 'rgba(56, 189, 248, 0.15)');
+      grad.addColorStop(0.5, 'rgba(224, 242, 254, 0.85)');
+      grad.addColorStop(1, 'rgba(56, 189, 248, 0.15)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(bx - 10, 14, 20, h - 28);
+
+      requestAnimationFrame(draw);
+    }
+
+    window.onload = () => { resize(); requestAnimationFrame(draw); };
+  </script>
+
+  <!-- Unified SynthAsyncInterop v2 Dock: Patch Sharing, Lineage, Ghost Performer & Live Room Bus -->
+  <footer id="synthInteropDock" class="border-t border-slate-800/90 bg-[#080c14]/95 backdrop-blur px-3 py-2 z-30">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-slate-900 border border-slate-700 mono text-[11px] text-amber-300">
+          <span id="interopBusDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span id="interopLineageBadge">Glide Strings</span>
+        </span>
+        <div class="flex items-center gap-1 bg-slate-900 border border-slate-800 rounded px-2 py-1">
+          <span class="text-[10px] uppercase text-slate-400 mono">Room</span>
+          <input id="interopRoomInput" type="text" value="studio-alpha" class="bg-transparent text-cyan-300 mono text-xs w-24 focus:outline-none" />
+        </div>
+        <button id="interopSyncToggleBtn" class="px-2.5 py-1 rounded bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-300 font-semibold transition">
+          🌐 Match my other tabs: ON
+        </button>
+        <button id="interopGhostBtn" class="px-2.5 py-1 rounded bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/40 text-purple-300 font-medium transition">
+          👻 Ghost hands: OFF
+        </button>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button id="interopShareUrlBtn" class="px-2.5 py-1 rounded bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 font-medium transition">
+          🔗 Send link
+        </button>
+        <button id="interopDownloadBtn" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium transition">
+          ⬇ Save sound
+        </button>
+        <label class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium cursor-pointer transition">
+          ⬆ Load sound
+          <input id="interopUploadInput" type="file" accept=".json" class="hidden" />
+        </label>
+        <span id="interopToast" class="hidden px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 mono text-[11px]">
+          Saved
+        </span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function() {
+      const SYNTH_ID = "pedal-steel-prism";
+      const SYNTH_LABEL = "Glide Strings";
+      let roomName = "studio-alpha";
+      let roomSyncEnabled = true;
+      let ghostActive = false;
+      let ghostStep = 0;
+      let ghostTimer = null;
+
+      let patchLineage = {
+        patchId: Math.random().toString(36).slice(2, 8),
+        parentPatchId: null,
+        originSynth: SYNTH_ID,
+        history: [SYNTH_ID]
+      };
+
+      let importedMorphTimeline = [
+        { step: 0, energy: 0.35, tension: 0.20, register: 1.0, balance: -0.2 },
+        { step: 1, energy: 0.55, tension: 0.35, register: 1.1, balance: 0.0 },
+        { step: 2, energy: 0.80, tension: 0.65, register: 1.25, balance: 0.25 },
+        { step: 3, energy: 0.60, tension: 0.45, register: 1.15, balance: 0.1 },
+        { step: 4, energy: 0.90, tension: 0.80, register: 1.4, balance: -0.3 },
+        { step: 5, energy: 0.45, tension: 0.30, register: 0.9, balance: 0.2 },
+        { step: 6, energy: 0.70, tension: 0.55, register: 1.2, balance: -0.1 },
+        { step: 7, energy: 0.50, tension: 0.25, register: 1.0, balance: 0.0 }
+      ];
+
+      let preservedNativeEngines = {};
+
+      function safeSetControl(el, v) {
+        // Imported tapes/links come from other people: never trust the value.
+        if (!el || v === undefined || v === null || typeof v === 'object' || el.type === 'file') return;
+        if (el.type === 'checkbox') { el.checked = v === true || v === 'true' || v === 1 || v === 'on'; return; }
+        if (el.tagName === 'SELECT') {
+          const opts = Array.from(el.options); if (!opts.length) return;
+          let hit = opts.find(o => o.value === String(v));
+          if (!hit && Number.isFinite(+v)) { let bd = Infinity; opts.forEach(o => { const d = Math.abs(+o.value - +v); if (d < bd) { bd = d; hit = o; } }); }
+          if (hit) el.value = hit.value; return;
+        }
+        if (el.type === 'range' || el.type === 'number') { const n = +v; if (Number.isFinite(n)) el.value = String(n); return; }
+        el.value = String(v).slice(0, 200);
+      }
+      function findControlById(idName) {
+        const list = document.querySelectorAll('select, input');
+        for (let i = 0; i < list.length; i++) {
+          if (list[i].id === idName) return list[i];
+        }
+        return null;
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById('interopToast');
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.remove('hidden');
+        setTimeout(() => el.classList.add('hidden'), 2400);
+      }
+
+      function getRangeSliders() {
+        return Array.from(document.querySelectorAll('input[type="range"]'));
+      }
+
+      function readCurrentControls() {
+        const controls = {};
+        document.querySelectorAll('input[type="range"], select').forEach((el, idx) => {
+          const key = el.id || ('ctrl_' + idx);
+          controls[key] = el.value;
+        });
+        return controls;
+      }
+
+      function extractUniversalMacros() {
+        const sliders = getRangeSliders();
+        const norm = sliders.map(s => {
+          const min = parseFloat(s.min) || 0;
+          const max = parseFloat(s.max) || 1;
+          const val = parseFloat(s.value) || 0;
+          return max > min ? (val - min) / (max - min) : 0.5;
+        });
+        return {
+          energy: Number((norm[0] ?? 0.65).toFixed(3)),
+          tension: Number((norm[1] ?? 0.40).toFixed(3)),
+          register: Number((0.5 + (norm[2] ?? 0.5) * 1.5).toFixed(3)),
+          balance: Number((((norm[3] ?? 0.5) * 2) - 1).toFixed(3))
+        };
+      }
+
+      function extractMusicalContext() {
+        const rootEl = findControlById('rootSelect');
+        const modeEl = findControlById('modeSelect') || findControlById('scaleSelect') || findControlById('tuningSelect');
+        const bpmEl = findControlById('bpmSlider') || findControlById('morphSpeedSlider');
+        return {
+          rootHz: rootEl ? Number(rootEl.value) || 73.42 : 73.42,
+          mode: modeEl ? modeEl.value : 'fifths',
+          bpm: bpmEl ? Number(bpmEl.value) || 116 : 116
+        };
+      }
+
+      function buildEnvelope() {
+        const macros = extractUniversalMacros();
+        const ctx = extractMusicalContext();
+        const nextEngines = Object.assign({}, preservedNativeEngines);
+        nextEngines[SYNTH_ID] = {
+          controls: readCurrentControls(),
+          updatedAt: new Date().toISOString()
+        };
+        return {
+          schemaVersion: '2.0.0',
+          lineage: {
+            patchId: Math.random().toString(36).slice(2, 8),
+            parentPatchId: patchLineage.patchId,
+            originSynth: SYNTH_ID,
+            createdAt: new Date().toISOString(),
+            history: patchLineage.history.concat(
+              patchLineage.history[patchLineage.history.length - 1] === SYNTH_ID ? [] : [SYNTH_ID]
+            )
+          },
+          musicalContext: ctx,
+          universalMacros: macros,
+          morphTimeline: importedMorphTimeline,
+          nativeEngines: nextEngines
+        };
+      }
+
+      function applyUniversalMacrosToSliders(macros) {
+        if (!macros) return;
+        const sliders = getRangeSliders();
+        const targets = [
+          macros.energy ?? 0.6,
+          macros.tension ?? 0.4,
+          ((macros.register ?? 1.0) - 0.5) / 1.5,
+          ((macros.balance ?? 0.0) + 1) / 2
+        ];
+        targets.forEach((normVal, idx) => {
+          const s = sliders[idx];
+          if (!s) return;
+          const min = parseFloat(s.min) || 0;
+          const max = parseFloat(s.max) || 1;
+          const clamped = Math.max(0, Math.min(1, normVal));
+          s.value = String(min + clamped * (max - min));
+          s.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+      }
+
+      function applyEnvelope(data, fromRealtimeBus) {
+        if (!data || typeof data !== 'object') return;
+        if (data.nativeEngines && typeof data.nativeEngines === 'object') {
+          preservedNativeEngines = Object.assign({}, preservedNativeEngines, data.nativeEngines);
+        }
+        if (data.lineage) {
+          const h = Array.isArray(data.lineage.history) ? data.lineage.history.slice(-4) : [data.lineage.originSynth || SYNTH_ID];
+          patchLineage = {
+            patchId: data.lineage.patchId || patchLineage.patchId,
+            parentPatchId: data.lineage.parentPatchId || null,
+            originSynth: data.lineage.originSynth || SYNTH_ID,
+            history: h
+          };
+          const badge = document.getElementById('interopLineageBadge');
+          if (badge) {
+            badge.textContent = SYNTH_LABEL + (h.length > 1 ? ' · remixed' : '');
+          }
+        }
+        if (Array.isArray(data.morphTimeline) && data.morphTimeline.length > 0) {
+          importedMorphTimeline = data.morphTimeline;
+        }
+        if (data.musicalContext) {
+          const rootEl = findControlById('rootSelect');
+          if (rootEl && data.musicalContext.rootHz) {
+            safeSetControl(rootEl, data.musicalContext.rootHz);
+            rootEl.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+          const modeEl = findControlById('modeSelect') || findControlById('scaleSelect');
+          if (modeEl && data.musicalContext.mode) {
+            Array.from(modeEl.options).forEach(opt => {
+              if (opt.value === data.musicalContext.mode) {
+                modeEl.value = data.musicalContext.mode;
+                modeEl.dispatchEvent(new Event('change', { bubbles: true }));
+              }
+            });
+          }
+        }
+        if (!fromRealtimeBus && data.nativeEngines && data.nativeEngines[SYNTH_ID] && data.nativeEngines[SYNTH_ID].controls) {
+          const ctrls = data.nativeEngines[SYNTH_ID].controls;
+          Object.keys(ctrls).forEach(k => {
+            const el = findControlById(k);
+            if (el) {
+              safeSetControl(el, ctrls[k]);
+              el.dispatchEvent(new Event('input', { bubbles: true }));
+              el.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+          });
+        } else if (data.universalMacros) {
+          applyUniversalMacrosToSliders(data.universalMacros);
+        }
+        if (!fromRealtimeBus) {
+          showToast('Sound loaded');
+        }
+      }
+
+      let bc = null;
+      try {
+        if (window.BroadcastChannel) {
+          bc = new BroadcastChannel('sonic_suite_collab_bus');
+          bc.onmessage = (ev) => {
+            const msg = ev.data;
+            if (!roomSyncEnabled || !msg || msg.room !== roomName || msg.sender === SYNTH_ID) return;
+            if (msg.type === 'PATCH_STATE' && msg.envelope) {
+              applyEnvelope(msg.envelope, true);
+              const dot = document.getElementById('interopBusDot');
+              if (dot) {
+                dot.className = 'w-2 h-2 rounded-full bg-cyan-400 shadow-[0_0_8px_#22d3ee]';
+                setTimeout(() => { dot.className = 'w-2 h-2 rounded-full bg-emerald-400'; }, 250);
+              }
+            }
+          };
+        }
+      } catch (_) {}
+
+      function broadcastState() {
+        if (!roomSyncEnabled) return;
+        const env = buildEnvelope();
+        try {
+          if (bc) bc.postMessage({ type: 'PATCH_STATE', room: roomName, sender: SYNTH_ID, envelope: env });
+        } catch (_) {}
+        try {
+          localStorage.setItem('sonic_room_' + roomName, JSON.stringify({ sender: SYNTH_ID, envelope: env, t: Date.now() }));
+        } catch (_) {}
+      }
+
+      let bcastTimeout = null;
+      document.addEventListener('input', (e) => {
+        if (e.target && e.target.id === 'interopRoomInput') {
+          roomName = e.target.value.trim() || 'studio-alpha';
+          return;
+        }
+        if (!e.isTrusted) return;
+        clearTimeout(bcastTimeout);
+        bcastTimeout = setTimeout(broadcastState, 90);
+      });
+
+      const syncBtn = document.getElementById('interopSyncToggleBtn');
+      if (syncBtn) {
+        syncBtn.addEventListener('click', () => {
+          roomSyncEnabled = !roomSyncEnabled;
+          syncBtn.textContent = roomSyncEnabled ? '🌐 Match my other tabs: ON' : '🌐 Match my other tabs: OFF';
+          syncBtn.className = roomSyncEnabled
+            ? 'px-2.5 py-1 rounded bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-300 font-semibold transition'
+            : 'px-2.5 py-1 rounded bg-slate-800 text-slate-400 border border-slate-700 font-medium transition';
+        });
+      }
+
+      const ghostBtn = document.getElementById('interopGhostBtn');
+      if (ghostBtn) {
+        ghostBtn.addEventListener('click', () => {
+          ghostActive = !ghostActive;
+          ghostBtn.textContent = ghostActive ? '👻 Ghost hands: ON' : '👻 Ghost hands: OFF';
+          ghostBtn.className = ghostActive
+            ? 'px-2.5 py-1 rounded bg-purple-500/30 border border-purple-400 text-purple-200 font-semibold transition shadow-md shadow-purple-500/20'
+            : 'px-2.5 py-1 rounded bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/40 text-purple-300 font-medium transition';
+          if (ghostTimer) clearInterval(ghostTimer);
+          if (ghostActive) {
+            ghostTimer = setInterval(() => {
+              const frame = importedMorphTimeline[ghostStep % importedMorphTimeline.length];
+              ghostStep = (ghostStep + 1) % importedMorphTimeline.length;
+              if (frame) applyUniversalMacrosToSliders(frame);
+            }, 650);
+          }
+        });
+      }
+
+      const dlBtn = document.getElementById('interopDownloadBtn');
+      if (dlBtn) {
+        dlBtn.addEventListener('click', () => {
+          const env = buildEnvelope();
+          const blob = new Blob([JSON.stringify(env, null, 2)], { type: 'application/json' });
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = SYNTH_ID + '_' + env.lineage.patchId + '.synth.json';
+          a.click();
+          showToast('Sound saved');
+        });
+      }
+
+      const upInput = document.getElementById('interopUploadInput');
+      if (upInput) {
+        upInput.addEventListener('change', (e) => {
+          const f = e.target.files && e.target.files[0];
+          if (!f) return;
+          const r = new FileReader();
+          r.onload = () => {
+            try { applyEnvelope(JSON.parse(r.result), false); broadcastState(); } catch (_) {}
+          };
+          r.readAsText(f);
+        });
+      }
+
+      // Send link: a sheet with a QR code, Send and Copy
+      function sendPatchLink(url) { window.SonicExport.share({ url: url }); }
+      document.getElementById('interopShareUrlBtn').addEventListener('click', () => {
+        let url;
+        try {
+          url = location.href.split('#')[0] + '#patch=' + btoa(unescape(encodeURIComponent(JSON.stringify(buildEnvelope()))));
+          try { history.replaceState(null, '', url); } catch (_) {}
+        } catch (_) { showToast('Could not make a link'); return; }
+        sendPatchLink(url);
+      });
+
+      window.addEventListener('dragover', (e) => { e.preventDefault(); });
+      window.addEventListener('drop', (e) => {
+        e.preventDefault();
+        const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (!f) return;
+        const r = new FileReader();
+        r.onload = () => {
+          try { applyEnvelope(JSON.parse(r.result), false); broadcastState(); } catch (_) {}
+        };
+        r.readAsText(f);
+      });
+
+      function checkUrlHash() {
+        const h = window.location.hash || '';
+        if (h.startsWith('#patch=')) {
+          try {
+            const raw = decodeURIComponent(escape(atob(h.slice(7))));
+            applyEnvelope(JSON.parse(raw), false);
+          } catch (_) {}
+        }
+      }
+      window.addEventListener('hashchange', checkUrlHash);
+      setTimeout(checkUrlHash, 120);
+    })();
+  </script>
+
+
+<script src="sonic-export.js"></script>
+<!-- TRACKDECK_V3_START -->
+  <section id="trackDeckBar" class="border-t border-slate-800 bg-[#0b101b] px-3 py-2 text-xs">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span class="font-extrabold text-amber-300 uppercase tracking-wider text-[10px] mr-1">📼 Tape deck</span>
+        <button id="tdRecBtn" type="button" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold transition">● Record</button>
+        <button id="tdRedoBtn" type="button" class="hidden px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold transition">↻ Redo mine</button>
+        <button id="tdPlayBtn" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition">▶ Play</button>
+        <button id="tdShareBtn" type="button" class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-semibold transition">🔗 Send tape</button>
+        <label class="cursor-pointer px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 font-semibold transition">
+          📂 Load
+          <input id="tdLoadInput" type="file" accept=".mid,.midi,audio/midi,audio/x-midi,.json" class="hidden" />
+        </label>
+        <button id="tdExportBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold transition">⋯</button>
+      </div>
+      <span id="tdStatus" class="font-mono text-[11px] text-slate-400">Record a take, then add another synth</span>
+    </div>
+    <div id="tdLayersRow" class="max-w-7xl mx-auto flex flex-wrap items-center gap-1.5 mt-1.5"></div>
+  </section>
+<!-- TRACKDECK_V3_END -->
+<script src="sonic-stage.js"></script>
+<script src="sonic-tape-synths.js"></script>
+<script src="sonic-shelf.js"></script>
+<script src="sonic-tape.js"></script>
+</body>
+</html>

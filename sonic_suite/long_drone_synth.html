@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>Long Drone — Sonic Suite</title>
+  <script src="sonic-unlock.js"></script>
+<link rel="stylesheet" href="sonic-page.css" />
+<style>
+  :root { --bg: #0c0a08; --panel: #16120e; --panel2: #241d16; --accent: #f59e0b; }
+  .stage canvas { height: min(100vw, 400px); background: #0a0806; }
+  .hold { display: grid; gap: 8px; margin-top: 10px; } .hold[hidden] { display: none; }
+  .hold label { display: grid; grid-template-columns: 1fr; gap: 2px; font-size: 13px; color: var(--dim); } .hold input { width: 100%; min-height: 32px; accent-color: var(--accent); }
+  .hold span { display: flex; justify-content: space-between; }
+</style>
+<link rel="stylesheet" href="sonic-layout.css" />
+</head>
+<body>
+<script src="sonic-family.js"></script>
+<div class="wrap two tall">
+  <header>
+    <h1>Long Drone <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Two strings and one long note. Turn, lean and tip the phone to change it.</small></h1>
+    <div class="row"><span class="badge">#55</span><a class="home" href="index.html">← All synths</a></div>
+  </header>
+  <section class="panel">
+    <div class="stage under"><canvas id="cv" role="img" aria-label="Two strings inside a ring of eight overtones"></canvas><div class="note" id="note" aria-live="polite"></div></div>
+    <div class="row"><button class="b go" id="moveBtn" type="button" aria-pressed="false">📱 Play by moving</button><button class="b" id="latch" type="button" aria-pressed="false">Keep it going</button><button class="b" id="fwd" type="button" hidden>This way is forward</button></div>
+    <div class="hold" id="hand">
+      <label><span><b>In tune</b><b>Out of tune</b></span><input class="k-lean" type="range" min="0" max="100" value="0" aria-label="How far out of tune the second string is"></label>
+      <label><span><b>Dark</b><b>Bright</b></span><input class="k-tip" type="range" min="-100" max="100" value="0" aria-label="Dark or bright"></label>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <label class="t">Note <select class="k-key" aria-label="Note"></select></label>
+      <label class="t">Height <select class="k-oct" aria-label="How high"><option value="0">Low</option><option value="1">Middle</option><option value="2">High</option></select></label>
+      <label class="t">Strings <select class="k-gap" aria-label="How far apart the strings are"><option value="0">The same</option><option value="1">A fifth apart</option><option value="2">An octave apart</option></select></label>
+    </div>
+    <p class="hint" id="hint"></p>
+  </section>
+</div>
+
+<script src="sonic-export.js"></script>
+<script src="sonic-space.js"></script>
+<script src="sonic-core.js"></script>
+<script src="sonic-page.js"></script>
+<script src="sonic-stage.js"></script>
+<script src="sonic-tilt.js"></script>
+<script>
+/* ============================================================
+   Long Drone — Sonic Suite #55
+   One sound. Each move does one thing, slowly, and always the same thing:
+     lean   the second string goes out of tune. Level is in tune.
+     tip    darker or brighter
+     turn   eight directions, one overtone each (the 2nd to the 9th), fading from one to the next
+   Without the sensors, a finger's place around the ring is the turn, how far out it is is how loud the overtone is, and sliders do the rest.
+   What is recorded is D itself, sampled by the tape deck (sonic-tape-synths.js).
+   ============================================================ */
+const $ = (id) => document.getElementById(id), k = (c) => document.querySelector('.k-' + c), clamp = SonicPage.clamp, NOTE = SonicPage.NOTE;
+const GAP = [1, 1.5, 2], WIDEST = 55;   // cents
+const D = { on: 0, lean: 0, tip: 0, turn: 0, amt: 0.6 }, set = { key: 0, oct: 1, gap: 0 };
+const root = () => 33 + set.key + 3 + set.oct * 12, hz = () => 440 * Math.pow(2, (root() - 69) / 12);
+
+const P = SonicPage({
+  id: 'drone', accent: '#f59e0b', voices: [{ name: 'Drone', color: '#f59e0b' }], bpm: 60, bars: 4, reverb: 0.3, echo: 0, scale: null,
+  hello: 'Record the drone first, then play something else on top of it.', play: () => {}, midi: () => [],
+  params: { get: () => ({ key: set.key, oct: set.oct, gap: set.gap }), set: (p) => { for (const [n, m] of [['key', 11], ['oct', 2], ['gap', 2]]) if (p.has(n)) set[n] = clamp(Math.round(+p.get(n)) || 0, 0, m); shape(); } },
+  onLoad: menus, stage: [{ name: 'Drone', color: '#f59e0b', a: 5 }]
+});
+
+// ---------- the two strings ----------
+let A = null, gone = null;
+function strings() {
+  const seat = P.stage ? P.stage.seat(0) : null; if (A) return A; const c = core.initAudio(), t = c.currentTime, out = c.createGain(), lp = c.createBiquadFilter(), H = 28; out.gain.value = 0; lp.Q.value = 0.8; lp.frequency.value = 500; lp.connect(out); out.connect(seat || core.out());
+  // The second string is quieter and has more of the even overtones, so the two never cancel each other out completely
+  const s = [0, 1].map((i) => { const re = new Float32Array(H + 1), im = new Float32Array(H + 1); for (let n = 1; n <= H; n++) im[n] = Math.pow(n, -1.15) * (i && n % 2 ? 0.7 : 1); const o = c.createOscillator(), g = c.createGain(), p = c.createStereoPanner ? c.createStereoPanner() : c.createGain(); o.setPeriodicWave(c.createPeriodicWave(re, im)); g.gain.value = i ? 0.34 : 0.5; if (p.pan) p.pan.value = i ? 0.4 : -0.4; o.connect(g); g.connect(p); p.connect(lp); o.start(t); return o; });
+  const over = []; for (let n = 0; n < 8; n++) { const o = c.createOscillator(), g = c.createGain(); g.gain.value = 0; o.connect(g); g.connect(out); o.start(t); over.push({ o, g }); }
+  A = { out, lp, s, over, all: s.concat(over.map((x) => x.o)), new: true }; return A;
+}
+function weight(n) { let d = Math.abs(((D.turn - n + 12) % 8) - 4); d = clamp((d - 0.2) / 0.6, 0, 1); return Math.cos(d * Math.PI / 2); }   // all of one near its own direction, both in between
+function cents() { return Math.sign(D.lean) * Math.pow(Math.abs(D.lean), 1.6) * WIDEST; }
+function shape() {   // send D to the sound, slowly
+  if (D.on) { clearTimeout(gone); gone = null; strings(); } if (!A) return;
+  const t = core.ctx().currentTime, f = hz(), quick = A.new, go = (p, v, tc) => { if (quick) p.setValueAtTime(v, t); else p.setTargetAtTime(v, t, tc); }; A.new = false;
+  go(A.s[0].frequency, f, 0.05); go(A.s[1].frequency, f * GAP[set.gap], 0.05); go(A.s[1].detune, cents(), 0.22);
+  go(A.lp.frequency, Math.min(9000, 520 * Math.pow(2, D.tip * 3) * Math.pow(f / 130, 0.4)), 0.35);
+  A.over.forEach((x, n) => { go(x.o.frequency, f * (n + 2), 0.05); go(x.g.gain, weight(n) * D.amt * 0.8 / Math.pow(n + 2, 0.4), 0.3); });
+  A.out.gain.setTargetAtTime(D.on ? 0.52 : 0, t, D.on ? 0.35 : 0.8);
+  if (!D.on && !gone) gone = setTimeout(() => { gone = null; if (D.on || !A) return; const x = A; A = null; x.all.forEach((o) => { try { o.stop(); } catch (e) {} }); x.out.disconnect(); }, 9000);
+}
+
+// ---------- playing ----------
+let fingers = 0, latch = false, tilt = null, moving = false;
+function sound() { const on = fingers > 0 || latch ? 1 : 0; if (on !== D.on) { D.on = on; if (on) { core.initAudio(); core.hit({ a: 0, b: 0 }, 0); } } shape(); }
+function tell(m) { if ($('note').textContent !== m) $('note').textContent = m; }
+function where(p) { if (moving) return; const x = p.x - p.w / 2, y = p.y - p.h / 2, r = Math.min(p.w, p.h) / 2 - 26; if (Math.hypot(x, y) > 14) D.turn = (Math.atan2(x, -y) / (2 * Math.PI) * 8 + 8) % 8; D.amt = clamp(Math.hypot(x, y) / r, 0, 1); }
+P.touch($('cv'), { down: (p) => { fingers++; where(p); sound(); help(); }, move: (p) => { where(p); shape(); }, up: () => { fingers = Math.max(0, fingers - 1); sound(); } });
+window.addEventListener('blur', () => { fingers = 0; sound(); });
+$('latch').onclick = () => { latch = !latch; P.wake(); $('latch').textContent = latch ? '■ Stop' : 'Keep it going'; $('latch').className = 'b' + (latch ? ' on' : ''); $('latch').setAttribute('aria-pressed', String(latch)); sound(); help(); };
+k('lean').oninput = () => { D.lean = k('lean').value / 100; shape(); }; k('tip').oninput = () => { D.tip = k('tip').value / 100; shape(); };
+function flat(v, dead, full) { return Math.sign(v) * clamp((Math.abs(v) - dead) / (full - dead), 0, 1); }
+tilt = SonicTilt({ move: (x) => { moving = true; D.lean = flat(x.lean, 2.5, 50); D.tip = flat(x.tip, 4, 50); D.turn = (x.turn / 45 + 8) % 8; D.amt = 0.8; shape(); } });
+tilt.button($('moveBtn'), { before: () => core.initAudio(), say: tell, change: (on) => { moving = on; if (!on) { D.lean = k('lean').value / 100; D.tip = k('tip').value / 100; shape(); } mode(); } });
+$('fwd').onclick = () => { tilt.home(); tell('This way is forward now.'); };
+function mode() { const m = tilt.on(); $('hand').hidden = m; $('fwd').hidden = !m; $('hint').textContent = m ? 'Turn around and each direction brings in a different overtone. Lean it and one string goes out of tune, so you hear a wobble. Hold it level to stop the wobble. Tip it away for bright and towards you for dark.' : 'Hold your finger inside the ring. Go around it for a different overtone, and further out to make the overtone louder.'; help(); }
+function help() { tell(D.on ? (Math.abs(cents()) < 0.5 ? '' : 'Wobbling ' + wobble().toFixed(1) + ' times a second') : tilt.on() ? 'Put a thumb on the ring' : 'Put a finger on the ring'); }
+function wobble() { const f = hz() * [1, 3, 2][set.gap]; return Math.abs(f * (Math.pow(2, cents() / 1200) - 1)); }
+setInterval(() => { if (D.on) help(); }, 400);
+
+// ---------- settings ----------
+NOTE.forEach((n, i) => k('key').add(new Option(n, i)));
+['key', 'oct', 'gap'].forEach((n) => { k(n).onchange = () => { set[n] = +k(n).value; shape(); core.save(); }; });
+function menus() { ['key', 'oct', 'gap'].forEach((n) => { k(n).value = set[n]; }); }
+
+// ---------- the picture ----------
+let lev = 0, beat = 0;
+P.canvas($('cv'), (c, w, h, dt, t) => {
+  lev += (D.on - lev) * Math.min(1, dt * (D.on ? 3 : 1.4)); const X = w / 2, Y = h / 2, R = Math.min(w, h) / 2 - 26; c.clearRect(0, 0, w, h); beat += wobble() * dt;
+  const warm = (D.tip + 1) / 2, col = 'rgb(' + [Math.round(200 + 55 * warm), Math.round(96 + 140 * warm), Math.round(20 + 180 * warm)].join() + ')';
+  for (let n = 0; n < 8; n++) {   // the ring: the 2nd to the 9th overtone
+    const a = n / 8 * 2 * Math.PI - Math.PI / 2, v = weight(n) * D.amt, g = v * (0.35 + 0.65 * lev); c.strokeStyle = '#3a2f24'; c.lineWidth = 10; c.beginPath(); c.arc(X, Y, R, a - 0.34, a + 0.34); c.stroke();
+    if (g > 0.02) { c.globalAlpha = Math.min(1, g * 1.3); c.strokeStyle = '#fbbf24'; c.beginPath(); c.arc(X, Y, R, a - 0.34, a + 0.34); c.stroke(); c.globalAlpha = 1; }
+    c.fillStyle = v > 0.4 ? '#fff' : '#b9a995'; c.font = (v > 0.4 ? '800 17px' : '600 15px') + ' system-ui,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(NOTE[(root() + Math.round(12 * Math.log2(n + 2))) % 12], X + Math.cos(a) * (R - 24), Y + Math.sin(a) * (R - 24));
+  }
+  const at = D.turn / 8 * 2 * Math.PI - Math.PI / 2; c.fillStyle = '#fff'; c.beginPath(); c.arc(X + Math.cos(at) * R, Y + Math.sin(at) * R, 6, 0, 7); c.fill();
+  const L = R - 46, near = Math.abs(cents()) < 0.5 ? 1 : 0.55 + 0.45 * Math.abs(Math.cos(Math.PI * beat));
+  [0, 1].forEach((i) => {   // level strings are in tune; a leaning one isn't
+    const tilt = i ? D.lean * 0.3 : 0, x0 = i ? 14 : -14, amp = lev * (i ? 8 : 10) * near; c.save(); c.translate(X + x0, Y + L); c.rotate(tilt); c.translate(0, -L); c.strokeStyle = i ? '#fcd9a0' : col; c.lineWidth = i ? 2 : 3;
+    for (const s of [1, -1]) { c.globalAlpha = lev > 0.03 ? 0.75 : 0.5; c.beginPath(); for (let y = -L; y <= L; y += 6) { const u = (y + L) / (2 * L); c.lineTo(s * amp * (Math.sin(u * Math.PI) + 0.35 * D.amt * Math.sin(u * Math.PI * (2 + Math.round(D.turn) % 8))) * (0.8 + 0.2 * Math.sin(t * 19 + i)), y); } c.stroke(); }
+    c.globalAlpha = 1; c.fillStyle = '#e7d3b5'; c.beginPath(); c.arc(0, -L, 3.5, 0, 7); c.arc(0, L, 3.5, 0, 7); c.fill(); c.restore();
+  });
+});
+menus(); mode();
+</script>
+<script src="sonic-tape-synths.js"></script>
+<script src="sonic-shelf.js"></script>
+<script src="sonic-tape.js"></script>
+</body>
+</html>

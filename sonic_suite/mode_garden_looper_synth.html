@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>Note Garden — Sonic Suite</title>
+  <script src="sonic-unlock.js"></script>
+  <script src="sonic-space.js"></script>
+<link rel="stylesheet" href="sonic-page.css">
+<style>
+  body { --accent: #a78bfa; --bg: #0b1020; --panel: #131a2e; --panel2: #1f2947; }
+  #pads { display: grid; gap: 7px; user-select: none; -webkit-user-select: none; touch-action: none; }
+  .pad { height: clamp(66px, 11vh, 100px); border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 800; font-size: 17px; border: 1px solid rgba(255,255,255,.08); transition: transform .06s, filter .12s, box-shadow .12s; position: relative; min-width: 0; }
+  .pad small { font-size: 12px; font-weight: 600; opacity: .8; }
+  .pad.root::after { content: ''; position: absolute; top: 6px; right: 7px; width: 7px; height: 7px; border-radius: 99px; background: rgba(255,255,255,.9); }
+  .pad.hit { transform: scale(.94); filter: brightness(1.6) saturate(1.2); box-shadow: 0 0 18px currentColor; }
+  .pad.ghost { filter: brightness(1.35); box-shadow: 0 0 14px currentColor; }
+  .hidden { display: none !important; }
+  .voices { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; width: 100%; } .voices button { font: inherit; font-size: 15px; font-weight: 700; min-height: 48px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); cursor: pointer; touch-action: manipulation; } .voices button.on { background: var(--accent); color: #14101c; border-color: transparent; }
+  .keys { display: none; } @media (hover: hover) and (min-width: 700px) { .keys { display: block; } }
+  label.bpm { flex: 1 1 100%; } label.t.bpm input { flex: 1; width: auto; min-width: 0; } label.bpm b { width: 30px; text-align: right; color: var(--text); }
+  #tuneRow .sp-ctl { flex: 1 1 130px; min-width: 0; min-height: 44px; } #tuneRow .sp-ctl input { flex: 1; min-width: 0; accent-color: var(--accent) !important; }
+  #toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: #111827; border: 1px solid var(--line); padding: 10px 16px; border-radius: 12px; font-size: 14px; opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 50; } #toast.show { opacity: 1; }
+</style>
+<link rel="stylesheet" href="sonic-layout.css">
+</head>
+<body>
+<script src="sonic-family.js"></script>
+<div class="wrap two">
+  <header><h1>Note Garden <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Every pad fits with every other one</small></h1><div class="row"><span class="badge">#25</span><a class="home" href="index.html">← All synths</a></div></header>
+
+  <section class="panel">
+    <div id="pads"></div>
+    <p class="hint">Hold a pad for longer notes. The dot marks the home note.</p>
+    <p class="hint keys">On a keyboard, 1 to 7, Q to U and A to J play the three rows.</p>
+    <div class="voices" id="voiceRow" style="margin-top:10px"></div>
+  </section>
+
+  <section class="panel row" aria-label="Key, mode and tempo" id="tuneRow">
+    <label class="t">Key <select id="rootSelect"></select></label>
+    <label class="t wide">Notes <select id="modeSelect"></select><i id="moodLabel" hidden></i></label>
+    <label class="t">Tuning <select id="tuneSelect"><option value="just">Pure</option><option value="equal">Piano</option></select></label>
+    <label class="t bpm">BPM <input id="bpmSlider" type="range" min="20" max="140" value="84" /> <b id="bpmVal">84</b></label>
+    <label class="t"><input id="droneToggle" type="checkbox" /> Low hum</label>
+    <button id="shareBtn" class="b sc-setup" type="button">🔗 Send this</button>
+  </section>
+
+<script src="sonic-export.js"></script>
+<!-- TRACKDECK_V3_START -->
+  <section id="trackDeckBar" class="panel">
+    <div class="row" style="justify-content: space-between;">
+      <div class="row">
+        <span class="tdlabel">📼 Tape deck</span>
+        <button id="tdRecBtn" type="button">● Record</button>
+        <button id="tdRedoBtn" type="button" class="hidden">↻ Redo mine</button>
+        <button id="tdPlayBtn" type="button">▶ Play</button>
+        <button id="tdShareBtn" type="button">🔗 Send tape</button>
+        <label class="filebtn">📂 Load <input id="tdLoadInput" type="file" accept=".mid,.midi,audio/midi,audio/x-midi,.json" class="hidden" /></label>
+        <button id="tdExportBtn" type="button">⋯</button>
+      </div>
+      <span id="tdStatus" style="font: 11px ui-monospace, Menlo, monospace; color: var(--dim);">Pick a sound, tap the pads, then tap Record.</span>
+    </div>
+    <div id="tdLayersRow"></div>
+  </section>
+<!-- TRACKDECK_V3_END -->
+</div>
+<div id="toast"></div>
+
+<script src="sonic-export.js"></script>
+<script>
+/* ============================================================
+   Note Garden — Sonic Suite #25
+   A mode-locked pad synth.
+   ============================================================ */
+
+// ---------- Musical tables ----------
+const NOTE_NAMES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
+// 5-limit just ratios per semitone above the root
+const JUST = [1, 16/15, 9/8, 6/5, 5/4, 4/3, 45/32, 3/2, 8/5, 5/3, 9/5, 15/8];
+const MODES = {
+  open3: { name: 'Fifths', mood: 'open', g: 0, steps: [0, 5, 7] },
+  majch: { name: 'Major chord', mood: 'happy', g: 0, steps: [0, 4, 7] },
+  minch: { name: 'Minor chord', mood: 'sad', g: 0, steps: [0, 3, 7] },
+  lydian: { name: 'Lydian', mood: 'dreamy', g: 1, steps: [0, 2, 4, 6, 7, 9, 11] },
+  ionian: { name: 'Major', mood: 'happy', g: 1, steps: [0, 2, 4, 5, 7, 9, 11] },
+  mixolydian: { name: 'Mixolydian', mood: 'sunny', g: 1, steps: [0, 2, 4, 5, 7, 9, 10] },
+  dorian: { name: 'Dorian', mood: 'smooth', g: 1, steps: [0, 2, 3, 5, 7, 9, 10] },
+  aeolian: { name: 'Minor', mood: 'sad', g: 1, steps: [0, 2, 3, 5, 7, 8, 10] },
+  phrygian: { name: 'Phrygian', mood: 'shadowy', g: 2, steps: [0, 1, 3, 5, 7, 8, 10] },
+  majpenta: { name: 'Major pentatonic', mood: "can't miss", g: 1, steps: [0, 2, 4, 7, 9] },
+  minpenta: { name: 'Minor pentatonic', mood: 'cool', g: 1, steps: [0, 3, 5, 7, 10] },
+  hirajoshi: { name: 'Hirajoshi', mood: 'misty', g: 2, steps: [0, 2, 3, 7, 8] },
+  blues: { name: 'Blues', mood: 'bluesy', g: 1, steps: [0, 3, 5, 6, 7, 10] },
+  desert: { name: 'Phrygian dominant', mood: 'desert', g: 2, steps: [0, 1, 4, 5, 7, 8, 10] },
+  spooky: { name: 'Harmonic minor', mood: 'spooky', g: 2, steps: [0, 2, 3, 5, 7, 8, 11] },
+  insen: { name: 'In Sen', mood: 'moonlit', g: 2, steps: [0, 1, 5, 7, 10] },
+  whole: { name: 'Whole tone', mood: 'floating', g: 2, steps: [0, 2, 4, 6, 8, 10] },
+  hung: { name: 'Hungarian minor', mood: 'mysterious', g: 2, steps: [0, 2, 3, 6, 7, 8, 11] }
+};
+const MODE_KEYS = Object.keys(MODES);
+const ROWS = 3;                         // octaves of pads
+const C3 = 130.8128;
+
+const VOICES = [
+  { id: 'bell',  name: '🔔 Glass Bell', color: '#a78bfa' },
+  { id: 'keys',  name: '🎹 Soft Keys',  color: '#34d399' },
+  { id: 'pad',   name: '☁️ Cloud Pad',  color: '#60a5fa' },
+  { id: 'pluck', name: '🪕 Low Pluck',  color: '#fbbf24' }
+];
+
+// ---------- State ----------
+const state = {
+  root: 2, mode: 'dorian', tune: 'just', bpm: 84,
+  voice: 0, drone: false
+};
+function stepDur() { return 60 / state.bpm / 4; }
+
+function degreesPerRow() { return MODES[state.mode].steps.length; }
+function degToHz(deg, octaveShift) {
+  const steps = MODES[state.mode].steps;
+  const n = steps.length;
+  const oct = Math.floor(deg / n) + (octaveShift || 0);
+  const semi = steps[((deg % n) + n) % n];
+  const rootHz = C3 * Math.pow(2, state.root / 12);
+  const ratio = state.tune === 'just' ? JUST[semi] : Math.pow(2, semi / 12);
+  return rootHz * ratio * Math.pow(2, oct);
+}
+// ---------- Audio engine ----------
+const space = SonicSpace({ mount: document.getElementById('tuneRow'), rev: .34, echo: .22, onChange: () => updateHash() });
+let audioCtx = null, masterGain = null, preFilter = null, reverb = null, revGain = null, delay = null, delayGain = null, comp = null;
+let droneNodes = null;
+
+SonicSpace.warm(3.2, 2.6);
+
+function initAudio() {
+  if (audioCtx) { if (audioCtx.state === 'suspended') audioCtx.resume(); return; }
+  try { if (navigator.audioSession) navigator.audioSession.type = navigator.audioSession.type === 'play-and-record' ? 'play-and-record' : 'playback'; } catch (e) {}
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  // Older iOS: a playing <audio> element lets Web Audio ignore the silent switch.
+  if (!navigator.audioSession) {
+    try {
+      const a = document.createElement('audio');
+      a.setAttribute('x-webkit-airplay', 'deny');
+      a.loop = true; a.preload = 'auto';
+      a.src = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAAAAAAAA';
+      a.play().catch(function () {});
+    } catch (e) {}
+  }
+  comp = audioCtx.createDynamicsCompressor();
+  comp.threshold.value = -14; comp.knee.value = 12; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.2;
+  masterGain = audioCtx.createGain(); masterGain.gain.value = 0.85;
+  preFilter = audioCtx.createBiquadFilter(); preFilter.type = 'lowpass'; preFilter.frequency.value = 7200; preFilter.Q.value = 0.3;
+  reverb = audioCtx.createConvolver(); SonicSpace.fill(reverb, 3.2, 2.6);
+  revGain = audioCtx.createGain(); revGain.gain.value = 0.34;
+  delay = audioCtx.createDelay(3); delay.delayTime.value = stepDur() * 3;
+  const fb = audioCtx.createGain(); fb.gain.value = 0.32;
+  const dlp = audioCtx.createBiquadFilter(); dlp.type = 'lowpass'; dlp.frequency.value = 2400;
+  delayGain = audioCtx.createGain(); delayGain.gain.value = 0.22;
+  const panL = audioCtx.createStereoPanner ? audioCtx.createStereoPanner() : null;
+  preFilter.connect(comp);
+  preFilter.connect(reverb); reverb.connect(revGain); revGain.connect(comp);
+  preFilter.connect(delay); delay.connect(dlp); dlp.connect(fb); fb.connect(delay);
+  if (panL) { panL.pan.value = -0.45; dlp.connect(panL); panL.connect(delayGain); } else { dlp.connect(delayGain); }
+  delayGain.connect(comp);
+  comp.connect(masterGain); masterGain.connect(audioCtx.destination);
+  space.bind(audioCtx, revGain, delayGain);
+  setDrone(state.drone);
+}
+
+let activeVoices = [];
+function track(nodes, endTime) {
+  activeVoices.push({ nodes, endTime });
+  const now = audioCtx.currentTime;
+  activeVoices = activeVoices.filter(v => v.endTime > now);
+  if (activeVoices.length > 28) {
+    const old = activeVoices.shift();
+    old.nodes.forEach(n => { try { n.stop(); } catch (e) {} });
+  }
+}
+
+function env(g, t, a, peak, d, sustain, rel, dur) {
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(peak, t + a);
+  g.gain.exponentialRampToValueAtTime(Math.max(0.0001, peak * sustain), t + a + d);
+  const off = Math.max(t + a + d, t + dur);
+  g.gain.setValueAtTime(Math.max(0.0001, peak * sustain), off);
+  g.gain.exponentialRampToValueAtTime(0.0001, off + rel);
+  return off + rel + 0.05;
+}
+
+function playNote(voiceIdx, deg, time, lenSteps) {
+  if (!audioCtx) return;
+  const t = Math.max(time, audioCtx.currentTime);
+  const dur = Math.max(1, lenSteps || 1) * stepDur();
+  const v = VOICES[voiceIdx].id;
+  const out = audioCtx.createGain();
+  const pan = audioCtx.createStereoPanner ? audioCtx.createStereoPanner() : null;
+  const n = degreesPerRow();
+  if (pan) { pan.pan.value = ((deg % n) / Math.max(1, n - 1) - 0.5) * 0.6; out.connect(pan); pan.connect(preFilter); } else out.connect(preFilter);
+
+  if (v === 'bell') {
+    const f = degToHz(deg, 1);
+    const car = audioCtx.createOscillator(), mod = audioCtx.createOscillator(), mg = audioCtx.createGain();
+    car.frequency.value = f; mod.frequency.value = f * 2;
+    mg.gain.setValueAtTime(f * 2.2, t); mg.gain.exponentialRampToValueAtTime(f * 0.08, t + 1.1);
+    mod.connect(mg); mg.connect(car.frequency); car.connect(out);
+    const end = env(out, t, 0.004, 0.22, 2.2, 0.0006, 0.3, 0);
+    car.start(t); mod.start(t); car.stop(end); mod.stop(end);
+    track([car, mod], end);
+  } else if (v === 'keys') {
+    const f = degToHz(deg, 0);
+    const o1 = audioCtx.createOscillator(), o2 = audioCtx.createOscillator(), mod = audioCtx.createOscillator(), mg = audioCtx.createGain(), lp = audioCtx.createBiquadFilter();
+    o1.type = 'sine'; o2.type = 'triangle'; o1.frequency.value = f; o2.frequency.value = f * 2; o2.detune.value = 4;
+    mod.frequency.value = f; mg.gain.setValueAtTime(f * 1.2, t); mg.gain.exponentialRampToValueAtTime(f * 0.05, t + 0.35);
+    mod.connect(mg); mg.connect(o1.frequency);
+    const g2 = audioCtx.createGain(); g2.gain.value = 0.18;
+    lp.type = 'lowpass'; lp.frequency.setValueAtTime(3800, t); lp.frequency.exponentialRampToValueAtTime(900, t + 1.2);
+    o1.connect(lp); o2.connect(g2); g2.connect(lp); lp.connect(out);
+    const end = env(out, t, 0.006, 0.24, 1.4, 0.25, 0.45, dur);
+    [o1, o2, mod].forEach(o => { o.start(t); o.stop(end); });
+    track([o1, o2, mod], end);
+  } else if (v === 'pad') {
+    const f = degToHz(deg, 0);
+    const lp = audioCtx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.6;
+    lp.frequency.setValueAtTime(500, t); lp.frequency.linearRampToValueAtTime(1600, t + 0.6);
+    const oscs = [-9, 0, 9].map(c => { const o = audioCtx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = c; o.connect(lp); return o; });
+    const sub = audioCtx.createOscillator(); sub.type = 'sine'; sub.frequency.value = f / 2; const sg = audioCtx.createGain(); sg.gain.value = 0.6; sub.connect(sg); sg.connect(lp);
+    lp.connect(out);
+    const end = env(out, t, 0.35, 0.075, 0.4, 0.8, 1.4, Math.max(dur, 0.5));
+    oscs.concat([sub]).forEach(o => { o.start(t); o.stop(end); });
+    track(oscs.concat([sub]), end);
+  } else { // pluck: soft bass, an octave down
+    const f = degToHz(deg, -1);
+    const o = audioCtx.createOscillator(), o2 = audioCtx.createOscillator(), lp = audioCtx.createBiquadFilter();
+    o.type = 'sawtooth'; o2.type = 'sine'; o.frequency.value = f; o2.frequency.value = f;
+    lp.type = 'lowpass'; lp.Q.value = 4;
+    lp.frequency.setValueAtTime(f * 9, t); lp.frequency.exponentialRampToValueAtTime(f * 1.5, t + 0.28);
+    const g2 = audioCtx.createGain(); g2.gain.value = 0.7;
+    o.connect(lp); o2.connect(g2); g2.connect(out); lp.connect(out);
+    const end = env(out, t, 0.004, 0.2, 0.5, 0.2, 0.18, dur);
+    o.start(t); o2.start(t); o.stop(end); o2.stop(end);
+    track([o, o2], end);
+  }
+}
+
+function playClick(time, down) {
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.frequency.value = down ? 1760 : 1175;
+  g.gain.setValueAtTime(0.0001, time); g.gain.linearRampToValueAtTime(down ? 0.16 : 0.09, time + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, time + 0.05);
+  o.connect(g); g.connect(comp); o.start(time); o.stop(time + 0.06);
+}
+
+function setDrone(on) {
+  state.drone = on;
+  if (!audioCtx) return;
+  const now = audioCtx.currentTime;
+  if (droneNodes) {
+    const d = droneNodes; droneNodes = null;
+    d.g.gain.cancelScheduledValues(now); d.g.gain.setTargetAtTime(0.0001, now, 0.4);
+    setTimeout(() => d.oscs.forEach(o => { try { o.stop(); } catch (e) {} }), 2500);
+  }
+  if (!on) return;
+  const g = audioCtx.createGain(); g.gain.value = 0.0001; g.gain.setTargetAtTime(0.05, now, 0.8);
+  const lp = audioCtx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 700;
+  const lfo = audioCtx.createOscillator(), lg = audioCtx.createGain(); lfo.frequency.value = 0.07; lg.gain.value = 250; lfo.connect(lg); lg.connect(lp.frequency);
+  const r = degToHz(0, -1), fifth = r * (state.tune === 'just' ? 1.5 : Math.pow(2, 7 / 12));
+  const oscs = [[r, -5], [r, 5], [fifth, 0], [r * 2, 3]].map(([f, c]) => { const o = audioCtx.createOscillator(); o.type = 'triangle'; o.frequency.value = f; o.detune.value = c; o.connect(lp); o.start(); return o; });
+  lfo.start(); oscs.push(lfo);
+  lp.connect(g); g.connect(preFilter);
+  droneNodes = { g, oscs };
+}
+
+const held = new Map();   // pointerId/key -> { deg, ev, startAbs }
+function padDown(id, deg) {
+  initAudio();
+  playNote(state.voice, deg, audioCtx.currentTime, 2);
+  flashPad(deg, VOICES[state.voice].color, true);
+  const len = window.SonicTape && SonicTape.note();   // on a recording, the note gets its length when the finger comes off
+  if (len) held.set(id, { len, t0: audioCtx.currentTime });
+}
+function padUp(id) {
+  const h = held.get(id); held.delete(id);
+  if (!h) return;
+  const n = Math.max(1, Math.min(16, Math.round((audioCtx.currentTime - h.t0) / stepDur()))); h.len(2, n, n * stepDur());
+}
+
+// ---------- UI ----------
+const $ = (id) => document.getElementById(id);
+let toastTimer = null;
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2200); }
+
+function buildPads() {
+  const n = degreesPerRow();
+  const pads = $('pads'); pads.innerHTML = '';
+  pads.style.gridTemplateColumns = `repeat(${n}, minmax(0, 1fr))`;
+  const steps = MODES[state.mode].steps;
+  for (let row = ROWS - 1; row >= 0; row--) {
+    for (let i = 0; i < n; i++) {
+      const deg = row * n + i;
+      const hue = (i / n) * 300 + 250;
+      const p = document.createElement('div');
+      p.className = 'pad' + (i === 0 ? ' root' : '');
+      p.dataset.deg = deg; p.dataset.hue = String(Math.round(hue % 360)); p.dataset.row = String(row);
+      p.style.background = `linear-gradient(160deg, hsl(${hue % 360} 70% ${30 + row * 7}%), hsl(${(hue + 30) % 360} 65% ${20 + row * 6}%))`;
+      p.style.color = `hsl(${hue % 360} 90% 70%)`;
+      const nm = spell(i);
+      p.innerHTML = `<span style="color:#fff">${nm}</span><small style="color:#e2e8f0">${i + 1}</small>`;
+      pads.appendChild(p);
+    }
+  }
+}
+// Spell scale notes so each letter appears once (D Lydian has G♯, not A♭).
+const LETTERS = 'CDEFGAB', LETTER_SEMI = [0, 2, 4, 5, 7, 9, 11];
+const ROOT_LETTER = [0, 0, 1, 2, 2, 3, 3, 4, 5, 5, 6, 6];   // C C♯ D E♭ E F F♯ G A♭ A B♭ B
+const ACC = { 0: '', 1: '♯', 2: '𝄪', 11: '♭', 10: '𝄫' };
+function spell(i) {
+  const steps = MODES[state.mode].steps;
+  const target = (state.root + steps[i]) % 12;
+  if (steps.length !== 7) return NOTE_NAMES[target];
+  const letter = (ROOT_LETTER[state.root] + i) % 7;
+  const diff = (target - LETTER_SEMI[letter] + 12) % 12;
+  return (diff in ACC) ? LETTERS[letter] + ACC[diff] : NOTE_NAMES[target];
+}
+function padEl(deg) { return document.querySelector(`.pad[data-deg="${deg}"]`); }
+function flashPad(deg, color, live) {
+  const el = padEl(deg); if (!el) return;
+  const cls = live ? 'hit' : 'ghost';
+  el.classList.add(cls); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove(cls), live ? 140 : 160);
+}
+
+// Pointer handling (multi-touch, slide between pads)
+const pointerPad = new Map();
+$('pads').addEventListener('pointerdown', (e) => {
+  const p = e.target.closest('.pad'); if (!p) return;
+  e.preventDefault();
+  try { $('pads').setPointerCapture(e.pointerId); } catch (_) {}
+  pointerPad.set(e.pointerId, p.dataset.deg);
+  padDown('p' + e.pointerId, Number(p.dataset.deg));
+});
+$('pads').addEventListener('pointermove', (e) => {
+  if (!pointerPad.has(e.pointerId)) return;
+  const el = document.elementFromPoint(e.clientX, e.clientY);
+  const p = el && el.closest && el.closest('.pad');
+  if (p && p.dataset.deg !== pointerPad.get(e.pointerId)) {
+    padUp('p' + e.pointerId);
+    pointerPad.set(e.pointerId, p.dataset.deg);
+    padDown('p' + e.pointerId, Number(p.dataset.deg));
+  }
+});
+['pointerup', 'pointercancel'].forEach(t => $('pads').addEventListener(t, (e) => { pointerPad.delete(e.pointerId); padUp('p' + e.pointerId); }));
+
+// Keyboard: rows 1-7 (top), Q-U (middle), A-J (bottom)
+const KEYROWS = ['1234567', 'qwertyu', 'asdfghj'];
+document.addEventListener('keydown', (e) => {
+  if (e.repeat || e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
+  const k = e.key.toLowerCase();
+  for (let r = 0; r < 3; r++) {
+    const i = KEYROWS[r].indexOf(k);
+    if (i >= 0 && i < degreesPerRow()) { padDown('k' + k, (2 - r) * degreesPerRow() + i); return; }
+  }
+  if (k === ' ') { e.preventDefault(); document.getElementById('tdPlayBtn').click(); }
+});
+document.addEventListener('keyup', (e) => padUp('k' + e.key.toLowerCase()));
+
+function buildVoices() {
+  const row = $('voiceRow'); row.innerHTML = '';
+  VOICES.forEach((v, i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = v.name;
+    b.className = i === state.voice ? 'on' : ''; b.setAttribute('aria-pressed', i === state.voice);
+    b.onclick = () => { state.voice = i; buildVoices(); initAudio(); playNote(i, 0, audioCtx.currentTime, 2); };
+    row.appendChild(b);
+  });
+}
+
+// ---------- Share links: key, mode, tuning, tempo and every layer ----------
+let hashTimer = null;
+function addSpace(p) { Object.entries(space.get()).forEach(([k, v]) => p.set(k, v)); }
+function updateHash() {
+  clearTimeout(hashTimer);
+  hashTimer = setTimeout(() => {
+    const p = new URLSearchParams();
+    p.set('v', '1'); p.set('key', String(state.root)); p.set('mode', state.mode); p.set('tune', state.tune);
+    p.set('bpm', String(state.bpm));
+    addSpace(p);
+    history.replaceState(null, '', '#' + p.toString());
+  }, 150);
+}
+function loadFromHash() {
+  const h = location.hash.replace(/^#/, ''); if (!h) return false;
+  const p = new URLSearchParams(h);
+  if (p.get('v') !== '1') return false;
+  const key = Number(p.get('key')); if (key >= 0 && key < 12) state.root = key;
+  if (MODES[p.get('mode')]) state.mode = p.get('mode');
+  if (p.get('tune') === 'equal' || p.get('tune') === 'just') state.tune = p.get('tune');
+  const bpm = Number(p.get('bpm')); if (bpm >= 20 && bpm <= 140) state.bpm = bpm;
+  space.set(p);
+  return true;
+}
+
+function shareThis() {
+  updateHash(); clearTimeout(hashTimer);
+  const p = new URLSearchParams(); p.set('v', '1'); p.set('key', String(state.root)); p.set('mode', state.mode); p.set('tune', state.tune); p.set('bpm', String(state.bpm)); addSpace(p);
+  history.replaceState(null, '', '#' + p.toString());
+  const url = location.href;
+  const text = `Jam with me in ${NOTE_NAMES[state.root]} ${MODES[state.mode].name}`;
+  SonicExport.share({ title: 'Note Garden', text, url });
+}
+
+// ---------- Controls ----------
+function fillSelects() {
+  const rs = $('rootSelect'); rs.innerHTML = NOTE_NAMES.map((n, i) => `<option value="${i}">${n}</option>`).join('');
+  const ms = $('modeSelect'); ms.innerHTML = ['Simple', 'Moods', 'Far-out'].map((label, g) => `<optgroup label="${label}">` + MODE_KEYS.filter(k => MODES[k].g === g).map(k => `<option value="${k}">${MODES[k].mood[0].toUpperCase() + MODES[k].mood.slice(1)} (${MODES[k].name})</option>`).join('') + '</optgroup>').join('');
+}
+function syncControls() {
+  $('rootSelect').value = String(state.root); $('modeSelect').value = state.mode; $('tuneSelect').value = state.tune;
+  $('bpmSlider').value = String(state.bpm); $('bpmVal').textContent = state.bpm;
+  $('moodLabel').textContent = MODES[state.mode].mood;
+}
+function retune() { buildPads(); syncControls(); if (state.drone) setDrone(true); updateHash(); }
+
+$('rootSelect').onchange = (e) => { state.root = Number(e.target.value); retune(); };
+$('modeSelect').onchange = (e) => { state.mode = e.target.value; retune(); };
+$('tuneSelect').onchange = (e) => { state.tune = e.target.value; retune(); };
+$('bpmSlider').oninput = (e) => { state.bpm = Number(e.target.value); $('bpmVal').textContent = state.bpm; if (delay) delay.delayTime.setTargetAtTime(stepDur() * 3, audioCtx.currentTime, 0.1); updateHash(); };
+$('droneToggle').onchange = (e) => { initAudio(); setDrone(e.target.checked); };
+
+$('shareBtn').onclick = shareThis;
+
+window.addEventListener('hashchange', () => { if (loadFromHash()) { retune(); } });
+
+// ---------- Boot ----------
+fillSelects();
+loadFromHash();
+syncControls(); buildPads(); buildVoices();
+</script>
+
+<script src="sonic-stage.js"></script>
+<script src="sonic-tape-synths.js"></script>
+<script src="sonic-shelf.js"></script>
+<script src="sonic-tape.js"></script>
+</body>
+</html>

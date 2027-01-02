@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>Dusty Crate — Sonic Suite</title>
+  <script src="sonic-unlock.js"></script>
+<link rel="stylesheet" href="sonic-page.css" />
+<style>
+  :root { --accent: #fbbf24; }
+  .stage canvas { height: 400px; } .stage .note { bottom: auto; top: 14px; }
+  #moves { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; } #how { display: flex; gap: 12px; align-items: center; margin-top: 8px; } #how canvas { flex: 0 0 132px; width: 132px; height: 70px; border-radius: 10px; background: #0f0d15; } #how p { margin: 0; } @media (max-width: 360px) { #echoRow label { padding: 6px 5px; gap: 4px; } #echoRow select { padding: 5px 0; } }
+  #about { min-height: 38px; } .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; } .pair label.t, .pair .sp-ctl { gap: 8px; } .pair input, .pair select { flex: 1; min-width: 0; width: 100%; } @media (min-width: 700px) and (max-width: 999px) { #echoRow { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  #main button { min-height: 54px; font-size: 15px; padding: 8px 4px; } #mute { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } #mute.on { background: #be123c; color: #fff; } label.b { display: flex; align-items: center; justify-content: center; min-height: 48px; border-radius: 12px; background: var(--panel2); border: 1px solid var(--line); font-size: 14px; font-weight: 700; cursor: pointer; }
+  #song label.slide b { width: 44px; } #song label.slide span { flex-basis: 48px; } .echo { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); } .echo b { font-size: 13px; } .echo .sp-ctl { font-size: 13px; }
+</style>
+<link rel="stylesheet" href="sonic-layout.css">
+</head>
+<body>
+<script src="sonic-family.js"></script>
+<div class="wrap two tall">
+  <header>
+    <h1>Dusty Crate <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Slow beats that keep going. Scratch over the top.</small></h1>
+    <div class="row"><span class="badge">#52</span><a class="home" href="index.html">← All synths</a></div>
+  </header>
+  <section class="panel">
+    <div class="stage"><canvas id="cv" aria-label="A record player. Rub the record to scratch, or tap the brass buttons to play the horn."></canvas><div class="note" id="note">Drop the needle, or rub the record to scratch</div></div>
+    <div class="pair" id="main"><button class="b go" id="go" type="button">▶ Drop the needle</button><button class="b" id="mute" type="button">Hold to mute</button></div>
+    <div class="row" style="margin-top:8px"><label class="t wide">Record <select></select></label><button class="b" id="flip" type="button">🎲 Surprise me</button><span class="badge" id="sidev"></span></div>
+    <div class="pair" style="grid-template-columns:minmax(0,1fr)"><label class="b" id="pick" for="file">Play a song from this device</label></div><input id="file" type="file" accept="audio/*,.mp3,.m4a,.wav,.aac,.flac" hidden />
+    <div id="song" hidden>
+      <label class="slide"><span>Place</span><input type="range" min="0" max="1000" value="0" /><b>0:00</b></label>
+      <label class="slide"><span>Speed</span><input type="range" min="-16" max="16" value="0" /><b>0%</b></label>
+      <div class="pair"><button class="b" id="mark" type="button">Mark this spot</button><button class="b" id="back" type="button">Back to the spot</button><button class="b" id="eject" type="button" style="grid-column:1/-1">Take the song off</button></div>
+    </div>
+    <p class="hint" id="about"></p>
+    <div class="row" style="margin-top:8px"><button class="b" id="own" type="button" hidden></button></div>
+    <div class="pair" id="feel"><label class="t">Swing <input id="swing" type="range" min="0" max="10" /></label><label class="t">Lazy <input id="lazy" type="range" min="0" max="10" /></label><label class="t">Dust <input id="dust" type="range" min="0" max="10" /></label></div>
+    <div class="row" id="parts" style="margin-top:8px"></div>
+    <div class="echo"><b>Scratch moves</b><div id="moves"></div><div id="how"><canvas id="shape" aria-hidden="true"></canvas><p class="hint" id="howto"></p></div></div>
+    <div class="echo"><b>Echo</b><div class="pair" id="echoRow"><label class="t">Repeats <input id="ring" type="range" min="0" max="10" /></label><label class="t">Timing <select><option value="2">Quick</option><option value="3">Bouncy</option><option value="4">Even</option><option value="6">Slow</option></select></label><button class="b" id="throw" type="button">Echo burst</button></div></div>
+    <div class="row" id="sleep" style="margin-top:8px"></div>
+    <div class="row" id="seats" style="margin-top:8px"></div>
+    <p class="hint">Hold the mute button, or the letter M, while you rub the record to chop the sound. Tap a part to take it out and tap again to bring it back. Swing plays every other step late, so it bounces. Lazy keeps the kick on time and lets the snare and hats drag behind it. In the scratch pictures, up is forward, down is back, and a gap means the sound is cut. Tap Echo burst just after a snare or a note to hear it repeat.</p>
+  </section>
+</div>
+
+<script src="sonic-export.js"></script>
+<script src="sonic-space.js"></script>
+<script src="sonic-core.js"></script>
+<script src="sonic-page.js"></script>
+<script src="sonic-stage.js"></script>
+<script src="sonic-drift.js"></script>
+<script src="sonic-records.js"></script>
+<script src="sonic-feel.js"></script>
+<script src="sonic-vinyl.js"></script>
+<script>
+/* ============================================================
+   Dusty Crate — Sonic Suite #52
+   A slow beat that keeps going. The record number picks the drums, the bass
+   line and the chords, and parts drop out and come back every eight bars.
+   Or pick one of the named records: beats written here in the style of somebody
+   (nothing is copied from their songs), each with its own drums, tempo and lead.
+   Loop event: a = chord step 0-15, 16-31 horn, 32-36 drums, 48-63 bass, 64-65 scratch, 66 echo burst, 67-72 scratch moves; b = loudness 0-31.
+   73 = mute; b = how long, b squared / 60 sixteenths.
+   A song from the phone plays through sonic-vinyl.js. Scratching it records the same scratch events, so a tape has the scratches and never the song.
+   ============================================================ */
+const $ = (id) => document.getElementById(id), clamp = SonicPage.clamp, rr = SonicPage.rr;
+const VOICES = [{ name: '🎹 Electric piano', color: '#fbbf24' }, { name: '🎻 Strings', color: '#fda4af' }, { name: '🗣 Voices', color: '#c4b5fd' }, { name: '🥂 Vibes', color: '#7dd3fc' }];
+const KIND = ['keys', 'pad', 'choir', 'glass'], PARTS = ['Drums', 'Bass', 'Chords', 'Horn', 'Scratches'], DRUMS = ['kick', 'snare', 'hat', 'rim', 'openhat'];
+let side = 33, parts = 31, swung = 5, lazy = 0, dust = 4, spin = 0, spun = 0, push = 0, thump = 0, lit = [0, 0, 0, 0, 0], horn = Array(8).fill(0), pat = null, now16 = 0, rec = 0, ring = 3, gap = 3;
+const recSel = document.querySelector('#main ~ .row label select'), gapSel = document.querySelector('#echoRow select');
+
+const RECORDS = SonicRecords.crate;   // the named ones, in sonic-records.js
+// ---------- Scratch moves ----------
+// Each push of the record: [starts at, lasts, 1 forward or -1 back, the bits where the sound is on (0 to 1 of the push)]. In 16ths.
+const ON = [[0, 1]], chop = (n, w) => Array.from({ length: n }, (_, i) => [i / n, (i + w) / n]);
+const MOVES = [
+  { name: 'Baby', say: 'Push the record forward, then pull it back. The sound stays on the whole time. Everybody starts with this one.', go: [[0, 1, 1, ON], [1, 1, -1, ON], [2, 1, 1, ON], [3, 1, -1, ON]] },
+  { name: 'Forward', say: 'Push forward with the sound on. Cut the sound while you pull back, so nobody hears you rewind.', go: [[0, 1, 1, ON], [1, 1, -1, []], [2, 1, 1, ON], [3, 1, -1, []]] },
+  { name: 'Tear', say: 'Like a baby scratch, but stop for a moment halfway through the pull back. You hear three sounds, not two.', go: [[0, 1.4, 1, ON], [1.5, 1.05, -1, ON], [2.75, 1.15, -1, ON]] },
+  { name: 'Chirp', say: 'Do a quick baby scratch and cut the sound each time your hand changes direction. It sounds like a bird.', go: [[0, 1, 1, [[0, .55]]], [1, 1, -1, [[.45, 1]]], [2, 1, 1, [[0, .55]]], [3, 1, -1, [[.45, 1]]]] },
+  { name: 'Transformer', say: 'Drag the record slowly and flick the sound on and off. It was named after the noise in a 1980s robot cartoon.', go: [[0, 2, 1, chop(4, .55)], [2, 2, -1, chop(4, .55)]] },
+  { name: 'Crab', say: 'Push once and run your fingers across the fader, one after another, as if you were snapping them. You get a burst of quick clicks.', go: [[0, 1.5, 1, chop(4, .5)], [2, 1.5, -1, chop(4, .5)]] }
+];
+const pushed = (k, x) => .12 + .88 * Math.sin(Math.PI * Math.min(1, x)) ** (k === 4 ? .5 : .8);   // how fast the hand is going, x of the way through a push
+function scratchMove(k, vel, t) {
+  const c = core.ctx(), sd = core.stepDur(), N = 24; t = Math.max(t, c.currentTime);
+  MOVES[k].go.forEach(([at, len, dir, on]) => {
+    if (!on.length) return;
+    const t0 = t + at * sd, L = len * sd * .97, slow = k === 4 ? .62 : 1, curve = (lo, hi) => Float32Array.from({ length: N }, (_, i) => lo + (hi - lo) * pushed(k, i / (N - 1)) * slow);
+    const g = c.createGain(), o1 = c.createOscillator(), o2 = c.createOscillator(), n = c.createBufferSource(), nf = c.createBiquadFilter(), v1 = c.createBiquadFilter(), v2 = c.createBiquadFilter(), ng = c.createGain();
+    g.gain.value = 0; on.forEach(([a, b]) => { const A = t0 + a * L, B = t0 + b * L; g.gain.setValueAtTime(0, A); g.gain.linearRampToValueAtTime(.5 * vel, A + .003); g.gain.setValueAtTime(.5 * vel, Math.max(A + .004, B - .005)); g.gain.linearRampToValueAtTime(0, B); });
+    o1.type = o2.type = 'sawtooth'; o2.detune.value = 9; [o1, o2].forEach(o => { o.frequency.setValueCurveAtTime(curve(70, dir > 0 ? 330 : 280), t0, L); o.connect(v1); o.connect(v2); });
+    [[v1, 380, 1250], [v2, 900, 2900]].forEach(([f, lo, hi]) => { f.type = 'bandpass'; f.Q.value = 3.2; f.frequency.setValueCurveAtTime(curve(lo, dir > 0 ? hi : hi * .85), t0, L); f.connect(g); });   // two peaks, so it sounds a bit like a voice saying "ah"
+    n.buffer = core.noise(); n.loop = true; nf.type = 'bandpass'; nf.Q.value = 1.2; nf.frequency.setValueCurveAtTime(curve(500, 4200), t0, L); ng.gain.value = .35; n.connect(nf); nf.connect(ng); ng.connect(g); g.connect(core.out());
+    [o1, o2, n].forEach(x => { x.start(t0); x.stop(t0 + L + .02); });
+  });
+}
+const part = (i) => i === 3 && rec ? RECORDS[rec - 1].leadName : PARTS[i];
+const on1 = (list, bar) => list[bar % list.length];
+const swing = () => swung * .032;   // how late every other sixteenth is, in steps
+
+const P = SonicPage({
+  id: 'crate', accent: '#fbbf24', voices: VOICES, bpm: 78, bars: 4, reverb: .24, reverbSeconds: 2.6, echo: .16, scale: 'dorian', key: 2, low: 48, selfPlaying: true,
+  hello: 'Drop the needle, then tap Record to keep some of it.',
+  play: (v, ev, t) => { const [i, hi] = seat(ev.a); P.stage.play(i, hi, () => sound(v, ev, t)); }, onStep: step,
+  stageAt: document.getElementById('seats'), stage: [{ name: 'Kick', color: '#fca5a5', a: 0, pin: 1 }, { name: 'Snare', color: '#fdba74', a: 32 }, { name: 'Hats', color: '#fde047', a: 5 }, { name: 'Bass', color: '#86efac', a: 18, pin: 1 }, { name: 'Chords', color: '#7dd3fc', a: 27 }, { name: 'Horn', color: '#c4b5fd', a: 9 }, { name: 'Scratches', color: '#f9a8d4', a: 23 }],
+  midiPrograms: [4, 48, 52, 11],
+  midi: (v, ev) => { const late = ev.step % 2 ? swing() : 0, vol = ev.b / 31; return ev.a >= 64 ? [] : ev.a >= 48 ? [{ n: P.midi(ev.a - 48) - 24, len: 3, v: vol, p: 33, late }] : ev.a >= 32 ? [{ drum: true, n: DRUMS[ev.a - 32] || 'hat', v: vol, late }] : ev.a >= 16 ? [{ n: P.midi(ev.a - 16) + 12, len: 5, v: vol, p: 59, late }] : [{ n: P.midi(ev.a), len: v === 0 || v === 3 ? 6 : 14, v: vol, late }]; },
+  onPlayed: (v, ev) => seen(ev.a),
+  params: {
+    get: () => ({ side, parts, lazy: swung, lz: lazy, dust, rec, ring, gap }),
+    set: (p) => { const n = (k, a, b, d) => { if (!p.has(k)) return d; const x = Math.round(+p.get(k)); return x === x ? clamp(x, a, b) : d; }; side = n('side', 1, 9999, side); parts = n('parts', 0, 31, parts); swung = n('lazy', 0, 10, swung); lazy = n('lz', 0, 10, 0);   /* in a link, lazy means Swing, from before there were two sliders */ dust = n('dust', 0, 10, dust); rec = n('rec', 0, RECORDS.length, 0); ring = n('ring', 0, 10, 3); gap = n('gap', 2, 6, 3); pat = null; }
+  },
+  onLoad: () => sync(), preview: () => { [0, 2, 4, 6].forEach(d => P.now(d, 20)); }, shareText: () => 'Put this record on.'
+});
+const core = P.core;
+const D = SonicDrift(P, { go: $('go'), labels: ['▶ Drop the needle', '■ Lift the needle'], row: $('sleep'), tell, alive: () => core.isPlaying() || !!(window.SonicTape && SonicTape.recording()),   // the tape's count-in stops the clock for a moment
+   begin: () => { if (V) V.play(true); pat = null; now16 = -1; if (!core.isPlaying()) core.play(); }, end: (ringOut) => { if (V) V.play(false); if (!ringOut && core.isPlaying()) core.stop(); },
+  bedTo: () => bedGain(), bed: [{ crackle: true, type: 'lowpass', f: 6500, level: () => dust * .035 }, { type: 'bandpass', f: 3200, q: .3, level: () => dust * .0012 }, { f: 90, level: () => dust * .004 }] });
+
+// ---------- Mute ----------
+let bedOut = null, held = null, V = null, song = null;   // V plays the song from the phone, when there is one
+function bedGain() { if (!bedOut) { bedOut = core.ctx().createGain(); bedOut.connect(window.masterGain); } return bedOut; }
+const cuts = () => [core.dry().gain, bedGain().gain];
+function cutAt(t, len) { t = Math.max(t, core.ctx().currentTime); cuts().forEach(g => { g.setTargetAtTime(0, t, .002); g.setTargetAtTime(1, t + len, .002); }); }   // a mute played back off a tape
+function mute(on) {
+  if (on === !!held) return; $('mute').classList.toggle('on', on); const c = core.initAudio(), t = c.currentTime;
+  cuts().forEach(g => { g.cancelScheduledValues(t); g.setTargetAtTime(on ? 0 : 1, t, .002); });
+  if (on) { P.wake(); held = { t, e: core.hit({ a: 73, b: 31 }, 0) }; } else { if (held.e) held.e.b = clamp(Math.round(Math.sqrt((t - held.t) / core.stepDur() * 60)), 1, 31); held = null; }
+}
+const seat = (a) => a === 66 ? [6, .5] : a >= 64 ? [6, .5] : a >= 48 ? [3, .5] : a >= 32 ? [[0, 1, 2, 1, 2][a - 32] || 0, .5] : a >= 16 ? [5, (a - 16) / 9] : [4, a / 9];   // which part it is, and how high the note is
+function lead(kind, f, vel, t) {   // what plays the tune on each named record
+  if (kind === 'bell') P.bell(t, f * 2, [[1, .13, 1.8], [3.01, .035, .7], [5.9, .015, .25]], vel, -.2);
+  else if (kind === 'piano') { [[1, .12, 1.5], [2, .045, .9], [3, .02, .5], [4.02, .01, .3]].forEach(([r, p, l]) => P.osc(t, { f: f * r, peak: p * vel, a: .003, r: l, pan: -.2 })); P.hiss(t, { f: 1800, q: .8, peak: .025 * vel, a: .001, r: .02, pan: -.2 }); }
+  else if (kind === 'pluck') { P.osc(t, { type: 'sawtooth', f, peak: .085 * vel, a: .002, r: .75, lp: 4200, lpTo: 700, lpT: .3, pan: -.2 }); P.osc(t, { type: 'square', f: f * 2, peak: .02 * vel, a: .002, r: .4, lp: 5000, lpTo: 1200, pan: -.2 }); }
+  else if (kind === 'saw') P.osc(t, { f: f * .94, to: f, glide: .14, peak: .11 * vel, a: .12, hold: .5, r: .6, vib: [5.8, 28], pan: -.2 });
+  else if (kind === 'flute') { P.osc(t, { f: f * .985, to: f, glide: .06, peak: .11 * vel, a: .06, hold: .3, r: .35, vib: [5, 9], pan: -.2 }); P.hiss(t, { f: f * 2, q: 3, peak: .03 * vel, a: .02, hold: .15, r: .2, pan: -.2 }); }
+  else [-9, 8].forEach((c, i) => P.osc(t, { type: 'triangle', f: f * Math.pow(2, c / 1200), peak: .07 * vel, a: .04, hold: .4, r: .7, lp: 1900, vib: [1.1 + i * .3, 16], pan: i ? .1 : -.35 }));
+}
+function sound(v, ev, t) {
+  const vel = Math.max(.08, ev.b / 31); if (ev.step % 2) t += swing() * core.stepDur();   // a loop keeps its notes on the grid, so the lateness goes back on here
+  const a = ev.a, R = RECORDS[rec - 1], K = R && R.kit;
+  if (a === 73) cutAt(t, ev.b * ev.b / 60 * core.stepDur());
+  else if (a >= 67) { if (MOVES[a - 67]) scratchMove(a - 67, vel, t); }
+  else if (a === 66) core.throwEcho(t, core.stepDur() * 4);
+  else if (K && a === 32) { P.osc(t, { f: K.kick[0], to: K.kick[1], glide: .09, peak: .66 * vel, a: .002, hold: .04, r: K.kick[2] }); P.hiss(t, { ft: 'lowpass', f: 1100, peak: .12 * vel, r: .025 }); }
+  else if (K && a === 33) { const [f, nf, len, loud] = K.snare; P.osc(t, { type: 'triangle', f, to: f * .78, glide: .05, peak: .2 * vel, a: .001, r: len * .7 }); P.hiss(t, { f: nf, q: .55, peak: loud * vel, a: .001, r: len }); P.hiss(t, { ft: 'lowpass', f: 700, peak: .11 * vel, r: len * .5 }); }
+  else if (K && a === 34) P.hiss(t, { f: K.hat[0], q: .9, peak: .12 * vel, a: .001, r: K.hat[1], pan: .2 });
+  else if (R && a >= 16 && a < 32 && R.lead !== 'horn') lead(R.lead, P.hz(a - 16) * 2, vel, t);
+  else if (a === 32) { P.osc(t, { f: 128, to: 47, glide: .085, peak: .62 * vel, a: .002, hold: .05, r: .3 }); P.hiss(t, { ft: 'lowpass', f: 900, peak: .12 * vel, r: .03 }); }
+  else if (a === 33) { P.osc(t, { type: 'triangle', f: 212, to: 168, glide: .05, peak: .2 * vel, a: .001, r: .12 }); P.hiss(t, { f: 1900, q: .5, peak: .5 * vel, a: .001, r: .21 }); P.hiss(t, { ft: 'lowpass', f: 700, peak: .12 * vel, r: .1 }); }
+  else if (a === 34) P.hiss(t, { f: 7600, q: .9, peak: .11 * vel, a: .001, r: .045, pan: .2 });
+  else if (a === 35) { P.osc(t, { f: 820, to: 640, glide: .02, peak: .14 * vel, a: .001, r: .045, pan: -.3 }); P.hiss(t, { f: 2400, q: 2, peak: .12 * vel, r: .03, pan: -.3 }); }
+  else if (a === 36) P.hiss(t, { f: 7000, q: .7, peak: .08 * vel, a: .002, hold: .04, r: .26, pan: .2 });
+  else if (a >= 64) { const up = a === 64; P.hiss(t, { f: up ? 700 : 2600, to: up ? 3000 : 600, glide: .13, q: 3.5, peak: .3 * vel, a: .008, hold: .04, r: .1 }); P.osc(t, { type: 'sawtooth', f: up ? 150 : 520, to: up ? 560 : 130, glide: .14, peak: .06 * vel, a: .008, hold: .05, r: .08, lp: 1700 }); }
+  else if (a >= 48) { const f = P.hz(a - 48) / 4; P.osc(t, { f: f * 1.02, to: f, glide: .05, peak: .34 * vel, a: .008, hold: .22, r: .38 }); P.osc(t, { type: 'triangle', f, peak: .16 * vel, a: .006, hold: .15, r: .3, lp: 420, lpTo: 130 }); }
+  else if (a >= 16) { const f = P.hz(a - 16) * 2; [[1, 0], [1.004, .02]].forEach(([m, d]) => P.osc(t + d, { type: 'sawtooth', f: f * m * .985, to: f * m, glide: .09, peak: .035 * vel, a: .07, hold: .35, r: .5, lp: 1150, lpTo: 700, q: 2.2, vib: [5.2, 11], pan: -.2 })); }
+  else D.tone(KIND[v] || 'keys', t, { f: P.hz(a), vel: vel * .62, len: v === 1 || v === 2 ? core.stepDur() * 17.6 : 3.2, pan: ((a * 3) % 5 - 2) / 6, dark: .35 });
+}
+
+// ---------- What is on the record ----------
+function press() {
+  if (rec) { const R = RECORDS[rec - 1]; pat = { ...R, seed: rec * 1013, named: true }; return; }
+  const r = D.rng(side), pick = (a) => a[Math.floor(r() * a.length)], n = P.scale().length;
+  pat = {
+    kick: pick(['x......x..x.....', 'x.........x..x..', 'x..x......x.....', 'x......xx.......', 'x.....x...x....x']), snare: pick(['....x.......x...', '....x.......x..g', '....x..g....x...', '....x..g.g..x...']),
+    hat: pick(['x.x.x.x.x.x.x.x.', 'x.xxx.x.x.xxx.x.', '..x...x...x...x.', 'x.x.x.xxx.x.x.x.']), rim: pick(['................', '..........x.....', '...x......x.....']),
+    roots: pick([[0, 0, 3, 3], [0, 5, 3, 4], [0, 0, 5, 4], [0, 3, 0, 6], [0, 2, 3, 3], [0, 0, 0, 0]]).map(d => d % n),
+    bass: pick([[[0, 0], [7, 0], [10, 4]], [[0, 0], [3, 0], [10, 2]], [[0, 0], [6, 4], [8, 0], [14, -1]], [[0, 0], [10, 0], [13, 2]]]), chord: pick([[0], [0, 10], [2], [0, 7]]),
+    tune: Array.from({ length: 5 }, (_, i) => [i * 6 + Math.floor(r() * 3) * 2, 4 + Math.floor(r() * 6)]), seed: Math.floor(r() * 1e6)
+  };
+}
+function playing(bar) {   // which parts are in: they arrive one by one, then come and go every eight bars
+  const s = Math.floor(bar / 8), r = D.rng(pat.seed + s * 7919), k = [r(), r(), r(), r()];
+  if (!s && pat.named) return [true, true, true, bar >= 2, true];   // a named record starts with the whole beat, so you know at once which it is
+  if (!s) return [bar >= 4, bar >= 2, true, false, false];
+  return [k[0] > .13 || bar % 8 >= 4, k[1] > .16 || bar % 8 >= 2, k[2] > .15, k[3] > .42, true];
+}
+function step(abs, t) {
+  if (song || abs < 0 || !D.running() || !P.live()) return; if (!pat) press();
+  const s = abs % 16, bar = Math.floor(abs / 16), on = playing(bar).map((x, i) => x && !!(parts & 1 << i)), n = P.scale().length, root = pat.roots[bar % 4], late = s % 2 ? swing() * core.stepDur() : 0, r = D.rng(pat.seed + abs * 31), last = bar % 8 === 7;
+  const is = (p, c) => (pat.named ? on1(p, bar) : p)[s] === c;
+  const put = (a, b, more) => { const at = t + late + (more || 0) + SonicFeel.lazy({ 33: 'back', 34: 'top', 35: 'back', 36: 'top' }[a], lazy, core.stepDur()); P.put(a, clamp(Math.round(b), 1, 31), at); D.show(at, () => seen(a)); };
+  if (on[0]) {
+    if (is(pat.kick, 'x') && !(last && s > 8)) put(32, 27); if (is(pat.snare, 'x')) put(33, 25); else if (is(pat.snare, 'g')) put(33, 7);
+    if (is(pat.hat, 'o')) put(36, 17); else if (is(pat.hat, 'x')) put(!pat.named && s === 14 && bar % 2 ? 36 : 34, (s % 4 ? 12 : 19) + r() * 6); if (is(pat.rim, 'x')) put(35, 15); if (last && s === 15) put(33, 13);
+  }
+  if (on[1] && pat.named) on1(pat.bass, bar).forEach(([at, d, b]) => { if (at === s) put(48 + clamp(root + d < 0 ? root + d + n : root + d, 0, 15), b); });
+  else if (on[1]) pat.bass.forEach(([at, d]) => { if (at === s) put(48 + root + (d < 0 ? (n - 1) : d >= 5 ? n : d === 4 ? Math.min(4, n - 1) : d), s ? 19 : 25); });
+  if (on[2] && pat.named && pat.chord.includes(s)) pat.stack.forEach((k, i) => put(clamp(root + k, 0, 15), (s === pat.chord[0] ? 22 : 13) - i, i * .012));
+  else if (on[2] && pat.chord.includes(s)) [0, 2, 4, 6].forEach((k, i) => { let d = root + k; while (d > n + 3) d -= n; put(d, (s === pat.chord[0] ? 21 : 13) - i, i * .012); });
+  if (on[3] && pat.named) pat.tune.forEach(([at, d]) => { if ((bar % 4) * 16 + s === at) put(16 + d, 20); });
+  else if (on[3]) pat.tune.forEach(([at, d]) => { if ((bar % 4) * 16 + s === at + 32) put(16 + Math.min(15, (d % n) + (d >= n ? n : 0)), 20); });
+  if (on[4] && last && (s === 8 || s === 10 || s === 11 || s === 14)) put(s % 4 ? 64 : 65, 14);
+}
+let hand = null;   // the move the record is doing in the picture
+function seen(a) { if (a === 73) return; if (a >= 67) { lit[4] = 1; if (MOVES[a - 67]) hand = { k: a - 67, t: performance.now(), step: core.stepDur() * 1000 }; return; } if (a === 66) { burst = 1; return; } if (a === 32) thump = 1; if (a >= 64) { lit[4] = 1; push += a === 64 ? .5 : -.5; } else if (a >= 48) lit[1] = 1; else if (a >= 32) lit[0] = 1; else if (a >= 16) { lit[3] = 1; horn[(a - 16) % 8] = 1; } else lit[2] = 1; }
+
+// ---------- Touch: rub the record, or tap the horn buttons ----------
+const TURN = 3.49;   // how far a real record turns in a second
+let rubs = 0, spot = 0, at = 0, rate = 0;
+const cv = $('cv'), geo = (w, h) => ({ x: w * .43, y: h * .42, r: Math.min(w * .39, h * .385), by: h - 34 });
+P.touch(cv, {
+  down: (p) => { tell(''); const g = geo(p.w, p.h); if (p.y > g.by - 26) { const k = clamp(Math.floor(p.x / p.w * 8), 0, 7); P.now(16 + k, 22); horn[k] = 1; return { k }; } return Math.hypot(p.x - g.x, p.y - g.y) < g.r ? (V && V.grab(true), rubs++, { a: Math.atan2(p.y - g.y, p.x - g.x), sum: 0, all: 0 }) : {}; },
+  up: (p) => { if (p.data && p.data.a != null && !--rubs && V) V.grab(false); },
+  move: (p) => {
+    if (!p.data) return; const g = geo(p.w, p.h); if (p.data.k != null) { const k = clamp(Math.floor(p.x / p.w * 8), 0, 7); if (k !== p.data.k) { p.data.k = k; P.now(16 + k, 20); horn[k] = 1; } return; } if (p.data.a == null) return;
+    const a = Math.atan2(p.y - g.y, p.x - g.x); let d = a - p.data.a; if (d > Math.PI) d -= 6.2832; if (d < -Math.PI) d += 6.2832; p.data.a = a; spin += d; if (d * p.data.sum < 0) p.data.sum = 0; p.data.sum += d; spun = .25; if (V) { p.data.all += d; V.turn(p.data.all / TURN); }
+    if (Math.abs(p.data.sum) > .28) { const k = p.data.sum > 0 ? 64 : 65; V ? core.hit({ a: k, b: 24 }, 0) : P.now(k, 24); lit[4] = 1; p.data.sum = 0; }
+  }
+});
+let burst = 0;
+function tell(m) { $('note').textContent = m; $('note').style.opacity = m ? 1 : 0; }
+
+// ---------- Picture ----------
+function label(c, r) {   // two lines if the name is long
+  if (song) { song.lines.forEach((x, i) => c.fillText(x, 0, r * (.17 + i * .09))); return; }
+  if (!rec) { c.fillText('No. ' + side, 0, r * .22); return; }
+  const words = RECORDS[rec - 1].name.split(' '), cut = words.length > 2 ? 2 : 1, l = words.join(' ').length > 8 && words.length > 1 ? [words.slice(0, cut).join(' '), words.slice(cut).join(' ')] : [words.join(' ')];
+  l.forEach((x, i) => c.fillText(x, 0, r * (.17 + i * .09)));
+}
+P.canvas(cv, (c, w, h, dt, now) => {
+  D.frame(); const g = geo(w, h), on = D.running(), col = VOICES[core.voice].color; spun = Math.max(0, spun - dt); let held = false; if (hand) { const x = (performance.now() - hand.t) / hand.step; held = x < 4; if (held) { const g0 = MOVES[hand.k].go.find(q => x >= q[0] && x < q[0] + q[1]); if (g0 && !song) spin += dt * g0[2] * pushed(hand.k, (x - g0[0]) / g0[1]) * (hand.k === 4 ? 4 : 8); } else hand = null; shape(held ? x / 4 : null); }
+  if (song) { if (!rubs) spin += dt * rate * TURN; } else if (on && !spun && !held) spin += dt * 2.6; spin += push * dt * 6; push *= Math.exp(-dt * 8); thump *= Math.exp(-dt * 9);
+  const bg = c.createLinearGradient(0, 0, w, h); bg.addColorStop(0, '#5a3d2b'); bg.addColorStop(1, '#2c1c14'); c.fillStyle = bg; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(0,0,0,.14)'; c.lineWidth = 1.5; for (let i = 0; i < 14; i++) { c.beginPath(); for (let x = 0; x <= w; x += 20) { const y = i * h / 13 + Math.sin(x * .012 + i * 2) * 5; x ? c.lineTo(x, y) : c.moveTo(x, y); } c.stroke(); }
+  const lg = c.createRadialGradient(w * .8, 0, 10, w * .8, 0, w); lg.addColorStop(0, 'rgba(255,205,120,.30)'); lg.addColorStop(1, 'rgba(255,205,120,0)'); c.fillStyle = lg; c.fillRect(0, 0, w, h);
+  c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.arc(g.x + 4, g.y + 7, g.r + 8, 0, 7); c.fill(); c.fillStyle = '#9ca3af'; c.beginPath(); c.arc(g.x, g.y, g.r + 7, 0, 7); c.fill(); c.fillStyle = '#374151'; for (let i = 0; i < 64; i++) { const a = i / 64 * 6.283 + spin; c.beginPath(); c.arc(g.x + Math.cos(a) * (g.r + 4), g.y + Math.sin(a) * (g.r + 4), 1.3, 0, 7); c.fill(); }
+  c.save(); c.translate(g.x, g.y); c.fillStyle = '#100e12'; c.beginPath(); c.arc(0, 0, g.r, 0, 7); c.fill(); c.lineWidth = 1; for (let r = g.r * .4; r < g.r - 3; r += 4.5) { c.strokeStyle = `rgba(255,255,255,${.035 + (Math.floor(r) % 5 ? 0 : .05)})`; c.beginPath(); c.arc(0, 0, r, 0, 7); c.stroke(); }
+  [[-.95, .13], [2.19, .10]].forEach(([a, o]) => { c.fillStyle = `rgba(255,240,215,${o})`; c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, g.r - 2, a, a + .42); c.fill(); }); c.rotate(spin);
+  c.fillStyle = col; c.beginPath(); c.arc(0, 0, g.r * (.35 + thump * .012), 0, 7); c.fill(); c.fillStyle = '#1c1410'; c.textAlign = 'center'; c.font = `800 ${Math.round(g.r * .105)}px system-ui`; c.fillText('HDVG', 0, -g.r * .16); c.font = `600 ${Math.round(g.r * .08)}px system-ui`; label(c, g.r); c.fillStyle = '#f5f5f4'; c.beginPath(); c.arc(0, 0, 4.5, 0, 7); c.fill(); c.restore();
+  if (burst > .02) { for (let i = 1; i < 5; i++) { c.strokeStyle = `rgba(251,191,36,${burst * .5 / i})`; c.lineWidth = 3; c.beginPath(); c.arc(g.x, g.y, g.r * (.36 + (1 - burst) * .3 + i * .1), 0, 7); c.stroke(); } burst *= Math.exp(-dt * 1.6); }
+  // tone arm
+  const ax = w * .9, ay = h * .1, tr = song ? (on || at ? g.r * (.95 - .5 * at / V.secs) : g.r * 1.17) : on ? g.r * .8 : g.r * 1.17, ta = -.12, nx = g.x + Math.cos(ta + .5) * tr, ny = g.y + Math.sin(ta + .5) * tr; c.fillStyle = '#4b5563'; c.beginPath(); c.arc(ax, ay, 21, 0, 7); c.fill(); c.fillStyle = '#d1d5db'; c.beginPath(); c.arc(ax, ay, 12, 0, 7); c.fill(); c.strokeStyle = '#e5e7eb'; c.lineWidth = 5; c.lineCap = 'round'; c.beginPath(); c.moveTo(ax, ay); c.lineTo(ax + 3, h * .4); c.lineTo(nx, ny); c.stroke(); c.save(); c.translate(nx, ny); c.rotate(Math.atan2(ny - h * .4, nx - ax)); c.fillStyle = '#111827'; rr(c, -4, -7, 24, 14, 3); c.fill(); c.restore();
+  if (!song) lit = lit.map((v, i) => { const x = w - 15, y = h * .5 + i * 17; c.fillStyle = `rgba(251,191,36,${.16 + v * .84})`; c.beginPath(); c.arc(x, y, 4, 0, 7); c.fill(); c.fillStyle = `rgba(255,245,225,${.5 + v * .5})`; c.font = '600 10px system-ui'; c.textAlign = 'right'; c.fillText(part(i), x - 9, y + 3.5); return v * Math.exp(-dt * 6); });
+  for (let k = 0; k < 8; k++) { const bw = w / 8, x = k * bw + 3; horn[k] *= Math.exp(-dt * 4); c.fillStyle = '#d6a545'; rr(c, x, g.by - 20 + horn[k] * 3, bw - 6, 44, 9); c.fill(); c.fillStyle = `rgba(255,255,255,${.12 + horn[k] * .6})`; c.fill(); c.fillStyle = '#2c1c14'; c.font = '700 13px system-ui'; c.textAlign = 'center'; c.fillText(P.name(k), x + bw / 2 - 3, g.by + 7 + horn[k] * 3); }
+});
+
+// ---------- Controls ----------
+PARTS.forEach((_, i) => { const b = document.createElement('button'); b.className = 'b'; b.type = 'button'; b.textContent = part(i); b.onclick = () => { parts ^= 1 << i; sync(); core.save(); }; $('parts').appendChild(b); });
+function sync() { $('swing').value = swung; $('lazy').value = lazy; $('dust').value = dust; $('sidev').textContent = 'No. ' + side; $('sidev').hidden = !!rec; recSel.value = rec; $('ring').value = ring; gapSel.value = String(gap); if (!gapSel.value) { gap = 3; gapSel.value = '3'; } core.echo(gap, ring * .075 + .025);
+  const R = RECORDS[rec - 1]; if (song) return; $('about').textContent = R ? `${tuning(R.bpm, R.key, R.scale)}. ${R.say} To hear the real thing, look for ${R.hear}.` : 'A beat made up from its number. The same number always plays the same beat.';
+  [...$('parts').children].forEach((b, i) => { const v = !!(parts & 1 << i); b.textContent = part(i); b.classList.toggle('on', v); b.setAttribute('aria-pressed', String(v)); }); }
+$('swing').oninput = () => { swung = +$('swing').value; core.save(); }; $('lazy').oninput = () => { lazy = +$('lazy').value; core.save(); }; $('dust').oninput = () => { dust = +$('dust').value; D.level(); core.save(); };
+recSel.add(new Option('A made-up one', 0)); { const g = document.createElement('optgroup'); l = document.createElement('optgroup'); g.label = 'In the style of'; l.label = 'Lo-fi'; RECORDS.forEach((R, i) => (SonicRecords.lofi.includes(R) ? l : g).appendChild(new Option(R.name, i + 1))); recSel.append(l, g); }
+$('echoRow').insertBefore($('spEcho').parentNode, $('ring').parentNode); $('spEcho').previousSibling.textContent = 'Amount ';   // the shared Echo slider, up here with the rest
+function slide(id, v) { const e = $(id); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }
+function tapeSpeed() { const b = SonicTape.beat(); return b ? b.bpm : +(document.getElementById('tdSpeedNow') || {}).textContent.replace(/\D/g, '') || 0; }
+function ownTune() { const R = RECORDS[rec - 1]; if (R) { core.setTempo(R.bpm); P.key = R.key; P.setScale(R.scale); } }
+const tuning = (bpm, key, id) => bpm + ' BPM, ' + SonicPage.NOTE[key] + ' ' + SonicPage.SCALES.find(s => s.id === id).name.replace(/^.*\((.*)\)$/, '$1');
+function drift() {   // offer the record's own speed and mode once they've been changed by hand
+  const R = RECORDS[rec - 1], off = !!R && (core.state.bpm !== R.bpm || P.key !== R.key || SonicPage.SCALES[P.scaleI].id !== R.scale);
+  if (song) return; $('own').hidden = !off; $('own').parentNode.hidden = !off; if (off) $('own').textContent = '↺ Back to ' + tuning(R.bpm, R.key, R.scale);
+}
+$('own').onclick = () => { ownTune(); drift(); };
+document.addEventListener('input', drift); document.addEventListener('change', drift);
+function putOn(i) {
+  eject(); const R = RECORDS[i - 1], T = window.SonicTape, busy = T && (T.recording() || T.layers().length); rec = i; pat = null;
+  if (R) {
+    swung = R.lazy; lazy = R.back || 0; dust = R.dust; ring = R.ring; gap = R.gap; slide('spEcho', R.echo); P.setVoice(R.v); D.level();
+    ownTune();
+    tell(busy && tapeSpeed() !== R.bpm ? 'Your tape runs at ' + tapeSpeed() + ' BPM and this record at ' + R.bpm + '.' : D.running() ? '' : R.name + (SonicRecords.lofi.includes(R) ? '. ' : ' style. ') + 'Drop the needle.');
+  }
+  sync(); drift(); core.save();
+}
+recSel.onchange = () => putOn(+recSel.value);
+let shown = 0;
+function shape(at) {   // the move as DJs draw it: up is the record going forward, down is back, and a faint line means the sound is cut
+  const v = $('shape'), W = 132, H = 70, d = Math.min(devicePixelRatio || 1, 2); if (v.width !== W * d) { v.width = W * d; v.height = H * d; }
+  const c = v.getContext('2d'), M = MOVES[shown].go, all = M.map(m => m[1] * m[2]); let y = 0, lo = 0, hi = 0; all.forEach(q => { y += q; lo = Math.min(lo, y); hi = Math.max(hi, y); });
+  const X = (s) => 8 + s / 4 * (W - 16), Y = (q) => H - 12 - (q - lo) / (hi - lo) * (H - 24); c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, W, H); c.lineCap = 'round'; y = 0;
+  M.forEach(([s, len, dir, on]) => {
+    const line = (a, b, style, w) => { c.strokeStyle = style; c.lineWidth = w; c.beginPath(); c.moveTo(X(s + a * len), Y(y + dir * a * len)); c.lineTo(X(s + b * len), Y(y + dir * b * len)); c.stroke(); };
+    line(0, 1, 'rgba(255,255,255,.2)', 1.5); c.lineCap = on.length > 1 ? 'butt' : 'round'; on.forEach(([a, b]) => line(a, b, '#fbbf24', 4)); y += dir * len;
+  });
+  if (at != null) { c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(X(at * 4), 4); c.lineTo(X(at * 4), H - 4); c.stroke(); }
+}
+function pickMove(i) { shown = i; $('howto').textContent = MOVES[i].say; [...$('moves').children].forEach((b, j) => b.classList.toggle('on', j === i)); shape(null); }
+MOVES.forEach((m, i) => { const b = document.createElement('button'); b.className = 'b'; b.type = 'button'; b.textContent = m.name; b.style.padding = '9px 2px'; b.onclick = () => { P.wake(); tell(''); pickMove(i); if (V) { songMove(i); core.hit({ a: 67 + i, b: 27 }, 0); } else P.now(67 + i, 27); seen(67 + i); }; $('moves').appendChild(b); });
+pickMove(0);
+$('ring').oninput = () => { ring = +$('ring').value; core.echo(gap, ring * .075 + .025); core.save(); };
+gapSel.onchange = () => { gap = +gapSel.value; core.echo(gap, ring * .075 + .025); core.save(); };
+$('throw').onclick = () => { P.wake(); P.now(66, 31); burst = 1; };
+$('flip').onclick = () => { eject(); rec = 0; side = 1 + Math.floor(Math.random() * 9999); pat = null; sync(); core.save(); if (!D.running()) tell('Record number ' + side + '. Drop the needle.'); };
+// ---------- A song from this phone ----------
+const [place, speed] = document.querySelectorAll('#song input'), clock = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+const WHY = { big: 'That file is too big. Songs up to 60 MB work.', long: 'That one is too long. Songs up to 10 minutes work.', old: 'This phone is too old to play songs here.', open: 'That file would not open. Songs from Spotify or Apple Music are locked. Try an MP3, M4A or WAV.' };
+let picking = 0, sliding = false;
+function lines(name) {   // the file's name, small enough for the label
+  const words = name.replace(/\.[^.]+$/, '').replace(/[_\s]+/g, ' ').trim().split(' '), out = [''];
+  words.forEach(w => { const i = out.length - 1; if (out[i] && (out[i] + ' ' + w).length > 11) out.push(w); else out[i] += (out[i] ? ' ' : '') + w; });
+  return out.slice(0, 2).map((w, i) => w.length > 11 || i && out.length > 2 ? w.slice(0, 10) + '…' : w);
+}
+function songMove(k) {
+  const sd = core.stepDur(), t = core.ctx().currentTime + .005, slow = k === 4 ? .62 : 1;
+  V.move(MOVES[k].go.map(([a, len, dir, on]) => [t + a * sd, len * sd, Array.from({ length: 32 }, (_, i) => dir * pushed(k, i / 31) * slow * 2.4), on]));
+}
+function songView() {
+  const on = !!song; $('song').hidden = !on; ['feel', 'parts', 'seats'].forEach(k => { $(k).hidden = on; }); $('sidev').hidden = on || !!rec; recSel.parentNode.parentNode.hidden = on; $('pick').textContent = on ? 'Play a different song' : 'Play a song from this device';
+  if (on) { $('own').hidden = true; $('own').parentNode.hidden = true; $('about').textContent = 'Rub the record to scratch it, or tap a scratch move. The song stays on this device. If you record a tape, it gets your scratches but not the song.'; } else { sync(); drift(); }
+}
+function eject() { if (!song) return; const n = V.node; V.play(false); setTimeout(() => n.disconnect(), 60); V = song = null; at = rate = 0; songView(); }
+$('eject').onclick = () => { D.stop(); eject(); tell('Drop the needle to play the beat.'); };
+function tick(m) { rate = m.rate; if (!sliding) { at = m.pos; place.value = at / V.secs * 1000; place.parentNode.lastChild.textContent = clock(at); } if (m.end && D.running()) { D.stop(true); tell('That was the end of the song.'); } }
+$('file').onchange = async () => {
+  const f = $('file').files[0], me = ++picking; $('file').value = ''; if (!f) return; P.wake(); const ctx = core.initAudio(); D.stop(); tell('Getting the song ready…');
+  try {
+    const s = await SonicVinyl.read(f); if (me !== picking) return; let mine = null;
+    const v = await SonicVinyl.player(ctx, s, (m) => { if (V === mine) tick(m); }); if (me !== picking) return; mine = v; eject();
+    const g = ctx.createGain(); g.gain.value = clamp(.16 / Math.max(.02, s.loud), .3, 1.6); v.node.connect(g); g.connect(core.dry());   // quiet songs and loud ones come out about the same
+    V = v; song = { lines: lines(f.name) }; at = spot = 0; place.value = 0; speed.value = 0; speed.oninput(); songView(); tell('Ready. Drop the needle.');
+  } catch (e) { if (me === picking) tell(WHY[e.why] || WHY.open); }
+};
+place.oninput = () => { sliding = true; at = place.value / 1000 * V.secs; place.parentNode.lastChild.textContent = clock(at); V.seek(at); };
+place.onchange = () => { sliding = false; };
+speed.oninput = () => { const x = +speed.value; speed.parentNode.lastChild.textContent = (x > 0 ? '+' : '') + x + '%'; if (V) V.speed(1 + x / 100); };
+$('mark').onclick = () => { spot = at; $('back').textContent = 'Back to ' + clock(spot); };
+$('back').onclick = () => { P.wake(); core.initAudio(); V.seek(spot); };
+{ const after = core.afterTake; core.afterTake = () => { if (!song) after(); }; }   // the song isn't on the tape, so it keeps going
+{ const b = $('mute'); b.addEventListener('pointerdown', (e) => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (x) {} mute(true); }); ['pointerup', 'pointercancel', 'lostpointercapture', 'blur'].forEach(n => b.addEventListener(n, () => mute(false))); b.addEventListener('contextmenu', (e) => e.preventDefault());
+  const mine = (e) => e.target === b ? e.key === ' ' || e.key === 'Enter' || /^m$/i.test(e.key) : /^m$/i.test(e.key) && !/^(TEXTAREA|SELECT)$/.test(e.target.tagName) && !(e.target.tagName === 'INPUT' && e.target.type !== 'range');
+  document.addEventListener('keydown', (e) => { if (!mine(e) || e.metaKey || e.ctrlKey || e.altKey) return; e.preventDefault(); if (!e.repeat) mute(true); }); document.addEventListener('keyup', (e) => { if (mine(e)) mute(false); }); window.addEventListener('blur', () => mute(false)); }
+sync(); drift();
+</script>
+<script src="sonic-tape-synths.js"></script>
+<script src="sonic-shelf.js"></script>
+<script src="sonic-tape.js"></script>
+</body>
+</html>

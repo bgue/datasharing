@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>HDVG Sonic Suite: Liner Notes</title>
+<link rel="stylesheet" href="vendor/fonts.css">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Inter', system-ui, sans-serif; color: #111; background: #e9e6df; }
+  .panel { max-width: 8.5in; margin: 24px auto 16px; padding: 18px 20px; background: #fff; border-radius: 14px; }
+  .panel h1 { margin: 0 0 4px; font-size: 22px; font-weight: 900; letter-spacing: -.02em; }
+  .panel p { margin: 6px 0 12px; font-size: 14px; line-height: 1.45; color: #444; }
+  .panel a { color: #111; }
+  .panel select, .panel button { padding: 9px 14px; border-radius: 999px; border: 1.5px solid #111; font: 700 14px 'Inter', sans-serif; background: #fff; color: #111; margin: 0 6px 6px 0; max-width: 100%; }
+  .panel button { background: #111; color: #fff; cursor: pointer; }
+  .pg { width: 8.5in; height: 11in; margin: 0 auto 24px; padding: .55in .65in .5in; background: #fff; display: flex; flex-direction: column; overflow: hidden; }
+  .top { display: flex; gap: .3in; align-items: flex-end; border-bottom: 2pt solid #111; padding-bottom: .16in; }
+  .top .t { flex: 1; min-width: 0; }
+  .num { font: 700 10pt 'JetBrains Mono', monospace; }
+  .num { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; } .num b { padding: .035in .08in; border-radius: .05in; background: #111; color: #fff; font: 900 12pt/1 'Inter', sans-serif; letter-spacing: .02em; -webkit-print-color-adjust: exact; print-color-adjust: exact; } .num span { font: 600 9pt/1.2 'Inter', sans-serif; }
+  .clan { display: flex; align-items: center; gap: 14px; margin: -18px -20px 16px; padding: 16px 20px; border-radius: 14px 14px 0 0; background: #111; color: #fff; } .clan b { font: 900 34px/1 'Inter', sans-serif; letter-spacing: -.03em; } .clan span { font: 600 14px/1.35 'Inter', sans-serif; }
+  .top h2 { margin: .04in 0 .07in; font: 900 34pt/1 'Inter', sans-serif; letter-spacing: -.035em; }
+  .who { font: 500 11pt/1.35 'Inter', sans-serif; color: #333; }
+  .art { width: 1.62in; flex: none; border: 1.3pt solid #111; border-radius: .1in; overflow: hidden; }
+  .art svg { display: block; width: 100%; height: auto; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: .36in; margin-top: .2in; flex: 1; align-content: start; }
+  h3 { margin: 0 0 .06in; font: 900 13pt/1.2 'Inter', sans-serif; letter-spacing: -.01em; }
+  .cols p { margin: 0 0 .1in; font: 400 var(--p, 12.2pt)/1.5 'Inter', sans-serif; text-wrap: pretty; }
+  .long { --p: 10.5pt; } .two { --p: 11pt; }
+  .flow { display: block; } .flow section { columns: 2; column-gap: .36in; } .here { margin: 0; padding: 0; list-style: none; font: 400 var(--p, 12.2pt)/1.5 'Inter', sans-serif; } .here li { margin: 0 0 .08in; }
+  .cols h3:not(:first-child) { margin-top: .17in; }
+  .fig { margin: 0 0 .15in; padding: .13in .14in .11in; border: 1.1pt solid #111; border-radius: .08in; }
+  .fig svg { display: block; width: 100%; height: auto; }
+  .fig figcaption { margin-top: .08in; font: 500 9.4pt/1.4 'Inter', sans-serif; color: #333; }
+  .foot { display: grid; grid-template-columns: 1fr 1fr; gap: .36in; border-top: 1.1pt solid #111; padding-top: .15in; }
+  .foot p { margin: 0; font: 500 12pt/1.45 'Inter', sans-serif; }
+  .foot ul { margin: 0; padding: 0; list-style: none; font: 400 10.4pt/1.5 'Inter', sans-serif; }
+  .foot li b { font-weight: 700; } .foot li span { color: #555; }
+  @media screen and (max-width: 860px) {
+    .pg { width: auto; height: auto; margin: 0 10px 16px; padding: 20px 18px; border-radius: 12px; }
+    .panel { margin: 10px 10px 16px; }
+    .cols, .foot { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+    .top { gap: 14px; } .top h2 { font-size: 30px; } .art { width: 104px; }
+    .flow section { columns: 1; } .cols p, .foot p, .here { font-size: 16px; } .next { margin-top: -16px; border-top-left-radius: 0; border-top-right-radius: 0; padding-top: 0; } .next .top { display: none; } .foot ul { font-size: 15px; } .fig figcaption { font-size: 13px; } .foot { margin-top: 18px; }
+  }
+  .lock { margin: auto; text-align: center; font: 500 13pt/1.45 'Inter', sans-serif; } .lock form { display: flex; gap: 10px; justify-content: center; margin: 16px 0; } .lock input { width: 5em; padding: 10px; border: 1.5px solid #111; border-radius: 12px; font: 800 18px 'JetBrains Mono', monospace; text-align: center; letter-spacing: .1em; } .lock button { padding: 10px 16px; border: 0; border-radius: 12px; background: #111; color: #fff; font: 700 15px 'Inter', sans-serif; cursor: pointer; } .shut .art { opacity: .35; }
+  @page { size: letter; margin: 0; }
+  .pg.web { height: auto; }
+  @media print { .pg.web { display: none !important; } body { background: #fff; } .panel { display: none; } .pg { margin: 0; break-after: page; } .pg:last-child { break-after: auto; } .pg.off, .pg.shut { display: none; } }
+</style>
+</head>
+<body>
+<div class="panel">
+  <div class="clan"><b>HDVG</b><span>For the cousins of the Hamelin Drouin Vladicka Gue clan</span></div>
+  <h1>Liner notes</h1>
+  <p>One page for each instrument, with where it came from, some records to listen to, and the theory. Prints in black and white on letter paper. <a href="index.html">Back to the instruments</a></p>
+  <select id="pick" aria-label="Go to a page"></select>
+  <button type="button" id="one">Print this page</button><button type="button" id="all">Print all</button>
+</div>
+<main id="pages"></main>
+<script src="liner-art.js"></script>
+<script src="liner-notes.js"></script>
+<script src="liner-fig.js"></script>
+<script>
+'use strict';
+const esc = LinerFig.esc, P = (a) => a.map((x) => `<p>${esc(x)}</p>`).join('');
+const HEAR = d => `<h3>Where you'll hear it</h3>${P(d.did)}`, long = d => d.from.join('').length > 1000;   // a long story gets the left column to itself
+const BOLD = (t) => esc(t).replace(/\*\*(.*?)\*\*/g, '<b>$1</b>');
+const HEAD = (d, more) => `<header class="top"><div class="t"><div class="num"><b>HDVG</b>No. ${d.n}<span>For the Hamelin Drouin Vladicka Gue cousins</span></div><h2>${esc(d.name)}</h2><div class="who">${more || esc(d.who)}</div></div><div class="art">${LINER_ART[d.name] || ''}</div></header>`;
+const FOOT = (d) => `<footer class="foot"><section><h3>Try this</h3><p>${esc(d.tryit)}</p></section><section><h3>Listen to</h3><ul>${d.listen.map((l) => `<li><b>${esc(l[0])}</b>, ${esc(l[1])} <span>(${esc(l[2])})</span></li>`).join('')}</ul></section></footer>`;
+// The classics have longer notes: two pages each, front and back
+const two = (d) => `<article class="pg two" id="n${d.n}">${HEAD(d)}<div class="cols flow"><section><h3>Where it came from</h3>${P(d.from)}${HEAR(d)}</section></div></article>
+<article class="pg two next" data-of="n${d.n}">${HEAD(d, 'Page 2')}<div class="cols"><section><h3>The music theory</h3><figure class="fig">${LinerFig.draw(d.fig)}<figcaption>${esc(d.fig.cap)}</figcaption></figure>${P(d.theory)}</section><section><h3>Around here</h3><ul class="here">${d.here.map((t) => `<li>${BOLD(t)}</li>`).join('')}</ul></section></div>${FOOT(d)}</article>`;
+const full = (d) => d.here ? two(d) : `<article class="pg${long(d) ? ' long' : ''}" id="n${d.n}">
+  <header class="top"><div class="t"><div class="num"><b>HDVG</b>No. ${d.n}<span>For the Hamelin Drouin Vladicka Gue cousins</span></div><h2>${esc(d.name)}</h2><div class="who">${esc(d.who)}</div></div><div class="art">${LINER_ART[d.name] || ''}</div></header>
+  <div class="cols"><section><h3>Where it came from</h3>${P(d.from)}${long(d) ? '' : HEAR(d)}</section>
+  <section><h3>The music theory</h3><figure class="fig">${LinerFig.draw(d.fig)}<figcaption>${esc(d.fig.cap)}</figcaption></figure>${P(d.theory)}${long(d) ? HEAR(d) : ''}</section></div>
+  <footer class="foot"><section><h3>Try this</h3><p>${esc(d.tryit)}</p></section><section><h3>Listen to</h3><ul>${d.listen.map((l) => `<li><b>${esc(l[0])}</b>, ${esc(l[1])} <span>(${esc(l[2])})</span></li>`).join('')}</ul></section></footer>
+</article>`;
+const shut = (d) => `<article class="pg shut" id="n${d.n}">
+  <header class="top"><div class="t"><div class="num"><b>HDVG</b>No. ${d.n}<span>For the Hamelin Drouin Vladicka Gue cousins</span></div><h2>${esc(d.name)}</h2><div class="who">🔒 Locked</div></div><div class="art">${LINER_ART[d.name] || ''}</div></header>
+  <div class="lock"><p>Brian picks who gets to read this one.</p><form><input maxlength="3" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC" aria-label="Your initials"><button type="submit">Try my initials</button></form><p class="msg" aria-live="polite"></p></div>
+</article>`;
+// Links are no use on paper, so this part is only on the screen
+const beats = (d) => d.beats ? `<article class="pg web" data-of="n${d.n}"><h2>${esc(d.name)}: the beats in the Beat menu</h2><p>We made these up in the style of the records here. The links go to Wikipedia.</p><ul class="here">${d.beats.map((t) => `<li><b>${esc(t[0])}.</b> ${esc(t[1])} <a href="${esc(t[3])}" target="_blank" rel="noopener">${esc(t[2])}</a></li>`).join('')}</ul></article>` : '';
+const page = (d) => d.locked ? shut(d) : full(d) + beats(d);
+document.getElementById('pages').innerHTML = LINER.map(page).join('');
+// the long ones: smaller type until the page fits on paper
+const fit = () => document.querySelectorAll('.two').forEach((p) => { for (let z = 11; z > 9.4 && p.scrollHeight > p.clientHeight + 1; z -= .2) p.style.setProperty('--p', z.toFixed(1) + 'pt'); });
+fit(); if (document.fonts) document.fonts.ready.then(fit);
+const pick = document.getElementById('pick'); let pages = [...document.querySelectorAll('.pg')];
+// Locked ones: the server sends the words when the initials are on its list
+let me = ''; try { me = JSON.parse(localStorage.getItem('sonic-initials') || '""'); } catch (e) {}
+async function unlock(who) {
+  if (!/^[A-Z]{1,3}$/.test(who) || !LINER.some((d) => d.locked)) return 0;
+  const r = await fetch('/api/notes?who=' + who); if (!r.ok) throw new Error('notes');
+  const got = (await r.json()).notes;
+  got.forEach((d) => { const i = LINER.findIndex((x) => x.n === d.n), at = document.getElementById('n' + d.n); if (i < 0 || !LINER[i].locked) return; LINER[i] = d; at.insertAdjacentHTML('afterend', full(d)); at.remove(); });
+  pages = [...document.querySelectorAll('.pg')]; return got.length;
+}
+document.getElementById('pages').addEventListener('input', (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, ''); });
+document.getElementById('pages').addEventListener('submit', async (e) => {
+  e.preventDefault(); const at = e.target.closest('.pg'), id = at.id, v = e.target.querySelector('input').value, msg = at.querySelector('.msg'); if (!v) return;
+  try { await unlock(v); if (!LINER.find((d) => 'n' + d.n === id).locked) { try { localStorage.setItem('sonic-initials', JSON.stringify(v)); } catch (x) {} document.getElementById(id).scrollIntoView(); } else msg.textContent = 'Not open for ' + v + ' yet. Ask Brian.'; }
+  catch (x) { msg.textContent = 'No answer. Try again in a minute.'; }
+});
+document.querySelectorAll('.lock input').forEach((i) => { i.value = me; });
+pick.innerHTML = LINER.map((d) => `<option value="${d.n}">${d.n}. ${esc(d.name)}</option>`).join('');
+const go = () => document.getElementById('n' + pick.value).scrollIntoView();
+pick.addEventListener('change', go);
+document.getElementById('all').onclick = () => { pages.forEach((p) => p.classList.remove('off')); window.print(); };
+document.getElementById('one').onclick = () => { pages.forEach((p) => p.classList.toggle('off', p.id !== 'n' + pick.value && p.dataset.of !== 'n' + pick.value)); window.print(); };
+window.addEventListener('afterprint', () => pages.forEach((p) => p.classList.remove('off')));
+const jump = () => { if (/^#n\d+$/.test(location.hash) && document.querySelector(location.hash)) { pick.value = location.hash.slice(2); go(); } };
+jump(); unlock(me).then((n) => { if (n) jump(); }, () => {});
+</script>
+<script src="sonic-log.js"></script>
+</body>
+</html>

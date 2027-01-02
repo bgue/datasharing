@@ -1,0 +1,1979 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Sound Clay — Sonic Suite</title>
+  <script src="sonic-unlock.js"></script>
+  <script src="vendor/three.min.js"></script>
+  <script src="vendor/mediapipe/hands/hands.js"></script>
+  <link rel="stylesheet" href="vendor/suite.css">
+  <link rel="stylesheet" href="sonic-page.css">
+  <style>
+    body { --accent: #f59e0b; --bg: #070a10; --panel: #0f1624; --panel2: #1c2638; }
+    .stage.box { height: clamp(430px, 56vh, 620px); background: #05080f; } #clayCanvas { cursor: crosshair; }
+    .pill { position: absolute; z-index: 20; top: 10px; left: 10px; display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 99px; background: rgba(2,6,14,.75); font-size: 14px; font-weight: 600; pointer-events: none; } .pill i { width: 9px; height: 9px; border-radius: 50%; background: #22d3ee; } .pill i.amber { background: #fbbf24; } .pill i.rose { background: #f43f5e; }
+    #audioToggleBtn.on { background: #34d399; } .even button.b { font-size: 14px; padding: 8px 4px; min-height: 50px; }
+    .slots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; } .slots button.b { min-height: 48px; font-size: 16px; } .slots [aria-pressed=true] { background: var(--accent); color: #14101c; border-color: transparent; }
+    label.slide span { flex: 0 0 150px; } .hint b { color: var(--text); }
+    .meters { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; margin: 4px 0 10px; font-size: 13px; color: var(--dim); } .meters span { display: flex; justify-content: space-between; } .meters b { color: var(--text); font-variant-numeric: tabular-nums; } .meters u { display: block; height: 5px; border-radius: 9px; margin-top: 4px; background: var(--panel2); overflow: hidden; } .meters s { display: block; height: 100%; width: 25%; }
+    button.b[aria-pressed=true] { background: var(--accent); color: #14101c; border-color: transparent; }
+  </style>
+  <link rel="stylesheet" href="sonic-layout.css">
+</head>
+<body>
+<script src="sonic-family.js"></script>
+<main class="wrap two">
+  <header><h1>Sound Clay <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Pull, poke and stretch the clay. The shape is the sound.</small></h1><div class="row"><span class="badge">#04</span><a class="home" href="index.html">← All synths</a></div></header>
+  <section class="panel">
+    <div class="stage box">
+      <video id="webcamVideo" autoplay playsinline muted class="hidden absolute inset-0 w-full h-full object-cover opacity-25 grayscale blur-sm scale-x-[-1] pointer-events-none"></video>
+      <canvas id="clayCanvas" class="w-full h-full block relative z-10" aria-label="A lump of clay to pull and push"></canvas>
+      <div class="pill"><i id="stateDot"></i><span id="physicsStateText">Touch the clay to grab it</span></div>
+      <div id="leftTickleGlow" class="absolute inset-y-0 left-0 w-16 z-20 pointer-events-none" style="opacity:0;background:linear-gradient(to right, rgba(245,158,11,.45), rgba(245,158,11,0))"></div>
+      <div id="rightTickleGlow" class="absolute inset-y-0 right-0 w-16 z-20 pointer-events-none" style="opacity:0;background:linear-gradient(to left, rgba(34,211,238,.45), rgba(34,211,238,0))"></div>
+      <div style="display:none" aria-hidden="true"><span id="velReadout"></span><div id="velBar"></div><span id="leftTickleVal"></span><span id="rightTickleVal"></span></div>
+    </div>
+    <button class="go-big" id="audioToggleBtn" type="button">▶ Wake it up</button>
+    <div class="even"><button class="b" id="feelBtn" type="button">Melodic</button><button class="b" id="camToggleBtn" type="button">Use my hands</button><button class="b" id="resetClayBtn" type="button">Smooth it out</button></div>
+  </section>
+  <section class="panel row">
+    <label class="t">Key <select id="rootSelect">
+        <option value="61.74">B</option>
+        <option value="65.41">C</option>
+        <option value="73.42" selected>D</option>
+        <option value="82.41">E</option>
+        <option value="98.00">G</option>
+        <option value="110.00">A</option>
+      </select></label>
+    <label class="t wide">Notes <select id="modeSelect">
+        <optgroup label="Simple">
+          <option value="openfifths">Fifths (open &amp; strong)</option>
+        </optgroup>
+        <optgroup label="Moods">
+          <option value="fifths" selected>Happy (major)</option>
+          <option value="aeolian">Sad (minor)</option>
+          <option value="pentatonic">Can't miss (pentatonic)</option>
+          <option value="minpenta">Cool (minor pentatonic)</option>
+          <option value="lydian">Dreamy (Lydian)</option>
+          <option value="mixolydian">Sunny (Mixolydian)</option>
+          <option value="dorian">Smooth (Dorian)</option>
+        </optgroup>
+        <optgroup label="Far-out">
+          <option value="phrygian">Desert (Phrygian dominant)</option>
+          <option value="harmminor">Spooky (harmonic minor)</option>
+          <option value="hirajoshi">Misty (Hirajoshi)</option>
+          <option value="wholetone">Floating (whole tone)</option>
+          <option value="just">Pure (natural overtones)</option>
+        </optgroup>
+      </select></label>
+  </section>
+  <section class="panel">
+    <div class="slots" id="seqGrid"></div>
+    <div class="even"><button class="b" id="snapshotStepBtn" type="button">Save this shape</button><button class="b" id="seqPlayBtn" type="button">▶ Play my shapes</button></div>
+    <p class="hint">Tap a number, make a shape, then <b>Save this shape</b>. Tap the number again to bring it back.</p>
+      <label class="slide"><span>Shape-change speed</span><input id="morphSpeedSlider" type="range" min="30" max="160" step="1" value="72" /><b id="morphVal"></b></label>
+  </section>
+  <section class="panel">
+    <details class="adv"><summary>How the clay feels</summary>
+      <div class="even"><button class="b" id="modeMagBtn" type="button" aria-pressed="true">Sticky</button><button class="b" id="modePushBtn" type="button" aria-pressed="false">Push only</button></div>
+      <p class="hint">Sticky clay holds on to your hand, so you can pull out long spikes. Pull away fast to snap free.</p>
+      <label class="slide"><span>Shies away</span><input id="repelSlider" type="range" min="0.1" max="1.5" step="0.05" value="0.70" /><b id="repelVal">70%</b></label>
+      <label class="slide"><span>Stickiness</span><input id="stickSlider" type="range" min="0.2" max="1.5" step="0.05" value="0.85" /><b id="stickVal">85%</b></label>
+      <label class="slide"><span>Hard to snap free</span><input id="breakSlider" type="range" min="0.5" max="2.6" step="0.05" value="1.35" /><b id="breakVal">1.35</b></label>
+      <label class="slide"><span>Squishy to springy</span><input id="memorySlider" type="range" min="0" max="1" step="0.02" value="0.82" /><b id="memoryVal">82%</b></label>
+    </details>
+    <details class="adv"><summary>Tickling</summary>
+      <div class="even"><button class="b" id="testLeftTickleBtn" type="button">Tickle the left</button><button class="b" id="testRightTickleBtn" type="button">Tickle the right</button></div>
+      <p class="hint">You can tap the sides of the picture too. The left is warm and the right is sparkly.</p>
+      <label class="slide"><span>How ticklish</span><input id="tickleSensSlider" type="range" min="0.1" max="1.5" step="0.05" value="0.75" /><b id="tickleSensVal">75%</b></label>
+      <label class="slide"><span>High sparkles</span><input id="octBellSlider" type="range" min="0" max="1" step="0.02" value="0.70" /><b id="octBellVal">70%</b></label>
+      <label class="slide"><span>Snappiness</span><input id="attackSnapSlider" type="range" min="0.1" max="1" step="0.02" value="0.65" /><b id="attackSnapVal">65%</b></label>
+    </details>
+    <details class="adv"><summary>Sound</summary>
+      <div class="meters"><div><span>Stretch: brighter <b id="geoCutoffVal"></b></span><u><s id="geoCutoffBar" style="background:#fbbf24"></s></u></div><div><span>Spikes: buzz <b id="geoRoughVal"></b></span><u><s id="geoRoughBar" style="background:#22d3ee"></s></u></div><div><span>Height: shimmer <b id="geoStretchVal"></b></span><u><s id="geoStretchBar" style="background:#34d399"></s></u></div><div><span>Lean: left, right <b id="geoPanVal"></b></span><u><s id="geoPanBar" style="background:#c084fc"></s></u></div></div>
+      <label class="slide"><span>Thin to full</span><input id="fifthsSlider" type="range" min="0" max="1" step="0.02" value="0.80" /><b id="fifthsVal">80%</b></label>
+      <label class="slide"><span>Shape changes sound</span><input id="sculptDepthSlider" type="range" min="0.2" max="1.5" step="0.05" value="0.90" /><b id="sculptDepthVal">90%</b></label>
+      <label class="slide"><span>Echo</span><input id="spaceSlider" type="range" min="0" max="0.9" step="0.02" value="0.55" /><b id="spaceVal">55%</b></label>
+      <p class="hint" id="midiStatus" hidden></p>
+    </details>
+      <label class="slide"><span>Volume</span><input id="masterSlider" type="range" min="0" max="1" step="0.01" value="0.80" /><b id="masterVal">80%</b></label>
+    <div hidden><button id="exportJsonBtn" type="button">Save clay</button><input id="importJsonInput" type="file" accept=".json" /></div>
+  </section>
+</main>
+
+  <script>
+    // =========================================================================
+    // 1. MUSICAL MODES & CONSONANT FIFTHS TABLES
+    // =========================================================================
+    // Each mode defines 6 drone voice ratios (heavy on root, fifth, octave, 9th, 3rd)
+    // plus an 8-note scale ratio array used when tickling/plucking attacks.
+    const MODES = {
+      fifths: {
+        name: 'Ionian Stacked Fifths',
+        // Root, Perfect 5th (3/2), Octave (2), Major 9th (9/4), Major 3rd (5/4), Upper 5th (3)
+        droneRatios: [1, 1.5, 2.0, 2.25, 1.25, 3.0],
+        scaleRatios: [1, 9/8, 5/4, 4/3, 3/2, 5/3, 15/8, 2, 9/4, 5/2, 3, 4]
+      },
+      lydian: {
+        name: 'Lydian Cathedral',
+        // Root, 5th, Octave, 9th, #11 (45/32 * 2), Major 3rd
+        droneRatios: [1, 1.5, 2.0, 2.25, 2.8125, 1.25],
+        scaleRatios: [1, 9/8, 5/4, 45/32, 3/2, 27/16, 15/8, 2, 9/4, 5/2, 45/16, 3],
+        prog: [[0, 0, 4, 7], [2, 2, 6, 9], [0, -1, 4, 7], [-5, -1, 2, 7]], mel: [0, 2, 4, 6, 7]
+      },
+      mixolydian: {
+        name: 'Mixolydian Open Drone',
+        droneRatios: [1, 1.5, 2.0, 1.7778, 2.25, 1.25],
+        scaleRatios: [1, 9/8, 5/4, 4/3, 3/2, 5/3, 16/9, 2, 9/4, 5/2, 3, 32/9],
+        prog: [[0, 0, 4, 7], [-2, -2, 2, 5], [-7, 0, 5, 9], [0, 0, 4, 7]], mel: [0, 2, 4, 7, 10]
+      },
+      dorian: {
+        name: 'Dorian Pastoral',
+        droneRatios: [1, 1.5, 2.0, 1.2, 2.25, 1.7778],
+        scaleRatios: [1, 9/8, 6/5, 4/3, 3/2, 5/3, 16/9, 2, 9/4, 12/5, 3, 32/9],
+        prog: [[0, 0, 3, 7], [-7, 0, 5, 9], [0, 0, 3, 7], [-2, -2, 2, 5]], mel: [0, 3, 5, 7, 9]
+      },
+      pentatonic: {
+        name: 'Major Pentatonic Glass',
+        droneRatios: [1, 1.5, 2.0, 1.25, 1.6667, 3.0],
+        scaleRatios: [1, 9/8, 5/4, 3/2, 5/3, 2, 9/4, 5/2, 3, 10/3, 4, 5],
+        prog: [[0, 0, 4, 7], [-3, 0, 4, 9], [0, 0, 4, 7], [-5, -5, 2, 7]], mel: [0, 2, 4, 7, 9]
+      },
+      aeolian: {
+        name: 'Aeolian Cinema',
+        droneRatios: [1, 1.5, 2.0, 1.2, 1.6, 2.25],
+        scaleRatios: [1, 9/8, 6/5, 4/3, 3/2, 8/5, 9/5, 2, 9/4, 12/5, 3, 16/5]
+      },
+      phrygian: {
+        name: 'Phrygian Dominant',
+        droneRatios: [1, 1.5, 2.0, 1.25, 1.0667, 1.7778],
+        scaleRatios: [1, 16/15, 5/4, 4/3, 3/2, 8/5, 16/9, 2, 32/15, 5/2, 3, 4],
+        prog: [[0, 0, 4, 7], [1, 1, 5, 8], [0, 0, 4, 7], [-2, -2, 1, 5]], mel: [0, 1, 4, 5, 7]
+      },
+      just: {
+        name: 'Just-Intonation Overtones',
+        droneRatios: [1, 1.5, 2.0, 2.5, 3.0, 3.5],
+        scaleRatios: [1, 9/8, 5/4, 11/8, 3/2, 7/4, 15/8, 2, 9/4, 5/2, 3, 4],
+        prog: [[0, 0, 4, 7], [0, 0, 4, 10], [0, 2, 7, 10], [0, 0, 4, 7]], mel: [0, 2, 4, 7, 10]
+      },
+      openfifths: {
+        name: 'Fifths (open & strong)',
+        droneRatios: [1, 1.4983, 2, 2.9966, 4, 5.9932],
+        scaleRatios: [1, 1.3348, 1.4983, 2, 2.6697, 2.9966, 4, 5.3394, 5.9932, 8, 10.6787, 11.9865],
+        prog: [[0, 0, 7, 12], [-5, -5, 2, 7], [-3, -3, 4, 9], [-7, -7, 0, 5]], mel: [0, 2, 5, 7, 9]
+      },
+      minpenta: {
+        name: 'Cool (minor pentatonic)',
+        droneRatios: [1, 1.4983, 1.7818, 2, 2.3784, 2.9966],
+        scaleRatios: [1, 1.1892, 1.3348, 1.4983, 1.7818, 2, 2.3784, 2.6697, 2.9966, 3.5636, 4, 4.7568],
+        prog: [[0, 0, 3, 7], [-2, -2, 3, 5], [0, 0, 3, 7], [-7, 0, 5, 10]], mel: [0, 3, 5, 7, 10]
+      },
+      harmminor: {
+        name: 'Spooky (harmonic minor)',
+        droneRatios: [1, 1.4983, 2, 2.3784, 3.1748, 3.7755],
+        scaleRatios: [1, 1.1225, 1.1892, 1.3348, 1.4983, 1.5874, 1.8877, 2, 2.2449, 2.3784, 2.6697, 2.9966],
+        prog: [[0, 0, 3, 7], [-7, 0, 5, 8], [-5, -1, 2, 7], [0, 0, 3, 7]], mel: [0, 3, 7, 8, 11]
+      },
+      hirajoshi: {
+        name: 'Misty (Hirajoshi)',
+        droneRatios: [1, 1.4983, 2, 2.2449, 2.3784, 3.1748],
+        scaleRatios: [1, 1.1225, 1.1892, 1.4983, 1.5874, 2, 2.2449, 2.3784, 2.9966, 3.1748, 4, 4.4898],
+        prog: [[0, 0, 3, 7], [-4, 0, 3, 8], [0, 0, 2, 7], [-5, -5, 2, 7]], mel: [0, 2, 3, 7, 8]
+      },
+      wholetone: {
+        name: 'Floating (whole tone)',
+        droneRatios: [1, 1.2599, 1.5874, 2, 2.2449, 2.8284],
+        scaleRatios: [1, 1.1225, 1.2599, 1.4142, 1.5874, 1.7818, 2, 2.2449, 2.5198, 2.8284, 3.1748, 3.5636],
+        prog: [[0, 0, 4, 8], [2, 2, 6, 10], [0, 0, 4, 8], [-2, -2, 2, 6]], mel: [0, 2, 4, 6, 8]
+      }
+    };
+
+    // Feel: 'melodic' walks a bright chord progression with a bell melody on top;
+    // 'drone' is the original deep, sustained cathedral drone.
+    let feel = 'melodic';
+    try { if (localStorage.getItem('sonicClayFeel') === 'drone') feel = 'drone'; } catch (_) {}
+    const ET = (st) => Math.pow(2, st / 12);
+    // Smoothly voice-led progressions, as semitones from the key note (bass note first)
+    const PROG_MAJOR = [[0, 0, 4, 7], [-5, -1, 2, 7], [-3, 0, 4, 9], [-7, 0, 5, 9]];   // I  V  vi IV
+    const PROG_MINOR = [[0, 0, 3, 7], [-4, 0, 3, 8], [3, 3, 7, 10], [-2, 2, 5, 10]];  // i  VI III VII
+    const PENTA_MAJOR = [0, 2, 4, 7, 9], PENTA_MINOR = [0, 3, 5, 7, 10];
+    function isMinorMode() { const r = MODES[currentMode].scaleRatios[2]; return Math.abs(r - 1.2) < 0.01; }
+    let chordIdx = 0, chordClock = 0, melodyStep = 7, melodyClock = 0;
+    const CHORD_SECONDS = 3.2, MELODY_BEAT = 0.4;
+    function keyHz() { return rootFreq * 2; }   // melodic feel sits an octave above the drone
+    function currentChord() { return (MODES[currentMode].prog || (isMinorMode() ? PROG_MINOR : PROG_MAJOR))[chordIdx % 4]; }
+
+    // =========================================================================
+    // 2. SYNTH & PHYSICS PARAMETERS
+    // =========================================================================
+    let rootFreq = 73.42; // D2
+    let currentMode = 'fifths';
+    let repelStrength = 0.70;
+    let stickStrength = 0.85;
+    let breakVelocity = 1.35;
+    let clayMemory = 0.82;
+    let magneticLatchEnabled = true;
+
+    let tickleSensitivity = 0.75;
+    let octaveBellLevel = 0.70;
+    let attackSnapLevel = 0.65;
+
+    let fifthsBalance = 0.80;
+    let sculptDepth = 0.90;
+    let spaceMix = 0.55;
+    let masterVol = 0.80;
+
+    // Geometry-derived normalized metrics
+    let geoMetrics = {
+      extrusion: 0.15,   // 0..1 average radial pull
+      roughness: 0.12,   // 0..1 variance across vertices
+      verticality: 1.0,  // 0.5..1.8 Y vs XZ ratio
+      asymmetry: 0.0     // -1..+1 left/right mass balance
+    };
+
+    // =========================================================================
+    // 3. WEB AUDIO API ENGINE (CONSONANT FIFTHS DRONE + BILATERAL TICKLE VOICE)
+    // =========================================================================
+    let audioCtx = null;
+    let isAudioActive = false;
+    let droneVoices = [];
+    let subOsc = null, subGain = null;
+    let droneFilter = null, formantFilter = null, waveShaper = null;
+    let pannerNode = null, delayNode = null, delayFb = null, reverbConv = null, spaceWet = null;
+    let compressor = null, masterGain = null;
+
+    function makeWarmSaturator(amount) {
+      const k = amount * 18;
+      const n = 1024;
+      const curve = new Float32Array(n);
+      for (let i = 0; i < n; i++) {
+        const x = (i * 2) / (n - 1) - 1;
+        curve[i] = k <= 0.01 ? x : Math.tanh(x * (1 + k * 0.25));
+      }
+      return curve;
+    }
+
+    function buildCathedralImpulse(ctx) {
+      const len = Math.floor(ctx.sampleRate * 2.8);
+      const buf = ctx.createBuffer(2, len, ctx.sampleRate);
+      for (let ch = 0; ch < 2; ch++) {
+        const d = buf.getChannelData(ch);
+        for (let i = 0; i < len; i++) {
+          const t = i / ctx.sampleRate;
+          d[i] = (Math.random() * 2 - 1) * Math.exp(-t * 1.65) * 0.5;
+        }
+      }
+      return buf;
+    }
+
+    function initAudio() {
+      if (audioCtx) {
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        return;
+      }
+      const AC = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AC();
+
+      compressor = audioCtx.createDynamicsCompressor();
+      compressor.threshold.value = -12;
+      compressor.knee.value = 10;
+      compressor.ratio.value = 6;
+
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = masterVol;
+
+      droneFilter = audioCtx.createBiquadFilter();
+      droneFilter.type = 'lowpass';
+      droneFilter.frequency.value = 1200;
+      droneFilter.Q.value = 1.8;
+
+      formantFilter = audioCtx.createBiquadFilter();
+      formantFilter.type = 'peaking';
+      formantFilter.frequency.value = 950;
+      formantFilter.Q.value = 2.4;
+      formantFilter.gain.value = 4;
+
+      waveShaper = audioCtx.createWaveShaper();
+      waveShaper.curve = makeWarmSaturator(0.2);
+      waveShaper.oversample = '2x';
+
+      pannerNode = audioCtx.createStereoPanner();
+      pannerNode.pan.value = 0;
+
+      // Stereo delay + Cathedral reverb
+      delayNode = audioCtx.createDelay(2.0);
+      delayNode.delayTime.value = 0.36;
+      delayFb = audioCtx.createGain();
+      delayFb.gain.value = 0.42;
+
+      reverbConv = audioCtx.createConvolver();
+      reverbConv.buffer = buildCathedralImpulse(audioCtx);
+
+      spaceWet = audioCtx.createGain();
+      spaceWet.gain.value = spaceMix;
+
+      // Sub-fundamental + sub-fifth warmth
+      subOsc = audioCtx.createOscillator();
+      subOsc.type = 'sine';
+      subOsc.frequency.value = rootFreq * 0.5;
+      subGain = audioCtx.createGain();
+      subGain.gain.value = 0.28;
+      subOsc.connect(subGain);
+      subGain.connect(droneFilter);
+      subOsc.start();
+
+      // 6 lush consonant drone voices (each has dual slightly detuned oscillators + FM modulator)
+      const ratios = MODES[currentMode].droneRatios;
+      for (let i = 0; i < 6; i++) {
+        const oscA = audioCtx.createOscillator();
+        const oscB = audioCtx.createOscillator();
+        const fmOsc = audioCtx.createOscillator();
+        const fmGain = audioCtx.createGain();
+        const vGain = audioCtx.createGain();
+
+        oscA.type = i < 2 ? 'sawtooth' : (i % 2 === 0 ? 'triangle' : 'sine');
+        oscB.type = 'triangle';
+        fmOsc.type = 'sine';
+
+        const baseHz = rootFreq * ratios[i];
+        oscA.frequency.value = baseHz;
+        oscB.frequency.value = baseHz * 1.003; // warm chorus beating
+        fmOsc.frequency.value = baseHz * 2.0;
+        fmGain.gain.value = 0;
+
+        vGain.gain.value = i < 3 ? 0.16 : 0.09;
+
+        fmOsc.connect(fmGain);
+        fmGain.connect(oscA.frequency);
+        oscA.connect(vGain);
+        oscB.connect(vGain);
+        vGain.connect(droneFilter);
+
+        oscA.start();
+        oscB.start();
+        fmOsc.start();
+
+        droneVoices.push({ oscA, oscB, fmOsc, fmGain, vGain, idx: i });
+      }
+
+      // Routing chain
+      droneFilter.connect(formantFilter);
+      formantFilter.connect(waveShaper);
+      waveShaper.connect(pannerNode);
+      pannerNode.connect(compressor);
+
+      pannerNode.connect(delayNode);
+      delayNode.connect(delayFb);
+      delayFb.connect(delayNode);
+      delayNode.connect(reverbConv);
+      pannerNode.connect(reverbConv);
+      reverbConv.connect(spaceWet);
+      spaceWet.connect(compressor);
+
+      compressor.connect(masterGain);
+      masterGain.connect(audioCtx.destination);
+
+      isAudioActive = true;
+      updateAudioBtnUI();
+      applyFeel();
+    }
+
+    function updateAudioBtnUI() {
+      const btn = document.getElementById('audioToggleBtn');
+      if (isAudioActive) {
+        btn.textContent = '🔊 Playing (tap to mute)';
+        btn.classList.add('on');
+      } else {
+        btn.textContent = '▶ Wake it up';
+        btn.classList.remove('on');
+      }
+    }
+
+    function updateDroneFromGeometry() {
+      // Update HUD readouts even before audio starts
+      const depth = sculptDepth;
+      const targetCutoff = Math.round(280 + Math.pow(geoMetrics.extrusion, 1.1) * 5800 * depth);
+      const roughPct = Math.min(100, Math.round(geoMetrics.roughness * 140 * depth));
+      const vStretch = geoMetrics.verticality;
+      const pan = Math.max(-0.85, Math.min(0.85, geoMetrics.asymmetry * 1.4));
+
+      document.getElementById('geoCutoffVal').textContent = `${targetCutoff} Hz`;
+      document.getElementById('geoCutoffBar').style.width = `${Math.min(100, (targetCutoff / 6500) * 100)}%`;
+
+      document.getElementById('geoRoughVal').textContent = `${roughPct}%`;
+      document.getElementById('geoRoughBar').style.width = `${roughPct}%`;
+
+      document.getElementById('geoStretchVal').textContent = `${vStretch.toFixed(2)}x`;
+      document.getElementById('geoStretchBar').style.width = `${Math.min(100, ((vStretch - 0.5) / 1.2) * 100)}%`;
+
+      document.getElementById('geoPanVal').textContent = `${pan >= 0 ? 'R+' : 'L'}${pan.toFixed(2)}`;
+      document.getElementById('geoPanBar').style.width = `${50 + pan * 45}%`;
+
+      if (!audioCtx || !isAudioActive) return;
+      const now = audioCtx.currentTime;
+      const ratios = MODES[currentMode].droneRatios;
+
+      // 1. Extrusion opens the main lowpass filter & boosts upper harmonic voices
+      droneFilter.frequency.setTargetAtTime(targetCutoff, now, 0.05);
+      droneFilter.Q.setTargetAtTime(1.5 + geoMetrics.roughness * 6.5, now, 0.05);
+
+      // 2. Verticality shifts formant resonance and octave register shimmer
+      formantFilter.frequency.setTargetAtTime(500 + vStretch * 950, now, 0.06);
+      formantFilter.gain.setTargetAtTime(3 + geoMetrics.extrusion * 10, now, 0.06);
+
+      // 3. Spikiness drives FM modulation & warm wavefolder saturation
+      waveShaper.curve = makeWarmSaturator(geoMetrics.roughness * depth * (feel === 'melodic' ? 0.35 : 1.3));
+      pannerNode.pan.setTargetAtTime(pan, now, 0.06);
+
+      subOsc.frequency.setTargetAtTime(rootFreq * 0.5, now, 0.05);
+      subGain.gain.setTargetAtTime(0.26 * (1.3 - Math.min(0.6, (vStretch - 1) * 0.5)), now, 0.06);
+
+      if (feel === 'melodic') {
+        const ch = currentChord(), k = keyHz();
+        // bass, three chord tones, the third an octave up, and a soft fifth on top
+        const notes = [ch[0] - 12, ch[1], ch[2], ch[3], ch[2] + 12, ch[3] + 12];
+        const gains = [0.13, 0.1, 0.1, 0.1, 0.05 * (0.4 + geoMetrics.extrusion), 0.04 * (0.3 + geoMetrics.extrusion)];
+        droneFilter.frequency.setTargetAtTime(Math.min(4200, 900 + targetCutoff * 0.5), now, 0.08);
+        droneFilter.Q.setTargetAtTime(0.9, now, 0.08);
+        formantFilter.gain.setTargetAtTime(1.5, now, 0.08);
+        subGain.gain.setTargetAtTime(0.05, now, 0.1);
+        subOsc.frequency.setTargetAtTime(k * ET(ch[0] - 24), now, 0.12);
+        droneVoices.forEach((v, i) => {
+          const hz = k * ET(notes[i]);
+          if (v.oscA.type !== 'triangle') v.oscA.type = 'triangle';
+          v.oscA.frequency.setTargetAtTime(hz, now, 0.12);
+          v.oscB.frequency.setTargetAtTime(hz * 1.002, now, 0.12);
+          v.fmOsc.frequency.setTargetAtTime(hz * 2, now, 0.12);
+          v.fmGain.gain.setTargetAtTime(hz * geoMetrics.roughness * depth * 0.12, now, 0.08);
+          v.vGain.gain.setTargetAtTime(gains[i], now, 0.12);
+        });
+        return;
+      }
+
+      droneVoices.forEach((v, i) => {
+        const droneType = i < 2 ? 'sawtooth' : (i % 2 === 0 ? 'triangle' : 'sine');
+        if (v.oscA.type !== droneType) v.oscA.type = droneType;
+        // Vertical stretch above 1.15 smoothly shifts upper voices up an octave
+        const octShift = (i >= 3 && vStretch > 1.12) ? 2.0 : (i >= 4 && vStretch < 0.88 ? 0.5 : 1.0);
+        const hz = rootFreq * ratios[i] * octShift;
+        const detune = 1 + (0.002 + geoMetrics.extrusion * 0.004) * (i % 2 === 0 ? 1 : -1);
+
+        v.oscA.frequency.setTargetAtTime(hz, now, 0.05);
+        v.oscB.frequency.setTargetAtTime(hz * detune, now, 0.05);
+        v.fmOsc.frequency.setTargetAtTime(hz * (i % 2 === 0 ? 1.5 : 2.0), now, 0.05);
+
+        // FM index responds strongly to surface spikiness
+        const fmHz = hz * geoMetrics.roughness * depth * (i < 2 ? 0.45 : 1.35);
+        v.fmGain.gain.setTargetAtTime(fmHz, now, 0.05);
+
+        // Voice amplitude weights: fifths (idx 0,1,2,3) vs color extensions (4,5)
+        let amp = 0.12;
+        if (i === 0) amp = 0.22;
+        else if (i === 1 || i === 2) amp = 0.18 * (0.4 + fifthsBalance * 0.8);
+        else if (i === 3) amp = 0.14 * fifthsBalance * (0.5 + geoMetrics.extrusion);
+        else amp = 0.12 * (0.3 + geoMetrics.extrusion * 1.1) * Math.min(1.4, vStretch);
+
+        v.vGain.gain.setTargetAtTime(amp, now, 0.06);
+      });
+    }
+
+    // Triggered by bilateral tickling OR snap-breakaway release!
+    function triggerTickleExcitation(side, intensity, isBreakaway = false) {
+      if (!audioCtx) initAudio();
+      if (!isAudioActive) return;
+
+      const now = audioCtx.currentTime;
+      const scale = MODES[currentMode].scaleRatios;
+
+      // Left side (< 0): Warm Baritone & Perfect Fifth Pluck Attacks
+      // Right side (> 0): +1 / +2 Octave Crystalline Harmonic Chimes & Attacks
+      const idx = side === 'left'
+        ? Math.floor(Math.random() * 6) // lower consonant fifths/thirds
+        : 4 + Math.floor(Math.random() * (scale.length - 4)); // upper octave harmonics
+
+      const octMult = side === 'right'
+        ? (Math.random() < octaveBellLevel ? 2.0 : 1.0)
+        : (isBreakaway ? 1.5 : 1.0);
+
+      let freq = rootFreq * scale[idx % scale.length] * octMult;
+      if (feel === 'melodic') {
+        const ch = currentChord(), tone = ch[1 + Math.floor(Math.random() * 3)];
+        freq = keyHz() * ET(tone + (side === 'right' ? 12 + (Math.random() < octaveBellLevel ? 12 : 0) : 0));
+      }
+
+      const osc = audioCtx.createOscillator();
+      const harmOsc = audioCtx.createOscillator();
+      const harmGain = audioCtx.createGain();
+      const filt = audioCtx.createBiquadFilter();
+      const vca = audioCtx.createGain();
+      const pan = audioCtx.createStereoPanner();
+
+      pan.pan.value = side === 'left' ? -0.45 : 0.45;
+
+      if (side === 'left') {
+        // Warm low-pass gate baritone/fifth pluck
+        osc.type = 'sawtooth';
+        harmOsc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq * (isBreakaway ? 1.35 : 1.08), now);
+        osc.frequency.exponentialRampToValueAtTime(freq, now + 0.03);
+        harmOsc.frequency.setValueAtTime(freq * 1.5, now); // fifth harmonic reinforcement
+        harmGain.gain.setValueAtTime(0.25 * fifthsBalance, now);
+
+        filt.type = 'lowpass';
+        filt.Q.value = 3.5;
+        const peakF = Math.min(6000, freq * (4 + attackSnapLevel * 6));
+        filt.frequency.setValueAtTime(peakF, now);
+        filt.frequency.exponentialRampToValueAtTime(Math.max(140, freq * 1.2), now + 0.38);
+      } else {
+        // Shimmering octave harmonic attack + FM bell ping
+        osc.type = 'triangle';
+        harmOsc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        harmOsc.frequency.setValueAtTime(freq * 2.0, now); // +1 octave pure harmonic
+        harmGain.gain.setValueAtTime(0.35 * octaveBellLevel, now);
+
+        filt.type = 'bandpass';
+        filt.Q.value = 1.8;
+        filt.frequency.setValueAtTime(Math.min(7500, freq * 2.2), now);
+      }
+
+      const dur = isBreakaway ? 0.65 : (0.28 + octaveBellLevel * 0.35);
+      const peakGain = Math.min(0.32, (0.12 + intensity * 0.18) * (0.5 + attackSnapLevel * 0.7));
+
+      vca.gain.setValueAtTime(0.001, now);
+      vca.gain.linearRampToValueAtTime(peakGain, now + 0.005);
+      vca.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+
+      osc.connect(filt);
+      harmOsc.connect(harmGain);
+      harmGain.connect(filt);
+      filt.connect(vca);
+      vca.connect(pan);
+      pan.connect(compressor);
+      pan.connect(delayNode);
+      pan.connect(reverbConv);
+
+      osc.start(now);
+      harmOsc.start(now);
+      osc.stop(now + dur + 0.05);
+      harmOsc.stop(now + dur + 0.05);
+
+      sendMidiNote(freq, peakGain, dur);
+    }
+
+    // Soft bell used by the melodic feel
+    function playBell(freq, gain, dur) {
+      const now = audioCtx.currentTime;
+      const o1 = audioCtx.createOscillator(), o2 = audioCtx.createOscillator(), g2 = audioCtx.createGain();
+      const vca = audioCtx.createGain(), pan = audioCtx.createStereoPanner();
+      o1.type = 'sine'; o2.type = 'sine';
+      o1.frequency.value = freq; o2.frequency.value = freq * 3.01;
+      g2.gain.setValueAtTime(0.25, now); g2.gain.exponentialRampToValueAtTime(0.001, now + dur * 0.4);
+      vca.gain.setValueAtTime(0.0001, now);
+      vca.gain.linearRampToValueAtTime(gain, now + 0.008);
+      vca.gain.exponentialRampToValueAtTime(0.0005, now + dur);
+      pan.pan.value = Math.max(-0.6, Math.min(0.6, geoMetrics.asymmetry * 1.2 + (Math.random() - 0.5) * 0.3));
+      o1.connect(vca); o2.connect(g2); g2.connect(vca); vca.connect(pan);
+      pan.connect(compressor); pan.connect(delayNode); pan.connect(reverbConv);
+      o1.start(now); o2.start(now); o1.stop(now + dur + 0.05); o2.stop(now + dur + 0.05);
+      sendMidiNote(freq, gain, dur);
+    }
+
+    // Advance the chords and walk a pentatonic melody over them (melodic feel only)
+    function stepHarmony(dt) {
+      if (feel !== 'melodic' || !audioCtx || !isAudioActive) return;
+      let changed = false;
+      if (seqPlaying) {
+        if (chordIdx !== activeSlot % 4) { chordIdx = activeSlot % 4; changed = true; }
+      } else {
+        chordClock += dt;
+        if (chordClock >= CHORD_SECONDS) { chordClock -= CHORD_SECONDS; chordIdx = (chordIdx + 1) % 4; changed = true; }
+      }
+      if (changed) updateDroneFromGeometry();
+
+      melodyClock += dt;
+      if (melodyClock < MELODY_BEAT) return;
+      melodyClock -= MELODY_BEAT;
+      // pulling the clay out makes the melody busier; a tall shape sits higher
+      const busy = 0.3 + Math.min(0.6, geoMetrics.extrusion * 1.5 + geoMetrics.roughness * 0.3);
+      if (!changed && Math.random() > busy) return;
+      const penta = MODES[currentMode].mel || (isMinorMode() ? PENTA_MINOR : PENTA_MAJOR);
+      const ch = currentChord();
+      const centre = 7 + Math.round((geoMetrics.verticality - 1) * 6);
+      if (changed) {
+        // land on a chord tone near the current note
+        let best = melodyStep, bestD = 99;
+        for (let st = 0; st < 15; st++) {
+          const semi = Math.floor(st / 5) * 12 + penta[st % 5];
+          if (ch.slice(1).some(t => ((semi - t) % 12 + 12) % 12 === 0) && Math.abs(st - melodyStep) < bestD) { bestD = Math.abs(st - melodyStep); best = st; }
+        }
+        melodyStep = best;
+      } else {
+        const r = Math.random();
+        const move = r < 0.35 ? 1 : r < 0.7 ? -1 : r < 0.82 ? 2 : r < 0.94 ? -2 : 0;
+        melodyStep += move + (melodyStep < centre - 3 ? 1 : melodyStep > centre + 3 ? -1 : 0);
+        melodyStep = Math.max(0, Math.min(14, melodyStep));
+      }
+      const semi = Math.floor(melodyStep / 5) * 12 + penta[melodyStep % 5];
+      const dur = changed ? 1.6 : (Math.random() < 0.3 ? 1.1 : 0.7);
+      playBell(keyHz() * 2 * ET(semi), 0.07 + octaveBellLevel * 0.05, dur);
+    }
+
+    function setFeelBtn() {
+      const btn = document.getElementById('feelBtn');
+      btn.textContent = feel === 'melodic' ? 'Sound: melodic' : 'Sound: deep drone';
+    }
+    setFeelBtn();
+    function applyFeel() {
+      setFeelBtn();
+      if (spaceWet && audioCtx) spaceWet.gain.setTargetAtTime(feel === 'melodic' ? spaceMix * 0.6 : spaceMix, audioCtx.currentTime, 0.2);
+      updateDroneFromGeometry();
+    }
+    document.getElementById('feelBtn').addEventListener('click', () => {
+      feel = feel === 'melodic' ? 'drone' : 'melodic';
+      try { localStorage.setItem('sonicClayFeel', feel); } catch (_) {}
+      applyFeel();
+    });
+
+    // =========================================================================
+    // 4. WEBMIDI OUT SUPPORT
+    // =========================================================================
+    let midiOut = null;
+    if (navigator.requestMIDIAccess) {
+      navigator.requestMIDIAccess().then(access => {
+        const outs = Array.from(access.outputs.values());
+        if (outs.length > 0) {
+          midiOut = outs[0];
+          document.getElementById('midiStatus').hidden = false; document.getElementById('midiStatus').textContent = `MIDI: ${midiOut.name.slice(0, 12)}`;
+        }
+      }).catch(() => {});
+    }
+
+    function sendMidiNote(freq, vel, dur) {
+      if (!midiOut) return;
+      const note = Math.max(24, Math.min(108, Math.round(69 + 12 * Math.log2(freq / 440))));
+      const v = Math.max(20, Math.min(127, Math.round(vel * 320)));
+      try {
+        midiOut.send([0x90, note, v]);
+        setTimeout(() => { try { midiOut.send([0x80, note, 0]); } catch (_) {} }, dur * 900);
+      } catch (_) {}
+    }
+
+    // =========================================================================
+    // 5. THREE.JS 3D MAGNETIC FERRO-SCULPTURE & STICKY TETHER ENGINE
+    // =========================================================================
+    const canvas = document.getElementById('clayCanvas');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
+    camera.position.set(0, 0.2, 4.3);
+
+    // Lighting
+    const ambLight = new THREE.AmbientLight(0x334155, 1.3);
+    scene.add(ambLight);
+    const keyLight = new THREE.DirectionalLight(0xfbbf24, 1.6);
+    keyLight.position.set(3.5, 4, 3);
+    scene.add(keyLight);
+    const rimLight = new THREE.DirectionalLight(0x22d3ee, 1.4);
+    rimLight.position.set(-4, -2, 2);
+    scene.add(rimLight);
+
+    // Sculpture Mesh: a welded icosphere (shared vertices, so normals are smooth).
+    // Detail 24 => 6,252 vertices and 12,500 triangles; the lattice overlay stays at detail 4.
+    const BASE_RADIUS = 1.15;
+    const CLAY_DETAIL = 24, LATTICE_DETAIL = 4;
+    function weldedIcosphere(radius, detail) {
+      const src = new THREE.IcosahedronGeometry(radius, detail);
+      const p = src.attributes.position;
+      const seen = new Map(), verts = [], index = [];
+      for (let i = 0; i < p.count; i++) {
+        const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+        const key = Math.round(x * 1e4) + ',' + Math.round(y * 1e4) + ',' + Math.round(z * 1e4);
+        let id = seen.get(key);
+        if (id === undefined) { id = verts.length / 3; seen.set(key, id); verts.push(x, y, z); }
+        index.push(id);
+      }
+      src.dispose();
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+      g.setIndex(index);
+      g.computeVertexNormals();
+      return g;
+    }
+    const clayGeo = weldedIcosphere(BASE_RADIUS, CLAY_DETAIL);
+    const posAttr = clayGeo.attributes.position;
+    const vertexCount = posAttr.count;
+
+    // Store base unit vectors, current displacement, velocity, and sticky latch weights
+    const baseDirs = new Float32Array(vertexCount * 3);
+    const baseRadii = new Float32Array(vertexCount);
+    const curRadii = new Float32Array(vertexCount);
+    const targetRadii = new Float32Array(vertexCount);
+    const radVel = new Float32Array(vertexCount);
+    const latchedWeight = new Float32Array(vertexCount);
+
+    for (let i = 0; i < vertexCount; i++) {
+      const x = posAttr.getX(i);
+      const y = posAttr.getY(i);
+      const z = posAttr.getZ(i);
+      const len = Math.hypot(x, y, z) || 1;
+      baseDirs[i * 3] = x / len;
+      baseDirs[i * 3 + 1] = y / len;
+      baseDirs[i * 3 + 2] = z / len;
+      baseRadii[i] = BASE_RADIUS;
+      curRadii[i] = BASE_RADIUS;
+      targetRadii[i] = BASE_RADIUS;
+    }
+
+    // Neighbour lists (CSR) from the welded mesh, used to keep the surface smooth like real clay
+    const nbrStart = new Uint32Array(vertexCount + 1);
+    const nbrList = (() => {
+      const idx = clayGeo.index.array, sets = Array.from({ length: vertexCount }, () => new Set());
+      for (let t = 0; t < idx.length; t += 3) {
+        const a = idx[t], b = idx[t + 1], c = idx[t + 2];
+        sets[a].add(b); sets[a].add(c); sets[b].add(a); sets[b].add(c); sets[c].add(a); sets[c].add(b);
+      }
+      let n = 0; sets.forEach((st, i) => { nbrStart[i] = n; n += st.size; }); nbrStart[vertexCount] = n;
+      const out = new Uint32Array(n); let k = 0; sets.forEach(st => st.forEach(j => { out[k++] = j; }));
+      return out;
+    })();
+    const smoothTmp = new Float32Array(vertexCount);
+    function smoothField(arr, amount) {
+      for (let i = 0; i < vertexCount; i++) {
+        let sum = 0; const s0 = nbrStart[i], s1 = nbrStart[i + 1];
+        for (let k = s0; k < s1; k++) sum += arr[nbrList[k]];
+        smoothTmp[i] = arr[i] + (sum / (s1 - s0) - arr[i]) * amount;
+      }
+      arr.set(smoothTmp);
+    }
+
+    const clayMat = new THREE.MeshStandardMaterial({
+      color: 0xd97706,
+      emissive: 0x0f172a,
+      roughness: 0.28,
+      metalness: 0.65,
+      flatShading: false
+    });
+    const clayMesh = new THREE.Mesh(clayGeo, clayMat);
+    scene.add(clayMesh);
+
+    // Wireframe harmonic lattice overlay
+    const wireMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      wireframe: true,
+      transparent: true,
+      opacity: 0.16
+    });
+    // Coarse lattice that rides on the clay: each lattice vertex follows the clay vertex in the same direction
+    const latticeGeo = weldedIcosphere(BASE_RADIUS, LATTICE_DETAIL);
+    const latticePos = latticeGeo.attributes.position;
+    const latticeMap = new Int32Array(latticePos.count);
+    const isLatticeVert = new Uint8Array(vertexCount);
+    for (let j = 0; j < latticePos.count; j++) {
+      const lx = latticePos.getX(j), ly = latticePos.getY(j), lz = latticePos.getZ(j);
+      const ll = Math.hypot(lx, ly, lz) || 1;
+      let best = 0, bestD = Infinity;
+      for (let i = 0; i < vertexCount; i++) {
+        const d = (baseDirs[i * 3] - lx / ll) ** 2 + (baseDirs[i * 3 + 1] - ly / ll) ** 2 + (baseDirs[i * 3 + 2] - lz / ll) ** 2;
+        if (d < bestD) { bestD = d; best = i; }
+      }
+      latticeMap[j] = best;
+      isLatticeVert[best] = 1;
+    }
+    function syncLattice() {
+      for (let j = 0; j < latticeMap.length; j++) {
+        const i = latticeMap[j], r = curRadii[i];
+        latticePos.setXYZ(j, baseDirs[i * 3] * r, baseDirs[i * 3 + 1] * r, baseDirs[i * 3 + 2] * r);
+      }
+      latticePos.needsUpdate = true;
+    }
+    const wireMesh = new THREE.Mesh(latticeGeo, wireMat);
+    wireMesh.scale.setScalar(1.025);   // float the flat lattice just above the curved clay
+    clayMesh.add(wireMesh);
+
+    // Sculpting Hand / Effector 3D Orb & Magnetic Ring
+    const effectorGroup = new THREE.Group();
+    const effOrb = new THREE.Mesh(
+      new THREE.SphereGeometry(0.11, 20, 20),
+      new THREE.MeshBasicMaterial({ color: 0x22d3ee })
+    );
+    const effRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.18, 0.22, 32),
+      new THREE.MeshBasicMaterial({ color: 0xf59e0b, side: THREE.DoubleSide, transparent: true, opacity: 0.7 })
+    );
+    effectorGroup.add(effOrb);
+    effectorGroup.add(effRing);
+    effectorGroup.visible = false;
+    scene.add(effectorGroup);
+
+    // Sticky Tether Lines between effector and latched vertices
+    const MAX_TETHERS = 40;
+    const tetherGeo = new THREE.BufferGeometry();
+    const tetherPositions = new Float32Array(MAX_TETHERS * 2 * 3);
+    tetherGeo.setAttribute('position', new THREE.BufferAttribute(tetherPositions, 3));
+    const tetherLines = new THREE.LineSegments(
+      tetherGeo,
+      new THREE.LineBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.85 })
+    );
+    scene.add(tetherLines);
+
+    // Bilateral Tickle Spark Particles
+    const SPARK_COUNT = 60;
+    const sparkGeo = new THREE.BufferGeometry();
+    const sparkPos = new Float32Array(SPARK_COUNT * 3);
+    const sparkVel = [];
+    for (let i = 0; i < SPARK_COUNT; i++) {
+      sparkPos[i * 3] = 999;
+      sparkVel.push({ vx: 0, vy: 0, vz: 0, life: 0 });
+    }
+    sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPos, 3));
+    const sparkPoints = new THREE.Points(
+      sparkGeo,
+      new THREE.PointsMaterial({ color: 0x38bdf8, size: 0.08, transparent: true, opacity: 0.9 })
+    );
+    scene.add(sparkPoints);
+
+    function spawnSparks(worldPos, side) {
+      sparkPoints.material.color.setHex(side === 'left' ? 0xf59e0b : 0x22d3ee);
+      for (let i = 0; i < 8; i++) {
+        const idx = Math.floor(Math.random() * SPARK_COUNT);
+        sparkPos[idx * 3] = worldPos.x;
+        sparkPos[idx * 3 + 1] = worldPos.y;
+        sparkPos[idx * 3 + 2] = worldPos.z;
+        sparkVel[idx] = {
+          vx: (Math.random() - 0.5) * 2.2,
+          vy: (Math.random() - 0.5) * 2.2,
+          vz: (Math.random() - 0.5) * 2.2,
+          life: 1.0
+        };
+      }
+      sparkGeo.attributes.position.needsUpdate = true;
+    }
+
+    // =========================================================================
+    // 6. MAGNETIC REPEL / STICKY LATCH / VELOCITY ESCAPE & TICKLE DETECTOR
+    // =========================================================================
+    const effector = {
+      active: false,
+      pressed: false,
+      latched: false,
+      pos: new THREE.Vector3(0, 0, 2),
+      prevPos: new THREE.Vector3(0, 0, 2),
+      speed: 0,
+      tangentialJitter: 0,
+      lastTickleTime: 0
+    };
+
+    const raycaster = new THREE.Raycaster();
+    const pointerNDC = new THREE.Vector2();
+    const interactionPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -0.35);
+
+    function updateEffectorFromPoint(ndcX, ndcY, isDown) {
+      pointerNDC.set(ndcX, ndcY);
+      raycaster.setFromCamera(pointerNDC, camera);
+
+      // Check direct surface hit first
+      const hits = raycaster.intersectObject(clayMesh, false);
+      const targetPt = new THREE.Vector3();
+      if (hits.length > 0 && !effector.latched) {
+        targetPt.copy(hits[0].point);
+      } else {
+        raycaster.ray.intersectPlane(interactionPlane, targetPt);
+        // Bring Z slightly forward so pulling outward in screen-space also pulls 3D radius
+        const radial2D = Math.hypot(targetPt.x, targetPt.y);
+        targetPt.z = Math.max(0.15, 1.35 - radial2D * 0.45);
+      }
+
+      effector.prevPos.copy(effector.pos);
+      effector.pos.copy(targetPt);
+      effector.active = true;
+      effector.pressed = isDown;
+      effectorGroup.visible = true;
+      effectorGroup.position.copy(effector.pos);
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      initAudio();
+      canvas.setPointerCapture(e.pointerId);
+      const r = canvas.getBoundingClientRect();
+      const nx = ((e.clientX - r.left) / r.width) * 2 - 1;
+      const ny = -((e.clientY - r.top) / r.height) * 2 + 1;
+      updateEffectorFromPoint(nx, ny, true);
+      // Immediate contact latches when magneticLatchEnabled is active
+      if (magneticLatchEnabled) latchNearestVertices();
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+      const r = canvas.getBoundingClientRect();
+      const nx = ((e.clientX - r.left) / r.width) * 2 - 1;
+      const ny = -((e.clientY - r.top) / r.height) * 2 + 1;
+      updateEffectorFromPoint(nx, ny, e.buttons > 0);
+    });
+
+    canvas.addEventListener('pointerleave', () => {
+      if (!effector.pressed) {
+        effector.active = false;
+        effectorGroup.visible = false;
+        releaseLatch(false);
+      }
+    });
+
+    window.addEventListener('pointerup', () => {
+      effector.pressed = false;
+    });
+
+    function latchNearestVertices() {
+      const localEff = clayMesh.worldToLocal(effector.pos.clone());
+      let count = 0;
+      for (let i = 0; i < vertexCount; i++) {
+        const vx = baseDirs[i * 3] * curRadii[i];
+        const vy = baseDirs[i * 3 + 1] * curRadii[i];
+        const vz = baseDirs[i * 3 + 2] * curRadii[i];
+        const d = Math.hypot(vx - localEff.x, vy - localEff.y, vz - localEff.z);
+        if (d < 0.72) {
+          latchedWeight[i] = Math.pow(1 - d / 0.72, 1.5);
+          count++;
+        } else {
+          latchedWeight[i] = 0;
+        }
+      }
+      if (count > 0) {
+        effector.latched = true;
+        updatePhysicsBadge('LATCHED · Pull to extrude, yank fast to break free!', 'amber');
+      }
+    }
+
+    function releaseLatch(withSnapExcitation) {
+      if (!effector.latched) return;
+      effector.latched = false;
+      for (let i = 0; i < vertexCount; i++) {
+        if (latchedWeight[i] > 0.05) {
+          // Elastic recoil velocity when snapped free
+          radVel[i] += (baseRadii[i] - curRadii[i]) * 2.5;
+          latchedWeight[i] = 0;
+        }
+      }
+      if (withSnapExcitation) {
+        const side = effector.pos.x < 0 ? 'left' : 'right';
+        triggerTickleExcitation(side, 1.0, true);
+        spawnSparks(effector.pos, side);
+        updatePhysicsBadge('SNAP RELEASE! · Harmonic transient fired', 'rose');
+      } else {
+        updatePhysicsBadge('MAGNETIC REPEL · Hovering pushes clay inward', 'cyan');
+      }
+    }
+
+    let snapShownUntil = 0;
+    function updatePhysicsBadge(text, color) {
+      // Short kid-friendly lines; the snap message lingers so it can be seen
+      const nowMs = performance.now();
+      if (color === 'rose') snapShownUntil = nowMs + 900;
+      else if (nowMs < snapShownUntil) return;
+      const msg = color === 'amber' ? 'Got it! Pull to stretch, flick to let go'
+        : color === 'rose' ? 'Snap!'
+        : (magneticLatchEnabled ? 'Touch the clay to grab it' : 'Wave over the clay to push it');
+      const dot = document.getElementById('stateDot');
+      const label = document.getElementById('physicsStateText');
+      if (label.textContent !== msg) label.textContent = msg;
+      dot.className = color === 'amber' || color === 'rose' ? color : '';
+    }
+
+    // Physics Step per frame
+    let leftTickleMeter = 0;
+    let rightTickleMeter = 0;
+
+    function stepSculpturePhysics(dt) {
+      const instSpeed = effector.pos.distanceTo(effector.prevPos) / Math.max(0.008, dt);
+      effector.speed = effector.speed * 0.7 + instSpeed * 0.3;
+      effector.prevPos.copy(effector.pos);
+
+      // Update Velocity UI Bar
+      const normSpeed = Math.min(3.0, effector.speed * 0.28);
+      document.getElementById('velReadout').textContent = `${normSpeed.toFixed(2)} / Break ${breakVelocity.toFixed(2)}`;
+      document.getElementById('velBar').style.width = `${Math.min(100, (normSpeed / 2.6) * 100)}%`;
+
+      const localEff = clayMesh.worldToLocal(effector.pos.clone());
+      const effRadius = localEff.length();
+
+      if (effector.active) {
+        // 1. Check Bilateral Tickling (rapid motion near left or right side of sculpture)
+        if (normSpeed > (1.3 - tickleSensitivity * 0.7) && effRadius < 2.2) {
+          const side = effector.pos.x < 0 ? 'left' : 'right';
+          if (side === 'left') leftTickleMeter = Math.min(1, leftTickleMeter + dt * 5);
+          else rightTickleMeter = Math.min(1, rightTickleMeter + dt * 5);
+
+          const nowMs = performance.now();
+          const minInterval = Math.max(55, 190 - normSpeed * 55);
+          if (nowMs - effector.lastTickleTime > minInterval) {
+            effector.lastTickleTime = nowMs;
+            triggerTickleExcitation(side, Math.min(1, normSpeed / 2));
+            spawnSparks(effector.pos, side);
+          }
+        }
+
+        // 2. If currently LATCHED: check if pulled away fast enough to break free!
+        if (effector.latched) {
+          if ((normSpeed > breakVelocity && effRadius > BASE_RADIUS * 1.18) || effRadius > 2.45) {
+            releaseLatch(true);
+          } else {
+            // Pull latched vertices toward effector radius!
+            const desiredR = Math.max(0.55, Math.min(2.25, effRadius * (0.85 + stickStrength * 0.35)));
+            for (let i = 0; i < vertexCount; i++) {
+              const w = latchedWeight[i];
+              if (w > 0.01) {
+                targetRadii[i] = targetRadii[i] * (1 - w * 0.35) + desiredR * (w * 0.35);
+              }
+            }
+            effOrb.material.color.setHex(0xf59e0b);
+          }
+        } else {
+          // 3. Not latched: check if touching surface to latch, OR apply Magnetic Repulsion!
+          let minSurfDist = Infinity;
+          for (let i = 0; i < vertexCount; i++) {
+            const vx = baseDirs[i * 3] * curRadii[i];
+            const vy = baseDirs[i * 3 + 1] * curRadii[i];
+            const vz = baseDirs[i * 3 + 2] * curRadii[i];
+            const d = Math.hypot(vx - localEff.x, vy - localEff.y, vz - localEff.z);
+            if (d < minSurfDist) minSurfDist = d;
+
+            // Magnetic Repulsion field: vertices move AWAY from approaching hand
+            if (d < 0.95) {
+              const repelPush = (1 - d / 0.95) * repelStrength * 0.55;
+              // If effector is outside, push clay inward away from hand; if inside, push outward
+              const dirSign = effRadius >= curRadii[i] ? -1 : 1;
+              const repelledR = Math.max(0.42, Math.min(2.1, curRadii[i] + dirSign * repelPush));
+              targetRadii[i] = targetRadii[i] * 0.78 + repelledR * 0.22;
+            }
+          }
+
+          // Contact threshold: if hand touches the surface and moving below break speed, LATCH!
+          if (magneticLatchEnabled && (effector.pressed || minSurfDist < 0.24) && normSpeed < breakVelocity * 0.85) {
+            latchNearestVertices();
+          } else {
+            effOrb.material.color.setHex(0x22d3ee);
+            updatePhysicsBadge('MAGNETIC REPEL · Clay moves away until touched', 'cyan');
+          }
+        }
+      }
+
+      // Decay tickle meters
+      leftTickleMeter = Math.max(0, leftTickleMeter - dt * 1.8);
+      rightTickleMeter = Math.max(0, rightTickleMeter - dt * 1.8);
+      document.getElementById('leftTickleVal').textContent = `${Math.round(leftTickleMeter * 100)}%`;
+      document.getElementById('leftTickleGlow').style.opacity = leftTickleMeter.toFixed(2);
+      document.getElementById('rightTickleGlow').style.opacity = rightTickleMeter.toFixed(2);
+      document.getElementById('rightTickleVal').textContent = `${Math.round(rightTickleMeter * 100)}%`;
+
+      // Spring-damper integration & geometric feature extraction
+      let sumExtrusion = 0;
+      let sumSqDiff = 0;
+      let maxY = 0.1, maxXZ = 0.1;
+      let leftMass = 0, rightMass = 0;
+      let tetherIdx = 0;
+
+      // Even out neighbouring vertices so pulls and pushes stay smooth instead of stair-stepped
+      smoothField(targetRadii, 0.35);
+      smoothField(curRadii, 0.2);
+
+      const relaxRate = (1 - clayMemory) * 1.4;
+
+      for (let i = 0; i < vertexCount; i++) {
+        // Slowly relax toward base sphere only if memory < 1 and not latched
+        if (!effector.latched || latchedWeight[i] === 0) {
+          targetRadii[i] += (baseRadii[i] - targetRadii[i]) * relaxRate * dt;
+        }
+
+        const force = (targetRadii[i] - curRadii[i]) * 26.0;
+        radVel[i] = (radVel[i] + force * dt) * 0.84;
+        curRadii[i] = Math.max(0.38, Math.min(2.35, curRadii[i] + radVel[i] * dt));
+
+        const r = curRadii[i];
+        const dx = baseDirs[i * 3];
+        const dy = baseDirs[i * 3 + 1];
+        const dz = baseDirs[i * 3 + 2];
+        const vx = dx * r, vy = dy * r, vz = dz * r;
+
+        posAttr.setXYZ(i, vx, vy, vz);
+
+        const diff = Math.abs(r - BASE_RADIUS);
+        sumExtrusion += diff;
+        sumSqDiff += (r - BASE_RADIUS) * (r - BASE_RADIUS);
+
+        if (Math.abs(vy) > maxY) maxY = Math.abs(vy);
+        const xz = Math.hypot(vx, vz);
+        if (xz > maxXZ) maxXZ = xz;
+
+        if (vx < 0) leftMass += r;
+        else rightMass += r;
+
+        // Populate sticky tether lines for latched vertices
+        if (effector.latched && isLatticeVert[i] && latchedWeight[i] > 0.25 && tetherIdx < MAX_TETHERS) {
+          const worldV = clayMesh.localToWorld(new THREE.Vector3(vx, vy, vz));
+          tetherPositions[tetherIdx * 6] = effector.pos.x;
+          tetherPositions[tetherIdx * 6 + 1] = effector.pos.y;
+          tetherPositions[tetherIdx * 6 + 2] = effector.pos.z;
+          tetherPositions[tetherIdx * 6 + 3] = worldV.x;
+          tetherPositions[tetherIdx * 6 + 4] = worldV.y;
+          tetherPositions[tetherIdx * 6 + 5] = worldV.z;
+          tetherIdx++;
+        }
+      }
+
+      // Clear unused tether segments
+      for (let t = tetherIdx; t < MAX_TETHERS; t++) {
+        for (let k = 0; k < 6; k++) tetherPositions[t * 6 + k] = 0;
+      }
+      tetherGeo.attributes.position.needsUpdate = true;
+
+      posAttr.needsUpdate = true;
+      clayGeo.computeVertexNormals();
+      syncLattice();
+
+      // Update geometric descriptors and feed directly into Web Audio DSP
+      geoMetrics.extrusion = Math.min(1, (sumExtrusion / vertexCount) * 3.2);
+      geoMetrics.roughness = Math.min(1, Math.sqrt(sumSqDiff / vertexCount) * 2.8);
+      geoMetrics.verticality = Math.max(0.55, Math.min(1.75, maxY / Math.max(0.3, maxXZ)));
+      geoMetrics.asymmetry = (rightMass - leftMass) / (rightMass + leftMass || 1);
+
+      // Shift sculpture material color/emissive with harmonic excitation
+      const hue = 0.08 + geoMetrics.extrusion * 0.12 + (rightTickleMeter - leftTickleMeter) * 0.08;
+      clayMat.color.setHSL((hue + 1) % 1, 0.78, 0.48);
+
+      updateDroneFromGeometry();
+    }
+
+    // =========================================================================
+    // 7. 8-STEP 3D MORPHING SEQUENCER
+    // =========================================================================
+    const seqSlots = Array.from({ length: 8 }, (_, idx) => {
+      // Pre-populate 8 distinct harmonic sculpture shapes so morphing is immediately musical!
+      const radii = new Float32Array(vertexCount);
+      for (let i = 0; i < vertexCount; i++) {
+        const dx = baseDirs[i * 3], dy = baseDirs[i * 3 + 1], dz = baseDirs[i * 3 + 2];
+        let r = BASE_RADIUS;
+        if (idx === 0) r = BASE_RADIUS;
+        else if (idx === 1) r = BASE_RADIUS + 0.35 * Math.sin(dy * 4);
+        else if (idx === 2) r = BASE_RADIUS + 0.42 * Math.cos(dx * 5) * Math.sin(dz * 5);
+        else if (idx === 3) r = BASE_RADIUS * (0.85 + 0.55 * Math.abs(dy));
+        else if (idx === 4) r = BASE_RADIUS + 0.45 * Math.sin(dx * 3 + dy * 3);
+        else if (idx === 5) r = BASE_RADIUS * (1.15 - 0.35 * Math.abs(dy));
+        else if (idx === 6) r = BASE_RADIUS + 0.5 * Math.max(0, dx);
+        else r = BASE_RADIUS + 0.45 * Math.cos(dy * 6);
+        radii[i] = Math.max(0.5, Math.min(2.0, r));
+      }
+      return { name: `Step ${idx + 1}`, radii };
+    });
+
+    let activeSlot = 0;
+    let seqPlaying = false;
+    let morphSpeed = 72;
+    let morphPhase = 0;
+
+    function renderSequencerUI() {
+      const grid = document.getElementById('seqGrid');
+      grid.innerHTML = '';
+      seqSlots.forEach((slot, idx) => {
+        const btn = document.createElement('button');
+        const isCurrent = idx === activeSlot;
+        btn.type = 'button'; btn.className = 'b'; btn.setAttribute('aria-pressed', isCurrent); btn.setAttribute('aria-label', 'Shape ' + (idx + 1)); btn.textContent = idx + 1;
+        btn.addEventListener('click', (e) => {
+          activeSlot = idx;
+          if (e.shiftKey) {
+            seqSlots[idx].radii.set(targetRadii);
+          } else {
+            targetRadii.set(seqSlots[idx].radii);
+          }
+          renderSequencerUI();
+        });
+        grid.appendChild(btn);
+      });
+    }
+
+    document.getElementById('snapshotStepBtn').addEventListener('click', () => {
+      seqSlots[activeSlot].radii.set(targetRadii);
+      renderSequencerUI();
+    });
+
+    document.getElementById('seqPlayBtn').addEventListener('click', (e) => {
+      initAudio();
+      seqPlaying = !seqPlaying;
+      e.target.textContent = seqPlaying ? '❚❚ Pause shapes' : '▶ Play my shapes';
+    });
+
+    document.getElementById('morphSpeedSlider').addEventListener('input', (e) => {
+      morphSpeed = Number(e.target.value);
+    });
+
+    // =========================================================================
+    // 8. MEDIAPIPE AR HAND TRACKING (OPTIONAL CAMERA MODE)
+    // =========================================================================
+    let camActive = false;
+    let handsDetector = null;
+    const videoEl = document.getElementById('webcamVideo');
+
+    async function toggleWebcam() {
+      const btn = document.getElementById('camToggleBtn');
+      if (camActive) {
+        camActive = false;
+        videoEl.classList.add('hidden');
+        if (videoEl.srcObject) {
+          videoEl.srcObject.getTracks().forEach(t => t.stop());
+          videoEl.srcObject = null;
+        }
+        btn.textContent = 'Use my hands';
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
+        videoEl.srcObject = stream;
+        videoEl.classList.remove('hidden');
+        camActive = true;
+        btn.textContent = 'Camera: on';
+
+        if (!handsDetector && window.Hands) {
+          handsDetector = new window.Hands({
+            locateFile: (file) => `vendor/mediapipe/hands/${file}`
+          });
+          handsDetector.setOptions({
+            maxNumHands: 1,
+            modelComplexity: 1,
+            minDetectionConfidence: 0.6,
+            minTrackingConfidence: 0.6
+          });
+          handsDetector.onResults((results) => {
+            if (!camActive) return;
+            if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+              const lm = results.multiHandLandmarks[0];
+              // Index fingertip (8) and thumb tip (4)
+              const ix = (1 - lm[8].x) * 2 - 1;
+              const iy = -(lm[8].y * 2 - 1);
+              const pinchDist = Math.hypot(lm[8].x - lm[4].x, lm[8].y - lm[4].y);
+              updateEffectorFromPoint(ix, iy, pinchDist < 0.065);
+            }
+          });
+        }
+
+        async function pumpVideo() {
+          if (!camActive) return;
+          if (handsDetector && videoEl.readyState >= 2) {
+            try { await handsDetector.send({ image: videoEl }); } catch (_) {}
+          }
+          requestAnimationFrame(pumpVideo);
+        }
+        pumpVideo();
+      } catch (_) {
+        btn.textContent = '📷 No camera (touch works)';
+      }
+    }
+
+    document.getElementById('camToggleBtn').addEventListener('click', sonicOnce(toggleWebcam));
+
+    // =========================================================================
+    // 9. UI CONTROLS & JSON PATCH IMPORT/EXPORT
+    // =========================================================================
+    document.getElementById('audioToggleBtn').addEventListener('click', () => {
+      if (!audioCtx) {
+        initAudio();
+      } else {
+        isAudioActive = !isAudioActive;
+        masterGain.gain.setTargetAtTime(isAudioActive ? masterVol : 0, audioCtx.currentTime, 0.05);
+        updateAudioBtnUI();
+      }
+    });
+
+    document.getElementById('rootSelect').addEventListener('change', (e) => {
+      rootFreq = Number(e.target.value);
+      updateDroneFromGeometry();
+    });
+
+    document.getElementById('modeSelect').addEventListener('change', (e) => {
+      currentMode = e.target.value;
+      updateDroneFromGeometry();
+    });
+
+    document.getElementById('resetClayBtn').addEventListener('click', () => {
+      releaseLatch(false);
+      for (let i = 0; i < vertexCount; i++) {
+        targetRadii[i] = BASE_RADIUS;
+        radVel[i] = 0;
+      }
+    });
+
+    function setMode() { document.getElementById('modeMagBtn').setAttribute('aria-pressed', magneticLatchEnabled); document.getElementById('modePushBtn').setAttribute('aria-pressed', !magneticLatchEnabled); }
+    document.getElementById('modeMagBtn').addEventListener('click', () => {
+      magneticLatchEnabled = true;
+      setMode();
+    });
+
+    document.getElementById('modePushBtn').addEventListener('click', () => {
+      magneticLatchEnabled = false;
+      releaseLatch(false);
+      setMode();
+    });
+
+    document.getElementById('repelSlider').addEventListener('input', (e) => {
+      repelStrength = Number(e.target.value);
+      document.getElementById('repelVal').textContent = `${Math.round(repelStrength * 100)}%`;
+    });
+
+    document.getElementById('stickSlider').addEventListener('input', (e) => {
+      stickStrength = Number(e.target.value);
+      document.getElementById('stickVal').textContent = `${Math.round(stickStrength * 100)}%`;
+    });
+
+    document.getElementById('breakSlider').addEventListener('input', (e) => {
+      breakVelocity = Number(e.target.value);
+      document.getElementById('breakVal').textContent = breakVelocity.toFixed(2);
+    });
+
+    document.getElementById('memorySlider').addEventListener('input', (e) => {
+      clayMemory = Number(e.target.value);
+      document.getElementById('memoryVal').textContent = `${Math.round(clayMemory * 100)}%`;
+    });
+
+    document.getElementById('testLeftTickleBtn').addEventListener('click', () => {
+      leftTickleMeter = 1.0;
+      for (let k = 0; k < 4; k++) {
+        setTimeout(() => {
+          triggerTickleExcitation('left', 0.9);
+          spawnSparks(new THREE.Vector3(-1.1, (Math.random() - 0.5) * 0.8, 0.5), 'left');
+        }, k * 90);
+      }
+    });
+
+    document.getElementById('testRightTickleBtn').addEventListener('click', () => {
+      rightTickleMeter = 1.0;
+      for (let k = 0; k < 5; k++) {
+        setTimeout(() => {
+          triggerTickleExcitation('right', 0.95);
+          spawnSparks(new THREE.Vector3(1.1, (Math.random() - 0.5) * 0.8, 0.5), 'right');
+        }, k * 75);
+      }
+    });
+
+    document.getElementById('tickleSensSlider').addEventListener('input', (e) => {
+      tickleSensitivity = Number(e.target.value);
+      document.getElementById('tickleSensVal').textContent = `${Math.round(tickleSensitivity * 100)}%`;
+    });
+
+    document.getElementById('octBellSlider').addEventListener('input', (e) => {
+      octaveBellLevel = Number(e.target.value);
+      document.getElementById('octBellVal').textContent = `${Math.round(octaveBellLevel * 100)}%`;
+    });
+
+    document.getElementById('attackSnapSlider').addEventListener('input', (e) => {
+      attackSnapLevel = Number(e.target.value);
+      document.getElementById('attackSnapVal').textContent = `${Math.round(attackSnapLevel * 100)}%`;
+    });
+
+    document.getElementById('fifthsSlider').addEventListener('input', (e) => {
+      fifthsBalance = Number(e.target.value);
+      document.getElementById('fifthsVal').textContent = `${Math.round(fifthsBalance * 100)}%`;
+      updateDroneFromGeometry();
+    });
+
+    document.getElementById('sculptDepthSlider').addEventListener('input', (e) => {
+      sculptDepth = Number(e.target.value);
+      document.getElementById('sculptDepthVal').textContent = `${Math.round(sculptDepth * 100)}%`;
+      updateDroneFromGeometry();
+    });
+
+    document.getElementById('spaceSlider').addEventListener('input', (e) => {
+      spaceMix = Number(e.target.value);
+      document.getElementById('spaceVal').textContent = `${Math.round(spaceMix * 100)}%`;
+      if (spaceWet && audioCtx) spaceWet.gain.setTargetAtTime(feel === 'melodic' ? spaceMix * 0.6 : spaceMix, audioCtx.currentTime, 0.04);
+    });
+
+    document.getElementById('masterSlider').addEventListener('input', (e) => {
+      masterVol = Number(e.target.value);
+      document.getElementById('masterVal').textContent = `${Math.round(masterVol * 100)}%`;
+      if (masterGain && audioCtx && isAudioActive) {
+        masterGain.gain.setTargetAtTime(masterVol, audioCtx.currentTime, 0.04);
+      }
+    });
+
+    // The sculpture in a link: one byte per lattice point (252 values), rebuilt smoothly on the other phone
+    const R_MIN = 0.38, R_MAX = 2.35;
+    function encodeShapeForLink() {
+      const bytes = new Uint8Array(latticeMap.length);
+      for (let j = 0; j < latticeMap.length; j++) bytes[j] = Math.round((Math.max(R_MIN, Math.min(R_MAX, targetRadii[latticeMap[j]])) - R_MIN) / (R_MAX - R_MIN) * 255);
+      let bin = ''; bytes.forEach(b => { bin += String.fromCharCode(b); });
+      return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+    function decodeShapeFromLink(str) {
+      if (typeof str !== 'string' || str.length > 1000) return false;
+      let bin;
+      try { bin = atob(str.replace(/-/g, '+').replace(/_/g, '/')); } catch (_) { return false; }
+      if (bin.length !== latticeMap.length) return false;
+      const vals = new Float32Array(bin.length);
+      for (let j = 0; j < bin.length; j++) vals[j] = R_MIN + (bin.charCodeAt(j) / 255) * (R_MAX - R_MIN);
+      const reach = 1.6 / (LATTICE_DETAIL + 1);
+      for (let i = 0; i < vertexCount; i++) {
+        const dx = baseDirs[i * 3], dy = baseDirs[i * 3 + 1], dz = baseDirs[i * 3 + 2];
+        let sum = 0, wsum = 0;
+        for (let j = 0; j < latticeMap.length; j++) {
+          const m = latticeMap[j];
+          const d = Math.hypot(baseDirs[m * 3] - dx, baseDirs[m * 3 + 1] - dy, baseDirs[m * 3 + 2] - dz);
+          if (d < reach) { const w = (1 - d / reach) ** 2 + 1e-6; sum += vals[j] * w; wsum += w; }
+        }
+        if (wsum > 0) targetRadii[i] = sum / wsum;
+      }
+      return true;
+    }
+    window.clayLink = {
+      get: () => ({ shape: encodeShapeForLink(), feel }),
+      set: (c) => {
+        if (!c || typeof c !== 'object') return;
+        if (c.feel === 'melodic' || c.feel === 'drone') { feel = c.feel; applyFeel(); }
+        if (decodeShapeFromLink(c.shape) && typeof seqSlots !== 'undefined') {
+          seqSlots[activeSlot].radii.set(targetRadii);   // keep it: the clay slowly relaxes, the slot does not
+          renderSequencerUI();
+        }
+      }
+    };
+
+    // Clay files from before the finer mesh stored one radius per corner of a detail-4 icosphere
+    // (1,500 values). Blend those onto the current mesh by direction so old sculptures still load.
+    function resampleRadii(arr) {
+      if (!Array.isArray(arr)) return null;
+      const clean = (v) => { v = Number(v); return Number.isFinite(v) ? Math.max(0.38, Math.min(2.35, v)) : BASE_RADIUS; };
+      if (arr.length === vertexCount) return Float32Array.from(arr, clean);
+      let srcDetail = -1;
+      for (let d = 0; d <= 30; d++) if (20 * (d + 1) * (d + 1) * 3 === arr.length) { srcDetail = d; break; }
+      if (srcDetail < 0) return null;
+      const src = new THREE.IcosahedronGeometry(1, srcDetail).attributes.position;
+      const out = new Float32Array(vertexCount);
+      const reach = 1.6 / (srcDetail + 1);   // about two lattice steps on the unit sphere
+      for (let i = 0; i < vertexCount; i++) {
+        const dx = baseDirs[i * 3], dy = baseDirs[i * 3 + 1], dz = baseDirs[i * 3 + 2];
+        let sum = 0, wsum = 0, nearest = BASE_RADIUS, nearD = Infinity;
+        for (let k = 0; k < src.count; k++) {
+          const d = Math.hypot(src.getX(k) - dx, src.getY(k) - dy, src.getZ(k) - dz);
+          if (d < nearD) { nearD = d; nearest = clean(arr[k]); }
+          if (d < reach) { const w = (1 - d / reach) ** 2; sum += clean(arr[k]) * w; wsum += w; }
+        }
+        out[i] = wsum > 0 ? sum / wsum : nearest;
+      }
+      return out;
+    }
+
+    // Export / Import .clay.json
+    document.getElementById('exportJsonBtn').addEventListener('click', () => {
+      const payload = {
+        version: 2,
+        rootFreq,
+        currentMode,
+        detail: CLAY_DETAIL,
+        feel,
+        targetRadii: Array.from(targetRadii, v => Math.round(v * 1000) / 1000),
+        seqSlots: seqSlots.map(s => Array.from(s.radii, v => Math.round(v * 1000) / 1000))
+      };
+      const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `sonic_clay_${currentMode}.clay.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    document.getElementById('importJsonInput').addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(reader.result);
+          if (data.rootFreq) rootFreq = Number(data.rootFreq);
+          if (data.currentMode && MODES[data.currentMode]) {
+            currentMode = data.currentMode;
+            document.getElementById('modeSelect').value = currentMode;
+          }
+          if (data.feel === 'melodic' || data.feel === 'drone') { feel = data.feel; applyFeel(); }
+          const shape = resampleRadii(data.targetRadii);
+          if (shape) targetRadii.set(shape);
+          if (Array.isArray(data.seqSlots)) {
+            data.seqSlots.slice(0, 8).forEach((arr, k) => { const r = resampleRadii(arr); if (r) seqSlots[k].radii.set(r); });
+            renderSequencerUI();
+          }
+          updateDroneFromGeometry();
+        } catch (_) {}
+      };
+      reader.readAsText(file);
+    });
+
+    // =========================================================================
+    // 10. MAIN RENDER & ANIMATION LOOP
+    // =========================================================================
+    function resizeRenderer() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      renderer.setSize(rect.width, rect.height, false);
+      camera.aspect = rect.width / Math.max(1, rect.height);
+      camera.position.z = 4.3 * Math.max(1, 0.93 / camera.aspect);   // further back when the picture is narrow, so the whole lump fits
+      camera.updateProjectionMatrix();
+    }
+    window.addEventListener('resize', resizeRenderer);
+
+    let lastTime = performance.now();
+    function animate(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      // Rotate sculpture gently when not actively latched
+      if (!effector.latched) {
+        clayMesh.rotation.y += dt * 0.28;
+        clayMesh.rotation.x = Math.sin(now * 0.0004) * 0.12;
+      }
+
+      stepHarmony(dt);
+
+      // 8-Step Morphing Sequencer interpolation
+      if (seqPlaying && !effector.latched) {
+        morphPhase += (morphSpeed / 60) * 0.5 * dt;
+        if (morphPhase >= 1) {
+          morphPhase -= 1;
+          activeSlot = (activeSlot + 1) % 8;
+          renderSequencerUI();
+        }
+        const nextSlot = (activeSlot + 1) % 8;
+        const rA = seqSlots[activeSlot].radii;
+        const rB = seqSlots[nextSlot].radii;
+        for (let i = 0; i < vertexCount; i++) {
+          targetRadii[i] = rA[i] * (1 - morphPhase) + rB[i] * morphPhase;
+        }
+      }
+
+      stepSculpturePhysics(dt);
+
+      // Update spark particles
+      for (let i = 0; i < SPARK_COUNT; i++) {
+        const sp = sparkVel[i];
+        if (sp.life > 0) {
+          sp.life -= dt * 2.2;
+          sparkPos[i * 3] += sp.vx * dt;
+          sparkPos[i * 3 + 1] += sp.vy * dt;
+          sparkPos[i * 3 + 2] += sp.vz * dt;
+          if (sp.life <= 0) sparkPos[i * 3] = 999;
+        }
+      }
+      sparkGeo.attributes.position.needsUpdate = true;
+
+      renderer.render(scene, camera);
+      requestAnimationFrame(animate);
+    }
+
+    window.onload = () => {
+      renderSequencerUI();
+      resizeRenderer();
+      // Start with a subtle sculpted harmonic lobe so it's visually interesting immediately
+      targetRadii.set(seqSlots[1].radii);
+      requestAnimationFrame(animate);
+    };
+  </script>
+
+  <!-- Unified SynthAsyncInterop v2 Dock: Patch Sharing, Lineage, Ghost Performer & Live Room Bus -->
+  <footer id="synthInteropDock" class="border-t border-slate-800/90 bg-[#080c14]/95 backdrop-blur px-3 py-2 z-30">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-slate-900 border border-slate-700 mono text-[11px] text-amber-300">
+          <span id="interopBusDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span id="interopLineageBadge">Sound Clay</span>
+        </span>
+        <div class="flex items-center gap-1 bg-slate-900 border border-slate-800 rounded px-2 py-1">
+          <span class="text-[10px] uppercase text-slate-400 mono">Room</span>
+          <input id="interopRoomInput" type="text" value="studio-alpha" class="bg-transparent text-cyan-300 mono text-xs w-24 focus:outline-none" />
+        </div>
+        <button id="interopSyncToggleBtn" class="px-2.5 py-1 rounded bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-300 font-semibold transition">
+          🌐 Match my other tabs: ON
+        </button>
+        <button id="interopGhostBtn" class="px-2.5 py-1 rounded bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/40 text-purple-300 font-medium transition">
+          👻 Ghost hands: OFF
+        </button>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button id="interopShareUrlBtn" class="px-2.5 py-1 rounded bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 font-medium transition">
+          🔗 Send link
+        </button>
+        <button id="interopDownloadBtn" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium transition">
+          ⬇ Save sound
+        </button>
+        <label class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium cursor-pointer transition">
+          ⬆ Load sound
+          <input id="interopUploadInput" type="file" accept=".json" class="hidden" />
+        </label>
+        <span id="interopToast" class="hidden px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 mono text-[11px]">
+          Saved
+        </span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function() {
+      const SYNTH_ID = "sonic-clay-v2";
+      const SYNTH_LABEL = "Sound Clay";
+      let roomName = "studio-alpha";
+      let roomSyncEnabled = true;
+      let ghostActive = false;
+      let ghostStep = 0;
+      let ghostTimer = null;
+
+      let patchLineage = {
+        patchId: Math.random().toString(36).slice(2, 8),
+        parentPatchId: null,
+        originSynth: SYNTH_ID,
+        history: [SYNTH_ID]
+      };
+
+      let importedMorphTimeline = [
+        { step: 0, energy: 0.35, tension: 0.20, register: 1.0, balance: -0.2 },
+        { step: 1, energy: 0.55, tension: 0.35, register: 1.1, balance: 0.0 },
+        { step: 2, energy: 0.80, tension: 0.65, register: 1.25, balance: 0.25 },
+        { step: 3, energy: 0.60, tension: 0.45, register: 1.15, balance: 0.1 },
+        { step: 4, energy: 0.90, tension: 0.80, register: 1.4, balance: -0.3 },
+        { step: 5, energy: 0.45, tension: 0.30, register: 0.9, balance: 0.2 },
+        { step: 6, energy: 0.70, tension: 0.55, register: 1.2, balance: -0.1 },
+        { step: 7, energy: 0.50, tension: 0.25, register: 1.0, balance: 0.0 }
+      ];
+
+      let preservedNativeEngines = {};
+
+      function safeSetControl(el, v) {
+        // Imported tapes/links come from other people: never trust the value.
+        if (!el || v === undefined || v === null || typeof v === 'object' || el.type === 'file') return;
+        if (el.type === 'checkbox') { el.checked = v === true || v === 'true' || v === 1 || v === 'on'; return; }
+        if (el.tagName === 'SELECT') {
+          const opts = Array.from(el.options); if (!opts.length) return;
+          let hit = opts.find(o => o.value === String(v));
+          if (!hit && Number.isFinite(+v)) { let bd = Infinity; opts.forEach(o => { const d = Math.abs(+o.value - +v); if (d < bd) { bd = d; hit = o; } }); }
+          if (hit) el.value = hit.value; return;
+        }
+        if (el.type === 'range' || el.type === 'number') { const n = +v; if (Number.isFinite(n)) el.value = String(n); return; }
+        el.value = String(v).slice(0, 200);
+      }
+      function findControlById(idName) {
+        const list = document.querySelectorAll('select, input');
+        for (let i = 0; i < list.length; i++) {
+          if (list[i].id === idName) return list[i];
+        }
+        return null;
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById('interopToast');
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.remove('hidden');
+        setTimeout(() => el.classList.add('hidden'), 2400);
+      }
+
+      function getRangeSliders() {
+        // The order sound links were made with. Keep it, wherever the sliders are on the page
+        return ['morphSpeedSlider', 'repelSlider', 'stickSlider', 'breakSlider', 'memorySlider', 'tickleSensSlider', 'octBellSlider', 'attackSnapSlider', 'fifthsSlider', 'sculptDepthSlider', 'spaceSlider', 'masterSlider'].map(id => document.getElementById(id));
+      }
+
+      function readCurrentControls() {
+        const controls = {};
+        document.querySelectorAll('input[type="range"], select').forEach((el, idx) => {
+          const key = el.id || ('ctrl_' + idx);
+          controls[key] = el.value;
+        });
+        return controls;
+      }
+
+      function extractUniversalMacros() {
+        const sliders = getRangeSliders();
+        const norm = sliders.map(s => {
+          const min = parseFloat(s.min) || 0;
+          const max = parseFloat(s.max) || 1;
+          const val = parseFloat(s.value) || 0;
+          return max > min ? (val - min) / (max - min) : 0.5;
+        });
+        return {
+          energy: Number((norm[0] ?? 0.65).toFixed(3)),
+          tension: Number((norm[1] ?? 0.40).toFixed(3)),
+          register: Number((0.5 + (norm[2] ?? 0.5) * 1.5).toFixed(3)),
+          balance: Number((((norm[3] ?? 0.5) * 2) - 1).toFixed(3))
+        };
+      }
+
+      function extractMusicalContext() {
+        const rootEl = findControlById('rootSelect');
+        const modeEl = findControlById('modeSelect') || findControlById('scaleSelect') || findControlById('tuningSelect');
+        const bpmEl = findControlById('bpmSlider') || findControlById('morphSpeedSlider');
+        return {
+          rootHz: rootEl ? Number(rootEl.value) || 73.42 : 73.42,
+          mode: modeEl ? modeEl.value : 'fifths',
+          bpm: bpmEl ? Number(bpmEl.value) || 116 : 116
+        };
+      }
+
+      function buildEnvelope() {
+        const macros = extractUniversalMacros();
+        const ctx = extractMusicalContext();
+        const nextEngines = Object.assign({}, preservedNativeEngines);
+        nextEngines[SYNTH_ID] = {
+          controls: readCurrentControls(),
+          updatedAt: new Date().toISOString()
+        };
+        return {
+          schemaVersion: '2.0.0',
+          lineage: {
+            patchId: Math.random().toString(36).slice(2, 8),
+            parentPatchId: patchLineage.patchId,
+            originSynth: SYNTH_ID,
+            createdAt: new Date().toISOString(),
+            history: patchLineage.history.concat(
+              patchLineage.history[patchLineage.history.length - 1] === SYNTH_ID ? [] : [SYNTH_ID]
+            )
+          },
+          musicalContext: ctx,
+          universalMacros: macros,
+          morphTimeline: importedMorphTimeline,
+          nativeEngines: nextEngines,
+          clay: window.clayLink ? window.clayLink.get() : undefined
+        };
+      }
+
+      function applyUniversalMacrosToSliders(macros) {
+        if (!macros) return;
+        const sliders = getRangeSliders();
+        const targets = [
+          macros.energy ?? 0.6,
+          macros.tension ?? 0.4,
+          ((macros.register ?? 1.0) - 0.5) / 1.5,
+          ((macros.balance ?? 0.0) + 1) / 2
+        ];
+        targets.forEach((normVal, idx) => {
+          const s = sliders[idx];
+          if (!s) return;
+          const min = parseFloat(s.min) || 0;
+          const max = parseFloat(s.max) || 1;
+          const clamped = Math.max(0, Math.min(1, normVal));
+          s.value = String(min + clamped * (max - min));
+          s.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+      }
+
+      function applyEnvelope(data, fromRealtimeBus) {
+        if (!data || typeof data !== 'object') return;
+        if (data.clay && window.clayLink) { try { window.clayLink.set(data.clay); } catch (_) {} }
+        if (data.nativeEngines && typeof data.nativeEngines === 'object') {
+          preservedNativeEngines = Object.assign({}, preservedNativeEngines, data.nativeEngines);
+        }
+        if (data.lineage) {
+          const h = Array.isArray(data.lineage.history) ? data.lineage.history.slice(-4) : [data.lineage.originSynth || SYNTH_ID];
+          patchLineage = {
+            patchId: data.lineage.patchId || patchLineage.patchId,
+            parentPatchId: data.lineage.parentPatchId || null,
+            originSynth: data.lineage.originSynth || SYNTH_ID,
+            history: h
+          };
+          const badge = document.getElementById('interopLineageBadge');
+          if (badge) {
+            badge.textContent = SYNTH_LABEL + (h.length > 1 ? ' · remixed' : '');
+          }
+        }
+        if (Array.isArray(data.morphTimeline) && data.morphTimeline.length > 0) {
+          importedMorphTimeline = data.morphTimeline;
+        }
+        if (data.musicalContext) {
+          const rootEl = findControlById('rootSelect');
+          if (rootEl && data.musicalContext.rootHz) {
+            safeSetControl(rootEl, data.musicalContext.rootHz);
+            rootEl.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+          const modeEl = findControlById('modeSelect') || findControlById('scaleSelect');
+          if (modeEl && data.musicalContext.mode) {
+            Array.from(modeEl.options).forEach(opt => {
+              if (opt.value === data.musicalContext.mode) {
+                modeEl.value = data.musicalContext.mode;
+                modeEl.dispatchEvent(new Event('change', { bubbles: true }));
+              }
+            });
+          }
+        }
+        if (!fromRealtimeBus && data.nativeEngines && data.nativeEngines[SYNTH_ID] && data.nativeEngines[SYNTH_ID].controls) {
+          const ctrls = data.nativeEngines[SYNTH_ID].controls;
+          Object.keys(ctrls).forEach(k => {
+            const el = findControlById(k);
+            if (el) {
+              safeSetControl(el, ctrls[k]);
+              el.dispatchEvent(new Event('input', { bubbles: true }));
+              el.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+          });
+        } else if (data.universalMacros) {
+          applyUniversalMacrosToSliders(data.universalMacros);
+        }
+        if (!fromRealtimeBus) {
+          showToast('Sound loaded');
+        }
+      }
+
+      let bc = null;
+      try {
+        if (window.BroadcastChannel) {
+          bc = new BroadcastChannel('sonic_suite_collab_bus');
+          bc.onmessage = (ev) => {
+            const msg = ev.data;
+            if (!roomSyncEnabled || !msg || msg.room !== roomName || msg.sender === SYNTH_ID) return;
+            if (msg.type === 'PATCH_STATE' && msg.envelope) {
+              applyEnvelope(msg.envelope, true);
+              const dot = document.getElementById('interopBusDot');
+              if (dot) {
+                dot.className = 'w-2 h-2 rounded-full bg-cyan-400 shadow-[0_0_8px_#22d3ee]';
+                setTimeout(() => { dot.className = 'w-2 h-2 rounded-full bg-emerald-400'; }, 250);
+              }
+            }
+          };
+        }
+      } catch (_) {}
+
+      function broadcastState() {
+        if (!roomSyncEnabled) return;
+        const env = buildEnvelope();
+        try {
+          if (bc) bc.postMessage({ type: 'PATCH_STATE', room: roomName, sender: SYNTH_ID, envelope: env });
+        } catch (_) {}
+        try {
+          localStorage.setItem('sonic_room_' + roomName, JSON.stringify({ sender: SYNTH_ID, envelope: env, t: Date.now() }));
+        } catch (_) {}
+      }
+
+      let bcastTimeout = null;
+      document.addEventListener('input', (e) => {
+        if (e.target && e.target.id === 'interopRoomInput') {
+          roomName = e.target.value.trim() || 'studio-alpha';
+          return;
+        }
+        if (!e.isTrusted) return;
+        clearTimeout(bcastTimeout);
+        bcastTimeout = setTimeout(broadcastState, 90);
+      });
+
+      const syncBtn = document.getElementById('interopSyncToggleBtn');
+      if (syncBtn) {
+        syncBtn.addEventListener('click', () => {
+          roomSyncEnabled = !roomSyncEnabled;
+          syncBtn.textContent = roomSyncEnabled ? '🌐 Match my other tabs: ON' : '🌐 Match my other tabs: OFF';
+          syncBtn.className = roomSyncEnabled
+            ? 'px-2.5 py-1 rounded bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-300 font-semibold transition'
+            : 'px-2.5 py-1 rounded bg-slate-800 text-slate-400 border border-slate-700 font-medium transition';
+        });
+      }
+
+      const ghostBtn = document.getElementById('interopGhostBtn');
+      if (ghostBtn) {
+        ghostBtn.addEventListener('click', () => {
+          ghostActive = !ghostActive;
+          ghostBtn.textContent = ghostActive ? '👻 Ghost hands: ON' : '👻 Ghost hands: OFF';
+          ghostBtn.className = ghostActive
+            ? 'px-2.5 py-1 rounded bg-purple-500/30 border border-purple-400 text-purple-200 font-semibold transition shadow-md shadow-purple-500/20'
+            : 'px-2.5 py-1 rounded bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/40 text-purple-300 font-medium transition';
+          if (ghostTimer) clearInterval(ghostTimer);
+          if (ghostActive) {
+            ghostTimer = setInterval(() => {
+              const frame = importedMorphTimeline[ghostStep % importedMorphTimeline.length];
+              ghostStep = (ghostStep + 1) % importedMorphTimeline.length;
+              if (frame) applyUniversalMacrosToSliders(frame);
+            }, 650);
+          }
+        });
+      }
+
+      const dlBtn = document.getElementById('interopDownloadBtn');
+      if (dlBtn) {
+        dlBtn.addEventListener('click', () => {
+          const env = buildEnvelope();
+          const blob = new Blob([JSON.stringify(env, null, 2)], { type: 'application/json' });
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = SYNTH_ID + '_' + env.lineage.patchId + '.synth.json';
+          a.click();
+          showToast('Sound saved');
+        });
+      }
+
+      const upInput = document.getElementById('interopUploadInput');
+      if (upInput) {
+        upInput.addEventListener('change', (e) => {
+          const f = e.target.files && e.target.files[0];
+          if (!f) return;
+          const r = new FileReader();
+          r.onload = () => {
+            try { applyEnvelope(JSON.parse(r.result), false); broadcastState(); } catch (_) {}
+          };
+          r.readAsText(f);
+        });
+      }
+
+      // Send link: a sheet with a QR code, Send and Copy
+      function sendPatchLink(url) { window.SonicExport.share({ url: url }); }
+      document.getElementById('interopShareUrlBtn').addEventListener('click', () => {
+        let url;
+        try {
+          url = location.href.split('#')[0] + '#patch=' + btoa(unescape(encodeURIComponent(JSON.stringify(buildEnvelope()))));
+          try { history.replaceState(null, '', url); } catch (_) {}
+        } catch (_) { showToast('Could not make a link'); return; }
+        sendPatchLink(url);
+      });
+
+      window.addEventListener('dragover', (e) => { e.preventDefault(); });
+      window.addEventListener('drop', (e) => {
+        e.preventDefault();
+        const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (!f) return;
+        const r = new FileReader();
+        r.onload = () => {
+          try { applyEnvelope(JSON.parse(r.result), false); broadcastState(); } catch (_) {}
+        };
+        r.readAsText(f);
+      });
+
+      function checkUrlHash() {
+        const h = window.location.hash || '';
+        if (h.startsWith('#patch=')) {
+          try {
+            const raw = decodeURIComponent(escape(atob(h.slice(7))));
+            applyEnvelope(JSON.parse(raw), false);
+          } catch (_) {}
+        }
+      }
+      window.addEventListener('hashchange', checkUrlHash);
+      setTimeout(checkUrlHash, 120);
+    })();
+  </script>
+
+
+<script src="sonic-export.js"></script>
+<!-- TRACKDECK_V3_START -->
+  <section id="trackDeckBar" class="border-t border-slate-800 bg-[#0b101b] px-3 py-2 text-xs">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span class="font-extrabold text-amber-300 uppercase tracking-wider text-[10px] mr-1">📼 Tape deck</span>
+        <button id="tdRecBtn" type="button" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold transition">● Record</button>
+        <button id="tdRedoBtn" type="button" class="hidden px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold transition">↻ Redo mine</button>
+        <button id="tdPlayBtn" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition">▶ Play</button>
+        <button id="tdShareBtn" type="button" class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-semibold transition">🔗 Send tape</button>
+        <label class="cursor-pointer px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 font-semibold transition">
+          📂 Load
+          <input id="tdLoadInput" type="file" accept=".mid,.midi,audio/midi,audio/x-midi,.json" class="hidden" />
+        </label>
+        <button id="tdExportBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold transition">⋯</button>
+      </div>
+      <span id="tdStatus" class="font-mono text-[11px] text-slate-400">Record a take, then add another synth</span>
+    </div>
+    <div id="tdLayersRow" class="max-w-7xl mx-auto flex flex-wrap items-center gap-1.5 mt-1.5"></div>
+  </section>
+<!-- TRACKDECK_V3_END -->
+<script src="sonic-stage.js"></script>
+<script src="sonic-tape-synths.js"></script>
+<script src="sonic-shelf.js"></script>
+<script src="sonic-tape.js"></script>
+</body>
+</html>

@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>House Drums 909 — Sonic Suite</title>
+  <script src="sonic-unlock.js"></script>
+<link rel="stylesheet" href="sonic-page.css" />
+<style>
+  :root { --bg: #0e0c0b; --panel: #1a1715; --panel2: #292421; --accent: #fb923c; }
+  .drums { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .drum { position: relative; min-width: 0; min-height: 60px; padding: 6px 4px; border-radius: 12px; border: 2px solid var(--c); background: var(--panel2); color: var(--text); font: 700 14px system-ui, sans-serif; touch-action: manipulation; user-select: none; -webkit-user-select: none; cursor: pointer; }
+  .drum.hit { background: var(--c); color: #14100d; } .drum.sel { box-shadow: 0 0 0 3px #fff; } .drum.off { opacity: .45; } .drum.off::after { content: "🔇"; position: absolute; top: 3px; right: 5px; font-size: 11px; }
+  .steps { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; margin-top: 8px; }
+  .step { position: relative; min-width: 0; min-height: 62px; padding: 0; border-radius: 9px; border: 1px solid var(--line); background: var(--panel2); color: #14100d; font: 800 16px/1 system-ui, sans-serif; touch-action: manipulation; cursor: pointer; }
+  .step.beat { border-color: rgba(255,255,255,.5); } .step.on { background: var(--c1); } .step.loud { background: var(--c); } .step.now { outline: 3px solid #fff; outline-offset: -1px; }
+  .step i { position: absolute; left: 4px; right: 4px; bottom: 5px; display: flex; gap: 2px; flex-wrap: wrap; } .step i u { width: 5px; height: 5px; border-radius: 50%; }
+  .of { margin: 12px 2px 0; font-weight: 700; font-size: 15px; } .of small { font-weight: 500; font-size: 13px; color: var(--dim); }
+  .main { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; margin-top: 10px; } .main button { min-height: 54px; font-size: 16px; } .fill.on { background: var(--accent); color: #14100d; }
+  @media (min-width: 1000px) and (min-height: 501px) { .drum { min-height: 84px; font-size: 16px; } .step { min-height: 84px; } }
+  @media (min-width: 640px) and (max-width: 999px), (max-height: 500px) and (min-width: 640px) { .drums { grid-template-columns: repeat(8, 1fr); } .drum { font-size: 12px; } .steps { grid-template-columns: repeat(16, 1fr); } }
+</style>
+<link rel="stylesheet" href="sonic-layout.css">
+</head>
+<body>
+<script src="sonic-family.js"></script>
+<div class="wrap two">
+  <header>
+    <h1>House Drums 909 <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Pick a drum, then tap where it plays.</small></h1>
+    <div class="row"><span class="badge">#64</span><a class="home" href="index.html">← All synths</a></div>
+  </header>
+  <section class="panel">
+    <div class="drums" id="drums" role="group" aria-label="Drums"></div>
+    <p class="of" id="of"></p>
+    <div class="steps" id="steps" role="group" aria-label="16 steps"></div>
+    <div class="main"><button class="b go" id="go" type="button">▶ Play</button><button class="b fill" id="fill" type="button">Hold to fill</button></div>
+    <div id="knobs" style="margin-top:8px"></div>
+    <div class="row" style="margin-top:6px"><button class="b" id="mute" type="button" aria-pressed="false">Mute</button><button class="b" id="undo" type="button">Undo</button><button class="b" id="clear" type="button">Clear drum</button><button class="b" id="clearAll" type="button">Clear all</button></div>
+  </section>
+  <section class="panel" aria-label="Beat">
+    <label class="t wide" style="max-width:none">Beat <select id="beat"></select></label>
+    <label class="slide" style="margin-top:6px"><span>Swing</span><input id="swing" type="range" min="0" max="10" value="0"><b id="swingV">0</b></label>
+    <label class="slide"><span>Lazy</span><input id="lazy" type="range" min="0" max="10" value="0"><b id="lazyV">0</b></label>
+    <p class="hint">Swing plays every other step late, so it bounces. Lazy keeps the kick on time and lets the snare and hats drag behind it.</p>
+    <p class="hint" id="say" aria-live="polite">Tap a step once for a hit, again for a loud one, and again to clear it. The dots are the other drums.</p>
+  </section>
+</div>
+
+<script src="sonic-export.js"></script>
+<script src="sonic-space.js"></script>
+<script src="sonic-core.js"></script>
+<script src="sonic-page.js"></script>
+<script src="sonic-stage.js"></script>
+<script src="sonic-feel.js"></script>
+<script>
+/* ============================================================
+   House Drums 909 — Sonic Suite #64
+   After the Roland TR-909: pick one drum, tap its 16 steps. Drums from oscillators and noise. The hats and crash play back a
+   short recording, as they did on the real one, but ours is worked out here from square waves and noise, kept at six bits.
+   Loop event: a = drum 0-7, b = loudness 1-31.
+   Links: q = the steps (8 hex digits a drum: hits, then loud ones), kn = tune and length for each drum in base 36, then punch.
+   ============================================================ */
+const $ = (id) => document.getElementById(id), clamp = SonicPage.clamp;
+const DRUMS = [['Kick', '#fb923c', 'kick'], ['Snare', '#facc15', 'snare'], ['Clap', '#f472b6', 'clap'], ['Rim', '#c4b5fd', 'rim'], ['Hat', '#67e8f9', 'hat'], ['Open hat', '#5eead4', 'openhat'], ['Tom', '#a3e635', 'tom2'], ['Crash', '#fca5a5', 'crash']];
+const BEATS = [   // x a hit, X a loud one
+  { name: 'Chicago house', bpm: 118, sw: 2, d: { 0: 'X...X...X...X...', 2: '....X.......X...', 4: 'x..xx..xx..xx.xx', 5: '..X...X...X...X.', 3: '.......x..x.....' }, say: 'The kick is on every beat and the open hat is in between.', hear: 'Can You Feel It by Mr. Fingers, 1986' },
+  { name: 'Detroit techno', bpm: 126, sw: 0, d: { 0: 'X...X...X...X..x', 1: '....X..x.x..X...', 4: 'xxXxxxXxxxXxxxXx', 3: 'x..x..x...x..x..', 6: '..........x..x.x' }, say: 'Everything pulls forward. Try muting the kick for a bit and bringing it back.', hear: 'No UFO’s by Model 500, 1985' },
+  { name: 'Party house', bpm: 122, sw: 1, d: { 0: 'X...X...X...X...', 1: '....x.......x..x', 2: '....X.......X...', 4: 'x.x.x.x.x.x.x.x.', 5: '..X...X...X...X.', 6: '......x..x......' }, say: 'Clap and snare together make one big sound on 2 and 4.', hear: 'Good Life by Inner City, 1988' },
+  { name: 'Fast techno', bpm: 138, sw: 0, d: { 0: 'X...X...X...X...', 4: 'x.xxx.xxx.xxx.xx', 5: '..X...X...X...X.', 3: '...x..x....x..x.', 6: '.x.....x.x.....x' }, say: 'Turn Punch up on the kick and move the tom’s Tune while it plays.', hear: 'The Bells by Jeff Mills' },
+  { name: 'French house', bpm: 121, sw: 3, d: { 0: 'X...X...X...X...', 2: '....X.......X..x', 4: 'xxx.xxx.xxx.xxx.', 5: '..x...X...x...X.', 1: '.......x......x.' }, say: 'A disco beat with the edges squared off.', hear: 'Around the World by Daft Punk, 1997' },
+  { name: 'UK garage', bpm: 132, sw: 7, d: { 0: 'X.........x..x..', 1: '....X.......X...', 3: '...x...x.x.....x', 4: 'x.xxx.xx.xx.x.xx', 5: '......x.......x.' }, say: 'The kick skips a beat, and Shuffle does the rest. Put Shuffle at 0 to hear the difference.', hear: 'Sincere by MJ Cole, 1998' },
+  { name: 'Björk', bpm: 78, sw: 0, kn: { 1: [13, 5], 0: [7, 12], 6: [4, 12] }, d: { 0: 'X.........x.....', 1: 'X.xxX.x.X.xxXxxx', 3: '..x...x...x.....', 6: '........x.....x.' }, say: 'A marching snare, tuned high and cut short, over a slow deep kick.', hear: 'Hunter, 1997' },
+  { name: 'Skinny Puppy', bpm: 116, sw: 0, pu: 20, kn: { 0: [8, 7], 1: [5, 16], 6: [2, 9], 7: [3, 6], 3: [2, 14] }, d: { 0: 'X..X..x...X..x..', 1: '....X.......X..x', 3: '..x..x.x..x..x.x', 4: 'x.x.x.x.x.x.x.x.', 6: '.......x..x...x.', 7: 'x...............' }, say: 'Hard and rusty, from Vancouver. Turn Tune down on nearly anything and it gets rustier.', hear: 'the album Bites, 1985' },
+  { name: 'Kraftwerk', bpm: 112, sw: 0, kn: { 1: [14, 4], 3: [16, 6], 4: [14, 7] }, d: { 0: 'X...x...X.x.x...', 1: '....X.......X...', 3: 'x..x..x.x..x..x.', 4: 'xxxxxxxxxxxxxxxx' }, say: 'Small, dry and very tidy, like a bicycle chain.', hear: 'Tour de France, 1983' },
+  { name: 'Aphex Twin', bpm: 114, sw: 2, kn: { 0: [6, 14], 4: [6, 9], 5: [5, 12], 1: [8, 6] }, d: { 0: 'X.....x...x.....', 1: '....x..x....x...', 4: 'x.xxx.x.x.xxx.x.', 5: '......x.......x.' }, say: 'Soft drums with the shine taken off. Turn Reverb up.', hear: 'Xtal, 1992' }
+];
+const KN = () => DRUMS.map(() => [10, 10]).concat([10]);
+let pat, knobs = KN(), sel = 0, muted = 0, swing = 0, lazy = 0, beat = 1, on = false, filling = false, fillN = 0, drop = false, nowStep = -1, back = null;
+const lines = (B) => DRUMS.map((_, i) => (B.d[i] || '').padEnd(16, '.').split('').map((c) => c === 'X' ? 2 : c === 'x' ? 1 : 0));
+pat = lines(BEATS[0]); swing = BEATS[0].sw;
+const wr = () => pat.map((r) => [1, 2].map((v) => r.reduce((n, x, i) => n + ((v === 1 ? x > 0 : x > 1) ? 1 << i : 0), 0).toString(16).padStart(4, '0')).join('')).join('');
+function rd(q) { if (!/^[0-9a-f]{64}$/.test(q || '')) return; pat = DRUMS.map((_, d) => { const h = parseInt(q.substr(d * 8, 4), 16), l = parseInt(q.substr(d * 8 + 4, 4), 16); return Array.from({ length: 16 }, (_, i) => h >> i & 1 ? 1 + (l >> i & 1) : 0); }); }
+const k36 = (s) => clamp(parseInt(s, 36) || 0, 0, 20);
+
+const P = SonicPage({
+  id: 'house', accent: '#fb923c', voices: [{ name: '909', color: '#fb923c' }], scale: null, bpm: 118, bars: 1, reverb: .06, echo: 0, selfPlaying: true,
+  hello: 'Press Play, then tap Record to keep it.',
+  stage: DRUMS.map(([name, color], i) => ({ name, color, a: [0, 0, 1, 33, 5, 5, 31, 30][i] })), seat: (v, ev) => [ev.a & 7, .5],
+  play: sound, onStep: step, midiPrograms: [0], midi: (v, ev) => [{ n: DRUMS[ev.a & 7][2], len: 1, v: ev.b / 31, drum: true }],
+  onPlayed: (v, ev) => flash(ev.a & 7),
+  params: {
+    get: () => ({ q: wr(), kn: knobs.slice(0, 8).map((x) => x[0].toString(36) + x[1].toString(36)).join('') + knobs[8].toString(36), mu: muted, sw: swing, lz: lazy, bt: beat }),
+    set: (p) => {
+      if (p.has('q')) { rd(p.get('q')); beat = 0; } const k = p.get('kn') || ''; if (/^[0-9a-k]{17}$/.test(k)) knobs = DRUMS.map((_, i) => [k36(k[i * 2]), k36(k[i * 2 + 1])]).concat([k36(k[16])]);
+      if (p.has('mu')) muted = (+p.get('mu') || 0) & 255; if (p.has('sw')) swing = clamp(Math.round(+p.get('sw')) || 0, 0, 10); if (p.has('q')) lazy = clamp(Math.round(+p.get('lz')) || 0, 0, 10); if (p.has('bt')) beat = clamp(Math.round(+p.get('bt')) || 0, 0, BEATS.length);
+    }
+  },
+  onLoad: () => show(), shareText: () => 'I made this beat. Press Play.'
+});
+const core = P.core;
+
+// ---------- The sounds ----------
+let metal = null, openHat = null; const curves = {};
+function plates(ctx) {   // one hat and one crash, made once
+  const make = (sec, parts, noise, sizzle, seed) => {
+    const rate = 32000, n = Math.round(sec * rate), b = ctx.createBuffer(1, n, rate), d = b.getChannelData(0); let r = seed, x1 = 0, y1 = 0, x2 = 0, y2 = 0; const ph = parts.map((_, i) => i * .37 % 1);
+    for (let i = 0; i < n; i++) {
+      let s = 0; for (let k = 0; k < parts.length; k++) { ph[k] += parts[k] / rate; if (ph[k] >= 1) ph[k]--; s += ph[k] < .5 ? 1 : -1; }
+      r = r * 16807 % 2147483647; s = s / parts.length * (1 - noise) + (r / 1073741824 - 1) * noise;
+      const a = s - x1 + sizzle * y1; x1 = s; y1 = a; const c = a - x2 + sizzle * y2; x2 = a; y2 = c; d[i] = Math.round(clamp(c * .8, -1, 1) * 31) / 31;   // two filters take the low part away, then six bits
+    }
+    return b;
+  };
+  return { hat: make(1.2, [3170, 4310, 5230, 6890, 7930, 9410], .45, .45, 77), crash: make(2.6, [611, 1130, 2070, 3370, 4790, 5710, 7030, 8890], .55, .7, 4242) };
+}
+const drive = (k) => { if (!curves[k]) { const c = new Float32Array(257), g = 1 + k * .22; for (let i = 0; i < 257; i++) { const x = i / 128 - 1; c[i] = Math.tanh(x * g) / Math.tanh(g); } curves[k] = c; } return curves[k]; };
+function plate(t, buf, rate, peak, len, chokes) {
+  const ctx = core.ctx(), s = ctx.createBufferSource(), h = ctx.createBiquadFilter(), g = ctx.createGain(); t = Math.max(t, ctx.currentTime); s.buffer = buf; s.playbackRate.value = rate; h.type = 'highpass'; h.frequency.value = buf === metal.crash ? 2600 : 6200;
+  g.gain.setValueAtTime(peak, t); g.gain.exponentialRampToValueAtTime(peak * .5, t + len * .22); g.gain.exponentialRampToValueAtTime(.0001, t + len); s.connect(h); h.connect(g); g.connect(core.out()); s.start(t); s.stop(t + len + .02);
+  if (chokes && openHat) { const o = openHat.gain; try { if (o.cancelAndHoldAtTime) o.cancelAndHoldAtTime(t); else o.cancelScheduledValues(t); o.setTargetAtTime(.0001, t, .006); } catch (e) {} openHat = null; } return g;   // the closed hat shuts the open one
+}
+function sound(v, ev, t) {
+  const ctx = core.ctx(), d = ev.a & 7, vel = clamp(ev.b, 1, 31) / 31, [tu, le] = knobs[d], semi = (tu - 10) * .7, up = Math.pow(2, semi / 12), L = Math.pow(2, (le - 10) / 5); t = Math.max(t, ctx.currentTime); metal = metal || plates(ctx);
+  if (d === 0) {
+    const pu = knobs[8], f = 49 * up, o = ctx.createOscillator(), w = ctx.createWaveShaper(), g = ctx.createGain(), len = clamp(.34 * L, .1, 1.3), a = .56 * vel;
+    o.frequency.setValueAtTime(f * (3.4 + pu * .22), t); o.frequency.exponentialRampToValueAtTime(f * 1.5, t + .028); o.frequency.exponentialRampToValueAtTime(f, t + .1); w.curve = drive(pu); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(a, t + .0015); g.gain.setValueAtTime(a, t + .03); g.gain.exponentialRampToValueAtTime(.0001, t + .03 + len);
+    o.connect(w); w.connect(g); g.connect(core.out()); o.start(t); o.stop(t + len + .06); P.hiss(t, { ft: 'highpass', f: 2800, peak: (.03 + pu * .012) * vel, a: .0005, r: .012 });
+  } else if (d === 1) {
+    P.osc(t, { type: 'triangle', f: 330 * up, to: 186 * up, glide: .03, peak: .34 * vel, a: .001, r: .11 }); P.osc(t, { type: 'triangle', f: 480 * up, to: 330 * up, glide: .025, peak: .16 * vel, a: .001, r: .07 });
+    P.hiss(t, { ft: 'highpass', f: 1500, peak: .24 * vel, a: .001, r: clamp(.17 * L, .04, .7) }); P.hiss(t, { f: 4200, q: .8, peak: .16 * vel, a: .001, r: clamp(.1 * L, .03, .4) });
+  } else if (d === 2) { [0, .011, .022].forEach((x) => P.hiss(t + x, { f: 1150 * up, q: 1.6, peak: .62 * vel, a: .0008, r: .012 })); P.hiss(t + .032, { f: 1250 * up, q: 1.1, peak: .5 * vel, a: .001, r: clamp(.15 * L, .04, .8) }); }
+  else if (d === 3) { [[430, .24], [900, .2], [1720, .16]].forEach(([f, p]) => P.osc(t, { type: 'triangle', f: f * up, peak: p * vel, a: .0005, r: clamp(.032 * L, .012, .16) })); P.hiss(t, { ft: 'highpass', f: 3500, peak: .1 * vel, a: .0005, r: .008 }); }
+  else if (d === 4) plate(t, metal.hat, up, .3 * vel, clamp(.075 * L, .02, .3), true);
+  else if (d === 5) openHat = plate(t, metal.hat, up, .28 * vel, clamp(.36 * L, .08, 1), true);
+  else if (d === 6) { const f = 118 * Math.pow(2, (tu - 10) * 1.2 / 12); P.osc(t, { f: f * 1.9, to: f, glide: .05, peak: .5 * vel, a: .001, hold: .02, r: clamp(.26 * L, .08, 1.2) }); P.osc(t, { type: 'triangle', f: f * 2.7, to: f * 1.5, glide: .05, peak: .1 * vel, a: .001, r: .1 }); P.hiss(t, { f: 900, q: .8, peak: .07 * vel, r: .05 }); }
+  else plate(t, metal.crash, up, .26 * vel, clamp(1.1 * L, .25, 2.4));
+}
+
+// ---------- The beat ----------
+const LOUD = [0, 21, 31];
+const PART = ['low', 'back', 'back', 'back', 'top', 'top', 'top', 'low'];   // for Lazy
+function put(d, b, t) { t += SonicFeel.lazy(PART[d], lazy, core.stepDur()); P.put(d, b, t); setTimeout(() => flash(d), Math.max(0, (t - core.ctx().currentTime) * 1000)); }
+function step(abs, t) {
+  if (abs < 0 || !on || !P.live()) return; const s = abs % 16, sd = 15 / core.state.bpm; if (s % 2) t += swing * .04 * sd;
+  if (filling) {   // a snare roll that gets louder, over the hats, with the kick out
+    const b = clamp(9 + fillN * 1.6, 9, 31) | 0; put(1, b, t); if (fillN > 7) put(1, Math.max(6, b - 7), t + sd / 2); fillN++;
+  }
+  const land = drop && !filling && s % 4 === 0; if (land) { drop = false; put(7, 31, t); if (!pat[0][s] && !(muted & 1)) put(0, 31, t); }
+  pat.forEach((r, d) => { if (!r[s] || muted >> d & 1 || (filling && d < 3) || (land && d === 7)) return; put(d, LOUD[r[s]], t); });
+  setTimeout(() => { nowStep = on ? s : -1; dot(); }, Math.max(0, (t - core.ctx().currentTime) * 1000));
+}
+function start() { P.wake(); core.initAudio(); on = true; if (!core.isPlaying()) core.play(); sync(); }
+function stop() { on = filling = drop = false; nowStep = -1; core.stop(); sync(); dot(); }
+core.afterTake = () => { on = filling = drop = false; nowStep = -1; sync(); dot(); };   // the tape has it now
+let idle = 0; setInterval(() => { idle = on && !core.isPlaying() ? idle + 1 : 0; if (idle > 960 / core.state.bpm + 8) {   // the clock stops for a moment during a count-in
+  on = filling = drop = false; nowStep = -1; sync(); dot(); } }, 250);
+
+// ---------- The screen ----------
+const pads = [], cells = [], lit = [];
+function flash(d) { const b = pads[d]; if (!b) return; b.classList.add('hit'); clearTimeout(lit[d]); lit[d] = setTimeout(() => b.classList.remove('hit'), 90); }
+DRUMS.forEach(([name, c], d) => {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'drum'; b.style.setProperty('--c', c); b.textContent = name; let down = 0;
+  b.addEventListener('pointerdown', () => { down = Date.now(); hit(d); }); b.onclick = () => { if (Date.now() - down > 1500) hit(d); }; $('drums').appendChild(b); pads.push(b);
+});
+function hit(d) { P.wake(); P.now(d, 26); flash(d); if (sel !== d) { sel = d; show(); } }
+for (let i = 0; i < 16; i++) { const b = document.createElement('button'); b.type = 'button'; b.className = 'step' + (i % 4 ? '' : ' beat'); b.onclick = () => { P.wake(); keep(); pat[sel][i] = (pat[sel][i] + 1) % 3; if (pat[sel][i] && !on) P.now(sel, LOUD[pat[sel][i]]); mine(); }; $('steps').appendChild(b); cells.push(b); }
+function keep() { back = { pat: pat.map((r) => r.slice()), knobs: JSON.parse(JSON.stringify(knobs)), swing, lazy, beat, muted, bpm: core.state.bpm }; }
+function mine() { beat = 0; core.save(); show(); }
+function dot() { cells.forEach((b, i) => b.classList.toggle('now', i === nowStep)); }
+function sync() { $('go').textContent = on ? '■ Stop' : '▶ Play'; $('fill').classList.toggle('on', filling); }
+function slide(name, v, fn) { const l = document.createElement('label'), i = document.createElement('input'), s = document.createElement('span'), b = document.createElement('b'); l.className = 'slide'; s.textContent = name; i.type = 'range'; i.min = 0; i.max = 20; i.value = v; b.textContent = v; i.oninput = () => { fn(+i.value); b.textContent = i.value; core.save(); }; i.onchange = () => { if (!on) { P.wake(); P.now(sel, 26); } }; l.append(s, i, b); $('knobs').appendChild(l); }
+function show() {
+  if (window.__sonicGuest || !cells.length) return; const [name, c] = DRUMS[sel], off = muted >> sel & 1;
+  pads.forEach((b, d) => { b.classList.toggle('sel', d === sel); b.classList.toggle('off', !!(muted >> d & 1)); b.setAttribute('aria-pressed', String(d === sel)); });
+  $('of').textContent = name; const sm = document.createElement('small'); sm.textContent = '  ' + (off ? 'is muted' : 'plays on these steps'); $('of').appendChild(sm); $('steps').style.setProperty('--c', c); $('steps').style.setProperty('--c1', c + '80');
+  cells.forEach((b, i) => {
+    const v = pat[sel][i]; b.classList.toggle('on', v === 1); b.classList.toggle('loud', v === 2); b.textContent = v === 2 ? '!' : ''; b.setAttribute('aria-label', 'Step ' + (i + 1) + ': ' + ['empty', name, 'loud ' + name][v]);
+    const row = document.createElement('i'); pat.forEach((r, d) => { if (d !== sel && r[i]) { const u = document.createElement('u'); u.style.background = DRUMS[d][1]; row.appendChild(u); } }); b.appendChild(row);
+  });
+  $('knobs').innerHTML = ''; slide('Tune', knobs[sel][0], (v) => { knobs[sel][0] = v; }); slide('Length', knobs[sel][1], (v) => { knobs[sel][1] = v; }); if (!sel) slide('Punch', knobs[8], (v) => { knobs[8] = v; });
+  $('mute').textContent = (off ? 'Unmute ' : 'Mute ') + name.toLowerCase(); $('mute').setAttribute('aria-pressed', String(!!off)); $('mute').classList.toggle('on', !!off); $('swing').value = swing; $('swingV').textContent = swing; $('lazy').value = lazy; $('lazyV').textContent = lazy; $('beat').value = beat; sync(); dot();
+}
+$('beat').appendChild(new Option('My own', 0)); { const g = ['House and techno', 'In the style of'].map((w) => { const x = document.createElement('optgroup'); x.label = w; $('beat').appendChild(x); return x; }); BEATS.forEach((B, i) => g[i < 6 ? 0 : 1].appendChild(new Option(B.name, i + 1))); }
+$('beat').onchange = () => { const i = +$('beat').value, B = BEATS[i - 1]; if (!B) { beat = 0; core.save(); return; } keep(); pat = lines(B); knobs = KN(); Object.keys(B.kn || {}).forEach((k) => { knobs[k] = B.kn[k].slice(); }); if (B.pu) knobs[8] = B.pu; swing = B.sw; lazy = 0; muted = 0; beat = i; core.setTempo(B.bpm); core.save(); show(); $('say').textContent = B.say + ' To hear the real thing, look for ' + B.hear + '.'; };
+$('swing').oninput = () => { swing = +$('swing').value; $('swingV').textContent = swing; core.save(); };
+$('lazy').oninput = () => { lazy = +$('lazy').value; $('lazyV').textContent = lazy; core.save(); };
+$('go').onclick = () => { if (on) stop(); else start(); };
+$('mute').onclick = () => { muted ^= 1 << sel; core.save(); show(); };
+$('clear').onclick = () => { keep(); pat[sel] = Array(16).fill(0); mine(); }; $('clearAll').onclick = () => { keep(); pat = DRUMS.map(() => Array(16).fill(0)); mine(); };
+$('undo').onclick = () => { if (!back) { $('say').textContent = 'Nothing to undo.'; return; } const b = back; keep(); ({ pat, knobs, swing, lazy, beat, muted } = b); if (b.bpm !== core.state.bpm) core.setTempo(b.bpm); core.save(); show(); };
+{ const f = $('fill'), go = () => { if (filling) return; if (!on) start(); filling = true; fillN = 0; sync(); }, end = () => { if (!filling) return; filling = false; drop = true; sync(); };
+  f.style.touchAction = 'none'; f.addEventListener('pointerdown', (e) => { e.preventDefault(); try { f.setPointerCapture(e.pointerId); } catch (x) {} go(); }); ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((n) => f.addEventListener(n, end)); f.addEventListener('contextmenu', (e) => e.preventDefault());
+  f.addEventListener('keydown', (e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); go(); } }); f.addEventListener('keyup', end); f.addEventListener('blur', end); }
+show();
+</script>
+<script src="sonic-tape-synths.js"></script>
+<script src="sonic-shelf.js"></script>
+<script src="sonic-tape.js"></script>
+</body>
+</html>

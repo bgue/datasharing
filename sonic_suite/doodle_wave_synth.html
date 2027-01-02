@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>Doodle Wave — Sonic Suite</title>
+  <script src="sonic-unlock.js"></script>
+<link rel="stylesheet" href="sonic-page.css">
+<style>
+  body { --accent: #facc15; --a: #fb7185; --b: #34d399; }
+  input[type=range] { accent-color: var(--accent) !important; }
+  .pads2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+  .draw { position: relative; }
+  .draw canvas { width: 100%; height: 170px; display: block; border-radius: 12px; background: #0b0a10; touch-action: none; }
+  .draw .lab { position: absolute; left: 10px; top: 6px; font-size: 16px; font-weight: 800; pointer-events: none; }
+  .draw .tools { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin-top: 6px; }
+  .draw .tools button { font: 700 18px system-ui, sans-serif; min-height: 44px; padding: 0; border-radius: 9px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); cursor: pointer; touch-action: manipulation; }
+  .morph { display: flex; align-items: center; gap: 12px; margin-top: 10px; font-size: 18px; } .morph input { flex: 1; min-width: 0; accent-color: var(--accent); height: 44px; }
+  .keys { display: grid; gap: 5px; margin-top: 6px; }
+  .key { border-radius: 12px; height: 80px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 8px; font-weight: 800; font-size: 15px; background: linear-gradient(#2a2536, #1a1724); border: 1px solid var(--line); user-select: none; -webkit-user-select: none; touch-action: none; cursor: pointer; }
+  .key.root { background: linear-gradient(#3b2f12, #1f1a0d); } .key.lit { background: linear-gradient(#facc15, #a16207); color: #111; }
+  #voiceRow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; } #voiceRow button.b { min-height: 46px; padding: 4px; }
+</style>
+<link rel="stylesheet" href="sonic-layout.css">
+</head>
+<body>
+<script src="sonic-family.js"></script>
+<div class="wrap two">
+  <header>
+    <h1>Doodle Wave <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Draw a wave, hear the wave. Every scribble has its own sound.</small></h1>
+    <div class="row"><span class="badge">#36</span><a class="home" href="index.html">← All synths</a></div>
+  </header>
+
+  <section class="panel">
+    <div class="pads2">
+      <div class="draw"><canvas id="cvA" aria-label="Draw shape A"></canvas><span class="lab" style="color: var(--a)">A</span><div class="tools" data-w="0"></div></div>
+      <div class="draw"><canvas id="cvB" aria-label="Draw shape B"></canvas><span class="lab" style="color: var(--b)">B</span><div class="tools" data-w="1"></div></div>
+    </div>
+    <div class="morph"><b style="color: var(--a)">A</b><input id="morph" type="range" min="0" max="15" step="1" value="0" aria-label="Slide between A and B" /><b style="color: var(--b)">B</b></div>
+    <div class="keys" id="keys"></div>
+    <p class="hint">Draw across each box left to right. Smooth curves sound soft, sharp zigzags sound buzzy. Slide A→B while you hold a note.</p>
+  </section>
+
+  <section class="panel row">
+    <div class="row" id="voiceRow"></div>
+    <label class="t">Key <select id="keySel"></select></label>
+    <label class="t wide">Notes <select id="scaleSel"></select></label>
+  </section>
+
+  <section class="panel row" id="settingsMount" aria-label="Tempo"></section>
+
+<!-- TRACKDECK_V3_START -->
+  <section id="trackDeckBar" class="panel st-deck" aria-label="Tape deck">
+    <div class="st-row">
+      <span class="st-title">📼 Tape deck</span>
+      <button id="tdRecBtn" type="button">● Record</button>
+      <button id="tdRedoBtn" type="button" class="hidden">↻ Redo mine</button>
+      <button id="tdPlayBtn" type="button">▶ Play</button>
+      <button id="tdShareBtn" type="button">🔗 Send tape</button>
+      <label>📂 Load <input id="tdLoadInput" type="file" accept=".mid,.midi,audio/midi,audio/x-midi,.json" class="hidden" /></label>
+      <button id="tdExportBtn" type="button">⋯</button>
+    </div>
+    <div id="tdStatus">Record a take, then add another synth</div>
+    <div id="tdLayersRow"></div>
+  </section>
+<!-- TRACKDECK_V3_END -->
+</div>
+
+<script src="sonic-export.js"></script>
+<script src="sonic-space.js"></script>
+<script src="sonic-core.js"></script>
+<script>
+/* ============================================================
+   Doodle Wave — Sonic Suite #36
+   Each drawing is 32 points of one wave cycle. Its Fourier
+   series (32 harmonics) becomes a PeriodicWave, so the drawing
+   IS the sound. A and B play together; the slider crossfades.
+   Both drawings travel in the link (32 bytes each).
+   Loop event: a = scale degree, b = (morph << 4) | (length-1).
+   ============================================================ */
+const N = 32, H = 32;
+const NOTE = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
+const SCALES = [
+  { id: 'major', g: 1, name: 'Happy (major)', s: [0, 2, 4, 5, 7, 9, 11] },
+  { id: 'minor', g: 1, name: 'Sad (minor)', s: [0, 2, 3, 5, 7, 8, 10] },
+  { id: 'pent', g: 1, name: "Can't miss (pentatonic)", s: [0, 2, 4, 7, 9] },
+  { id: 'mpent', g: 1, name: 'Cool (minor pentatonic)', s: [0, 3, 5, 7, 10] },
+  { id: 'open3', g: 0, name: 'Fifths (open & strong)', s: [0, 5, 7] },
+  { id: 'majch', g: 0, name: 'One happy chord (major)', s: [0, 4, 7] },
+  { id: 'minch', g: 0, name: 'One sad chord (minor)', s: [0, 3, 7] },
+  { id: 'blues', g: 1, name: 'Bluesy (blues)', s: [0, 3, 5, 6, 7, 10] },
+  { id: 'lydian', g: 1, name: 'Dreamy (Lydian)', s: [0, 2, 4, 6, 7, 9, 11] },
+  { id: 'mixo', g: 1, name: 'Sunny (Mixolydian)', s: [0, 2, 4, 5, 7, 9, 10] },
+  { id: 'dorian', g: 1, name: 'Smooth (Dorian)', s: [0, 2, 3, 5, 7, 9, 10] },
+  { id: 'desert', g: 2, name: 'Desert (Phrygian dominant)', s: [0, 1, 4, 5, 7, 8, 10] },
+  { id: 'spooky', g: 2, name: 'Spooky (harmonic minor)', s: [0, 2, 3, 5, 7, 8, 11] },
+  { id: 'hira', g: 2, name: 'Misty (Hirajoshi)', s: [0, 2, 3, 7, 8] },
+  { id: 'insen', g: 2, name: 'Moonlit (In Sen)', s: [0, 1, 5, 7, 10] },
+  { id: 'whole', g: 2, name: 'Floating (whole tone)', s: [0, 2, 4, 6, 8, 10] },
+  { id: 'hung', g: 2, name: 'Mysterious (Hungarian minor)', s: [0, 2, 3, 6, 7, 8, 11] }
+];
+const VOICES = [
+  { name: '🎹 Keys', color: '#facc15', a: 0.005, r: 0.35, lp: 6000, oct: 0 },
+  { name: '🫧 Pad', color: '#a78bfa', a: 0.25, r: 0.9, lp: 2500, oct: 0 },
+  { name: '🎸 Bass', color: '#fb7185', a: 0.005, r: 0.15, lp: 900, oct: -1 },
+  { name: '✨ Pluck', color: '#34d399', a: 0.002, r: 0.08, lp: 4500, oct: 1, pluck: true }
+];
+const PRESETS = {
+  '∿': (x) => Math.sin(2 * Math.PI * x),
+  '◺': (x) => 1 - 2 * x,
+  '⊓': (x) => x < 0.5 ? 0.8 : -0.8,
+  '⋀': (x) => x < 0.5 ? 4 * x - 1 : 3 - 4 * x,
+  '🎲': null
+};
+const NAMES = { '∿': 'Smooth wave', '◺': 'Ramp', '⊓': 'Square', '⋀': 'Triangle', '🎲': 'Surprise me' };
+let key = 0, scaleI = 2, morph = 0;
+const shapes = [new Float32Array(N), new Float32Array(N)];
+for (let i = 0; i < N; i++) { shapes[0][i] = Math.sin(2 * Math.PI * i / N); shapes[1][i] = i < N / 2 ? 0.8 : -0.8; }
+
+// ---------- Shapes <-> link ----------
+function enc(s) { let b = ''; for (let i = 0; i < N; i++) b += String.fromCharCode(Math.round((Math.max(-1, Math.min(1, s[i])) + 1) * 127.5)); return btoa(b).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+function dec(str, into) {
+  try {
+    const b = atob(str.replace(/-/g, '+').replace(/_/g, '/'));
+    if (b.length !== N) return false;
+    for (let i = 0; i < N; i++) into[i] = b.charCodeAt(i) / 127.5 - 1;
+    return true;
+  } catch (e) { return false; }
+}
+
+// ---------- Waves ----------
+let core, waves = [null, null];
+function buildWave(s) {
+  const ctx = core.ctx(); if (!ctx) return null;
+  const re = new Float32Array(H + 1), im = new Float32Array(H + 1);
+  let mean = 0; for (let i = 0; i < N; i++) mean += s[i]; mean /= N;
+  for (let k = 1; k <= H; k++) {
+    let c = 0, d = 0;
+    for (let i = 0; i < N; i++) { const ph = 2 * Math.PI * k * i / N, v = s[i] - mean; c += v * Math.cos(ph); d += v * Math.sin(ph); }
+    // soften the top harmonics a little so jagged drawings don't alias harshly
+    const soft = k > 16 ? Math.pow(16 / k, 1.5) : 1;
+    re[k] = c / N * 2 * soft; im[k] = d / N * 2 * soft;
+  }
+  return ctx.createPeriodicWave(re, im);
+}
+function rebuild(i) { if (core.ctx()) waves[i] = buildWave(shapes[i]); }
+function ensureWaves() { core.initAudio(); if (!waves[0]) rebuild(0); if (!waves[1]) rebuild(1); }
+
+// ---------- Notes ----------
+function scale() { return SCALES[scaleI].s; }
+function degToMidi(d) { const s = scale(), n = s.length; return 48 + key + Math.floor(d / n) * 12 + s[((d % n) + n) % n]; }
+const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+function makeNote(voice, d, t, m0) {
+  ensureWaves();
+  const ctx = core.ctx(), V = VOICES[voice], f = hz(degToMidi(d) + V.oct * 12);
+  const oA = ctx.createOscillator(), oB = ctx.createOscillator(), gA = ctx.createGain(), gB = ctx.createGain(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
+  oA.setPeriodicWave(waves[0]); oB.setPeriodicWave(waves[1]);
+  oA.frequency.value = f; oB.frequency.value = f; oB.detune.value = 3;
+  const x = m0 / 15; gA.gain.value = Math.cos(x * Math.PI / 2); gB.gain.value = Math.sin(x * Math.PI / 2);
+  lp.type = 'lowpass'; lp.frequency.value = V.lp; lp.Q.value = 0.8;
+  oA.connect(gA); oB.connect(gB); gA.connect(lp); gB.connect(lp); lp.connect(g); g.connect(core.out());
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.28, t + V.a);
+  if (V.pluck) { g.gain.setTargetAtTime(0.0001, t + V.a, 0.12); lp.frequency.setValueAtTime(V.lp, t); lp.frequency.setTargetAtTime(600, t, 0.08); }
+  else g.gain.setTargetAtTime(0.2, t + V.a, 0.15);
+  oA.start(t); oB.start(t);
+  return {
+    setMorph(m, tt) { const xx = m / 15; gA.gain.setTargetAtTime(Math.cos(xx * Math.PI / 2), tt, 0.03); gB.gain.setTargetAtTime(Math.sin(xx * Math.PI / 2), tt, 0.03); },
+    release(tt) { g.gain.cancelScheduledValues(tt); g.gain.setTargetAtTime(0, tt, V.r / 4); oA.stop(tt + V.r * 1.5 + 0.05); oB.stop(tt + V.r * 1.5 + 0.05); }
+  };
+}
+function playLoopNote(voice, ev, t) {
+  if (!core.ctx()) return;
+  t = Math.max(t, core.ctx().currentTime);
+  const n = makeNote(voice, ev.a, t, ev.b >> 4);
+  n.release(t + ((ev.b & 15) + 1) * core.stepDur());
+}
+
+// Held notes from the keys (multi-touch)
+const held = new Map();   // pointerId -> { d, note, rec, t0 }
+function down(id, d) {
+  const ctx = core.initAudio();
+  up(id);
+  const note = makeNote(core.voice, d, ctx.currentTime, morph);
+  const rec = core.hit({ a: d, b: (morph << 4) }, 0);
+  held.set(id, { d, note, rec, t0: ctx.currentTime });
+  litKeys();
+}
+function up(id) {
+  const h = held.get(id); if (!h) return;
+  const ctx = core.ctx(), t = ctx.currentTime;
+  h.note.release(t);
+  if (h.rec) h.rec.b = (h.rec.b & 0xf0) | (Math.max(1, Math.min(16, Math.round((t - h.t0) / core.stepDur()))) - 1);
+  held.delete(id); litKeys();
+}
+
+// ---------- Drawing ----------
+const cvs = [document.getElementById('cvA'), document.getElementById('cvB')];
+const COLORS = ['#fb7185', '#34d399'];
+function drawShape(i) {
+  const cv = cvs[i], dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+  c.strokeStyle = 'rgba(255,255,255,.08)'; c.beginPath(); c.moveTo(0, h / 2); c.lineTo(w, h / 2); c.stroke();
+  const s = shapes[i], amt = i ? morph / 15 : 1 - morph / 15;
+  c.strokeStyle = COLORS[i]; c.lineWidth = 3; c.globalAlpha = 0.35 + 0.65 * amt; c.lineJoin = 'round'; c.beginPath();
+  for (let k = 0; k <= N; k++) { const x = k / N * w, y = h / 2 - s[k % N] * h * 0.42; k ? c.lineTo(x, y) : c.moveTo(x, y); }
+  c.stroke(); c.globalAlpha = 1;
+}
+cvs.forEach((cv, i) => {
+  let last = null;
+  const at = (e) => { const r = cv.getBoundingClientRect(); return { k: Math.max(0, Math.min(N - 1, Math.floor((e.clientX - r.left) / r.width * N))), v: Math.max(-1, Math.min(1, (r.height / 2 - (e.clientY - r.top)) / (r.height * 0.42))) }; };
+  const paint = (p) => {
+    if (last) { const a = Math.min(last.k, p.k), b = Math.max(last.k, p.k); for (let k = a; k <= b; k++) { const tt = b === a ? 1 : (k - last.k) / (p.k - last.k); shapes[i][k] = last.v + (p.v - last.v) * Math.max(0, Math.min(1, tt)); } }
+    else shapes[i][p.k] = p.v;
+    last = p; drawShape(i);
+  };
+  cv.addEventListener('pointerdown', (e) => { e.preventDefault(); cv.setPointerCapture(e.pointerId); last = null; paint(at(e)); });
+  cv.addEventListener('pointermove', (e) => { if (last) paint(at(e)); });
+  const end = () => { if (!last) return; last = null; rebuild(i); core.save(); preview(); };
+  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+});
+function preview() { const ctx = core.initAudio(); ensureWaves(); const n = makeNote(core.voice, scale().length, ctx.currentTime, morph); n.release(ctx.currentTime + 0.25); }
+
+document.querySelectorAll('.tools').forEach(t => {
+  const i = +t.dataset.w;
+  Object.keys(PRESETS).forEach(name => {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.setAttribute('aria-label', NAMES[name]);
+    b.onclick = () => {
+      const fn = PRESETS[name];
+      if (fn) for (let k = 0; k < N; k++) shapes[i][k] = fn(k / N);
+      else { let v = 0; for (let k = 0; k < N; k++) { v = Math.max(-1, Math.min(1, v * 0.6 + (Math.random() * 2 - 1) * 0.8)); shapes[i][k] = v; } }
+      drawShape(i); rebuild(i); core.save(); preview();
+    };
+    t.appendChild(b);
+  });
+});
+
+// ---------- Keys ----------
+function buildKeys() {
+  const wrap = document.getElementById('keys'); wrap.innerHTML = '';
+  const n = scale().length, count = n === 7 ? 8 : 6;
+  const cols = Math.min(count, 8); wrap.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+  for (let row = 1; row >= 0; row--) for (let i = 0; i < count; i++) {
+    const d = (2 + row) * n + i;   // bottom row from the root (C4 in C), top row an octave up
+    const k = document.createElement('div'); k.className = 'key' + (i % n === 0 ? ' root' : ''); k.dataset.d = d;
+    k.textContent = NOTE[(degToMidi(d) % 12 + 12) % 12];
+    k.addEventListener('pointerdown', (e) => { e.preventDefault(); k.releasePointerCapture && k.releasePointerCapture(e.pointerId); down(e.pointerId, +k.dataset.d); });
+    k.addEventListener('pointerenter', (e) => { if (held.has(e.pointerId) && held.get(e.pointerId).d !== +k.dataset.d) down(e.pointerId, +k.dataset.d); });
+    wrap.appendChild(k);
+  }
+}
+['pointerup', 'pointercancel'].forEach(ev => document.addEventListener(ev, (e) => up(e.pointerId)));
+function litKeys() { const on = new Set([...held.values()].map(h => h.d)); document.querySelectorAll('.key').forEach(k => k.classList.toggle('lit', on.has(+k.dataset.d))); }
+
+document.getElementById('morph').oninput = (e) => {
+  morph = +e.target.value; const t = core.ctx() ? core.ctx().currentTime : 0;
+  held.forEach(h => h.note.setMorph(morph, t)); drawShape(0); drawShape(1);
+};
+document.getElementById('morph').onchange = () => core.save();
+
+const KB = 'asdfghjk';
+document.addEventListener('keydown', (e) => {
+  if (e.repeat || /INPUT|SELECT/.test(e.target.tagName)) return;
+  const i = KB.indexOf(e.key.toLowerCase()); if (i < 0) return;
+  e.preventDefault(); down('k' + i, scale().length * 2 + i);
+});
+document.addEventListener('keyup', (e) => { const i = KB.indexOf(e.key.toLowerCase()); if (i >= 0) up('k' + i); });
+
+// ---------- Controls ----------
+const keySel = document.getElementById('keySel'), scaleSel = document.getElementById('scaleSel');
+NOTE.forEach((n, i) => keySel.add(new Option(n, i)));
+['Simple', 'Moods', 'Far-out'].forEach((label, g) => {
+  const og = document.createElement('optgroup'); og.label = label;
+  SCALES.forEach((s, i) => { if (s.g === g) og.appendChild(new Option(s.name, i)); });
+  scaleSel.appendChild(og);
+});
+function syncSel() { keySel.value = key; scaleSel.value = scaleI; document.getElementById('morph').value = morph; }
+keySel.onchange = () => { key = +keySel.value; buildKeys(); core.save(); };
+scaleSel.onchange = () => { scaleI = +scaleSel.value; buildKeys(); core.save(); };
+
+// ---------- Looper ----------
+core = SonicCore.create({
+  id: 'doodle', accent: '#facc15', voices: VOICES, bpm: 100, bars: 2, reverb: 0.22, echo: 0.14,
+  hello: 'Draw two waves, play the keys, then tap Record.',
+  play: (voice, ev, t) => playLoopNote(voice, ev, t),
+  midiPrograms: [4, 89, 38, 84],
+  midi: (voice, ev) => [{ n: degToMidi(ev.a) + VOICES[voice].oct * 12, len: (ev.b & 15) + 1 }],
+  onPlayed: (voice, ev) => { const k = document.querySelector(`.key[data-d="${ev.a}"]`); if (k) { k.classList.add('lit'); setTimeout(litKeys, 120); } },
+  params: {
+    get: () => ({ key, scale: SCALES[scaleI].id, wa: enc(shapes[0]), wb: enc(shapes[1]), m: morph }),
+    set: (p) => {
+      if (p.has('key')) key = Math.max(0, Math.min(11, +p.get('key') || 0));
+      const si = SCALES.findIndex(s => s.id === p.get('scale')); if (si >= 0) scaleI = si;
+      if (p.get('wa')) dec(p.get('wa'), shapes[0]);
+      if (p.get('wb')) dec(p.get('wb'), shapes[1]);
+      if (p.has('m')) morph = Math.max(0, Math.min(15, +p.get('m') || 0));
+      waves = [null, null];
+    }
+  },
+  onLoad: () => { syncSel(); buildKeys(); drawShape(0); drawShape(1); },
+  shareText: () => 'Draw a sound with me!',
+  mount: { settings: document.getElementById('settingsMount') }
+});
+core.shareAt(document.getElementById('keys'));
+document.querySelector('.sc-share').style.marginTop = '10px';
+function buildVoices() {
+  const row = document.getElementById('voiceRow'); row.innerHTML = '';
+  VOICES.forEach((v, i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'b' + (i === core.voice ? ' on' : ''); b.textContent = v.name;
+    b.onclick = () => { core.voice = i; buildVoices(); preview(); };
+    row.appendChild(b);
+  });
+}
+syncSel(); buildKeys(); buildVoices();
+requestAnimationFrame(() => { drawShape(0); drawShape(1); });
+window.addEventListener('resize', () => { drawShape(0); drawShape(1); });
+</script>
+<script src="sonic-stage.js"></script>
+<script src="sonic-tape-synths.js"></script>
+<script src="sonic-shelf.js"></script>
+<script src="sonic-tape.js"></script>
+</body>
+</html>

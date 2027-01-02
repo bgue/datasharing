@@ -1,0 +1,1027 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HDVG Sonic Suite — Print the Deck</title>
+<link rel="stylesheet" href="vendor/fonts.css">
+<script src="vendor/qrcode.js"></script>
+<style>
+  :root { --k: #1b1b1f; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { font-family: 'Inter', system-ui, sans-serif; color: var(--k); background: #e9e6df; }
+
+  /* ---------- screen controls ---------- */
+  .panel { max-width: 8.5in; margin: 24px auto 16px; padding: 18px 20px; background: #fff; border-radius: 14px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .panel h1 { margin: 0 0 4px; font-size: 22px; font-weight: 900; letter-spacing: -.02em; }
+  .panel p { margin: 6px 0; font-size: 13.5px; line-height: 1.45; color: #444; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin-top: 12px; font-size: 13px; }
+  .row label { display: inline-flex; gap: 6px; align-items: center; }
+  .row input[type=text] { width: 230px; padding: 6px 8px; border: 1px solid #ccc; border-radius: 8px; font: inherit; }
+  .row input[type=number] { width: 64px; padding: 6px 8px; border: 1px solid #ccc; border-radius: 8px; font: inherit; }
+  .row select { padding: 6px 8px; border: 1px solid #ccc; border-radius: 8px; font: inherit; background: #fff; }
+  .btn { padding: 9px 16px; border: 0; border-radius: 999px; background: var(--k); color: #fff; font: 700 14px 'Inter', sans-serif; cursor: pointer; }
+  .btn.ghost { background: #fff; color: var(--k); border: 1.5px solid var(--k); }
+  .file { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border: 1.5px dashed #999; border-radius: 999px; cursor: pointer; font-weight: 600; }
+  .note { font-size: 12.5px; color: #666; }
+  .ok { color: #00838A; font-weight: 700; }
+
+  /* ---------- sheets ---------- */
+  .sheet { position: relative; width: 8.5in; height: 11in; margin: 0 auto 24px; background: #fff; box-shadow: 0 2px 14px rgba(0,0,0,.12); overflow: hidden; }
+  .sheet-label { position: absolute; top: .06in; left: 0; right: 0; text-align: center; font: 600 7pt 'JetBrains Mono', monospace; color: #aaa; }
+  .crop { position: absolute; background: #b5b5b5; }
+  .card { position: absolute; width: 2.5in; height: 3.5in; overflow: hidden; }
+
+  /* ---------- card front (black and white, for colouring in) ---------- */
+  .card { color: #000; }
+  .front .art { position: absolute; left: .12in; top: .12in; width: 2.26in; height: 2.08in; border-radius: .1in; overflow: hidden; border: 1.3pt solid #000; background: #fff; }
+  .front .art svg { display: block; width: 100%; height: 100%; }
+  .front .idx { position: absolute; left: .12in; top: .12in; width: .42in; padding: .06in 0 .05in; text-align: center; line-height: 1; background: #fff; border: 1.3pt solid #000; border-radius: .1in 0 .1in 0; }
+  .front .idx b { display: block; font: 900 15pt/1 'Inter', sans-serif; letter-spacing: -.03em; }
+  .front .idx svg { width: .2in; height: .2in; margin-top: .02in; }
+  .front .idx .star svg { width: .26in; height: .26in; margin: 0; }
+  .front .txt { position: absolute; left: .16in; right: .16in; top: 2.32in; }
+  .front .name { font: 900 15pt/1.02 'Inter', sans-serif; letter-spacing: -.02em; }
+  .front .tag { margin-top: .08in; font: 500 10pt/1.3 'Inter', sans-serif; text-wrap: balance; }
+  .front .ititle { position: absolute; left: .28in; top: .3in; font: 900 25pt/.95 'Inter', sans-serif; letter-spacing: -.04em; }
+  .front .suits { position: absolute; left: .16in; right: .16in; bottom: .14in; display: flex; justify-content: space-between; }
+  .front .suits span { display: flex; flex-direction: column; align-items: center; gap: .02in; font: 700 5.2pt 'Inter', sans-serif; }
+  .front .suits svg { width: .19in; height: .19in; }
+  .fill { position: absolute; left: .2in; right: .2in; border-bottom: .8pt solid #888; font: 700 5.5pt 'Inter', sans-serif; letter-spacing: .06em; color: #777; }
+
+  /* ---------- card back ---------- */
+  .back .frame { position: absolute; inset: .12in; border: 1.3pt solid #000; border-radius: .1in; }
+  .back .hdvg { position: absolute; left: 50%; bottom: .075in; transform: translateX(-50%); padding: 0 .06in; background: #fff; font: 900 7pt/1 'Inter', sans-serif; letter-spacing: .08em; }
+  .back .bname { position: absolute; left: .26in; right: .56in; top: .27in; font: 900 14pt/1.05 'Inter', sans-serif; letter-spacing: -.02em; white-space: nowrap; }
+  .back .bglyph { position: absolute; right: .25in; top: .24in; width: .26in; height: .26in; }
+  .back .bglyph svg { width: 100%; height: 100%; display: block; }
+  .back .inside { position: absolute; left: .26in; right: .24in; top: .62in; font: 500 8.4pt/1.4 'Inter', sans-serif; text-wrap: pretty; }
+  .back .tile { position: absolute; left: .2in; bottom: .2in; width: 1.02in; height: 1.02in; }
+  .back .tile .qr { width: 100%; height: 100%; display: block; }
+  .back .side { position: absolute; left: 1.28in; right: .22in; bottom: .24in; height: .94in; display: flex; flex-direction: column; justify-content: center; }
+  .back .side .scan { font: 900 9pt/1.1 'Inter', sans-serif; white-space: nowrap; }
+  .back .side .hint { font: 500 7pt/1.3 'Inter', sans-serif; margin-top: .04in; }
+  .back .side .code { font: 700 9pt 'JetBrains Mono', monospace; margin-top: .06in; }
+  .back .side .serial { font: 500 5.5pt 'JetBrains Mono', monospace; color: #555; margin-top: .01in; }
+  .back .fill { left: .26in; right: .26in; }
+  .back .ask { position: absolute; left: .26in; right: .26in; bottom: .28in; font: 500 8pt/1.35 'Inter', sans-serif; }
+
+  @page { size: letter; margin: 0; }
+  @media print {
+    body { background: #fff; }
+    .panel, .sheet-label { display: none !important; }
+    .sheet { margin: 0; box-shadow: none; page-break-after: always; break-after: page; }
+    .sheet:last-child { page-break-after: auto; break-after: auto; }
+  }
+</style>
+</head>
+<body>
+
+<div class="panel">
+  <h1>Print the deck</h1>
+  <p>69 instrument cards, the Ear Gym, Music History and a how-it-works card, 9 to a sheet, each sheet followed by its backs. The newest are Ambient Eno, Big Synth Moog and Squelch Bass 303 on the seventh sheet, and Warm Synth Juno, Bell Piano DX7, Music History, House Drums 909, Cumbia Circle, Drip Cave, Sound Immersion, Water Drum and Big Sleepy on the eighth. If you already printed the rest, print only pages 13 to 16. If you only need House Drums 909, Cumbia Circle, Drip Cave, Sound Immersion, Water Drum and Big Sleepy, print 15 and 16. Tick the box for one more sheet of blanks, to invent your own. Everything is black and white, ready to colour in. Print on letter card stock, <b>two-sided, flip on long edge</b>, at <b>Actual size (100%)</b>, not "Fit to page". Then cut on the grey marks.</p>
+  <div class="row">
+    <label class="file">Load codes.csv (pick more than one if you have them) <input id="csv" type="file" multiple accept=".csv,text/csv" hidden></label>
+    <label>Deck # <input id="deckNo" type="number" min="1" value="1"></label>
+    <span id="csvInfo" class="note">No codes loaded: QR codes open the instrument but don't unlock sending short links.</span>
+  </div>
+  <div class="row">
+    <label>Site address <input id="site" type="text" placeholder="https://your-app.fly.dev"></label>
+    <label>Print <select id="which"><option value="both">fronts and backs</option><option value="fronts">fronts only</option><option value="backs">backs only</option></select></label>
+    <label>Flip <select id="flip"><option value="long">long edge</option><option value="short">short edge</option></select></label>
+  </div>
+  <div class="row">
+    <label>Nudge backs → <input id="nx" type="number" step="0.5" value="0"> mm</label>
+    <label>↓ <input id="ny" type="number" step="0.5" value="0"> mm</label>
+    <label><input id="blanks" type="checkbox"> Add a sheet of blanks</label>
+    <button class="btn" id="printBtn" type="button">Print</button>
+  </div>
+  <p class="note">Check alignment first: print one front sheet and its back on plain paper, hold it up to a window, and nudge the backs if they're off. Codes stay on this computer: the CSV is read here and never uploaded. Each deck # uses the next code for every card, so print deck 1, 2, 3… for different kids.</p>
+</div>
+
+<div id="sheets"></div>
+
+<script>
+'use strict';
+// ---------------------------------------------------------------------------
+// Suits: how you play. Two riso-style inks each, plus black.
+// ---------------------------------------------------------------------------
+const SUITS = {
+  hit:   { word: 'HIT',   A: '#FF665E', B: '#0078BF' },
+  strum: { word: 'STRUM', A: '#00838A', B: '#FFB511' },
+  sing:  { word: 'SING',  A: '#FF48B0', B: '#FF7A2F' },
+  glow:  { word: 'GLOW',  A: '#765BA7', B: '#FFE14D' },
+  twist: { word: 'TWIST', A: '#00A95C', B: '#FF48B0' },
+  joker: { word: 'JOKER', A: '#1b1b1f', B: '#FFE14D' },
+  none:  { word: '',      A: '#9a9a9a', B: '#d8d8d8' }
+};
+const GLYPH = {
+  hit:   '<circle cx="10" cy="10" r="8"/>',
+  strum: '<path d="M10 19.5C5 14 1.2 9 1.6 5.2 2 1.6 6 .6 10 .6s8 1 8.4 4.6C18.8 9 15 14 10 19.5Z"/>',
+  sing:  '<path d="M10 1.5 19 18H1Z"/>',
+  glow:  '<path d="M10 0 12.6 7.4 20 10 12.6 12.6 10 20 7.4 12.6 0 10 7.4 7.4Z"/>',
+  twist: '<path d="M16.5 7.5A7 7 0 1 0 14 15.8" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/><path d="M11.2 19.8 18.6 17.6 13.6 11.8Z"/>',
+  joker: '<path d="M10 0 12.4 6.9 19.5 7 13.8 11.3 15.9 18.4 10 14.2 4.1 18.4 6.2 11.3.5 7 7.6 6.9Z"/>',
+  none:  '<circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3 3"/>'
+};
+
+// ---------------------------------------------------------------------------
+// The deck
+// ---------------------------------------------------------------------------
+const DECK = [
+  // suit, name, slug, front line (one thing to try), art, back text (what it is and how to play it)
+  // HIT
+  ['hit', '808 Grid', 'tr808-work', "Try it with one less kick drum.", 'grid',
+    "The 808 is a drum machine from 1980, and a huge amount of hip‑hop was made on it. Tap squares to pick which drum hits when, then press Play. If the beat feels crowded, clear half the squares and nod along to what's left."],
+  ['hit', 'Orbit Drums', 'euclid-cmp', "Count to seven on one hand and eight on the other.", 'euclid',
+    "The rings have eight, six and seven corners, and every lit corner plays a drum. The numbers don't match, so the beat keeps shifting. Drag a ring around until you hear something you'd dance to."],
+  ['hit', 'Clockwork', 'ratchet-10', "Break the clock until it has a beat you like.", 'gears',
+    "Each gear tooth plays a note when it gets to the plucker. With every tooth in place it just ticks. Tap teeth to knock them out, and keep going until it sounds like something you'd walk to."],
+  ['hit', 'Swing Set', 'pend-loom9', "Let go, then keep your hands off it for a minute.", 'pendulum',
+    "Three swings hang from one bar. Each plays its sound as it passes the bottom, and the ones on short ropes go faster. Pull one back and drop it, or give them all a big push, and see how long before you want to mess with it."],
+  ['hit', 'Thumb Piano', 'mbira-21', "Play the same four notes until you stop counting.", 'mbira',
+    "This is a mbira, from Zimbabwe, where people have played it for about a thousand years. Flick the keys with your thumbs. The bottle caps are supposed to buzz, and plenty of players would tell you it sounds wrong without them."],
+  ['hit', 'Air Drums', 'air-drum26', "Hit the air like you mean it.", 'airdrum',
+    "Prop your phone up, start the camera and step back until it can see your hands. The drums show up on the screen, and you hit the spot where they'd be. Harder swings play louder, so move the lamp first."],
+  ['hit', 'Knock Kit', 'knock-kit28', "Find the best-sounding spot on the kitchen table.", 'knock',
+    "Put the phone flat on a table and knock near it. A thump, a knock and a hard knock each play a different drum. Wood, metal and a cereal box all come out different, so walk around the house with it."],
+  ['hit', 'Handpan', 'handpan-29', "Play one note and wait until it's completely gone.", 'handpan',
+    "A handpan is two steel bowls stuck together, with dents that each ring a note. Tap the dents with a finger, or the edge for a slap. You can switch it to a steel pan, which comes from Trinidad, or a tongue drum."],
+  ['hit', 'Chip Arcade', 'chip-arc37', "Write a song with four sounds, like they did in 1985.", 'chip',
+    "Old game consoles could only play a few sounds at a time, and people still hum those tunes. You start with drums. Record a loop with at least four hits and you unlock the bass, and after that the lead."],
+  ['hit', 'Scratch Deck', 'scratch-24', "Make the record say your name.", 'vinyl',
+    "Drag the record back and forth under your finger, and use your other hand on the mute button to chop the sound up. When you're bored of the beat that's on there, load any sound you've got and scratch that."],
+  // STRUM
+  ['strum', 'Light Harp', 'air-harp02', "Strum it like you're shooing a fly.", 'harp',
+    "Each beam of light is a string. Swipe across a few and they ring one after another, and the higher up you touch, the brighter it gets. Turn on the camera if you'd like to play it by waving."],
+  ['strum', 'Thunder Guitar', 'lip-tape06', "Play less and let the echo do some of the work.", 'guitar',
+    "Four thick strings, tuned lower than a normal guitar, going through a tape echo and an amp with springs in it. Slide along a string and you'll hear yourself come back a moment later. The big button kicks the amp."],
+  ['strum', 'Glide Strings', 'pedal-st11', "Take the long way to the next note.", 'steel',
+    "Country players do this on a pedal steel, with a metal bar in one hand and pedals under their feet. Here you slide the bar with a finger and hold the pedal buttons to bend the chord. Good for sad songs and pretty good for whales."],
+  ['strum', 'Slow Bow', 'bow-rosn12', "Stay on one note for as long as you can stand it.", 'cello',
+    "Drag sideways across the strings to bow them. Near the top it sounds thin and glassy, and lower down it gets rough. There are six notes to pick from, but spend a while on the first one and see how many ways you can play it."],
+  ['strum', 'Wind Harp', 'wind-hrp13', "Start the wind and go make a sandwich.", 'canyon',
+    "Six wires run across a canyon and the wind plays them. Drag the walls in to squeeze it and the sound climbs. People build real wind harps on hilltops, and those play all day with nobody there."],
+  ['strum', 'Singing Glass', 'glass-arm18', "Slower than that.", 'glasses',
+    "Wet your finger in the water, then rub the rim of a spinning glass. Benjamin Franklin built one of these in 1761. When it goes quiet your finger has dried out, so dip it again and carry on."],
+  ['strum', 'Slide Horn', 'brass-sld23', "Make it laugh like your uncle.", 'brass',
+    "There are no buttons for the notes, so you pull the slide and stop when it sounds right. Drag the red plunger over the bell to get a wah. Real players use a sink plunger from the hardware store."],
+  // SING
+  ['sing', 'Beatbox', 'beatbox-27', "Say boots and cats until it gets weird.", 'beatbox',
+    "Start the mic and make drum noises with your mouth. A b gives you the kick, a k gives you the snare, and ts is the hi-hat. You can teach it your own noises too. Wear headphones or it'll hear itself."],
+  ['sing', 'Hum Choir', 'hum-harm30', "Hum the song that's been stuck in your head.", 'hum',
+    "Start the mic and hum. Extra voices join in on notes that fit yours, and you can swap them for strings or a synth. Wobbly humming is fine, it nudges you into tune."],
+  ['sing', 'Say It Again', 'say-again31', "Record the fridge.", 'sayit',
+    "Hold the red button and record anything: a door, a burp, your dog. Then play it on the pads as notes, high and low. You can stretch it or run it backwards as well, and backwards is usually funnier."],
+  ['sing', 'Robot Voice', 'robot-voc32', "Tell the robot what you had for lunch.", 'robot',
+    "Press a chord, talk into the mic, and your words come out sung by a robot. It can also be a choir, an organ or an alien. You don't have to sing. Talk in a flat, bored voice and let the chord do it."],
+  ['sing', 'Wah Face', 'mouth-wah34', "Look silly on purpose.", 'mouth',
+    "The camera follows your mouth. Open it and the sound goes wah, close it and it goes dull, and tilting your head bends the note. Guitar players need a foot pedal to do this."],
+  ['sing', 'Ooh & Aah', 'vowel-chr19', "Say ooh, then aah, and notice where your tongue goes.", 'vowels',
+    "Drag the dot around to change the shape of the mouth, and slide along the strip at the bottom to change the note. With two hands you can make it sing a whole tune with no words in it."],
+  // GLOW
+  ['glow', 'Chord Board', 'omninote03', "Write a song with two chords and see if it needs a third.", 'wheel',
+    "The buttons are chords, sorted by how they feel. Pick one and swipe the strip to strum it. Chords next to each other usually sound good together, so go back and forth between two and sing something over the top."],
+  ['glow', 'Sound Clay', 'sonic-clay', "Give it a nose and hear what changes.", 'clay',
+    "It's a ball of clay, and its shape sets the sound. Spikes make it buzz, stretching it makes it brighter, and tall shapes shimmer. Save a few shapes and it'll play through them, one lump at a time."],
+  ['glow', 'Rainbow Pipes', 'spec-prs16', "Turn off the first pipe and see if you miss it.", 'pipes',
+    "One pipe on its own is a plain hum. Stack sixteen and you get an organ, or a clarinet, or a bell, depending on how tall you draw each one. Drag across them all in one swipe, then fix the parts that hurt."],
+  ['glow', 'Tune Weaver', 'cntrpt-17', "Change one note and leave the rest alone.", 'loom',
+    "There are two tunes, one high and one low, playing at the same time. Tap a square to move a note. One button flips the top tune upside down and another plays it backwards, and Bach used both of those tricks."],
+  ['glow', 'Note Garden', 'mode-grd25', "Record something short and send it to someone.", 'garden',
+    "All the pads are in the same key, so they sound fine in any order, even if you use your elbow. Record a few notes and they loop. Add more on top, or send the loop to a friend and have them do the next part."],
+  ['glow', 'Tape Keys', 'tape-chr22', "Hold the chord and lean on the reel.", 'reels',
+    "In the 1960s there was a keyboard with a strip of tape under every key, and pressing one played a recording of a real choir or flute. This is like that. Put your thumb on a spinning reel while you hold a note and it goes nicely out of tune."],
+  ['glow', 'Drift Loops', 'tape-orc14', "Put this on while you draw.", 'orchard',
+    "Four tape loops go round, the shortest under four seconds and the longest over eleven. Tap a reel to put a note on it. The note comes back quieter every time, so add another when you feel like it."],
+  ['glow', 'Doodle Wave', 'doodle-wv36', "Draw your handwriting and play it.", 'doodle',
+    "Draw a line in the box and it becomes the sound. Round hills come out soft and sharp corners come out buzzy. There's a second box too, and a slider that turns one drawing into the other while you play."],
+  // TWIST
+  ['twist', 'Ghost Radio', 'sw-hetero7', "Try it in the dark.", 'radio',
+    "Turn the dial slowly through the static. There are five stations, including a ghost choir and a buzzer. Real radio hobbyists stay up at night looking for signals like these, and nobody has explained all of them."],
+  ['twist', 'Living Dots', 'cell-grv08', "Draw your initials and press Play.", 'cells',
+    "A dot with two or three neighbours stays alive. Too few or too many and it dies, and an empty square with exactly three gets a new one. John Conway made up those rules in 1970. Here, the living dots also play notes."],
+  ['twist', 'Bounce Box', 'bounce-b15', "Get one ball to bounce for a whole minute.", 'bounce',
+    "Draw a few lines with your finger and drop a ball. Every bounce plays a note, and bounces near the top play higher ones. Crooked ramps often make better tunes, so listen for a bit before you fix anything."],
+  ['twist', 'Dub Siren', 'dub-siren20', "Press Fire once and let the echo finish.", 'siren',
+    "Sound system crews in Jamaica used sirens like this to get a crowd yelling. Hold Fire, turn a knob while it's going, then let go and listen to it echo away. You can pluck the three springs at the bottom, or kick them."],
+  ['twist', 'Colour Beats', 'color-scn33', "Play your sock drawer.", 'scanner',
+    "Line up some colourful things and point the camera at them. Each colour gets its own sound, so move one sock and the tune changes. If all your socks are grey, there's a toy box on the screen."],
+  ['twist', 'Glow Stick', 'saber-sw35', "Play along with whatever's in the dishwasher.", 'glowstick',
+    "Pretend your phone is a drumstick. Flick your wrist and it plays a note, and point it higher for higher notes. A small band plays along and picks the chords, so you can't hit a wrong one. Works best with the lights off."],
+  // JOKER
+  ['joker', 'Ear Gym', 'rcm-studio', "Sing the note before you press it.", 'staff',
+    "Listening games and question cards, from first piano lesson to jazz nerd. Pick a level and a topic, and there's a hint if you're stuck. Every question you answer counts on the leaderboard, even the ones you get wrong."],
+  // ADDED LATER (last, so the other sheets stay as they were)
+  ['sing', 'Windpipe', 'windpipe38', "Take a big breath first.", 'windpipe',
+    "Blow across the bottom of your phone and hold a button to pick the note. Blow harder and it gets louder and brighter, like a real horn. The flute jumps up an octave if you really go for it. A band plays underneath."],
+  ['twist', 'Body Band', 'body-bnd39', "Get somebody's dad to try it.", 'bodyband',
+    "Prop your phone up, start the camera and step back until it can see your knees. Your feet play the drums, your hips play bass, your left hand does chords and your right hand gets the tune. Stop moving and the music stops too."],
+  ['sing', 'Name Song', 'name-sng40', "Type in the dog.", 'namesong',
+    "Every letter has a note of its own and the vowels last longer, so your name comes with a tune already in it. Try your whole family and see who got the good one. Then send it to them."],
+  ['twist', 'Pass the Loop', 'pass-lp41', "Send it to your gran.", 'passloop',
+    "You write one bar and pass the link on. The next person only hears the last beat of yours before they write theirs. When the last bar is in, everybody hears the whole thing, and it's usually odd."],
+  ['hit', 'Bottle Band', 'bottles42', "Drink the lemonade first.", 'bottles',
+    "Eight bottles, eight different amounts of water. Tap them, run a finger along the row, or blow across the phone. If you have real bottles, the page listens and tells you how much water each one needs."],
+  ['glow', 'Constellation', 'constel43', "Draw a shape and give it a silly name.", 'stars',
+    "Tap some stars and they join up and start to play. High stars play high notes. Make a second shape with a different number of stars and the two will keep sliding past each other."],
+  ['strum', 'Rubber Band Bass', 'rubber-b44', "Pull it further than you should.", 'rubber',
+    "Six rubber bands on a wooden board. Slide the pegs to tune them, then pull one back and let go. It's a bass, so stay down low and don't play too much. Leave some room for everybody else."],
+  ['strum', 'Rain Window', 'rain-win45', "Leave it on while you do your homework.", 'rainwin',
+    "Rain runs down the window and rings the wires. You decide how hard it's raining and which way the wind blows, or tilt the phone to steer it. The notes come out in a different order every time."],
+  ['sing', 'Pet Monster Choir', 'monster46', "Feed the one with horns last. It gets loud.", 'monsters',
+    "Four monsters, and they eat notes. Each one sings back whatever you fed it, round and round, and gets bigger the more it has. You can hum to them as well, if you don't mind them copying you."],
+  ['hit', 'Zoetrope', 'zoetrop47', "Draw a face and see how it goes.", 'zoetrope',
+    "Draw on the disc while it turns, and the needle plays whatever goes under it. Near the edge is high and near the middle is low. If you want a long note, hold your finger still and let the disc do the work."],
+  ['twist', 'Story Foley Board', 'foley48', "Do the voices too.", 'foley',
+    "One person reads the story out loud and the rest of you do the noises. There's a haunted house, a jungle, a storm at sea and a space station. Leave the wind running underneath and come in late with the ghost."],
+  ['glow', 'Tide Pool', 'tidepool49', "Put it on and go read something.", 'tide',
+    "Put some shells in the water. Each one sings when its wave gets there, and all the waves take different amounts of time. Set it going and leave it on. You won't hear the same bit twice for hours."],
+  ['twist', 'Night Train', 'train50', "Sit by the window.", 'train',
+    "You're on a train and it's late. There's the rails, one long chord and somebody's kitchen light going past. The chord changes when you go through a station. Set the timer and it'll fade out after you're asleep."],
+  ['glow', 'Moss', 'moss51', "Plant three notes and wait.", 'moss',
+    "Tap the rock and a note takes hold there. The tune wanders around near it and new bits grow while the old ones die off. If you don't like where it's going, prune it."],
+  ['hit', 'Dusty Crate', 'crate52', "Nod slower than you want to.", 'crate',
+    "Old drums, a big round bass and a piano that sounds like it's in the next room. It plays by itself. Take the drums out for a while and bring them back, and put your hand on the record when you feel like it."],
+  ['hit', 'Blip', 'blip53', "Leave most of it empty.", 'blip',
+    "Four ways to make a beat out of very little. You get five dots and that's all. Or cut one bar into pieces until the clicks turn into a note. Or slide some lines past each other. Or start with everything on and rub most of it out."],
+  ['twist', 'Wave Bench', 'bench54', "Find out what a sound is made of.", 'bench',
+    "Start with a plain wave, or draw one with your finger. Send it through a filter or an echo and watch it change shape. When you like it, put it on one of the 16 pads. A pad can hold one of your tapes too."],
+  ['strum', 'Long Drone', 'drone55', "One note is plenty.", 'drone',
+    "Two strings and one long note. Turn around slowly and other notes come out of it, one for each direction. Lean the phone and a string goes out of tune, so it wobbles. See how long you can hold it perfectly still."],
+  ['sing', 'Singing Bowl', 'bowl56', "Slow circles.", 'bowl',
+    "Hold the phone flat and swirl it like a cup of tea. The bowl starts to ring and gets louder as you go. Too fast and it rattles. Stop and it fades out by itself. Tap the back to strike it."],
+  ['hit', 'Compass Bells', 'bells57', "Eight bells, and you're in the middle.", 'bells',
+    "Stand up and give yourself some room. There are eight bells around you, one for each direction. Point the phone at one and flick your wrist to ring it. Learn where they are and play it with your eyes shut."],
+  ['strum', 'Keys and Steps', 'keys58', "Write a tune, one square at a time.", 'keys2',
+    "Two octaves of piano keys and a row of 16 squares. Tap a square, then a key. Do that a few times, press Play, and it plays your tune around and around. Make a note longer, louder, or slide into the next one."],
+  ['glow', 'Ambient Eno', 'eno59', "Start it and go make a sandwich.", 'loops',
+    "Eight loops, and every one is a different length. Give each a few notes and pick when it comes in. They keep landing together in new places. Two or three loops can be plenty."],
+  ['twist', 'Big Synth Moog', 'moog60', "Hold one low note for a long time.", 'moog',
+    "It plays one note at a time, and it's a big one. Hold a key and move Bright as slowly as you can. Now play three notes and do it again. Plug in a good speaker if you've got one."],
+  ['twist', 'Squelch Bass 303', 'squelch61', "Leave the notes. Turn the knobs.", 'acid',
+    "Press Play and a bass line goes around. Open Cutoff slowly, then close it again. Turn Resonance up until it squeaks. When you want your own line, go to Edit and change one step at a time. Try it with the 808."],
+  ['strum', 'Warm Synth Juno', 'juno62', "Three keys, then hands off.", 'juno',
+    "Tap Hold, play a chord, and let go. It keeps ringing. Change one note at a time and listen to the chord turn into another one. Put headphones on before you switch the chorus on."],
+  ['strum', 'Bell Piano DX7', 'bell63', "Hit it harder and it gets brighter.", 'dx7',
+    "Six smooth waves wobble each other so fast that they turn into bells. Touch a key near the bottom to hit it harder. Open Edit and change one number until it sounds like a saucepan. Then find your way back."],
+  ['joker', 'Music History', 'history', "Who used what, and what they made.", 'past',
+    "Pick synths, turntables, drum machines or tape. The gear goes down one side, and the people who used it go down the other, with a record to listen to. Tap one to read about it and hear it."],
+  ['hit', 'House Drums 909', 'house64', "Take the kick out. Now bring it back.", 'nine',
+    "Pick a drum and tap where it plays. Start with the kick on every beat, put a clap on 2 and 4, and an open hat in between. That's a house beat. Hold the fill button for a drum roll, and let go on 1."],
+  ['hit', 'Cumbia Circle', 'cumbia65', "Four drummers. One of them is you.", 'circle',
+    "Drums from the coast of Colombia. The small one plays between the beats and never changes. The big one is on the beat. Yours gets to show off. Play two bars, and the lead drum plays two back."],
+  ['glow', 'Drip Cave', 'drip66', "A jar under the ground that rings when it drips.", 'dripcave',
+    "They bury these jars in gardens in Japan. Water drips in and you hear bells coming out of the ground. Tap the water to play it. Hang a few drips from the roof and they'll keep going without you."],
+  ['glow', 'Sound Immersion', 'bath67', "A gong, some bowls, a frog pond, a frozen lake. Lie down.", 'soundbath',
+    "Hit the gong and wait, because the best part comes after. Tap the pond and the frogs go quiet. Or pick ten minutes, press Start and lie on the floor. If your cousins are there, everybody's phone can take one sound."],
+  ['hit', 'Water Drum', 'waterdrum68', "Stand in a river and play it like a drum.", 'waterdrum',
+    "Baka women and girls in Central Africa stand in the river and play it. A cupped hand goes boomp and a flat one goes slap. You get three pools, shallow to deep, and three friends who already know what they're doing."],
+  ['glow', 'Big Sleepy', 'sleepy69', "A huge furry animal, asleep.", 'sleepy',
+    "Stroke it slowly and it hums. Scratch it and it rumbles, and its leg kicks. Pat it and it's a drum. Tickle its foot three times. Then leave it alone for a bit and listen to what it dreams about."]
+];
+
+// ---------------------------------------------------------------------------
+// Drawing helpers (art is drawn in a 200 x 184 box)
+// ---------------------------------------------------------------------------
+const W = 200, H = 184, K = '#1b1b1f';
+const MB = ' style="mix-blend-mode:multiply"';
+const f = (n) => Math.round(n * 10) / 10;
+const circ = (x, y, r, fill, more = '') => `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="${fill}"${more}/>`;
+const rect = (x, y, w, h, fill, rx = 0, more = '') => `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" rx="${rx}" fill="${fill}"${more}/>`;
+const path = (d, fill, more = '') => `<path d="${d}" fill="${fill}"${more}/>`;
+const line = (x1, y1, x2, y2, stroke, w = 2, more = '') => `<line x1="${f(x1)}" y1="${f(y1)}" x2="${f(x2)}" y2="${f(y2)}" stroke="${stroke}" stroke-width="${w}" stroke-linecap="round"${more}/>`;
+const stroke = (d, color, w = 3, more = '') => `<path d="${d}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"${more}/>`;
+const poly = (pts, fill, more = '') => `<polygon points="${pts.map(p => f(p[0]) + ',' + f(p[1])).join(' ')}" fill="${fill}"${more}/>`;
+function rng(seed) { let s = seed; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; }
+function tint(hex, t) {   // mix with white
+  const n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+  const m = (c) => Math.round(c + (255 - c) * (1 - t));
+  return '#' + [m(r), m(g), m(b)].map(c => c.toString(16).padStart(2, '0')).join('');
+}
+function ngon(cx, cy, r, n, rot = -Math.PI / 2) { return Array.from({ length: n }, (_, i) => [cx + r * Math.cos(rot + i * 2 * Math.PI / n), cy + r * Math.sin(rot + i * 2 * Math.PI / n)]); }
+function gearPath(cx, cy, r, teeth, depth) {
+  let d = '';
+  for (let i = 0; i < teeth; i++) {
+    const a0 = i * 2 * Math.PI / teeth, step = 2 * Math.PI / teeth;
+    const pts = [[r, a0], [r + depth, a0 + step * .15], [r + depth, a0 + step * .45], [r, a0 + step * .6]];
+    pts.forEach(([rr, a], k) => { d += (i === 0 && k === 0 ? 'M' : 'L') + f(cx + rr * Math.cos(a)) + ' ' + f(cy + rr * Math.sin(a)); });
+  }
+  return d + 'Z';
+}
+
+// ---------------------------------------------------------------------------
+// One illustration per instrument. A and B are the suit's inks.
+// ---------------------------------------------------------------------------
+const ART = {
+  grid(A, B) {
+    let s = ''; const lit = [0, 3, 6, 9, 12, 14, 18, 21, 22, 27, 29, 31, 33, 36, 40, 45, 47];
+    for (let r = 0; r < 6; r++) for (let c = 0; c < 8; c++) {
+      const i = r * 8 + c, on = lit.includes(i);
+      s += rect(26 + c * 19, 40 + r * 19, 15, 15, on ? (r % 2 ? B : A) : '#fff', 3, on ? MB : ' opacity=".75"');
+    }
+    s += rect(26 + 3 * 19 - 2, 34, 19, 124, K, 4, ' opacity=".12"');
+    return s;
+  },
+  euclid(A, B) {
+    const cx = 100, cy = 96;
+    return circ(cx, cy, 78, '#fff', ' opacity=".6"') +
+      poly(ngon(cx, cy, 72, 7), 'none', ` stroke="${B}" stroke-width="5" stroke-linejoin="round"`) +
+      poly(ngon(cx, cy, 50, 5, -Math.PI / 2 + .3), A, MB) +
+      poly(ngon(cx, cy, 28, 3, -Math.PI / 2 - .2), B, MB) +
+      ngon(cx, cy, 72, 7).map((p, i) => circ(p[0], p[1], i % 2 ? 5 : 9, i % 2 ? '#fff' : K)).join('') +
+      line(cx, cy, cx + 76 * Math.cos(-0.9), cy + 76 * Math.sin(-0.9), K, 3);
+  },
+  gears(A, B) {
+    return path(gearPath(78, 104, 52, 16, 12), A, MB) + circ(78, 104, 30, '#fff', ' opacity=".9"') + circ(78, 104, 8, K) +
+      path(gearPath(150, 58, 32, 10, 10), B, MB) + circ(150, 58, 14, '#fff', ' opacity=".9"') + circ(150, 58, 5, K) +
+      path(gearPath(156, 140, 20, 8, 8), K, ' opacity=".85"') + circ(156, 140, 6, '#fff') +
+      stroke('M60 22 L96 40 L84 52', K, 4);
+  },
+  pendulum(A, B) {
+    let s = rect(36, 22, 140, 8, K, 4);
+    [[62, -.28, A], [106, .1, B], [148, .2, A]].forEach(([x, a, c], i) => {
+      const L = 92 + i * 14, bx = x + L * Math.sin(a), by = 30 + L * Math.cos(a);
+      s += stroke(`M${f(x - L * Math.sin(.3))} ${f(30 + L * Math.cos(.3))}A${L} ${L} 0 0 0 ${f(x + L * Math.sin(.3))} ${f(30 + L * Math.cos(.3))}`, c, 2, ' stroke-dasharray="2 6" opacity=".7"');
+      s += line(x, 30, bx, by, K, 2) + circ(bx, by, 15, c, MB) + circ(x, 30, 4, '#fff');
+    });
+    return s;
+  },
+  mbira(A, B) {
+    let s = path('M30 56 Q100 34 170 56 L176 170 Q100 182 24 170Z', A, MB) + rect(44, 62, 112, 10, K, 4);
+    const lens = [44, 60, 74, 88, 98, 104, 98, 88, 74, 60, 44];
+    lens.forEach((L, i) => { const x = 52 + i * 9.6; s += rect(x - 3, 66, 6, L + 16, '#fff', 3, ''); });
+    return s + stroke('M118 36 q-8 -10 0 -20 M102 40 q-12 -14 0 -30', K, 2.5);
+  },
+  airdrum(A, B) {
+    const hand = (x, y, rot, c) => `<g transform="translate(${x} ${y}) rotate(${rot})">` + rect(-16, -6, 32, 34, c, 12, MB) +
+      [-13, -4.5, 4, 12.5].map((fx, k) => rect(fx - 4, -30 + Math.abs(k - 1.5) * 4, 9, 30, c, 4.5, MB)).join('') +
+      rect(14, 4, 9, 22, c, 4.5, ' transform="rotate(-38 18 15)"' + MB) + `</g>`;
+    return `<ellipse cx="100" cy="138" rx="58" ry="17" fill="none" stroke="${K}" stroke-width="2.5" stroke-dasharray="5 5"/>` +
+      `<ellipse cx="100" cy="164" rx="58" ry="17" fill="none" stroke="${K}" stroke-width="1.5" stroke-dasharray="5 5" opacity=".5"/>` +
+      line(42, 138, 42, 164, K, 1.5, ' stroke-dasharray="4 4" opacity=".5"') + line(158, 138, 158, 164, K, 1.5, ' stroke-dasharray="4 4" opacity=".5"') +
+      `<ellipse cx="34" cy="62" rx="24" ry="7" fill="${B}"${MB}/>` + `<ellipse cx="168" cy="54" rx="22" ry="6" fill="${B}"${MB}/>` +
+      hand(70, 74, -18, A) + hand(136, 70, 16, A) +
+      stroke('M60 116 l-6 8 M80 114 l2 10 M126 112 l-2 10 M146 114 l6 8', K, 3);
+  },
+  knock(A, B) {
+    let s = rect(0, 126, 200, 58, A, 0, MB) + [0, 1, 2].map(i => `<ellipse cx="130" cy="140" rx="${22 + i * 20}" ry="${6 + i * 5}" fill="none" stroke="${K}" stroke-width="2" opacity="${.75 - i * .22}"/>`).join('');
+    s += path('M20 132 L98 124 L112 140 L32 150Z', K) + path('M27 133 L95 126.5 L105 138 L36 146Z', B, MB);
+    // fist: knuckles down, about to knock
+    s += `<g transform="translate(130 70) rotate(8)">` + rect(-26, -40, 52, 54, '#fff', 14, ` stroke="${K}" stroke-width="3"`) +
+      [-18, -6, 6, 18].map(x => circ(x, 16, 7.5, '#fff', ` stroke="${K}" stroke-width="3"`)).join('') +
+      rect(-26, -40, 52, 46, '#fff', 14) + stroke('M-12 -6 v12 M0 -6 v12 M12 -6 v12', K, 2) +
+      path('M-26 -14 q-16 2 -14 18 q2 10 16 6', '#fff', ` stroke="${K}" stroke-width="3"`) + rect(-20, -60, 40, 24, A, 6, MB) + `</g>`;
+    return s + stroke('M168 92 l12 -6 M170 106 l14 2 M92 96 l-12 -4', K, 3);
+  },
+  handpan(A, B) {
+    let s = `<ellipse cx="100" cy="102" rx="84" ry="66" fill="${A}"${MB}/>` + `<ellipse cx="100" cy="98" rx="84" ry="66" fill="#fff" opacity=".35"/>`;
+    s += `<ellipse cx="100" cy="96" rx="22" ry="17" fill="${B}"${MB}/>` + `<ellipse cx="100" cy="96" rx="22" ry="17" fill="none" stroke="${K}" stroke-width="3"/>`;
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; s += `<ellipse cx="${f(100 + 56 * Math.cos(a))}" cy="${f(98 + 42 * Math.sin(a))}" rx="12" ry="9" fill="#fff" stroke="${K}" stroke-width="2"/>`; }
+    return s + [0, 1].map(i => stroke(`M${150 + i * 12} ${36 - i * 8} a${14 + i * 10} ${14 + i * 10} 0 0 1 ${10 + i * 4} ${20 + i * 8}`, K, 2)).join('');
+  },
+  chip(A, B) {
+    let s = rect(18, 46, 164, 96, A, 22, MB) + rect(30, 58, 140, 72, '#fff', 14, ' opacity=".35"');
+    s += rect(44, 82, 36, 12, K, 2) + rect(56, 70, 12, 36, K, 2);
+    s += circ(136, 78, 11, B, MB) + circ(156, 96, 11, B, MB) + circ(136, 78, 11, 'none', ` stroke="${K}" stroke-width="2"`) + circ(156, 96, 11, 'none', ` stroke="${K}" stroke-width="2"`);
+    s += rect(88, 106, 12, 5, K, 2) + rect(104, 106, 12, 5, K, 2);
+    const px = [[2, 0], [3, 0], [1, 1], [4, 1], [0, 2], [2, 2], [3, 2], [5, 2], [0, 3], [5, 3], [1, 4], [4, 4]];
+    return s + px.map(([x, y]) => rect(84 + x * 6, 10 + y * 6, 6, 6, B, 0, MB)).join('') + rect(84, 10, 36, 30, 'none', 0, ` stroke="${K}" stroke-width="0"`);
+  },
+  vinyl(A, B) {
+    let s = circ(96, 98, 78, K);
+    for (let r = 30; r < 76; r += 6) s += circ(96, 98, r, 'none', ' stroke="#fff" stroke-width=".7" opacity=".25"');
+    s += circ(96, 98, 26, A) + circ(96, 98, 4, '#fff') + path('M96 98 L170 40 A92 92 0 0 1 178 80Z', '#fff', ' opacity=".14"');
+    return s + stroke('M186 16 L150 70 L140 78', B, 6) + rect(170, 8, 22, 22, B, 4, MB) +
+      stroke('M28 156 q8 8 16 0 q8 -8 16 0', B, 4);
+  },
+  harp(A, B) {
+    let s = '';
+    for (let i = 0; i < 9; i++) { const x = 30 + i * 18; s += rect(x - 3, 14, 6, 156, i % 3 === 1 ? B : A, 3, MB + (i === 4 ? '' : ' opacity=".85"')); s += circ(x, 170, 6, K); }
+    return s + stroke('M40 120 C70 96 120 88 172 70', '#fff', 7) + stroke('M40 120 C70 96 120 88 172 70', K, 2, ' stroke-dasharray="1 6"');
+  },
+  guitar(A, B) {
+    let g = circ(0, 40, 46, A) + circ(0, -12, 34, A) + circ(0, 8, 13, K) +
+      rect(-7, -112, 14, 92, K, 3) + rect(-11, -136, 22, 28, K, 5) + rect(-17, 48, 34, 7, K, 3);
+    for (let i = 0; i < 4; i++) g += line(-4.5 + i * 3, -132, -4.5 + i * 3, 52, '#fff', 1.4);
+    const bolt = 'M166 18 L146 76 L162 76 L148 132 L192 62 L174 62 L188 18Z';
+    return path(bolt, B, MB) + path(bolt, 'none', ` stroke="${K}" stroke-width="2.5" stroke-linejoin="round"`) +
+      `<g transform="translate(86 120) rotate(18) scale(.8)">${g}</g>` + stroke('M24 178 q8 -8 16 0 t16 0 t16 0', K, 3);
+  },
+  steel(A, B) {
+    let s = rect(0, 0, 200, 92, A, 0, ' opacity=".35"') + circ(100, 96, 46, B, MB);
+    for (let i = 0; i < 6; i++) s += line(0, 98 + i * 13, 200, 98 + i * 13, K, 1.6);
+    s += rect(70, 88, 26, 82, '#fff', 13, ` stroke="${K}" stroke-width="3"`) + rect(78, 96, 10, 66, A, 5, MB);
+    return s + stroke('M110 104 q40 10 80 -6', B, 4, ' stroke-dasharray="6 6"');
+  },
+  cello(A, B) {
+    let s = path('M100 24 C70 24 66 52 72 66 C54 74 50 96 64 108 C44 122 46 170 100 172 C154 170 156 122 136 108 C150 96 146 74 128 66 C134 52 130 24 100 24Z', A, MB);
+    s += rect(94, 8, 12, 80, K, 4) + stroke('M84 92 q-6 14 0 26 M116 92 q6 14 0 26', K, 3);
+    for (let i = 0; i < 4; i++) s += line(95 + i * 3.4, 12, 95 + i * 3.4, 150, '#fff', 1);
+    s += rect(88, 136, 24, 6, K, 2);
+    return s + line(10, 132, 190, 96, B, 6) + line(10, 136, 190, 100, K, 1.5) + rect(4, 126, 16, 14, K, 3);
+  },
+  canyon(A, B) {
+    let s = circ(100, 172, 54, B, MB);
+    s += path('M0 0 H64 L58 30 L72 58 L60 92 L74 130 L62 184 H0Z', A, MB) + path('M200 0 H136 L144 34 L128 70 L142 104 L126 140 L138 184 H200Z', A, MB);
+    for (let y = 20; y < 184; y += 26) s += line(0, y, 60, y + 4, '#fff', 2, ' opacity=".35"') + line(140, y + 6, 200, y + 2, '#fff', 2, ' opacity=".35"');
+    for (let i = 0; i < 5; i++) { const y = 46 + i * 22; s += line(64, y, 136, y, K, 2) + circ(64, y, 3, K) + circ(136, y, 3, K); }
+    return s + stroke('M80 24 q20 -8 40 0 M88 14 q12 -5 24 0', K, 2, ' opacity=".6"');
+  },
+  glasses(A, B) {
+    let s = '';
+    [[40, 118, .55], [84, 104, .4], [128, 92, .7], [168, 110, .3]].forEach(([x, top, lvl], i) => {
+      const w = 34, h = 170 - top - 22;
+      s += path(`M${x - w / 2} ${top} L${x + w / 2} ${top} L${x + w / 2 - 6} ${top + h} L${x - w / 2 + 6} ${top + h}Z`, '#fff', ` stroke="${K}" stroke-width="2.5"`);
+      const wy = top + h * (1 - lvl);
+      s += path(`M${x - w / 2 + 6 * (1 - lvl)} ${wy} L${x + w / 2 - 6 * (1 - lvl)} ${wy} L${x + w / 2 - 6} ${top + h} L${x - w / 2 + 6} ${top + h}Z`, i % 2 ? B : A, MB);
+      s += rect(x - 2, top + h, 4, 14, K, 2) + rect(x - 12, top + h + 12, 24, 4, K, 2);
+    });
+    // a fingertip circling the rim of the third glass, with rings of sound
+    s += `<ellipse cx="128" cy="92" rx="22" ry="5" fill="none" stroke="${K}" stroke-width="1.5" stroke-dasharray="3 4"/>`;
+    s += rect(134, 40, 18, 54, '#fff', 9, ` stroke="${K}" stroke-width="2.5" transform="rotate(18 143 67)"`) + `<ellipse cx="145" cy="51" rx="5" ry="6" fill="${B}" transform="rotate(18 143 67)"${MB}/>`;
+    return s + [0, 1, 2].map(i => stroke(`M${100 - i * 12} ${70 - i * 10} a${30 + i * 14} ${30 + i * 14} 0 0 1 ${10 + i * 6} -${18 + i * 8}`, A, 3, ` opacity="${.9 - i * .25}"`)).join('');
+  },
+  glowstick(A, B) {
+    let s = '';
+    for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; s += line(112 + 58 * Math.cos(a), 78 + 58 * Math.sin(a), 112 + (i % 2 ? 68 : 76) * Math.cos(a), 78 + (i % 2 ? 68 : 76) * Math.sin(a), K, 3); }
+    s += `<g transform="rotate(28 112 78)">` + rect(88, 34, 48, 90, '#fff', 9, ` stroke="${K}" stroke-width="3.5"`) + rect(95, 44, 34, 66, '#fff', 3, ` stroke="${K}" stroke-width="2"`) + `<circle cx="112" cy="77" r="11" fill="#fff" stroke="${K}" stroke-width="2.5"/>` + line(106, 117, 118, 117, K, 2.5) + '</g>';
+    return s + stroke('M22 128 Q36 156 66 164', K, 3) + stroke('M36 118 Q46 138 68 146', K, 3) + stroke('M12 142 Q30 172 62 180', K, 3);
+  },
+  windpipe(A, B) {
+    let s = rect(112, 24, 58, 112, '#fff', 10, ` stroke="${K}" stroke-width="3.5"`) + rect(120, 36, 42, 84, '#fff', 3, ` stroke="${K}" stroke-width="2"`);
+    [[131, 58], [131, 88], [151, 58], [151, 88]].forEach(p => { s += `<circle cx="${p[0]}" cy="${p[1]}" r="7.5" fill="#fff" stroke="${K}" stroke-width="2.5"/>`; });
+    s += line(134, 128, 148, 128, K, 2.5);
+    s += stroke('M14 112 H78 C98 112 98 86 82 86 C72 86 70 98 79 100', K, 3.5) + stroke('M26 130 H96', K, 3.5) + stroke('M14 148 H100 C124 148 124 174 106 174 C95 174 93 162 102 160', K, 3.5);
+    return s;
+  },
+  bodyband(A, B) {
+    const T = 5, L = (d) => stroke(d, K, T);   // 5 or more becomes a hollow tube
+    let s = L('M84 70 L60 50 L48 22') + L('M118 70 L146 78 L166 50') + L('M90 122 L70 142 L78 170') + L('M112 122 L134 138 L126 170');
+    s += path('M80 66 Q101 58 122 66 L114 124 Q101 130 88 124 Z', '#fff', ` stroke="${K}" stroke-width="3"`) + circ(101, 40, 17, '#fff', ` stroke="${K}" stroke-width="3"`);
+    s += circ(95, 37, 2, K) + circ(107, 37, 2, K) + stroke('M94 45 Q101 53 108 45', K, 2);
+    [[48, 22, 10], [166, 50, 10], [78, 170, 0], [126, 170, 0]].forEach(([x, y, r]) => { if (r) s += `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" stroke="${K}" stroke-width="2.5"/>`; });
+    s += `<ellipse cx="72" cy="172" rx="13" ry="6" fill="#fff" stroke="${K}" stroke-width="2.5"/><ellipse cx="133" cy="172" rx="13" ry="6" fill="#fff" stroke="${K}" stroke-width="2.5"/>`;
+    const note = (x, y) => `<ellipse cx="${x}" cy="${y}" rx="6" ry="4.5" fill="#fff" stroke="${K}" stroke-width="2"/>` + line(x + 6, y, x + 6, y - 20, K, 2) + stroke(`M${x + 6} ${y - 20} q8 3 7 11`, K, 2);
+    return s + note(176, 34) + note(158, 24) + stroke('M30 34 Q22 22 30 10', K, 2.5) + stroke('M20 38 Q8 22 20 6', K, 2.5) + stroke('M46 160 Q38 168 44 178', K, 2.5) + stroke('M158 160 Q166 168 160 178', K, 2.5);
+  },
+  namesong(A, B) {
+    const t = [['P', 28, 96], ['E', 62, 70], ['T', 98, 112], ['E', 132, 70], ['R', 168, 44]]; let s = '';
+    for (let i = 0; i < 5; i++) s += line(8, 40 + i * 24, 192, 40 + i * 24, K, 1.2);
+    t.forEach(([c, x, y], i) => { const w = i % 2 ? 36 : 28; s += rect(x - w / 2, y - 16, w, 32, '#fff', 8, ` stroke="${K}" stroke-width="3"`) + `<text x="${x}" y="${y + 9}" text-anchor="middle" font-family="Inter,sans-serif" font-weight="800" font-size="25">${c}</text>`; });
+    return s + stroke('M22 168 Q60 152 98 166 T178 156', K, 2.5) + stroke('M168 150 L180 156 L170 165', K, 2.5);
+  },
+  passloop(A, B) {
+    let s = rect(58, 18, 84, 148, '#fff', 4, ` stroke="${K}" stroke-width="3"`);
+    [55, 92, 129].forEach(y => { s += line(58, y, 142, y, K, 1.6, ' stroke-dasharray="4 5"'); });
+    s += circ(100, 40, 9, '#fff', ` stroke="${K}" stroke-width="2.5"`) + circ(97, 39, 1.6, K) + circ(103, 39, 1.6, K);
+    s += stroke('M82 60 Q100 52 118 60 L114 88 H86 Z', K, 2.5) + stroke('M80 66 L64 82 M120 66 L136 82', K, 2.5);
+    s += stroke('M86 96 Q74 112 88 126 M114 96 Q128 112 112 126 M92 108 h16 M90 116 h20', K, 2.5);
+    s += stroke('M90 132 L84 156 L72 158 M110 132 L116 156 L128 158', K, 2.5);
+    return s + stroke('M44 60 Q14 92 44 126', K, 2.5) + stroke('M34 118 L45 127 L47 113', K, 2.5) + stroke('M156 126 Q186 92 156 60', K, 2.5) + stroke('M166 68 L155 59 L153 73', K, 2.5);
+  },
+  bottles(A, B) {
+    let s = line(8, 160, 192, 160, K, 3);
+    [104, 90, 74, 58, 38].forEach((h, i) => { const x = 26 + i * 37; s += path(`M${x - 5} 34 h10 v26 q9 12 9 26 V158 h-28 V86 q0 -14 9 -26 Z`, '#fff', ` stroke="${K}" stroke-width="3"`) + rect(x - 7, 28, 14, 7, '#fff', 2, ` stroke="${K}" stroke-width="2.5"`);
+      const y = Math.max(92, 158 - h * .62), q = 158 - h * .62; s += stroke(`M${x - 13} ${f(q)} q6.5 -5 13 0 t13 0`, K, 2.5); s += circ(x + 3, q + 14, 2, '#fff', ` stroke="${K}" stroke-width="1.4"`); });
+    return s + stroke('M150 18 L186 6', K, 3) + circ(147, 19, 5, '#fff', ` stroke="${K}" stroke-width="2.5"`);
+  },
+  stars(A, B) {
+    const p = [[30, 126], [62, 96], [52, 48], [98, 28], [132, 62], [172, 50], [150, 116], [104, 142]]; let s = '';
+    p.forEach((a, i) => { if (i) s += line(p[i - 1][0], p[i - 1][1], a[0], a[1], K, 2, ' stroke-dasharray="1 6"'); }); s += line(104, 142, 62, 96, K, 2, ' stroke-dasharray="1 6"');
+    p.forEach(([x, y], i) => { const r = i % 3 ? 9 : 14; s += poly(Array.from({ length: 10 }, (_, k) => { const a = -Math.PI / 2 + k * Math.PI / 5, q = k % 2 ? r * .45 : r; return [x + q * Math.cos(a), y + q * Math.sin(a)]; }), '#fff', ` stroke="${K}" stroke-width="2.5"`); });
+    [[20, 30], [80, 70], [120, 104], [186, 90], [30, 164], [176, 150], [140, 20], [70, 160], [12, 80]].forEach(([x, y]) => { s += line(x - 3, y, x + 3, y, K, 1.4) + line(x, y - 3, x, y + 3, K, 1.4); });
+    return s;
+  },
+  rubber(A, B) {
+    let s = rect(10, 16, 180, 152, '#fff', 8, ` stroke="${K}" stroke-width="3"`) + stroke('M18 54 q40 -8 84 0 t80 -2 M18 128 q50 8 90 0 t74 2', K, 1);
+    [[38, 172], [74, 146], [110, 122], [146, 98]].forEach(([y, x], i) => {
+      s += i === 1 ? stroke(`M26 ${y - 7} Q86 ${y + 22} ${x} ${y - 7} M26 ${y + 7} Q86 ${y + 32} ${x} ${y + 7}`, K, 2.5) + stroke(`M26 ${y - 7} Q86 ${y - 26} ${x} ${y - 7}`, K, 1.4, ' stroke-dasharray="3 5"') : stroke(`M26 ${y - 7} H${x} M26 ${y + 7} H${x}`, K, 2.5);
+      s += circ(26, y, 8, '#fff', ` stroke="${K}" stroke-width="2.5"`) + circ(x, y, 10, '#fff', ` stroke="${K}" stroke-width="3"`) + circ(x, y, 3, K); });
+    return s;
+  },
+  rainwin(A, B) {
+    let s = rect(14, 10, 172, 146, '#fff', 4, ` stroke="${K}" stroke-width="4"`) + rect(22, 18, 156, 130, '#fff', 2, ` stroke="${K}" stroke-width="2"`) + rect(6, 156, 188, 12, '#fff', 3, ` stroke="${K}" stroke-width="3"`);
+    [[44, 60, 96, 70], [116, 50, 160, 42], [70, 106, 134, 94], [40, 130, 76, 134]].forEach(([a, b, c, d]) => { s += line(a, b, c, d, K, 2.5) + circ(a, b, 4, '#fff', ` stroke="${K}" stroke-width="2"`) + circ(c, d, 4, '#fff', ` stroke="${K}" stroke-width="2"`); });
+    [[60, 34, 8], [92, 46, 6], [136, 28, 7], [168, 70, 6], [104, 78, 9], [48, 96, 7], [150, 116, 9], [98, 126, 7], [124, 136, 5]].forEach(([x, y, r]) => { s += path(`M${x} ${y - r * 1.5} Q${x + r * 1.1} ${y} ${x + r * .8} ${y + r * .5} A${r * .85} ${r * .85} 0 0 1 ${x - r * .8} ${y + r * .5} Q${x - r * 1.1} ${y} ${x} ${y - r * 1.5}Z`, '#fff', ` stroke="${K}" stroke-width="2"`); });
+    return s;
+  },
+  monsters(A, B) {
+    const body = (d) => path(d, '#fff', ` stroke="${K}" stroke-width="3"`), eye = (x, y, r) => circ(x, y, r, '#fff', ` stroke="${K}" stroke-width="2.5"`) + circ(x + 1, y + 1, r * .36, K);
+    let s = body('M22 88 L12 66 L36 78 M66 78 L88 64 L82 90') + body('M14 160 Q8 84 50 80 Q92 84 88 160 Z') + eye(38, 106, 9) + eye(62, 106, 9) + `<ellipse cx="50" cy="134" rx="14" ry="11" fill="#fff" stroke="${K}" stroke-width="2.5"/>` + poly([[42, 125], [47, 125], [44.5, 131]], '#fff', ` stroke="${K}" stroke-width="1.5"`);
+    s += stroke('M122 44 Q120 26 130 18', K, 2.5) + circ(131, 15, 5, '#fff', ` stroke="${K}" stroke-width="2.5"`) + body('M98 160 V74 Q100 42 122 42 Q144 42 146 74 V160 Z') + eye(122, 72, 13) + stroke('M110 104 Q122 116 134 104', K, 2.5) + stroke('M104 132 h36 M104 144 h36', K, 1.5);
+    s += body('M152 110 L148 84 L164 102 M178 102 L192 84 L190 110') + body('M150 160 Q146 102 171 102 Q196 102 192 160 Z') + eye(163, 122, 6) + eye(179, 122, 6) + circ(171, 140, 6, '#fff', ` stroke="${K}" stroke-width="2.5"`);
+    const n = (x, y) => `<ellipse cx="${x}" cy="${y}" rx="6" ry="4.5" fill="#fff" stroke="${K}" stroke-width="2"/>` + line(x + 6, y, x + 6, y - 20, K, 2);
+    return s + n(30, 40) + n(62, 52) + n(172, 60) + line(6, 160, 196, 160, K, 3);
+  },
+  zoetrope(A, B) {
+    const x = 100, y = 100, arc = (r, a, b) => stroke(`M${f(x + r * Math.cos(a))} ${f(y + r * Math.sin(a))} A${r} ${r} 0 ${b - a > Math.PI ? 1 : 0} 1 ${f(x + r * Math.cos(b))} ${f(y + r * Math.sin(b))}`, K, 7);
+    let s = circ(x, y, 76, '#fff', ` stroke="${K}" stroke-width="3.5"`) + circ(x, y, 69, '#fff', ` stroke="${K}" stroke-width="1.2"`);
+    for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8; s += line(x + 24 * Math.cos(a), y + 24 * Math.sin(a), x + 69 * Math.cos(a), y + 69 * Math.sin(a), K, .8); }
+    s += arc(60, .2, 1.1) + arc(60, 2.2, 2.7) + arc(60, 3.6, 4.3) + arc(48, 1.2, 2.4) + arc(48, 4.9, 6.1) + arc(36, .1, .7) + arc(36, 2.8, 4.2);
+    s += circ(x, y, 22, '#fff', ` stroke="${K}" stroke-width="3"`) + stroke('M86 100 q7 -9 14 0 q7 -9 14 0', K, 2.5);
+    return s + path('M92 4 h16 l-5 30 h-6 Z', '#fff', ` stroke="${K}" stroke-width="2.5"`) + line(100, 34, 100, 76, K, 2);
+  },
+  foley(A, B) {
+    let s = path('M20 160 V60 L52 26 L84 60 V160 Z', '#fff', ` stroke="${K}" stroke-width="3"`) + path('M40 160 V112 a12 12 0 0 1 24 0 V160 Z', '#fff', ` stroke="${K}" stroke-width="2.5"`) + circ(59, 136, 2, K) + rect(43, 66, 18, 20, '#fff', 1, ` stroke="${K}" stroke-width="2.5"`) + line(52, 66, 52, 86, K, 2) + line(43, 76, 61, 76, K, 2);
+    s += path('M112 160 V104 c0 -40 58 -40 58 0 V160 l-10 -9 -9.5 9 -9.5 -9 -9.5 9 -9.5 -9 Z', '#fff', ` stroke="${K}" stroke-width="3"`) + `<ellipse cx="131" cy="104" rx="5" ry="7" fill="${K}"/><ellipse cx="151" cy="104" rx="5" ry="7" fill="${K}"/><ellipse cx="141" cy="126" rx="7" ry="10" fill="#fff" stroke="${K}" stroke-width="2.5"/>`;
+    s += path('M104 40 a14 14 0 0 1 12 -22 a18 18 0 0 1 34 0 a13 13 0 0 1 8 22 Z', '#fff', ` stroke="${K}" stroke-width="2.5"`) + path('M134 42 L122 60 H132 L126 74 L146 54 H136 L142 42 Z', '#fff', ` stroke="${K}" stroke-width="2"`);
+    return s + stroke('M180 92 q8 12 0 26 M188 84 q13 21 0 42', K, 2.5) + line(6, 160, 194, 160, K, 3);
+  },
+  beatbox(A, B) {
+    let s = rect(84, 28, 40, 64, K, 20) + rect(90, 34, 28, 52, '#fff', 14, ' opacity=".2"');
+    for (let i = 0; i < 5; i++) s += line(90, 44 + i * 9, 118, 44 + i * 9, '#fff', 1.5, ' opacity=".6"');
+    s += rect(98, 92, 12, 50, K, 4) + rect(80, 140, 48, 8, K, 4);
+    const bub = (x, y, r, c, t) => circ(x, y, r, c, MB) + `<text x="${x}" y="${y + r * .34}" text-anchor="middle" font-family="Inter" font-weight="900" font-size="${r * .95}" fill="${K}">${t}</text>`;
+    return s + bub(42, 56, 26, A, 'b') + bub(162, 74, 24, B, 'k') + bub(48, 136, 22, B, 'ts');
+  },
+  hum(A, B) {
+    let s = '';
+    for (let i = 0; i < 5; i++) s += line(10, 40 + i * 24, 190, 40 + i * 24, K, 1, ' opacity=".25"');
+    s += stroke('M10 130 C40 130 50 92 80 92 S120 112 140 70 S176 50 190 54', A, 10, MB);
+    s += stroke('M10 150 C40 150 50 112 80 112 S120 132 140 90 S176 70 190 74', B, 10, MB);
+    s += stroke('M10 110 C40 110 50 72 80 72 S120 92 140 50 S176 30 190 34', K, 3);
+    return s + circ(140, 50, 9, K) + circ(140, 70, 7, A) + circ(140, 90, 7, B);
+  },
+  sayit(A, B) {
+    const bubble = (x, y, s2, c, o) => path(`M${x} ${y} h${80 * s2} a${14 * s2} ${14 * s2} 0 0 1 ${14 * s2} ${14 * s2} v${30 * s2} a${14 * s2} ${14 * s2} 0 0 1 -${14 * s2} ${14 * s2} h-${46 * s2} l-${22 * s2} ${16 * s2} v-${16 * s2} h-${12 * s2} a${14 * s2} ${14 * s2} 0 0 1 -${14 * s2} -${14 * s2} v-${30 * s2} a${14 * s2} ${14 * s2} 0 0 1 ${14 * s2} -${14 * s2}Z`, c, o);
+    return bubble(30, 30, 1.2, A, MB) + bubble(70, 64, 1.0, B, MB) + bubble(104, 96, .8, K, '') +
+      stroke('M44 66 h14 l6 -14 8 26 8 -18 6 6 h16', K, 3) + stroke('M86 92 h10 l5 -10 6 18 6 -12 5 4 h12', K, 2.5) +
+      stroke('M116 120 h8 l4 -7 5 13 4 -8 4 3 h9', '#fff', 2);
+  },
+  robot(A, B) {   // a helmet with a light-up visor
+    let s = `<ellipse cx="22" cy="92" rx="10" ry="26" fill="${K}"/><ellipse cx="178" cy="92" rx="10" ry="26" fill="${K}"/>`;
+    s += path('M24 92 C24 34 54 8 100 8 S176 34 176 92 C176 118 172 134 162 148 C152 162 142 170 124 170 H76 C58 170 48 162 38 148 C28 134 24 118 24 92Z', A, MB);
+    s += stroke('M138 25 C150 32 158 42 162 54', '#fff', 6);
+    s += path('M32 66 Q100 44 168 66 C176 84 174 108 162 122 Q100 138 38 122 C26 108 24 84 32 66Z', '#fff', MB);
+    [0, 1, 0, 2, 1, 2, 1, 0, 2, 1, 0].forEach((h, i) => { for (let k = -h; k <= h; k++) s += circ(50 + i * 10, 93 + k * 11, 3.4, K); });   // only the lit ones, so they read in black and white
+    s += stroke('M58 136 L70 168 M142 136 L130 168', K, 2.5);
+    return s + rect(82, 144, 36, 5, K, 2.5) + rect(86, 154, 28, 5, K, 2.5);
+  },
+  mouth(A, B) {
+    return circ(100, 94, 78, A, MB) + circ(68, 66, 13, '#fff') + circ(132, 66, 13, '#fff') + circ(71, 69, 6, K) + circ(129, 69, 6, K) +
+      stroke('M50 42 q18 -12 34 -2 M116 40 q16 -10 34 2', K, 4) +
+      `<ellipse cx="100" cy="122" rx="30" ry="36" fill="${K}"/>` + rect(82, 88, 36, 10, '#fff', 3) +
+      `<ellipse cx="100" cy="146" rx="18" ry="11" fill="${B}"${MB}/>` +
+      circ(46, 104, 9, B, MB + ' opacity=".7"') + circ(154, 104, 9, B, MB + ' opacity=".7"') +
+      stroke('M172 150 q10 -8 20 0 M176 164 q10 -8 20 0', K, 3) + stroke('M4 150 q10 -8 20 0 M0 164 q10 -8 20 0', K, 3);
+  },
+  vowels(A, B) {
+    const L = (x, y, t, c, sz) => `<text x="${x}" y="${y}" text-anchor="middle" font-family="Inter" font-weight="900" font-size="${sz}" fill="${c}"${c === K ? '' : MB}>${t}</text>`;
+    return circ(60, 70, 34, A, MB) + circ(140, 70, 30, B, MB) + circ(100, 132, 38, A, MB) +
+      L(60, 86, 'A', K, 46) + L(140, 84, 'E', K, 40) + L(100, 150, 'O', '#fff', 52) + L(30, 160, 'i', K, 34) + L(172, 160, 'u', K, 34) +
+      stroke('M60 110 Q100 96 140 110', K, 2, ' stroke-dasharray="2 6"');
+  },
+  brass(A, B) {
+    let s = stroke('M30 70 H150 Q178 70 178 92 Q178 114 150 114 H64', A, 12, MB);
+    s += stroke('M30 70 H150 Q178 70 178 92 Q178 114 150 114 H64', K, 2);
+    s += path('M64 100 L20 76 L20 152 L64 128Z', B, MB) + `<ellipse cx="20" cy="114" rx="10" ry="38" fill="${K}"/>`;
+    s += circ(18, 114, 22, A, MB + ' opacity=".9"') + rect(150, 30, 8, 30, K, 4) + circ(154, 28, 8, K);
+    return s;
+  },
+  wheel(A, B) {
+    const ch = [['C', 'G', 'Am', 'F'], ['Dm', 'Em', 'D', 'E'], ['B♭', 'E♭', 'A♭', 'G7']];
+    let s = '';
+    ch.forEach((row, r) => row.forEach((c, i) => {
+      const x = 22 + i * 41, y = 34 + r * 44, on = (r === 0 && (i === 0 || i === 3)) || (r === 1 && i === 0) || (r === 0 && i === 2);
+      const col = r === 0 && i === 0 ? A : on ? B : '#fff';
+      s += rect(x, y, 36, 38, col, 7, on ? MB : ` stroke="${K}" stroke-width="2"`);
+      s += `<text x="${x + 18}" y="${y + 25}" text-anchor="middle" font-family="Inter" font-weight="900" font-size="14" fill="${r === 0 && i === 0 ? '#fff' : K}">${c}</text>`;
+    }));
+    s += rect(22, 166, 159, 12, K, 6);
+    for (let i = 0; i < 9; i++) s += line(34 + i * 17, 166, 34 + i * 17, 178, '#fff', 1.2, ' opacity=".5"');
+    return s + stroke('M40 158 Q100 146 170 158', A, 3, ' stroke-dasharray="2 6"');
+  },
+  clay(A, B) {
+    return path('M98 40 C122 36 140 46 150 58 C158 48 168 36 178 32 C190 28 188 46 178 56 C172 64 168 70 166 78 C180 100 176 132 154 150 C130 172 76 174 52 154 C26 134 24 100 40 76 C54 54 74 42 98 40Z', A, MB) +
+      `<ellipse cx="86" cy="86" rx="22" ry="13" fill="${K}" opacity=".22"/>` +
+      `<g transform="rotate(-38 70 62)">` + rect(56, 14, 26, 66, '#fff', 13, ` stroke="${K}" stroke-width="3"`) + rect(60, 18, 18, 14, B, 7, MB) + `</g>` +
+      `<ellipse cx="128" cy="112" rx="14" ry="8" fill="#fff" opacity=".45" transform="rotate(-30 128 112)"/>` + circ(146, 98, 4, '#fff', ' opacity=".5"') +
+      stroke('M188 22 l6 -6 M194 36 l6 0', K, 2.5) + path('M60 170 l6 -12 6 12 -6 12Z', B, MB) + path('M150 170 l4 -8 4 8 -4 8Z', B, MB);
+  },
+  pipes(A, B) {
+    let s = circ(100, 54, 40, B, MB);
+    const hs = [140, 118, 98, 84, 72, 62, 54, 48];
+    hs.forEach((h, i) => { const x = 24 + i * 20; s += rect(x, 166 - h, 15, h, i % 2 ? A : '#fff', 3, i % 2 ? MB : ` stroke="${K}" stroke-width="2"`); s += rect(x + 4, 150 - 6, 7, 5, K, 1); });
+    return s + rect(14, 164, 172, 10, K, 2);
+  },
+  loom(A, B) {
+    let s = '';
+    for (let x = 20; x <= 180; x += 16) s += line(x, 14, x, 170, K, 1.2, ' opacity=".35"');
+    s += stroke('M0 70 C40 30 60 110 100 70 S160 30 200 70', A, 12, MB) + stroke('M0 110 C40 150 60 70 100 110 S160 150 200 110', B, 12, MB);
+    return s + stroke('M0 90 C40 60 60 120 100 90 S160 60 200 90', K, 3) + circ(100, 70, 7, K) + circ(100, 110, 7, K);
+  },
+  garden(A, B) {
+    let s = rect(0, 150, 200, 34, A, 0, MB + ' opacity=".7"');
+    [[46, 96, 30, A], [104, 66, 36, B], [156, 104, 26, A]].forEach(([x, y, r, c]) => {
+      s += line(x, y, x, 154, K, 3) + path(`M${x} ${y + 40} q-22 -4 -26 -22 q20 0 26 22`, A, MB);
+      for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; s += circ(x + r * .55 * Math.cos(a), y + r * .55 * Math.sin(a), r * .45, c, MB); }
+      s += circ(x, y, r * .3, K);
+    });
+    return s;
+  },
+  reels(A, B) {
+    const reel = (x, y, c) => circ(x, y, 34, c, MB) + circ(x, y, 34, 'none', ` stroke="${K}" stroke-width="3"`) + [0, 1, 2].map(i => circ(x + 18 * Math.cos(i * 2.094), y + 18 * Math.sin(i * 2.094), 8, '#fff')).join('') + circ(x, y, 5, K);
+    let s = reel(54, 54, A) + reel(146, 54, B) + stroke('M54 88 L100 104 L146 88', K, 2.5);
+    for (let i = 0; i < 9; i++) s += rect(18 + i * 18.5, 120, 16, 52, '#fff', 3, ` stroke="${K}" stroke-width="2"`);
+    [1, 2, 4, 5, 7].forEach(i => { s += rect(28 + (i - 1) * 18.5 + 8, 120, 10, 32, K, 2); });
+    return s;
+  },
+  orchard(A, B) {
+    let s = rect(94, 110, 12, 70, K, 4);
+    [[60, 70, 36, A], [140, 70, 36, B], [100, 44, 40, A], [100, 96, 30, B]].forEach(([x, y, r, c]) => { s += circ(x, y, r, c, MB); });
+    [[60, 70], [140, 70], [100, 44], [100, 96]].forEach(([x, y]) => { s += circ(x, y, 14, '#fff') + circ(x, y, 14, 'none', ` stroke="${K}" stroke-width="2.5"`) + circ(x, y, 4, K); });
+    return s + stroke('M60 70 Q100 20 140 70 M100 44 Q120 80 100 96', K, 1.5, ' opacity=".6"');
+  },
+  doodle(A, B) {
+    return rect(18, 26, 164, 132, '#fff', 10, ` stroke="${K}" stroke-width="2"`) +
+      stroke('M26 96 C40 40 54 40 62 92 S84 150 98 96 S120 34 132 90 S158 140 174 80', A, 9, MB) +
+      stroke('M26 110 L50 70 L74 118 L98 62 L122 124 L146 70 L174 106', B, 5, MB) +
+      path('M150 20 L176 46 L120 102 L102 108 L108 90Z', K) + path('M150 20 L176 46 L168 54 L142 28Z', B);
+  },
+  radio(A, B) {
+    let s = rect(14, 34, 172, 128, A, 16, MB) + rect(26, 48, 148, 50, '#fff', 8);
+    for (let i = 0; i <= 14; i++) s += line(34 + i * 9.5, 58, 34 + i * 9.5, i % 2 ? 66 : 72, K, 1.5);
+    s += line(108, 52, 100, 94, B, 4);
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 6; c++) s += circ(40 + c * 10, 116 + r * 10, 3, K);
+    s += circ(140, 128, 22, K) + circ(140, 128, 14, B, MB) + line(140, 128, 150, 116, '#fff', 3);
+    return s + stroke('M40 24 L56 6 L72 24', K, 3) + [0, 1, 2].map(i => stroke(`M${150 + i * 10} ${22 - i * 4} q8 -10 0 -20`, B, 3)).join('');
+  },
+  cells(A, B) {
+    let s = ''; const R = rng(4);
+    for (let r = 0; r < 9; r++) for (let c = 0; c < 10; c++) {
+      const on = R() < .38; const x = 14 + c * 17.4, y = 14 + r * 17.4;
+      s += rect(x, y, 15, 15, on ? (R() < .5 ? A : B) : '#fff', 3, on ? MB : ' opacity=".6"');
+    }
+    [[3, 1], [4, 2], [2, 3], [3, 3], [4, 3]].forEach(([c, r]) => { s += rect(14 + (c + 4) * 17.4, 14 + (r + 4) * 17.4, 15, 15, K, 3); });
+    return s;
+  },
+  bounce(A, B) {
+    let s = stroke('M16 140 L92 118', K, 6) + stroke('M110 156 L188 132', K, 6) + stroke('M120 70 L184 84', K, 6);
+    s += stroke('M40 20 Q50 90 64 122 Q86 60 120 74 Q150 40 172 82 Q160 120 150 140', A, 2.5, ' stroke-dasharray="3 6"');
+    return s + circ(40, 20, 12, A, MB) + circ(64, 108, 14, B, MB) + circ(122, 58, 11, A, MB) + circ(160, 120, 13, B, MB);
+  },
+  siren(A, B) {
+    let s = path('M100 40 L200 0 V184 Z', B, MB + ' opacity=".7"') + path('M100 40 L0 20 V110 Z', A, MB + ' opacity=".7"');
+    s += path('M70 120 V70 A30 30 0 0 1 130 70 V120Z', A, MB) + path('M78 120 V74 A22 22 0 0 1 122 74 V120Z', '#fff', ' opacity=".5"');
+    s += rect(58, 120, 84, 18, K, 4) + rect(50, 138, 100, 10, K, 3);
+    return s + stroke('M24 160 q10 -14 20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0', K, 3);
+  },
+  scanner(A, B) {
+    let s = rect(0, 0, 200, 184, '#fff', 0, ' opacity=".2"');
+    const cols = [A, B, K, A, '#fff', B, A, B];
+    cols.forEach((c, i) => { s += rect(14 + i * 22, 70, 18, 46, c, 4, c === K || c === '#fff' ? (c === '#fff' ? ` stroke="${K}" stroke-width="2"` : '') : MB); });
+    s += rect(8, 62, 184, 62, 'none', 6, ` stroke="${K}" stroke-width="3"`);
+    s += rect(80, 40, 4, 104, A, 2, MB) + rect(76, 30, 12, 12, K, 3);
+    return s + stroke('M20 30 h20 M20 30 v20 M180 30 h-20 M180 30 v20 M20 158 h20 M20 158 v-20 M180 158 h-20 M180 158 v-20', K, 3);
+  },
+  staff(A, B) {
+    let s = '';
+    for (let i = 0; i < 5; i++) s += line(14, 58 + i * 16, 186, 58 + i * 16, K, 2);
+    s += `<text x="20" y="130" font-family="serif" font-size="96" fill="${K}">𝄞</text>`;
+    [[96, 98, A], [122, 82, B], [148, 66, A], [174, 90, B]].forEach(([x, y, c]) => { s += `<ellipse cx="${x}" cy="${y}" rx="10" ry="7.5" transform="rotate(-20 ${x} ${y})" fill="${c === B ? B : K}"/>` + line(x + 9, y - 2, x + 9, y - 44, K, 2.5); });
+    return s + circ(176, 150, 14, B) + circ(156, 162, 8, B);
+  },
+  intro() {
+    let s = '';
+    for (let i = 0; i < 5; i++) s += stroke(`M0 ${128 + i * 12} Q50 ${108 + i * 12} 100 ${128 + i * 12} T200 ${128 + i * 12}`, Object.values(SUITS)[i].A, 6, MB);
+    return s;
+  },
+  tide(A, B) {
+    const sh = (x, y, r, a) => { let s = `<g transform="translate(${x} ${y}) rotate(${a})">`, d = 'M0 ' + f(r * .8); for (let i = 0; i <= 6; i++) { const q = Math.PI * (1.12 + i / 6 * .76), m = Math.PI * (1.12 + (i - .5) / 6 * .76); d += i ? `Q${f(Math.cos(m) * r * 1.22)} ${f(Math.sin(m) * r * 1.22)} ${f(Math.cos(q) * r)} ${f(Math.sin(q) * r)}` : `L${f(Math.cos(q) * r)} ${f(Math.sin(q) * r)}`; } s += path(d + 'Z', '#fff', ` stroke="${K}" stroke-width="2"`); for (let i = 1; i < 6; i++) { const q = Math.PI * (1.12 + i / 6 * .76); s += line(0, r * .7, Math.cos(q) * r * .88, Math.sin(q) * r * .88, K, 1.4); } return s + '</g>'; };
+    const ring = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="${K}" stroke-width="1.5"/>`;
+    return [38, 54, 72].map(r => ring(84, 104, r)).join('') + [24, 34].map(r => ring(154, 46, r)).join('') + [24].map(r => ring(162, 142, r)).join('') + sh(84, 104, 25, -14) + sh(154, 46, 15, 18) + sh(162, 142, 14, -8) + sh(50, 44, 11, 24);
+  },
+  train(A, B) {
+    let s = rect(18, 14, 164, 126, '#fff', 22, ` stroke="${K}" stroke-width="3"`) + rect(27, 23, 146, 108, '#fff', 15, ` stroke="${K}" stroke-width="2"`);
+    s += circ(140, 48, 13, '#fff', ` stroke="${K}" stroke-width="2"`) + stroke('M27 96 Q52 72 84 90 Q112 104 138 86 Q156 76 173 88', K, 2) + stroke('M27 114 Q70 100 110 112 Q146 120 173 108', K, 2);
+    s += poly([[88, 108], [88, 92], [100, 82], [112, 92], [112, 111]], '#fff', ` stroke="${K}" stroke-width="2"`) + rect(96, 95, 8, 8, '#fff', 0, ` stroke="${K}" stroke-width="1.5"`) + line(62, 40, 62, 104, K, 2.5) + line(52, 47, 72, 47, K, 2.5) + stroke('M27 58 Q42 58 54 47 M70 47 Q120 66 173 52', K, 1.3);
+    [[40, 38], [84, 34], [102, 48], [162, 70]].forEach(([x, y]) => { s += circ(x, y, 1.5, K); });
+    return s + rect(8, 154, 184, 9, '#fff', 2, ` stroke="${K}" stroke-width="2.5"`) + rect(134, 132, 22, 22, '#fff', 4, ` stroke="${K}" stroke-width="2.5"`) + stroke('M156 137 Q166 143 156 149', K, 2.5) + stroke('M141 127 Q137 121 141 116 M149 127 Q145 121 149 116', K, 1.6) + line(48, 154, 48, 136, K, 2.5) + poly([[38, 116], [58, 116], [66, 137], [30, 137]], '#fff', ` stroke="${K}" stroke-width="2.5"`);
+  },
+  moss(A, B) {
+    const r = rng(51); let s = path('M18 150 Q10 112 34 88 Q58 60 104 66 Q152 58 174 92 Q196 122 182 152 Q100 168 18 150Z', '#fff', ` stroke="${K}" stroke-width="3"`) + stroke('M64 142 L78 130 L74 118 M134 146 L128 134 L140 124', K, 1.5);
+    [[62, 84, 24, 3], [122, 72, 30, 5], [158, 112, 17, 2], [98, 122, 14, 2]].forEach(([x, y, R, n]) => {
+      for (let i = 0; i < n; i++) { const a = (i - (n - 1) / 2) * .34, L = R * 1.7 + (i % 2) * 9, ex = x + Math.sin(a) * L, ey = y - Math.cos(a) * L; s += line(x + a * 14, y - R * .4, ex, ey, K, 1.6) + `<ellipse cx="${f(ex)}" cy="${f(ey)}" rx="3.4" ry="6" transform="rotate(${f(a * 57)} ${f(ex)} ${f(ey)})" fill="#fff" stroke="${K}" stroke-width="1.6"/>`; }
+      let d = ''; for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283, q = i % 2 ? R : R * .82; d += (i ? 'L' : 'M') + f(x + Math.cos(a) * q) + ' ' + f(y + Math.sin(a) * q * .82); } s += path(d + 'Z', '#fff', ` stroke="${K}" stroke-width="2"`);
+      for (let i = 0; i < R * .8; i++) { const a = r() * 6.283, q = Math.sqrt(r()) * R * .66, X = x + Math.cos(a) * q, Y = y + Math.sin(a) * q * .8; s += line(X, Y, X + Math.cos(a) * 3, Y - 4, K, 1.2); }
+    });
+    return s;
+  },
+  crate(A, B) {
+    let s = rect(12, 22, 176, 140, '#fff', 8, ` stroke="${K}" stroke-width="3"`) + circ(84, 92, 60, '#fff', ` stroke="${K}" stroke-width="3"`);
+    [52, 45, 38, 31].forEach(r => { s += `<circle cx="84" cy="92" r="${r}" fill="none" stroke="${K}" stroke-width="1.1"/>`; });
+    s += circ(84, 92, 22, '#fff', ` stroke="${K}" stroke-width="2"`) + circ(84, 92, 2.6, K) + stroke('M72 84 H96 M75 101 H93', K, 1.6);
+    s += circ(166, 44, 12, '#fff', ` stroke="${K}" stroke-width="2.5"`) + stroke('M166 44 L168 104 L134 122', K, 4) + `<g transform="rotate(-28 130 124)">` + rect(119, 118, 18, 11, '#fff', 2, ` stroke="${K}" stroke-width="2"`) + '</g>';
+    return s + rect(158, 122, 18, 30, '#fff', 3, ` stroke="${K}" stroke-width="2"`) + line(167, 126, 167, 148, K, 1.5) + rect(162, 134, 10, 6, '#fff', 1, ` stroke="${K}" stroke-width="1.8"`) + circ(26, 148, 5, '#fff', ` stroke="${K}" stroke-width="2"`);
+  },
+  blip() {
+    let s = rect(14, 14, 172, 156, '#fff', 0, ` stroke="${K}" stroke-width="3"`) + line(100, 14, 100, 170, K, 2) + line(14, 92, 186, 92, K, 2);
+    [[32, 72, 7], [48, 44, 11], [70, 76, 5], [84, 32, 6], [84, 62, 9]].forEach(([x, y, r]) => { s += circ(x, y, r, '#fff', ` stroke="${K}" stroke-width="2"`); });
+    [[108, 28], [139, 13], [155, 5], [162.5, 5], [170, 2], [174, 2], [178, 2]].forEach(([x, w]) => { s += rect(x, 26, w, 54, '#fff', 0, ` stroke="${K}" stroke-width="1.6"`); });
+    for (let i = 0; i < 11; i++) s += line(22 + i * 7, 100, 22 + i * 7, 162, K, 1); for (let i = 0; i < 9; i++) s += line(20 + i * 9, 108, 20 + i * 9, 154, K, 2);
+    [[0, 4], [1, 4], [2, 4], [4, 4], [5, 4], [0, 3], [1, 3], [4, 3], [6, 3], [3, 2], [6, 2], [2, 1], [5, 0]].forEach(([c, r]) => { s += rect(106 + c * 11, 101 + r * 12.2, 11, 12.2, '#fff', 0, ` stroke="${K}" stroke-width="1.6"`); });
+    return s;
+  },
+  bench() {
+    let s = rect(14, 14, 172, 62, '#fff', 6, ` stroke="${K}" stroke-width="3"`) + stroke('M20 45 C32 12 44 12 56 45 S80 78 92 45 S116 12 128 45 S152 78 164 45 L180 45', K, 3);
+    s += stroke('M58 105 C74 105 70 105 84 105 M128 105 H142', K, 2.5);
+    [[16, 'M22 109 l8 -9 v12 l8 -12 v12 l8 -12'], [86, 'M92 112 c4 -16 12 -16 14 -4 h14']].forEach(([x, d]) => { s += rect(x, 90, 42, 30, '#fff', 5, ` stroke="${K}" stroke-width="2.4"`) + stroke(d, K, 1.8); });
+    s += path('M144 99 h8 l14 -11 v34 l-14 -11 h-8 Z', '#fff', ` stroke="${K}" stroke-width="2.4"`);
+    for (let r = 0; r < 2; r++) for (let c = 0; c < 8; c++) s += rect(16 + c * 21.4, 132 + r * 20, 17, 16, '#fff', 3, ` stroke="${K}" stroke-width="2"`);
+    return s;
+  },
+  drone() {
+    let s = ''; for (let i = 0; i < 8; i++) { const a = i / 8 * 2 * Math.PI - Math.PI / 2, p = (r, t) => f(100 + Math.cos(a + t) * r) + ' ' + f(92 + Math.sin(a + t) * r); s += path(`M${p(78, -.33)} A78 78 0 0 1 ${p(78, .33)} L${p(64, .33)} A64 64 0 0 0 ${p(64, -.33)} Z`, '#fff', ` stroke="${K}" stroke-width="2.4"`); }
+    [[88, 0], [112, 0]].forEach(([x]) => { s += path(`M${x} 44 C${x - 12} 66 ${x - 12} 118 ${x} 140 C${x + 12} 118 ${x + 12} 66 ${x} 44 Z`, '#fff', ` stroke="${K}" stroke-width="2.4"`) + circ(x, 42, 3.5, '#fff', ` stroke="${K}" stroke-width="2"`) + circ(x, 142, 3.5, '#fff', ` stroke="${K}" stroke-width="2"`); });
+    return s;
+  },
+  bowl() {
+    let s = ''; [78, 58, 38].forEach((r) => { s += circ(100, 92, r, '#fff', ` stroke="${K}" stroke-width="${r > 70 ? 3.4 : 2.2}"`); });
+    s += stroke('M100 92 m-66 0 a66 66 0 0 1 66 -66', K, 1.6) + stroke('M94 21 l7 5 l-7 6', K, 1.6);
+    return s + circ(155, 37, 11, K) + circ(100, 92, 3.5, K);
+  },
+  bells() {
+    let s = ''; for (let i = 0; i < 8; i++) { const a = i / 8 * 2 * Math.PI - Math.PI / 2, x = 100 + Math.cos(a) * 66, y = 92 + Math.sin(a) * 66, on = !i;
+      s += path(`M${f(x - 15)} ${f(y + 11)} q6 -4 6 -14 q1 -11 9 -11 q8 0 9 11 q0 10 6 14 Z`, on ? K : '#fff', ` stroke="${K}" stroke-width="2.4"`) + circ(x, y + 15, 3, on ? K : '#fff', ` stroke="${K}" stroke-width="2"`); }
+    return s + path('M100 76 l10 26 l-10 -6 l-10 6 Z', '#fff', ` stroke="${K}" stroke-width="2.4"`);
+  },
+  keys2() {
+    let s = ''; const h = [3, 0, 5, 7, 0, 4, 2, 0]; h.forEach((v, i) => { s += rect(14 + i * 21.7, 22, 18, 46, '#fff', 4, ` stroke="${K}" stroke-width="2.2"`); if (v) s += rect(17.5 + i * 21.7, 60 - v * 4.6, 11, 6, K, 1.5); });
+    for (let i = 0; i < 7; i++) s += rect(14 + i * 24.6, 82, 24.6, 80, '#fff', 3, ` stroke="${K}" stroke-width="2.4"`);
+    [1, 2, 4, 5, 6].forEach((i) => { s += rect(14 + i * 24.6 - 7.5, 82, 15, 48, K, 2); }); return s;
+  },
+  past() {
+    let s = line(100, 8, 100, 176, K, 3); [30, 76, 122, 164].forEach((y) => { s += circ(100, y, 5, K); });
+    s += line(76, 30, 95, 30, K, 2) + line(105, 76, 124, 76, K, 2) + line(76, 122, 95, 122, K, 2) + line(105, 164, 124, 164, K, 2);
+    s += circ(48, 34, 27, '#fff', ` stroke="${K}" stroke-width="3"`) + circ(48, 34, 18, '#fff', ` stroke="${K}" stroke-width="1.4"`) + circ(48, 34, 8, '#fff', ` stroke="${K}" stroke-width="2"`) + circ(48, 34, 2, K);
+    s += rect(14, 100, 62, 46, '#fff', 4, ` stroke="${K}" stroke-width="3"`); for (let i = 0; i < 4; i++) s += circ(24 + i * 14, 110, 4, '#fff', ` stroke="${K}" stroke-width="2"`); for (let i = 1; i < 6; i++) s += line(14 + i * 10.3, 120, 14 + i * 10.3, 146, K, 2); s += line(14, 120, 76, 120, K, 2);
+    s += circ(150, 60, 14, '#fff', ` stroke="${K}" stroke-width="3"`) + path('M126 102 C128 80 140 77 150 77 S172 80 174 102 Z', '#fff', ` stroke="${K}" stroke-width="3"`);
+    s += stroke('M140 166 V134 L168 128 V160', K, 3) + circ(134, 166, 7, '#fff', ` stroke="${K}" stroke-width="3"`) + circ(162, 160, 7, '#fff', ` stroke="${K}" stroke-width="3"`); return s;
+  },
+  loops() {
+    let s = ''; [[58, 62, 44, 3], [140, 50, 30, 2], [146, 118, 40, 4], [64, 134, 24, 1], [104, 92, 14, 1]].forEach(([x, y, r, n], k) => { s += circ(x, y, r, '#fff', ` stroke="${K}" stroke-width="2.6"`) + circ(x, y, r * .62, '#fff', ` stroke="${K}" stroke-width="1.4"`); for (let i = 0; i < n; i++) { const a = k + i * 1.7; s += circ(x + Math.cos(a) * r * .81, y + Math.sin(a) * r * .81, Math.max(2.6, r * .11), K); } });
+    return s;
+  },
+  moog() {
+    let s = path('M22 84 L36 14 H164 L178 84 Z', '#fff', ` stroke="${K}" stroke-width="3"`); for (let r = 0; r < 3; r++) for (let c = 0; c < 6; c++) { const x = 50 + c * 20 + (r - 1) * 0, y = 30 + r * 19, a = -2.4 + ((c * 5 + r * 3) % 7) * .6; s += circ(x, y, 6.4, '#fff', ` stroke="${K}" stroke-width="2"`) + line(x, y, f(x + Math.cos(a) * 6), f(y + Math.sin(a) * 6), K, 2); }
+    s += rect(14, 84, 172, 84, '#fff', 5, ` stroke="${K}" stroke-width="3"`); [26, 40].forEach((x) => { s += rect(x, 102, 9, 42, '#fff', 4, ` stroke="${K}" stroke-width="2"`) + line(x, 123, x + 9, 123, K, 2); });
+    for (let i = 0; i < 9; i++) s += rect(58 + i * 13.6, 94, 13.6, 68, '#fff', 2, ` stroke="${K}" stroke-width="2"`); [1, 2, 3, 5, 6, 8].forEach((i) => { s += rect(58 + i * 13.6 - 4.4, 94, 8.8, 40, K, 1); }); return s;
+  },
+  acid() {
+    let s = rect(12, 34, 176, 116, '#fff', 7, ` stroke="${K}" stroke-width="3"`); for (let i = 0; i < 6; i++) { const x = 32 + i * 27, a = -2.5 + i * .72; s += circ(x, 58, 10, '#fff', ` stroke="${K}" stroke-width="2.4"`) + line(x, 58, f(x + Math.cos(a) * 9), f(58 + Math.sin(a) * 9), K, 2.4); }
+    [3, 3, 0, 8, 3, 0, 5, 9, 3, 0, 8, 3, 0, 2, 3, 8].forEach((v, i) => { const x = 22 + i * 9.9; if (v) s += rect(x, 116 - v * 3.6, 7, 5, K, 1); s += rect(x, 124, 7, 16, i % 4 ? '#fff' : K, 1.5, ` stroke="${K}" stroke-width="1.6"`); }); return s;
+  },
+  juno() {
+    let s = rect(10, 30, 180, 128, '#fff', 6, ` stroke="${K}" stroke-width="3"`); [22, 9, 15, 26, 12, 19, 6, 24, 14, 20].forEach((v, i) => { const x = 24 + i * 13; s += line(x, 40, x, 76, K, 1.8) + rect(x - 4.5, 38 + v, 9, 7, '#fff', 1.5, ` stroke="${K}" stroke-width="2"`); });
+    [0, 1].forEach((i) => { s += rect(156 + i * 14, 44, 10, 26, '#fff', 2, ` stroke="${K}" stroke-width="2"`); });
+    for (let i = 0; i < 12; i++) s += rect(16 + i * 14, 88, 14, 64, [2, 4, 6].includes(i) ? '#fff' : '#fff', 2, ` stroke="${K}" stroke-width="2"`); [1, 2, 4, 5, 6, 8, 9, 11].forEach((i) => { s += rect(16 + i * 14 - 4.5, 88, 9, 38, K, 1); }); [2, 4, 6].forEach((i) => { s += circ(23 + i * 14, 141, 4, '#fff', ` stroke="${K}" stroke-width="2"`); }); return s;
+  },
+  dx7() {
+    let s = ''; const at = { 2: [40, 40], 4: [100, 40], 6: [160, 40], 1: [40, 112], 3: [100, 112], 5: [160, 112] }; [40, 100, 160].forEach((x) => { s += line(x, 40, x, 156, K, 3); }); s += line(40, 156, 160, 156, K, 3) + line(100, 156, 100, 172, K, 3) + stroke('M182 40 h8 v-32 h-30 v12', K, 2.4);
+    Object.entries(at).forEach(([n, [x, y]]) => { s += rect(x - 23, y - 19, 46, 38, '#fff', 6, ` stroke="${K}" stroke-width="3"`) + stroke(n % 2 ? `M${x - 16} ${y} C${x - 8} ${y - 22} ${x - 8} ${y - 22} ${x} ${y} S${x + 8} ${y + 22} ${x + 16} ${y}` : `M${x - 16} ${y} C${x - 13} ${y - 18} ${x - 11} ${y - 18} ${x - 8} ${y} S${x - 3} ${y + 18} ${x} ${y} S${x + 5} ${y - 18} ${x + 8} ${y} S${x + 13} ${y + 18} ${x + 16} ${y}`, K, 2.4); }); return s;
+  },
+  soundbath() {
+    let s = [96, 82, 68].map((r, i) => `<ellipse cx="100" cy="146" rx="${r}" ry="${f(r * .3)}" fill="${i ? 'none' : '#fff'}" stroke="${K}" stroke-width="${2.6 - i * .5}"/>`).join('') + stroke('M60 8 H140 M78 8 L82 24 M122 8 L118 24', K, 3);
+    s += circ(100, 72, 54, '#fff', ` stroke="${K}" stroke-width="4"`) + [44, 33, 21].map((r) => circ(100, 72, r, 'none', ` stroke="${K}" stroke-width="1.8"`)).join('') + circ(100, 72, 10, K);
+    for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2, r = i % 2 ? 60 : 63; s += stroke(`M${f(100 + Math.cos(a) * r)} ${f(72 + Math.sin(a) * r)} L${f(100 + Math.cos(a) * (r + 7))} ${f(72 + Math.sin(a) * (r + 7))}`, K, 2); }
+    return s + [[42, 150, 20], [158, 150, 20], [100, 162, 24]].map(([x, y, r]) => path(`M${x - r} ${y - 6} Q${x - r + 2} ${y + 13} ${x} ${y + 13} Q${x + r - 2} ${y + 13} ${x + r} ${y - 6}Z`, '#fff', ` stroke="${K}" stroke-width="3"`) + `<ellipse cx="${x}" cy="${y - 6}" rx="${r}" ry="5" fill="${K}"/>`).join('');
+  },
+  sleepy() {   // one big furry heap, asleep
+    const r = rng(69), e = ` stroke="${K}" stroke-width="3"`; let s = path('M150 14 A20 20 0 1 0 172 42 A16 16 0 0 1 150 14Z', '#fff', e) + [[28, 26], [62, 14], [98, 30], [46, 48], [118, 12]].map(([x, y], i) => circ(x, y, i % 2 ? 2 : 3, K)).join('');
+    s += path('M30 160 Q20 84 92 62 Q168 52 190 112 Q196 146 184 164Z', '#fff', e);
+    for (let i = 0; i < 150; i++) { const a = r() * Math.PI * 2, q = Math.sqrt(r()), x = 116 + Math.cos(a) * q * 68, y = 112 + Math.sin(a) * q * 44, l = 8 + r() * 7; if (x < 84 && y > 92) continue; s += stroke(`M${f(x)} ${f(y)} q${f((x - 104) / 68 * l * .5 + 2)} ${f(l * .35)} ${f((x - 104) / 68 * l + 2)} ${f(l)}`, K, i % 3 ? 1.5 : 2.2); }
+    for (let i = 0; i <= 26; i++) { const a = Math.PI * (1.04 + i / 26 * .94), x = 114 + Math.cos(a) * 76, y = 116 + Math.sin(a) * 56; s += stroke(`M${f(x)} ${f(y)} l${f(Math.cos(a) * 7 + 5)} ${f(Math.sin(a) * 6)}`, K, 2.2); }
+    [[24, 98, -18], [74, 92, 16]].forEach(([x, y, a]) => { s += `<g transform="rotate(${a} ${x} ${y})">` + path(`M${x - 13} ${y + 14} Q${x - 14} ${y - 15} ${x} ${y - 17} Q${x + 14} ${y - 15} ${x + 13} ${y + 14}Z`, '#fff', e) + path(`M${x - 6} ${y + 8} Q${x - 7} ${y - 8} ${x} ${y - 9} Q${x + 7} ${y - 8} ${x + 6} ${y + 8}Z`, K) + '</g>'; });
+    s += `<ellipse cx="52" cy="132" rx="44" ry="35" fill="#fff"${e}/>`; for (let i = 0; i < 34; i++) { const a = i / 34 * Math.PI * 2, x = 52 + Math.cos(a) * 43, y = 132 + Math.sin(a) * 34; s += stroke(`M${f(x)} ${f(y)} l${f(Math.cos(a) * 6)} ${f(Math.sin(a) * 5 + 2)}`, K, 2); }
+    s += stroke('M22 126 Q30 136 38 126 M58 126 Q66 136 74 126', K, 3.5) + path('M40 140 Q48 135 56 140 Q54 149 48 150 Q42 149 40 140Z', K) + stroke('M48 150 V154 M34 155 Q41 162 48 154 Q55 162 62 155', K, 2.5) + stroke('M32 148 L8 144 M32 152 L10 156 M64 148 L90 144 M64 152 L88 157', K, 1.5);
+    return s + `<ellipse cx="152" cy="158" rx="25" ry="17" fill="#fff"${e}/><ellipse cx="158" cy="160" rx="10" ry="8" fill="${K}"/>` + [[141, 151], [136, 159], [140, 167]].map(([x, y]) => circ(x, y, 3.6, K)).join('');
+  },
+  waterdrum() {
+    let s = [18, 40, 150, 172].map((y, i) => stroke(`M4 ${y} Q29 ${y - 8} 54 ${y} T104 ${y} T154 ${y} T196 ${y}`, K, i % 2 ? 1.6 : 2.2)).join('');
+    [[50, 62, 30], [152, 74, 34], [92, 126, 44]].forEach(([x, y, r], i) => { s += `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${f(r * .62)}" fill="#fff" stroke="${K}" stroke-width="3.5"/><ellipse cx="${x}" cy="${y}" rx="${f(r * .62)}" ry="${f(r * .38)}" fill="${i > 1 ? K : 'none'}" stroke="${K}" stroke-width="2"/>`; });
+    for (let i = 0; i < 9; i++) { const a = Math.PI * (1.12 + i * .095), r = 58 + i % 2 * 12; s += path(`M${f(92 + Math.cos(a) * r)} ${f(120 + Math.sin(a) * r - 6)} q5 8 0 11 q-5 -3 0 -11Z`, K); }
+    return s;
+  },
+  dripcave() {
+    const e = ` stroke="${K}" stroke-width="3.5"`; let s = [22, 58, 96, 138, 176].map((x, i) => `<ellipse cx="${x}" cy="${12 + i % 2 * 3}" rx="${13 + i % 3 * 3}" ry="8" fill="#fff" stroke="${K}" stroke-width="2"/>`).join('');
+    s += path('M22 162 L22 50 Q22 28 46 28 L154 28 Q178 28 178 50 L178 162Z', '#fff', e);
+    [[52, 26], [100, 40], [146, 20]].forEach(([x, l]) => { s += path(`M${x - 9} 29 Q${x - 2} ${29 + l * .5} ${x} ${29 + l} Q${x + 2} ${29 + l * .5} ${x + 9} 29Z`, K); });
+    [[52, 76], [146, 62]].forEach(([x, y]) => { s += path(`M${x} ${y - 11} Q${x + 8} ${y + 2} ${x} ${y + 6} Q${x - 8} ${y + 2} ${x} ${y - 11}Z`, K); });
+    s += stroke('M24 116 Q42 111 60 116 T96 116 T132 116 T176 116', K, 2.5);
+    [12, 26, 42].forEach((r, i) => { s += `<ellipse cx="100" cy="137" rx="${r}" ry="${f(r * .3)}" fill="none" stroke="${K}" stroke-width="${3 - i * .7}"/>`; });
+    return s + [[-16, 106], [0, 98], [16, 106]].map(([x, y]) => circ(100 + x, y, 3, K)).join('');
+  },
+  circle() {
+    const e = ` stroke="${K}" stroke-width="3"`, th = ` stroke="${K}" stroke-width="2"`; let s = `<ellipse cx="100" cy="94" rx="84" ry="68" fill="none" stroke="${K}" stroke-width="2" stroke-dasharray="2 8" stroke-linecap="round"/>`;
+    [[40, 64, 19], [160, 64, 25], [100, 128, 38]].forEach(([x, y, r], k) => { s += circ(x, y, r, '#fff', e) + circ(x, y, r * .8, '#fff', th); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283 + .2; s += circ(f(x + Math.cos(a) * r), f(y + Math.sin(a) * r), 2.6, K); } if (k === 2) s += circ(x, y, r * .4, K); });
+    [-1, 1].forEach((d) => { s += `<g transform="translate(100 40) rotate(${d * 24})">` + line(0, 0, 0, 24, K, 4) + `<ellipse cx="0" cy="-10" rx="10" ry="14" fill="#fff"${e}/></g>`; }); return s;
+  },
+  nine() {
+    let s = rect(10, 26, 180, 132, '#fff', 7, ` stroke="${K}" stroke-width="3"`); for (let i = 0; i < 6; i++) { const x = 27 + i * 29, a = -2.6 + i * .8; s += rect(x - 11, 36, 24, 46, '#fff', 2, ` stroke="${K}" stroke-width="1.8"`); [48, 69].forEach((y, k) => { const b = a + k * 1.7; s += circ(x + 1, y, 7, '#fff', ` stroke="${K}" stroke-width="2"`) + line(x + 1, y, f(x + 1 + Math.cos(b) * 6), f(y + Math.sin(b) * 6), K, 2); }); }
+    for (let i = 0; i < 16; i++) { const x = 17 + (i % 8) * 21, y = i < 8 ? 92 : 124; s += rect(x, y, 17, 25, [0, 4, 8, 12].includes(i) ? K : '#fff', 2.5, ` stroke="${K}" stroke-width="2"`); if (i % 4 === 2) s += circ(x + 8.5, y + 7, 2.6, '#fff', ` stroke="${K}" stroke-width="1.8"`); } return s;
+  },
+  blank() {
+    return rect(10, 10, 180, 164, 'none', 10, ` stroke="${K}" stroke-width="1.5" stroke-dasharray="4 5" opacity=".45"`) +
+      `<text x="182" y="166" text-anchor="end" font-family="Inter" font-weight="700" font-size="8" fill="#aaa">draw it here</text>`;
+  }
+};
+
+// ---------------------------------------------------------------------------
+// Cards
+// ---------------------------------------------------------------------------
+// suit marks are outlines too, so they can be coloured in
+function glyph(suit) {
+  if (suit === 'twist') return `<svg viewBox="-1.5 -1.5 23 23"><path d="M16.5 7.5A7 7 0 1 0 14 15.8" fill="none" stroke="#000" stroke-width="5" stroke-linecap="round"/><path d="M11.2 19.8 18.6 17.6 13.6 11.8Z" fill="#fff" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/><path d="M16.5 7.5A7 7 0 1 0 14 15.8" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>`;
+  return `<svg viewBox="-1.5 -1.5 23 23" fill="#fff" stroke="#000" stroke-width="1.6" stroke-linejoin="round">${GLYPH[suit]}</svg>`;
+}
+// The art is drawn in colour above; this turns it into clean black outlines to colour in.
+const LINE = 1.7;
+// keeps these drawings clear of the number tab and inside the frame
+const NUDGE = { past: 'translate(26 12) scale(.87)', loops: 'translate(26 12) scale(.87)', moog: 'translate(26 12) scale(.87)', acid: 'translate(26 12) scale(.87)', juno: 'translate(26 12) scale(.87)', dx7: 'translate(26 12) scale(.87)', keys2: 'translate(26 12) scale(.87)', bowl: 'translate(26 12) scale(.87)', bells: 'translate(26 12) scale(.87)', drone: 'translate(26 12) scale(.87)', bench: 'translate(26 12) scale(.87)', blip: 'translate(26 12) scale(.87)', train: 'translate(26 12) scale(.87)', tide: 'translate(18 8) scale(.92)', beatbox: 'translate(24 12) scale(.88)', wheel: 'translate(28 14) scale(.86)', cells: 'translate(33 14) scale(.83)', grid: 'translate(10 8)', reels: 'translate(26 12) scale(.88)', mbira: 'translate(17 6) scale(.87)', harp: 'translate(24 10) scale(.88)', sayit: 'translate(24 12) scale(.88)', pipes: 'translate(24 14) scale(.88)', radio: 'translate(26 20) scale(.87)', bounce: 'translate(22 16) scale(.9)', vowels: 'translate(14 8) scale(.92)' };
+const artHost = document.createElement('div');
+artHost.style.cssText = 'position:absolute;left:-9999px;top:0;width:400px;visibility:hidden';
+document.body.appendChild(artHost);
+const artCache = {};
+function artSvg(key, suit) {
+  if (artCache[key]) return artCache[key];
+  const S = SUITS[suit];
+  artHost.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice"><g transform="${NUDGE[key] || ''}">${ART[key](S.A, S.B)}</g></svg>`;
+  const svg = artHost.firstChild;
+  svg.querySelectorAll('rect,circle,ellipse,path,polygon,line,polyline').forEach(el => {
+    const attr = (k) => el.getAttribute(k) || (el.closest(`g[${k}]`) || { getAttribute: () => null }).getAttribute(k);
+    const fill = attr('fill'), pen = attr('stroke'), w = +(attr('stroke-width') || 1), op = +(el.getAttribute('opacity') || 1);
+    let bb; try { bb = el.getBBox(); } catch (e) { bb = { width: 0, height: 0 }; }
+    const size = Math.max(bb.width, bb.height), area = bb.width * bb.height;
+    el.removeAttribute('opacity'); el.removeAttribute('style');
+    const filled = fill !== 'none' && el.tagName !== 'line' && el.tagName !== 'polyline';
+    if (filled) {
+      const dark = fill === K || fill === '#000';
+      if (dark && op < .3) { el.remove(); return; }              // shading
+      if (dark && area < 90) { el.setAttribute('fill', '#000'); el.removeAttribute('stroke'); return; }   // eyes, dots, screws
+      el.setAttribute('fill', '#fff'); el.setAttribute('stroke', '#000');
+      el.setAttribute('stroke-width', size < 9 ? 1 : LINE); el.setAttribute('stroke-linejoin', 'round');
+      return;
+    }
+    if (!pen || pen === 'none') { el.remove(); return; }
+    if (w >= 5) {                                                // a fat coloured line becomes a hollow tube
+      const inner = el.cloneNode(); el.setAttribute('stroke', '#000'); el.setAttribute('stroke-width', w + LINE);
+      inner.setAttribute('stroke', '#fff'); inner.setAttribute('stroke-width', w - LINE); el.after(inner);
+    } else { el.setAttribute('stroke', '#000'); el.setAttribute('stroke-width', Math.min(w, LINE)); }
+  });
+  svg.querySelectorAll('text,tspan').forEach(el => { el.setAttribute('fill', '#000'); el.removeAttribute('opacity'); el.removeAttribute('style'); });
+  svg.querySelectorAll('g').forEach(el => { el.removeAttribute('opacity'); if (el.getAttribute('style')) el.style.mixBlendMode = 'normal'; });
+  return (artCache[key] = artHost.innerHTML);
+}
+function frontHtml(c) {
+  if (c.kind === 'intro') {
+    return `<div class="card front">
+      <div class="art">${artSvg('intro', 'none')}</div>
+      <div class="ititle">Sonic<br>Suite</div>
+      <div class="txt"><div class="tag">69 instruments for the cousins of the Hamelin Drouin Vladicka Gue clan.</div></div>
+      <div class="suits">${['hit', 'strum', 'sing', 'glow', 'twist'].map(k => `<span>${glyph(k)}${SUITS[k].word}</span>`).join('')}</div>
+    </div>`;
+  }
+  if (c.kind === 'blank') {
+    return `<div class="card front">
+      <div class="art">${artSvg('blank', 'none')}</div>
+      <div class="fill" style="top:2.33in;height:.3in">NAME</div>
+      <div class="fill" style="top:2.78in;height:.2in">HOW YOU PLAY IT</div>
+      <div class="suits" style="bottom:.1in">${['hit', 'strum', 'sing', 'glow', 'twist'].map(k => `<span>${glyph(k)}${SUITS[k].word}</span>`).join('')}</div>
+    </div>`;
+  }
+  const ix = c.suit === 'joker' ? `<span class="star">${glyph('joker')}</span>` : `<b>${c.rank}</b>${glyph(c.suit)}`;
+  return `<div class="card front">
+    <div class="art">${artSvg(c.art, c.suit)}</div>
+    <div class="idx">${ix}</div>
+    <div class="txt"><div class="name">${esc(c.name)}</div>
+    <div class="tag">${esc(c.tag)}</div></div>
+  </div>`;
+}
+function qrSvg(text) {
+  const q = window.qrcode(0, 'M'); q.addData(text); q.make();
+  const n = q.getModuleCount(); let d = '';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c} ${r}h1v1h-1z`;
+  return `<svg class="qr" viewBox="-2 -2 ${n + 4} ${n + 4}" shape-rendering="crispEdges"><path d="${d}" fill="${K}"/></svg>`;
+}
+function backHtml(c) {
+  let name, body, plate;
+  if (c.kind === 'card') { name = esc(c.name); body = esc(c.inside); }
+  else if (c.kind === 'intro') {
+    name = 'Start here';
+    body = 'Point your phone camera at the code on the back of any card and that instrument opens. Tap around until you like something, record a loop, and send it to a friend. They add a part and send it back. This code opens the full list.';
+  } else {
+    name = 'Your instrument';
+    body = '';
+  }
+  if (c.kind === 'blank') {
+    return `<div class="card back"><div class="frame"></div><div class="hdvg">HDVG</div><div class="bname">${name}</div>
+      <div class="fill" style="top:.72in;height:.2in">WHAT IT SOUNDS LIKE</div>
+      ${[1.02, 1.3, 1.58].map(y => `<div class="fill" style="top:${y}in;height:.2in"></div>`).join('')}
+      <div class="fill" style="top:2.0in;height:.2in">MADE BY</div>
+      <div class="ask">Good ones might get built and get a real card.</div></div>`;
+  }
+  const side = c.code
+    ? `<div class="scan">Scan to play</div><div class="hint">The first scan also lets you save and send.</div><div class="code">${esc(c.code)}</div><div class="serial">${esc(c.serial || '')}</div>`
+    : `<div class="scan">Scan to play</div><div class="hint">Headphones are a good idea.</div>`;
+  const g = c.suit === 'none' ? '' : `<div class="bglyph">${glyph(c.suit)}</div>`;
+  return `<div class="card back"><div class="frame"></div><div class="hdvg">HDVG</div>
+    <div class="bname">${name}</div>${g}
+    <div class="inside">${body}</div>
+    <div class="tile">${qrSvg(c.url)}</div><div class="side">${side}</div>
+  </div>`;
+}
+function esc(s) { return String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch])); }
+
+// ---------------------------------------------------------------------------
+// Layout: 3 x 3 cards per letter page, backs mirrored for duplex
+// ---------------------------------------------------------------------------
+const CW = 2.5, CH = 3.5, X0 = (8.5 - 3 * CW) / 2, Y0 = (11 - 3 * CH) / 2;
+function cropMarks() {
+  let s = '';
+  for (let i = 0; i <= 3; i++) {
+    const x = X0 + i * CW, y = Y0 + i * CH;
+    s += `<div class="crop" style="left:${x - .004}in;top:0;width:.008in;height:${Y0 - .04}in"></div>`;
+    s += `<div class="crop" style="left:${x - .004}in;top:${Y0 + 3 * CH + .04}in;width:.008in;height:${Y0 - .04}in"></div>`;
+    s += `<div class="crop" style="top:${y - .004}in;left:0;height:.008in;width:${X0 - .06}in"></div>`;
+    s += `<div class="crop" style="top:${y - .004}in;left:${X0 + 3 * CW + .06}in;height:.008in;width:${X0 - .06}in"></div>`;
+  }
+  return s;
+}
+let codeRows = [];   // from codes.csv: { card, code, url, serial }
+function buildCards() {
+  const site = (document.getElementById('site').value.trim() || location.origin).replace(/\/+$/, '');
+  const deckNo = Math.max(1, parseInt(document.getElementById('deckNo').value, 10) || 1);
+  const bySlug = {};
+  codeRows.forEach(r => { (bySlug[r.card] = bySlug[r.card] || []).push(r); });
+  const rankIn = {};
+  const cards = [{ kind: 'intro', suit: 'none', url: site + '/' }];
+  DECK.forEach(([suit, name, slug, tag, art, inside]) => {
+    rankIn[suit] = (rankIn[suit] || 0) + 1;
+    const rank = suit === 'joker' ? '★' : rankIn[suit];
+    const row = (bySlug[slug] || [])[deckNo - 1];
+    cards.push({ kind: 'card', suit, name, slug, tag, art, inside, rank, url: row ? row.url : site + '/c/' + slug, code: row && row.code, serial: row && row.serial });
+  });
+  const full = Math.ceil(cards.length / 9) * 9 + (document.getElementById('blanks').checked ? 9 : 0);
+  while (cards.length < full) cards.push({ kind: 'blank', suit: 'none', url: site + '/' });
+  return cards;
+}
+function render() {
+  const cards = buildCards();
+  const which = document.getElementById('which').value, flip = document.getElementById('flip').value;
+  const nx = (parseFloat(document.getElementById('nx').value) || 0) / 25.4, ny = (parseFloat(document.getElementById('ny').value) || 0) / 25.4;
+  let html = '';
+  for (let p = 0; p < cards.length / 9; p++) {
+    const page = cards.slice(p * 9, p * 9 + 9);
+    if (which !== 'backs') {
+      html += `<div class="sheet"><div class="sheet-label">sheet ${p + 1} · fronts</div>${cropMarks()}` +
+        page.map((c, i) => `<div style="position:absolute;left:${X0 + (i % 3) * CW}in;top:${Y0 + Math.floor(i / 3) * CH}in">${frontHtml(c)}</div>`).join('') + '</div>';
+    }
+    if (which !== 'fronts') {
+      html += `<div class="sheet"><div class="sheet-label">sheet ${p + 1} · backs (${flip} edge)</div>${cropMarks()}` +
+        page.map((c, i) => {
+          const r = Math.floor(i / 3), col = i % 3;
+          const br = flip === 'long' ? r : 2 - r, bc = flip === 'long' ? 2 - col : col;
+          const rot = flip === 'short' ? 'transform:rotate(180deg);' : '';
+          return `<div style="position:absolute;left:${X0 + bc * CW + nx}in;top:${Y0 + br * CH + ny}in;${rot}">${backHtml(c)}</div>`;
+        }).join('') + '</div>';
+    }
+  }
+  document.getElementById('sheets').innerHTML = html;
+}
+
+// codes.csv from `node admin.js mint …`: serial,card,code,url
+function parseCsv(text) {
+  const rows = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => l.split(',').map(x => x.trim().replace(/^"|"$/g, '')));
+  if (!rows.length) return [];
+  const head = rows[0].map(h => h.toLowerCase());
+  const at = (k, d) => { const i = head.indexOf(k); return i < 0 ? d : i; };
+  const hasHead = head.includes('code') || head.includes('card');
+  const iS = at('serial', 0), iC = at('card', 1), iK = at('code', 2), iU = at('url', 3);
+  return rows.slice(hasHead ? 1 : 0).filter(r => r[iC] && r[iK] && /^https?:\/\//.test(r[iU] || '')).map(r => ({ serial: r[iS], card: r[iC], code: r[iK], url: r[iU] }));
+}
+document.getElementById('csv').addEventListener('change', (e) => {
+  const files = Array.from(e.target.files || []); if (!files.length) return;
+  Promise.all(files.map(f => new Promise(ok => { const rd = new FileReader(); rd.onload = () => ok({ at: f.lastModified, rows: parseCsv(String(rd.result)) }); rd.onerror = () => ok({ at: 0, rows: [] }); rd.readAsText(f); }))).then(all => {
+    const have = new Set();
+    codeRows = [].concat(...all.sort((a, b) => a.at - b.at).map(x => x.rows)).filter(r => !have.has(r.code) && have.add(r.code));   // oldest file first, so deck 1 stays deck 1
+    const per = {}; codeRows.forEach(r => { per[r.card] = (per[r.card] || 0) + 1; });
+    const decks = Math.min(...DECK.map(d => per[d[2]] || Infinity).concat(codeRows.length ? [] : [0]));   // a card added after minting has no codes yet
+    const missing = DECK.filter(d => !per[d[2]]).map(d => d[1]);
+    const info = document.getElementById('csvInfo');
+    info.innerHTML = codeRows.length
+      ? `<span class="ok">${codeRows.length} codes loaded</span>: enough for ${decks} full deck${decks === 1 ? '' : 's'}.` + (missing.length ? ` No codes yet for ${missing.length} card${missing.length === 1 ? '' : 's'} (${esc(missing.slice(0, 3).join(', '))}${missing.length > 3 ? '…' : ''}): those QR codes just open the instrument.` : '')
+      : 'That file had no codes in it (expected the CSV from admin.js mint).';
+    document.getElementById('deckNo').max = Math.max(1, decks);
+    render();
+  });
+  e.target.value = '';
+});
+['deckNo', 'site', 'which', 'flip', 'nx', 'ny', 'blanks'].forEach(id => document.getElementById(id).addEventListener('input', render));
+document.getElementById('printBtn').addEventListener('click', () => window.print());
+document.fonts.ready.then(render);
+render();
+</script>
+</body>
+</html>

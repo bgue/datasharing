@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>Bell Piano DX7 — Sonic Suite</title>
+  <script src="sonic-unlock.js"></script>
+<link rel="stylesheet" href="sonic-page.css" />
+<style>
+  :root { --bg: #070e0d; --panel: #0f1a19; --panel2: #1a2a28; --accent: #2dd4bf; }
+  .ways { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; } .ways .b { padding: 4px; min-height: 72px; min-width: 0; } .ways svg { display: block; width: 100%; height: 62px; } .wires svg { display: block; width: 100%; height: 170px; margin: 4px 0 8px; } .ways .b.on { background: var(--panel2); outline: 3px solid var(--accent); outline-offset: -3px; } details { margin-top: 6px; } summary { min-height: 44px; line-height: 44px; font-size: 15px; cursor: pointer; }
+</style>
+<link rel="stylesheet" href="sonic-layout.css">
+</head>
+<body>
+<script src="sonic-family.js"></script>
+<div class="wrap two">
+  <header>
+    <h1>Bell Piano DX7 <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Bells and electric piano, made from six sine waves.</small></h1>
+    <div class="row"><span class="badge">#63</span><a class="home" href="index.html">← All synths</a></div>
+  </header>
+  <section class="panel" id="main"></section>
+</div>
+
+<script src="sonic-export.js"></script>
+<script src="sonic-space.js"></script>
+<script src="sonic-core.js"></script>
+<script src="sonic-page.js"></script>
+<script src="sonic-stage.js"></script>
+<script src="sonic-classic.js"></script>
+<script src="sonic-classic-page.js"></script>
+<script>
+/* ============================================================
+   Bell Piano DX7 — Sonic Suite #63
+   Modelled on the Yamaha DX7: six sine waves a note, each with its own envelope, bending each other in one of 32 ways. The sounds are ours.
+   It plays 8 notes at once where the real one plays 16, to go easy on phones.
+   The sound itself is in sonic-classic.js, the page round it in sonic-classic-page.js. Link: p= the settings.
+   ============================================================ */
+const SC = window.SonicClassic, WAYS = [4, 0, 1, 15, 18, 21, 30, 31], WAYNAME = ['Three pairs', 'A pair and a stack', 'Pair and stack, rough pair', 'All into one', 'Stack and a pair of two', 'One for all', 'Five and a pair', 'All six heard'];
+// A wave: [multiple, fine, detune, level, touch, how fast to each of the four levels, the four levels]
+function sound(name, open, say, al, fb, more, waves) { const p = Object.assign({ al: al, fb: fb, vo: 46 }, more); waves.forEach((w, i) => { const n = i + 1; [p['c' + n], p['f' + n], p['d' + n], p['l' + n], p['v' + n]] = w; ['a', 'b', 'e', 'h', 'w', 'x', 'y', 'z'].forEach((k, j) => { p[k + n] = w[5 + (j > 3 ? 1 : 0)][j % 4]; }); }); return { name, open, say, set: p }; }
+const SUS = [63, 63, 63, 0];
+const SOUNDS = [
+  sound('Electric piano', 'Wave 2', 'Press near the bottom of a key to play harder.', 4, 5, { vo: 30 }, [[1, 0, 7, 99, 2, [62, 22, 13, 34], [63, 55, 0, 0]], [14, 0, 7, 66, 6, [62, 34, 26, 40], [63, 40, 0, 0]], [1, 0, 9, 97, 2, [62, 20, 13, 34], [63, 55, 0, 0]], [1, 0, 7, 74, 5, [62, 20, 14, 34], [63, 50, 0, 0]], [1, 0, 4, 90, 2, [62, 22, 14, 34], [63, 52, 0, 0]], [1, 0, 7, 68, 5, [62, 24, 15, 34], [63, 46, 0, 0]]]),
+  sound('Bell', 'Wave 2', 'It rings for a long time after you let go.', 4, 0, { vo: 33 }, [[1, 0, 7, 99, 3, [63, 15, 9, 12], [63, 50, 0, 0]], [3, 50, 7, 82, 4, [63, 16, 9, 12], [63, 50, 0, 0]], [2, 1, 8, 90, 3, [63, 17, 11, 14], [63, 48, 0, 0]], [7, 0, 7, 70, 4, [63, 20, 12, 14], [63, 44, 0, 0]], [5, 40, 7, 78, 3, [63, 22, 14, 16], [63, 40, 0, 0]], [1, 0, 7, 0, 0, [63, 20, 12, 14], [63, 40, 0, 0]]]),
+  sound('Glass bass', 'Wave 2', 'Play the low keys.', 0, 5, { vo: 36 }, [[1, 0, 7, 99, 2, [63, 24, 15, 42], [63, 56, 30, 0]], [1, 0, 7, 82, 5, [63, 30, 20, 42], [63, 46, 24, 0]], [0, 0, 7, 92, 1, [63, 24, 15, 42], [63, 56, 30, 0]], [1, 0, 8, 76, 4, [63, 32, 20, 42], [63, 42, 20, 0]], [5, 0, 7, 62, 5, [63, 38, 28, 42], [63, 30, 0, 0]], [1, 0, 7, 50, 2, [63, 36, 28, 42], [63, 30, 0, 0]]]),
+  sound('Wooden bars', 'Wave 2', 'Like hitting a marimba.', 4, 0, { vo: 49 }, [[1, 0, 7, 99, 3, [63, 32, 24, 36], [63, 48, 0, 0]], [4, 0, 7, 72, 5, [63, 42, 36, 42], [63, 30, 0, 0]], [4, 0, 7, 80, 4, [63, 38, 32, 40], [63, 34, 0, 0]], [10, 0, 7, 54, 4, [63, 46, 40, 44], [63, 20, 0, 0]], [1, 0, 7, 0, 0, [63, 40, 30, 40], SUS], [1, 0, 7, 0, 0, [63, 40, 30, 40], SUS]]),
+  sound('Soft organ', 'Connections', 'It stays the same for as long as you hold it.', 4, 0, { vo: 28, vi: 12, lr: 48 }, [[1, 0, 7, 99, 0, [56, 40, 40, 44], SUS], [2, 0, 8, 64, 0, [56, 40, 40, 44], SUS], [0, 0, 7, 94, 0, [56, 40, 40, 44], SUS], [1, 0, 7, 62, 0, [56, 40, 40, 44], SUS], [3, 0, 6, 86, 0, [56, 40, 40, 44], SUS], [3, 0, 7, 56, 0, [56, 40, 40, 44], SUS]]),
+  sound('Bright horns', 'Wave 6', 'The bending waves come in a little late, so it opens up.', 21, 6, { vo: 39 }, [[1, 0, 7, 96, 2, [50, 36, 26, 38], [63, 60, 58, 0]], [1, 0, 7, 78, 4, [44, 30, 20, 38], [63, 56, 52, 0]], [1, 0, 9, 94, 2, [49, 36, 26, 38], [63, 60, 58, 0]], [1, 0, 5, 94, 2, [48, 36, 26, 38], [63, 60, 58, 0]], [2, 0, 7, 84, 2, [48, 36, 26, 38], [63, 60, 56, 0]], [1, 0, 7, 80, 4, [43, 30, 20, 38], [63, 56, 52, 0]]]),
+  sound('Music box', 'Wave 4', 'Play the high keys.', 4, 0, { vo: 38 }, [[4, 0, 7, 97, 3, [63, 26, 18, 22], [63, 46, 0, 0]], [11, 0, 7, 58, 4, [63, 38, 30, 30], [63, 30, 0, 0]], [2, 0, 7, 92, 3, [63, 24, 17, 22], [63, 48, 0, 0]], [7, 0, 7, 62, 4, [63, 34, 26, 30], [63, 32, 0, 0]], [12, 0, 7, 68, 3, [63, 34, 26, 30], [63, 30, 0, 0]], [1, 0, 7, 0, 0, [63, 40, 30, 40], SUS]]),
+  sound('Slow glass', 'Wave 2', 'Hold a chord. It takes a second to arrive.', 4, 3, { vo: 35, vi: 10, lr: 36 }, [[1, 0, 5, 96, 1, [30, 24, 18, 20], [63, 60, 58, 0]], [2, 0, 7, 70, 2, [24, 20, 14, 20], [63, 56, 50, 0]], [1, 0, 9, 96, 1, [28, 24, 18, 20], [63, 60, 58, 0]], [5, 0, 7, 60, 2, [22, 20, 14, 20], [63, 50, 46, 0]], [2, 0, 7, 86, 1, [27, 24, 18, 20], [63, 60, 58, 0]], [1, 0, 7, 66, 2, [22, 20, 14, 20], [63, 56, 50, 0]]])
+];
+const COL = ['#2dd4bf', '#fbbf24', '#f472b6', '#60a5fa', '#a3e635', '#c4b5fd'];
+const mult = (x, v) => { const p = K.patch, n = drawing, r = SC.ratio(p['c' + n], p['f' + n]); return r < 0 ? (-r < 1000 ? (-r).toFixed(-r < 10 ? 1 : 0) + ' Hz' : (-r / 1000).toFixed(1) + ' kHz') : '× ' + +r.toFixed(2); }; let drawing = 1;
+function waveBox(n) {
+  const f = (g) => (x, v) => { drawing = n; return g(x, v); }, num = (x, v) => String(v), rate = (x, v) => v > 55 ? 'at once' : v > 38 ? 'fast' : v > 22 ? 'medium' : 'slow';
+  return { name: 'Wave ' + n, tip: ' ', rows: [{ draw: (at) => says(at, n) }, { k: 'c' + n, name: 'Multiple', f: f(mult) }, { k: 'f' + n, name: 'In between', f: f(mult) }, { k: 'd' + n, name: 'Detune', f: (x, v) => (v > 7 ? '+' : '') + (v - 7) }, { k: 'l' + n, name: 'Level', f: num }, { k: 'v' + n, name: 'Touch', f: num },
+    { draw: (at) => { const d = K.el('details', '', null, at); K.el('summary', '', 'How it changes over time', d); [['a', 'w', 'First'], ['b', 'x', 'Then'], ['e', 'y', 'While held'], ['h', 'z', 'Let go']].forEach((x) => { K.el('h3', '', x[2], d); K.slider(d, x[0] + n, 'Speed', rate); K.slider(d, x[1] + n, 'Goes to', num); }); } }] };
+}
+function says(at, n) { const w = SC.wires(K.patch.al), to = Object.keys(w.from).filter((k) => w.from[k].indexOf(n) >= 0), p = K.el('p', 'hint', w.out.indexOf(n) >= 0 ? 'You hear this wave. Level is how loud it is.' : 'You don’t hear this one. It bends wave ' + to.join(' and ') + ', and Level is how much. More makes a brighter sound.', at); return p; }
+// The way the waves are connected, as boxes and lines: the bottom row is what you hear
+function picture(al, big) {
+  const w = SC.wires(al), lev = {}, put = (n, l) => { lev[n] = Math.max(lev[n] || 0, l); w.from[n].forEach((m) => put(m, l + 1)); }; w.out.forEach((n) => put(n, 0)); const x = {}; let next = 0;
+  const place = (n) => { if (x[n] != null) return x[n]; const kids = w.from[n].filter((m) => x[m] == null); if (!kids.length) return x[n] = w.from[n].length ? w.from[n].reduce((a, m) => a + x[m], 0) / w.from[n].length + (taken(n) ? 1 : 0) : next++; const at = kids.map(place); return x[n] = at.reduce((a, b) => a + b, 0) / at.length; }, taken = (n) => Object.keys(x).some((m) => lev[m] === lev[n]);
+  w.out.slice().sort((a, b) => a - b).forEach(place);
+  // nobody on top of anybody else
+  for (let l = 0; l < 4; l++) { const row = Object.keys(lev).filter((n) => lev[n] === l).sort((a, b) => x[a] - x[b]); row.forEach((n, i) => { if (i && x[n] - x[row[i - 1]] < 1) x[n] = x[row[i - 1]] + 1; }); }
+  const W = Math.max(...Object.values(x)) + 1, H = 4, X = (n) => 10 + x[n] * 26 + 9, Y = (n) => 8 + (H - 1 - lev[n]) * 24 + 8, out = []; Object.keys(w.from).forEach((n) => w.from[n].forEach((m) => out.push('<line x1="' + X(m) + '" y1="' + Y(m) + '" x2="' + X(n) + '" y2="' + Y(n) + '" stroke="#8aa09d" stroke-width="2"/>')));
+  const fb = w.fb[0]; out.push('<path d="M' + (X(fb) + 9) + ' ' + Y(fb) + 'h5v-13h-14v5" fill="none" stroke="#8aa09d" stroke-width="1.5"/>'); if (w.out.length > 1) out.push('<line x1="' + Math.min(...w.out.map(X)) + '" x2="' + Math.max(...w.out.map(X)) + '" y1="100" y2="100" stroke="#8aa09d" stroke-width="2"/>'); w.out.forEach((n) => out.push('<line x1="' + X(n) + '" x2="' + X(n) + '" y1="' + Y(n) + '" y2="100" stroke="#8aa09d" stroke-width="2"/>'));
+  for (let n = 1; n <= 6; n++) out.push('<g' + (big ? ' data-w="' + n + '" style="cursor:pointer"' : '') + '><rect x="' + (X(n) - 9) + '" y="' + (Y(n) - 8) + '" width="18" height="16" rx="3" fill="' + COL[n - 1] + '"/><text x="' + X(n) + '" y="' + (Y(n) + 4) + '" text-anchor="middle" font-size="11" font-weight="700" fill="#07110f" font-family="system-ui">' + n + '</text></g>');
+  return '<svg viewBox="0 0 ' + (W * 26 + 18) + ' 106" role="img" aria-label="' + w.out.map((n) => 'You hear wave ' + n).join(', ') + '">' + out.join('') + '</svg>';
+}
+function connect(list) { return (at) => {
+  const big = K.el('div', 'wires', null, at); big.innerHTML = picture(K.patch.al, true); big.onclick = (e) => { const g = e.target.closest('[data-w]'); if (g) K.openBox(+g.dataset.w); };
+  const g = K.el('div', 'ways', null, at); list.forEach((al) => { const b = K.el('button', 'b' + (al === K.patch.al ? ' on' : ''), null, g); b.innerHTML = picture(al); b.setAttribute('aria-pressed', String(al === K.patch.al)); b.setAttribute('aria-label', WAYNAME[WAYS.indexOf(al)] || 'Way ' + (al + 1)); b.onclick = () => { K.set('al', al); K.marks(); K.openBox(K.box()); }; });
+}; }
+const K = SonicClassicPage({
+  id: 'bellpiano', kind: 'dx', accent: '#2dd4bf', name: 'Bell Piano DX7', sounds: SOUNDS, low: 60, from: 36, to: 96, reverb: .14, hello: 'Tap Record, then play.',
+  macros: [['br', 'Bright'], ['fa', 'Fade']], wheels: [['pw', 'Bend', true]], shareText: () => 'I made this sound on Bell Piano DX7. Play it.',
+  boxes: [
+    { name: 'Connections', wide: true, tip: 'Each box is a sine wave. You hear the bottom ones. The ones above bend them. Tap a box in the big picture to change that wave.', rows: [{ draw: connect(WAYS) }] },
+    waveBox(1), waveBox(2), waveBox(3), waveBox(4), waveBox(5), waveBox(6),
+    { name: '⋯', tip: 'All 32 ways to connect the waves, and settings for the whole sound. The real one plays 16 notes at once. This plays 8, to go easy on phones.', wide: true, rows: [{ k: 'fb', name: 'Feedback', f: (x, v) => String(v) }, { k: 'lr', name: 'Wobble speed', f: (x) => x.toFixed(1) + ' Hz' }, { k: 'vi', name: 'Moves pitch' }, { k: 'tr', name: 'Moves volume' }, { k: 'ks', name: 'Softer up high' }, { k: 'vo', name: 'Volume' }, { draw: connect(Array.from({ length: 32 }, (x, i) => i)) }] }
+  ]
+});
+if (!K.guest && !K.core.fromLink) K.say('Play a few keys. Press near the bottom of a key to play harder.');
+</script>
+<script src="sonic-tape-synths.js"></script>
+<script src="sonic-shelf.js"></script>
+<script src="sonic-tape.js"></script>
+</body>
+</html>

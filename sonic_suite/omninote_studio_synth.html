@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Chord Board — Sonic Suite</title>
+  <script src="sonic-unlock.js"></script>
+  <script src="sonic-space.js"></script>
+  <link rel="stylesheet" href="vendor/suite.css">
+  <link rel="stylesheet" href="sonic-page.css">
+  <style>
+    body { --accent: #fbbf24; --bg: #0a0c12; --panel: #141720; --panel2: #222736; --sc-accent: #fbbf24; }
+    .now { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0 2px 2px; } .now b { font-size: 18px; font-weight: 800; color: var(--accent); } .now span { font-size: 13px; color: var(--dim); }
+    .feel { font-size: 13px; font-weight: 600; color: var(--dim); margin: 8px 2px 5px; } select.feel { background: #0f0d15; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 5px 6px; min-height: 38px; font-size: 16px; margin: 10px 0 6px; }
+    .seven { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; } .seven button.b { min-height: 46px; padding: 0; font-size: 14px; } .seven button.b.on { background: var(--accent); color: #14101c; outline: 0; }
+    #strumplate { display: flex; flex-direction: column; gap: 3px; height: 320px; margin-top: 10px; padding: 6px; border-radius: 14px; background: #0b0a10; touch-action: none; user-select: none; -webkit-user-select: none; cursor: ns-resize; }
+    .zone { flex: 1; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; border-radius: 6px; background: var(--panel2); font-size: 13px; font-weight: 600; color: var(--dim); } .zone i { width: 56px; height: 2px; border-radius: 2px; background: rgba(251,191,36,.45); } .zone.lit { background: #a16207; color: #fff; }
+    h2 { margin: 0 0 8px; font-size: 15px; font-weight: 700; } h2 small { font-size: 13px; font-weight: 500; color: var(--dim); }
+    button.b[aria-pressed=true] { border-color: var(--accent); color: var(--accent); }
+    #space label { flex: 1 1 130px; min-width: 0; min-height: 44px; } #space input { flex: 1; min-width: 0; accent-color: var(--accent) !important; }
+  </style>
+  <link rel="stylesheet" href="sonic-layout.css">
+</head>
+<body>
+<script src="sonic-family.js"></script>
+<main class="wrap two">
+  <header><h1>Chord Board <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Pick a chord, then swipe the strum strip</small></h1><div class="row"><span class="badge">#03</span><a class="home" href="index.html">← All synths</a></div></header>
+  <section class="panel">
+    <div class="now"><b id="activeChordBadge">C Major</b><span id="strumReadout">Swipe the strip</span></div>
+    <div id="chordGrid"></div>
+    <div id="strumplate" aria-label="Strum strip"></div>
+    <button class="go-big" id="rhythmBtn" type="button">▶ Add a bass line</button>
+    <div class="even"><button class="b" id="chordHoldBtn" type="button" aria-pressed="true">Background chord: on</button></div>
+  </section>
+  <section class="panel">
+    <h2>Band <small>It picks the chords, and the strip follows along</small></h2>
+    <div id="bandMount"></div>
+    <div class="even"><button class="b" id="bandBtn" type="button">▶ Start the band</button></div>
+  </section>
+  <section class="panel">
+      <label class="slide"><span>BPM</span><input id="bpmSlider" type="range" min="20" max="150" step="1" value="104" /><b id="valBpm">104</b></label>
+      <label class="slide"><span>Background</span><input id="padSlider" type="range" min="0" max="100" step="1" value="55" /><b id="valPad">55%</b></label>
+      <label class="slide"><span>Ring</span><input id="relSlider" type="range" min="0.3" max="3.5" step="0.1" value="1.6" /><b id="valRel">1.6s</b></label>
+  </section>
+  <section class="panel row" id="space"></section>
+</main>
+
+  <footer id="synthInteropDock" class="border-t border-slate-800/90 px-4 py-2 text-xs flex flex-wrap items-center justify-between gap-2" style="background: var(--synth-panel-alt);">
+    <div class="flex items-center gap-2">
+      <span class="mono text-[11px] text-amber-300 font-bold">Chord Board</span>
+      <span id="interopStatus" class="text-[11px] text-slate-400">Room: studio-alpha</span>
+    </div>
+    <div class="flex flex-wrap items-center gap-1.5">
+      <button id="exportPatchBtn" type="button" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium transition">⬇ Save sound</button>
+      <button id="exportMidiBtn" type="button" class="px-2.5 py-1 rounded bg-amber-600/80 hover:bg-amber-500 text-white font-semibold transition">🎹 Save as MIDI</button>
+    </div>
+  </footer>
+
+  <script src="sonic-drums.js"></script>
+  <script src="sonic-band.js"></script>
+  <script>
+    const ROOTS = [
+      { name: 'Eb', midi: 51 }, { name: 'Bb', midi: 58 }, { name: 'F', midi: 53 },
+      { name: 'C',  midi: 48 }, { name: 'G',  midi: 55 }, { name: 'D', midi: 50 }, { name: 'A', midi: 57 }
+    ];
+    const QUALITIES = [
+      { id: 'maj', label: 'Major', suffix: '', intervals: [0, 4, 7], feel: 'Happy (major)' },
+      { id: 'min', label: 'Minor', suffix: 'm', intervals: [0, 3, 7], feel: 'Sad (minor)' },
+      { id: '5th', label: 'Fifth', suffix: '5', intervals: [0, 7, 12], feel: 'Simple (just two notes)' },
+      { id: '7th', label: '7th', suffix: '7', intervals: [0, 4, 7, 10], feel: 'Funky (7th)' },
+      { id: 'sus', label: 'Sus', suffix: 'sus', intervals: [0, 5, 7], feel: 'Floaty (sus)' },
+      { id: 'maj7', label: 'Major 7th', suffix: 'M7', intervals: [0, 4, 7, 11], feel: 'Dreamy (major 7th)' },
+      { id: 'min7', label: 'Min 7', suffix: 'm7', intervals: [0, 3, 7, 10], feel: 'Smooth (minor 7th)' }
+    ];
+
+    const state = {
+      rootIdx: 3, // C
+      qualId: 'maj',
+      bpm: 104,
+      padLevel: 0.55,
+      release: 1.6,
+      holdPad: true,
+      grooveOn: false
+    };
+
+    const recordedChords = [];
+    const space = SonicSpace({ mount: document.getElementById('space'), rev: 0, echo: 0 });
+    let audioCtx = null, masterGain = null, padOscs = [], padGain = null, padOut = null;
+    let grooveTimer = null, grooveStep = 0, strumDown = false, lastZone = -1;
+
+    function midiToHz(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+
+    function initAudio() {
+      if (audioCtx) { if (audioCtx.state === 'suspended') audioCtx.resume(); return; }
+      const AC = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AC();
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = 0.72;
+      masterGain.connect(audioCtx.destination);
+      space.add(audioCtx, masterGain, audioCtx.destination);
+    }
+
+    function getActiveChordNotes() {
+      if (state.follow) return (state.follow.tones.length < 3 ? [0, 7, 12] : state.follow.tones).map(iv => state.follow.root + iv);
+      const root = ROOTS[state.rootIdx];
+      const qual = QUALITIES.find(q => q.id === state.qualId) || QUALITIES[0];
+      return qual.intervals.map(iv => root.midi + iv);
+    }
+
+    function getStrumZones() {
+      const base = getActiveChordNotes();
+      const zones = [];
+      for (let oct = 0; oct < 3; oct++) {
+        base.forEach(m => zones.push(m + 12 * (oct + 1)));
+      }
+      return zones.slice(0, 12);
+    }
+
+    function updatePad() {
+      if (!audioCtx) return;
+      padOscs.forEach(o => { try { o.stop(); } catch {} });
+      padOscs = [];
+      if (!state.holdPad || state.padLevel <= 0.01 || state.follow) return;   // the band plays its own chords
+
+      const now = audioCtx.currentTime;
+      padGain = audioCtx.createGain();
+      padGain.gain.setValueAtTime(0.001, now);
+      padGain.gain.linearRampToValueAtTime(state.padLevel * 0.14, now + 0.06);
+      const lp = audioCtx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 950;
+      padGain.connect(lp); padOut = lp;
+      lp.connect(masterGain);
+
+      getActiveChordNotes().forEach(m => {
+        const osc = audioCtx.createOscillator();
+        osc.type = 'sawtooth';
+        osc.frequency.value = midiToHz(m);
+        osc.connect(padGain);
+        osc.start(now);
+        padOscs.push(osc);
+      });
+    }
+
+    function triggerHarpNote(midi, zoneEl) {
+      initAudio();
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(midiToHz(midi), now);
+
+      const env = audioCtx.createGain();
+      env.gain.setValueAtTime(0.001, now);
+      env.gain.linearRampToValueAtTime(0.24, now + 0.008);
+      env.gain.exponentialRampToValueAtTime(0.0008, now + state.release);
+
+      osc.connect(env);
+      env.connect(masterGain);
+      osc.start(now);
+      osc.stop(now + state.release + 0.05);
+
+      const names = ['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'];
+      document.getElementById('strumReadout').textContent = names[midi % 12] + (Math.floor(midi / 12) - 1);
+      if (zoneEl) {
+        zoneEl.classList.add('lit');
+        setTimeout(() => zoneEl.classList.remove('lit'), 180);
+      }
+    }
+
+    // ---------- Backing band (sonic-band.js): the style sets the groove, the chords and the key ----------
+    let band = null, bandTimer = null, bandAbs = 0, bandT = 0, bandNoise = null;
+    const bandCore = {
+      ctx: () => audioCtx, out: () => masterGain, stepDur: () => 60 / state.bpm / 4,
+      noise: () => { if (!bandNoise) { bandNoise = audioCtx.createBuffer(1, audioCtx.sampleRate, audioCtx.sampleRate); const d = bandNoise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } return bandNoise; }
+    };
+    function follow(c) {
+      state.follow = c;
+      document.getElementById('activeChordBadge').textContent = c.name;
+      renderChordGrid(); renderStrumplate();
+    }
+    function bandTempo() { state.bpm = Math.max(65, Math.min(150, band.style().bpm)); document.getElementById('bpmSlider').value = state.bpm; document.getElementById('valBpm').textContent = state.bpm; }
+    function bandStep(abs, t) { band.step(abs, t); }   // named, so the tape deck can record it
+    function startBand() {
+      initAudio(); stopGroove(); bandAbs = 0; bandT = audioCtx.currentTime + 0.1; follow(band.chords()[0]); updatePad();
+      bandTimer = setInterval(() => {
+        if (bandT < audioCtx.currentTime - 0.25) { const miss = Math.ceil((audioCtx.currentTime - bandT) / bandCore.stepDur()); bandAbs += miss; bandT += miss * bandCore.stepDur(); }
+        while (bandT < audioCtx.currentTime + 0.12) { bandStep(bandAbs++, bandT); bandT += bandCore.stepDur(); }
+      }, 25);
+      document.getElementById('bandBtn').textContent = '❚❚ Stop the band';
+    }
+    function stopBand() {
+      if (!bandTimer) return;
+      clearInterval(bandTimer); bandTimer = null; state.follow = null;
+      document.getElementById('bandBtn').textContent = '▶ Start the band';
+    }
+    function stopGroove() { clearInterval(grooveTimer); state.grooveOn = false; document.getElementById('rhythmBtn').textContent = '▶ Add a bass line'; }
+
+    function selectChord(rIdx, qId) {
+      initAudio();
+      stopBand();
+      state.rootIdx = rIdx;
+      state.qualId = qId;
+      const qObj = QUALITIES.find(q => q.id === qId);
+      document.getElementById('activeChordBadge').textContent = `${ROOTS[rIdx].name} ${qObj.label}`;
+      recordedChords.push(getActiveChordNotes());
+      if (recordedChords.length > 16) recordedChords.shift();
+      renderChordGrid();
+      renderStrumplate();
+      updatePad();
+    }
+
+    let extraFeel = '5th';
+    function renderChordGrid() {
+      const grid = document.getElementById('chordGrid');
+      grid.innerHTML = '';
+      // Happy and sad stay on screen; the third row is whichever other feel you pick
+      const extras = QUALITIES.filter(q => q.id !== 'maj' && q.id !== 'min');
+      if (extras.some(q => q.id === state.qualId)) extraFeel = state.qualId;
+      QUALITIES.filter(q => !extras.includes(q) || q.id === extraFeel).forEach(q => {
+        const isExtra = extras.includes(q);
+        const feel = document.createElement(isExtra ? 'select' : 'div');
+        if (isExtra) {
+          feel.id = 'feelSelect'; feel.setAttribute('aria-label', 'Chord feel');
+          extras.forEach(x => feel.add(new Option(x.feel, x.id, false, x.id === q.id)));
+          feel.addEventListener('change', () => { extraFeel = feel.value; selectChord(state.rootIdx, extraFeel); });
+        } else feel.textContent = q.feel; feel.className = 'feel';
+        grid.appendChild(feel);
+        const row = document.createElement('div');
+        row.className = 'seven';
+        ROOTS.forEach((r, idx) => {
+          const active = !state.follow && state.rootIdx === idx && state.qualId === q.id;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = r.name + q.suffix;
+          btn.className = 'b' + (active ? ' on' : '');
+          btn.addEventListener('click', () => selectChord(idx, q.id));
+          row.appendChild(btn);
+        });
+        grid.appendChild(row);
+      });
+    }
+
+    function renderStrumplate() {
+      const plate = document.getElementById('strumplate');
+      plate.innerHTML = '';
+      const zones = getStrumZones();
+      const names = ['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'];
+      zones.slice().reverse().forEach((midi, revIdx) => {
+        const div = document.createElement('div');
+        div.dataset.zone = String(revIdx);
+        div.dataset.midi = String(midi);
+        div.className = 'zone';
+        div.innerHTML = `<span>${names[midi % 12]}${Math.floor(midi / 12) - 1}</span><i></i>`;
+        plate.appendChild(div);
+      });
+    }
+
+    function handleStrumPointer(e) {
+      const target = document.elementFromPoint(e.clientX, e.clientY);
+      const zone = target && target.closest ? target.closest('[data-zone]') : null;
+      if (!zone) return;
+      const zIdx = Number(zone.dataset.zone);
+      if (zIdx !== lastZone) {
+        lastZone = zIdx;
+        triggerHarpNote(Number(zone.dataset.midi), zone);
+      }
+    }
+
+    function tickGroove() {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const notes = getActiveChordNotes();
+      // Simple analog-style pulse bass + soft click
+      const bassOsc = audioCtx.createOscillator();
+      bassOsc.type = 'triangle';
+      bassOsc.frequency.value = midiToHz(notes[grooveStep % 2 === 0 ? 0 : Math.min(2, notes.length - 1)] - 12);
+      const bg = audioCtx.createGain();
+      bg.gain.setValueAtTime(0.001, now);
+      bg.gain.linearRampToValueAtTime(0.22, now + 0.01);
+      bg.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+      bassOsc.connect(bg); bg.connect(masterGain);
+      bassOsc.start(now); bassOsc.stop(now + 0.24);
+      grooveStep++;
+    }
+
+    function exportPatch() {
+      const patch = {
+        schemaVersion: '2.0.0',
+        lineage: { patchId: 'omni_' + Date.now().toString(36), originSynth: 'omninote_studio', createdAt: new Date().toISOString(), history: ['omninote_studio'] },
+        musicalContext: { rootHz: midiToHz(ROOTS[state.rootIdx].midi), mode: state.qualId.startsWith('min') ? 'minor' : 'major', bpm: state.bpm, beatsPerBar: 4 },
+        universalMacros: { energy: state.grooveOn ? 0.65 : 0.35, tension: state.qualId === '7th' ? 0.55 : 0.2, register: 1.0, balance: 0.1 },
+        nativeEngines: { omninote_studio: { ...state } }
+      };
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(patch, null, 2)], { type: 'application/json' }));
+      a.download = `omninote_${ROOTS[state.rootIdx].name}_${state.qualId}.synth.json`;
+      a.click();
+    }
+
+    function exportMidi() {
+      if (state.follow) { SonicExport.saveMidi({ bpm: state.bpm, tracks: band.midi(Math.max(64, band.steps())) }, 'chord-board-' + band.style().id + '.mid'); return; }
+      const chords = recordedChords.length ? recordedChords : [getActiveChordNotes()];
+      const ppq = 480, mpqn = Math.round(60000000 / state.bpm);
+      const vlq = v => { let out = [v & 0x7f]; v >>= 7; while (v > 0) { out.unshift((v & 0x7f) | 0x80); v >>= 7; } return out; };
+      const trk = [0x00, 0xff, 0x51, 0x03, (mpqn >> 16) & 255, (mpqn >> 8) & 255, mpqn & 255];
+      chords.forEach(ch => {
+        ch.forEach((m, i) => trk.push(...vlq(i === 0 ? 0 : 0), 0x90, m + 12, 88));
+        ch.forEach((m, i) => trk.push(...vlq(i === 0 ? ppq * 2 : 0), 0x80, m + 12, 0));
+      });
+      trk.push(0x00, 0xff, 0x2f, 0x00);
+      const len = trk.length;
+      const bytes = new Uint8Array([
+        0x4d,0x54,0x68,0x64, 0,0,0,6, 0,0, 0,1, (ppq>>8)&255, ppq&255,
+        0x4d,0x54,0x72,0x6b, (len>>>24)&255, (len>>>16)&255, (len>>>8)&255, len&255,
+        ...trk
+      ]);
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([bytes], { type: 'audio/midi' }));
+      a.download = `omninote_chords.mid`;
+      a.click();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      band = SonicBand.create({ core: bandCore, mount: document.getElementById('bandMount'), style: 'pop4', onChord: c => { if (bandTimer) follow(c); }, onChange: tempo => { if (tempo) bandTempo(); } });
+      document.querySelector('#bandMount option[value="free"]').parentNode.remove();   // "no band" makes no sense here
+      document.getElementById('bandBtn').addEventListener('click', () => { if (bandTimer) selectChord(state.rootIdx, state.qualId); else { bandTempo(); startBand(); } });
+      renderChordGrid();
+      renderStrumplate();
+
+      const plate = document.getElementById('strumplate');
+      plate.addEventListener('pointerdown', e => { strumDown = true; lastZone = -1; handleStrumPointer(e); });
+      plate.addEventListener('pointermove', e => { if (strumDown) handleStrumPointer(e); });
+      window.addEventListener('pointerup', () => { strumDown = false; lastZone = -1; });
+
+      document.getElementById('bpmSlider').addEventListener('input', e => { state.bpm = Number(e.target.value); document.getElementById('valBpm').textContent = state.bpm; });
+      document.getElementById('padSlider').addEventListener('input', e => { state.padLevel = Number(e.target.value) / 100; document.getElementById('valPad').textContent = `${e.target.value}%`; updatePad(); });
+      document.getElementById('relSlider').addEventListener('input', e => { state.release = Number(e.target.value); document.getElementById('valRel').textContent = `${state.release.toFixed(1)}s`; });
+
+      document.getElementById('chordHoldBtn').addEventListener('click', e => {
+        state.holdPad = !state.holdPad;
+        e.target.textContent = state.holdPad ? 'Background chord: on' : 'Background chord: off'; e.target.setAttribute('aria-pressed', state.holdPad);
+        updatePad();
+      });
+
+      document.getElementById('rhythmBtn').addEventListener('click', e => {
+        initAudio();
+        if (state.follow) selectChord(state.rootIdx, state.qualId);
+        state.grooveOn = !state.grooveOn;
+        clearInterval(grooveTimer);
+        if (state.grooveOn) {
+          e.target.textContent = '❚❚ Stop the bass line';
+          grooveTimer = setInterval(tickGroove, Math.round(60000 / state.bpm / 2));
+        } else {
+          e.target.textContent = '▶ Add a bass line';
+        }
+      });
+
+      document.addEventListener('keydown', e => {
+        if (e.key >= '1' && e.key <= '7') selectChord(Number(e.key) - 1, 'maj');
+      });
+
+      document.getElementById('exportPatchBtn').addEventListener('click', exportPatch);
+      document.getElementById('exportMidiBtn').addEventListener('click', exportMidi);
+    });
+  </script>
+
+<script src="sonic-export.js"></script>
+<!-- TRACKDECK_V3_START -->
+  <section id="trackDeckBar" class="border-t border-slate-800 bg-[#0b101b] px-3 py-2 text-xs">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span class="font-extrabold text-amber-300 uppercase tracking-wider text-[10px] mr-1">📼 Tape deck</span>
+        <button id="tdRecBtn" type="button" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold transition">● Record</button>
+        <button id="tdRedoBtn" type="button" class="hidden px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold transition">↻ Redo mine</button>
+        <button id="tdPlayBtn" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition">▶ Play</button>
+        <button id="tdShareBtn" type="button" class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-semibold transition">🔗 Send tape</button>
+        <label class="cursor-pointer px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 font-semibold transition">
+          📂 Load
+          <input id="tdLoadInput" type="file" accept=".mid,.midi,audio/midi,audio/x-midi,.json" class="hidden" />
+        </label>
+        <button id="tdExportBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold transition">⋯</button>
+      </div>
+      <span id="tdStatus" class="font-mono text-[11px] text-slate-400">Record a take, then add another synth</span>
+    </div>
+    <div id="tdLayersRow" class="max-w-7xl mx-auto flex flex-wrap items-center gap-1.5 mt-1.5"></div>
+  </section>
+<!-- TRACKDECK_V3_END -->
+<script src="sonic-stage.js"></script>
+<script src="sonic-tape-synths.js"></script>
+<script src="sonic-shelf.js"></script>
+<script src="sonic-tape.js"></script>
+</body>
+</html>

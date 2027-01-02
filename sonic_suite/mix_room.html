@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="robots" content="noindex">
+<title>Mixer — Sonic Suite</title>
+<script src="sonic-unlock.js"></script>
+<link rel="stylesheet" href="sonic-page.css" />
+<style>
+  :root { color-scheme: dark; --bg: #0b0f16; --panel: #131924; --panel2: #1d2533; --line: rgba(203,213,225,.18); --text: #f1f5f9; --dim: #a9b4c4; --accent: #fbbf24; }
+  .wrap { max-width: 1240px; } #trackDeckBar { display: none !important; } h1 small b { color: #fde68a; font-weight: 700; }
+  button.b, .mr select { min-height: 42px; font: 700 14px system-ui, sans-serif; } a.home { display: flex; align-items: center; min-height: 40px; }
+  .mr select { color: var(--text); background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 0 8px; max-width: 100%; }
+  .mr button:focus-visible, .mr select:focus-visible, .mr input:focus-visible { outline: 3px solid #60a5fa; outline-offset: 2px; }
+  .mr { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
+  @media (min-width: 900px) { .mr { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; } .mr .left { position: sticky; top: 8px; } }
+  .left, .right { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  #stage { position: relative; height: clamp(250px, 44vh, 430px); border-radius: 14px; background: #080b11; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+  #stage canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+  .dot { all: unset; position: absolute; left: 0; top: 0; width: 44px; height: 44px; margin: -22px 0 0 -22px; display: flex; align-items: center; justify-content: center; cursor: grab; touch-action: none; -webkit-touch-callout: none; }
+  .dot i { width: 24px; height: 24px; border-radius: 50%; background: var(--c); border: 2px solid #080b11; box-sizing: border-box; } .dot.on i { box-shadow: 0 0 0 3px #fff; } .dot.off { opacity: .35; } .dot:focus-visible { outline: 3px solid #60a5fa; border-radius: 50%; }
+  .dot span { position: absolute; top: 36px; left: 50%; transform: translateX(-50%); white-space: nowrap; max-width: 98px; overflow: hidden; text-overflow: ellipsis; font: 600 12px system-ui, sans-serif; color: #e2e8f0; text-shadow: 0 0 4px #000, 0 0 4px #000; pointer-events: none; }
+  #bars { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; margin-top: 10px; } @media (min-width: 600px) { #bars.many { grid-template-columns: repeat(16, minmax(0, 1fr)); } }
+  #bars button { all: unset; box-sizing: border-box; position: relative; min-height: 40px; text-align: center; font: 700 14px/40px system-ui, sans-serif; border-radius: 9px; background: var(--panel2); color: var(--dim); cursor: pointer; border: 2px solid transparent; line-height: 36px; }
+  #bars button.on { border-color: var(--accent); color: #fff; } #bars button.now { background: #334155; } #bars button.key::after { content: ""; position: absolute; left: 50%; bottom: 4px; width: 7px; height: 7px; margin-left: -4px; background: var(--accent); transform: rotate(45deg); }
+  .hint { margin: 8px 2px 0; } #say { min-height: 20px; margin: 0 2px; font-size: 14px; color: #fde68a; } #say:empty { display: none; }
+  .tk { border-top: 1px solid var(--line); padding: 6px 0; } .tk:first-child { border-top: 0; }
+  .tr { display: flex; align-items: center; gap: 8px; } .tr .nm { all: unset; flex: 0 1 122px; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 7px; cursor: pointer; font: 700 14px/1.15 system-ui, sans-serif; } .tr .nm i { flex: none; width: 13px; height: 13px; border-radius: 50%; background: var(--c); } .tr .nm em { font-style: normal; color: var(--dim); font-size: 11px; }
+  .lv { flex: 1 1 60px; min-width: 0; position: relative; } .lv input { width: 100%; height: 40px; margin: 0; accent-color: var(--c); touch-action: pan-y; } .lv u { position: absolute; left: 0; bottom: 3px; height: 3px; width: 100%; background: var(--c); border-radius: 2px; transform-origin: 0 0; transform: scaleX(0); pointer-events: none; }
+  .tr output { flex: none; width: 32px; text-align: right; font: 600 12px ui-monospace, Menlo, monospace; color: var(--dim); }
+  .sm { all: unset; flex: none; box-sizing: border-box; width: 40px; height: 40px; line-height: 38px; text-align: center; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); font: 800 14px/38px system-ui, sans-serif; cursor: pointer; } .sm[aria-pressed=true] { background: #fbbf24; color: #1c1402; } .sm.m[aria-pressed=true] { background: #f87171; }
+  @media (max-width: 480px) { .dot span { font-size: 11px; max-width: 74px; } .tr output { display: none; } .tr .nm { flex-basis: 104px; } .sm { width: 38px; } }
+  @media (max-width: 380px) { .tr { gap: 5px; } .tr .nm { flex-basis: 92px; font-size: 13px; } .sm { width: 36px; } }
+  .st { padding: 8px 0 6px; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 2px 18px; } .st label, .mx label { display: flex; align-items: center; gap: 8px; min-height: 42px; font: 600 13px system-ui, sans-serif; color: var(--dim); } .st label > span:first-child, .mx label > span:first-child { flex: 0 0 70px; } .st input, .mx input { flex: 1; min-width: 0; height: 40px; margin: 0; accent-color: var(--accent); touch-action: pan-y; } .st output, .mx output { flex: 0 0 46px; text-align: right; font: 600 12px ui-monospace, Menlo, monospace; color: var(--text); } .st select, .mx select { flex: 1; min-width: 0; }
+  .st h3, .panel h2 { grid-column: 1 / -1; margin: 6px 0 0; font: 800 14px system-ui, sans-serif; color: var(--text); } .panel h2 { margin: 0 0 4px; font-size: 16px; } .panel .row h2 { margin: 0; } .st .row { grid-column: 1 / -1; margin-top: 4px; }
+  .mx { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 2px 18px; } #vu { flex: 1 1 60px; height: 8px; min-width: 50px; border-radius: 4px; background: var(--panel2); overflow: hidden; } #vu i { display: block; height: 100%; background: #4ade80; transform-origin: 0 0; transform: scaleX(0); } #vu.hot i { background: #f87171; }
+  #none { padding: 26px 16px; text-align: center; } #none p { margin: 0 0 14px; font-size: 16px; line-height: 1.5; }
+</style>
+</head>
+<body>
+<script src="sonic-family.js"></script>
+<div class="wrap">
+  <header>
+    <h1>Mixer <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small id="which"></small></h1>
+    <div class="row"><button class="b" id="tapes" type="button">My tapes</button><a class="home" href="index.html">← All synths</a></div>
+  </header>
+  <section class="panel" id="none" hidden><p>Record something on a synth first, or pick one of your tapes. Then come back here to mix it.</p><div class="row" style="justify-content:center"><button class="b go" id="pick" type="button">My tapes</button><a class="b home" href="index.html">Pick a synth</a></div></section>
+  <div class="mr" id="room" hidden>
+    <div class="left">
+      <section class="panel">
+        <div class="row" style="margin-bottom:10px"><button class="b go" id="play" type="button" style="min-width:92px">▶ Play</button><select id="ears" aria-label="Listen"><option value="speakers">Listen: Speakers</option><option value="phone">Listen: Phone</option><option value="head">Listen: Headphones</option></select><button class="b" id="ab" type="button" aria-pressed="false">Without the mix</button><div id="vu" aria-hidden="true"><i></i></div></div>
+        <div id="stage"><canvas id="cv" aria-hidden="true"></canvas></div>
+        <div id="bars" role="group" aria-label="Bars"></div>
+        <div class="row" id="barRow" style="margin-top:8px" hidden><select id="how" aria-label="How it changes at this bar"><option value="0">Glide to here</option><option value="1">Jump here</option></select><button class="b" id="clear" type="button"></button></div>
+        <p class="hint" id="hint" role="status"></p>
+      </section>
+      <p id="say" role="status"></p>
+    </div>
+    <div class="right">
+      <section class="panel"><div class="row" style="justify-content:space-between"><h2>Tracks</h2><span class="row"><button class="b" id="start" type="button">Start me off</button><button class="b" id="undo" type="button" disabled>Undo</button></span></div><div id="tracks"></div></section>
+      <section class="panel"><h2>Whole mix</h2><div class="mx" id="mx"></div></section>
+      <div class="row"><button class="b" id="send" type="button" style="background:#1d4ed8;flex:1">Send</button><button class="b" id="dots" type="button" aria-label="More: save sound files and get help">⋯</button></div>
+    </div>
+  </div>
+  <div id="trackDeckBar"><button id="tdRecBtn" type="button">Record</button><button id="tdPlayBtn" type="button">Play</button><button id="tdShareBtn" type="button">Send</button><button id="tdExportBtn" type="button">More</button><input id="tdLoadInput" type="file" accept=".mid,.midi,.json"><span id="tdStatus"></span></div>
+</div>
+<script src="sonic-export.js"></script>
+<script src="sonic-stage.js"></script>
+<script src="sonic-tape-synths.js"></script>
+<script src="sonic-shelf.js"></script>
+<script src="sonic-mix.js"></script>
+<script>
+/* ============================================================
+   Mixer: mixes the tape that's open. The tape deck (sonic-tape.js) is on this page too, out of sight. It plays, saves and sends;
+   this page only changes layer.x and tape.mix. sonic-mix.js says what's in those, and makes the sound.
+   Bar 1 holds how the tape starts. With another bar picked, a move or a level goes in that layer's list of changes (x.k).
+   ============================================================ */
+var audioCtx = null;
+function initAudio() { if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); if (audioCtx.state !== 'running') audioCtx.resume(); }
+window.sonicMixRoom = { say: t => { document.getElementById('say').textContent = /Record|\+ New/.test(t) ? '' : t; }, changed: () => { if (window.SonicTape) changed(); } };
+const $ = (id) => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), HOME = SonicMix.HOME;
+const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; if (tag === 'button') e.type = 'button'; return e; };
+let R = null, ls = [], open = null, bar = 0, undo = [], tag = '', tagAt = 0, dots = [], rows = [], hold = null, drawing = null, soloed = [], live = false;
+const X = (L) => JSON.parse(JSON.stringify(L.x || {})), label = (L) => { const n = R.name(L), same = ls.filter(l => R.name(l) === n); return same.length > 1 ? n + ' ' + (same.indexOf(L) + 1) : n; };
+
+// ---------- changing things ----------
+function mark(t) {   // before a change. One drag is one step back.
+  const now = Date.now(); if (t && t === tag && now - tagAt < 1200) { tagAt = now; return; } tag = t; tagAt = now;
+  undo.push(JSON.stringify([ls.map(L => L.x || null), R.mix()])); if (undo.length > 20) undo.shift(); $('undo').disabled = false;
+}
+$('undo').onclick = () => { if (!undo.length) return; const [xs, m] = JSON.parse(undo.pop()); tag = ''; ls.forEach((L, i) => R.set(L, xs[i])); R.setMix(m); $('undo').disabled = !undo.length; build(); };
+function put(L, key, v) { const x = X(L); mark(ls.indexOf(L) + key); if (v == null) delete x[key]; else x[key] = v; R.set(L, x); }
+function here(L) { return SonicMix.at(Object.assign({}, L.x, { mv: undefined }), bar, bar); }   // as it's set at the picked bar, before any moving
+function change(L, lv, p) {   // a new level or place, at the picked bar
+  const x = X(L), was = here(L); lv = lv == null ? was.lv : lv; p = p || was.p; mark(ls.indexOf(L) + (p === was.p ? 'lv' : 'p') + bar);
+  if (!bar) { x.lv = lv; if (p !== was.p || x.p) x.p = p; }
+  else {
+    const k = x.k || [], i = k.findIndex(a => a[0] === bar); if (i < 0 && k.length >= 8) { $('say').textContent = 'A track can change at 8 bars. Clear one first.'; return; }
+    const jump = i >= 0 ? k[i][4] : +$('how').value; if (i >= 0) k.splice(i, 1); k.push([bar, lv, p[0], p[1], jump]); x.k = k;
+  }
+  if (p !== was.p && x.mv && x.mv.q) { delete x.mv; $('say').textContent = label(L) + ' stays where you put it now. Its line is gone.'; }
+  R.set(L, x);
+}
+
+// ---------- the stage ----------
+const cv = $('cv'), box = $('stage'), geo = () => { const w = box.clientWidth, h = box.clientHeight; return { w, h, cx: w / 2, cy: h / 2, rx: w / 2 - 38, ry: h / 2 - 34 }; };
+const toXY = (p, g) => [g.cx + p[0] * g.rx, g.cy - p[1] * g.ry];
+function fromEv(e) { const b = box.getBoundingClientRect(), g = geo(); let x = (e.clientX - b.left - g.cx) / g.rx, y = -(e.clientY - b.top - g.cy) / g.ry; const r = Math.hypot(x, y); if (r > 1) { x /= r; y /= r; } return [Math.round(x * 100) / 100, Math.round(y * 100) / 100]; }
+function paint() {
+  const g = geo(), r = Math.min(2, devicePixelRatio || 1), c = cv.getContext('2d'); if (!g.w) return; cv.width = g.w * r; cv.height = g.h * r; c.scale(r, r);
+  c.strokeStyle = 'rgba(148,163,184,.3)'; c.lineWidth = 1; [0.45, 1].forEach(k => { c.beginPath(); c.ellipse(g.cx, g.cy, g.rx * k, g.ry * k, 0, 0, 7); c.stroke(); });
+  c.fillStyle = '#94a3b8'; c.beginPath(); c.moveTo(g.cx, g.cy - 9); c.lineTo(g.cx + 7, g.cy + 7); c.lineTo(g.cx - 7, g.cy + 7); c.fill(); c.font = '600 12px system-ui,sans-serif'; c.textAlign = 'center'; c.fillText('you', g.cx, g.cy + 22); c.fillText('front', g.cx, 16); c.fillText('left', 18, g.cy + 4); c.fillText('right', g.w - 19, g.cy + 4);
+  ls.forEach(L => {   // drawn lines and circles
+    const x = L.x || {}; if (!x.mv) return; c.strokeStyle = R.color(L); c.globalAlpha = L === open ? .9 : .4; c.setLineDash([5, 6]); c.lineWidth = 2; c.beginPath();
+    if (x.mv.q) for (let i = 0; i < x.mv.q.length; i += 2) c.lineTo(...toXY([x.mv.q[i], x.mv.q[i + 1]], g)); else { const p = here(L).p, k = Math.max(.2, Math.hypot(p[0], p[1])); c.ellipse(g.cx, g.cy, g.rx * k, g.ry * k, 0, 0, 7); } c.stroke();
+  });
+  c.globalAlpha = 1; c.setLineDash([]); if (drawing && drawing.q.length) { c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); drawing.q.forEach(p => c.lineTo(...toXY(p, g))); c.stroke(); }
+}
+function sit() {   // the dots, where they are now
+  const g = geo(), M = R.engine(), on = SonicTape.isPlaying(), b = on ? R.where() : bar, gone = on ? R.gone() : 0;
+  const at = ls.map(L => hold && hold.L === L ? hold.p : SonicMix.at(Object.assign({}, L.x, on ? {} : L.x && L.x.mv && L.x.mv.q ? {} : { mv: undefined }), b, gone).p), key = at.map((p, i) => hold && hold.L === ls[i] || on && (ls[i].x || {}).mv ? 'm' + i : p[0].toFixed(2) + p[1].toFixed(2));
+  dots.forEach((d, i) => {   // tracks in the very same place are shown side by side, so you can get at each one
+    const q = toXY(at[i], g), same = key.map((k, j) => k === key[i] ? j : -1).filter(j => j >= 0), k = same.indexOf(i), across = Math.min(4, same.length), row = Math.floor(k / 4), inRow = Math.min(4, same.length - row * 4), gap = Math.min(104, (g.w - 60) / across);
+    if (same.length > 1) { q[0] = clamp(q[0], inRow * gap / 2, g.w - inRow * gap / 2) + (k % 4 - (inRow - 1) / 2) * gap; q[1] -= row * 46; } d.style.transform = 'translate(' + q[0] + 'px,' + q[1] + 'px)';
+  });
+}
+function makeDots() {
+  dots.forEach(d => d.remove());
+  dots = ls.map(L => {
+    const d = mk('button', 'dot'), i = mk('i'); d.style.setProperty('--c', R.color(L)); d.append(i, mk('span', '', label(L))); d.setAttribute('aria-label', label(L) + ' on the stage. Arrow keys move it'); box.append(d);
+    d.onpointerdown = (e) => { if (drawing) return; e.preventDefault(); d.focus({ preventScroll: true }); try { d.setPointerCapture(e.pointerId); } catch (x) {} hold = { L, p: null, from: [e.clientX, e.clientY], moved: false }; hold.p = SonicTape.isPlaying() && R.engine() && R.engine().where(L) ? R.engine().where(L).p : here(L).p; };
+    d.onpointermove = (e) => { if (!hold || hold.L !== L) return; if (!hold.moved && Math.hypot(e.clientX - hold.from[0], e.clientY - hold.from[1]) < 5) return; hold.moved = true; let p = fromEv(e); if (Math.hypot(p[0] - HOME[0], p[1] - HOME[1]) < .05) p = HOME.slice(); hold.p = p; change(L, null, p); sit(); live = true; };
+    d.onpointerup = d.onpointercancel = () => { if (!hold) return; const m = hold.moved; hold = null; if (!m) show(L); else { paint(); refresh(); } };
+    d.onkeydown = (e) => { const s = { ArrowLeft: [-.05, 0], ArrowRight: [.05, 0], ArrowUp: [0, .05], ArrowDown: [0, -.05] }[e.key]; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); show(L); return; } if (!s) return; e.preventDefault(); let p = here(L).p; p = [p[0] + s[0], p[1] + s[1]]; const r = Math.max(1, Math.hypot(p[0], p[1])); change(L, null, p.map(v => Math.round(v / r * 100) / 100)); sit(); paint(); refresh(); };
+    return d;
+  });
+}
+box.addEventListener('pointerdown', (e) => { if (!drawing) return; e.preventDefault(); try { box.setPointerCapture(e.pointerId); } catch (x) {} drawing.q = [fromEv(e)]; drawing.on = true; });
+box.addEventListener('pointermove', (e) => { if (!drawing || !drawing.on) return; const p = fromEv(e), l = drawing.q[drawing.q.length - 1]; if (Math.hypot(p[0] - l[0], p[1] - l[1]) > .025) { drawing.q.push(p); paint(); } });
+function drew() {
+  if (!drawing || !drawing.on) return; let q = drawing.q; const L = drawing.L; drawing = null;
+  if (q.length < 3) { $('say').textContent = 'That was too short. Pick Draw a line again.'; build(); return; }
+  if (q.length > 32) q = Array.from({ length: 32 }, (_, i) => q[Math.round(i * (q.length - 1) / 31)]);
+  const x = X(L); mark(); x.mv = { b: x.mv ? x.mv.b : 4, m: 1, q: [].concat(...q) }; R.set(L, x); $('say').textContent = label(L) + ' goes along your line. Press Play to hear it.'; build();
+}
+box.addEventListener('pointerup', drew); box.addEventListener('pointercancel', drew);
+
+// ---------- bars ----------
+function drawBars() {
+  const n = R.bars(), b = $('bars'); if (bar >= n) bar = 0; b.innerHTML = ''; b.className = n > 8 ? 'many' : '';
+  for (let i = 0; i < n; i++) { const x = mk('button', '', String(i + 1)); x.setAttribute('aria-label', 'Bar ' + (i + 1)); x.onclick = () => { bar = i; tag = ''; R.goTo(i); refresh(); sit(); paint(); }; b.append(x); } refresh();
+}
+function keyed() { return ls.filter(L => ((L.x || {}).k || []).some(k => k[0] === bar)); }
+$('how').onchange = () => { const a = keyed(); if (!a.length) return; mark(); a.forEach(L => { const x = X(L); x.k.forEach(k => { if (k[0] === bar) k[4] = +$('how').value; }); R.set(L, x); }); refresh(); };
+$('clear').onclick = () => { mark(); keyed().forEach(L => { const x = X(L); x.k = x.k.filter(k => k[0] !== bar); R.set(L, x); }); refresh(); sit(); };
+function refresh() {   // everything that shows a value
+  Array.from($('bars').children).forEach((b, i) => { b.classList.toggle('on', i === bar); b.classList.toggle('key', i > 0 && ls.some(L => ((L.x || {}).k || []).some(k => k[0] === i))); b.setAttribute('aria-pressed', String(i === bar)); });
+  const a = keyed(); $('barRow').hidden = !bar; $('clear').disabled = !a.length; $('clear').textContent = 'Clear bar ' + (bar + 1); if (a.length) $('how').value = String(a[0].x.k.filter(k => k[0] === bar)[0][4]);
+  $('hint').textContent = drawing ? 'Draw a line on the stage for ' + label(drawing.L) + ' to follow.' : R.bars() < 2 ? 'Drag a track to where you want to hear it.' : bar ? 'You’re on bar ' + (bar + 1) + '. Move a track or its slider and it changes there.' + (a.length ? ' Changing here: ' + a.map(label).join(', ') + '.' : '') : 'You’re on bar 1, how the tape starts. Drag tracks around. Tap another bar to change something later on.';
+  rows.forEach((r, i) => { const L = ls[i], v = here(L).lv; if (document.activeElement !== r.lv || !r.drag) r.lv.value = toPos(v); r.out.textContent = v <= -60 ? 'off' : (v > 0 ? '+' : '') + Math.round(v * 10) / 10; r.lv.setAttribute('aria-valuetext', v <= -60 ? 'off' : v + ' decibels'); r.s.setAttribute('aria-pressed', String(soloed.includes(L))); r.m.setAttribute('aria-pressed', String(!!L.m)); r.row.classList.toggle('on', L === open); dots[i].classList.toggle('on', L === open); dots[i].classList.toggle('off', !!L.m || (soloed.length > 0 && !soloed.includes(L))); });
+}
+
+// ---------- tracks ----------
+const toPos = (v) => v <= -60 ? 0 : v > 0 ? 80 + v / 6 * 20 : 80 * (1 - Math.pow(-v / 60, 1 / 1.7)), toDb = (p) => p < 1 ? -60 : p > 80 ? Math.round((p - 80) / 20 * 60) / 10 : p > 78 ? 0 : -Math.round(60 * Math.pow(1 - p / 80, 1.7) * 10) / 10;
+function slide(words, min, max, v, none, fmt, on) {
+  const l = mk('label'), i = mk('input'), o = mk('output'), tell = () => { o.textContent = fmt(+i.value); i.setAttribute('aria-valuetext', fmt(+i.value)); }; i.type = 'range'; i.min = min; i.max = max; i.step = 1; i.value = v; tell(); i.oninput = () => { tell(); on(+i.value); }; i.ondblclick = () => { i.value = none; i.oninput(); }; l.append(mk('span', '', words), i, o); return l;
+}
+function choose(words, opts, v, on) { const l = mk('label'), s = mk('select'); opts.forEach(o => s.append(new Option(o[1], o[0]))); s.value = String(v); s.onchange = () => on(s.value); l.append(mk('span', '', words), s); return l; }
+const tone = (v) => (v > 0 ? '+' : '') + v, pct = (v) => v ? String(v) : 'off', hz = (v) => v ? cutHz(v) + ' Hz' : 'off', cutHz = (v) => Math.round(40 * Math.pow(10, v / 100)), cutPos = (f) => f ? Math.round(100 * Math.log10(f / 40)) : 0;
+const PACE = [[.5, 'twice a bar'], [1, 'every bar'], [2, 'every 2 bars'], [4, 'every 4 bars'], [8, 'every 8 bars'], [16, 'every 16 bars'], [32, 'every 32 bars'], [64, 'every 64 bars'], [128, 'every 128 bars'], [256, 'every 256 bars']];
+function strip(L) {
+  const x = L.x || {}, d = mk('div', 'st'), add = (...a) => d.append(...a), h = (t) => add(mk('h3', '', t));
+  h('Tone'); add(slide('Low cut', 0, 100, cutPos(x.cut), 0, hz, v => put(L, 'cut', v ? cutHz(v) : null)), slide('Low', -12, 12, x.lo || 0, 0, tone, v => put(L, 'lo', v)), slide('Middle', -12, 12, x.mi || 0, 0, tone, v => put(L, 'mi', v)), slide('High', -12, 12, x.hi || 0, 0, tone, v => put(L, 'hi', v)), slide('Squeeze', 0, 100, x.sq || 0, 0, pct, v => put(L, 'sq', v)));
+  const others = ls.filter(l => l !== L && l.n && l.n.length), dk = others.filter(l => l.x && l.x.id && l.x.id === x.dk)[0];
+  if (others.length) add(choose('Dips for', [['', 'Nobody']].concat(others.map(l => [ls.indexOf(l), label(l)])), dk ? ls.indexOf(dk) : '', v => { mark(); dips(L, v === '' ? null : ls[+v]); }));
+  h('Space'); add(slide('Room', 0, 100, x.rm || 0, 0, pct, v => put(L, 'rm', v)), slide('Echo', 0, 100, x.ec || 0, 0, pct, v => put(L, 'ec', v)), slide('Width', 0, 200, x.w == null ? 100 : x.w, 100, String, v => put(L, 'w', v)));
+  const mv = x.mv, kind = !mv ? '' : mv.q ? 'line' : mv.c < 0 ? 'l' : 'r';
+  h('Moving'); add(choose('Moves', [['', 'Stays put'], ['r', 'Circles to the right'], ['l', 'Circles to the left'], ['line', kind === 'line' ? 'Along your line' : 'Draw a line…']].concat(kind === 'line' ? [['new', 'Draw a new line…']] : []), kind, v => {
+    if (v === 'line' || v === 'new') { drawing = { L, q: [] }; box.scrollIntoView({ block: 'nearest' }); refresh(); return; }
+    drawing = null; put(L, 'mv', v ? { b: mv ? mv.b : 8, c: v === 'l' ? -1 : 1 } : null); build();
+  }));
+  if (mv) { add(choose('Speed', PACE, mv.b, v => { const m = X(L).mv; m.b = +v; put(L, 'mv', m); })); if (mv.q) add(choose('Then', [[1, 'Goes back again'], [0, 'Starts over'], [2, 'Stops at the end']], mv.m, v => { const m = X(L).mv; m.m = +v; put(L, 'mv', m); })); }
+  const r = mk('div', 'row'), part = mk('button', 'b', 'Place each of its sounds'), res = mk('button', 'b', 'Reset this track'); if (!L.audio) r.append(part); r.append(res); part.onclick = () => R.parts(L);
+  res.onclick = () => { mark(); const id = x.id && ls.some(l => l.x && l.x.dk === x.id) ? { id: x.id } : null; R.set(L, id); build(); }; add(r); return d;
+}
+function dips(L, src) { const x = X(L); if (!src) { delete x.dk; R.set(L, x); return; } const s = X(src); if (!s.id) { do s.id = 1 + Math.floor(Math.random() * 9998); while (ls.some(l => l.x && l.x.id === s.id)); R.set(src, s); } x.dk = s.id; R.set(L, x); }
+function show(L) { open = open === L ? null : L; drawing = null; build(); const r = rows[ls.indexOf(L)]; if (open && r && innerWidth >= 900) r.row.scrollIntoView({ block: 'nearest' }); }
+function build() {
+  const t = $('tracks'); t.innerHTML = ''; if (!ls.includes(open)) open = null; soloed = soloed.filter(L => ls.includes(L));
+  rows = ls.map(L => {
+    const row = mk('div', 'tk'), tr = mk('div', 'tr'), nm = mk('button', 'nm'), w = mk('div', 'lv'), lv = mk('input'), u = mk('u'), out = mk('output'), s = mk('button', 'sm', 'S'), m = mk('button', 'sm m', 'M'), o = { row, lv, out, s, m, u }; row.style.setProperty('--c', R.color(L));
+    nm.append(mk('i'), mk('span', '', label(L)), mk('em', '', L === open ? '▾' : '▸')); nm.setAttribute('aria-expanded', String(L === open)); nm.setAttribute('aria-label', label(L) + ': tone, echo, moving'); nm.onclick = () => show(L);
+    lv.type = 'range'; lv.min = 0; lv.max = 100; lv.step = .5; lv.setAttribute('aria-label', 'Level of ' + label(L)); lv.oninput = () => { o.drag = true; change(L, toDb(+lv.value), null); refresh(); }; lv.onchange = () => { o.drag = false; refresh(); }; lv.ondblclick = () => { change(L, 0, null); o.drag = false; refresh(); };
+    s.setAttribute('aria-label', 'Solo ' + label(L)); s.title = 'Solo: hear only this'; s.onclick = () => { soloed = soloed.includes(L) ? soloed.filter(k => k !== L) : soloed.concat(L); if (R.engine()) R.engine().solo(soloed); refresh(); };
+    m.setAttribute('aria-label', 'Mute ' + label(L)); m.title = 'Mute'; m.onclick = () => { R.mute(L); refresh(); };
+    w.append(lv, u); tr.append(nm, w, out, s, m); row.append(tr); if (L === open) row.append(strip(L)); t.append(row); return o;
+  });
+  const m = R.mix(), M = (k, v) => { mark('mix' + k); const n = Object.assign({}, R.mix()); if (v == null) delete n[k]; else n[k] = v; R.setMix(n); }, mx = $('mx'); mx.innerHTML = '';
+  mx.append(choose('Room', [[0, 'Small room'], [1, 'Hall'], [2, 'Outdoors']], m.rk || 0, v => M('rk', +v)), choose('Echo', [[0, 'Quick'], [1, 'Bouncy'], [2, 'On the beat'], [3, 'Slow']], m.et == null ? 1 : m.et, v => M('et', +v)), slide('Glue', 0, 100, m.gl || 0, 0, pct, v => M('gl', v)), choose('Loudness', [[0, 'Natural'], [1, 'Loud']], m.ld || 0, v => M('ld', +v)));
+  refresh(); paint(); sit();
+}
+// A plain mix to work from: low things in the middle, the rest in pairs
+$('start').onclick = () => {
+  mark(); const avg = (L) => L.n && L.n.length ? L.n.reduce((s, n) => s + n[1], 0) / L.n.length : 60, drum = (L) => L.n && L.n.length && L.n.filter(n => n[4]).length > L.n.length / 2, ds = ls.filter(drum), rest = ls.filter(L => !drum(L)).sort((a, b) => avg(a) - avg(b)), bass = rest.length && avg(rest[0]) < 52 ? rest.shift() : null;
+  ds.forEach((L, i) => R.set(L, { lv: i ? -4 : 0, p: i ? [i % 2 ? .3 : -.3, .45] : null, id: (L.x || {}).id })); if (bass) { R.set(bass, { lv: -2, w: 40, id: (bass.x || {}).id }); }
+  const seats = [[-.5, .5], [.5, .5], [-.8, .1], [.8, .1], [-.4, .85], [.4, .85], [0, .95]];
+  rest.forEach((L, i) => { const alone = rest.length % 2 && i === rest.length - 1; R.set(L, { lv: -4 - (i > 1 ? 2 : 0), cut: 120, p: alone && rest.length > 1 ? seats[6] : seats[i % 7], rm: 15, id: (L.x || {}).id }); });
+  $('say').textContent = 'There’s a plain mix to start from. Now change it. Undo puts back what you had.'; build();
+};
+
+// ---------- playing ----------
+$('play').onclick = () => { if (SonicTape.isPlaying()) R.pause(); else R.play(); };
+$('ears').onchange = () => { initAudio(); const M = R.engine(); if (M) M.mode($('ears').value); $('say').textContent = { speakers: '', phone: 'This is what one small phone speaker plays: both sides together, and no deep bass.', head: 'Put headphones on. Tracks can be behind you now. Files you save like this only sound right on headphones.' }[$('ears').value]; };
+$('ab').onclick = () => { const M = R.engine(); if (!M) { $('say').textContent = 'Press Play first.'; return; } M.before(!M.before()); ab(); };
+function ab() { const M = R.engine(), b = !!(M && M.before()); $('ab').setAttribute('aria-pressed', String(b)); $('ab').textContent = b ? 'Back to the mix' : 'Without the mix'; $('ab').classList.toggle('on', b); }
+$('send').onclick = () => R.send(); $('dots').onclick = () => R.more(); $('tapes').onclick = $('pick').onclick = () => R.tapes();
+let running = false, wasBar = -1, tick = 0;
+function frame() {
+  const on = SonicTape.isPlaying(), M = R.engine(); if (!on) { running = false; rows.forEach(r => { r.u.style.transform = 'scaleX(0)'; }); $('vu').firstChild.style.transform = 'scaleX(0)'; Array.from($('bars').children).forEach(b => b.classList.remove('now')); wasBar = -1; sit(); return; }
+  requestAnimationFrame(frame); if (dots.length === ls.length) sit(); const b = Math.floor(R.where()); if (b !== wasBar) { Array.from($('bars').children).forEach((x, i) => x.classList.toggle('now', i === b)); wasBar = b; }
+  if (M && ++tick % 2) { const v = M.level(), f = (a) => 'scaleX(' + (a > .001 ? clamp(1 + Math.log10(a) / 2, 0, 1) : 0).toFixed(3) + ')'; $('vu').firstChild.style.transform = f(v); $('vu').classList.toggle('hot', v > .87); rows.forEach((r, i) => { if (ls[i]) r.u.style.transform = f(M.heat(ls[i])); }); }
+}
+function changed() {   // the deck redrew itself
+  R = SonicTape.room; if (!R) return; const now = R.layers(), n = now.length; $('none').hidden = !!n; $('room').hidden = !n; $('which').textContent = ''; if (n) { $('which').append('Mixing ', mk('b', '', R.title())); }
+  if (now.length !== ls.length || now.some((L, i) => L !== ls[i])) { ls = now.slice(); undo = []; $('undo').disabled = true; soloed = []; open = null; bar = Math.min(bar, R.bars() - 1); makeDots(); if (n) { drawBars(); build(); } }
+  else if (n) { if ($('bars').children.length !== R.bars()) drawBars(); refresh(); }
+  const on = SonicTape.isPlaying(), M = R.engine(); $('play').textContent = on ? '❚❚ Pause' : '▶ Play'; if (M && M.mode() !== $('ears').value) M.mode($('ears').value); ab(); if (M && !M.solo() && soloed.length) M.solo(soloed); if (on && !running) { running = true; frame(); }
+}
+addEventListener('resize', () => { if (ls.length) { paint(); sit(); } });
+document.addEventListener('keydown', (e) => {
+  if (document.querySelector('.st-sheet,.sx-menu,.sx-sheet,.sf-sheet,.hf-card,.sg-over') || !ls.length) return; if ((e.metaKey || e.ctrlKey) && e.key === 'z') { e.preventDefault(); $('undo').click(); return; }
+  if (e.key === ' ' && !/^(BUTTON|SELECT|A|TEXTAREA)$/.test(e.target.tagName) && !(e.target.tagName === 'INPUT' && e.target.type !== 'range')) { e.preventDefault(); $('play').click(); }
+});
+
+// ---------- liner notes ----------
+(function () {
+  const bar = document.querySelector('.hf-bar'), b = mk('button', 'hf-ln', 'Liner notes'); bar.insertBefore(b, bar.lastChild);
+  b.onclick = () => { if (window.MixNotes) return notes(); const s = mk('script'); s.src = 'mix-notes.js'; s.onload = notes; document.head.append(s); };
+  function notes() {
+    const c = mk('div', 'hf-card hf-notes'), box = mk('div'), row = mk('div', 'hf-row hf-end'), x = mk('button', '', 'Close'); c.setAttribute('role', 'dialog'); c.setAttribute('aria-modal', 'true'); c.setAttribute('aria-label', 'Liner notes');
+    MixNotes.forEach(([k, v]) => {
+      if (k === 'svg') { const f = mk('figure'); f.innerHTML = v; box.append(f); } else if (k === 'cap') box.append(mk('p', 'cap', v));
+      else if (k === 'ul' || k === 'ol') { const l = mk(k); v.forEach(t => l.append(mk('li', '', t))); if (k === 'ol') l.style.cssText = 'margin:4px 0 8px;padding-left:22px'; box.append(l); }
+      else if (k === 'list') { const l = mk('ul'); v.forEach(t => { const li = mk('li'); li.append(mk('strong', '', t[0]), ', ' + t[1] + ' (' + t[2] + ')'); l.append(li); }); box.append(l); } else box.append(mk(k, '', v));
+    });
+    const key = (e) => { e.stopPropagation(); if (e.key === 'Escape') shut(); }, shut = () => { c.remove(); document.removeEventListener('keydown', key, true); b.focus(); };
+    x.onclick = shut; c.onclick = (e) => { if (e.target === c) shut(); }; row.append(x); box.append(row); c.append(box); document.body.append(c); document.addEventListener('keydown', key, true); x.focus({ preventScroll: true }); box.scrollTop = 0;
+  }
+})();
+</script>
+<script src="sonic-tape.js"></script>
+<script>if (!SonicTape.room.layers().length) $('none').hidden = false; changed();</script>
+</body>
+</html>

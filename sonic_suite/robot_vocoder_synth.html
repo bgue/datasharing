@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>Robot Voice — Sonic Suite</title>
+  <script src="sonic-unlock.js"></script>
+<link rel="stylesheet" href="sonic-page.css">
+<style>
+  body { --accent: #2dd4bf; --bg: #070a0a; --panel: #111716; --panel2: #1d2827; --text: #ecfdf5; }
+  .bands { width: 100%; height: clamp(250px, 34vh, 420px); display: block; border-radius: 14px; background: #050808; }
+  .chords { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+  .chord { border-radius: 14px; height: 74px; transition: transform .06s; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--panel2); border: 2px solid var(--line); user-select: none; -webkit-user-select: none; touch-action: none; cursor: pointer; }
+  .chord b { font-size: 21px; } .chord span { font-size: 13px; color: var(--dim); }
+  .chord.on { border-color: var(--accent); background: rgba(45,212,191,.22); transform: scale(.97); }
+  .voices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .voices.three { grid-template-columns: repeat(3, minmax(0, 1fr)); } .voices button.b { min-height: 48px; font-size: 14px; padding: 6px 4px; } .voices button.b.on { background: var(--accent); color: #14101c; border-color: transparent; outline: 0; }
+  @media (min-width: 560px) { .voices { grid-template-columns: repeat(4, minmax(0, 1fr)); } } @media (min-width: 1000px) and (orientation: landscape) { section + section .voices:not(.three) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .pair { display: flex; gap: 8px; } .pair + .pair { margin-top: 8px; } .pair.hidden + .chords { margin-top: 10px; } .pair .go-big { flex: 1 1 0; min-width: 0; margin: 0; padding-left: 6px; padding-right: 6px; } #clipBtn { background: #be123c; color: #fff; } .pair .b { min-height: 48px; } .clip .go-big.on { background: #15803d; color: #fff; }
+  #wordsAt { margin: 0 0 10px; }
+  .go-big.live { background: #15803d; color: #fff; }
+  .hidden { display: none !important; } .keysonly { display: none; } @media (hover: hover) and (min-width: 700px) { .keysonly { display: block; } }
+  #settingsMount .sc-ctl { background: var(--panel2); flex: 1 1 100%; min-height: 44px; font-size: 13px; } #settingsMount .sc-ctl input { flex: 1; min-width: 0; accent-color: var(--accent); } #settingsMount .sc-ctl b { width: 30px; text-align: right; color: var(--text); }
+  #settingsMount .sp-ctl { flex: 1 1 130px; min-width: 0; min-height: 44px; font-size: 13px; } #settingsMount .sp-ctl input { flex: 1; min-width: 0; accent-color: var(--accent); }
+</style>
+<link rel="stylesheet" href="sonic-layout.css">
+</head>
+<body>
+<script src="sonic-family.js"></script>
+<div class="wrap two">
+  <header><h1>Robot Voice <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Talk or rap, live or recorded. A robot sings it back in chords.</small></h1><div class="row"><span class="badge">#32</span><a class="home" href="index.html">← All synths</a></div></header>
+
+  <section class="panel">
+    <canvas class="bands" id="bands" aria-label="A robot head that lights up when you talk"></canvas>
+    <div id="wordsAt" class="hidden"></div>
+    <div class="pair" id="ways"><button class="go-big" id="micBtn" type="button">🎤 Live mic</button><button class="go-big" id="clipBtn" type="button">● Record a clip</button></div>
+    <div class="pair clip hidden" id="clipRow"><button class="go-big" id="clipPlay" type="button">▶ Play clip</button><button class="b" id="clipEdit" type="button">Trim</button><button class="b" id="clipOff" type="button">Remove</button></div>
+    <div class="chords" id="chords"></div><span id="now" hidden></span>
+    <p class="hint" id="how" aria-live="polite"></p>
+    <p class="hint keysonly">On a keyboard, 1 to 6 play the chords.</p>
+  </section>
+
+  <section class="panel"><div class="voices" id="voiceRow"></div></section>
+
+  <section class="panel row">
+    <label class="t">Key <select id="keySel"></select></label>
+    <label class="t wide">Mood <select id="moodSel"><option value="0">Happy (major)</option><option value="1">Sad (minor)</option><option value="2">Simple (power chords)</option></select></label>
+  </section>
+
+  <section class="panel row" id="settingsMount" aria-label="Tempo"></section>
+
+<!-- TRACKDECK_V3_START -->
+  <section id="trackDeckBar" class="panel st-deck" aria-label="Tape deck">
+    <div class="st-row">
+      <span class="st-title">📼 Tape deck</span>
+      <button id="tdRecBtn" type="button">● Record</button>
+      <button id="tdRedoBtn" type="button" class="hidden">↻ Redo mine</button>
+      <button id="tdPlayBtn" type="button">▶ Play</button>
+      <button id="tdShareBtn" type="button">🔗 Send tape</button>
+      <label>📂 Load <input id="tdLoadInput" type="file" accept=".mid,.midi,audio/midi,audio/x-midi,.json" class="hidden" /></label>
+      <button id="tdExportBtn" type="button">⋯</button>
+    </div>
+    <div id="tdStatus">Record a take, then add another synth</div>
+    <div id="tdLayersRow"></div>
+  </section>
+<!-- TRACKDECK_V3_END -->
+</div>
+
+<script src="sonic-export.js"></script>
+<script src="sonic-space.js"></script>
+<script src="sonic-core.js"></script>
+<script src="sonic-mic.js"></script>
+<script src="sonic-clips.js"></script>
+<script>
+/* ============================================================
+   Robot Vocoder — Sonic Suite #32
+   16 analysis bands on the mic (bandpass -> rectify -> smooth)
+   control the volume of the same 16 bands of a chord carrier.
+   Loop events: a = chord (0..5), and 6 more if that tap started the clip from the top, b = length in steps.
+   A recorded clip goes through the same bands. Its name (*<id>, sonic-clips.js) is in the link as say=, so it goes along when a link or a tape is sent.
+   ============================================================ */
+const NOTE = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
+const MAJ = [0, 2, 4, 5, 7, 9, 11], MIN = [0, 2, 3, 5, 7, 8, 10];
+const DEGS = [[0, 3, 4, 5, 1, 2], [0, 5, 3, 6, 4, 2], [0, 3, 4, 5, 1, 2]];   // chord pads per mood, as scale degrees
+function chordName(c) { return NOTE[chordMidis(c)[1] % 12] + (mood === 2 ? '5' : mood ? ([0, 2, 4].includes(c) ? 'm' : '') : (c >= 3 ? 'm' : '')); }
+const CHORD_FEEL = [['home', 'open', 'tension', 'sad', 'soft', 'wistful'], ['home', 'big', 'sad', 'lift', 'tension', 'bright'], ['home', 'open', 'tension', 'low', 'step', 'high']];
+const VOICES = [
+  { name: '🤖 Robot', color: '#2dd4bf', type: 'sawtooth', det: [0, 0, 0, 0], lp: 9000 },
+  { name: '👥 Choir', color: '#a78bfa', type: 'sawtooth', det: [-8, 7, -5, 9], lp: 5000 },
+  { name: '🎛️ Organ', color: '#fbbf24', type: 'square', det: [0, 2, -2, 0], lp: 6000 },
+  { name: '👽 Alien', color: '#f472b6', type: 'sawtooth', det: [0, 0, 0, 0], lp: 8000, ring: true }
+];
+const NB = 16, FREQS = Array.from({ length: NB }, (_, i) => 130 * Math.pow(7000 / 130, i / (NB - 1)));
+let key = 0, mood = 0, chord = 0, held = false;
+
+function chordMidis(c) {
+  const s = mood === 1 ? MIN : MAJ, d = DEGS[mood][c];
+  const notes = [0, 2, 4].map(k => { const dd = d + k; return 48 + key + Math.floor(dd / 7) * 12 + s[dd % 7]; });
+  if (mood === 2) { notes[1] = notes[0] + 7; notes[2] = notes[0] + 12; }   // power chord: root, fifth, octave
+  return [notes[0] - 12].concat(notes);   // bass note + triad
+}
+const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+
+// ---------- Vocoder graph ----------
+let core, voc = null, mic = null;
+function buildVocoder(v = core.voice, c = chord, at) {   // at: when it starts, for a clip
+  const ctx = core.initAudio(), t0 = at || 0;
+  const V = VOICES[v];
+  const input = ctx.createGain(); input.gain.value = 2.5;
+  const carrier = ctx.createGain(); carrier.gain.value = 0.5;
+  const oscs = chordMidis(c).map((m, i) => { const o = ctx.createOscillator(); o.type = V.type; o.frequency.value = hz(m); o.detune.value = V.det[i]; o.connect(carrier); o.start(t0); return o; });
+  // a little noise so "s", "t", "k" come through
+  const ns = ctx.createBufferSource(); ns.buffer = core.noise(); ns.loop = true;
+  const ng = ctx.createGain(); ng.gain.value = 0.18; ns.connect(ng); ng.connect(carrier); ns.start(t0);
+  let carrierOut = carrier;
+  if (V.ring) {   // ring-mod wobble for the alien voice
+    const ring = ctx.createGain(); ring.gain.value = 0; const lfo = ctx.createOscillator(); lfo.frequency.value = 110; lfo.connect(ring.gain); lfo.start(t0); carrier.connect(ring); carrierOut = ring; oscs.push(lfo);
+  }
+  const outG = ctx.createGain(); outG.gain.value = 1.0;
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = V.lp; outG.connect(lp); lp.connect(core.out());
+  const rect = ctx.createWaveShaper(); const curve = new Float32Array(1024); for (let i = 0; i < 1024; i++) curve[i] = Math.abs(i / 511.5 - 1); rect.curve = curve;
+  const levels = [];
+  FREQS.forEach((f, i) => {
+    const q = 7;
+    const a1 = ctx.createBiquadFilter(); a1.type = 'bandpass'; a1.frequency.value = f; a1.Q.value = q;
+    const a2 = ctx.createBiquadFilter(); a2.type = 'bandpass'; a2.frequency.value = f; a2.Q.value = q;
+    const r = ctx.createWaveShaper(); r.curve = curve;
+    const sm = ctx.createBiquadFilter(); sm.type = 'lowpass'; sm.frequency.value = 28;
+    const amt = ctx.createGain(); amt.gain.value = 14 * (1 + i / NB);   // tilt: highs are quieter in voices
+    input.connect(a1); a1.connect(a2); a2.connect(r); r.connect(sm); sm.connect(amt);
+    const c1 = ctx.createBiquadFilter(); c1.type = 'bandpass'; c1.frequency.value = f; c1.Q.value = q;
+    const vca = ctx.createGain(); vca.gain.value = 0;
+    carrierOut.connect(c1); c1.connect(vca); amt.connect(vca.gain); vca.connect(outG);
+    const an = ctx.createAnalyser(); an.fftSize = 32; sm.connect(an); levels.push(an);
+  });
+  return { input, oscs, ns, outG, levels, voice: v };
+}
+function sing(v, c, t) { const ms = chordMidis(c); v.oscs.forEach((o, i) => { if (i < ms.length) o.frequency.setTargetAtTime(hz(ms[i]), t, 0.015); }); }
+
+// ---------- A recorded clip, through the same vocoder ----------
+// A chord starts the clip. Another chord while it plays only changes the notes under it. The same chord again starts it over.
+const C = window.SonicClips, runs = {}; let clip = '', ready = false, lost = false, round = false, maker = null, seen = null, tryOut = null;
+function clipBuf(ctx, whole) {   // whole: with quiet added at the end, so it comes round on a beat
+  const d = C._pcm(clip), beat = core.stepDur() * 4, n = whole ? Math.ceil(d.length / 32000 / beat - 0.05) * beat * 32000 : 0, b = ctx.createBuffer(1, Math.max(d.length, Math.round(n)), 32000); b.getChannelData(0).set(d); return b;
+}
+function endRun(v, t) {
+  const r = runs[v]; if (!r) return; delete runs[v]; r.voc.outG.gain.setTargetAtTime(0, t, 0.02); [r.src, r.voc.ns].concat(r.voc.oscs).forEach((n) => { try { n.stop(t + 0.15); } catch (e) {} });
+}
+function startRun(v, c, t, loop) {
+  endRun(v, t); const ctx = core.ctx(), b = clipBuf(ctx, loop), voc = buildVocoder(v, c, t), src = ctx.createBufferSource(), g = ctx.createGain(), end = loop ? Infinity : t + b.duration;
+  src.buffer = b; src.loop = !!loop; g.gain.value = 0.17; src.connect(g); g.connect(voc.input); src.start(t); if (!loop) [voc.ns].concat(voc.oscs).forEach((n) => n.stop(end + 0.3));
+  src.onended = () => setTimeout(() => { try { voc.input.disconnect(); voc.outG.disconnect(); } catch (e) {} if (runs[v] && runs[v].voc === voc) delete runs[v]; if (seen === voc) seen = null; }, 400);
+  runs[v] = { voc, src, c, end, loop }; seen = voc;
+}
+function words(v, c, t, top) {   // top: start the clip again whatever it's doing. -> did it start?
+  const r = runs[v]; if (!top && r && t < r.end - 0.03 && (r.loop || r.c !== c)) { r.c = c; sing(r.voc, c, t); return false; } startRun(v, c, t); return true;
+}
+function alone(v, c) { const t = core.initAudio().currentTime; Object.keys(runs).forEach((k) => { if (+k !== v) endRun(k, t); }); if (round && !runs[v]) { startRun(v, c, t + 0.02, true); return false; } return words(v, c, t); }   // one voice at a time when you're the one playing
+function hushClip() { round = false; if (core && core.ctx()) Object.keys(runs).forEach((v) => endRun(v, core.ctx().currentTime)); paintClip(); }
+async function setClip(ref) {
+  hushClip(); clip = C && C.is(ref) ? ref : ''; ready = lost = false; paintClip(); if (!clip) return; const me = clip, ok = await C.load(me); if (me !== clip) return; ready = ok; lost = !ok; paintClip(ok ? '' : 'The clip didn’t load. Check your connection and open this again.');
+}
+function paintClip(msg) {
+  const $ = (id) => document.getElementById(id); $('clipRow').classList.toggle('hidden', !clip || !!maker); $('ways').classList.toggle('hidden', !!maker); $('wordsAt').classList.toggle('hidden', !maker); $('clipBtn').textContent = clip ? '● New clip' : '● Record a clip'; $('clipPlay').disabled = $('clipEdit').disabled = !ready; $('clipPlay').textContent = round ? '■ Stop' : clip && !ready && !lost ? 'Loading…' : '▶ Play clip'; $('clipPlay').classList.toggle('on', round);
+  $('how').textContent = msg || (maker ? 'Tap the chords and voices while it plays to try them on your clip.' : mic ? 'Hold a chord and talk. When you let go, the robot stays on that chord. Use headphones, or the robot hears itself.' : clip ? 'Tap a chord to hear your clip. Tap another one while it plays and the notes change. If you send this, your clip goes with it.' : 'Talk live, or record a clip and play it with the chords. For live, use headphones, or the robot hears itself.');
+}
+function playRound() { if (round) return hushClip(); if (mic) toggleMic(); const t = core.initAudio().currentTime + 0.03; round = true; startRun(core.voice, chord, t, true); paintClip(); }
+function dropTry() { const v = tryOut; tryOut = null; if (!v) return; const t = core.ctx().currentTime; v.outG.gain.setTargetAtTime(0, t, 0.02); v.oscs.concat(v.ns).forEach((o) => { try { o.stop(t + 0.15); } catch (e) {} }); setTimeout(() => { try { v.input.disconnect(); v.outG.disconnect(); } catch (e) {} }, 400); if (seen === v) seen = null; }
+function openMaker(from) {
+  if (maker || !C) return; if (window.SonicTape && SonicTape.recording()) return core.toast('You’re recording a tape. Try again when it’s done.'); if (core.isPlaying()) core.stop(); hushClip(); if (mic) toggleMic();
+  const at = document.getElementById('wordsAt'), pre = core.initAudio().createGain(), join = () => { dropTry(); tryOut = buildVocoder(); seen = tryOut; pre.disconnect(); pre.connect(tryOut.input); }; pre.gain.value = 0.21; join();
+  const done = () => { const m = maker; maker = null; m.close(); dropTry(); at.innerHTML = ''; paintClip(); };
+  maker = C.maker(at, { ctx: () => core.initAudio(), out: () => pre, color: '#2dd4bf', from, start: !from, name: from ? 'Robot clip' : '', use: from ? 'Done' : 'Use this clip', onUse: (ref) => { done(); setClip(ref).then(() => { if (ready) words(core.voice, chord, core.initAudio().currentTime); }); core.save(); } }); maker.join = join;
+  const x = document.createElement('button'); x.type = 'button'; x.className = 'b'; x.textContent = 'Cancel'; x.style.marginTop = '8px'; x.onclick = done; at.appendChild(x); paintClip();
+}
+function teardown() {
+  if (!voc) return;
+  const t = core.ctx().currentTime;
+  voc.outG.gain.setTargetAtTime(0, t, 0.03);
+  voc.oscs.forEach(o => o.stop(t + 0.2)); voc.ns.stop(t + 0.2);
+  const old = voc; setTimeout(() => { try { old.input.disconnect(); old.outG.disconnect(); } catch (e) {} }, 400);
+  voc = null;
+}
+function setCarrier(c, t) {
+  chord = c;
+  if (voc) sing(voc, c, t || core.ctx().currentTime); if (tryOut) sing(tryOut, c, t || core.ctx().currentTime);
+  document.getElementById('now').textContent = 'Chord: ' + chordName(c);
+  litChords();
+}
+
+async function toggleMic() {
+  const btn = document.getElementById('micBtn');
+  if (mic) { mic.close(); mic = null; teardown(); btn.textContent = '🎤 Live mic'; btn.classList.remove('live'); paintClip(); return; }
+  hushClip();
+  core.initAudio();
+  btn.textContent = 'Starting…'; btn.disabled = true;   // a second tap would open a second mic
+  try { mic = await SonicMic.open(core.ctx(), { echoCancellation: true, block: 1024 }); }
+  catch (e) { btn.textContent = '🎤 Live mic'; core.toast('Microphone blocked: allow it in Settings'); return; }
+  finally { btn.disabled = false; }
+  voc = buildVocoder();
+  core.ctx().createMediaStreamSource(mic.stream).connect(voc.input);
+  btn.textContent = '■ Mic off'; btn.classList.add('live'); paintClip();
+}
+document.getElementById('micBtn').onclick = toggleMic;
+document.getElementById('clipBtn').onclick = () => openMaker(); document.getElementById('clipEdit').onclick = () => openMaker(clip); document.getElementById('clipPlay').onclick = playRound;
+document.getElementById('clipOff').onclick = () => { setClip(''); core.save(); };
+document.addEventListener('visibilitychange', () => { if (document.hidden && round) hushClip(); });
+
+// ---------- Robot "ahh" for loops and mic-less play ----------
+function robotChord(voice, c, t, dur, vel) {
+  const ctx = core.ctx(); if (!ctx) return;
+  t = Math.max(t, ctx.currentTime);
+  const V = VOICES[voice], g = ctx.createGain(), mix = ctx.createGain();
+  const forms = [[700, 10, 1], [1150, 12, 0.6], [2500, 14, 0.3]];   // "ahh"
+  forms.forEach(([f, q, a]) => {
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.setValueAtTime(f * 0.55, t); bp.frequency.linearRampToValueAtTime(f, t + 0.12); bp.Q.value = q;
+    const ag = ctx.createGain(); ag.gain.value = a * 4; mix.connect(bp); bp.connect(ag); ag.connect(g);
+  });
+  const srcs = [];
+  chordMidis(c).forEach((m, i) => {
+    const o = ctx.createOscillator(); o.type = V.type; o.frequency.value = hz(m); o.detune.value = V.det[i]; o.connect(mix); o.start(t); srcs.push(o);
+    if (V.ring) { const l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = 6; lg.gain.value = 30; l.connect(lg); lg.connect(o.detune); l.start(t); srcs.push(l); }
+  });
+  const pk = (mic ? 0.08 : 0.16) * vel;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(pk, t + 0.04);
+  g.connect(core.out());
+  const release = (end) => {
+    end = Math.max(end, t + 0.06);
+    g.gain.cancelScheduledValues(end); g.gain.setValueAtTime(pk, end); g.gain.linearRampToValueAtTime(0, end + 0.2);
+    srcs.forEach(o => o.stop(end + 0.3));
+  };
+  if (dur != null) release(t + dur);
+  return { release };
+}
+
+// ---------- Chord pads ----------
+let rec = null, padT0 = 0;
+function chordDown(c) {
+  const ctx = core.initAudio();
+  chordUp();
+  held = true; setCarrier(c);
+  padT0 = ctx.currentTime;
+  let top = false; if (!mic && ready && !maker) top = alone(core.voice, c);
+  else if (!mic && !maker) padNote = robotChord(core.voice, c, ctx.currentTime, null, 1);
+  rec = maker ? null : core.hit({ a: top ? c + 6 : c, b: 1 });
+}
+let padNote = null;
+function chordUp() {
+  if (!held) return;
+  held = false;
+  const ctx = core.ctx(), dur = ctx.currentTime - padT0;
+  if (rec) rec.b = Math.max(1, Math.min(32, Math.round(dur / core.stepDur())));
+  if (padNote) padNote.release(ctx.currentTime);
+  padNote = null; rec = null; litChords();
+}
+function buildChords() {
+  const wrap = document.getElementById('chords'); wrap.innerHTML = '';
+  for (let c = 0; c < 6; c++) {
+    const el = document.createElement('div'); el.className = 'chord'; el.dataset.c = c;
+    el.innerHTML = `<b>${chordName(c)}</b><span>${CHORD_FEEL[mood][c]}</span>`;
+    el.addEventListener('pointerdown', (e) => { e.preventDefault(); chordDown(c); });
+    wrap.appendChild(el);
+  }
+}
+['pointerup', 'pointercancel'].forEach(ev => document.addEventListener(ev, chordUp));
+function litChords() { document.querySelectorAll('.chord').forEach(el => el.classList.toggle('on', +el.dataset.c === chord)); }
+document.addEventListener('keydown', (e) => {
+  if (e.repeat || /INPUT|SELECT/.test(e.target.tagName)) return;
+  const i = '123456'.indexOf(e.key); if (i >= 0) { e.preventDefault(); chordDown(i); }
+});
+document.addEventListener('keyup', (e) => { if ('123456'.includes(e.key)) chordUp(); });
+
+// ---------- The robot: a helmet whose visor lights show the voice bands ----------
+const bands = document.getElementById('bands'), bctx = bands.getContext('2d'), tmp = new Float32Array(32);
+const lv = new Float32Array(NB);
+let lastChordDrawn = -1, spark = 0, blinkAt = performance.now() + 2500;
+function rr(c, x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+function hexA(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; }
+function draw() {
+  const dpr = Math.min(2, window.devicePixelRatio || 1), w = bands.clientWidth, h = bands.clientHeight, now = performance.now();
+  if (bands.width !== Math.round(w * dpr) || bands.height !== Math.round(h * dpr)) { bands.width = Math.round(w * dpr); bands.height = Math.round(h * dpr); }
+  const c = bctx; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+  const vi = core.voice, col = VOICES[vi].color;
+  // levels
+  let loud = 0;
+  for (let i = 0; i < NB; i++) {
+    let v = 0;
+    const on = voc || seen; if (on) { on.levels[i].getFloatTimeDomainData(tmp); v = Math.min(1, tmp[tmp.length - 1] * 9 * (1 + i / NB)); }
+    v = Math.max(v, draw.ghost[i] || 0); draw.ghost[i] = (draw.ghost[i] || 0) * 0.9;
+    lv[i] = Math.max(v, lv[i] * 0.8); loud = Math.max(loud, lv[i]);
+  }
+  if (chord !== lastChordDrawn) { spark = 1; lastChordDrawn = chord; }
+  // backdrop: lab wall with a glow behind the head
+  const bg = c.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, '#0b1414'); bg.addColorStop(1, '#040707');
+  c.fillStyle = bg; c.fillRect(0, 0, w, h);
+  const halo = c.createRadialGradient(w / 2, h * 0.5, 10, w / 2, h * 0.5, h * 0.75);
+  halo.addColorStop(0, hexA(col, 0.12 + loud * 0.25)); halo.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = halo; c.fillRect(0, 0, w, h);
+  c.strokeStyle = 'rgba(148,163,184,.06)'; c.lineWidth = 1;
+  for (let x = 12; x < w; x += 24) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke(); }
+
+  // helmet: a polished shell with a dark glass visor. The lights behind the glass are the voice bands.
+  const H = h * 0.8, W = Math.min(w * 0.62, H * 1.02), y0 = h * 0.15 + Math.sin(now / 700) * 2 - loud * 3;
+  const X = u => w / 2 + u * W / 2, Y = v => y0 + v * H;
+  const shell = () => { c.beginPath(); c.moveTo(X(-1), Y(.5)); c.bezierCurveTo(X(-1), Y(.16), X(-.62), Y(0), X(0), Y(0)); c.bezierCurveTo(X(.62), Y(0), X(1), Y(.16), X(1), Y(.5)); c.bezierCurveTo(X(1), Y(.64), X(.96), Y(.74), X(.86), Y(.83)); c.bezierCurveTo(X(.76), Y(.94), X(.6), Y(1), X(.4), Y(1)); c.lineTo(X(-.4), Y(1)); c.bezierCurveTo(X(-.6), Y(1), X(-.76), Y(.94), X(-.86), Y(.83)); c.bezierCurveTo(X(-.96), Y(.74), X(-1), Y(.64), X(-1), Y(.5)); c.closePath(); };
+  const visor = (g) => { c.beginPath(); c.moveTo(X(-.9 - g), Y(.33 - g / 2)); c.quadraticCurveTo(X(0), Y(.21 - g), X(.9 + g), Y(.33 - g / 2)); c.bezierCurveTo(X(.97 + g), Y(.45), X(.95 + g), Y(.6), X(.82 + g), Y(.68 + g / 2)); c.quadraticCurveTo(X(0), Y(.78 + g), X(-.82 - g), Y(.68 + g / 2)); c.bezierCurveTo(X(-.95 - g), Y(.6), X(-.97 - g), Y(.45), X(-.9 - g), Y(.33 - g / 2)); c.closePath(); };
+  if (vi === 2) for (let i = 0; i < 7; i++) {   // organ: pipes behind the helmet
+    const pw = W * 0.08, px = w / 2 - pw * 3.5 + i * pw, ph = H * (0.17 - 0.03 * Math.abs(3 - i)) * (1 + lv[i * 2] * 0.2), g = c.createLinearGradient(px, 0, px + pw, 0); g.addColorStop(0, '#78350f'); g.addColorStop(0.5, '#fde68a'); g.addColorStop(1, '#92400e'); c.fillStyle = g; rr(c, px + 1, y0 - ph + H * .05, pw - 2, ph + H * .06, 2); c.fill();
+  }
+  if (vi === 1) { c.save(); c.strokeStyle = hexA('#fde68a', 0.8); c.lineWidth = 3; c.shadowColor = '#fde68a'; c.shadowBlur = 12; c.beginPath(); c.ellipse(w / 2, y0 - H * 0.06, W * 0.3, H * 0.045, 0, 0, Math.PI * 2); c.stroke(); c.restore(); }   // choir halo
+  // ear discs, half behind the shell
+  [-1, 1].forEach(s => {
+    const ex = X(s * 1.01), ey = Y(.5), g = c.createLinearGradient(0, ey - H * .16, 0, ey + H * .16); g.addColorStop(0, '#f1f5f9'); g.addColorStop(.5, '#64748b'); g.addColorStop(1, '#1e293b');
+    c.fillStyle = g; c.beginPath(); c.ellipse(ex, ey, W * .06, H * .16, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = hexA(col, 0.35 + lv[s > 0 ? 12 : 3] * 0.65); c.beginPath(); c.ellipse(ex + s * W * .025, ey, W * .014, H * .07, 0, 0, Math.PI * 2); c.fill();
+  });
+  // shell: bright sky, a dark horizon, light again under it
+  const sh = c.createLinearGradient(0, Y(0), 0, Y(1));
+  [[0, '#f8fafc'], [.12, '#cbd5e1'], [.27, '#94a3b8'], [.3, '#475569'], [.55, '#334155'], [.74, '#1e293b'], [.78, '#cbd5e1'], [.88, '#94a3b8'], [1, '#334155']].forEach(q => sh.addColorStop(q[0], q[1]));
+  c.save(); c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = 18; c.shadowOffsetY = 8; c.fillStyle = sh; shell(); c.fill(); c.restore();
+  c.save(); shell(); c.clip();
+  const side = c.createLinearGradient(X(-1), 0, X(1), 0); [[0, 'rgba(2,6,23,.7)'], [.16, 'rgba(2,6,23,0)'], [.3, 'rgba(255,255,255,.35)'], [.42, 'rgba(255,255,255,0)'], [.84, 'rgba(2,6,23,0)'], [1, 'rgba(2,6,23,.75)']].forEach(q => side.addColorStop(q[0], q[1]));
+  c.fillStyle = side; c.fillRect(X(-1), Y(0), W, H);
+  c.fillStyle = hexA(col, .1 + loud * .2); c.fillRect(X(-1), Y(.7), W, H * .3);   // the lights shine on the chin
+  c.strokeStyle = 'rgba(15,23,42,.55)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(X(-.5), Y(.76)); c.lineTo(X(-.34), Y(1)); c.moveTo(X(.5), Y(.76)); c.lineTo(X(.34), Y(1)); c.stroke();
+  c.fillStyle = 'rgba(2,6,23,.8)'; for (let i = 0; i < 3; i++) { rr(c, X(-.2 + i * .02), Y(.835 + i * .045), W * (.2 - i * .02), H * .018, 3); c.fill(); }
+  c.restore();
+  c.strokeStyle = 'rgba(255,255,255,.4)'; c.lineWidth = 1.5; shell(); c.stroke();
+  // visor
+  c.fillStyle = '#0b1220'; visor(.03); c.fill();
+  const gl = c.createLinearGradient(0, Y(.25), 0, Y(.75)); gl.addColorStop(0, '#1b2433'); gl.addColorStop(.4, '#05080d'); gl.addColorStop(1, '#020305');
+  c.fillStyle = gl; visor(0); c.fill();
+  c.save(); visor(0); c.clip();
+  // the lights: eyes while it waits, the voice bands while it sings
+  if (now > blinkAt + 140) blinkAt = now + 1800 + Math.random() * 3000;
+  const shut = now > blinkAt, cols = NB * 2 - 1, rows = 9, sx = W * .8 / cols, sy = H * .36 / rows, r = Math.min(sx, sy) * .36, look = Math.round(Math.sin(now / 1600) * 1.4), mid = (cols - 1) / 2, talk = loud > .08;
+  const eyes = vi === 3 ? [-8, 0, 8] : [-7, 7];
+  for (let i = 0; i < cols; i++) {
+    const b = i >> 1, v = i % 2 ? (lv[b] + lv[Math.min(NB - 1, b + 1)]) / 2 : lv[b], u = (i - mid) / mid;
+    for (let k = 0; k < rows; k++) {
+      const dy = k - (rows - 1) / 2; let on;
+      if (talk) on = Math.abs(dy) <= v * (rows / 2);
+      else on = eyes.some(e => { const dx = i - mid - e - look; return shut ? Math.abs(dx) <= 2 && dy === 0 : vi === 0 ? Math.abs(dx) <= 2 && Math.abs(dy) <= 1 : dx * dx / 6 + dy * dy / 5 <= 1; });
+      c.fillStyle = on ? col : 'rgba(148,163,184,.09)'; c.beginPath(); c.arc(w / 2 + (i - mid) * sx, Y(.485) + dy * sy - (1 - u * u) * H * .012, on ? r * 1.15 : r, 0, Math.PI * 2);
+      if (on) { c.save(); c.shadowColor = col; c.shadowBlur = 7; c.fill(); c.restore(); } else c.fill();
+    }
+  }
+  // reflections, and a flash that crosses the glass when the chord changes
+  c.fillStyle = 'rgba(255,255,255,.07)'; c.beginPath(); c.moveTo(X(-.72), Y(.2)); c.lineTo(X(-.42), Y(.2)); c.lineTo(X(-.62), Y(.8)); c.lineTo(X(-.92), Y(.8)); c.fill();
+  if (spark > .03) { const f = X(1.4 - spark * 2.6), g = c.createLinearGradient(f - W * .14, 0, f + W * .14, 0); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(.5, `rgba(255,255,255,${.5 * Math.min(1, spark * 2)})`); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(X(-1), Y(.2), W, H * .6); }
+  c.restore();
+  c.strokeStyle = 'rgba(255,255,255,.28)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(X(-.88), Y(.335)); c.quadraticCurveTo(X(0), Y(.215), X(.88), Y(.335)); c.stroke();
+  // chest screen: current chord, like a status LED
+  c.save(); c.font = '800 14px system-ui, sans-serif'; c.textAlign = 'center';
+  const label = chordName(chord) + (mic ? '  Listening' : '');
+  c.textAlign = 'left'; const tw = c.measureText(label).width + 20, ty = 24;
+  c.fillStyle = 'rgba(0,0,0,.55)'; rr(c, 10, ty - 15, tw, 22, 11); c.fill();
+  c.fillStyle = mic ? '#86efac' : col; c.fillText(label, 20, ty);
+  c.restore();
+  if (held && !mic && !ready && !maker) ghostChord();   // the robot "sings" while a pad is held
+  spark *= 0.9;
+  requestAnimationFrame(draw);
+}
+
+draw.ghost = [];
+function ghostChord() { const t = performance.now() / 110; for (let i = 0; i < NB; i++) draw.ghost[i] = Math.max(draw.ghost[i] || 0, (0.3 + 0.45 * Math.exp(-((i - 5) ** 2) / 10)) * (0.75 + 0.25 * Math.sin(t + i * 0.7))); }
+
+// ---------- Controls ----------
+const keySel = document.getElementById('keySel'), moodSel = document.getElementById('moodSel');
+NOTE.forEach((n, i) => keySel.add(new Option(n, i)));
+function syncSel() { keySel.value = key; moodSel.value = mood; }
+keySel.onchange = () => { key = +keySel.value; buildChords(); setCarrier(chord); core.save(); };
+moodSel.onchange = () => { mood = +moodSel.value; buildChords(); setCarrier(chord); core.save(); };
+
+// ---------- Looper ----------
+core = SonicCore.create({
+  id: 'vocoder', accent: '#2dd4bf', voices: VOICES, bpm: 88, bars: 2, reverb: 0.2, echo: 0.08,
+  midiPrograms: [54, 52, 19, 91],
+  midi: (voice, ev) => chordMidis(ev.a % 6).map(n => ({ n, len: Math.max(1, ev.b), v: 0.7 })),
+  hello: 'Pick chords and talk, then tap Record.',
+  play: (voice, ev, t) => {
+    if (ready) words(voice, ev.a % 6, Math.max(t, core.ctx().currentTime), ev.a > 5); else robotChord(voice, ev.a % 6, t, ev.b * core.stepDur(), 0.9);
+    if (!held) { const c = ev.a % 6; setTimeout(() => { if (!held) setCarrier(c); }, Math.max(0, (t - core.ctx().currentTime) * 1000)); }
+  },
+  onPlayed: () => { if (!ready) ghostChord(); },
+  params: {
+    get: () => Object.assign({ key, mood }, clip ? { say: clip } : {}),
+    set: (p) => { if (p.has('key')) key = Math.max(0, Math.min(11, +p.get('key') || 0)); if (p.has('mood')) mood = Math.max(0, Math.min(2, +p.get('mood') || 0)); if ((p.get('say') || '') !== clip) setClip(p.get('say') || ''); }
+  },
+  onLoad: () => { syncSel(); buildChords(); setCarrier(0); },
+  shareText: () => 'Turn your voice into a robot!',
+  mount: { settings: document.getElementById('settingsMount') }
+});
+function buildVoices() {
+  const row = document.getElementById('voiceRow'); row.innerHTML = '';
+  VOICES.forEach((v, i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'b' + (i === core.voice ? ' on' : ''); b.setAttribute('aria-pressed', i === core.voice); b.textContent = v.name;
+    b.onclick = () => {
+      core.voice = i; buildVoices();
+      if (maker) return maker.join(); if (voc) { teardown(); voc = buildVocoder(); core.ctx().createMediaStreamSource(mic.stream).connect(voc.input); }
+      else if (ready) alone(i, chord); else robotChord(i, chord, core.initAudio().currentTime, 0.4, 1);
+    };
+    row.appendChild(b);
+  });
+}
+syncSel(); buildChords(); buildVoices(); setCarrier(0); paintClip();
+requestAnimationFrame(draw);
+</script>
+<script src="sonic-stage.js"></script>
+<script src="sonic-tape-synths.js"></script>
+<script src="sonic-shelf.js"></script>
+<script src="sonic-tape.js"></script>
+</body>
+</html>

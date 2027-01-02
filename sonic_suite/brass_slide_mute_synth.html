@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Slide Horn — Sonic Suite</title>
+  <script src="sonic-unlock.js"></script>
+  <script src="sonic-space.js"></script>
+  <link rel="stylesheet" href="vendor/suite.css">
+  <link rel="stylesheet" href="sonic-page.css">
+  <style>
+    body { --accent: #fbbf24; --bg: #0d0a07; --panel: #1b140e; --panel2: #2c2117; --line: rgba(251,191,36,.2); --text: #fef3c7; --dim: #cbb795; }
+    .stage.box { height: clamp(400px, 56vh, 600px); }
+    input[type=range] { accent-color: var(--accent) !important; } #space label { flex: 1 1 130px; min-width: 0; min-height: 44px; } #space input { flex: 1; min-width: 0; }
+    .even { margin-top: 10px; } .even button.b { min-height: 54px; font-size: 15px; } #flutterBtn[aria-pressed=true] { background: #dc2626; color: #fff; }
+  </style>
+  <link rel="stylesheet" href="sonic-layout.css">
+</head>
+<body>
+<script src="sonic-family.js"></script>
+<main class="wrap two">
+  <header><h1>Slide Horn <span title="For the cousins of the Hamelin Drouin Vladicka Gue clan" style="display:inline-block;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:700 9px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;vertical-align:2px;opacity:.75;white-space:nowrap">HDVG Cousins</span> <small>Pull the slide to play. Drag the red plunger over the bell for a wah.</small></h1><div class="row"><span class="badge">#23</span><a class="home" href="index.html">← All synths</a></div></header>
+  <section class="panel">
+    <div class="stage box"><canvas id="brassCanvas" aria-label="A slide horn and a red plunger"></canvas></div>
+    <div class="even"><button class="b" id="partialBtn" type="button">Range: High (Bb3)</button><button class="b" id="flutterBtn" type="button" aria-pressed="false">Growl: off</button></div>
+  </section>
+  <section class="panel row" id="space"></section>
+</main>
+
+  <script>
+    const space = SonicSpace({ mount: document.getElementById('space'), rev: 0, echo: 0 });
+    let audioCtx = null;
+    let masterGain = null;
+    let bpm = 104;
+
+    let osc1 = null, osc2 = null, subOsc = null, breathGain = null;
+    let formant1 = null, formant2 = null, muteLp = null, flutterOsc = null, flutterGain = null;
+
+    const PARTIALS = [
+      { name: 'Low (Bb2)',  baseMidi: 46 },
+      { name: 'Mid (F3)',   baseMidi: 53 },
+      { name: 'High (Bb3)', baseMidi: 58 },
+      { name: 'Lead (D4)',  baseMidi: 62 }
+    ];
+    const NOTE_NAMES = ['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'];
+
+    const state = {
+      slidePos: 0.0,       // 0..6 (7 trombone positions, semitones down from partial)
+      plungerOpen: 0.65,   // 0 = tightly cupped on bell, 1 = wide open
+      breath: 0.0,         // 0..1 active blowing pressure
+      partialIdx: 2,
+      flutter: false,
+      bellGlow: 0
+    };
+
+    function midiToFreq(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+    function currentNoteName() {
+      const m = Math.round(PARTIALS[state.partialIdx].baseMidi - state.slidePos);
+      return NOTE_NAMES[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1);
+    }
+
+    function initAudio() {
+      if (audioCtx) {
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        return;
+      }
+      const AC = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AC();
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = 0.72;
+      masterGain.connect(audioCtx.destination);
+      space.add(audioCtx, masterGain, audioCtx.destination);
+
+      // Warm brass lip-buzz core
+      osc1 = audioCtx.createOscillator(); osc1.type = 'sawtooth';
+      osc2 = audioCtx.createOscillator(); osc2.type = 'sawtooth';
+      subOsc = audioCtx.createOscillator(); subOsc.type = 'triangle';
+
+      const shaper = audioCtx.createWaveShaper();
+      const curve = new Float32Array(256);
+      for (let i = 0; i < 256; i++) {
+        const x = (i * 2) / 255 - 1;
+        curve[i] = Math.tanh(x * 2.4);
+      }
+      shaper.curve = curve;
+
+      // Plunger mute dual-formant filter
+      muteLp = audioCtx.createBiquadFilter();
+      muteLp.type = 'lowpass';
+      muteLp.Q.value = 2.6;
+
+      formant1 = audioCtx.createBiquadFilter();
+      formant1.type = 'peaking';
+      formant1.Q.value = 3.2;
+      formant1.gain.value = 9;
+
+      formant2 = audioCtx.createBiquadFilter();
+      formant2.type = 'peaking';
+      formant2.Q.value = 4.0;
+      formant2.gain.value = 6;
+
+      breathGain = audioCtx.createGain();
+      breathGain.gain.value = 0.0001;
+
+      // Flutter-tongue AM
+      flutterOsc = audioCtx.createOscillator();
+      flutterOsc.frequency.value = 19;
+      flutterGain = audioCtx.createGain();
+      flutterGain.gain.value = 0;
+      flutterOsc.connect(flutterGain);
+      flutterGain.connect(breathGain.gain);
+
+      osc1.connect(shaper);
+      osc2.connect(shaper);
+      subOsc.connect(shaper);
+      shaper.connect(muteLp);
+      muteLp.connect(formant1);
+      formant1.connect(formant2);
+      formant2.connect(breathGain);
+      breathGain.connect(masterGain);
+
+      osc1.start(); osc2.start(); subOsc.start(); flutterOsc.start();
+      syncBrass();
+    }
+
+    function syncBrass() {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const midi = PARTIALS[state.partialIdx].baseMidi - state.slidePos;
+      const hz = midiToFreq(midi);
+      osc1.frequency.setTargetAtTime(hz, now, 0.015);
+      osc2.frequency.setTargetAtTime(hz * 1.003, now, 0.015);
+      subOsc.frequency.setTargetAtTime(hz * 0.5, now, 0.015);
+
+      // Plunger open/close sweeps vocal wah formants
+      const open = state.plungerOpen;
+      muteLp.frequency.setTargetAtTime(360 + open * 3600 * (0.5 + 0.5 * state.breath), now, 0.02);
+      formant1.frequency.setTargetAtTime(420 + open * 980, now, 0.02);
+      formant2.frequency.setTargetAtTime(1100 + open * 1650, now, 0.02);
+
+      const amp = state.breath > 0.02 ? (0.14 + 0.28 * state.breath) : 0.0001;
+      breathGain.gain.setTargetAtTime(amp, now, state.breath > 0.02 ? 0.02 : 0.055);
+      flutterGain.gain.setTargetAtTime(state.flutter && state.breath > 0.02 ? 0.09 : 0, now, 0.02);
+    }
+
+    // ===== Canvas Rendering =====
+    const canvas = document.getElementById('brassCanvas');
+    const ctx = canvas.getContext('2d');
+    let W = 800, H = 500;
+
+    function resize() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = rect.width; H = rect.height;
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resize);
+
+    function getLayout() {
+      const bellX = W * 0.64, bellY = H * 0.30;
+      const bellR = Math.min(H * 0.19, W * 0.11, 86);
+      const plungerMinX = bellX + 12;
+      const plungerMaxX = W * 0.90;
+      const plungerX = plungerMinX + state.plungerOpen * (plungerMaxX - plungerMinX);
+      const plungerY = bellY;
+
+      const slideTrackX = W * 0.08;
+      const slideTrackW = W * 0.80;
+      const slideY = H * 0.72;
+      const handleX = slideTrackX + (state.slidePos / 6) * (slideTrackW * 0.65) + slideTrackW * 0.18;
+
+      return { bellX, bellY, bellR, plungerMinX, plungerMaxX, plungerX, plungerY, slideTrackX, slideTrackW, slideY, handleX };
+    }
+
+    function brassGradient(x1, y1, x2, y2) {
+      const g = ctx.createLinearGradient(x1, y1, x2, y2);
+      g.addColorStop(0, '#925c14');
+      g.addColorStop(0.28, '#fde047');
+      g.addColorStop(0.55, '#d97706');
+      g.addColorStop(0.82, '#fef08a');
+      g.addColorStop(1, '#713f12');
+      return g;
+    }
+
+    function render() {
+      const L = getLayout();
+      state.bellGlow += ((state.breath > 0.02 ? state.breath : 0) - state.bellGlow) * 0.18;
+      ctx.clearRect(0, 0, W, H);
+
+      // Subtle velvet club backdrop grid
+      ctx.fillStyle = '#15100c';
+      ctx.fillRect(0, 0, W, H);
+
+      // Sound waves radiating from brass bell when playing
+      if (state.bellGlow > 0.04) {
+        const t = performance.now() * 0.004;
+        for (let k = 0; k < 3; k++) {
+          const prog = (t + k * 0.33) % 1;
+          const r = L.bellR * (0.8 + prog * 1.4);
+          ctx.beginPath();
+          ctx.arc(L.bellX + 8, L.bellY, r, -0.75 * (0.4 + 0.6 * state.plungerOpen), 0.75 * (0.4 + 0.6 * state.plungerOpen));
+          ctx.strokeStyle = `rgba(251, 191, 36, ${(1 - prog) * 0.45 * state.bellGlow})`;
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+        }
+      }
+
+      // ===== Upper Deck: Brass Bell & Draggable Red Plunger Mute =====
+      // Bell neck tubing coming from left
+      ctx.fillStyle = brassGradient(0, L.bellY - 14, 0, L.bellY + 14);
+      ctx.fillRect(W * 0.08, L.bellY - 11, L.bellX - W * 0.08 - 40, 22);
+
+      // Flared Brass Bell
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(L.bellX - 55, L.bellY - 11);
+      ctx.quadraticCurveTo(L.bellX - 10, L.bellY - 16, L.bellX, L.bellY - L.bellR);
+      ctx.lineTo(L.bellX, L.bellY + L.bellR);
+      ctx.quadraticCurveTo(L.bellX - 10, L.bellY + 16, L.bellX - 55, L.bellY + 11);
+      ctx.closePath();
+      ctx.fillStyle = brassGradient(L.bellX - 55, L.bellY - L.bellR, L.bellX, L.bellY + L.bellR);
+      ctx.fill();
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Dark bell throat opening
+      ctx.beginPath();
+      ctx.ellipse(L.bellX, L.bellY, 14, L.bellR, 0, 0, Math.PI * 2);
+      const throat = ctx.createRadialGradient(L.bellX - 2, L.bellY, 4, L.bellX, L.bellY, L.bellR);
+      throat.addColorStop(0, '#1c1006');
+      throat.addColorStop(0.75, '#78350f');
+      throat.addColorStop(1, '#f59e0b');
+      ctx.fillStyle = throat;
+      ctx.fill();
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.restore();
+
+      // Vintage Red Rubber Plunger Mute
+      ctx.save();
+      const tilt = (state.plungerOpen - 0.15) * 0.42;
+      ctx.translate(L.plungerX, L.plungerY);
+      ctx.rotate(tilt);
+
+      // Wooden handle stub
+      ctx.fillStyle = '#92400e';
+      ctx.strokeStyle = '#451a03';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(14, -7, 46, 14, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      // Red rubber dome cup facing the bell
+      const cupR = L.bellR * 0.78;
+      const cupGrad = ctx.createRadialGradient(-8, -14, 6, 4, 0, cupR);
+      cupGrad.addColorStop(0, '#f87171');
+      cupGrad.addColorStop(0.55, '#dc2626');
+      cupGrad.addColorStop(1, '#7f1d1d');
+      ctx.beginPath();
+      ctx.moveTo(-18, -cupR);
+      ctx.quadraticCurveTo(22, -cupR * 0.8, 22, 0);
+      ctx.quadraticCurveTo(22, cupR * 0.8, -18, cupR);
+      ctx.quadraticCurveTo(-8, 0, -18, -cupR);
+      ctx.closePath();
+      ctx.fillStyle = cupGrad;
+      ctx.fill();
+      ctx.strokeStyle = '#450a0a';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.font = '600 13px system-ui, sans-serif';
+      ctx.fillStyle = '#fca5a5';
+      ctx.textAlign = 'center';
+      ctx.fillText(`Plunger ${Math.round(state.plungerOpen * 100)}% open`, Math.min(L.plungerX, W - 70), L.bellY + L.bellR + 22);
+
+      // Live Pitch & Position Readout Badge (upper left)
+      ctx.save();
+      ctx.fillStyle = 'rgba(0,0,0,0.5)';
+      ctx.strokeStyle = 'rgba(245,158,11,0.35)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(W * 0.06, H * 0.08, 175, 62, 10);
+      ctx.fill();
+      ctx.stroke();
+      ctx.font = '800 24px ui-monospace, monospace';
+      ctx.fillStyle = state.breath > 0.02 ? '#fde047' : '#a8957e';
+      ctx.textAlign = 'left';
+      ctx.fillText(currentNoteName(), W * 0.06 + 14, H * 0.08 + 34);
+      ctx.font = '600 13px system-ui, sans-serif';
+      ctx.fillStyle = '#fbbf24';
+      ctx.fillText(`Slide ${Math.round(state.slidePos + 1)} of 7`, W * 0.06 + 14, H * 0.08 + 52);
+      ctx.restore();
+
+      // ===== Lower Deck: 7-Position Telescoping Brass U-Slide =====
+      // Position detent ruler
+      for (let pos = 0; pos <= 6; pos++) {
+        const px = L.slideTrackX + (pos / 6) * (L.slideTrackW * 0.65) + L.slideTrackW * 0.18;
+        ctx.strokeStyle = Math.abs(state.slidePos - pos) < 0.25 ? '#fde047' : 'rgba(254,243,199,0.22)';
+        ctx.lineWidth = Math.abs(state.slidePos - pos) < 0.25 ? 2.5 : 1.2;
+        ctx.beginPath();
+        ctx.moveTo(px, L.slideY - 46);
+        ctx.lineTo(px, L.slideY + 46);
+        ctx.stroke();
+        ctx.font = '700 13px system-ui, sans-serif';
+        ctx.fillStyle = Math.abs(state.slidePos - pos) < 0.25 ? '#fde047' : '#a8957e';
+        ctx.textAlign = 'center';
+        ctx.fillText(String(pos + 1), px, L.slideY + 62);
+      }
+
+      // Inner chrome stockings (stationary)
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(L.slideTrackX, L.slideY - 22, L.handleX - L.slideTrackX, 8);
+      ctx.fillRect(L.slideTrackX, L.slideY + 14, L.handleX - L.slideTrackX, 8);
+
+      // Outer telescoping brass U-slide
+      const outerLen = L.slideTrackW * 0.26;
+      const uEnd = L.handleX + outerLen;
+      ctx.strokeStyle = brassGradient(L.handleX, L.slideY - 26, L.handleX, L.slideY + 26);
+      ctx.lineWidth = 13;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(L.handleX - 6, L.slideY - 18);
+      ctx.lineTo(uEnd, L.slideY - 18);
+      ctx.arc(uEnd, L.slideY, 18, -Math.PI / 2, Math.PI / 2);
+      ctx.lineTo(L.handleX - 6, L.slideY + 18);
+      ctx.stroke();
+
+      // Ergonomic Brass Cross-Brace Grip Handle
+      ctx.fillStyle = state.breath > 0.02 ? '#fef08a' : '#f59e0b';
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(L.handleX - 11, L.slideY - 30, 22, 60, 7);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.font = '600 13px system-ui, sans-serif';
+      ctx.fillStyle = 'rgba(254,243,199,0.8)';
+      ctx.textAlign = 'center';
+      ctx.fillText('Sideways: the note.  Up and down: how hard you blow.', W / 2, H - 14, W - 20);
+
+      requestAnimationFrame(render);
+    }
+
+    // ===== Multi-Touch Pointer Controls (Slide + Plunger simultaneously!) =====
+    const active = new Map();
+
+    function getPos(e) {
+      const rect = canvas.getBoundingClientRect();
+      return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    }
+
+    canvas.addEventListener('pointerdown', e => {
+      initAudio();
+      canvas.setPointerCapture(e.pointerId);
+      const p = getPos(e);
+      const L = getLayout();
+
+      // Upper half = Plunger Mute
+      if (p.y < H * 0.54) {
+        active.set(e.pointerId, 'plunger');
+        state.plungerOpen = Math.max(0, Math.min(1, (p.x - L.plungerMinX) / (L.plungerMaxX - L.plungerMinX)));
+        syncBrass();
+        return;
+      }
+
+      // Lower half = Brass Slide + Breath
+      active.set(e.pointerId, 'slide');
+      const minX = L.slideTrackX + L.slideTrackW * 0.18;
+      const span = L.slideTrackW * 0.65;
+      state.slidePos = Math.max(0, Math.min(6, ((p.x - minX) / span) * 6));
+      state.breath = Math.max(0.25, Math.min(1, 1 - (p.y - H * 0.54) / (H * 0.44)));
+      syncBrass();
+    });
+
+    canvas.addEventListener('pointermove', e => {
+      const role = active.get(e.pointerId);
+      if (!role) return;
+      const p = getPos(e);
+      const L = getLayout();
+
+      if (role === 'plunger') {
+        state.plungerOpen = Math.max(0, Math.min(1, (p.x - L.plungerMinX) / (L.plungerMaxX - L.plungerMinX)));
+        syncBrass();
+      } else if (role === 'slide') {
+        const minX = L.slideTrackX + L.slideTrackW * 0.18;
+        const span = L.slideTrackW * 0.65;
+        state.slidePos = Math.max(0, Math.min(6, ((p.x - minX) / span) * 6));
+        state.breath = Math.max(0.25, Math.min(1, 1 - (p.y - H * 0.54) / (H * 0.44)));
+        syncBrass();
+      }
+    });
+
+    function endTouch(e) {
+      const role = active.get(e.pointerId);
+      active.delete(e.pointerId);
+      if (role === 'slide') {
+        // Only stop breath if no other slide finger is active
+        let stillSliding = false;
+        active.forEach(v => { if (v === 'slide') stillSliding = true; });
+        if (!stillSliding) {
+          state.breath = 0;
+          syncBrass();
+        }
+      }
+    }
+    canvas.addEventListener('pointerup', endTouch);
+    canvas.addEventListener('pointercancel', endTouch);
+
+    document.getElementById('partialBtn').addEventListener('click', () => {
+      initAudio();
+      state.partialIdx = (state.partialIdx + 1) % PARTIALS.length;
+      document.getElementById('partialBtn').textContent = 'Range: ' + PARTIALS[state.partialIdx].name;
+      syncBrass();
+    });
+    document.getElementById('flutterBtn').addEventListener('click', () => {
+      initAudio();
+      state.flutter = !state.flutter;
+      document.getElementById('flutterBtn').textContent = 'Growl: ' + (state.flutter ? 'on' : 'off'); document.getElementById('flutterBtn').setAttribute('aria-pressed', state.flutter);
+      syncBrass();
+    });
+
+    window.addEventListener('load', () => {
+      resize();
+      render();
+    });
+  </script>
+
+<script src="sonic-export.js"></script>
+<!-- TRACKDECK_V3_START -->
+  <section id="trackDeckBar" class="border-t border-slate-800 bg-[#0b101b] px-3 py-2 text-xs">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span class="font-extrabold text-amber-300 uppercase tracking-wider text-[10px] mr-1">📼 Tape deck</span>
+        <button id="tdRecBtn" type="button" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold transition">● Record</button>
+        <button id="tdRedoBtn" type="button" class="hidden px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold transition">↻ Redo mine</button>
+        <button id="tdPlayBtn" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition">▶ Play</button>
+        <button id="tdShareBtn" type="button" class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-semibold transition">🔗 Send tape</button>
+        <label class="cursor-pointer px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 font-semibold transition">
+          📂 Load
+          <input id="tdLoadInput" type="file" accept=".mid,.midi,audio/midi,audio/x-midi,.json" class="hidden" />
+        </label>
+        <button id="tdExportBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold transition">⋯</button>
+      </div>
+      <span id="tdStatus" class="font-mono text-[11px] text-slate-400">Record a take, then add another synth</span>
+    </div>
+    <div id="tdLayersRow" class="max-w-7xl mx-auto flex flex-wrap items-center gap-1.5 mt-1.5"></div>
+  </section>
+<!-- TRACKDECK_V3_END -->
+<script src="sonic-stage.js"></script>
+<script src="sonic-tape-synths.js"></script>
+<script src="sonic-shelf.js"></script>
+<script src="sonic-tape.js"></script>
+</body>
+</html>
