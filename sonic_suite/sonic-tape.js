@@ -9,6 +9,7 @@
             p: [the bars it starts on, from 0] (left out: it goes round and round until the tape ends),
             r: the bpm it was recorded at, when the tape has been sped up or slowed down since (its ms below are at that speed),
             x: { how it sits in the mix, see sonic-mix.js },
+            w: what to call it, when the synth's name says too little (a part from Band Room),
             f: [function names], e: [event], n: [[ms, midi, velocity, ms long, drum?, MIDI sound?]] }
    Event: [ms, i, ...args]   call f[i]        [ms, 's', { changed state }]        [ms, 'c', slider id, value]
    Older tapes (.tape.json with recorded sound) still load and play.
@@ -612,7 +613,7 @@
   }
 
   // ---------- tapes in and out ----------
-  function data(L) { var o = { y: L.y, m: L.m ? 1 : 0, b: L.b || 16, s: L.s, v: L.v, f: L.f, e: L.e, n: L.n }; if (L.p) o.p = L.p; if (L.x) o.x = L.x; if (L.r && L.r !== tapeBpm) o.r = L.r; return o; }
+  function data(L) { var o = { y: L.y, m: L.m ? 1 : 0, b: L.b || 16, s: L.s, v: L.v, f: L.f, e: L.e, n: L.n }; if (L.w) o.w = L.w; if (L.p) o.p = L.p; if (L.x) o.x = L.x; if (L.r && L.r !== tapeBpm) o.r = L.r; return o; }
   function tape() { var t = { v: 2, bpm: tapeBpm, beats: 16, layers: layers.filter(function (L) { return !L.audio; }).map(data) }; if (tapeLen) t.len = tapeLen; if (tapeMix) t.mix = tapeMix; if (title) t.name = title; return t; }
   // What it's called, and the tape it was built on (its id), if somebody sent one
   var title = '', from = '', by = '';
@@ -641,7 +642,7 @@
     var ls = t.layers.slice(0, MAX_LAYERS).filter(function (L) { return plain(L) && typeof L.y === 'string' && Object.prototype.hasOwnProperty.call(SYN, L.y) && Array.isArray(L.e) && Array.isArray(L.n) && Array.isArray(L.f); }).map(function (L) {
       var b = num(L.b, 4, 64) && L.b % 4 === 0 ? L.b : 16, p = Array.isArray(L.p) ? L.p.filter(function (x, i) { return num(x, 0, 15) && x % 1 === 0 && L.p.indexOf(x) === i; }).sort(function (a, c) { return a - c; }) : undefined, spd = num(L.r, SLOW, FAST) ? L.r : undefined, ms = b * 60000 / (spd || t.bpm);
       return {
-        r: spd, y: L.y, m: L.m ? 1 : 0, b: b, p: p, x: tidyX(L.x), s: plain(L.s) ? L.s : {}, v: plain(L.v) ? L.v : {}, f: L.f.slice(0, 16).map(String),
+        r: spd, y: L.y, m: L.m ? 1 : 0, b: b, p: p, x: tidyX(L.x), w: tidyName(L.w).slice(0, 18) || undefined, s: plain(L.s) ? L.s : {}, v: plain(L.v) ? L.v : {}, f: L.f.slice(0, 16).map(String),
         e: L.e.slice(0, MAX_EVENTS).filter(function (e) {
           return Array.isArray(e) && e.length < 12 && num(e[0], 0, ms) && (e[1] === 's' ? plain(e[2]) : e[1] === 'c' ? typeof e[2] === 'string' : num(e[1], 0, 15) &&
             e.slice(2).every(function (x) { return x === null || num(x, -1e6, 1e6) || typeof x === 'boolean' || (typeof x === 'string' && x.length < 24); }));
@@ -689,6 +690,14 @@
   function openTape(id, how) {
     var o = Shelf.get(id); if (o && !ROOM && !Shelf.can(HERE, o.tape)) { Shelf.go(id, how); return false; }   // not on this synth: go to one it was made on
     Shelf.open(id); if (!follow()) { say('That tape would not open.'); return false; } ready(); return true; }
+  // Layers this page has worked out for itself (Band Room) become a new tape. ls: [{ w, lv: dB, v: { state }, e, n }], for sonicPlay. -> { name } or { error: in words }
+  function adopt(ls, o) {
+    if (rec || busy) return { error: 'You’re recording a tape. Try again when it’s done.' }; if (Shelf.count() >= Shelf.MAX) return { error: Shelf.full() };
+    if (peek) unpeek(); savePending(); var s = {}, v = state(), have = Shelf.list().map(Shelf.label), n = tidyName(o.name), k = 2; controls().forEach(function (e) { s[e.id] = read(e); }); s.bpmSlider = o.bpm;
+    while (have.indexOf(n) >= 0) { n = tidyName(o.name).slice(0, 26).trim() + ' ' + k; k++; }
+    var t = clean(JSON.parse(JSON.stringify({ v: 2, bpm: o.bpm, beats: 16, name: n, layers: ls.map(function (L) { return { y: HERE, b: o.beats, w: L.w, x: { lv: L.lv }, s: s, v: Object.assign({}, v, L.v), f: ['sonicPlay'], e: L.e, n: L.n }; }) })));
+    if (!t) return { error: 'That didn’t save. Try again.' }; place(t, {}); var w = keep(true); if (w) { follow(); return { error: w }; } render(); return { name: called() };
+  }
   function newTape() {
     if (rec || busy) return; var was = cur && !visit ? '“' + called() + '” is in My tapes. ' : '';
     place(null, {}); Shelf.open(''); say(was + 'Tap Record to start a new tape.');
@@ -941,7 +950,7 @@
 
   // ---------- screen ----------
   var say = function (m) { $('tdStatus').textContent = m; if (tapes) tapes.say(m); if (ROOM && ROOM.say) ROOM.say(m); };
-  function name(L) { return L.audio ? L.label : SYN[L.y].label; }
+  function name(L) { return L.audio ? L.label : L.w || SYN[L.y].label; }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; if (tag === 'button') e.type = 'button'; return e; }
   function sheet(title, text, buttons, isUrl) {
     var s = el('div', 'st-sheet'), c = el('div', 'st-card'); s.setAttribute('role', 'dialog'); s.setAttribute('aria-modal', 'true'); s.setAttribute('aria-label', title);
@@ -1127,7 +1136,7 @@
   };
   window.SonicTape = {
     loopSound: loopSound, hasSound: function () { return layers.some(function (L) { return !L.m; }); },
-    room: room, bounce: bounce, tidyX: tidyX, tidyMix: tidyMix,
+    adopt: adopt, room: room, bounce: bounce, tidyX: tidyX, tidyMix: tidyMix,
     _guest: prepareGuest, toSound: toSound,
     _ready: function (n, api) { var w = waiting[n]; delete waiting[n]; if (w) w(api); },
     live: live, restage: restage, stageOf: stageOf, tape: tape, clean: clean, layers: function () { return layers; }, isPlaying: function () { return playing; }, note: note,
