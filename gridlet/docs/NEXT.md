@@ -11,7 +11,7 @@
 | 1 | **Make room. Built:** from 278 to 265 KB | 0.1.0 | `budget.mjs`: 266 KB or less, same tests |
 | 2 | **Easier to read. Built** | 0.1.0 | Below, and at Very large nothing is cut off on a 390 px phone |
 | 3 | **Beside the sheet. Built** | 0.1.0 | Below, and Bills and Appointments use it |
-| 4 | **One address for people, agents and apps** | 0.2 | Below, and a coding assistant that gets only the `.md` address makes a working page |
+| 4 | **One address for people, agents and apps.** Reading is built, adding rows isn't | 0.2 | Below, and a coding assistant that gets only the `.md` address makes a working page |
 | 5 | **Signing in** | 0.2 | Below, tried once with each real provider |
 | 6 | **Versions and notes** | 0.3 | Below |
 
@@ -69,19 +69,24 @@ Gridlet draws no charts. It makes its data easy to fetch, and others draw them.
 
 **One address, and its ending says what comes back.** It is the short link of T5 in the [roadmap](ROADMAP.md).
 
+**Reading is built**, on the small server. Adding rows with a token isn't.
+
 | Address | For | What |
 |---|---|---|
-| `/g/8fK2…` | People | The sheet. The page also has `<link rel="alternate" type="text/markdown">` and one plain line that name the `.md` address, for agents that got this one |
-| `/g/8fK2….md` | Agents | The briefing, below |
-| `/g/8fK2….json` | Apps | `{ version, columns, rows }`, rows as objects by column name |
-| `/g/8fK2….csv` | Other programs | The same rows, safe to open in Excel |
-| `/g/8fK2….parquet` | Big tables | Later |
-| `/g/8fK2…@3.json` | Apps that want no surprises | Version 3. It never changes, so it may be cached for good |
+| `/s/8fK2…` | People | The sheet. The page also names the `.md` address, for agents that got this one |
+| `/s/8fK2….md` | Agents | The briefing, below |
+| `/s/8fK2….json` | Apps | `{ title, version, made, columns, total, from, rows, count }`, rows as objects by column name. `?from=0&count=1000` for some of them |
+| `/s/8fK2….csv` | Other programs | The same rows, safe to open in Excel |
+| `/s/8fK2…@3.json` | Apps that want no surprises | Version 3. It never changes. The 20 latest are kept |
+| `/s/8fK2….parquet` | Big tables | Later |
 
-- **The briefing** is short: the name, what the sheet is for, rows and version, each column with its name, type, unit or choices, two example rows, the addresses of the rest, and how to add rows if the owner allows it. At most 4 KB.
-- **The owner chooses the columns**, and sees exactly what goes out, in the same preview as today. New columns don't join by themselves. Columns that stand beside the sheet are off at first.
-- **Types** come from the column's checks, else from its cells. Dates are `2027-01-31`. A cell with a problem is `null`, and the briefing says how many there are. A column with mixed cells says so.
+- **The briefing** is short: rows and version, the addresses, each column with its name, type and choices, two example rows, and what may go wrong. At most 4 KB.
+- **Agents get what people get**, the whole shared sheet and nothing else. Leaving out columns for agents only would protect nothing, as the same link shows them to people. Choosing the columns of a link, for both, is still to come.
+- **Types** come from the cells. Dates are `2027-01-31`. A cell that can't be worked out is `null`, and is counted. A column with mixed cells says so.
 - **For apps in a browser:** open to every origin, without cookies. `ETag`, so asking again costs nothing when nothing has changed.
+- **A newer file** goes to the same address, by hand, on the owner's page.
+
+**Tried on 2 January 2027:** a small model got only the `.md` address and "make me a web page with a chart of my income by month for each shop, and a small table with the totals per item". The page worked the first time, and its totals were right. One try, with 90 rows.
 
 **What may be done**
 

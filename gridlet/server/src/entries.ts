@@ -1,4 +1,4 @@
-import type { Book, Cell, Content, Reply, Request, Run, Sheet, Source, Value } from '../../shell/src/c1';
+import type { Book, Cell, Check, Content, Reply, Request, Run, Sheet, Source, Value } from '../../shell/src/c1';
 import { type Core } from '../../shell/src/bridge/core';
 import { loadWasmCore } from '../../shell/src/bridge/wasm-core';
 import { called, cell, type Field, fieldsOf, listOf, say, toJson } from '../../shell/src/forms/fields';
@@ -109,6 +109,30 @@ export class Engine {
     const out: Book = { gridlet: '0.1', name: name === null ? whole.name : sheets[0]!.name, region: whole.region, sheets: sheets.map(plain), names, looks: whole.looks, scripts: [] };
     return { book: this.clean(out), notes };
   }
+  /** What its one sheet comes to, for apps: a list of values for each row that has any. Null if it reaches too far. The book must be the one that `copy` gave last. */
+  table(book: Book): { about: About; rows: Json[][] } | null {
+    const [s] = this.ask({ ask: 'outline' }).outline!.sheets, from = s!.headings, height = s!.usedRows, width = Math.max(1, s!.usedCols, ...s!.columns.filter(c => c.name || c.rule).map(c => c.at + 1));
+    if (height * width > 3e6) return null;
+    const all = this.grid(s!.id, height, width), heads = from ? all[from - 1] : undefined, taken = new Set<string>(), rows: Json[][] = [];
+    const columns: Column[] = Array.from({ length: width }, (_, i) => {
+      const own = s!.columns.find(c => c.at === i), head = heads?.[i], text = (own?.name ?? (head?.t === 'text' ? head.v : '')).trim() || letters(i); let name = text;
+      for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${text} ${n}`; taken.add(name.toLowerCase());
+      return { name, kinds: [], problems: 0, checks: own?.checks ?? [] };
+    });
+    // What a rule works out for a row that is empty otherwise isn't a row, unless there are only rules.
+    const ruled = new Set(s!.columns.filter(c => c.rule).map(c => c.at)); if (ruled.size >= width) ruled.clear();
+    for (let r = from; r < height; r++) {
+      const line = all[r]!; if (line.every((v, i) => v.t === 'blank' || ruled.has(i))) continue;
+      rows.push(line.map((v, i) => {
+        const c = columns[i]!, j = toJson(v); if (j === undefined) { c.problems++; return null; } if (j === null) return null;
+        const t = v.t === 'bool' ? 'boolean' : v.t === 'date' ? 'date' : v.t === 'number' ? 'number' : 'text'; if (!c.kinds.includes(t)) c.kinds.push(t); return j;
+      }));
+    }
+    return { rows, about: { rows: rows.length, examples: rows.slice(0, 2), columns: columns.map(({ name, kinds, problems, checks }) => {
+      const list = listOf(checks), number = checks.find(c => c.check === 'number');
+      return { name, type: kinds.length > 1 ? 'mixed' : kinds[0] ?? 'empty', ...(kinds.length > 1 ? { kinds } : {}), ...(list ? { values: list.values.slice(0, 100) } : {}), ...(number?.min === undefined ? {} : { min: number.min }), ...(number?.max === undefined ? {} : { max: number.max }), ...(problems ? { problems } : {}) };
+    }) } };
+  }
   /** Only what the engine knows, and only the looks in use. */
   clean(book: Book): Book {
     this.load(book); const b = this.ask({ ask: 'save' }).book!, used = new Set<string>(), find = (x: unknown) => { JSON.stringify(x, (k, v) => { if (k === 'look' && typeof v === 'string' && !used.has(fold(v))) { used.add(fold(v)); find(b.looks.find(l => fold(l.name) === fold(v))); } return v; }); };
@@ -120,6 +144,11 @@ export class Engine {
   }
 }
 
+type Kind = 'empty' | 'text' | 'number' | 'boolean' | 'date' | 'mixed';
+interface Column { name: string; kinds: Kind[]; problems: number; checks: Check[] }
+/** What there is to know about a sheet's data without its rows. */
+export interface About { rows: number; examples: Json[][]; columns: { name: string; type: Kind; kinds?: Kind[]; values?: string[]; min?: number; max?: number; problems?: number }[] }
+const letters = (n: number): string => (n >= 26 ? letters(Math.floor(n / 26) - 1) : '') + String.fromCharCode(65 + n % 26);
 export interface Outgoing { book: Book; sheet: string; /** For the owner to read before anyone gets the link. */ notes: string[] }
 const all = (n: number): Run[] => [{ from: 0, count: n }];
 const place = (order: Run[], id: number) => { let at = 0; for (const r of order) { if (id >= r.from && id < r.from + r.count) return at + id - r.from; at += r.count; } return -1; };

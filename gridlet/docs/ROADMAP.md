@@ -182,6 +182,8 @@ Reuses M7's reports and test method. **Gate:** as M7, for each vendor.
 
 Measured on a computer: 1,000,000 numbers add up in 10 ms; 100,000 rows of ten mixed columns open in 1.4 s, 250,000 in 3.6 s. Working things out is quick. Opening and saving aren't, as 250,000 such rows are 150 MB of JSON.
 
+**As a small database** (2 January 2027, five columns): 100,000 rows open in 0.9 s, a search takes 0.03 s, and the file is 30 MB, which is the most that can be shared. 1,000,000 rows open in 11 s, a search takes 0.15 s, and the file is 305 MB. So up to 100,000 rows are fine now, and the compact file below is what a million needs.
+
 | Rows | What | When |
 |---|---|---|
 | Up to about 100,000 | As it is, timed on a real tablet | Release 1 |

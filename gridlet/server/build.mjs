@@ -9,7 +9,7 @@ export async function make(out = here('out/')) {
   await build({ entryPoints: [here('src/engine.ts')], outfile: out + 'engine.mjs', bundle: true, platform: 'node', format: 'esm', target: 'node22', logLevel: 'warning' });
   // For --mail, and read only then.
   await build({ entryPoints: [createRequire(here('../shell/package.json')).resolve('nodemailer')], outfile: out + 'nodemailer.cjs', bundle: true, minify: true, platform: 'node', format: 'cjs', target: 'node22', logLevel: 'warning', legalComments: 'none' });
-  for (const f of ['main', 'server', 'store', 'checker', 'csv', 'google', 'passing']) await cp(here(`src/${f}.mjs`), `${out}${f}.mjs`);
+  for (const f of ['main', 'server', 'store', 'checker', 'csv', 'data', 'google', 'passing']) await cp(here(`src/${f}.mjs`), `${out}${f}.mjs`);
   await cp(here('start/'), out, { recursive: true });
   await cp(here('app/'), out + 'app', { recursive: true }); await cp(here('../shell/dist/'), out + 'files', { recursive: true }); await cp(here('README.md'), out + 'README.md');
   for (const f of ['LICENSE', 'THIRD-PARTY.txt']) await cp(here('../' + f), out + f);

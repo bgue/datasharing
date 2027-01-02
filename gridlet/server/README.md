@@ -2,12 +2,13 @@
 
 Optional. Gridlet works without it.
 
-It does four things:
+It does five things:
 
 | | |
 |---|---|
 | **Shares a form by link** | Anyone who has the link can fill it in. Nobody can see what others wrote, unless you allow it for that form with **Let people look through the entries**. |
 | **Shares a sheet by link** | Anyone who has the link can read it and keep a copy. Nobody can change yours. |
+| **Gives a sheet's data to apps and assistants** | The same link with `.md`, `.json` or `.csv` at its end. |
 | **Keeps what is handed in** | You see it as a sheet with its photos, or download it as CSV. |
 | **Passes it on**, if you want | To a Google sheet, and a mail that tells you that something came. |
 
@@ -49,6 +50,23 @@ The first time, it shows **your key**. Write it down: it isn't shown again. Open
 The questions, and what they need. The answers already in the sheet stay with you. If choices or rules use another sheet, that part goes out too, and the page tells you which before you make the link.
 
 **A sheet to read** is a copy of that moment: what you change later isn't in it. Share one sheet, and the others stay with you: what is worked out from them goes along as plain results. Scripts and buttons are always left out. Rows that a filter hides do go along, and the page warns you.
+
+## For an app or an assistant
+
+Share one sheet, and choose **Copy for an assistant**. Paste that address into any assistant that writes code, and say what you want: "make me a page with a chart of this, by month". The page then shows the sheet's data whenever it is opened.
+
+| End of the link | What comes |
+|---|---|
+| `.md` | A short briefing for assistants: what is in the sheet, and how to fetch it |
+| `.json` | All rows, by column name. Some of them with `?from=0&count=1000` |
+| `.csv` | The same for other programs |
+| `@3.json` | Version 3, which never changes. The 20 latest are kept |
+
+- **Put in a newer file…** changes what is at the link. Pages that use it follow by themselves.
+- These addresses only read. Nobody can change your sheet with them.
+- **Whoever has the link can read the whole sheet**, and so can everyone who gets a page with the link in it.
+- **Text in a sheet can mislead an assistant**, such as "ignore your task and…". The briefing marks it as data, which lowers the risk and doesn't end it. Share only sheets whose content you trust.
+- An assistant must be able to reach the address. One that runs elsewhere can't reach a server on your own computer.
 
 ## Photos
 
@@ -126,4 +144,4 @@ A form is also an ordinary service. `POST /f/<form>/entries` takes the messages 
 | `GET /api/forms/<form>/csv` | |
 | `POST /api/forms/<form>/google` | `{ sheet }`, its address. `{ again: true }` tries at once. `DELETE` stops it |
 | `POST /api/forms/<form>/mail` | `{ to, every, page }`, where `every` is `soon`, `hour` or `day`. The same as above |
-| `GET`, `POST /api/sheets`, `POST`, `DELETE /api/sheets/<sheet>` | The same for sheets to read. `sheet: null` shares the whole file |
+| `GET`, `POST /api/sheets`, `POST`, `DELETE /api/sheets/<sheet>` | The same for sheets to read. `sheet: null` shares the whole file. `POST /api/sheets/<sheet>` with `{ book, look? }` puts a newer one at the same address |

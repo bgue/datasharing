@@ -1,9 +1,13 @@
 // What the server keeps: one SQLite file. Nothing is answered before it is on the disk.
 import { DatabaseSync } from 'node:sqlite';
+import { brotliDecompressSync } from 'node:zlib';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 const hash = text => createHash('sha256').update(text).digest();
 /** 128 random bits: nobody finds one by trying. */
 export const random = () => randomBytes(16).toString('base64url');
+
+/** So many rows are kept together. The same number is in engine.ts. */
+const PART = 2000;
 
 export class Store {
   constructor(file) {
@@ -14,9 +18,13 @@ export class Store {
       CREATE TABLE IF NOT EXISTS entries (n INTEGER PRIMARY KEY AUTOINCREMENT, form TEXT NOT NULL REFERENCES forms(id) ON DELETE CASCADE, key TEXT NOT NULL, came INTEGER NOT NULL, saved TEXT NOT NULL, row_ids TEXT NOT NULL, rows TEXT NOT NULL, UNIQUE (form, key)) STRICT;
       CREATE TABLE IF NOT EXISTS photos (entry INTEGER NOT NULL REFERENCES entries(n) ON DELETE CASCADE, name TEXT NOT NULL, data BLOB NOT NULL, PRIMARY KEY (entry, name)) STRICT;
       CREATE TABLE IF NOT EXISTS passes (form TEXT NOT NULL REFERENCES forms(id) ON DELETE CASCADE, kind TEXT NOT NULL, state TEXT NOT NULL, PRIMARY KEY (form, kind)) STRICT;
-      CREATE TABLE IF NOT EXISTS sheets (id TEXT PRIMARY KEY, title TEXT NOT NULL, notes TEXT NOT NULL, size INTEGER NOT NULL, data BLOB NOT NULL, made INTEGER NOT NULL, ends INTEGER, closed INTEGER NOT NULL DEFAULT 0) STRICT;`);
+      CREATE TABLE IF NOT EXISTS sheets (id TEXT PRIMARY KEY, title TEXT NOT NULL, notes TEXT NOT NULL, size INTEGER NOT NULL, data BLOB NOT NULL, made INTEGER NOT NULL, ends INTEGER, closed INTEGER NOT NULL DEFAULT 0) STRICT;
+      CREATE TABLE IF NOT EXISTS versions (sheet TEXT NOT NULL REFERENCES sheets(id) ON DELETE CASCADE, n INTEGER NOT NULL, made INTEGER NOT NULL, title TEXT NOT NULL, about TEXT, PRIMARY KEY (sheet, n)) STRICT;
+      CREATE TABLE IF NOT EXISTS parts (sheet TEXT NOT NULL, n INTEGER NOT NULL, part INTEGER NOT NULL, data BLOB NOT NULL, PRIMARY KEY (sheet, n, part), FOREIGN KEY (sheet, n) REFERENCES versions(sheet, n) ON DELETE CASCADE) STRICT;`);
     // Files from before there was this choice.
     if (!db.prepare('SELECT 1 FROM pragma_table_info(\'forms\') WHERE name = \'browse\'').get()) db.exec('ALTER TABLE forms ADD COLUMN browse INTEGER NOT NULL DEFAULT 0');
+    // Which sheet of a file it was, as JSON. Not known for those from before, so a newer file can't take their place.
+    if (!db.prepare('SELECT 1 FROM pragma_table_info(\'sheets\') WHERE name = \'part\'').get()) db.exec('ALTER TABLE sheets ADD COLUMN part TEXT');
     const q = sql => db.prepare(sql);
     this.q = {
       fact: q('SELECT value FROM facts WHERE name = ?'), know: q('INSERT INTO facts VALUES (?, ?) ON CONFLICT (name) DO UPDATE SET value = excluded.value'),
@@ -26,8 +34,9 @@ export class Store {
       held: q('SELECT count(*) AS n, coalesce(sum(length(CAST(rows AS BLOB))), 0) + (SELECT coalesce(sum(length(data)), 0) FROM photos WHERE entry IN (SELECT n FROM entries WHERE form = ?1)) AS bytes FROM entries WHERE form = ?1'), list: q('SELECT n, came, saved, rows FROM entries WHERE form = ? AND n > ? ORDER BY n LIMIT ?'), forget: q('DELETE FROM entries WHERE form = ? AND n = ?'), forgetMany: q('DELETE FROM entries WHERE form = ? AND came BETWEEN ? AND ?'),
       passes: q('SELECT form, kind, state FROM passes'), pass: q('INSERT INTO passes VALUES (?, ?, ?) ON CONFLICT (form, kind) DO UPDATE SET state = excluded.state'), dropPass: q('DELETE FROM passes WHERE form = ? AND kind = ?'), after: q('SELECT count(*) AS n FROM entries WHERE form = ? AND n > ?'), newest: q('SELECT coalesce(max(n), 0) AS n FROM entries WHERE form = ?'),
       snap: q('INSERT INTO photos VALUES (?, ?, ?)'), photo: q('SELECT data FROM photos WHERE entry = ? AND name = ? AND entry IN (SELECT n FROM entries WHERE form = ?)'),
-      lay: q('INSERT INTO sheets (id, title, notes, size, data, made, ends) VALUES (?, ?, ?, ?, ?, ?, ?)'), sheet: q('SELECT id, title, size, made, ends, closed FROM sheets WHERE id = ?'), data: q('SELECT data FROM sheets WHERE id = ?'),
-      sheets: q('SELECT id, title, notes, size, made, ends, closed FROM sheets ORDER BY made DESC, rowid DESC'), setSheet: q('UPDATE sheets SET closed = ?, ends = ? WHERE id = ?'), dropSheet: q('DELETE FROM sheets WHERE id = ?'),
+      lay: q('INSERT INTO sheets (id, title, notes, size, data, made, ends, part) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'), renew: q('UPDATE sheets SET notes = ?, size = ?, data = ?, made = ? WHERE id = ?'), version: q('SELECT n, made, title, about FROM versions WHERE sheet = ?1 AND n = coalesce(?2, (SELECT max(n) FROM versions WHERE sheet = ?1))'), addVersion: q('INSERT INTO versions VALUES (?, ?, ?, ?, ?)'), addPart: q('INSERT INTO parts VALUES (?, ?, ?, ?)'), part: q('SELECT data FROM parts WHERE sheet = ? AND n = ? AND part = ?'), old: q('DELETE FROM versions WHERE sheet = ? AND n <= ?'),
+      sheet: q('SELECT id, title, size, made, ends, closed, part FROM sheets WHERE id = ?'), data: q('SELECT data FROM sheets WHERE id = ?'),
+      sheets: q('SELECT id, title, notes, size, made, ends, closed, part, (SELECT max(n) FROM versions WHERE sheet = sheets.id) AS version, (SELECT about IS NOT NULL FROM versions WHERE sheet = sheets.id ORDER BY n DESC LIMIT 1) AS forApps FROM sheets ORDER BY made DESC, rowid DESC'), setSheet: q('UPDATE sheets SET closed = ?, ends = ? WHERE id = ?'), dropSheet: q('DELETE FROM sheets WHERE id = ?'),
     };
   }
   /** The owner's key, once: only what it hashes to is kept. */
@@ -80,7 +89,22 @@ export class Store {
   photo(form, n, name) { const p = this.q.photo.get(n, name, form); return p && Buffer.from(p.data.buffer, p.data.byteOffset, p.data.byteLength); }
 
   /** A sheet to read. `data` is its book, compressed. */
-  lay({ title, notes, size, data, ends }) { const id = random(); this.q.lay.run(id, title, JSON.stringify(notes), size, data, Date.now(), ends ?? null); return id; }
+  lay({ title, sheet, notes, size, data, ends, about, parts }) {
+    const id = random(), made = Date.now(); this.#whole(() => { this.q.lay.run(id, title, JSON.stringify(notes), size, data, made, ends ?? null, JSON.stringify(sheet)); this.#version(id, 1, made, title, about, parts); }); return id;
+  }
+  /** A newer one at the same address. Gives its number. Of earlier ones only the data is kept, for `@3.json`, and only so many. */
+  renew(id, { notes, size, data, about, parts }, keep = 20) {
+    const made = Date.now(), { title } = this.q.sheet.get(id), n = (this.q.version.get(id, null)?.n ?? 0) + 1;
+    this.#whole(() => { this.q.renew.run(JSON.stringify(notes), size, data, made, id); this.#version(id, n, made, title, about, parts); this.q.old.run(id, n - keep); }); return n;
+  }
+  #version(id, n, made, title, about, parts) { this.q.addVersion.run(id, n, made, title, about ? JSON.stringify(about) : null); parts.forEach((p, i) => this.q.addPart.run(id, n, i, p)); }
+  #whole(f) { this.db.exec('BEGIN IMMEDIATE'); try { f(); this.db.exec('COMMIT'); } catch (e) { try { this.db.exec('ROLLBACK'); } catch { /* it was over already */ } throw e; } }
+  /** The latest, or the one with this number. `about` is null if it was more than one sheet. */
+  version(id, n = null) { const v = this.q.version.get(id, n); return v && { ...v, about: v.about && JSON.parse(v.about) }; }
+  /** Its rows, a part at a time, from one place on. */
+  *rows(id, n, from, count) {
+    for (let at = from, end = from + count; at < end;) { const d = this.q.part.get(id, n, Math.floor(at / PART))?.data; if (!d) return; const p = JSON.parse(brotliDecompressSync(d).toString('utf8')).slice(at % PART, at % PART + end - at); if (!p.length) return; yield p; at += p.length; }
+  }
   sheet(id) { const s = this.q.sheet.get(id); return s && { ...s, closed: !!s.closed }; }
   sheetData(id) { const d = this.q.data.get(id).data; return Buffer.from(d.buffer, d.byteOffset, d.byteLength); }
   sheets() { return this.q.sheets.all().map(s => ({ ...s, notes: JSON.parse(s.notes), closed: !!s.closed })); }

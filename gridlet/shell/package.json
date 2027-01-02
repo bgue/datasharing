@@ -9,7 +9,7 @@
     "pack": "node pack.mjs",
     "demo": "node demo/serve.mjs",
     "test": "node --test \"test/**/*.test.mjs\"",
-    "test:pages": "node --test test/menu.test.mjs test/join.test.mjs test/forms.test.mjs test/collect.test.mjs test/quiet.test.mjs test/server.test.mjs test/passing.test.mjs test/quote.test.mjs test/scripts.test.mjs test/grid.test.mjs test/bridge.test.mjs test/excel-page.test.mjs test/files-page.test.mjs test/survey-page.test.mjs test/package.test.mjs test/starters.test.mjs test/beside.test.mjs test/site.test.mjs",
+    "test:pages": "node --test test/menu.test.mjs test/join.test.mjs test/forms.test.mjs test/collect.test.mjs test/quiet.test.mjs test/server.test.mjs test/passing.test.mjs test/quote.test.mjs test/scripts.test.mjs test/grid.test.mjs test/bridge.test.mjs test/excel-page.test.mjs test/files-page.test.mjs test/survey-page.test.mjs test/package.test.mjs test/starters.test.mjs test/beside.test.mjs test/data.test.mjs test/site.test.mjs",
     "test:fallback": "node --test --test-name-pattern=\"in a browser\" test/fallback.test.mjs"
   },
   "devDependencies": {
