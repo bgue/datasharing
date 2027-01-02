@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { serve } from '../demo/serve.mjs';
 import { buildCore } from './engine/core.mjs';
-import { launch } from './browser.mjs';
+import { clipboard, launch, mayCopy } from './browser.mjs';
 let browser, site;
 before(async () => { [browser, site] = await Promise.all([launch(), serve({ core: process.env.GRIDLET_CORE ?? buildCore(), more: { '/t.html': '<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><title>t</title><link rel=stylesheet href=/t.css><body><div id=g></div>', '/t.css': 'body{margin:0}grid-let{height:100vh}' } })]); });
 after(async () => { await browser?.close(); site?.close(); });
@@ -86,6 +86,6 @@ test('on a phone it is a bar below that opens, and everything fits, also in the 
   }
 });
 test('pasting over folded columns says where it went, and the cells are there', async t => {
-  const s = await open(t, {}, { context: { permissions: ['clipboard-read', 'clipboard-write'] } }); await s.p.evaluate(() => navigator.clipboard.writeText('1\t2\t3')); await s.p.evaluate(() => grid.select('b2')); await s.g.getByText('Phone').first().click(); await s.p.keyboard.press('ArrowRight'); await s.p.keyboard.press('Control+v');
+  const s = await open(t, {}, { context: mayCopy }); await clipboard(s.p).write('1\t2\t3'); await s.p.evaluate(() => grid.select('b2')); await s.g.getByText('Phone').first().click(); await s.p.keyboard.press('ArrowRight'); await s.p.keyboard.press('ControlOrMeta+v');
   await s.g.getByText('Some of it went into the columns beside the sheet.').waitFor(); assert.deepEqual(await s.p.evaluate(() => grid.read('b2:d2')), [[1, 2, 3]]);
 });
