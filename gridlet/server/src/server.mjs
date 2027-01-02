@@ -113,6 +113,8 @@ export async function start({ data, port = 8080, host = '127.0.0.1', proxy = fal
   };
   /** Takes the rest and keeps none of it. A browser that is answered while it still sends may never see the answer. */
   const skip = async q => { let n = 0; try { for await (const c of q) if ((n += c.length) > most.entry) break; } catch { /* it left */ } };
+  /** Too slow is this computer's fault and not the sheet's, so it may be tried again. */
+  const unshared = got => got.slow ? new Say(503, 'This took too long, so nothing was shared. Try again, or share a smaller sheet.', { 'Retry-After': '60' }) : new Say(got.bad ? 422 : 500, got.message);
   const slow = wait => new Say(429, 'Too many at once. Wait a little.', { 'Retry-After': String(wait) });
   const over = f => f.closed || f.ends !== null && f.ends < Date.now();
 
@@ -157,7 +159,7 @@ export async function start({ data, port = 8080, host = '127.0.0.1', proxy = fal
     if (id) { if (q.method === 'DELETE') { store.dropSheet(id); laid.delete(id); return send(q, a, 200, {}); } if (q.method !== 'POST') throw new Say(405, 'Not that.'); const b = await body(q, 1000); store.setSheet(id, b.closed === undefined ? s.closed : b.closed === true, b.ends === undefined ? s.ends : when(b.ends)); return send(q, a, 200, {}); }
     if (q.method === 'GET') return send(q, a, 200, { sheets: store.sheets() }); if (q.method !== 'POST') throw new Say(405, 'Not that.');
     const b = await body(q, most.book); if (b.sheet !== null && typeof b.sheet !== 'string') throw new Say(400, 'Say which sheet, or null for all.');
-    const ends = when(b.ends), got = await sharer.ask({ ask: 'copy', book: b.book, sheet: b.sheet }); if (!got.done) throw new Say(got.bad ? 422 : 500, got.message);
+    const ends = when(b.ends), got = await sharer.ask({ ask: 'copy', book: b.book, sheet: b.sheet }); if (!got.done) throw unshared(got);
     const { notes, size, data } = got.done, title = (typeof b.title === 'string' && b.title.trim() || got.done.title || 'Sheet').slice(0, 200); if (b.look) return send(q, a, 200, { title, notes, size });
     return send(q, a, 201, { id: store.lay({ title, notes, size, data, ends }), title, notes, size });
   }
@@ -175,7 +177,7 @@ export async function start({ data, port = 8080, host = '127.0.0.1', proxy = fal
       if (q.method === 'GET') return send(q, a, 200, { forms: store.forms().map(f => ({ ...f, passes: pass.about(f.id) })), can: { google: google?.email ?? null, mail: mail?.from ?? null } });
       if (q.method !== 'POST') throw new Say(405, 'Not that.');
       const b = await body(q, most.book); if (typeof b.sheet !== 'string') throw new Say(400, 'Say which sheet.');
-      const ends = when(b.ends), got = await sharer.ask({ ask: 'share', book: b.book, sheet: b.sheet }); if (!got.done) throw new Say(got.bad ? 422 : 500, got.message);
+      const ends = when(b.ends), got = await sharer.ask({ ask: 'share', book: b.book, sheet: b.sheet }); if (!got.done) throw unshared(got);
       const { book, sheet, notes, questions } = got.done, title = (typeof b.title === 'string' && b.title.trim() || book.name).slice(0, 200);
       // `look`: what would go out, without sharing anything yet.
       if (b.look) return send(q, a, 200, { title, notes, questions });
