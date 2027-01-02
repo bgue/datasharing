@@ -10,7 +10,7 @@ import { scripts } from '../build.mjs';
 const here = f => fileURLToPath(new URL(f, import.meta.url));
 // As strict as a page can be and still use Gridlet: nothing inline, nothing from elsewhere, and no WebAssembly in the page.
 const POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; worker-src 'self'; connect-src 'self'";
-const TYPES = { svg: 'image/svg+xml', html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', wasm: 'application/wasm' };
+const TYPES = { svg: 'image/svg+xml', html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', wasm: 'application/wasm', json: 'application/json' };
 
 /** `more` adds files by path. `service` answers whatever goes to /service/. */
 export async function serve({ port = 0, core = process.env.GRIDLET_CORE, more = {}, connect = '', images = '', service } = {}) {

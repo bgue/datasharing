@@ -16,6 +16,7 @@ const budgets = [
   { what: 'the questions extension', files: ['gridlet-questions.js'], limit: 3 },
   { what: 'the SurveyJS extension', files: ['gridlet-survey.js'], limit: 12 },
   { what: 'columns beside the sheet', files: ['gridlet-beside.js'], limit: 6 },
+  { what: 'a tiny grid, before anything is worked out', files: ['gridlet-tiny.js'], limit: 9 },
   { what: 'the ready-made sheets', files: ['gridlet-starters.js'], limit: 6 },
 ];
 for (const { what, files, limit } of budgets) {

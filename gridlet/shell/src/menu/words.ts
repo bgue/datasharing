@@ -9,6 +9,7 @@ export const words = {
   sorted: 'Sorted.', keptTop: 'Sorted. Row 1 looks like headings, so it stayed on top.',
   addUp: (n: string) => `Add up ${n}`, noTotal: (n: string) => `Remove the total of ${n}`, totalled: 'The total is at the bottom.',
   name: (n: string) => `Name ${n}…`, rename: (n: string) => `Rename ${n.replace(/^"/, 'column "')}…`, unname: (n: string) => `Remove the name ${n}`,
+  nameCell: 'Name this cell…', renameCell: (n: string) => `Rename the cell "${n}"…`, cellHint: 'You can use the name in formulas, such as =hours * 2.',
   nameAsk: (n: string) => `What should ${n} be called?`, nameHint: 'You can use the name in formulas, such as =sum(price).',
   down: 'Copy this formula down', fillRest: 'Fill the rest from the start', above: (n: number) => n === 1 ? 'Add a row above' : `Add ${n} rows above`, below: (n: number) => n === 1 ? 'Add a row below' : `Add ${n} rows below`,
   removeRows: (n: number) => n === 1 ? 'Delete this row' : `Delete ${n} rows`,

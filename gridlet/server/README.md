@@ -60,6 +60,7 @@ Share one sheet, and choose **Copy for an assistant**. Paste that address into a
 | `.md` | A short briefing for assistants: what is in the sheet, and how to fetch it |
 | `.json` | All rows, by column name. Some of them with `?from=0&count=1000` |
 | `.csv` | The same for other programs |
+| `.gridlet` | The sheet itself, for a [tiny grid](../guide/README.md) in someone's page |
 | `@3.json` | Version 3, which never changes. The 20 latest are kept |
 
 - **Put in a newer file…** changes what is at the link. Pages that use it follow by themselves.
@@ -83,6 +84,15 @@ curl https://gridlet.example.org/s/8fK2….json \
 ```
 
 Use the same `Idempotency-Key` when you send the same rows again, and they are added once. 1,000 rows at a time are the most.
+
+## A calculator by link
+
+Give the cells that people may fill in a name (**Do… → Name this cell…**), and the answers too. Share that one sheet, and choose **Copy as a calculator**. Whoever opens the link sees only those few cells, fills them in, and can copy a link with their numbers in it.
+
+- Nobody changes your sheet. What they fill in stays in their browser.
+- The numbers in such a link stand behind a `#`, so they don't reach the server. Whoever gets the link sees them.
+- **The whole sheet goes along**, formulas too. Don't put into it what nobody may know, such as your margin.
+- Other sites may show it in a frame: `<iframe src="https://…/t/<sheet>">`.
 
 ## Photos
 

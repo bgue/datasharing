@@ -46,7 +46,21 @@
     <div class="code"><button id="copy" type="button">Copy</button><pre id="snippet" tabindex="0" aria-label="The code for this"></pre></div>
   </section>
 
-  <section class="band white">
+  <section id="tiny" class="band white">
+    <div class="two">
+      <div>
+        <h2>Or only a few cells</h2>
+        <p>A tiny grid sits among your own text, such as in a quote or an article. Change a yellow cell, and the answers follow.</p>
+        <p>Build it as an ordinary sheet. Cells that you give a name can be filled in, and named formulas are the answers. In a form, it is one of the fields.</p>
+        <pre tabindex="0" aria-label="The code for a tiny grid">&lt;tiny-grid src="paint.json"&gt;&lt;/tiny-grid&gt;
+&lt;script type="module"
+  src="/gridlet/gridlet-tiny.js"&gt;&lt;/script&gt;</pre>
+      </div>
+      <div class="sum"><h3>How much paint?</h3><tiny-grid src="paint.json"></tiny-grid></div>
+    </div>
+  </section>
+
+  <section class="band work">
     <h2>What to expect</h2>
     <dl class="facts">
       <div><dt>266 KB</dt><dd>for a sheet, compressed. Scripts, forms and Excel files come only when someone uses them.</dd></div>

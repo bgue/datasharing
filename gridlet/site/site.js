@@ -1,6 +1,7 @@
 // The front page. The sheets on it are real ones, each kept on this device under its own name.
 import { createGridlet } from './gridlet/gridlet.js';
 import { starters } from './gridlet/gridlet-starters.js';
+import './gridlet/gridlet-tiny.js';
 
 const SOURCE = 'https://github.com/bgue/datasharing/tree/claude/intelligent-ritchie-tdxv9b/gridlet';
 const $ = s => document.querySelector(s), assetBase = new URL('./gridlet/', import.meta.url).href;

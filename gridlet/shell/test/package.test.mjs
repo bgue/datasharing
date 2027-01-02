@@ -51,8 +51,14 @@ test('every piece of code in the guide runs as it stands', async t => {
   await p.addStyleTag({ content: pieces('css')[0] });
   await p.addScriptTag({ type: 'module', content: /<script type="module">([\s\S]*)<\/script>/.exec(html)[1] + '\nglobalThis.grid = grid;' });
   await p.waitForFunction(() => !!globalThis.grid);
-  for (const c of code) await p.evaluate(c => new Function(`return (async () => {\n${c}\n})()`)(), c);
+  // What the piece about tiny grids takes as given: a place in the page, and a sheet with named cells.
+  await p.evaluate(async () => {
+    const { createGridlet } = await import('/files/gridlet.js'), g = await createGridlet(document.createElement('div'), { view: null, book: [[3], [40]] }); await g.type('a3', '=a1*a2'); globalThis.element = document.body.appendChild(document.createElement('div')); globalThis.book = await g.save();
+    book.names = ['hours', 'rate', 'price'].map((name, row) => ({ name, at: { sheet: book.sheets[0].id, row, col: 0, rows: 1, cols: 1 } }));
+  });
+  for (const c of code.map(c => c.replace(/^import (\{.*\}) from ('.*');$/gm, 'const $1 = await import($2);'))) await p.evaluate(c => new Function(`return (async () => {\n${c}\n})()`)(), c);
   assert.deepEqual(await p.evaluate(() => grid.read('a1:c2')), [['Tea', 3, 6].slice(0, 2).concat(await p.evaluate(() => grid.get('c1'))), ['Cake', 4, null]]);
+  assert.deepEqual(await p.evaluate(() => document.querySelector('tiny-grid').values), { hours: 4, rate: 40, price: 160 });
   for (const [, link] of text.matchAll(/\]\((?!http)([^)]+)\)/g)) await readFile(out + link);
   await readFile(out + 'types/c1.d.ts');
 });

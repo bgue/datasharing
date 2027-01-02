@@ -37,6 +37,7 @@ pre:focus-visible{outline-color:var(--ink)}
 #options{display:grid}#options label{display:flex;align-items:center;gap:12px;min-height:44px;cursor:pointer}#options input{width:20px;height:20px;flex:none;accent-color:light-dark(#111,#ffe600)}
 .yours{height:272px;background:var(--paper);border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .code{position:relative;margin-top:24px}.code button{position:absolute;right:10px;top:10px;padding:0 16px;border:0;border-radius:8px;background:var(--yellow);color:#111;font-weight:700}.code pre{padding-top:62px}
+.sum{border:1px solid var(--line);border-radius:12px;padding:22px 24px}.sum h3{margin:0 0 12px 10px}#tiny pre{margin-top:22px}
 .facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px;margin-top:28px}.facts>div{border-top:4px solid var(--ink);padding-top:12px}
 dt{font-size:clamp(22px,2.4vw,30px);font-weight:700;letter-spacing:-.02em;line-height:1.15}dd{margin-top:8px;color:var(--soft);font-size:16px}
 .early{margin:10px 0 0;padding-left:20px}.early li{margin-top:6px}

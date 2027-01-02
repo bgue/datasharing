@@ -140,8 +140,8 @@ export class GridView implements View {
     return layoutOf(sheet, await this.#totals(sheet), await this.#stage.rows(sheet.id), now?.sheet === sheet.id ? now.used.cols : 0, this.#stage.beside);
   }
   async #facts() {
-    const sheet = (await this.#stage.outline()).sheets.find(s => s.id === this.#layout.sheet)!;
-    return { sheet, id: async (col: number) => {
+    const { sheets, names } = await this.#stage.outline(), sheet = sheets.find(s => s.id === this.#layout.sheet)!;
+    return { sheet, names, id: async (col: number) => {
       const known = sheet.columns.find(c => c.at === col); if (known) return known.id;
       if (sheet.nextCol === COLS) return col; // no column has come or gone, so each still has the number it began with
       let at = col;

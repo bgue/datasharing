@@ -1,4 +1,4 @@
-import type { ColId, Op, OutlineSheet } from '../c1';
+import type { ColId, NamedRange, Op, OutlineSheet } from '../c1';
 import { cellName, letters, type Pos, type Rect, rectName, toRange, toRef, wholeCols, wholeRows } from '../grid/address';
 import type { Grid } from '../grid/grid';
 import { COLS, FLAG, KIND, ROWS } from '../grid/port';
@@ -13,7 +13,7 @@ const GROUPS = ['top', 'column', 'row', 'cells', 'sheet', 'look', 'files', 'scri
 export type Group = typeof GROUPS[number];
 
 export interface Around {
-  outline(): Promise<{ sheet: OutlineSheet; /** The id of the column at a position. */ id(col: number): Promise<ColId> }>;
+  outline(): Promise<{ sheet: OutlineSheet; names: NamedRange[]; /** The id of the column at a position. */ id(col: number): Promise<ColId> }>;
   /** Columns can be shown beside the sheet. */
   beside?: boolean;
   scripts?: () => void;
@@ -21,6 +21,7 @@ export interface Around {
   buttons(): { label: string; run: () => void }[];
   style(): void;
   name(col: number, was: string): void;
+  nameCell(at: Pos, was: string): void;
   filter(sheet: OutlineSheet, col: number, id: ColId): void;
   /** Opens the window for searching, if there is one. */
   search?: (sheet: OutlineSheet) => void;
@@ -40,7 +41,7 @@ export function placeOf(g: Grid): Place {
 
 /** Everything that can be done now, the likeliest first. */
 export async function actions(g: Grid, around: Around): Promise<Action[]> {
-  const { sheet: s, id } = await around.outline(), { sel, port } = g, { sheet } = g.scene.layout, r = sel.last, at = sel.active, col = at.col, place = placeOf(g), one = sel.single;
+  const { sheet: s, id, names } = await around.outline(), { sel, port } = g, { sheet } = g.scene.layout, r = sel.last, at = sel.active, col = at.col, place = placeOf(g), one = sel.single;
   const facts = s.columns.find(c => c.at === col), named = facts?.name, name = named ? `"${named}"` : words.column(letters(col));
   const undo = { label: words.undo, run: () => { void g.send({ ask: 'undo' }); } };
   const seen = g.rows.peek(at), out: Action[] = [];
@@ -77,6 +78,11 @@ export async function actions(g: Grid, around: Around): Promise<Action[]> {
     const from = toRef(sheet, at);
     await g.send({ ask: 'type_all', at: g.scene.shown.blocks({ top: at.row + 1, bottom: s.dataRows - 1, left: col, right: col }).map(b => toRange(sheet, b)), from, text: await port.source(from) });
   }, ['cell']);
+  if (one && place === 'cell' && !g.scene.locked && at.row >= s.headings) {
+    const was = names.find(({ at: a }) => a.sheet === sheet && a.row === at.row && a.col === col && a.rows === 1 && a.cols === 1)?.name ?? '';
+    act(was ? words.renameCell(was) : words.nameCell, () => around.nameCell(at, was));
+    if (was) act(words.unname(`"${was}"`), () => change(words.labels.name, { op: 'name', target: { target: 'range', name: was }, to: null }));
+  }
   if (one && place === 'cell' && sel.many) act(words.fillRest, () => {
     // What is there at the start is the pattern: `1, 2` goes on with 3. With no blanks after it, the first row or column is.
     const { rows } = g, tall = r.bottom > r.top, end = tall ? r.bottom : r.right, begin = tall ? r.top : r.left;

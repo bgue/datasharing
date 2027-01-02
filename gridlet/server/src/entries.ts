@@ -111,7 +111,7 @@ export class Engine {
   }
   /** What its one sheet comes to, for apps: a list of values for each row that has any. Null if it reaches too far. Of the book that is open. */
   table(): Table | null {
-    const [s] = this.ask({ ask: 'outline' }).outline!.sheets, from = s!.headings, height = s!.usedRows, width = Math.max(1, s!.usedCols, ...s!.columns.filter(c => c.name || c.rule).map(c => c.at + 1));
+    const { sheets: [s], names } = this.ask({ ask: 'outline' }).outline!, from = s!.headings, height = s!.usedRows, width = Math.max(1, s!.usedCols, ...s!.columns.filter(c => c.name || c.rule).map(c => c.at + 1));
     if (height * width > 3e6) return null;
     const all = this.grid(s!.id, height, width), heads = from ? all[from - 1] : undefined, taken = new Set<string>(), rows: Json[][] = [];
     const columns: Column[] = Array.from({ length: width }, (_, i) => {
@@ -129,7 +129,9 @@ export class Engine {
         const t = v.t === 'bool' ? 'boolean' : v.t === 'date' ? 'date' : v.t === 'number' ? 'number' : 'text'; if (!c.kinds.includes(t)) c.kinds.push(t); return j;
       }));
     }
-    return { rows, end, sheet: s!, fields: columns.map((c, col) => ({ col, name: c.name, checks: c.checks, dated: c.checks.some(k => k.check === 'date') || c.kinds.length === 1 && c.kinds[0] === 'date', fixed: s!.columns.some(x => x.at === col && !!x.rule) })), about: { rows: rows.length, examples: rows.slice(0, 2), columns: columns.map(({ name, kinds, problems, checks }, i) => {
+    // Small enough for a tiny grid, with a named cell that isn't worked out, and so can be filled in.
+    const tiny = height <= 200 && width <= 30 && names.some(({ at }) => at.sheet === s!.id && at.rows === 1 && at.cols === 1 && !this.ask({ ask: 'source', at: { sheet: at.sheet, row: at.row, col: at.col } }).text?.startsWith('='));
+    return { rows, end, sheet: s!, fields: columns.map((c, col) => ({ col, name: c.name, checks: c.checks, dated: c.checks.some(k => k.check === 'date') || c.kinds.length === 1 && c.kinds[0] === 'date', fixed: s!.columns.some(x => x.at === col && !!x.rule) })), about: { ...(tiny ? { tiny } : {}), rows: rows.length, examples: rows.slice(0, 2), columns: columns.map(({ name, kinds, problems, checks }, i) => {
       const fixed = s!.columns.some(c => c.at === i && !!c.rule), list = listOf(checks), number = checks.find(c => c.check === 'number');
       return { name, type: kinds.length > 1 ? 'mixed' : kinds[0] ?? 'empty', ...(kinds.length > 1 ? { kinds } : {}), ...(fixed ? { worked_out: true as const } : {}), ...(list ? { values: list.values.slice(0, 100) } : {}), ...(number?.min === undefined ? {} : { min: number.min }), ...(number?.max === undefined ? {} : { max: number.max }), ...(problems ? { problems } : {}) };
     }) } };
@@ -170,7 +172,7 @@ interface Table { about: About; rows: Json[][]; sheet: OutlineSheet; /** Where t
 type Kind = 'empty' | 'text' | 'number' | 'boolean' | 'date' | 'mixed';
 interface Column { name: string; kinds: Kind[]; problems: number; checks: Check[] }
 /** What there is to know about a sheet's data without its rows. */
-export interface About { rows: number; examples: Json[][]; columns: { name: string; type: Kind; kinds?: Kind[]; worked_out?: true; values?: string[]; min?: number; max?: number; problems?: number }[] }
+export interface About { tiny?: true; rows: number; examples: Json[][]; columns: { name: string; type: Kind; kinds?: Kind[]; worked_out?: true; values?: string[]; min?: number; max?: number; problems?: number }[] }
 const letters = (n: number): string => (n >= 26 ? letters(Math.floor(n / 26) - 1) : '') + String.fromCharCode(65 + n % 26);
 export interface Outgoing { book: Book; sheet: string; /** For the owner to read before anyone gets the link. */ notes: string[] }
 const all = (n: number): Run[] => [{ from: 0, count: n }];

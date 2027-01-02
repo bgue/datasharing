@@ -16,7 +16,7 @@ import { address, EVERY, Passing } from './passing.mjs';
 import { Store } from './store.mjs';
 
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', wasm: 'application/wasm' };
-const FILES = ['gridlet.js', 'gridlet-worker.js', 'gridlet_core.wasm', 'gridlet_scripts.wasm', 'gridlet_core.js', 'gridlet-fallback.js', 'gridlet-windows.js', 'gridlet-search.js', 'gridlet-forms.js', 'gridlet-questions.js', 'gridlet-files.js', 'gridlet-excel.js', 'gridlet-beside.js'], APP = ['sheet.html', 'sheet.js', 'form.html', 'form.js', 'owner.html', 'owner.js', 'app.css'];
+const FILES = ['gridlet.js', 'gridlet-worker.js', 'gridlet_core.wasm', 'gridlet_scripts.wasm', 'gridlet_core.js', 'gridlet-fallback.js', 'gridlet-windows.js', 'gridlet-search.js', 'gridlet-forms.js', 'gridlet-questions.js', 'gridlet-files.js', 'gridlet-excel.js', 'gridlet-beside.js', 'gridlet-tiny.js'], APP = ['tiny.html', 'tiny.js', 'sheet.html', 'sheet.js', 'form.html', 'form.js', 'owner.html', 'owner.js', 'app.css'];
 const POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; img-src data: blob:; worker-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'";
 /** Entries made before a form ended still count if they come soon after: a tablet may have been offline. */
 const LATE = 14 * 864e5;
@@ -248,7 +248,7 @@ export async function start({ data, port = 8080, host = '127.0.0.1', proxy = fal
     } finally { waitingToAdd--; }
   }
   let waitingToAdd = 0;
-  /** `/s/<sheet>.md`, `.json` and `.csv`, and with `@3` in front one that never changes. Anyone with the address may read it, from any page. */
+  /** `/s/<sheet>.md`, `.json` and `.csv`, `.gridlet` for the sheet itself, and with `@3` in front one that never changes. Anyone with the address may read it, from any page. */
   async function forApps(q, a, url, id, fixed, kind) {
     a.setHeader('Access-Control-Allow-Origin', '*'); a.setHeader('Access-Control-Expose-Headers', 'ETag, Retry-After');
     if (q.method === 'OPTIONS') { a.writeHead(204, { 'Access-Control-Allow-Methods': fixed ? 'GET, HEAD' : 'GET, HEAD, POST', 'Access-Control-Allow-Headers': 'Authorization, Content-Type, Idempotency-Key, If-None-Match, Cache-Control', 'Access-Control-Max-Age': '86400' }); return a.end(); }
@@ -256,6 +256,10 @@ export async function start({ data, port = 8080, host = '127.0.0.1', proxy = fal
     if (['token', 'key', 'access_token', 'auth'].some(k => url.searchParams.has(k))) throw new Say(400, 'Never put a token in an address. Send it as "Authorization: Bearer <token>", and ask the owner for a new one, as this one may have been seen.');
     const adds = q.method === 'POST' && !fixed && kind === 'json'; if (!adds && q.method !== 'GET' && q.method !== 'HEAD') throw new Say(405, 'Rows can be read here, and added with a token. Nothing else.', { Allow: fixed || kind !== 'json' ? 'GET, HEAD' : 'GET, HEAD, POST' });
     const s = store.sheet(id); if (!s) throw new Say(404, 'There is no such sheet.'); if (over(s)) throw new Say(410, 'This sheet isn\'t shared any more.'); if (adds) return addRows(q, a, id, s); const wait = opening.take(who(q)); if (wait) throw slow(wait);
+    if (kind === 'gridlet') {
+      if (fixed) throw new Say(404, 'Of earlier versions only the data is kept.'); const headers = { 'Cache-Control': 'private, no-cache', ETag: `"${s.made}-gridlet"`, 'Cross-Origin-Resource-Policy': 'cross-origin', Vary: 'Accept-Encoding', 'Content-Type': 'application/json; charset=utf-8' };
+      if ((q.headers['if-none-match'] ?? '').replace(/^W\//, '') === headers.ETag) { a.writeHead(304, headers); return a.end(); } return whole(q, a, lie(id), headers);
+    }
     const v = store.version(id, fixed && +fixed); if (!v) throw fixed ? new Say(404, 'There is no such version, or not any more.') : new Say(409, 'This link is from an older server. Its owner can share the sheet again.');
     if (!v.about) throw new Say(409, 'This link has no data for apps, as it is for several sheets, or for one that is very long. Its owner can share one sheet by itself.');
     const number = (k, none) => { const t = url.searchParams.get(k); if (t === null) return none; if (!/^\d{1,9}$/.test(t)) throw new Say(400, `${k} must be a whole number, 0 or more.`); return +t; };
@@ -266,6 +270,11 @@ export async function start({ data, port = 8080, host = '127.0.0.1', proxy = fal
     a.writeHead(200, { ...headers, 'Content-Type': kind === 'csv' ? 'text/csv; charset=utf-8' : 'application/json; charset=utf-8', ...(small ? { 'Content-Encoding': 'gzip' } : {}) }); if (q.method === 'HEAD') return a.end();
     return pipeline(Readable.from(text), ...(small ? [createGzip({ level: 4 })] : []), a).catch(() => a.destroy());
   }
+  /** A sheet as it lies here, compressed or not. */
+  const whole = (q, a, data, headers) => {
+    if (/\bbr\b/.test(q.headers['accept-encoding'] ?? '')) return send(q, a, 200, data, { ...headers, 'Content-Encoding': 'br' });
+    a.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers }); if (q.method === 'HEAD') return a.end(); return pipeline(Readable.from([data]), createBrotliDecompress(), a).catch(() => a.destroy());
+  };
   /** The page of a sheet names the address for assistants, for one that was given this address. */
   const page = (q, a, id) => { const v = store.version(id); return send(q, a, 200, served.get('app/sheet.html').bytes.toString().replace(/<!--apps-->/g, () => v?.about ? `<link rel="alternate" type="text/markdown" href="/s/${id}.md">` : '').replace(/<!--for-->/g, () => v?.about ? `<p class="apps"><a href="/s/${id}.md">For apps and assistants</a></p>` : ''), { 'Content-Type': TYPES.html, 'Cache-Control': 'no-cache' }); };
 
@@ -276,13 +285,14 @@ export async function start({ data, port = 8080, host = '127.0.0.1', proxy = fal
     if (get && served.has(path.slice(1)) && !path.endsWith('.html')) return file(q, a, path.slice(1));
     if (get && (path === '/' || path === '/owner')) return file(q, a, 'app/owner.html');
     if (path.startsWith('/api/')) return owner(q, a, path.slice(5), url);
-    const [, did, fixed, kind] = /^\/s\/([\w-]{22})(?:@([1-9]\d{0,8}))?\.(md|json|csv)$/.exec(path) ?? []; if (did) return forApps(q, a, url, did, fixed, kind);
+    const [, did, fixed, kind] = /^\/s\/([\w-]{22})(?:@([1-9]\d{0,8}))?\.(md|json|csv|gridlet)$/.exec(path) ?? []; if (did) return forApps(q, a, url, did, fixed, kind);
+    const tiny = /^\/t\/([\w-]{22})$/.exec(path)?.[1];
+    // It asks for nothing secret and changes nothing here, so other sites may show it in a frame.
+    if (tiny) { if (!get) throw new Say(405, 'Not that.'); a.setHeader('Content-Security-Policy', POLICY.replace("frame-ancestors 'none'", 'frame-ancestors *')); return file(q, a, 'app/tiny.html', store.sheet(tiny) ? 200 : 404); }
     const [, sid, sbook] = /^\/s\/([\w-]{22})(\/book)?$/.exec(path) ?? [];
     if (sid) {
       const s = store.sheet(sid); if (!get) throw new Say(405, 'Not that.'); if (!sbook) return s ? page(q, a, sid) : file(q, a, 'app/sheet.html', 404); if (!s) throw new Say(404, 'There is no such sheet.'); if (over(s)) throw new Say(410, 'This sheet isn\'t shared any more.');
-      const wait = opening.take(who(q)); if (wait) throw slow(wait); const data = lie(sid), headers = { 'X-Title': encodeURIComponent(s.title), 'X-Made': String(s.made), Vary: 'Accept-Encoding' };
-      if (/\bbr\b/.test(q.headers['accept-encoding'] ?? '')) return send(q, a, 200, data, { ...headers, 'Content-Encoding': 'br' });
-      a.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers }); if (q.method === 'HEAD') return a.end(); return pipeline(Readable.from([data]), createBrotliDecompress(), a).catch(() => a.destroy());
+      const wait = opening.take(who(q)); if (wait) throw slow(wait); return whole(q, a, lie(sid), { 'X-Title': encodeURIComponent(s.title), 'X-Made': String(s.made), Vary: 'Accept-Encoding' });
     }
     const [, id, what] = /^\/f\/([\w-]{22})(?:\/(book|entries))?$/.exec(path) ?? [], f = id && store.form(id);
     if (get && id && !what) return file(q, a, 'app/form.html', f ? 200 : 404);

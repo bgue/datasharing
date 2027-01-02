@@ -1,5 +1,5 @@
 import type { Id, Op, OutlineSheet, Style } from '../c1';
-import { letters } from '../grid/address';
+import { letters, toRange } from '../grid/address';
 import type { Grid } from '../grid/grid';
 import { make } from '../grid/rows';
 import type { Stage } from '../bridge/view';
@@ -27,9 +27,9 @@ export class Menu {
   private tabs: Tabs;
   private strip: Strip;
   private sheets: Sheets = { all: [], now: '' };
-  constructor(private g: Grid, around: Omit<Around, 'style' | 'search' | 'name' | 'filter' | 'sheets' | 'others' | 'files'>, private more: { search?: Stage['search']; starters: Stage['starters']; add: Stage['addStarter']; files?: Stage['files']; forms?: Around['forms']; region(): string; turn(id: Id): Promise<void> }) {
+  constructor(private g: Grid, around: Omit<Around, 'style' | 'search' | 'name' | 'nameCell' | 'filter' | 'sheets' | 'others' | 'files'>, private more: { search?: Stage['search']; starters: Stage['starters']; add: Stage['addStarter']; files?: Stage['files']; forms?: Around['forms']; region(): string; turn(id: Id): Promise<void> }) {
     try { const s = new CSSStyleSheet(); s.replaceSync(css); g.root.adoptedStyleSheets.push(s); } catch { g.root.append(make('style', '', {}, css)); }
-    this.around = { ...around, style: () => this.style(), name: (col, was) => this.name(col, was),
+    this.around = { ...around, style: () => this.style(), name: (col, was) => this.name(col, was), nameCell: (at, was) => this.naming(words.nameAsk('this cell'), was, to => ({ op: 'name', target: { target: 'range', name: was, ...(was ? {} : { at: toRange(g.scene.layout.sheet, { top: at.row, left: at.col, bottom: at.row, right: at.col }) }) }, to }), words.labels.name, words.cellHint),
       filter: (s, col, id) => { void filterWindow(g, this.ask, more.region(), s, col, id); }, sheets: () => [...this.tabs.actions(), ...more.starters ? [{ label: words.starters, run: () => more.starters!().then(m => m.startersWindow(g, this.ask, more.add!), e => g.notes.show((e as Error).message)) }] : []], files: () => more.files ? files(g, this.ask, more.files, () => this.sheets.all.find(s => s.id === this.sheets.now)!.name) : [], ...(more.forms ? { forms: more.forms } : {}),
       others: () => this.sheets.all.filter(s => s.id !== this.sheets.now).map(s => ({ label: words.turnTo(s.name), run: () => more.turn(s.id) })) };
     const look = (s: OutlineSheet) => { void more.search!().then(m => m.searchWindow(g, this.ask, more.region(), s, async text => { const r = await g.port.ask({ ask: 'find_by', sheet: s.id, src: text === null ? null : { text, dialect: 'patter' } }); return r.say === 'refused' ? r.message : ''; }), e => g.notes.show((e as Error).message)); };

@@ -125,6 +125,55 @@ grid-let::part(heading) { font-weight: 600 }
 
 Other parts are `cell`, `row-number`, `total`, `selection`, `line`, `button`, `menu`, `dialog`, `field` and `beside`.
 
+## Only a few cells: a tiny grid
+
+For a calculation inside a quote, an order or an article. It looks like a part of your page, and is as tall as what is in it.
+
+1. Build it as an ordinary sheet. Select each cell that people may fill in, and choose **Do… → Name this cell…**. Name the cells with the answers too.
+2. Save it with **Do… → Save a copy**, and put the file on your site.
+
+```html
+<tiny-grid src="/quote.gridlet"></tiny-grid>
+<script type="module" src="/files/gridlet-tiny.js"></script>
+```
+
+**A cell with a name can be filled in. A cell with a name and a formula is an answer.** Everything else is text around them.
+
+**In a form it is one of the fields:** `<tiny-grid name="quote" …>` sends `{"hours":3,"rate":40,"price":120}`. While something in it is wrong, the form can't be sent.
+
+**Check on your server what matters.** Whoever sends the form can send any price.
+
+From your code:
+
+```js
+import { createTiny, calc } from '/files/gridlet-tiny.js';
+
+const quote = await createTiny(element, { book, values: { hours: 3 } });
+quote.values;                       // { hours: 3, rate: 40, price: 120 }
+await quote.set({ hours: 4 });
+quote.addEventListener('change', e => console.log(e.detail.values)); // a person changed something
+const kept = await quote.save();    // one piece of JSON for your record. Give it back later as `book`
+
+await calc(book, { hours: 3 });                  // without showing anything: { values, problems }
+await calc(book, [{ hours: 3 }, { hours: 8 }]);  // one answer for each
+```
+
+| Option | Attribute | What it does |
+|---|---|---|
+| `book` or `src` | `src` | The sheet, or its address |
+| `values` | `values='{"hours":3}'` | What to fill in |
+| `fixed: ['rate']` | `fixed="rate"` | These can't be changed, though they have a name |
+| `sheet` | `sheet` | Which sheet to show. The first, if left out |
+| `readOnly` | `read-only` | Nothing can be changed |
+| `fresh: true` | | Works it out again at once, and doesn't show the kept answers first |
+| `assetBase` | `asset-base` | Where Gridlet's files are |
+
+- **What `save()` gave is shown at once**, with only `gridlet-tiny.js` (7 KB). The engine comes when somebody changes something. All tiny grids on a page share one.
+- Dates in `values` are `2027-01-31`. What can't be worked out is `null`, and `problems` says why.
+- 200 rows and 30 columns are the most. Scripts and buttons in the sheet stay off.
+- It takes your page's font. Parts for your CSS: `cell`, `answer`, `input`, `field` and `heading`.
+- A sheet shared by Gridlet's small server works too: `src="https://…/s/<sheet>.gridlet"`.
+
 ## Options
 
 | Option | What it does |

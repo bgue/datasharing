@@ -141,7 +141,20 @@ Somebody who isn't on the list can ask. The owner gets a mail, and sees the prov
 
 **Inside another app.** Sign-in pages refuse to be shown inside a frame, and a second sign-in would be a nuisance. The app's own server signs a short note: who, for which form, for five minutes. `user: 'ann'` in the page stays possible. It is shown as "says to be ann", because anyone could change it.
 
-**Open:** the exact GitHub and Apple rules aren't checked yet. Apple is left out because it needs a paid account.
+**What the providers say** (read on 2 January 2027):
+
+| | Google | Microsoft | GitHub |
+|---|---|---|---|
+| Who it is | `sub` | `tid` with `oid` | `id` |
+| [PKCE](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps) with S256 | Yes | Yes | Yes, and only S256 |
+| The secret is needed too | Yes | Yes, for a server | Yes |
+| The address | `email_verified` | Never for deciding | `GET /user/emails`, the one that is `primary` and `verified`, scope `user:email` |
+| Afterwards | | | The token can be [taken back](https://docs.github.com/en/rest/apps/oauth-applications) at once |
+
+- Google's ID token may be [taken as it is](https://developers.google.com/identity/openid-connect/openid-connect) when it comes straight from Google over https. We still check `iss`, `aud`, `exp` and `nonce`.
+- Microsoft with `common`: `iss` should be `https://login.microsoftonline.com/<tid>/v2.0`. Their pages don't say so outright, so this is to be tried with a real account.
+- The address to come back to must match exactly, so the server has to know its own: `--address https://forms.example.org`.
+- Apple is left out, because it needs a paid account.
 
 ## Versions and notes
 

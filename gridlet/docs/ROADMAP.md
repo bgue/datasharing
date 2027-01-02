@@ -192,7 +192,7 @@ Measured on a computer: 1,000,000 numbers add up in 10 ms; 100,000 rows of ten m
 
 ### Candidates: history, tiny grids, speed
 
-**A draft to discuss. Nothing here is decided or built.** H, T and P are for history, tiny grids and performance.
+**A draft to discuss.** Only the lines marked as built are. H, T and P are for history, tiny grids and performance.
 
 **What is there already.** Every change is one transaction with an id, a time, a label and who made it (a person, the page, a script, an extension). Replaying them gives the same sheet again. But old ones are folded away once no undo needs them (200 steps), a person has no name there, and nothing says which request or model was behind a change.
 
@@ -221,11 +221,11 @@ People keep a spreadsheet beside their system, because the system can't do that 
 
 | | Candidate | Gives | Size | Needs |
 |---|---|---|---|---|
-| T1 | **Tiny grid.** A few rows and columns and nothing around them: no top line, letters, numbers or empty cells. As tall as what is in it | It looks like part of the other system | Small. Much of it is there (`line: false`, `addresses: false`) | |
-| T2 | **Kept with the record.** Named cells go in and come out: the system fills in `hours`, the grid gives back `price`. It is saved as a small piece of text in the record | No file beside the system | Small to medium | |
-| T3 | **The same without a screen**, in a page or on a server: `calc(book, inputs)` | The system can work it out again by itself, for one record or ten thousand | Small to medium | T2 |
+| T1 | **Built** (`gridlet-tiny.js`, 7 KB). **Tiny grid.** A few rows and columns and nothing around them: no top line, letters, numbers or empty cells. As tall as what is in it | It looks like part of the other system | Small. Much of it is there (`line: false`, `addresses: false`) | |
+| T2 | **Built.** Also as a field of an ordinary form. **Kept with the record.** Named cells go in and come out: the system fills in `hours`, the grid gives back `price`. It is saved as a small piece of text in the record | No file beside the system | Small to medium | |
+| T3 | **Built for a page**: 1,000 records in 0.4 s. On a server: still to come. **The same without a screen**: `calc(book, inputs)` | The system can work it out again by itself, for one record or ten thousand | Small to medium | T2 |
 | T4 | **One that lives for months.** Inputs come in over time. Each answer keeps the hash of the grid and the inputs that made it | A price that can be explained a year later | Medium | T3, H2 |
-| T5 | **Snippet.** A tiny grid by link, to put in a page, a wiki or a chat, as people do with code | Sharing a calculation that shows its working | Medium | T1, P1, the server |
+| T5 | **Step 1 is built**, see below. **Snippet.** A tiny grid by link, to put in a page, a wiki or a chat, as people do with code | Sharing a calculation that shows its working | Medium | T1, P1, the server |
 
 Open: when the pattern of a tiny grid is improved, do the thousand records that have a copy get it too? Likely not by themselves: each keeps its own until someone says so, and can see that there is a newer one.
 
@@ -233,7 +233,7 @@ Open: when the pattern of a tiny grid is improved, do the thousand records that 
 
 | | Measured | Candidate | Size |
 |---|---|---|---|
-| P1 | 30 tiny grids on one page: ready in 0.4 s, 241 MB. Each has its own engine | One engine for all grids on a page; draw the last answer first, and start the engine when someone touches it | Medium |
+| P1 | Was: 30 on one page ready in 0.4 s, 241 MB, an engine each. Now: 0.09 s, one engine | **Built.** One engine for all grids on a page; draw the last answer first, and start the engine when someone touches it | Medium |
 | P2 | 250,000 rows open in 3.6 s, adding up a million takes 10 ms | The compact file under "Big sheets". Opening is slow, not working out | Medium |
 | P3 | Was 278 KB to begin, now 265, limit 270 | **Built:** Rust's own library is built along, without its sentences for crashes. Left: parts of the page that the first screen doesn't need | Small |
 | P4 | Only ever timed on a computer | Time it on a real tablet and a cheap phone, and keep those numbers from then on | Small |
@@ -247,14 +247,14 @@ Open: when the pattern of a tiny grid is improved, do the thousand records that 
 
 | Step | What | Size |
 |---|---|---|
-| 1 | Short random links, `/g/<12 characters or more>`, and `<grid-let src="…">` to put one in a page. Values for the yellow cells in the address: `?weight=12` | Small |
+| 1 | **Built.** `/t/<sheet>` shows a shared sheet as a calculator, and `<tiny-grid src="…/s/<sheet>.gridlet">` puts it in a page. Values stand behind the `#`, as in `#weight=12`, which no server sees. The links are still 22 characters long | Small |
 | 2 | Versions. `@3` never changes; without it, the newest. "A newer one exists", and **Make my own copy** | Medium |
 | 3 | Names: `/@acme/shipping-cost@3`, for those who want one. Needs sign-in: the host's own, or GitHub names for public ones | Large |
 
 - A link without a name is found only by those who have it. A named one can be guessed, so it is public or asks people to sign in.
 - Whoever records a result records the version with it.
 - A renamed sheet keeps its old link. A name that was given up is never given to someone else.
-- Values in an address end up in the logs of servers, so they are not for private things.
+- Values behind the `#` don't reach a server. Whoever gets the link sees them.
 - Scripts in a sheet by someone else stay off until you allow that exact script (H3).
 
 **Suggested order:** starter sheets and the front page are built; [NEXT.md](NEXT.md) has the order from here: room, easier to read and beside the sheet (all built), the tablet test, then one address for data, signing in and versions. Then P4 and P3, as both are small and the limit is near. Then **H1 and H3**, because a model now writes scripts. Then **T1 and T2**, the quickest way into other systems, with P1 before anyone puts dozens on a page. H5 only when someone must be able to prove something.
