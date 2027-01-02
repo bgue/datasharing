@@ -37,7 +37,9 @@ flowchart LR
 | 5 | A short [guide for developers](../guide/README.md), with one working example and a package to download (`node shell/pack.mjs`, or `gridlet-package` from any run of the tests) | Built |
 | 6 | CSV; saving and opening files | Built |
 | 7 | A test that it makes no network requests of its own (`shell/test/quiet.test.mjs`) | Built |
-| 8 | About six people try it on an iPad, children among them | |
+| 8 | Room in the download, three text sizes, **Undo** in sight, and sheets for the home ([design](NEXT.md)) | Designed |
+| 9 | Columns shown as text beside the sheet ([design](NEXT.md)) | Designed |
+| 10 | About six people over 65 try it on an iPad | |
 
 M2, M3 and M4 run side by side once M1 has fixed the contracts between them. M7 can start any time after release 1. M0 begins straight away, and rounds 2 and 3 need its results.
 
@@ -45,7 +47,7 @@ M2, M3 and M4 run side by side once M1 has fixed the contracts between them. M7 
 
 | Round | Looks at | Reviewers | Finished when |
 |---|---|---|---|
-| **1. Experience** | SPEC 1 to 3, including the day-one picture. [Live mock-up](mockup.html) with eight tasks | Product, UX, accessibility, 5 non-technical adults and 5 children (with guardian consent) | D2 and D3 confirmed by watching people use them |
+| **1. Experience** | SPEC 1 to 3, including the day-one picture. [Live mock-up](mockup.html) with eight tasks | Product, UX, accessibility, 10 people new to spreadsheets, half of them over 65 | D2 and D3 confirmed by watching people use them |
 | **2. Architecture** | SPEC 4 to 10, with M0 results | Engineering, security, one team that would embed it | Q2 and Q8 answered; D4 to D7 and D9 to D13 confirmed |
 | **3. Language and compatibility** | LANGUAGE, SPEC 9. People read and write scripts on paper | UX, compiler engineer, heavy Excel user | D1, D8, D19 and Q6 settled; the grammar parses 200 formulas taken from real files, as well as our own list; 100 example programs agreed |
 | **4. Buildability** | Contracts and M1 packets | Lead engineer, two cheap agents | Each agent does a sample packet with no questions that the spec should have answered |
@@ -90,7 +92,7 @@ Plain to look at, but through every real layer: shell, worker, operations, store
 
 Selection of several areas, editing, undo, copy and paste, fill, sort, filter, frozen rows, styles, headings, column rules, total row, starter functions and everyday Excel functions, named styles and the style panel, regional formats, **Do…**, CSV, saving, touch, accessibility.
 
-**Gate:** 8 of 10 first-time users, at least half of them children (with guardian consent), finish the first four round 1 tasks unaided. 8 of 10 regular Excel users do ten everyday habits (mix text and formulas, fill down, `$`, `SUM`, `IF`, filter and so on) without asking for help. All laptop **and phone** budgets pass. Accessibility audit has no serious findings.
+**Gate:** 8 of 10 first-time users, at least half of them over 65, finish the first four round 1 tasks unaided. 8 of 10 regular Excel users do ten everyday habits (mix text and formulas, fill down, `$`, `SUM`, `IF`, filter and so on) without asking for help. All laptop **and phone** budgets pass. Accessibility audit has no serious findings.
 
 ### M3. Embedding
 
@@ -106,9 +108,9 @@ Full language including functions, lists and dialogs; buttons and events; `call`
 
 Built in this order, so a late part can move to a 1.1 without holding up the rest: language, buttons and Stop; dialogs; `call` and permissions; recorder; dialog builder; step mode.
 
-**Gate:** 6 of 10 non-technical users, at least three of them children (with guardian consent), change a recorded script to do something new. All 100 example programs pass. Attempts to escape permissions fail.
+**Gate:** 6 of 10 non-technical users, at least three of them over 65, change a recorded script to do something new. All 100 example programs pass. Attempts to escape permissions fail.
 
-**Release 1 = M2 + M3 + M4.** Before it goes out: a legal check on children's data, and a test that the product makes no network requests of its own.
+**Release 1 = M2 + M3 + M4.** Before it goes out: a test that the product makes no network requests of its own.
 
 **After the gate, in 1.1:** JavaScript scripts (SPEC 9.3) and fuller traces for tools and agents (SPEC 9.4). **Gate:** the 100 example programs give the same books in both languages; attempts to leave the sandbox fail in all three browsers; an agent given only the console output repairs 9 of 10 broken scripts.
 
@@ -209,7 +211,7 @@ Measured on a computer: 1,000,000 numbers add up in 10 ms; 100,000 rows of ten m
 | H5 | **Sealed history.** The chain of hashes, its latest one kept by the server, signed | Work that is audited: quotes, approvals, stock | Small, after H2 | H2, the server |
 | H6 | **Save as a folder** with scripts, cells and rules as plain text in a steady order | Developers use their real git | Small | |
 
-**Not a blockchain:** there is one owner and one server, so nobody has to be convinced by strangers. **What a person may have erased must not be in the chain:** the chain holds a salted hash, the content lies beside it and can be deleted. That matters most for children's data and forms.
+**Not a blockchain:** there is one owner and one server, so nobody has to be convinced by strangers. **What a person may have erased must not be in the chain:** the chain holds a salted hash, the content lies beside it and can be deleted. That matters most for forms.
 
 **Tiny grids**
 
@@ -251,7 +253,7 @@ Open: when the pattern of a tiny grid is improved, do the thousand records that 
 - Values in an address end up in the logs of servers, so they are not for private things.
 - Scripts in a sheet by someone else stay off until you allow that exact script (H3).
 
-**Suggested order:** starter sheets and the front page are built; finish release 1 with the tablet test. Then P4 and P3, as both are small and the limit is near. Then **H1 and H3**, because a model now writes scripts. Then **T1 and T2**, the quickest way into other systems, with P1 before anyone puts dozens on a page. H5 only when someone must be able to prove something.
+**Suggested order:** starter sheets and the front page are built; [NEXT.md](NEXT.md) has the order from here: room, easier to read, beside the sheet, the tablet test, then signing in and versions. Then P4 and P3, as both are small and the limit is near. Then **H1 and H3**, because a model now writes scripts. Then **T1 and T2**, the quickest way into other systems, with P1 before anyone puts dozens on a page. H5 only when someone must be able to prove something.
 
 ### Later, in no order
 

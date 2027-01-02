@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gridlet: three designs</title>
+<meta name="claude:search" content="Design proposals for Gridlet, a small spreadsheet. A working prototype shows chosen columns beside the sheet as readable text for the selected row, with larger text and a phone view to try. Below are pictures of signing in, of who may open a sheet, and of a history with notes. Yellow, black and white.">
+<link rel="stylesheet" href="next.css">
+<script type="module" src="next.js"></script>
+</head>
+<body>
+<header class="band top">
+  <h1>Three designs to look at</h1>
+  <nav aria-label="Page"><a href="#beside">Beside the sheet</a><a href="#clear">Easier to read</a><a href="#who">Signing in</a><a href="#order">Order</a></nav>
+</header>
+<main>
+<section id="beside" class="band yellow">
+  <h2>Beside the sheet: the selected row, in words</h2>
+  <p>Choose a row. Columns S to V of this sheet are shown as text. This is a prototype on the real Gridlet, so type in it too.</p>
+  <div class="tools">
+    <div role="group" aria-label="Text size" class="sizes"><button data-size="15" aria-pressed="true" style="font-size:15px">Normal</button><button data-size="18" aria-pressed="false" style="font-size:18px">Large</button><button data-size="22" aria-pressed="false" style="font-size:22px">Very large</button></div>
+    <div role="group" aria-label="Screen"><button data-screen="wide" aria-pressed="true">Computer</button><button data-screen="phone" aria-pressed="false">Phone</button></div>
+  </div>
+  <div class="stage"><div class="device">
+    <div class="sheet"></div>
+    <aside aria-label="About this row"><button class="pull" aria-expanded="false"></button><div class="text"></div><footer><button data-step="-1">Previous</button><span></span><button data-step="1">Next</button></footer></aside>
+  </div></div>
+</section>
+
+<section class="band white">
+  <h2>How it behaves</h2>
+  <div class="choices">
+    <div><h3>Setting it up</h3><p>Select the columns, then <b>Do… → Show beside the sheet</b>. The sheet remembers it, so everyone who opens the file sees it.</p></div>
+    <div><h3>What becomes what</h3><p>Column name: a heading. Cell: its text, with the line breaks you typed. Empty cell: left out. Phone numbers and web addresses can be tapped.</p></div>
+    <div><h3>Text that writes itself</h3><p>A cell can hold a formula, so the advice follows the numbers. Change an amount above and watch <b>What to do</b>.</p></div>
+    <div><h3>The columns in the grid</h3><p>They fold away, and a thin mark shows where they are. So the text needs its own <b>Change</b> button, or nobody could reach it.</p></div>
+    <div><h3>On a phone</h3><p>A bar at the bottom says what is there. It opens only when tapped, because one that opens by itself covers the sheet.</p></div>
+    <div><h3>What it doesn't do</h3><p>No bold, pictures or web code in the text. Files can come from strangers, and plain text can't trick anyone.</p></div>
+  </div>
+</section>
+
+<section id="clear" class="band grey">
+  <h2>Easier to read, for everyone</h2>
+  <p>No "senior mode". Nobody wants to choose that, and everyone gains from these.</p>
+  <table class="stack">
+    <thead><tr><th>Now</th><th>Then</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td>One text size</td><td><b>Normal, Large, Very large</b>, kept on the device. Columns grow too</td><td>Try it at the top of this page</td></tr>
+      <tr><td>Undo is an arrow on phones, and not shown on a computer</td><td>A button that says <b>Undo</b>, always there</td><td>People dare more when the way back is in sight</td></tr>
+      <tr><td>Messages go away by themselves</td><td>They stay until the next thing you do</td><td>Slow reading shouldn't cost you the message</td></tr>
+      <tr><td>Long press opens the menu</td><td>Still does, but nothing is <i>only</i> there</td><td>Pressing and holding is hard with an unsteady hand</td></tr>
+      <tr><td><b>Do…</b></td><td>Compare it with <b>Menu</b> in the test with six people</td><td>"Menu" may be the word they look for. I don't know yet</td></tr>
+    </tbody>
+  </table>
+  <h3>Ready-made sheets for the home</h3>
+  <ul class="swap"><li><s>Pocket money</s><b>Bills</b><span>Due soon stands out. Advice beside it</span></li><li><s>Chores</s><b>Appointments</b><span>What to bring, where to park</span></li><li><s>Times tables</s><b>Birthdays</b><span>Who is next, and how old</span></li><li><b>Reading</b><span>Stays as it is</span></li></ul>
+  <p class="small">No medicines sheet. A wrong sum there could hurt someone, and we can't test for that.</p>
+</section>
+
+<section id="who" class="band white">
+  <h2>Signing in, only where it is needed</h2>
+  <p>A sheet on your own device never asks who you are. These pictures are for sheets and forms shared through our small server.</p>
+  <div class="pictures">
+    <figure><figcaption>1. Open the link</figcaption><div class="card"><b>Garden club</b><p>Only people on the list can open this.</p><i class="fake main">Send me a code by email</i><i class="fake">Google</i><i class="fake">Microsoft</i><i class="fake">GitHub</i></div></figure>
+    <figure><figcaption>2. Type the code from the email</figcaption><div class="card"><b>Check your email</b><p>We sent six digits to m…@example.org</p><div class="code"><i>4</i><i>0</i><i>7</i><i></i><i></i><i></i></div><p>It works for 10 minutes. Nothing came? Send it again.</p></div></figure>
+    <figure><figcaption>3. The owner's list</figcaption><div class="card"><b>Who can open it</b><dl><div><dt>maria@example.org</dt><dd>Can change</dd></div><div><dt>joe@example.org</dt><dd>Can fill in</dd></div><div><dt>Everyone at club.example</dt><dd>Can read</dd></div></dl><p>Pat asks to read this.</p><i class="fake main">Let Pat in</i></div></figure>
+    <figure><figcaption>4. A note with a change</figcaption><div class="card"><b>Saved. What changed?</b><div class="box">3 amounts in Plants, 1 row added</div><p>Written for you. Change it, or leave it.</p><i class="fake main">Done</i></div></figure>
+    <figure><figcaption>5. History</figcaption><div class="card"><b>Plants</b><dl><div><dt>Maria<small>Today 10:42</small></dt><dd>3 amounts, 1 row added</dd></div><div><dt>Joe<small>Yesterday 16:05</small></dt><dd>New prices from the nursery</dd></div><div><dt>Maria<small>28 December</small></dt><dd>First version</dd></div></dl><p>Look at one, or bring it back.</p></div></figure>
+  </div>
+  <div class="choices">
+    <div><h3>A code by email comes first</h3><p>Everyone with an email address can use it. A link would often open in another browser than the one they started in, a code doesn't.</p></div>
+    <div><h3>An address isn't an identity</h3><p>Google and Microsoft both warn about this. We use their fixed number for a person. Microsoft addresses are confirmed once with a code.</p></div>
+    <div><h3>Inside another app</h3><p>No second sign-in. The app hands over a short, signed note that says who it is. A name without that is shown, but not trusted.</p></div>
+    <div><h3>We keep little</h3><p>Name, address, and the number. No passwords, and no access to anyone's mail, files or contacts.</p></div>
+    <div><h3>Two people at once</h3><p>Nobody overwrites anyone. If a newer version came in between, yours is kept beside it and you choose.</p></div>
+    <div><h3>Asking to be forgotten</h3><p>The name becomes "someone" in the history. The numbers stay right.</p></div>
+  </div>
+</section>
+
+<section id="order" class="band grey">
+  <h2>In what order</h2>
+  <table class="stack">
+    <thead><tr><th>Step</th><th>What you get</th><th>Size</th><th>Release</th></tr></thead>
+    <tbody>
+      <tr><td><b>1. Make room</b></td><td>Nothing to see. We are at 278 of 280 KB, and the next steps need some</td><td>Small</td><td>0.1.0</td></tr>
+      <tr><td><b>2. Easier to read</b></td><td>Three sizes, Undo in sight, new home sheets, new words on the front page</td><td>Small</td><td>0.1.0</td></tr>
+      <tr><td><b>3. Beside the sheet</b></td><td>The prototype above, for real. Used in Bills and Appointments</td><td>Medium</td><td>0.1.0</td></tr>
+      <tr><td><b>4. Signing in</b></td><td>Who may read or fill in, and names on entries that can be trusted</td><td>Medium</td><td>0.2</td></tr>
+      <tr><td><b>5. Versions and notes</b></td><td>People change a shared sheet, with history and notes</td><td>Large</td><td>0.3</td></tr>
+    </tbody>
+  </table>
+  <p class="small">Steps 4 and 5 are apart because a sheet shared today is a copy to read. "Can change" needs versions first.</p>
+</section>
+</main>
+</body>
+</html>

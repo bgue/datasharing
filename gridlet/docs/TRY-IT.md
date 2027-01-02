@@ -1,6 +1,6 @@
 # Trying it on an iPad
 
-For whoever sits beside the person. About 15 minutes each, six people, two or three of them children (ask a parent first).
+For whoever sits beside the person. About 15 minutes each, six people over 65 who seldom or never use a spreadsheet. Bring nothing but the iPad and time.
 
 **Before:** open the try-out in Safari. Say: "We're testing the sheet, not you. Say out loud what you're thinking."
 **During:** don't help and don't point. If they are stuck for a minute, note it, show them, and go on.
