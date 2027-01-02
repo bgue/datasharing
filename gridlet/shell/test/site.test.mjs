@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { after, before, test } from 'node:test';
 import { serve } from '../demo/serve.mjs';
 import { buildCore } from './engine/core.mjs';
-import { launch, patient } from './browser.mjs';
+import { launch, patient, webkit } from './browser.mjs';
 let browser, site;
 before(async () => { const f = n => readFile(new URL('../../site/' + n, import.meta.url), 'utf8'); [browser, site] = await Promise.all([launch(), Promise.all(['index.html', 'site.css', 'site.js', 'icon.svg', 'paint.json'].map(f)).then(([a, b, c, d, e]) => serve({ core: process.env.GRIDLET_CORE ?? buildCore(), images: "'self'", more: { '/front.html': a, '/site.css': b, '/site.js': c, '/icon.svg': d, '/paint.json': e } }))]); });
 after(async () => { await browser?.close(); site?.close(); });
@@ -20,6 +20,8 @@ for (const [name, more] of Object.entries({ computer: { viewport: { width: 1280,
   // What the code says is what stands there.
   await p.getByLabel('Only for reading').check(); await p.getByLabel('No row numbers or letters').check(); await p.waitForFunction(() => /readOnly: true/.test(document.querySelector('#snippet').textContent)); await p.locator('.yours').getByText('Cake').first().waitFor();
   const code = /createGridlet\(.*?, (\{[\s\S]*?\n  \})\);/.exec(await p.locator('#snippet').textContent())[1]; assert.deepEqual(Object.keys(new Function(`return ${code}`)()), ['book', 'style', 'addresses', 'readOnly']);
-  await p.reload(); await p.locator('html[data-ready]').waitFor({ state: 'attached' }); await pick('Stock'); await live.getByText('Ink').first().waitFor(); // it was kept
-  assert.deepEqual(wrong, []); assert.deepEqual(away, []);
+  const before = wrong.length; await p.reload(); await p.locator('html[data-ready]').waitFor({ state: 'attached' }); await pick('Stock'); await live.getByText('Ink').first().waitFor(); // it was kept
+  // How Safari's engine says that the reload cut off a download. Anything before the reload, or about another file, still counts.
+  const cut = m => webkit && /^Fetch API cannot load \S+\/gridlet\/gridlet_core\.wasm due to access control checks\.$/.test(m);
+  assert.deepEqual([...wrong.slice(0, before), ...wrong.slice(before).filter(m => !cut(m))], []); assert.deepEqual(away, []);
 });
