@@ -87,7 +87,7 @@ test('requests that mean harm', async t => {
   // Books that aren't, and one that takes for ever: the next is answered all the same.
   for (const book of [null, 3, {}, { gridlet: '0.1' }, { gridlet: '0.1', sheets: [null] }, { gridlet: '0.1', sheets: [{ name: 'Members', cells: [{}], columns: [{}], rowOrder: [], colOrder: [] }] }]) assert.equal((await api('forms', 'POST', { book, sheet: 'Members' })).status, 422, JSON.stringify(book)); assert.equal((await api('forms', 'POST', { book: BOOK, sheet: 'Nope' })).status, 422);
   const cells = [], heavy = structuredClone(BOOK); for (let r = 0; r < 3000; r++) cells.push({ row: r, col: 0, content: { t: 'formula', src: src('sum(B1:B1048576) + sum(B1:B900000)') } }, { row: r, col: 1, content: N(r) }); heavy.sheets[2].cells = cells;
-  const [slow, fine] = await Promise.all([api('forms', 'POST', { book: heavy, sheet: 'Members' }), api('forms', 'POST', { book: BOOK, sheet: 'Members' })]); assert.ok([201, 422].includes(slow.status)); t.diagnostic(`a heavy book: ${slow.status} ${slow.body.message ?? ''}`); assert.equal(fine.status, 201);
+  const [slow, fine] = await Promise.all([api('forms', 'POST', { book: heavy, sheet: 'Members' }), api('forms', 'POST', { book: BOOK, sheet: 'Members' })]); assert.ok([201, 503].includes(slow.status), String(slow.status)); t.diagnostic(`a heavy book: ${slow.status} ${slow.body.message ?? ''}`); assert.equal(fine.status, 201);
 });
 /** The start of a picture that says how big it is, and then nothing. */
 const tiny = (w = 100, h = 100, more = 500) => { const b = Buffer.alloc(12 + more); b.writeUInt32BE(0xffd8ffc0); b.writeUInt16BE(8, 4); b[6] = 8; b.writeUInt16BE(h, 7); b.writeUInt16BE(w, 9); return b; };
