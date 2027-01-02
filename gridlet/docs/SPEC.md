@@ -352,7 +352,7 @@ await g.destroy();                        // finishes pending changes, then free
   | **Column names** | The usual sheet | A plain table |
   | **No names** (`titles: false`) | A plain grid | Cells only |
 
-  `line: false` leaves out the line on top. On the element: `no-addresses`, `no-titles`, `no-line`, `no-search`. Rows that stay in view are part of the book: `{ op: 'freeze', sheet, rows, cols }`.
+  `line: false` leaves out the line on top. On the element: `no-addresses`, `no-titles`, `no-line`, `no-search`. `show: 'A1:C8'`, or a name, shows only that part: nothing outside it can be selected, and what would reach beyond it isn't offered. The whole book is still there, so it keeps nothing secret. Rows that stay in view are part of the book: `{ op: 'freeze', sheet, rows, cols }`.
 - `await g.run('sort Orders by day')` runs a few lines of script once, without keeping them: one step to undo, and nothing changed if something is wrong, which it says in a sentence with the line. Questions appear as usual. With `view: null` there is nobody to ask: what it tells comes back as `said`, and asking, calling, sending and waiting are refused (`needs_view`). So a copy is a safe place to try a script out. `sheet` says which sheet it is about.
 - `await g.search('price > 5 and item contains "tea"', 'Orders')` shows only those rows, and `g.search(null)` all of them. It works in a read-only sheet too. A search that can't work is refused with a sentence. `search: false` leaves the window out of **Do…**.
 - `save` fires after each committed change, at most once a second, with a function that returns the book.

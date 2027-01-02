@@ -23,7 +23,7 @@ export function pointer(g: Grid) {
     const b = box.getBoundingClientRect(), dx = x - b.left - box.clientLeft, dy = y - b.top - box.clientTop, { foot, pins } = scene;
     if (!inside && dy > box.clientHeight - foot) return { row: -2, col: -2 };
     const inX = Math.max(scene.side, Math.min(box.clientWidth - 1, dx)), inY = Math.max(scene.head, Math.min(box.clientHeight - foot - 1, dy));
-    const from = inX - scene.side, down = inY - scene.head, place = Math.min(scene.rows.count - 1, scene.rows.find(down < pins.h ? down : down + box.scrollTop - scene.shift));
+    const from = inX - scene.side, down = inY - scene.head, place = scene.rows.find(down < pins.h ? down : down + box.scrollTop - scene.shift);
     return { row: !inside && dy < scene.head ? -1 : scene.shown.row(place), col: !inside && dx < scene.side ? -1 : scene.cols.find(from < pins.w ? from : from + box.scrollLeft) };
   };
   const firstSeen = () => under(0, 0, true);
@@ -59,6 +59,8 @@ export function pointer(g: Grid) {
 
   // Focus must stay in the text box, or the next key press goes nowhere.
   g.on(space, 'mousedown', (e: MouseEvent) => { if (e.composedPath()[0] !== editor.box) e.preventDefault(); });
+  // Beside a part of a sheet there is nothing. Typing ends there, and the keys go on working.
+  g.on(box, 'mousedown', (e: MouseEvent) => { if (e.composedPath()[0] === box && e.offsetX < box.clientWidth && e.offsetY < box.clientHeight) { e.preventDefault(); editor.commit(); } });
   g.on(space, 'pointerdown', (e: PointerEvent) => {
     const target = e.composedPath()[0] as HTMLElement;
     last = e.pointerType; pressed = target; clearTimeout(hold); held = false;

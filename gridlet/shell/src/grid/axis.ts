@@ -3,7 +3,8 @@ export class Axis {
   private at: number[] = [];
   private end: number[] = []; // pixels added or taken by exceptions up to and including at[i]
   private px: number[] = [];
-  constructor(readonly count: number, readonly normal: number, sizes: { at: number; px: number }[]) {
+  /** Only those from `first` to `last` take any room. */
+  constructor(count: number, readonly normal: number, sizes: { at: number; px: number }[], readonly first = 0, readonly last = count - 1) {
     let extra = 0;
     for (const s of sizes) { this.at.push(s.at); this.px.push(s.px); this.end.push(extra += s.px - normal); }
   }
@@ -13,12 +14,13 @@ export class Axis {
     while (lo < hi) { const m = (lo + hi) >> 1; if (this.at[m]! < i) lo = m + 1; else hi = m; }
     return lo;
   }
-  start(i: number): number { const k = this.before(i); return i * this.normal + (k ? this.end[k - 1]! : 0); }
+  start(i: number): number { return this.from(Math.max(this.first, Math.min(this.last + 1, i))) - this.from(this.first); }
+  private from(i: number): number { const k = this.before(i); return i * this.normal + (k ? this.end[k - 1]! : 0); }
   size(i: number): number { const k = this.before(i); return this.at[k] === i ? this.px[k]! : this.normal; }
-  get total() { return this.start(this.count); }
+  get total() { return this.start(this.last + 1); }
   /** The last one that starts at or before `y`. */
   find(y: number): number {
-    let lo = 0, hi = this.count - 1;
+    let lo = this.first, hi = this.last;
     while (lo < hi) { const m = (lo + hi + 1) >> 1; if (this.start(m) <= y) lo = m; else hi = m - 1; }
     return lo;
   }

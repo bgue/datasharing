@@ -58,9 +58,9 @@ export class Rows {
   column(col: number) { return this.names.get(col); }
   folded(col: number) { return this.names.get(col)?.beside === 'folded'; }
   /** This column, or the next one that isn't folded away. At the edge of the sheet, the next one the other way. */
-  unfolded(col: number, by: number): number {
+  unfolded(col: number, by: number, back = false): number {
     let c = col; while (this.folded(c)) c += by;
-    return c >= 0 && c < COLS ? c : this.unfolded(col, -by);
+    const { first, last } = this.s.cols; return c >= first && c <= last ? c : back ? col : this.unfolded(col, -by, true);
   }
 
   /** Shows these places and columns; both lists are in order. `all` redraws rows that are already there. */

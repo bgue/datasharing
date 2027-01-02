@@ -22,6 +22,8 @@ export interface Options {
   /** False for a book from someone else: its scripts stay off until allowed. */
   trusted?: boolean;
   readOnly?: boolean;
+  /** Shows only these cells: `A1:C8`, `Orders!A1:C8`, or the name of a cell, of several, or of a column. The rest is still in the book, so this keeps nothing secret. */
+  show?: string;
   /** For a new book. The browser's if left out. A saved book keeps its own. */
   region?: string;
   /** The name of the column holding your own id for each row. */

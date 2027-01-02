@@ -96,11 +96,25 @@ A small spreadsheet with an address of its own, such as `https://…/g/k3Jx_9aQz
 | Others, if you tick **Others may change what isn't locked** | Change those cells and save them too |
 
 - **You say what is locked:** select it, then **Do… → Lock these cells**. It turns grey. Ticking the box without locking anything lets others change every cell.
+- **You say how much others see:** select the cells, then press **Show only what's selected**, and save. You still see everything yourself. The rest still comes along with the sheet, so this keeps nothing secret: leave out what is private.
 - The server holds them to it. From others it takes only what is in cells that aren't locked, whatever their browser sends.
 - **200 rows, 30 columns and 512 KB are the most**, and it is one sheet. Scripts and buttons are left out.
 - If two people save at once, the second is told, and chooses between the two.
 - There is no list of who changed what yet. Of the last 20 versions the data is kept, at `/g/<sheet>@<number>.json`.
 - Everything else works as for a shared sheet: `.json`, `.csv` and `.md` for apps, tokens for adding rows, `/t/<sheet>` as a calculator, and any page may show it in a frame.
+
+**To put it in a page:**
+
+```html
+<iframe src="https://…/g/k3Jx_9aQz2Lm?plain" title="Prices" style="width:100%;height:320px;border:0"></iframe>
+```
+
+| At the end of the address | What it does |
+|---|---|
+| `?plain` | Only the cells: no title, letters or buttons. If others may change the sheet, **Save** appears once somebody has changed something |
+| `?show=A1:C8`, or a name | Another part than the one you chose. `?plain&show=A1:C8` does both |
+
+Both work for `/t/<sheet>` too.
 
 For developers, the address is enough:
 

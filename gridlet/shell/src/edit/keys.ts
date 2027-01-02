@@ -107,8 +107,8 @@ export class Keys {
 
   /** The next cell in a direction, among the rows you can see. */
   private step(p: Pos, down: number, right: number): Pos {
-    const { scene: { shown }, rows } = this.g, col = Math.max(0, Math.min(COLS - 1, p.col + right));
-    return { row: down ? shown.row(Math.max(0, Math.min(shown.count - 1, shown.place(p.row) + down))) : p.row, col: right ? rows.unfolded(col, Math.sign(right)) : col };
+    const { scene: { shown }, rows } = this.g, at = this.g.scene.rows, col = Math.max(0, Math.min(COLS - 1, p.col + right));
+    return { row: down ? shown.row(Math.max(at.first, Math.min(at.last, shown.place(p.row) + down))) : p.row, col: right ? rows.unfolded(col, Math.sign(right)) : col };
   }
   private move(down: number, right: number, extend: boolean) {
     const { g } = this, { sel } = g;

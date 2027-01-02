@@ -2,6 +2,7 @@
 export const words = {
   sheet: (name: string) => name || 'Sheet',
   locked: 'Only buttons and scripts can change this sheet.',
+  noRoom: 'That doesn\'t fit in the part that is shown here.',
   lockedCell: 'This cell is locked.',
   row: 'Row',
   column: (letters: string) => `Column ${letters}`,

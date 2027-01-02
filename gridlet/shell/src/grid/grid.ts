@@ -10,7 +10,7 @@ import { contrast, css, professional } from './look';
 import { pointer } from './pointer';
 import { COLS, KIND, type Layout, type News, type Port, type Result, ROWS } from './port';
 import { make, Rows, type Scene } from './rows';
-import { Selection } from './select';
+import { ALL, Selection } from './select';
 import { words } from './words';
 
 export type TextSize = 'normal' | 'large' | 'largest';
@@ -220,8 +220,8 @@ export class Grid {
   /** Takes in a new layout. */
   private learn() {
     const s = this.scene, { layout } = s, least = this.coarse.matches ? MIN_ROW : 4;
-    s.shown = new Shown(layout.hidden);
-    s.rows = new Axis(s.shown.count, this.normal, layout.rows.filter(r => !s.shown.isHidden(r.row)).map(r => ({ at: s.shown.place(r.row), px: Math.max(least, r.px * this.times) })));
+    s.shown = new Shown(layout.hidden); const part = layout.part ?? ALL; this.sel.bound(part);
+    s.rows = new Axis(s.shown.count, this.normal, layout.rows.filter(r => !s.shown.isHidden(r.row)).map(r => ({ at: s.shown.place(r.row), px: Math.max(least, r.px * this.times) })), s.shown.place(part.top), s.shown.place(part.bottom + 1) - 1);
     this.table.setAttribute('aria-label', words.sheet(layout.name));
     this.setColumns(layout);
     this.rows.learn();
@@ -236,7 +236,7 @@ export class Grid {
   }
   /** How many of the first rows and columns stay in view. There must be room for the others too. */
   private pin() {
-    const { rows, cols, shown, layout: { pins: want }, pins } = this.scene, fit = (axis: Axis, n: number, room: number) => { while (n && axis.start(n) > room * .6) n--; return n; };
+    const { rows, cols, shown, layout: { pins: want }, pins } = this.scene, fit = (axis: Axis, n: number, room: number) => { n = axis.first ? 0 : Math.min(n, axis.last + 1); while (n && axis.start(n) > room * .6) n--; return n; };
     pins.rows = fit(rows, shown.place(want?.rows ?? 0), this.page.h); pins.cols = fit(cols, want?.cols ?? 0, this.page.w);
     pins.h = rows.start(pins.rows); pins.w = cols.start(pins.cols);
     this.rows.pins.hidden = !pins.rows; this.rows.pins.style.height = pins.h + 'px'; this.rows.pins.style.top = this.scene.head + 'px';
@@ -252,7 +252,7 @@ export class Grid {
     this.scene.cols = new Axis(COLS, 120 * this.times, layout.columns.flatMap(c => {
       if (c.beside === 'folded') { const px = fold === c.col - 1 ? 0 : mark; fold = c.col; return [{ at: c.col, px }]; }
       return c.px === undefined ? [] : [{ at: c.col, px: c.px * this.times }];
-    }));
+    }), layout.part?.left, layout.part?.right);
   }
   /** A width on the screen, as the book has it. */
   plain(px: number) { return Math.max(24, Math.min(2000, Math.round(px / this.times))); }
@@ -317,7 +317,7 @@ export class Grid {
 
   render(all = false) {
     if (this.page.h <= 0 || this.page.w <= 0) return;
-    const s = this.scene, see = this.seen(), last = s.rows.count - 1, active = this.sel.active;
+    const s = this.scene, see = this.seen(), { last } = s.rows, active = this.sel.active;
     s.shift = this.boxTop - this.top; s.pins.left = this.page.left;
     // Wide row numbers need a wider strip. It never narrows again, so that the sheet doesn't shift back and forth.
     const digits = String(s.shown.row(see.bottom)).length, side = s.addresses ? Math.max(this.widest, digits < 5 ? 40 : 12 + digits * 8) : 0;
@@ -325,8 +325,8 @@ export class Grid {
     if (s.side !== side) { s.side = side; this.rows.setSide(side); this.rows.learn(); }
 
     const places: number[] = [], cols: number[] = [], here = s.shown.place(active.row), { pins } = s;
-    for (let p = Math.max(pins.rows, see.top - MARGIN); p <= Math.min(last, see.bottom + MARGIN); p++) places.push(p);
-    for (let c = Math.max(pins.cols, see.left - 1); c <= Math.min(COLS - 1, see.right + 1); c++) cols.push(c);
+    for (let p = Math.max(pins.rows, s.rows.first, see.top - MARGIN); p <= Math.min(last, see.bottom + MARGIN); p++) places.push(p);
+    for (let c = Math.max(pins.cols, s.cols.first, see.left - 1); c <= Math.min(s.cols.last, see.right + 1); c++) cols.push(c);
     // The active cell stays on the page wherever we are, because focus names it.
     if (!s.shown.isHidden(active.row) && here >= pins.rows) { if (here < places[0]!) places.unshift(here); else if (here > places.at(-1)!) places.push(here); }
     if (active.col >= pins.cols) { if (active.col < cols[0]!) cols.unshift(active.col); else if (active.col > cols.at(-1)!) cols.push(active.col); }
@@ -339,13 +339,13 @@ export class Grid {
 
   /** Asks for a view a page larger on each side than what is seen, one at a time: while it is busy only the last wish counts. */
   private ask(see: { top: number; bottom: number; left: number; right: number }) {
-    const a = this.asked, last = this.scene.rows.count - 1, { rows: above, cols: before } = this.scene.pins;
-    const top = Math.max(above, see.top - MARGIN), bottom = Math.min(last, see.bottom + MARGIN), left = Math.max(before, see.left - 1), right = Math.min(COLS - 1, see.right + 1);
+    const a = this.asked, { rows, cols } = this.scene, { last } = rows, { rows: above, cols: before } = this.scene.pins;
+    const top = Math.max(above, rows.first, see.top - MARGIN), bottom = Math.min(last, see.bottom + MARGIN), left = Math.max(before, cols.first, see.left - 1), right = Math.min(cols.last, see.right + 1);
     if (above === a.above && before === a.before && top >= a.row && bottom < a.row + a.rows && left >= a.col && right < a.col + a.cols) return;
     if (this.asking) { this.askAgain = true; return; }
     const tall = bottom - top + 1, wide = right - left + 1;
-    const row = Math.max(above, top - tall), col = Math.max(before, left - wide);
-    this.asked = { row, col, rows: Math.min(last, bottom + tall) - row + 1, cols: Math.min(COLS - 1, right + wide) - col + 1, above, before };
+    const row = Math.max(above, rows.first, top - tall), col = Math.max(before, cols.first, left - wide);
+    this.asked = { row, col, rows: Math.min(last, bottom + tall) - row + 1, cols: Math.min(cols.last, right + wide) - col + 1, above, before };
     this.asking = true;
     this.port.ask({ ask: 'window', sheet: this.scene.layout.sheet, ...this.asked }).then(r => {
       this.asking = false;
@@ -411,7 +411,7 @@ export class Grid {
     this.options.onSelect?.(sel.rects, sel.active);
   }
   private wasActive = '';
-  go(p: Pos) { this.sel.to(p); this.look(p); }
+  go(p: Pos) { this.sel.to(p); this.look(this.sel.active); }
 
   private knowing = false;
   private known = '';

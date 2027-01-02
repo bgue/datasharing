@@ -247,7 +247,7 @@ Open: when the pattern of a tiny grid is improved, do the thousand records that 
 
 | Step | What | Size |
 |---|---|---|
-| 1 | **Built.** `/t/<sheet>` shows a shared sheet as a calculator, and `<tiny-grid src="…/s/<sheet>.gridlet">` puts it in a page. Values stand behind the `#`, as in `#weight=12`, which no server sees.<br>**Built:** a tiny sheet is a spreadsheet at a short address, `/g/<12 letters>`, saved back to it, 200 rows by 30 columns at most. Its maker locks cells, and says whether others may change the rest | Small |
+| 1 | **Built.** `/t/<sheet>` shows a shared sheet as a calculator, and `<tiny-grid src="…/s/<sheet>.gridlet">` puts it in a page. Values stand behind the `#`, as in `#weight=12`, which no server sees.<br>**Built:** a tiny sheet is a spreadsheet at a short address, `/g/<12 letters>`, saved back to it, 200 rows by 30 columns at most. Its maker locks cells, says whether others may change the rest, and which part they see. `?plain` leaves only the cells | Small |
 | 2 | Versions. `@3` never changes; without it, the newest. "A newer one exists", and **Make my own copy** | Medium |
 | 3 | Names of a person or organisation: `/@acme/shipping-cost@3`, for those who want one. Needs sign-in: the host's own, or GitHub names for public ones | Large |
 

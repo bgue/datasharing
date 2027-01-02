@@ -35,3 +35,6 @@ body.read{height:100dvh;display:flex;flex-direction:column}
 .tiny main{max-width:640px;margin:28px auto;padding:20px;display:grid;gap:18px;background:var(--paper);border-radius:12px}.tiny h1{font-size:24px;margin:0;overflow-wrap:anywhere}.tiny main p{margin:0}.tiny main:has(#copy[hidden]){visibility:hidden}
 .read .end{margin-left:auto}
 .others{display:flex;align-items:center;gap:9px;font-weight:400;min-height:44px;font-size:15px}.others input{width:22px;min-height:22px;height:22px;margin:0;padding:0;accent-color:var(--ink)}
+.part{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;font-size:15px}.part button{font-size:15px}
+.plain header #title,.plain:not(.touched) header{display:none}.plain header{order:1;padding:8px 12px}
+.tiny.plain{background:none}.tiny.plain main{margin:0;padding:0;max-width:none;border-radius:0}.tiny.plain h1,.tiny.plain .row{display:none}

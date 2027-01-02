@@ -21,7 +21,7 @@ export interface Around {
   buttons(): { label: string; run: () => void }[];
   style(): void;
   name(col: number, was: string): void;
-  nameCell(at: Pos, was: string): void;
+  nameCell(at: Rect, was: string): void;
   filter(sheet: OutlineSheet, col: number, id: ColId): void;
   /** Opens the window for searching, if there is one. */
   search?: (sheet: OutlineSheet) => void;
@@ -44,14 +44,17 @@ export async function actions(g: Grid, around: Around): Promise<Action[]> {
   const { sheet: s, id, names } = await around.outline(), { sel, port } = g, { sheet } = g.scene.layout, r = sel.last, at = sel.active, col = at.col, place = placeOf(g), one = sel.single;
   const facts = s.columns.find(c => c.at === col), named = facts?.name, name = named ? `"${named}"` : words.column(letters(col));
   const undo = { label: words.undo, run: () => { void g.send({ ask: 'undo' }); } };
-  const seen = g.rows.peek(at), out: Action[] = [];
+  const seen = g.rows.peek(at), out: Action[] = [], { part } = g.scene.layout;
+  /** Where only a part is shown, what would reach beyond it is left out. */
+  let hush = false;
   /** What was added since the last call goes under this. */
   const under = (group: Group) => { for (const a of out) a.group ??= group; };
-  const act = (label: string, run: () => unknown, near: Place[] = [], key?: string, safe = false) => { out.push({ label, run, near, ...(key ? { key } : {}), ...(safe ? { safe } : {}) }); };
+  const act = (label: string, run: () => unknown, near: Place[] = [], key?: string, safe = false) => { if (!hush) out.push({ label, run, near, ...(key ? { key } : {}), ...(safe ? { safe } : {}) }); };
   const change = (label: string, ...ops: Op[]) => g.apply(label, ops);
 
   if (!g.scene.locked) act(words.style, () => around.style(), ['cell', 'column', 'row', 'all']);
   under('cells');
+  hush = !!part;
   if (one && place !== 'row' && place !== 'all' && r.left === r.right) {
     // The first cell with something in it below the first row says what kind of column it is.
     let text = false;
@@ -73,14 +76,15 @@ export async function actions(g: Grid, around: Around): Promise<Action[]> {
     act((named ? words.rename : words.name)(name), () => around.name(col, named ?? ''), ['column']);
     if (named) act(words.unname(name), async () => change(words.labels.name, { op: 'name', target: { target: 'column', sheet, column: await id(col) }, to: null }));
   }
-  under('column');
-  if (!sel.many && seen && seen.flags & FLAG.formula && at.row < s.dataRows - 1) act(words.down, async () => {
+  under('column'); hush = false;
+  const end = Math.min(s.dataRows - 1, part?.bottom ?? ROWS);
+  if (!sel.many && seen && seen.flags & FLAG.formula && at.row < end) act(words.down, async () => {
     const from = toRef(sheet, at);
-    await g.send({ ask: 'type_all', at: g.scene.shown.blocks({ top: at.row + 1, bottom: s.dataRows - 1, left: col, right: col }).map(b => toRange(sheet, b)), from, text: await port.source(from) });
+    await g.send({ ask: 'type_all', at: g.scene.shown.blocks({ top: at.row + 1, bottom: end, left: col, right: col }).map(b => toRange(sheet, b)), from, text: await port.source(from) });
   }, ['cell']);
   if (one && place === 'cell' && at.row >= s.headings) {
-    const was = names.find(({ at: a }) => a.sheet === sheet && a.row === at.row && a.col === col && a.rows === 1 && a.cols === 1)?.name ?? '';
-    act(was ? words.renameCell(was) : words.nameCell, () => around.nameCell(at, was));
+    const was = names.find(({ at: a }) => a.sheet === sheet && a.row === r.top && a.col === r.left && a.rows === r.bottom - r.top + 1 && a.cols === r.right - r.left + 1)?.name ?? '';
+    act(was ? words.renameCell(was, sel.many) : words.nameCell(sel.many), () => around.nameCell(r, was));
     if (was) act(words.unname(`"${was}"`), () => change(words.labels.name, { op: 'name', target: { target: 'range', name: was }, to: null }));
   }
   const shut = g.shut(at);
@@ -94,6 +98,7 @@ export async function actions(g: Grid, around: Around): Promise<Action[]> {
     return g.send({ ask: 'fill', from: toRange(sheet, tall ? { ...r, bottom: last } : { ...r, right: last }), to: toRange(sheet, r) });
   }, ['cell']);
   under('cells');
+  hush = !!part;
   const added = (axis: 'row' | 'column', where: number, count: number): Op => ({ op: 'insert', sheet, axis, at: where, count, ids: [{ from: axis === 'row' ? s.nextRow : s.nextCol, count }] });
   const gone = (axis: 'row' | 'column', where: number, count: number): Op => ({ ...added(axis, where, count), op: 'delete' } as Op);
   if (one && (place === 'cell' || place === 'row')) {
@@ -128,6 +133,7 @@ export async function actions(g: Grid, around: Around): Promise<Action[]> {
     if (s.frozenRows || s.frozenCols) act(words.unpin, () => pin(0, 0), ['row', 'column']);
   }
   under('sheet');
+  hush = false;
   act(words.clear, () => g.keys.clear(), ['row', 'column', 'all'], MAC ? '⌫' : 'Delete');
   act(words.cut, () => g.clip.copy(true), [], ctrl('X'));
   out.push({ label: words.copy, run: () => g.clip.copy(false), key: ctrl('C'), safe: true });
@@ -140,21 +146,21 @@ export async function actions(g: Grid, around: Around): Promise<Action[]> {
   under('top');
   out.push({ label: words.several, run: () => g.selectSeveral(), safe: true });
   under('cells');
-  if (s.find || s.columns.some(c => c.keep)) act(words.showAll, () => showAll(g, s), [], undefined, true);
+  if (!part && (s.find || s.columns.some(c => c.keep))) act(words.showAll, () => showAll(g, s), [], undefined, true);
   under('top');
   out.push(...around.others().map(a => ({ ...a, safe: true })), ...around.sheets());
   under('sheet');
   for (const b of around.buttons()) act(words.run(b.label), b.run);
   under('scripts');
   // A form needs to know which row is the headings.
-  out.push(...around.forms?.(s, at.row, col, () => id(col), top) ?? []);
+  if (!part) out.push(...around.forms?.(s, at.row, col, () => id(col), top) ?? []);
   under('sheet'); out.push(...around.files()); under('files');
   if (around.scripts) act(words.scripts, around.scripts);
   if (around.dialog) act(words.dialog, around.dialog);
   under('scripts');
   const { el } = g.line;
   out.push({ label: el.hidden ? words.showLine : words.hideLine, safe: true, run: () => { el.hidden = !el.hidden; if (el.hidden) g.notes.show(words.hidden, { label: words.undo, run: () => { el.hidden = false; } }); } });
-  for (const on of [true, false]) if (g.scene.layout.columns.some(c => c.beside === (on ? 'open' : 'folded'))) act(on ? words.fold : words.unfold, () => fold(g, on));
+  if (!part) for (const on of [true, false]) if (g.scene.layout.columns.some(c => c.beside === (on ? 'open' : 'folded'))) act(on ? words.fold : words.unfold, () => fold(g, on));
   const { addresses, titles } = g.scene;
   out.push({ label: addresses ? words.hideAddresses : words.showAddresses, safe: true, run: () => g.put({ addresses: !addresses }) });
   if (s.columns.some(c => c.name)) out.push({ label: titles ? words.hideTitles : words.showTitles, safe: true, run: () => g.put({ titles: !titles }) });
@@ -197,7 +203,7 @@ export function elsewhere(g: Grid, typed: string): Action[] {
   const m = /^\$?([a-z]{1,3})\$?([1-9]\d{0,6})$/i.exec(text);
   if (m) {
     const p: Pos = { row: Number(m[2]) - 1, col: [...m[1]!.toUpperCase()].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0) - 1 };
-    if (p.row < ROWS && p.col < COLS) out.push({ label: words.goTo(cellName(p)), run: () => g.go(p), safe: true });
+    if (g.sel.inside(p)) out.push({ label: words.goTo(cellName(p)), run: () => g.go(p), safe: true });
   }
   out.push({ label: words.search(text), run: () => find(g, text), safe: true });
   return out;
@@ -210,7 +216,7 @@ async function find(g: Grid, text: string) {
     for (let top = a; top < b; top += AT_ONCE) {
       const bottom = Math.min(b, top + AT_ONCE), area: Rect = { top: shown.row(top), bottom: shown.row(bottom - 1), left: 0, right: Math.max(0, used.cols - 1) };
       const lines = readTabs(await g.port.textOf(toRange(sheet, area)));
-      for (let i = 0; i < lines.length; i++) for (let col = 0; col < lines[i]!.length; col++) if (lines[i]![col]!.toLowerCase().includes(want)) { const p = { row: shown.row(top + i), col }; if (good(p)) return p; }
+      for (let i = 0; i < lines.length; i++) for (let col = 0; col < lines[i]!.length; col++) if (lines[i]![col]!.toLowerCase().includes(want)) { const p = { row: shown.row(top + i), col }; if (good(p) && g.sel.inside(p)) return p; }
     }
     return null;
   };

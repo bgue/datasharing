@@ -69,9 +69,10 @@ export function copyPaste(g: Grid): Clip {
     const land = (rows: number, cols: number) => { if (rows > 1 || cols > 1) { sel.set({ top: at.row, left: at.col, bottom: Math.min(ROWS, at.row + rows) - 1, right: Math.min(COLS, at.col + cols) - 1 }); g.look(); }
       for (let c = at.col; c < at.col + cols && cols < 1000; c++) if (g.rows.folded(c)) return g.notes.show(words.pastedBeside);
     };
+    const fits = (rows: number, cols: number) => sel.inside({ row: at.row + rows - 1, col: at.col + cols - 1 }) || !g.scene.layout.part || (g.notes.show(words.noRoom), false);
     if (mine && same(mine.text, text)) {
       const { from, cut } = mine, one = from.top === from.bottom && from.left === from.right;
-      const r = toRange(sheet, from), size = [from.bottom - from.top + 1, from.right - from.left + 1] as const;
+      const r = toRange(sheet, from), size = [from.bottom - from.top + 1, from.right - from.left + 1] as const; if (!fits(...size)) return;
       if (cut) { mine = null; const op: Op = { op: 'move', from: r, to }; if ((await g.apply(words.labels.move, [op]))?.say === 'done') land(...size); }
       else if (one && sel.many) g.send({ ask: 'type_all', at: g.ranges(), from: toRef(sheet, { row: from.top, col: from.left }), text: await g.port.source(toRef(sheet, { row: from.top, col: from.left })) });
       else if ((await g.send({ ask: 'copy', from: r, to, what: 'all' })).say === 'done') land(...size);
@@ -80,8 +81,9 @@ export function copyPaste(g: Grid): Clip {
     if (!text) return;
     const cells = readTabs(text);
     if (cells.length === 1 && cells[0]!.length === 1) { if (sel.many) g.typeEverywhere(at, cells[0]![0]!); else g.type(at, cells[0]![0]!); return; }
+    const wide = Math.max(...cells.map(c => c.length)); if (!fits(cells.length, wide)) return;
     const r = await g.port.paste(to, cells);
-    if (r.say === 'refused') g.notes.show(r.message); else land(cells.length, Math.max(...cells.map(c => c.length)));
+    if (r.say === 'refused') g.notes.show(r.message); else land(cells.length, wide);
   };
 
   const clip: Clip = {

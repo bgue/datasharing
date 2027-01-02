@@ -50,6 +50,8 @@ export interface Layout {
   hidden: Run[];
   /** One past the last row and column that hold anything. With `more`, columns further right may too: nobody has looked. */
   used: { rows: number; cols: number; more?: boolean };
+  /** Only this part is shown, both corners included. */
+  part?: { top: number; left: number; bottom: number; right: number };
 }
 
 export type Result = Extract<Reply, { say: 'done' }> | { say: 'refused'; why: string; message: string };

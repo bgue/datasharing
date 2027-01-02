@@ -141,6 +141,8 @@ For a calculation inside a quote, an order or an article. It looks like a part o
 
 **Lock what must stay as it is:** select it, then **Do… → Lock these cells**. A locked cell can't be filled in, whether it has a name or not. That goes for a whole Gridlet too.
 
+**Show only a part:** `show="A1:C8"`, or the name of some cells. To choose the part in the sheet itself, select it and name it `shown` (**Do… → Name these cells…**). A tiny grid then shows that part unless the page asks for another. Formulas still use the rest, and the rest still comes along, so this keeps nothing secret.
+
 **In a form it is one of the fields:** `<tiny-grid name="quote" …>` sends `{"hours":3,"rate":40,"price":120}`. While something in it is wrong, the form can't be sent.
 
 **Check on your server what matters.** Whoever sends the form can send any price.
@@ -167,6 +169,7 @@ await calc(book, [{ hours: 3 }, { hours: 8 }]);  // one answer for each
 | `fixed: ['rate']` | `fixed="rate"` | These can't be changed, though they have a name |
 | `sheet` | `sheet` | Which sheet to show. The first, if left out |
 | `readOnly` | `read-only` | Nothing can be changed |
+| `show: 'A1:C8'` | `show="A1:C8"` | Shows only these cells. It can also be `Orders!A1:C8`, or a name: then it grows when rows are added in the middle. What would change cells that can't be seen, such as sorting or deleting rows, isn't offered. The whole sheet still comes along, so **this keeps nothing secret** |
 | `fresh: true` | | Works it out again at once, and doesn't show the kept answers first |
 | `assetBase` | `asset-base` | Where Gridlet's files are |
 
