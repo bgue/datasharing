@@ -557,7 +557,7 @@ const LINER = [
   fig: {"t":"grid","rows":[["In 2","x.....x....."],["In 3","x...x...x..."],["In 4","x..x..x..x.."]],"cap":"The same bar cut three ways. Play two of them at once and you get a polyrhythm."},
   theory: ["Tap your finger slowly and you hear taps. At around 20 taps a second they start to run together into a low buzz. At 440 a second it's the A that orchestras tune to. You can hear it change over in Split.",
     "In Ripple the two sets of lines have different gaps. When the gaps are nearly the same, the ticks come close together, one after the other. When one gap is one and a half times the other, the ticks fall into two groups that take turns."],
-  tryit: "Open Split and tap Start over. Cut the bar in 2, then keep cutting the last piece until it hums. Then rub Erase down to six squares.",
+  tryit: "Open Split and tap Start over. Cut the bar in 2, then keep cutting the last piece until it hums. Then rub Erase down to six squares. When you have something you like, tap a + to start a second scene, change one thing, and press Play in order.",
   listen: [["Karlheinz Stockhausen","Kontakte","1960, start at 17 minutes"],["Ryoji Ikeda","+/-","1996, a whole album"],["Basic Channel","Quadrant Dub","1994"]] },
 
 { n: 54, name: "Wave Bench", who: "Oscilloscopes, tuners and patch cords, 1897 to now",

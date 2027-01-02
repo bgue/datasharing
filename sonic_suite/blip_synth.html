@@ -17,6 +17,16 @@
   .tabs button[aria-selected=true] { background: #fff; color: #000; border-color: #fff; }
   .tabs i { display: inline-block; width: 8px; height: 8px; margin-left: 6px; background: var(--c); vertical-align: 1px; }
   #tools { margin-top: 8px; }
+  #scenes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 12px; }
+  #scenes button { position: relative; font: inherit; font-weight: 800; font-size: 13px; color: #a3a3a3; background: #000; border: 1px solid var(--line); padding: 4px 4px 5px; min-height: 64px; cursor: pointer; touch-action: manipulation; overflow: hidden; }
+  #scenes button canvas { display: block; width: 100%; height: 40px; margin-bottom: 4px; }
+  #scenes button.none { border-style: dashed; font-size: 22px; font-weight: 400; }
+  #scenes button[aria-pressed=true] { border-color: #fff; color: #fff; box-shadow: inset 0 0 0 1px #fff; }
+  #scenes button.next { border-color: var(--c); color: var(--c); animation: nx .5s steps(2) infinite; }
+  #scenes i { position: absolute; left: 0; bottom: 0; height: 4px; width: 0; background: var(--c); }
+  @keyframes nx { 50% { border-color: #333; } }
+  @media (prefers-reduced-motion: reduce) { #scenes button.next { animation: none; } }
+  #order { margin-top: 8px; }
 </style>
 <link rel="stylesheet" href="sonic-layout.css">
 </head>
@@ -31,6 +41,8 @@
     <div class="tabs" id="tabs" role="tablist" aria-label="Four beat makers"></div>
     <div class="stage under"><canvas id="cv" role="tabpanel"></canvas><div class="note" id="note" aria-live="polite"></div></div>
     <div class="row"><button class="b go" id="go" type="button">▶ Play</button><label class="t"><input id="keep" type="checkbox"> Keep this one going</label></div>
+    <div id="scenes" role="group" aria-label="Scenes"></div>
+    <div class="row" id="order"></div>
     <div class="row" id="tools"></div>
     <div class="row" id="seats" style="margin-top:8px"></div>
     <p class="hint" id="hint"></p>
@@ -51,6 +63,8 @@
      Split   a: offset << 1 | fill bit 4     b: fill bits 0-3 << 4 | length      (indexes into FILLS and PARTS)
      Ripple  a: line << 2                    b: offset
      Erase   a: 0                            b: the eight rows as bits
+   Scenes: up to four set-ups of all four tabs. You are always in one, and what you change is part of it. Another comes in on a bar line.
+     In a link: sc = the scenes, ~ between them, each tab!keep!five!cut!rip!er or nothing. cs = the one that's on, od = bars each when they play in order (0: they don't)
    offset is in 32nds of a sixteenth, so a hit can sit between the squares.
    ============================================================ */
 const $ = (id) => document.getElementById(id), clamp = SonicPage.clamp;
@@ -67,6 +81,7 @@ let dots = [[0, 1, 1], [7, 8, 2], [14, 13, 0], [20, 1, 0], [26, 10, 3]];   // [s
 let tree = parse('2a3aae');
 let rip = { k: 4, n: 8, t: 16, off: 0 };                                  // spacing 0-48, how many lines, steps to move one space, silenced lines
 let rows = new Array(BAR).fill(255);
+let scenes = ['', '', '', ''], cur = 0, queued = -1, order = false, each = 4, base = 0, old = null;   // base: the sixteenth this scene came in on. old: the last scene's picture, while it clears
 
 const P = SonicPage({
   id: 'blip', accent: '#e5e7eb', voices: [{ name: 'Blip', color: '#e5e7eb' }], bpm: 104, bars: 2, reverb: 0.12, echo: 0.04, scale: 'mpent', low: 36, selfPlaying: true,
@@ -74,10 +89,17 @@ const P = SonicPage({
   play: placed, onStep: step,
   stageAt: $('seats'), stage: TABS.map((t, i) => ({ name: t.name, color: t.c, a: [31, 5, 23, 13][i] })),
   midiPrograms: [12], midi: notes,
-  params: { get: () => ({ tab, keep, five: dots.map(d => d.map(x => x.toString(36)).join('')).join('') || '-', cut: str(tree), rip: [rip.k, rip.n, rip.t, rip.off].join('.'), er: SonicPage.b64(rows) }), set: load },
+  params: { get: () => Object.assign(pack(), count() > 1 ? { sc: scenes.map((x, i) => i === cur ? line(pack()) : x).join('~'), cs: cur, od: order ? each : 0 } : {}), set: loadAll },
   onLoad: () => show(tab), shareText: () => ['I made a beat with five dots.', 'I cut a beat into pieces.', 'I made a beat out of lines.', 'I rubbed out most of a beat. This is what was left.'][tab]
 });
 const core = P.core;
+function pack() { return { tab, keep, five: dots.map(d => d.map(x => x.toString(36)).join('')).join('') || '-', cut: str(tree), rip: [rip.k, rip.n, rip.t, rip.off].join('.'), er: SonicPage.b64(rows) }; }
+const KEYS = ['tab', 'keep', 'five', 'cut', 'rip', 'er'], line = (o) => KEYS.map(k => o[k]).join('!'), unline = (s) => { const v = s.split('!'), p = new URLSearchParams(); KEYS.forEach((k, i) => { if (v[i]) p.set(k, v[i]); }); return p; };
+function count() { return scenes.filter((x, i) => x || i === cur).length; }
+function loadAll(p) {
+  load(p); if (!p.has('sc')) { if (p.has('five')) { scenes = ['', '', '', '']; cur = 0; order = false; } return; }
+  const l = p.get('sc').split('~'); scenes = [0, 1, 2, 3].map(i => /^[0-3]!\d{1,2}(![\w.=+\/-]{1,200}){4}$/.test(l[i] || '') ? l[i] : ''); cur = clamp(Math.round(+p.get('cs')) || 0, 0, 3); const o = +p.get('od'); order = [1, 2, 4, 8].includes(o); if (order) each = o; queued = -1;
+}
 
 function load(p) {
   const int = (k, a, b, d) => { const n = Math.round(+p.get(k)); return p.has(k) && isFinite(n) ? clamp(n, a, b) : d; };
@@ -154,7 +176,7 @@ function notes(voice, ev) {
 // ---------- The clock ----------
 // What a tab plays on sixteenth `abs`: [a, b, offset, which piece lights up]
 function due(k, abs) {
-  const s = abs % BAR;
+  const s = abs % BAR; abs -= base;
   if (k === 0) return dots.map((d, i) => [d[1] << 2 | d[2], 31, 0, i, d[0]]).filter(x => x[4] === abs % FIVE);
   if (k === 1) return pieces().map((p, i) => { const u = Math.round(p.at * 32), f = FILLS.indexOf(p.x.n); return { p, i, s: u >> 5, a: (u & 31) << 1 | f >> 4, b: (f & 15) << 4 | PARTS.indexOf(p.parts), o: (u & 31) / 32 }; }).filter(x => x.s === s && !x.p.x.off).map(x => [x.a, x.b, x.o, x.i]);
   if (k === 2) { const out = []; for (let j = 0; j < rip.n; j++) { const u = Math.round(((j * (48 + rip.k)) % 48) / 48 * rip.t * 32) % (rip.t * 32); if (u >> 5 === abs % rip.t && !(rip.off >> j & 1)) out.push([j << 2, u & 31, (u & 31) / 32, j]); } return out; }
@@ -162,11 +184,52 @@ function due(k, abs) {
 }
 function step(abs, t) {
   if (abs < 0 || !P.live()) return;
+  if (abs === 0) { base = 0; old = null; if (order && queued < 0) { const f = nextScene(3); if (f !== cur) bring(f, 0, 0); } }
+  if (abs % BAR === 0 && abs) { if (queued < 0 && order && count() > 1 && abs - base >= each * BAR) queued = nextScene(cur); if (queued >= 0) bring(queued, abs, t); }
   for (let k = 0; k < 4; k++) if (k === tab || keep >> k & 1) due(k, abs).forEach(([a, b, o, i]) => { P.put(k << 6 | a, b, t); flashes.push({ t: t + o * sd(), k, i }); });
   if (flashes.length > 200) flashes.splice(0, 100);
 }
-function hot(k, i) { const c = core.ctx(); if (!c) return 0; const now = c.currentTime; let e = 0; flashes.forEach(f => { if (f.k === k && f.i === i && f.t <= now) e = Math.max(e, 1 - (now - f.t) / .28); }); return e; }
+function flash(k, i) { const c = core.ctx(); if (!c) return 0; const now = c.currentTime; let e = 0; flashes.forEach(f => { if (f.k === k && f.i === i && f.t <= now) e = Math.max(e, 1 - (now - f.t) / .28); }); return e; }
 function hear(k, a, b) { if (!core.isPlaying()) P.now(k << 6 | a, b); }   // stopped, so let them hear what they just moved
+
+// ---------- Scenes ----------
+function nextScene(i) { for (let k = 1; k < 5; k++) if (scenes[(i + k) % 4] || (i + k) % 4 === cur) return (i + k) % 4; return cur; }
+function bring(i, abs, t) {   // scene i comes in, at time t
+  if (i !== cur) { const snap = document.createElement('canvas'); snap.width = cv.width; snap.height = cv.height; if (cv.width) { snap.getContext('2d').drawImage(cv, 0, 0); old = { pic: snap, t }; } scenes[cur] = line(pack()); cur = i; if (scenes[i]) load(unline(scenes[i])); }
+  queued = -1; base = abs; show(tab); tell(''); core.save();
+}
+function pickScene(i) {
+  P.wake(); if (i === cur) { if (queued >= 0) { queued = -1; strip(); } return; }
+  if (!scenes[i]) { scenes[cur] = scenes[i] = line(pack()); cur = i; core.save(); show(tab); tell('Scene ' + (i + 1) + ' starts as a copy. Change it. The others stay as they were.'); return; }
+  if (core.isPlaying()) { queued = i; strip(); tell('Scene ' + (i + 1) + ' comes in on the next bar.'); } else bring(i, 0, 0);
+}
+function empty() {
+  const was = { scenes: scenes.map((x, i) => i === cur ? line(pack()) : x), cur, order }, n = cur + 1; scenes = was.scenes.slice(); scenes[cur] = ''; const to = nextFilled(); cur = to; load(unline(scenes[to])); queued = -1; if (count() < 2) order = false; show(tab); core.save();
+  if (window.SonicShelf) SonicShelf.undo('Cleared scene ' + n, () => { scenes = was.scenes.slice(); cur = was.cur; order = was.order; queued = -1; load(unline(scenes[cur])); show(tab); core.save(); });
+}
+function nextFilled() { for (let k = 1; k < 4; k++) if (scenes[(cur + k) % 4]) return (cur + k) % 4; return cur; }
+function fillRest() {   // three more, made from what you have, so they belong together
+  const me = pack(), put = (o) => line(Object.assign({}, me, o)), sparse = SonicPage.b64([65, 0, 64, 16, 96, 0, 4, 64, 1, 0, 65, 16, 96, 8, 64, 128]), more = [put({ tab: 2, keep: 1, rip: '6.8.16.0' }), put({ tab: 1, keep: 4, cut: '2a3aae', rip: '12.6.8.0' }), put({ tab: 3, keep: 1, er: sparse })]; scenes[cur] = line(me);
+  for (let i = 0; i < 4; i++) if (!scenes[i]) scenes[i] = more.shift(); order = true; each = 2; if (!core.isPlaying()) core.play(); show(tab); tell('Four scenes, two bars each. Change any of them.'); core.save();
+}
+function strip() {
+  const box = $('scenes'); box.innerHTML = '';
+  for (let i = 0; i < 4; i++) {
+    const b = document.createElement('button'), has = scenes[i] || i === cur; b.type = 'button'; b.onclick = () => pickScene(i); box.appendChild(b);
+    if (!has) { b.className = 'none'; b.textContent = '+'; b.setAttribute('aria-label', 'Add scene ' + (i + 1)); continue; }
+    const c = document.createElement('canvas'), bar = document.createElement('i'); c.width = 240; c.height = Math.round(240 * 40 / Math.max(40, b.clientWidth - 10)); b.append(c, String(i + 1), bar); b.setAttribute('aria-pressed', String(i === cur)); b.setAttribute('aria-label', 'Scene ' + (i + 1)); if (i === queued) b.className = 'next'; thumb(i, c, b);
+  }
+  const o = $('order'); o.innerHTML = ''; const add = (name, on, f) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'b' + (on ? ' on' : ''); if (on != null) b.setAttribute('aria-pressed', String(!!on)); b.textContent = name; if (name === 'Clear') b.setAttribute('aria-label', 'Clear this scene'); b.onclick = f; o.appendChild(b); };
+  if (count() < 2) return add('Fill the other scenes for me', null, () => { P.wake(); fillRest(); });
+  add('Play in order', order, () => { order = !order; core.save(); strip(); });
+  if (order) { const l = document.createElement('label'); l.className = 't'; l.innerHTML = '<select id="each" aria-label="How long each scene plays"><option value="1">1 bar each</option><option value="2">2 bars each</option><option value="4">4 bars each</option><option value="8">8 bars each</option></select>'; o.appendChild(l); $('each').value = each; $('each').onchange = () => { each = +$('each').value; core.save(); }; }
+  add('Clear', null, empty);
+}
+function thumb(i, c, b) {   // drawn by the same hand as the big one
+  const was = { tab, keep, dots, tree, rip, rows }; if (i !== cur) load(unline(scenes[i])); b.style.setProperty('--c', TABS[tab].c);
+  try { picture(c.getContext('2d'), 240, c.height, null, true); } finally { ({ tab, keep, dots, tree, rip, rows } = was); }
+}
+let redo = 0; function changed() { clearTimeout(redo); redo = setTimeout(() => { const b = $('scenes').children[cur], c = b && b.querySelector('canvas'); if (c) thumb(cur, c, b); }, 120); }
 
 // ---------- Fingers ----------
 const cv = $('cv'), PAD = 20;
@@ -178,7 +241,7 @@ function wipe(p, from) {
 }
 P.touch(cv, {
   down: (p) => {
-    tell(''); const f = { x0: p.x, y0: p.y, k: tab, moved: false };
+    tell(''); const f = { x0: p.x, y0: p.y, k: tab, sc: cur, moved: false };
     if (tab === 0) {
       let best = 30; dots.forEach(d => { const q = Math.hypot(fx(d[0], p.w) - p.x, fy(d[1], p.h) - p.y); if (q < best) { best = q; f.dot = d; } });
       if (!f.dot) { if (dots.length < 5) { f.dot = spot(p).concat(0); f.fresh = true; dots.push(f.dot); hear(0, f.dot[1] << 2, 31); } else tell('Five is all you get. Drag one off the screen to free it up.'); }
@@ -186,18 +249,18 @@ P.touch(cv, {
     return f;
   },
   move: (p) => {
-    const f = p.data; if (!f || f.k !== tab) return; if (!f.moved && Math.hypot(p.x - f.x0, p.y - f.y0) < 8) return; f.moved = true;
+    const f = p.data; if (!f || f.k !== tab || f.sc !== cur) return; if (!f.moved && Math.hypot(p.x - f.x0, p.y - f.y0) < 8) return; f.moved = true;
     if (tab === 0 && f.dot) { const [s, r] = spot(p); f.out = p.x < -14 || p.y < -14 || p.x > p.w + 14 || p.y > p.h + 14; if (r !== f.dot[1]) hear(0, r << 2, 31); f.dot[0] = s; f.dot[1] = r; f.dot.out = f.out; }
     else if (tab === 2) { rip.k = clamp(Math.round(f.k0 + (p.x - f.x0) / p.w * 48), 0, 48); tell(spacing()); }
     else if (tab === 3) wipe(p, p.from);
   },
   up: (p) => {
-    const f = p.data; if (!f || f.k !== tab) return;
+    const f = p.data; if (!f || f.k !== tab || f.sc !== cur) return;
     if (tab === 0 && f.dot) { if (f.out) { dots = dots.filter(d => d !== f.dot); tell('Gone. Tap anywhere to put it back.'); } else if (!f.moved && !f.fresh) { f.dot[2] = (f.dot[2] + 1) % 4; hear(0, f.dot[1] << 2 | f.dot[2], 31); } }
     else if (tab === 1 && !f.moved) chop(p.x / p.w * BAR);
     else if (tab === 2 && !f.moved) { const j = Math.round((p.x - PAD) / (p.w - 2 * PAD) * (rip.n - 1)); if (j >= 0 && j < rip.n) { rip.off ^= 1 << j; if (!(rip.off >> j & 1)) hear(2, j << 2, 0); } }
     else if (tab === 3 && !rows.some(Boolean)) tell('That\'s all of it gone. Put some back.');
-    core.save();
+    core.save(); changed();
   }
 });
 function chop(at) {
@@ -214,7 +277,12 @@ function tell(m) { $('note').textContent = m; $('note').style.opacity = m ? 1 : 
 
 // ---------- Picture: flat black, white and one colour ----------
 P.canvas(cv, (c, w, h) => {
-  const abs = core.nowAbs(), pos = abs != null && abs >= 0 ? abs : null, C = TABS[tab].c; c.fillStyle = '#000'; c.fillRect(0, 0, w, h);
+  const abs = core.nowAbs(), pos = abs != null && abs >= 0 ? Math.max(0, abs - base) : null; picture(c, w, h, pos);
+  if (old) { const u = core.ctx() ? (core.ctx().currentTime - old.t) / .3 : 1, n = 16, S = old.pic; if (u >= 1) old = null; else for (let i = 0; i < n; i++) { const k = clamp(1.6 - u * 2.2 - i / n * .6 + .0, 0, 1); if (k > 0) c.drawImage(S, i * S.width / n, 0, S.width / n * k, S.height, i * w / n, 0, w / n * k, h); } }   // the last one clears in strips, left to right
+  const b = $('scenes').children[cur], i = b && b.querySelector('i'), W = order && pos != null && count() > 1 ? Math.floor(Math.min(1, pos / (each * BAR)) * 50) * 2 : 0; if (i && i.dataset.w !== String(W)) { i.dataset.w = W; i.style.width = W + '%'; }
+});
+function picture(c, w, h, pos, still) {
+  const hot = (k, i) => still ? 0 : flash(k, i), C = TABS[tab].c; c.fillStyle = '#000'; c.fillRect(0, 0, w, h);
   if (tab === 0) {
     for (let s = 0; s <= FIVE; s += 4) { c.fillStyle = s % 16 ? '#1c1c1c' : '#3a3a3a'; c.fillRect(Math.round(PAD + s / FIVE * (w - 2 * PAD)), PAD, 1, h - 2 * PAD); }
     if (pos != null) { c.fillStyle = C; c.fillRect(PAD + (pos % FIVE) / FIVE * (w - 2 * PAD), PAD, 1.5, h - 2 * PAD); }
@@ -241,24 +309,24 @@ P.canvas(cv, (c, w, h) => {
     c.fillStyle = 'rgba(0,0,0,.22)'; for (let s = 1; s < BAR; s++) c.fillRect(Math.round(s / BAR * w), 0, 1, h); for (let r = 1; r < ROWS; r++) c.fillRect(0, Math.round(r / ROWS * h), w, 1);
     c.fillStyle = '#262626'; for (let s = 4; s < BAR; s += 4) c.fillRect(Math.round(s / BAR * w), 0, 1, h);
   }
-});
+}
 
 // ---------- Controls ----------
-function btn(name, on, f) { const b = document.createElement('button'); b.type = 'button'; b.className = 'b' + (on ? ' on' : ''); if (on != null) b.setAttribute('aria-pressed', String(!!on)); b.textContent = name; b.onclick = () => { P.wake(); f(); core.save(); tools(); }; $('tools').appendChild(b); }
+function btn(name, on, f) { const b = document.createElement('button'); b.type = 'button'; b.className = 'b' + (on ? ' on' : ''); if (on != null) b.setAttribute('aria-pressed', String(!!on)); b.textContent = name; b.onclick = () => { P.wake(); f(); core.save(); tools(); changed(); }; $('tools').appendChild(b); }
 function tools() {
   $('tools').innerHTML = '';
   if (tab === 0) btn('Shuffle', null, () => { dots = Array.from({ length: 5 }, (_, i) => [i ? Math.floor(Math.random() * FIVE) : 0, i < 2 ? Math.floor(Math.random() * 5) : 5 + Math.floor(Math.random() * 11), [0, 0, 1, 2, 3][Math.floor(Math.random() * 5)]]); });
   if (tab === 1) { [[2, 'In 2'], [3, 'In 3'], [5, 'In 5'], ['off', 'Silence'], ['join', 'Join']].forEach(([v, n]) => btn(n, cut === v, () => { cut = v; })); btn('Start over', null, () => { tree = parse('a'); tell(TABS[1].note); }); }
   if (tab === 2) {
     const l = document.createElement('label'); l.className = 't'; l.innerHTML = 'Lines <input id="many" type="range" min="3" max="12">'; const s = document.createElement('label'); s.className = 't'; s.innerHTML = 'Speed <select id="pace"><option value="16">Slow</option><option value="8">Medium</option><option value="4">Fast</option></select>'; $('tools').append(l, s);
-    $('many').value = rip.n; $('pace').value = rip.t; $('many').oninput = () => { rip.n = +$('many').value; core.save(); }; $('pace').onchange = () => { rip.t = +$('pace').value; core.save(); };
+    $('many').value = rip.n; $('pace').value = rip.t; $('many').oninput = () => { rip.n = +$('many').value; core.save(); changed(); }; $('pace').onchange = () => { rip.t = +$('pace').value; core.save(); };
   }
   if (tab === 3) { btn('Rub out', rub, () => { rub = true; }); btn('Put back', !rub, () => { rub = false; }); btn('Fill it up', null, () => { rows.fill(255); rub = true; tell(TABS[3].note); }); }
 }
 function show(k) {
   tab = k; document.documentElement.style.setProperty('--accent', TABS[k].c); $('tabs').innerHTML = '';
   TABS.forEach((T, i) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(i === tab)); b.style.setProperty('--c', T.c); b.textContent = T.name; if (keep >> i & 1) b.appendChild(document.createElement('i')).title = 'Keeps going'; b.onclick = () => { P.wake(); show(i); core.save(); $('tabs').children[i].focus(); }; $('tabs').appendChild(b); });
-  $('keep').checked = !!(keep >> k & 1); $('hint').textContent = TABS[k].hint; cv.setAttribute('aria-label', TABS[k].name + '. ' + TABS[k].hint); tools(); tell(TABS[k].note);
+  $('keep').checked = !!(keep >> k & 1); $('hint').textContent = TABS[k].hint; cv.setAttribute('aria-label', TABS[k].name + '. ' + TABS[k].hint); tools(); strip(); tell(TABS[k].note);
 }
 $('keep').onchange = () => { keep = $('keep').checked ? keep | 1 << tab : keep & ~(1 << tab); show(tab); core.save(); };
 $('go').onclick = () => { P.wake(); if (core.isPlaying()) core.stop(); else core.play(); };
