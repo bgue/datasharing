@@ -11,7 +11,7 @@
 | 1 | **Make room. Built:** from 278 to 265 KB | 0.1.0 | `budget.mjs`: 266 KB or less, same tests |
 | 2 | **Easier to read. Built** | 0.1.0 | Below, and at Very large nothing is cut off on a 390 px phone |
 | 3 | **Beside the sheet. Built** | 0.1.0 | Below, and Bills and Appointments use it |
-| 4 | **One address for people, agents and apps.** Reading is built, adding rows isn't | 0.2 | Below, and a coding assistant that gets only the `.md` address makes a working page |
+| 4 | **One address for people, agents and apps.** Built | 0.2 | Below, and a coding assistant that gets only the `.md` address makes a working page |
 | 5 | **Signing in** | 0.2 | Below, tried once with each real provider |
 | 6 | **Versions and notes** | 0.3 | Below |
 
@@ -69,7 +69,7 @@ Gridlet draws no charts. It makes its data easy to fetch, and others draw them.
 
 **One address, and its ending says what comes back.** It is the short link of T5 in the [roadmap](ROADMAP.md).
 
-**Reading is built**, on the small server. Adding rows with a token isn't.
+**Built**, on the small server.
 
 | Address | For | What |
 |---|---|---|
@@ -92,6 +92,7 @@ Gridlet draws no charts. It makes its data easy to fetch, and others draw them.
 
 1. **The link only reads.** `GET` never changes anything, because chats and mail programs open links by themselves.
 2. **Adding rows:** `POST` to the same address, with `Authorization: Bearer <token>`. It goes the way a form's entries go: the same checks, and the `Idempotency-Key` that keeps a row from arriving twice. A token is for one sheet, is shown once, has a name ("Anna's page"), an end, and a last use. The briefing says that a token is needed and never holds one. A token in an address is refused.
+   - Rows that apps add are in the shared copy, not in the owner's own file. So the server keeps them apart too, and asks the owner about them before a newer file takes the place of the old one.
 3. **No token changes or deletes rows** in this step. That needs versions.
 4. **The link is a secret.** At least 128 random bits. `noindex`, no referrer, and left out of our own logs. The owner can switch it off or make a new one.
 

@@ -20,13 +20,19 @@ export class Store {
       CREATE TABLE IF NOT EXISTS passes (form TEXT NOT NULL REFERENCES forms(id) ON DELETE CASCADE, kind TEXT NOT NULL, state TEXT NOT NULL, PRIMARY KEY (form, kind)) STRICT;
       CREATE TABLE IF NOT EXISTS sheets (id TEXT PRIMARY KEY, title TEXT NOT NULL, notes TEXT NOT NULL, size INTEGER NOT NULL, data BLOB NOT NULL, made INTEGER NOT NULL, ends INTEGER, closed INTEGER NOT NULL DEFAULT 0) STRICT;
       CREATE TABLE IF NOT EXISTS versions (sheet TEXT NOT NULL REFERENCES sheets(id) ON DELETE CASCADE, n INTEGER NOT NULL, made INTEGER NOT NULL, title TEXT NOT NULL, about TEXT, PRIMARY KEY (sheet, n)) STRICT;
-      CREATE TABLE IF NOT EXISTS parts (sheet TEXT NOT NULL, n INTEGER NOT NULL, part INTEGER NOT NULL, data BLOB NOT NULL, PRIMARY KEY (sheet, n, part), FOREIGN KEY (sheet, n) REFERENCES versions(sheet, n) ON DELETE CASCADE) STRICT;`);
+      CREATE TABLE IF NOT EXISTS parts (sheet TEXT NOT NULL, n INTEGER NOT NULL, part INTEGER NOT NULL, data BLOB NOT NULL, PRIMARY KEY (sheet, n, part), FOREIGN KEY (sheet, n) REFERENCES versions(sheet, n) ON DELETE CASCADE) STRICT;
+      CREATE TABLE IF NOT EXISTS tokens (id TEXT PRIMARY KEY, sheet TEXT NOT NULL REFERENCES sheets(id) ON DELETE CASCADE, name TEXT NOT NULL, hash BLOB NOT NULL UNIQUE, made INTEGER NOT NULL, ends INTEGER, used INTEGER) STRICT;
+      CREATE TABLE IF NOT EXISTS added (n INTEGER PRIMARY KEY AUTOINCREMENT, sheet TEXT NOT NULL REFERENCES sheets(id) ON DELETE CASCADE, key TEXT NOT NULL, came INTEGER NOT NULL, who TEXT NOT NULL, count INTEGER NOT NULL, version INTEGER NOT NULL, rows TEXT NOT NULL, UNIQUE (sheet, key)) STRICT;`);
     // Files from before there was this choice.
     if (!db.prepare('SELECT 1 FROM pragma_table_info(\'forms\') WHERE name = \'browse\'').get()) db.exec('ALTER TABLE forms ADD COLUMN browse INTEGER NOT NULL DEFAULT 0');
     // Which sheet of a file it was, as JSON. Not known for those from before, so a newer file can't take their place.
     if (!db.prepare('SELECT 1 FROM pragma_table_info(\'sheets\') WHERE name = \'part\'').get()) db.exec('ALTER TABLE sheets ADD COLUMN part TEXT');
     const q = sql => db.prepare(sql);
     this.q = {
+      tokens: q('SELECT id, name, made, ends, used FROM tokens WHERE sheet = ? ORDER BY made'), token: q('SELECT id, name, ends FROM tokens WHERE sheet = ? AND hash = ?'), addToken: q('INSERT INTO tokens (id, sheet, name, hash, made, ends) VALUES (?, ?, ?, ?, ?, ?)'), dropToken: q('DELETE FROM tokens WHERE sheet = ? AND id = ?'), use: q('UPDATE tokens SET used = ? WHERE id = ?'),
+      wasAdded: q('SELECT count, version FROM added WHERE sheet = ? AND key = ?'), putAdded: q('INSERT INTO added (sheet, key, came, who, count, version, rows) VALUES (?, ?, ?, ?, ?, ?, ?)'), added: q('SELECT n, came, who, rows FROM added WHERE sheet = ? AND rows <> \'\' ORDER BY n'), howMany: q('SELECT coalesce(sum(count), 0) AS n FROM added WHERE sheet = ? AND rows <> \'\''),
+      // Their keys stay, so that what is sent again late isn't taken for new.
+      letGo: q('UPDATE added SET rows = \'\' WHERE sheet = ?'),
       fact: q('SELECT value FROM facts WHERE name = ?'), know: q('INSERT INTO facts VALUES (?, ?) ON CONFLICT (name) DO UPDATE SET value = excluded.value'),
       form: q('SELECT * FROM forms WHERE id = ?'), forms: q('SELECT id, title, questions, notes, made, ends, closed, browse, (SELECT count(*) FROM entries WHERE form = forms.id) AS entries, (SELECT max(came) FROM entries WHERE form = forms.id) AS latest FROM forms ORDER BY made DESC, rowid DESC'),
       share: q('INSERT INTO forms (id, title, sheet, book, questions, notes, made, ends) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'), set: q('UPDATE forms SET closed = ?, ends = ?, browse = coalesce(?, browse) WHERE id = ?'), back: q('SELECT n, came, rows FROM entries WHERE form = ? AND n < ? ORDER BY n DESC'), drop: q('DELETE FROM forms WHERE id = ?'),
@@ -93,10 +99,20 @@ export class Store {
     const id = random(), made = Date.now(); this.#whole(() => { this.q.lay.run(id, title, JSON.stringify(notes), size, data, made, ends ?? null, JSON.stringify(sheet)); this.#version(id, 1, made, title, about, parts); }); return id;
   }
   /** A newer one at the same address. Gives its number. Of earlier ones only the data is kept, for `@3.json`, and only so many. */
-  renew(id, { notes, size, data, about, parts }, keep = 20) {
+  renew(id, { notes, size, data, about, parts }, { came, letGo = false, keep = 20 } = {}) {
     const made = Date.now(), { title } = this.q.sheet.get(id), n = (this.q.version.get(id, null)?.n ?? 0) + 1;
-    this.#whole(() => { this.q.renew.run(JSON.stringify(notes), size, data, made, id); this.#version(id, n, made, title, about, parts); this.q.old.run(id, n - keep); }); return n;
+    this.#whole(() => { this.q.renew.run(JSON.stringify(notes ?? this.sheets().find(s => s.id === id).notes), size, data, made, id); this.#version(id, n, made, title, about, parts); this.q.old.run(id, n - keep); if (letGo) this.q.letGo.run(id); if (came) { this.q.putAdded.run(id, came.key, made, came.token.name, came.rows.length, n, JSON.stringify(came.rows)); this.q.use.run(made, came.token.id); } }); if (letGo) this.#gone({ changes: 1 }); return n;
   }
+  /** What an app may add rows with. Shown once: only what it hashes to is kept. */
+  newToken(sheet, name, ends) { const token = 'grid_' + randomBytes(24).toString('base64url'), id = random(); this.q.addToken.run(id, sheet, name, hash(token), Date.now(), ends ?? null); return { id, token }; }
+  token(sheet, token) { return this.q.token.get(sheet, hash(token)); }
+  tokens(sheet) { return this.q.tokens.all(sheet); }
+  dropToken(sheet, id) { return this.q.dropToken.run(sheet, id).changes > 0; }
+  /** Rows that apps added and that the owner's own file doesn't have. */
+  added(sheet) { return this.q.added.all(sheet).map(a => ({ ...a, rows: JSON.parse(a.rows) })); }
+  howMany(sheet) { return this.q.howMany.get(sheet).n; }
+  /** What came of it, if this key was taken before. */
+  wasAdded(sheet, key) { return this.q.wasAdded.get(sheet, key); }
   #version(id, n, made, title, about, parts) { this.q.addVersion.run(id, n, made, title, about ? JSON.stringify(about) : null); parts.forEach((p, i) => this.q.addPart.run(id, n, i, p)); }
   #whole(f) { this.db.exec('BEGIN IMMEDIATE'); try { f(); this.db.exec('COMMIT'); } catch (e) { try { this.db.exec('ROLLBACK'); } catch { /* it was over already */ } throw e; } }
   /** The latest, or the one with this number. `about` is null if it was more than one sheet. */
@@ -107,7 +123,7 @@ export class Store {
   }
   sheet(id) { const s = this.q.sheet.get(id); return s && { ...s, closed: !!s.closed }; }
   sheetData(id) { const d = this.q.data.get(id).data; return Buffer.from(d.buffer, d.byteOffset, d.byteLength); }
-  sheets() { return this.q.sheets.all().map(s => ({ ...s, notes: JSON.parse(s.notes), closed: !!s.closed })); }
+  sheets() { return this.q.sheets.all().map(s => ({ ...s, tokens: this.tokens(s.id), added: this.howMany(s.id), notes: JSON.parse(s.notes), closed: !!s.closed })); }
   setSheet(id, closed, ends) { return this.q.setSheet.run(+closed, ends ?? null, id).changes > 0; }
   dropSheet(id) { return this.#gone(this.q.dropSheet.run(id)) > 0; }
   close() { this.db.close(); }

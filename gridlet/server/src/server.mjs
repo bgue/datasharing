@@ -22,7 +22,7 @@ const POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; img-src
 const LATE = 14 * 864e5;
 const MB = 1024 * 1024;
 /** `answers`: an entry without its photos. `held`: all entries of one form. `coming`, `each`: what is on its way in at one time, from everyone and from one address. `sent`: photos from one address in an hour. */
-export const LIMITS = { entry: 30 * MB, answers: 256 * 1024, photo: 2 * MB, book: 30 * MB, coming: 300 * MB, each: 120 * MB, sent: 300 * MB, rows: 50, entries: 100_000, held: 2048 * MB, connections: 1000, idle: 60_000, life: 30 * 60_000, waiting: 200, perMinute: 120, tries: 10 };
+export const LIMITS = { entry: 30 * MB, answers: 256 * 1024, photo: 2 * MB, book: 30 * MB, coming: 300 * MB, each: 120 * MB, sent: 300 * MB, rows: 50, adding: 1000, entries: 100_000, held: 2048 * MB, connections: 1000, idle: 60_000, life: 30 * 60_000, waiting: 200, perMinute: 120, tries: 10 };
 
 class Say extends Error { constructor(status, body, headers = {}) { super(String(status)); Object.assign(this, { status, body: typeof body === 'string' ? { message: body } : body, headers }); } }
 /** So many a minute (or another span) for each address, and as many at once. */
@@ -156,12 +156,24 @@ export async function start({ data, port = 8080, host = '127.0.0.1', proxy = fal
   const when = v => { if (v === undefined || v === null) return null; if (!Number.isSafeInteger(v) || v < 0) throw new Say(400, 'That isn\'t a time.'); return v; };
   /** Sheets that anyone with the link can read. */
   async function ownSheets(q, a, path) {
-    const id = /^sheets\/([\w-]{22})$/.exec(path)?.[1], s = id && store.sheet(id); if (path !== 'sheets' && !s) throw new Say(404, 'There is no such sheet.');
+    const [, id, what, tid] = /^sheets\/([\w-]{22})(?:\/(tokens|added)(?:\/([\w-]{22}))?)?$/.exec(path) ?? [], s = id && store.sheet(id); if (path !== 'sheets' && !s) throw new Say(404, 'There is no such sheet.');
+    if (what === 'added') { if (q.method !== 'GET' || tid) throw new Say(405, 'Not that.'); return send(q, a, 200, { columns: store.version(id)?.about?.columns.map(c => c.name) ?? [], added: store.added(id) }); }
+    if (what === 'tokens') {
+      if (q.method === 'DELETE' && tid) { if (!store.dropToken(id, tid)) throw new Say(404, 'It isn\'t there.'); return send(q, a, 200, {}); } if (q.method === 'GET' && !tid) return send(q, a, 200, { tokens: store.tokens(id) }); if (q.method !== 'POST' || tid) throw new Say(405, 'Not that.');
+      const b = await body(q, 4000), name = typeof b.name === 'string' ? b.name.trim().slice(0, 100) : ''; if (!name) throw new Say(400, 'Say what it is for.'); if (!store.version(id)?.about) throw new Say(409, 'Rows can only be added to a link for one sheet. Share that sheet by itself.'); if (store.tokens(id).length >= 20) throw new Say(409, '20 are the most for one sheet. Take one away first.');
+      return send(q, a, 201, store.newToken(id, name, when(b.ends)));
+    }
     if (id) { if (q.method === 'DELETE') { store.dropSheet(id); laid.delete(id); return send(q, a, 200, {}); } if (q.method !== 'POST') throw new Say(405, 'Not that.'); const b = await body(q, most.book);
       if (b.book !== undefined) {
         if (s.part === null) throw new Say(409, 'This link is from an older server. Make a new link for the new file.');
-        const got = await sharer.ask({ ask: 'copy', book: b.book, sheet: JSON.parse(s.part), look: !!b.look }); if (!got.done) throw unshared(got); const { notes, size, about } = got.done; if (b.look) return send(q, a, 200, { notes, size, rows: about?.rows });
-        if (!store.sheet(id)) throw new Say(404, 'There is no such sheet.'); const version = store.renew(id, got.done); laid.delete(id); return send(q, a, 200, { version, notes, size });
+        return oneByOne(id, async () => {
+          // Rows that apps added aren't in the owner's file, or only if they took them over. Only the owner knows.
+          const added = store.howMany(id); if (added && !b.look && b.added !== 'keep' && b.added !== 'drop') throw new Say(409, { message: `Apps have added ${added === 1 ? '1 row' : `${added} rows`}. Say whether to keep them: "added" is "keep" or "drop".`, added });
+          const rows = b.added === 'keep' ? store.added(id).flatMap(x => x.rows) : [], got = await sharer.ask({ ask: 'copy', book: b.book, sheet: JSON.parse(s.part), look: !!b.look, rows, now: today() }); if (!got.done) throw unshared(got);
+          if (got.done.problems) { const [p] = got.done.problems; throw new Say(422, `The rows that apps added don't fit in this file${p.field ? ` ("${p.field}")` : ''}: ${p.message}`); }
+          const { notes, size, about } = got.done; if (b.look) return send(q, a, 200, { notes, size, rows: about?.rows, added });
+          if (!store.sheet(id)) throw new Say(404, 'There is no such sheet.'); const version = store.renew(id, got.done, { letGo: b.added === 'drop' }); laid.delete(id); return send(q, a, 200, { version, notes, size });
+        });
       }
       store.setSheet(id, b.closed === undefined ? s.closed : b.closed === true, b.ends === undefined ? s.ends : when(b.ends)); return send(q, a, 200, {}); }
     if (q.method === 'GET') return send(q, a, 200, { sheets: store.sheets() }); if (q.method !== 'POST') throw new Say(405, 'Not that.');
@@ -215,18 +227,41 @@ export async function start({ data, port = 8080, host = '127.0.0.1', proxy = fal
     throw new Say(405, 'Not that.');
   }
 
+  const today = () => (Date.now() - EPOCH) / 864e5;
+  /** What changes a sheet waits for what changed it before, or one would undo the other. */
+  const turns = new Map(), oneByOne = (id, f) => { const t = (turns.get(id) ?? Promise.resolve()).then(f), end = t.catch(() => {}).then(() => { if (turns.get(id) === end) turns.delete(id); }); turns.set(id, end); return t; };
+  /** Rows from an app, with a token that the owner made for it. They go in together or not at all, and once however often they come. */
+  async function addRows(q, a, id, s) {
+    const ip = who(q), token = /^Bearer (\S{1,200})$/.exec(q.headers.authorization ?? '')?.[1], wait = pace.take(ip); if (wait) throw slow(wait);
+    const t = token && store.token(id, token); if (!t || t.ends !== null && t.ends < Date.now()) { const wait = tries.take(ip); throw wait ? slow(wait) : new Say(401, t ? 'This token has ended. Ask the owner of the sheet for a new one.' : 'Adding rows needs a token from the owner of the sheet, sent as "Authorization: Bearer <token>".', { 'WWW-Authenticate': 'Bearer' }); }
+    const key = q.headers['idempotency-key']; if (typeof key !== 'string' || !/^[\w-]{16,100}$/.test(key)) throw new Say(400, 'Send an Idempotency-Key with 16 to 100 letters, digits, - or _. Use a new one for new rows, and the same one when you send the same rows again.');
+    const { rows } = await body(q, most.answers, false); if (!Array.isArray(rows) || !rows.length || rows.length > most.adding || !rows.every(r => thing(r) && Object.keys(r).length <= 2000 && Object.values(r).every(json))) throw new Say(400, `Send { "rows": [ { "<column>": <value> } ] }, with 1 to ${most.adding.toLocaleString('en')} rows.`);
+    if (waitingToAdd >= 20) throw new Say(503, 'Busy.', { 'Retry-After': '5' }); waitingToAdd++;
+    try {
+      await oneByOne(id, async () => {
+        const before = store.wasAdded(id, key); if (before) return send(q, a, 200, { added: before.count, version: before.version });
+        const now = store.sheet(id); if (!now || over(now) || !store.token(id, token)) throw new Say(410, 'This sheet isn\'t shared any more.');
+        const got = await sharer.ask({ ask: 'append', data: store.sheetData(id), rows, now: today() }); if (got.slow) throw new Say(503, 'This took too long, so nothing was added. Try again later.', { 'Retry-After': '60' }); if (!got.done) { if (got.bad) throw new Say(422, { problems: [], message: got.message }); throw Error(got.message); }
+        if (got.done.problems) throw new Say(422, { message: 'Nothing was added. Put these right and send all the rows again.', problems: got.done.problems });
+        if (!store.sheet(id)) throw new Say(410, 'This sheet isn\'t shared any more.'); const version = store.renew(id, { ...got.done, notes: null }, { came: { key, token: t, rows } }); laid.delete(id); send(q, a, 201, { added: rows.length, version });
+      });
+    } finally { waitingToAdd--; }
+  }
+  let waitingToAdd = 0;
   /** `/s/<sheet>.md`, `.json` and `.csv`, and with `@3` in front one that never changes. Anyone with the address may read it, from any page. */
   async function forApps(q, a, url, id, fixed, kind) {
     a.setHeader('Access-Control-Allow-Origin', '*'); a.setHeader('Access-Control-Expose-Headers', 'ETag, Retry-After');
-    if (q.method === 'OPTIONS') { a.writeHead(204, { 'Access-Control-Allow-Methods': 'GET, HEAD', 'Access-Control-Allow-Headers': 'If-None-Match, Cache-Control', 'Access-Control-Max-Age': '86400' }); return a.end(); }
-    if (q.method !== 'GET' && q.method !== 'HEAD') throw new Say(405, 'This address only reads.', { Allow: 'GET, HEAD' });
-    const s = store.sheet(id); if (!s) throw new Say(404, 'There is no such sheet.'); if (over(s)) throw new Say(410, 'This sheet isn\'t shared any more.'); const wait = opening.take(who(q)); if (wait) throw slow(wait);
+    if (q.method === 'OPTIONS') { a.writeHead(204, { 'Access-Control-Allow-Methods': fixed ? 'GET, HEAD' : 'GET, HEAD, POST', 'Access-Control-Allow-Headers': 'Authorization, Content-Type, Idempotency-Key, If-None-Match, Cache-Control', 'Access-Control-Max-Age': '86400' }); return a.end(); }
+    // An address ends up in lists of what was opened, and is passed on. A token must not.
+    if (['token', 'key', 'access_token', 'auth'].some(k => url.searchParams.has(k))) throw new Say(400, 'Never put a token in an address. Send it as "Authorization: Bearer <token>", and ask the owner for a new one, as this one may have been seen.');
+    const adds = q.method === 'POST' && !fixed && kind === 'json'; if (!adds && q.method !== 'GET' && q.method !== 'HEAD') throw new Say(405, 'Rows can be read here, and added with a token. Nothing else.', { Allow: fixed || kind !== 'json' ? 'GET, HEAD' : 'GET, HEAD, POST' });
+    const s = store.sheet(id); if (!s) throw new Say(404, 'There is no such sheet.'); if (over(s)) throw new Say(410, 'This sheet isn\'t shared any more.'); if (adds) return addRows(q, a, id, s); const wait = opening.take(who(q)); if (wait) throw slow(wait);
     const v = store.version(id, fixed && +fixed); if (!v) throw fixed ? new Say(404, 'There is no such version, or not any more.') : new Say(409, 'This link is from an older server. Its owner can share the sheet again.');
     if (!v.about) throw new Say(409, 'This link has no data for apps, as it is for several sheets, or for one that is very long. Its owner can share one sheet by itself.');
     const number = (k, none) => { const t = url.searchParams.get(k); if (t === null) return none; if (!/^\d{1,9}$/.test(t)) throw new Say(400, `${k} must be a whole number, 0 or more.`); return +t; };
-    const from = Math.min(number('from', 0), v.about.rows), count = Math.min(number('count', v.about.rows), v.about.rows - from), headers = { 'Cache-Control': fixed ? 'private, max-age=31536000, immutable' : 'private, no-cache', ETag: `"${v.n}-${kind}-${from}-${count}"`, 'Cross-Origin-Resource-Policy': 'cross-origin', Vary: 'Accept-Encoding' };
+    const takes = !fixed && store.tokens(id).some(t => t.ends === null || t.ends > Date.now()), from = Math.min(number('from', 0), v.about.rows), count = Math.min(number('count', v.about.rows), v.about.rows - from), headers = { 'Cache-Control': fixed ? 'private, max-age=31536000, immutable' : 'private, no-cache', ETag: `"${v.n}-${kind}-${from}-${count}${kind === 'md' && takes ? '-adds' : ''}"`, 'Cross-Origin-Resource-Policy': 'cross-origin', Vary: 'Accept-Encoding' };
     if ((q.headers['if-none-match'] ?? '').split(/\s*,\s*/).some(t => t.replace(/^W\//, '') === headers.ETag)) { a.writeHead(304, headers); return a.end(); }
-    if (kind === 'md') { const host = /^[\w.:[\]-]{1,253}$/.test(q.headers.host ?? '') ? q.headers.host : 'localhost', scheme = proxy && /^https?$/.test(q.headers['x-forwarded-proto'] ?? '') ? q.headers['x-forwarded-proto'] : proxy ? 'https' : 'http'; return send(q, a, 200, briefing(v, `${scheme}://${host}/s/${id}`), { ...headers, 'Content-Type': 'text/markdown; charset=utf-8' }); }
+    if (kind === 'md') { const host = /^[\w.:[\]-]{1,253}$/.test(q.headers.host ?? '') ? q.headers.host : 'localhost', scheme = proxy && /^https?$/.test(q.headers['x-forwarded-proto'] ?? '') ? q.headers['x-forwarded-proto'] : proxy ? 'https' : 'http'; return send(q, a, 200, briefing(v, `${scheme}://${host}/s/${id}`, takes), { ...headers, 'Content-Type': 'text/markdown; charset=utf-8' }); }
     const small = /\bgzip\b/.test(q.headers['accept-encoding'] ?? ''), rows = store.rows(id, v.n, from, count), text = kind === 'csv' ? table(v, rows) : jsonOf(v, rows, { from, count });
     a.writeHead(200, { ...headers, 'Content-Type': kind === 'csv' ? 'text/csv; charset=utf-8' : 'application/json; charset=utf-8', ...(small ? { 'Content-Encoding': 'gzip' } : {}) }); if (q.method === 'HEAD') return a.end();
     return pipeline(Readable.from(text), ...(small ? [createGzip({ level: 4 })] : []), a).catch(() => a.destroy());

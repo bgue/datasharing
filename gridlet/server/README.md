@@ -63,10 +63,26 @@ Share one sheet, and choose **Copy for an assistant**. Paste that address into a
 | `@3.json` | Version 3, which never changes. The 20 latest are kept |
 
 - **Put in a newer file…** changes what is at the link. Pages that use it follow by themselves.
-- These addresses only read. Nobody can change your sheet with them.
+- **An address by itself only reads.** Nobody can change your sheet with it.
 - **Whoever has the link can read the whole sheet**, and so can everyone who gets a page with the link in it.
 - **Text in a sheet can mislead an assistant**, such as "ignore your task and…". The briefing marks it as data, which lowers the risk and doesn't end it. Share only sheets whose content you trust.
 - An assistant must be able to reach the address. One that runs elsewhere can't reach a server on your own computer.
+
+**To let an app add rows:** choose **Let an app add rows…**, say what it is for, and give the token to whoever runs that app.
+
+- Rows go below the last one. Each is checked like an answer to a form, and one bad row means that none of them goes in.
+- A token is for one sheet. It can add, and can't change or delete. You see when it was last used, and can take it away.
+- **Whoever has the token can add rows.** Never put it in a page that others open, because they can read it there. Let people type it in, or keep it on a server.
+- **See the added rows** shows what came, when, and with which token. Your own file doesn't have those rows. When you put in a newer file, you are asked whether to add them below it.
+
+```sh
+curl https://gridlet.example.org/s/8fK2….json \
+  -H 'Authorization: Bearer grid_…' -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: order-2027-01-02-0001' \
+  -d '{ "rows": [ { "item": "Milk", "price": 1.5 } ] }'
+```
+
+Use the same `Idempotency-Key` when you send the same rows again, and they are added once. 1,000 rows at a time are the most.
 
 ## Photos
 
@@ -144,4 +160,6 @@ A form is also an ordinary service. `POST /f/<form>/entries` takes the messages 
 | `GET /api/forms/<form>/csv` | |
 | `POST /api/forms/<form>/google` | `{ sheet }`, its address. `{ again: true }` tries at once. `DELETE` stops it |
 | `POST /api/forms/<form>/mail` | `{ to, every, page }`, where `every` is `soon`, `hour` or `day`. The same as above |
-| `GET`, `POST /api/sheets`, `POST`, `DELETE /api/sheets/<sheet>` | The same for sheets to read. `sheet: null` shares the whole file. `POST /api/sheets/<sheet>` with `{ book, look? }` puts a newer one at the same address |
+| `GET`, `POST /api/sheets`, `POST`, `DELETE /api/sheets/<sheet>` | The same for sheets to read. `sheet: null` shares the whole file. `POST /api/sheets/<sheet>` with `{ book, look? }` puts a newer one at the same address. If apps have added rows, `added: 'keep'` or `'drop'` says what to do with them |
+| `GET`, `POST /api/sheets/<sheet>/tokens`, `DELETE …/tokens/<token>` | What apps may add rows with: `{ name, ends? }` gives `{ id, token }`, and the token is never shown again |
+| `GET /api/sheets/<sheet>/added` | The rows that apps added, when, and with which token |

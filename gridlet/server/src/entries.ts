@@ -1,4 +1,4 @@
-import type { Book, Cell, Check, Content, Reply, Request, Run, Sheet, Source, Value } from '../../shell/src/c1';
+import type { Book, Cell, Check, Content, Op, OutlineSheet, Reply, Request, Run, Sheet, Source, Value } from '../../shell/src/c1';
 import { type Core } from '../../shell/src/bridge/core';
 import { loadWasmCore } from '../../shell/src/bridge/wasm-core';
 import { called, cell, type Field, fieldsOf, listOf, say, toJson } from '../../shell/src/forms/fields';
@@ -109,8 +109,8 @@ export class Engine {
     const out: Book = { gridlet: '0.1', name: name === null ? whole.name : sheets[0]!.name, region: whole.region, sheets: sheets.map(plain), names, looks: whole.looks, scripts: [] };
     return { book: this.clean(out), notes };
   }
-  /** What its one sheet comes to, for apps: a list of values for each row that has any. Null if it reaches too far. The book must be the one that `copy` gave last. */
-  table(book: Book): { about: About; rows: Json[][] } | null {
+  /** What its one sheet comes to, for apps: a list of values for each row that has any. Null if it reaches too far. Of the book that is open. */
+  table(): Table | null {
     const [s] = this.ask({ ask: 'outline' }).outline!.sheets, from = s!.headings, height = s!.usedRows, width = Math.max(1, s!.usedCols, ...s!.columns.filter(c => c.name || c.rule).map(c => c.at + 1));
     if (height * width > 3e6) return null;
     const all = this.grid(s!.id, height, width), heads = from ? all[from - 1] : undefined, taken = new Set<string>(), rows: Json[][] = [];
@@ -121,17 +121,39 @@ export class Engine {
     });
     // What a rule works out for a row that is empty otherwise isn't a row, unless there are only rules.
     const ruled = new Set(s!.columns.filter(c => c.rule).map(c => c.at)); if (ruled.size >= width) ruled.clear();
+    let end = from;
     for (let r = from; r < height; r++) {
-      const line = all[r]!; if (line.every((v, i) => v.t === 'blank' || ruled.has(i))) continue;
+      const line = all[r]!; if (line.every((v, i) => v.t === 'blank' || ruled.has(i))) continue; end = r + 1;
       rows.push(line.map((v, i) => {
         const c = columns[i]!, j = toJson(v); if (j === undefined) { c.problems++; return null; } if (j === null) return null;
         const t = v.t === 'bool' ? 'boolean' : v.t === 'date' ? 'date' : v.t === 'number' ? 'number' : 'text'; if (!c.kinds.includes(t)) c.kinds.push(t); return j;
       }));
     }
-    return { rows, about: { rows: rows.length, examples: rows.slice(0, 2), columns: columns.map(({ name, kinds, problems, checks }) => {
-      const list = listOf(checks), number = checks.find(c => c.check === 'number');
-      return { name, type: kinds.length > 1 ? 'mixed' : kinds[0] ?? 'empty', ...(kinds.length > 1 ? { kinds } : {}), ...(list ? { values: list.values.slice(0, 100) } : {}), ...(number?.min === undefined ? {} : { min: number.min }), ...(number?.max === undefined ? {} : { max: number.max }), ...(problems ? { problems } : {}) };
+    return { rows, end, sheet: s!, fields: columns.map((c, col) => ({ col, name: c.name, checks: c.checks, dated: c.checks.some(k => k.check === 'date') || c.kinds.length === 1 && c.kinds[0] === 'date', fixed: s!.columns.some(x => x.at === col && !!x.rule) })), about: { rows: rows.length, examples: rows.slice(0, 2), columns: columns.map(({ name, kinds, problems, checks }, i) => {
+      const fixed = s!.columns.some(c => c.at === i && !!c.rule), list = listOf(checks), number = checks.find(c => c.check === 'number');
+      return { name, type: kinds.length > 1 ? 'mixed' : kinds[0] ?? 'empty', ...(kinds.length > 1 ? { kinds } : {}), ...(fixed ? { worked_out: true as const } : {}), ...(list ? { values: list.values.slice(0, 100) } : {}), ...(number?.min === undefined ? {} : { min: number.min }), ...(number?.max === undefined ? {} : { max: number.max }), ...(problems ? { problems } : {}) };
     }) } };
+  }
+  /** Puts rows below the last one, by the names that `table` gives, if all of them are good. The book is one that `copy` gave. */
+  append(book: Book, rows: Record<string, Json>[], now: number): { problems: { row: number; field?: string; message: string }[] } | { book: Book; table: Table } {
+    this.load(book); const t = this.table(); if (!t) throw new Bad('This sheet reaches too far to add to.'); const { sheet, end, fields } = t, problems: { row: number; field?: string; message: string }[] = [], ops: Op[] = [];
+    if (end + rows.length > ROWS) throw new Bad('This sheet is full.');
+    rows.forEach((r, i) => {
+      let some = false;
+      for (const [name, v] of Object.entries(r)) {
+        if (v === null || v === '') continue; const f = fields.find(f => f.name === name) ?? fields.find(f => f.name.toLowerCase() === name.trim().toLowerCase()), wrong = (message: string) => { problems.push({ row: i, field: name.slice(0, 200), message }); };
+        if (!f) wrong(`There is no column with this name. There are: ${fields.filter(f => !f.fixed).slice(0, 30).map(f => f.name.slice(0, 40)).join(', ')}.`); else if (f.fixed) wrong('The sheet works this out by itself. Leave it out.'); else if (f.checks.some(c => c.check === 'photo')) wrong('Photos can\'t be added this way.');
+        else if (typeof v === 'string' && v.length > LONGEST || Array.isArray(v) && v.join().length > LONGEST) wrong(`This is too long. ${LONGEST.toLocaleString('en')} letters is the most.`);
+        else { some = true; ops.push({ op: 'set', at: { sheet: sheet.id, row: end + i, col: f.col, rows: 1, cols: 1 }, cells: [[cell(f as unknown as Field, v, f.dated)]] }); }
+      }
+      if (!some && !problems.some(p => p.row === i)) problems.push({ row: i, message: words.blankRow });
+    });
+    if (problems.length) return { problems: problems.slice(0, 50) };
+    this.ask({ ask: 'apply', tx: { id: 'a', by: 'api', label: '', now, seed: 1, ops } });
+    const { failed = [] } = this.ask({ ask: 'check', at: { sheet: sheet.id, row: end, col: 0, rows: rows.length, cols: fields.length } }), region = this.ask({ ask: 'outline' }).outline!.region;
+    if (failed.length) return { problems: failed.slice(0, 50).map(x => ({ row: x.row - end, field: fields[x.col]!.name, message: say(x.check, region) })) };
+    const saved = this.ask({ ask: 'save' }).book!, table = this.table(); if (!table) throw new Bad('This sheet is full.');
+    return { table, book: { ...saved, sheets: saved.sheets.map(s => ({ ...s, cells: s.cells.map(({ last: _, ...c }) => c) })) } };
   }
   /** Only what the engine knows, and only the looks in use. */
   clean(book: Book): Book {
@@ -144,10 +166,11 @@ export class Engine {
   }
 }
 
+interface Table { about: About; rows: Json[][]; sheet: OutlineSheet; /** Where the next row goes. */ end: number; fields: { col: number; name: string; checks: Check[]; dated: boolean; fixed: boolean }[] }
 type Kind = 'empty' | 'text' | 'number' | 'boolean' | 'date' | 'mixed';
 interface Column { name: string; kinds: Kind[]; problems: number; checks: Check[] }
 /** What there is to know about a sheet's data without its rows. */
-export interface About { rows: number; examples: Json[][]; columns: { name: string; type: Kind; kinds?: Kind[]; values?: string[]; min?: number; max?: number; problems?: number }[] }
+export interface About { rows: number; examples: Json[][]; columns: { name: string; type: Kind; kinds?: Kind[]; worked_out?: true; values?: string[]; min?: number; max?: number; problems?: number }[] }
 const letters = (n: number): string => (n >= 26 ? letters(Math.floor(n / 26) - 1) : '') + String.fromCharCode(65 + n % 26);
 export interface Outgoing { book: Book; sheet: string; /** For the owner to read before anyone gets the link. */ notes: string[] }
 const all = (n: number): Run[] => [{ from: 0, count: n }];
