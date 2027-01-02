@@ -44,6 +44,7 @@ The left column still works where marked ✓.
 | Text such as `3/4` silently turned into dates | Unclear input is kept as typed, with a one-tap offer to convert it |
 | ✓ Totals typed under the data | A pinned **total row** under each column |
 | Macros in a separate programming tool | The same language as formulas, attached to things on the sheet |
+| Long notes squeezed into cells | Columns shown **beside the sheet**, as headings and text about the selected row ([how](NEXT.md#beside-the-sheet)). On a phone they are a bar below |
 | Merged cells | Text flows over empty neighbours. Imported merges display but can't be created |
 
 ## 3. User experience
@@ -770,7 +771,7 @@ An add-on: `extensions: ['files']`. It puts *Open a file…*, *Save a copy* and 
 
 ## 11. Budgets
 
-**Now:** 276 KB for a sheet (compressed with Brotli). The limits are soft: `shell/budget.mjs` reports the sizes on every change and warns when one is passed, but stops nothing. What not everybody needs is apart and comes when it is needed: the second part of the engine, for scripts, questions and text patterns (`gridlet_scripts.wasm`, 87 KB with its tables of characters), what a running script shows (`gridlet-windows.js`, 6 KB), the script editor (`gridlet-writer.js`, 10 KB), the search window (`gridlet-search.js`, 4 KB) and the add-ons. The second part is cut out of the finished core by `shell/split-core.mjs`, so there is still one engine to write and test. If it can't be fetched, only what needs it is refused, and the sheet goes on.
+**Now:** 266 KB for a sheet (compressed with Brotli). The limits are soft: `shell/budget.mjs` reports the sizes on every change and warns when one is passed, but stops nothing. What not everybody needs is apart and comes when it is needed: the second part of the engine, for scripts, questions and text patterns (`gridlet_scripts.wasm`, 87 KB with its tables of characters), what a running script shows (`gridlet-windows.js`, 6 KB), the script editor (`gridlet-writer.js`, 10 KB), the search window (`gridlet-search.js`, 4 KB) and the add-ons. The second part is cut out of the finished core by `shell/split-core.mjs`, so there is still one engine to write and test. If it can't be fetched, only what needs it is refused, and the sheet goes on.
 
 **Targets, not results.** Reference machines: a mid-range laptop and a mid-range Android phone, to be named in M0. Each becomes an automated test, and a regression over 10% blocks merging, except for the download, which only warns.
 

@@ -204,7 +204,7 @@ fn sketched(s: &Json) -> Book {
     let mut columns: BTreeMap<u32, Column> = BTreeMap::new();
     let mut col = |l: &str| -> u32 {
         let id = column(l);
-        columns.entry(id).or_insert(Column { id, name: None, px: None, style: None, rule: None, total: None, checks: None, keep: None });
+        columns.entry(id).or_insert(Column { id, name: None, px: None, style: None, rule: None, total: None, checks: None, keep: None, beside: None });
         id
     };
     let rules: Vec<(u32, String)> = object("rules").iter().map(|(l, v)| (col(l), v.as_str().unwrap().into())).collect();
@@ -376,6 +376,25 @@ fn refusals() {
     assert_eq!(refused(&mut l, json!([{"op": "sheet", "do": "add", "id": "s3", "name": "Three"}])), BadValue);
 }
 
+#[test]
+fn columns_beside_the_sheet_stay_what_they_are() {
+    let mut l = live(book(&[("s1", "Shop")]));
+    let beside = |l: &Live| l.outline(&|_| 0).sheets[0].columns.iter().filter_map(|c| Some((c.at, c.beside? == OutlineColumnBeside::Folded))).collect::<Vec<_>>();
+    apply(&mut l, "t1", ops(json!([{"op": "beside", "sheet": "s1", "at": 2, "count": 2, "how": "folded"}])));
+    assert_eq!(beside(&l), [(2, true), (3, true)]);
+    // They move with their columns, go with them, and come back.
+    apply(&mut l, "t2", ops(json!([{"op": "insert", "sheet": "s1", "axis": "column", "at": 0, "count": 1, "ids": [{"from": 16384, "count": 1}]}])));
+    assert_eq!(beside(&l), [(3, true), (4, true)]);
+    apply(&mut l, "t3", ops(json!([{"op": "delete", "sheet": "s1", "axis": "column", "at": 3, "count": 1, "ids": [{"from": 16385, "count": 1}]}])));
+    assert_eq!(beside(&l), [(3, true)]);
+    l.undo();
+    assert_eq!(beside(&l), [(3, true), (4, true)]);
+    apply(&mut l, "t4", ops(json!([{"op": "beside", "sheet": "s1", "at": 3, "count": 1, "how": "open"}, {"op": "beside", "sheet": "s1", "at": 4, "count": 1, "how": null}])));
+    assert_eq!(beside(&l), [(3, false)]);
+    assert_eq!(beside(&live(l.save())), [(3, false)]);
+    assert_eq!(refused(&mut l, json!([{"op": "beside", "sheet": "s1", "at": 0, "count": 101, "how": "open"}])), Refusal::Limit);
+    assert_eq!(refused(&mut l, json!([{"op": "beside", "sheet": "s1", "at": 16383, "count": 2, "how": "open"}])), Refusal::BadRange);
+}
 #[test]
 fn history_holds_200_steps_and_the_journal_must_fit() {
     stand_in();
@@ -679,6 +698,9 @@ fn random_op(r: &mut Random, l: &Live) -> Op {
             Op::Filter { sheet, column, keep: r.chance(70).then(|| Condition::Formula { src: formula(r) }), hidden }
         }
         15 => if r.chance(50) { Op::Freeze { sheet, rows: r.up_to(3), cols: r.up_to(3) } } else { Op::Headings { sheet, rows: r.up_to(3) } },
+        16 if r.chance(40) => Op::Beside {
+            sheet, at: position(r, COLS), count: 1 + r.up_to(3), how: r.chance(70).then(|| r.pick(&[OpBesideHow::Folded, OpBesideHow::Open])),
+        },
         16 => Op::Size {
             sheet, axis: if row_axis { OpSizeAxis::Row } else { OpSizeAxis::Column }, at: position(r, if row_axis { ROWS } else { COLS }),
             count: 1 + r.up_to(3), px: r.chance(70).then(|| 2 + r.up_to(60)),
@@ -798,7 +820,7 @@ fn random_undo_redo_and_replay() {
         assert_eq!(l.save(), again.save());
     }
     println!("{seed} books, {applied} applied, {refusals} refused, kinds {}", kinds.len());
-    assert_eq!(kinds.len(), 21, "an operation was never accepted: {kinds:?}");
+    assert_eq!(kinds.len(), 22, "an operation was never accepted: {kinds:?}");
 }
 
 #[test]

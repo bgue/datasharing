@@ -1,6 +1,6 @@
 # Next: easier to read, beside the sheet, signing in
 
-**A design, not built.** To see and try it: `next/` (`node docs/next/build.mjs`, then open `docs/next/out/` through a web server).
+**The first three steps are built, the rest is a design.** To see and try it: `next/` (`node docs/next/build.mjs`, then open `docs/next/out/` through a web server).
 
 **Who it is for, changed on 2 January 2027:** people who are new to spreadsheets, many of them over 65, and developers. Children are no longer the group we design for or test with. What we did for them (plain words, few controls, nothing breaks for good) stays.
 
@@ -10,7 +10,7 @@
 |---|---|---|---|
 | 1 | **Make room. Built:** from 278 to 265 KB | 0.1.0 | `budget.mjs`: 266 KB or less, same tests |
 | 2 | **Easier to read. Built** | 0.1.0 | Below, and at Very large nothing is cut off on a 390 px phone |
-| 3 | **Beside the sheet** | 0.1.0 | Below, and Bills and Appointments use it |
+| 3 | **Beside the sheet. Built** | 0.1.0 | Below, and Bills and Appointments use it |
 | 4 | **One address for people, agents and apps** | 0.2 | Below, and a coding assistant that gets only the `.md` address makes a working page |
 | 5 | **Signing in** | 0.2 | Below, tried once with each real provider |
 | 6 | **Versions and notes** | 0.3 | Below |
@@ -29,9 +29,11 @@
 
 Chosen columns of the selected row, as headings and text.
 
-**In the book.** `Sheet.beside?: { columns: ColId[], fold: boolean }` and one operation, `beside { sheet, columns, fold }`, where an empty list takes it away. By id, so moving, inserting and sorting don't disturb it. A deleted column leaves the list, and undo brings it back. Older versions must keep what they don't know when they save.
+**Built.** What changed while building: the mark is kept by each column and not in a list by the sheet, as it then moves, goes and comes back with its column by itself.
 
-**Setting it up.** Select the columns, then **Do… → Show beside the sheet**. From a column's own menu, one column joins or leaves. For hosts: `beside: ['why', 'what to do']`, `beside: false`, and the CSS part `beside`.
+**In the book.** `Column.beside?: 'folded' | 'open'` and one operation, `beside { sheet, at, count, how }`, where `how: null` takes it away.
+
+**Setting it up.** Select the columns, then **Do… → Show … beside the sheet**. The same place takes it away, folds or opens. It isn't in the short menu of a column, which is full. For hosts: `beside: ['why', 'what to do']`, `beside: false`, and the CSS part `beside`.
 
 | | |
 |---|---|
@@ -45,17 +47,17 @@ Chosen columns of the selected row, as headings and text.
 | A row without anything | "There is nothing beside this row." |
 | While a text is being changed | The panel stays on that row until it is saved or left |
 
-**Folded columns.** Folded is how it starts. The grid leaves them out and shows a thin mark that opens them again. Today only rows can be hidden, so this is new in the grid: selecting, filling, pasting and the arrow keys must pass over them, and say so when a paste lands there. **This is the riskiest part.** If it takes too long, 0.1.0 can go without folding.
+**Folded columns.** Folded is how it starts. The grid leaves them out and shows one thin mark that opens them again. The arrow keys and Tab step over it. Copying, filling and pasting over it include what is folded, and a paste says so. A total under a folded column isn't shown.
 
-**Changing.** A **Change** button at each text, as folded columns can't be reached otherwise. Not there when the column has a rule, the cell has a formula, or the sheet is only for reading. Checks of the column count here too.
+**Changing.** A **Change** button at each text, as folded columns can't be reached otherwise. Not there when the column has a rule, the cell has a formula, the sheet is locked, or it is only for reading. Empty ones have **Add**. Going to another row saves. A column's checks count in forms only, here as in the cells.
 
-**Previous and Next** move the selection in the grid too, over the rows that are shown, in their order. That needs a public `grid.select('a3')`, which hosts have missed as well.
+**Previous and Next** move the selection in the grid too, over the rows that are shown, in their order. Hosts can do the same with `grid.select('a3')`.
 
 **Room.** As wide as 20 letters' heights, 280 to 420 px. If less than 420 px would be left for the grid, it is a bar at the bottom instead. The bar opens only when tapped, to 72% of the height at most.
 
 **With the keyboard and a screen reader.** It is a region named "About this row". F6 goes there and back, Escape goes back. It isn't read out at every row: the name of the bar or region changes, and that is enough.
 
-**As an add-on.** `gridlet-beside.js`, 6 KB at most, fetched when a book or host has something beside. What everyone downloads grows by 1 KB at most.
+**As an add-on.** `gridlet-beside.js`, 6 KB at most, fetched when a book or host has something beside: 3.6 KB. What everyone downloads grew by 1 KB.
 
 **In other files.** Excel and CSV keep the columns, in their place. Only that they stand beside is lost, and the report says so.
 

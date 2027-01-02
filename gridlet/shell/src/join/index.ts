@@ -1,3 +1,4 @@
+import type { Beside } from '../beside/index';
 import { type Answered, GridletError, type News, type RowFacts, type Shown, type Stage, type View } from '../bridge/index';
 import type { Button, Outline, Range, Request } from '../c1';
 import { letters, type Pos, rectName, toRange } from '../grid/address';
@@ -17,6 +18,7 @@ export class GridView implements View {
   #player: Player | null = null;
   #menu: Menu | null = null;
   #kit: Kit | null = null;
+  #beside: Beside | 'coming' | null = null;
   #buttons: Button[] = [];
   #region = 'en-US';
   #hear: (news: Heard) => void = () => {};
@@ -44,7 +46,9 @@ export class GridView implements View {
     const port = this.#port();
     this.#grid = new Grid(root.host as HTMLElement, port, {
       onDo: () => { void this.#menu?.everything(); }, onMenu: ({ x, y }) => { void this.#menu?.near(x, y); }, ...this.options,
+      onUnfold: () => { this.#menu?.fold(false); },
       onSelect: areas => {
+        this.#aside();
         const last = areas.at(-1)!, name = this.#layout.sheet + rectName(last);
         if (name !== this.#selected) { this.#selected = name; stage.select(toRange(this.#layout.sheet, last)); this.#player?.selected({ sheet: this.#layout.sheet, ...this.#grid!.sel.active }); }
       },
@@ -56,7 +60,7 @@ export class GridView implements View {
       scripts: () => stage.ask({ ask: 'save' }).then(({ book }) => ({ scripts: book!.scripts, buttons: book!.sheets.flatMap(s => s.buttons.map(b => b.label)) })),
     });
     this.#menu = new Menu(this.#grid, {
-      outline: () => this.#facts(),
+      outline: () => this.#facts(), ...(stage.beside ? { beside: true } : {}),
       buttons: () => this.#buttons.map(({ label }) => ({ label, run: () => { void this.#player!.run('', `click of [${label}]`, label); } })),
       ...(this.options.scripts && stage.writer ? { scripts: () => { void this.#player!.write(); }, dialog: () => { void this.#player!.build(); } } : {}),
     }, { ...(stage.search ? { search: stage.search } : {}), starters: stage.starters, add: stage.addStarter, ...(stage.files ? { files: stage.files } : {}), ...(stage.forms ? { forms: (...a) => this.#kit?.actions(...a) ?? [] } : {}), region: () => this.#region, turn: id => this.#turn(id) });
@@ -88,10 +92,20 @@ export class GridView implements View {
       case 'problem': return this.#hear({ news: 'note', message: news.message, stays: news.code === 'crashed' });
     }
   }
+  /** What stands beside the sheet: fetched the first time there is any, and told of every change. */
+  #aside() {
+    const { beside: b } = this.#stage, grid = this.#grid; if (!b || !grid) return;
+    if (this.#beside === 'coming') return; if (this.#beside) { void this.#beside.update(); return; }
+    if (!this.#layout.columns.some(c => c.beside)) return;
+    this.#beside = 'coming';
+    b.load().then(({ Beside }) => { if (this.#gone) return; this.#beside = new Beside(grid); void this.#beside.update(); },
+      e => { this.#beside = null; this.#hear({ news: 'note', message: (e as Error).message }); });
+  }
   go(id: string) { return this.#turn(id); }
+  point(at: Range) { return this.#show(at); }
   finish() { this.#grid?.editor.commit(); this.#kit?.finish(); }
   async run(go: () => Promise<Answered>, label: string) { return this.#player ? this.#player.host(go, label) : go(); }
-  destroy() { this.#gone = true; this.#kit = null; this.#player?.destroy(); this.#player = null; this.#grid?.destroy(); this.#grid = null; this.#hear = () => {}; }
+  destroy() { this.#gone = true; if (this.#beside instanceof Object) this.#beside.destroy(); this.#beside = null; this.#kit = null; this.#player?.destroy(); this.#player = null; this.#grid?.destroy(); this.#grid = null; this.#hear = () => {}; }
 
   // ---- what the grid asks
 
@@ -123,7 +137,7 @@ export class GridView implements View {
     const outline = this.#outline = await this.#stage.outline(), now: Layout | undefined = this.#layout;
     const sheet = outline.sheets.find(s => s.id === this.#next) ?? outline.sheets.find(s => s.id === now?.sheet) ?? outline.sheets[0]!;
     this.#region = outline.region; this.#buttons = sheet.buttons;
-    return layoutOf(sheet, await this.#totals(sheet), await this.#stage.rows(sheet.id), now?.sheet === sheet.id ? now.used.cols : 0);
+    return layoutOf(sheet, await this.#totals(sheet), await this.#stage.rows(sheet.id), now?.sheet === sheet.id ? now.used.cols : 0, this.#stage.beside);
   }
   async #facts() {
     const sheet = (await this.#stage.outline()).sheets.find(s => s.id === this.#layout.sheet)!;
@@ -192,6 +206,7 @@ export class GridView implements View {
         this.#layout = layout; this.#sent = text;
         this.#tellMenu();
         if (other) this.#hear({ news: 'layout', layout });
+        this.#aside();
       }
     })().finally(() => { this.#asking = null; });
   }
@@ -205,11 +220,12 @@ export class GridView implements View {
   }
 }
 
-function layoutOf(s: Outline['sheets'][number], totals: Map<number, string>, { hidden, heights }: RowFacts, seen: number): Layout {
+function layoutOf(s: Outline['sheets'][number], totals: Map<number, string>, { hidden, heights }: RowFacts, seen: number, beside: Stage['beside']): Layout {
+  const asked = beside?.columns?.map(n => n.toLowerCase());
   return {
     sheet: s.id, name: s.name, ...(s.locked ? { locked: true } : {}), hidden, rows: heights,
     ...(s.headings || s.frozenRows || s.frozenCols ? { pins: { rows: Math.max(s.headings, s.frozenRows), cols: s.frozenCols } } : {}), ...(s.headings ? { headings: s.headings } : {}),
-    columns: s.columns.map(({ at, name, px, keep }) => ({ col: at, name, px, ...(keep ? { filtered: true } : {}), ...(totals.has(at) ? { total: { text: totals.get(at)!, kind: KIND.number } } : {}) })),
+    columns: s.columns.map(({ at, name, px, keep, beside: b }) => ({ col: at, name, px, ...(beside && (b || asked?.includes(name?.toLowerCase() ?? '')) ? { beside: b ?? 'folded' } : {}), ...(keep ? { filtered: true } : {}), ...(totals.has(at) ? { total: { text: totals.get(at)!, kind: KIND.number } } : {}) })),
     used: { rows: s.dataRows, cols: Math.max(seen, s.usedCols, ...s.columns.map(c => c.at + 1)), more: true },
   };
 }

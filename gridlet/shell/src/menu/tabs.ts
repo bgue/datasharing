@@ -17,7 +17,7 @@ export class Tabs {
   constructor(private g: Grid, private needs: TabNeeds) {
     this.el.hidden = true;
     this.el.append(this.list, button('tab plus', '+', () => { void this.add(); }, { 'aria-label': words.addSheet, title: words.addSheet }));
-    g.app.insertBefore(this.el, g.box.nextSibling);
+    g.app.insertBefore(this.el, g.middle.nextSibling);
     this.list.addEventListener('keydown', e => {
       const { all, now } = this.sheets, i = all.findIndex(s => s.id === now), by = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
       if (by) { e.preventDefault(); void needs.turn(all[(i + by + all.length) % all.length]!.id).then(() => this.front()?.focus()); }

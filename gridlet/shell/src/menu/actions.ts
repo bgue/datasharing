@@ -14,6 +14,8 @@ export type Group = typeof GROUPS[number];
 
 export interface Around {
   outline(): Promise<{ sheet: OutlineSheet; /** The id of the column at a position. */ id(col: number): Promise<ColId> }>;
+  /** Columns can be shown beside the sheet. */
+  beside?: boolean;
   scripts?: () => void;
   dialog?: () => void;
   buttons(): { label: string; run: () => void }[];
@@ -98,6 +100,10 @@ export async function actions(g: Grid, around: Around): Promise<Action[]> {
     act(words.left(n), () => change(words.labels.columns, added('column', r.left, n)), ['column']);
     if (r.right + 1 < COLS) act(words.right(n), () => change(words.labels.columns, added('column', r.right + 1, n)));
     act(words.removeColumns(n, name), () => change(words.labels.removeColumns, gone('column', r.left, n)), ['column']);
+    if (around.beside && n <= 100) {
+      const all = g.scene.layout.columns.filter(c => c.beside && c.col >= r.left && c.col <= r.right).length === n;
+      act((all ? words.notBeside : words.beside)(n, name), () => change(words.labels.beside, { op: 'beside', sheet, at: r.left, count: n, how: all ? null : 'folded' }));
+    }
     const px = g.rows.fitting(col);
     if (px) act(words.fit, () => change(words.labels.width, { op: 'size', sheet, axis: 'column', at: col, count: 1, px: g.plain(px) }));
   }
@@ -140,6 +146,7 @@ export async function actions(g: Grid, around: Around): Promise<Action[]> {
   under('scripts');
   const { el } = g.line;
   out.push({ label: el.hidden ? words.showLine : words.hideLine, safe: true, run: () => { el.hidden = !el.hidden; if (el.hidden) g.notes.show(words.hidden, { label: words.undo, run: () => { el.hidden = false; } }); } });
+  for (const on of [true, false]) if (g.scene.layout.columns.some(c => c.beside === (on ? 'open' : 'folded'))) act(on ? words.fold : words.unfold, () => fold(g, on));
   const { addresses, titles } = g.scene;
   out.push({ label: addresses ? words.hideAddresses : words.showAddresses, safe: true, run: () => g.put({ addresses: !addresses }) });
   if (s.columns.some(c => c.name)) out.push({ label: titles ? words.hideTitles : words.showTitles, safe: true, run: () => g.put({ titles: !titles }) });
@@ -147,6 +154,11 @@ export async function actions(g: Grid, around: Around): Promise<Action[]> {
   return g.editor.box.readOnly ? out.filter(a => a.safe) : out;
 }
 
+/** Folds away what stands beside the sheet, or opens it in the grid too. */
+export function fold(g: Grid, on: boolean) {
+  const { sheet, columns } = g.scene.layout;
+  return g.apply(words.labels.beside, columns.filter(c => c.beside).map(c => ({ op: 'beside', sheet, at: c.col, count: 1, how: on ? 'folded' : 'open' })));
+}
 /** The actions under small titles, for the long list. */
 export function grouped(all: Action[], g: Grid): [string, Action[]][] {
   const w = words.groups, { col, row } = g.sel.active, title: Record<Group, string> = { ...w, top: '', column: w.column(g.scene.layout.columns.find(c => c.col === col)?.name, letters(col)), row: w.row(row + 1) };

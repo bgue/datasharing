@@ -15,6 +15,7 @@ export const words = {
   left: (n: number) => n === 1 ? 'Add a column before' : `Add ${n} columns before`, right: (n: number) => n === 1 ? 'Add a column after' : `Add ${n} columns after`,
   removeColumns: (n: number, name: string) => n === 1 ? `Delete ${name.replace(/^"/, 'column "')}` : `Delete ${n} columns`,
   fit: 'Fit the width to the text', headings: 'Keep row 1 on top as headings', noHeadings: 'Treat row 1 as an ordinary row',
+  beside: (n: number, name: string) => n > 1 ? `Show these ${n} columns beside the sheet` : `Show ${name} beside the sheet`, notBeside: (n: number, name: string) => n > 1 ? `Don't show these ${n} columns beside the sheet` : `Don't show ${name} beside the sheet`, fold: 'Fold away the columns beside the sheet', unfold: 'Open the columns beside the sheet',
   larger: 'Larger text', smaller: 'Smaller text',
   several: 'Select several cells', undo: 'Undo', redo: 'Redo', scripts: 'Scripts…', dialog: 'Add a dialog…', run: (n: string) => `Run "${n}"`,
   hideLine: 'Hide the top line', showLine: 'Show the top line', hidden: 'Hidden. Press and hold a cell, or right-click it, for actions.',
@@ -34,5 +35,5 @@ export const words = {
   colours: { yellow: 'Yellow', green: 'Green', blue: 'Blue', pink: 'Pink', grey: 'Grey', red: 'Red', purple: 'Purple' },
   openFile: 'Open a file…', saveCopy: 'Save a copy', saveCsv: 'Save this sheet as CSV', openExcel: 'Open an Excel file…', saveExcel: 'Save as an Excel file', openSurvey: 'Open a SurveyJS form…', saveSurvey: 'Save as a SurveyJS form',
   // Names of steps in the undo list.
-  labels: { pin: 'Keep in view', addSheet: 'Add sheet', nameSheet: 'Rename sheet', moveSheet: 'Move sheet', removeSheet: 'Delete sheet', showAll: 'Show all rows', rows: 'Add rows', columns: 'Add columns', removeRows: 'Delete rows', removeColumns: 'Delete columns', name: 'Name column', total: 'Total', headings: 'Headings', width: 'Change width', style: 'Style' },
+  labels: { beside: 'Beside the sheet', pin: 'Keep in view', addSheet: 'Add sheet', nameSheet: 'Rename sheet', moveSheet: 'Move sheet', removeSheet: 'Delete sheet', showAll: 'Show all rows', rows: 'Add rows', columns: 'Add columns', removeRows: 'Delete rows', removeColumns: 'Delete columns', name: 'Name column', total: 'Total', headings: 'Headings', width: 'Change width', style: 'Style' },
 };

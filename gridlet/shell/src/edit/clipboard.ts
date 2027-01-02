@@ -66,7 +66,9 @@ export function copyPaste(g: Grid): Clip {
   const paste = async (text: string) => {
     const { layout: { sheet } } = g.scene, { sel } = g;
     const at = { row: sel.last.top, col: sel.last.left }, to = toRef(sheet, at);
-    const land = (rows: number, cols: number) => { if (rows > 1 || cols > 1) { sel.set({ top: at.row, left: at.col, bottom: Math.min(ROWS, at.row + rows) - 1, right: Math.min(COLS, at.col + cols) - 1 }); g.look(); } };
+    const land = (rows: number, cols: number) => { if (rows > 1 || cols > 1) { sel.set({ top: at.row, left: at.col, bottom: Math.min(ROWS, at.row + rows) - 1, right: Math.min(COLS, at.col + cols) - 1 }); g.look(); }
+      for (let c = at.col; c < at.col + cols && cols < 1000; c++) if (g.rows.folded(c)) return g.notes.show(words.pastedBeside);
+    };
     if (mine && same(mine.text, text)) {
       const { from, cut } = mine, one = from.top === from.bottom && from.left === from.right;
       const r = toRange(sheet, from), size = [from.bottom - from.top + 1, from.right - from.left + 1] as const;

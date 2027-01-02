@@ -109,10 +109,10 @@ pub(super) struct Page {
 }
 
 pub(super) fn says_column(c: &Column) -> bool {
-    c.name.is_some() || c.px.is_some() || c.style.is_some() || c.rule.is_some() || c.total.is_some() || c.checks.is_some() || c.keep.is_some()
+    c.name.is_some() || c.px.is_some() || c.style.is_some() || c.rule.is_some() || c.total.is_some() || c.checks.is_some() || c.keep.is_some() || c.beside.is_some()
 }
 pub(super) fn says_row(r: &Row) -> bool { r.px.is_some() || r.style.is_some() }
-pub(super) fn bare_column(id: ColId) -> Column { Column { id, name: None, px: None, style: None, rule: None, total: None, checks: None, keep: None } }
+pub(super) fn bare_column(id: ColId) -> Column { Column { id, name: None, px: None, style: None, rule: None, total: None, checks: None, keep: None, beside: None } }
 pub(super) fn bare_row(id: RowId) -> Row { Row { id, px: None, style: None } }
 
 impl Page {

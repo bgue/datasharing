@@ -239,6 +239,7 @@ pub enum Op {
   Headings { sheet: Id, rows: u32 },
   Lock { sheet: Id, on: bool },
   Size { sheet: Id, axis: OpSizeAxis, at: u32, count: u32, px: Option<u32> },
+  Beside { sheet: Id, at: u32, count: u32, how: Option<OpBesideHow> },
   Sheet { r#do: OpSheetDo, id: Id, name: Option<String>, to: Option<u32> },
   Looks { name: String, style: Option<Style> },
   When { id: Id, at: Option<Range>, test: Option<Condition>, style: Option<Style> },
@@ -248,7 +249,7 @@ pub enum Op {
   Setting { key: OpSettingKey, value: String },
 }
 impl Json for Op {
-  fn read(t: &Tape, n: u32) -> Self { match t.tag(n, "op", &["set", "clear", "style", "rule", "total", "name", "insert", "delete", "move", "sort", "filter", "find", "freeze", "headings", "lock", "size", "sheet", "looks", "when", "check", "button", "script", "setting"]) {
+  fn read(t: &Tape, n: u32) -> Self { match t.tag(n, "op", &["set", "clear", "style", "rule", "total", "name", "insert", "delete", "move", "sort", "filter", "find", "freeze", "headings", "lock", "size", "beside", "sheet", "looks", "when", "check", "button", "script", "setting"]) {
     0 => { let f = t.fields(n, ["at", "cells"]); Op::Set { at: t.get(f[0]), cells: t.get(f[1]) } }
     1 => { let f = t.fields(n, ["at", "what"]); Op::Clear { at: t.get(f[0]), what: t.get(f[1]) } }
     2 => { let f = t.fields(n, ["at", "style"]); Op::Style { at: t.get(f[0]), style: t.get(f[1]) } }
@@ -265,12 +266,13 @@ impl Json for Op {
     13 => { let f = t.fields(n, ["sheet", "rows"]); Op::Headings { sheet: t.get(f[0]), rows: t.get(f[1]) } }
     14 => { let f = t.fields(n, ["sheet", "on"]); Op::Lock { sheet: t.get(f[0]), on: t.get(f[1]) } }
     15 => { let f = t.fields(n, ["sheet", "axis", "at", "count", "px"]); Op::Size { sheet: t.get(f[0]), axis: t.get(f[1]), at: t.get(f[2]), count: t.get(f[3]), px: t.get(f[4]) } }
-    16 => { let f = t.fields(n, ["do", "id", "name", "to"]); Op::Sheet { r#do: t.get(f[0]), id: t.get(f[1]), name: t.get(f[2]), to: t.get(f[3]) } }
-    17 => { let f = t.fields(n, ["name", "style"]); Op::Looks { name: t.get(f[0]), style: t.get(f[1]) } }
-    18 => { let f = t.fields(n, ["id", "at", "test", "style"]); Op::When { id: t.get(f[0]), at: t.get(f[1]), test: t.get(f[2]), style: t.get(f[3]) } }
-    19 => { let f = t.fields(n, ["sheet", "column", "checks"]); Op::Check { sheet: t.get(f[0]), column: t.get(f[1]), checks: t.get(f[2]) } }
-    20 => { let f = t.fields(n, ["sheet", "id", "label", "to"]); Op::Button { sheet: t.get(f[0]), id: t.get(f[1]), label: t.get(f[2]), to: t.get(f[3]) } }
-    21 => { let f = t.fields(n, ["id", "source"]); Op::Script { id: t.get(f[0]), source: t.get(f[1]) } }
+    16 => { let f = t.fields(n, ["sheet", "at", "count", "how"]); Op::Beside { sheet: t.get(f[0]), at: t.get(f[1]), count: t.get(f[2]), how: t.get(f[3]) } }
+    17 => { let f = t.fields(n, ["do", "id", "name", "to"]); Op::Sheet { r#do: t.get(f[0]), id: t.get(f[1]), name: t.get(f[2]), to: t.get(f[3]) } }
+    18 => { let f = t.fields(n, ["name", "style"]); Op::Looks { name: t.get(f[0]), style: t.get(f[1]) } }
+    19 => { let f = t.fields(n, ["id", "at", "test", "style"]); Op::When { id: t.get(f[0]), at: t.get(f[1]), test: t.get(f[2]), style: t.get(f[3]) } }
+    20 => { let f = t.fields(n, ["sheet", "column", "checks"]); Op::Check { sheet: t.get(f[0]), column: t.get(f[1]), checks: t.get(f[2]) } }
+    21 => { let f = t.fields(n, ["sheet", "id", "label", "to"]); Op::Button { sheet: t.get(f[0]), id: t.get(f[1]), label: t.get(f[2]), to: t.get(f[3]) } }
+    22 => { let f = t.fields(n, ["id", "source"]); Op::Script { id: t.get(f[0]), source: t.get(f[1]) } }
     _ => { let f = t.fields(n, ["key", "value"]); Op::Setting { key: t.get(f[0]), value: t.get(f[1]) } }
   } }
   fn write(&self, w: &mut Writer) { match self {
@@ -290,6 +292,7 @@ impl Json for Op {
     Op::Headings { sheet, rows } => { w.open("op", "headings"); w.put("sheet", sheet); w.put("rows", rows); }
     Op::Lock { sheet, on } => { w.open("op", "lock"); w.put("sheet", sheet); w.put("on", on); }
     Op::Size { sheet, axis, at, count, px } => { w.open("op", "size"); w.put("sheet", sheet); w.put("axis", axis); w.put("at", at); w.put("count", count); w.put("px", px); }
+    Op::Beside { sheet, at, count, how } => { w.open("op", "beside"); w.put("sheet", sheet); w.put("at", at); w.put("count", count); w.put("how", how); }
     Op::Sheet { r#do, id, name, to } => { w.open("op", "sheet"); w.put("do", r#do); w.put("id", id); w.maybe("name", name); w.maybe("to", to); }
     Op::Looks { name, style } => { w.open("op", "looks"); w.put("name", name); w.put("style", style); }
     Op::When { id, at, test, style } => { w.open("op", "when"); w.put("id", id); w.maybe("at", at); w.maybe("test", test); w.put("style", style); }
@@ -337,10 +340,10 @@ impl Json for Cell {
   fn write(&self, w: &mut Writer) { w.open("", ""); w.put("row", &self.row); w.put("col", &self.col); w.maybe("content", &self.content); w.maybe("style", &self.style); w.maybe("last", &self.last); w.close() }
 }
 #[derive(Clone, Debug, PartialEq)]
-pub struct Column { pub id: ColId, pub name: Option<String>, pub px: Option<u32>, pub style: Option<Style>, pub rule: Option<Source>, pub total: Option<Source>, pub checks: Option<Vec<Check>>, pub keep: Option<Condition> }
+pub struct Column { pub id: ColId, pub name: Option<String>, pub px: Option<u32>, pub style: Option<Style>, pub rule: Option<Source>, pub total: Option<Source>, pub checks: Option<Vec<Check>>, pub keep: Option<Condition>, pub beside: Option<ColumnBeside> }
 impl Json for Column {
-  fn read(t: &Tape, n: u32) -> Self { let f = t.fields(n, ["id", "name", "px", "style", "rule", "total", "checks", "keep"]); Column { id: t.get(f[0]), name: t.get(f[1]), px: t.get(f[2]), style: t.get(f[3]), rule: t.get(f[4]), total: t.get(f[5]), checks: t.get(f[6]), keep: t.get(f[7]) } }
-  fn write(&self, w: &mut Writer) { w.open("", ""); w.put("id", &self.id); w.maybe("name", &self.name); w.maybe("px", &self.px); w.maybe("style", &self.style); w.maybe("rule", &self.rule); w.maybe("total", &self.total); w.maybe("checks", &self.checks); w.maybe("keep", &self.keep); w.close() }
+  fn read(t: &Tape, n: u32) -> Self { let f = t.fields(n, ["id", "name", "px", "style", "rule", "total", "checks", "keep", "beside"]); Column { id: t.get(f[0]), name: t.get(f[1]), px: t.get(f[2]), style: t.get(f[3]), rule: t.get(f[4]), total: t.get(f[5]), checks: t.get(f[6]), keep: t.get(f[7]), beside: t.get(f[8]) } }
+  fn write(&self, w: &mut Writer) { w.open("", ""); w.put("id", &self.id); w.maybe("name", &self.name); w.maybe("px", &self.px); w.maybe("style", &self.style); w.maybe("rule", &self.rule); w.maybe("total", &self.total); w.maybe("checks", &self.checks); w.maybe("keep", &self.keep); w.maybe("beside", &self.beside); w.close() }
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct Row { pub id: RowId, pub px: Option<u32>, pub style: Option<Style> }
@@ -506,10 +509,10 @@ impl Json for Change {
   fn write(&self, w: &mut Writer) { w.open("", ""); w.put("sheet", &self.sheet); w.put("row", &self.row); w.put("col", &self.col); w.put("before", &self.before); w.put("after", &self.after); w.close() }
 }
 #[derive(Clone, Debug, PartialEq)]
-pub struct OutlineColumn { pub at: u32, pub id: ColId, pub name: Option<String>, pub px: Option<u32>, pub rule: Option<Source>, pub total: Option<Source>, pub checks: Option<Vec<Check>>, pub keep: Option<Condition> }
+pub struct OutlineColumn { pub at: u32, pub id: ColId, pub name: Option<String>, pub px: Option<u32>, pub rule: Option<Source>, pub total: Option<Source>, pub checks: Option<Vec<Check>>, pub keep: Option<Condition>, pub beside: Option<OutlineColumnBeside> }
 impl Json for OutlineColumn {
-  fn read(t: &Tape, n: u32) -> Self { let f = t.fields(n, ["at", "id", "name", "px", "rule", "total", "checks", "keep"]); OutlineColumn { at: t.get(f[0]), id: t.get(f[1]), name: t.get(f[2]), px: t.get(f[3]), rule: t.get(f[4]), total: t.get(f[5]), checks: t.get(f[6]), keep: t.get(f[7]) } }
-  fn write(&self, w: &mut Writer) { w.open("", ""); w.put("at", &self.at); w.put("id", &self.id); w.maybe("name", &self.name); w.maybe("px", &self.px); w.maybe("rule", &self.rule); w.maybe("total", &self.total); w.maybe("checks", &self.checks); w.maybe("keep", &self.keep); w.close() }
+  fn read(t: &Tape, n: u32) -> Self { let f = t.fields(n, ["at", "id", "name", "px", "rule", "total", "checks", "keep", "beside"]); OutlineColumn { at: t.get(f[0]), id: t.get(f[1]), name: t.get(f[2]), px: t.get(f[3]), rule: t.get(f[4]), total: t.get(f[5]), checks: t.get(f[6]), keep: t.get(f[7]), beside: t.get(f[8]) } }
+  fn write(&self, w: &mut Writer) { w.open("", ""); w.put("at", &self.at); w.put("id", &self.id); w.maybe("name", &self.name); w.maybe("px", &self.px); w.maybe("rule", &self.rule); w.maybe("total", &self.total); w.maybe("checks", &self.checks); w.maybe("keep", &self.keep); w.maybe("beside", &self.beside); w.close() }
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct RowHeight { pub at: u32, pub px: u32 }
@@ -637,6 +640,13 @@ impl Json for OpSizeAxis {
   fn write(&self, w: &mut Writer) { w.text(Self::WORDS[*self as usize]) }
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub enum OpBesideHow { Folded, Open }
+impl OpBesideHow { const WORDS: &'static [&'static str] = &["folded", "open"]; }
+impl Json for OpBesideHow {
+  fn read(t: &Tape, n: u32) -> Self { [OpBesideHow::Folded, OpBesideHow::Open][t.choice(n, Self::WORDS)] }
+  fn write(&self, w: &mut Writer) { w.text(Self::WORDS[*self as usize]) }
+}
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum OpSheetDo { Add, Remove, Reorder }
 impl OpSheetDo { const WORDS: &'static [&'static str] = &["add", "remove", "reorder"]; }
 impl Json for OpSheetDo {
@@ -648,6 +658,13 @@ pub enum OpSettingKey { Name, Region }
 impl OpSettingKey { const WORDS: &'static [&'static str] = &["name", "region"]; }
 impl Json for OpSettingKey {
   fn read(t: &Tape, n: u32) -> Self { [OpSettingKey::Name, OpSettingKey::Region][t.choice(n, Self::WORDS)] }
+  fn write(&self, w: &mut Writer) { w.text(Self::WORDS[*self as usize]) }
+}
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum ColumnBeside { Folded, Open }
+impl ColumnBeside { const WORDS: &'static [&'static str] = &["folded", "open"]; }
+impl Json for ColumnBeside {
+  fn read(t: &Tape, n: u32) -> Self { [ColumnBeside::Folded, ColumnBeside::Open][t.choice(n, Self::WORDS)] }
   fn write(&self, w: &mut Writer) { w.text(Self::WORDS[*self as usize]) }
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -671,5 +688,12 @@ impl Json for AskedIs {
   fn read(t: &Tape, n: u32) -> Self { [AskedIs::Hidden, AskedIs::Fixed, AskedIs::Needed][t.choice(n, Self::WORDS)] }
   fn write(&self, w: &mut Writer) { w.text(Self::WORDS[*self as usize]) }
 }
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum OutlineColumnBeside { Folded, Open }
+impl OutlineColumnBeside { const WORDS: &'static [&'static str] = &["folded", "open"]; }
+impl Json for OutlineColumnBeside {
+  fn read(t: &Tape, n: u32) -> Self { [OutlineColumnBeside::Folded, OutlineColumnBeside::Open][t.choice(n, Self::WORDS)] }
+  fn write(&self, w: &mut Writer) { w.text(Self::WORDS[*self as usize]) }
+}
 #[cfg(not(target_arch = "wasm32"))]
-crate::json::for_tests!(Run Range CellRef SourceDialect Source Content Value ProblemCode EdgeWidth Edge StyleAlign StyleValign Style Condition Check SortKey Target OpClearWhat OpInsertAxis OpDeleteAxis OpSizeAxis OpSheetDo OpSettingKey Op By Transaction JournalEntry Cell Column Row When Button Sheet NamedRange NamedStyle Script BookGridlet Book Refusal RequestCopyWhat Request Mark Failed AskedIs Asked Change OutlineColumn RowHeight OutlineSheet Outline Listen Summary Reply Message Answer);
+crate::json::for_tests!(Run Range CellRef SourceDialect Source Content Value ProblemCode EdgeWidth Edge StyleAlign StyleValign Style Condition Check SortKey Target OpClearWhat OpInsertAxis OpDeleteAxis OpSizeAxis OpBesideHow OpSheetDo OpSettingKey Op By Transaction JournalEntry Cell ColumnBeside Column Row When Button Sheet NamedRange NamedStyle Script BookGridlet Book Refusal RequestCopyWhat Request Mark Failed AskedIs Asked Change OutlineColumnBeside OutlineColumn RowHeight OutlineSheet Outline Listen Summary Reply Message Answer);

@@ -106,8 +106,8 @@ export class Keys {
 
   /** The next cell in a direction, among the rows you can see. */
   private step(p: Pos, down: number, right: number): Pos {
-    const { shown } = this.g.scene;
-    return { row: down ? shown.row(Math.max(0, Math.min(shown.count - 1, shown.place(p.row) + down))) : p.row, col: Math.max(0, Math.min(COLS - 1, p.col + right)) };
+    const { scene: { shown }, rows } = this.g, col = Math.max(0, Math.min(COLS - 1, p.col + right));
+    return { row: down ? shown.row(Math.max(0, Math.min(shown.count - 1, shown.place(p.row) + down))) : p.row, col: right ? rows.unfolded(col, Math.sign(right)) : col };
   }
   private move(down: number, right: number, extend: boolean) {
     const { g } = this, { sel } = g;
@@ -130,7 +130,7 @@ export class Keys {
     const near = this.near(from, down, right); if (near) return land(near);
     this.jumping = true;
     g.port.edge(toRef(g.scene.layout.sheet, from), down, right).then(p => {
-      this.jumping = false; land({ row: p.row, col: p.col });
+      this.jumping = false; land({ row: p.row, col: right ? g.rows.unfolded(p.col, right) : p.col });
       while (this.queue.length && !this.jumping) {
         const { e, typing } = this.queue.shift()!;
         // Keys from before the typing began still move the cell that the typing is for.

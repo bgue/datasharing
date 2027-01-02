@@ -65,6 +65,8 @@ export interface Stage {
   addStarter?: (id: string) => Promise<unknown>;
   /** Fetches the window for searching, unless the host has left that out. */
   search?: () => Promise<typeof import('../menu/search')>;
+  /** Fetches what shows columns beside the sheet, and which those are if the host says so. Not there if the host has left it out. */
+  beside?: { load: () => Promise<typeof import('../beside/index')>; columns?: readonly string[] };
   /** Fetches the script editor, with the `scripts` option only. */
   writer?: () => Promise<typeof import('../script/writer')>;
   /** With the `forms` extension only. Fetched when first asked for. */
@@ -84,6 +86,8 @@ export interface View {
   run?(go: () => Promise<Answered>, label: string): Promise<Answered>;
   /** Shows another sheet. */
   go?(sheet: string): Promise<void>;
+  /** Selects cells, on whichever sheet they are. */
+  point?(at: Range): Promise<void>;
   /** The grid is about to be closed: send whatever is still being typed. */
   finish?(): void;
   destroy(): void;

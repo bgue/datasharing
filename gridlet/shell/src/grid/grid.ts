@@ -34,8 +34,11 @@ export interface GridOptions {
   /** Right-click or long press, at a place on the screen. The cell pressed is selected first. */
   onMenu?: (at: { x: number; y: number }) => void;
   onSelect?: (areas: Rect[], active: Pos) => void;
+  /** The mark of folded columns was pressed. */
+  onUnfold?: () => void;
 }
 
+const FOLD = 14, FOLD_TOUCH = 28; // px, the mark where columns are folded away
 const MARGIN = 3;            // rows drawn beyond each edge
 const MIN_ROW = 44;          // SPEC 3.7, on touch screens
 const MOST_CELLS = 1000000;  // C1 section 4, `set`
@@ -45,6 +48,8 @@ export class Grid {
   readonly root: ShadowRoot;
   readonly app = make('div', 'app');
   readonly box = make('div', 'box', { tabindex: '-1' });
+  /** The cells, and room beside or below them. */
+  readonly middle = make('div', 'middle', {}, this.box);
   readonly space = make('div', 'space');
   readonly table = make('div', 'grid', { role: 'grid', id: 'grid', 'aria-multiselectable': 'true', 'aria-rowcount': String(ROWS + 1), 'aria-colcount': String(COLS + 1) });
   readonly frame = make('div', 'frame', { part: 'selection' });
@@ -83,7 +88,7 @@ export class Grid {
   private widest: number;
   /** The size of the text. Each person's own, so it is kept on the device and never in the book. */
   private text: TextSize = 'normal';
-  private times = 1;
+  times = 1;
 
   constructor(readonly host: HTMLElement, readonly port: Port, readonly options: GridOptions = {}) {
     this.root = host.shadowRoot ?? host.attachShadow({ mode: 'open' }); // the bridge has made one already
@@ -104,7 +109,7 @@ export class Grid {
     this.box.append(this.space);
     this.line.el.hidden = options.line === false;
     this.banner.hidden = true;
-    this.app.append(this.line.el, this.banner, this.box, this.notes.el, this.live, this.probe, make('div', 'sr', { id: 'leave' }, words.leave));
+    this.app.append(this.line.el, this.banner, this.middle, this.notes.el, this.live, this.probe, make('div', 'sr', { id: 'leave' }, words.leave));
     this.root.append(this.app);
 
     this.on(this.box, 'scroll', () => this.scrolled());
@@ -171,9 +176,14 @@ export class Grid {
     this.pin(); this.resize(); this.render();
   }
   private relayout(layout: Layout) {
-    const other = layout.sheet !== this.scene.layout.sheet;
+    const other = layout.sheet !== this.scene.layout.sheet, { active } = this.sel, was = this.rows.folded(active.col);
     this.scene.layout = layout; this.allow();
-    if (!other) return this.learn();
+    if (!other) {
+      this.learn();
+      // The cell that they were at has been folded away.
+      if (!was && this.rows.folded(active.col)) this.go({ row: active.row, col: this.rows.unfolded(active.col, 1) });
+      return;
+    }
     // Another sheet, because the one shown has gone. Nothing on the screen belongs to it.
     this.scene.view = null; this.editor.cancel(); this.scene.echoes.clear(); this.source = undefined; this.wasActive = '';
     this.asked.rows = 0;
@@ -231,7 +241,12 @@ export class Grid {
     this.widest = s.side = s.addresses ? 40 * this.times : 0; this.app.classList.toggle('bare', !s.addresses); this.rows.setSide(s.side); this.learn();
   }
   private setColumns(layout: Layout) {
-    this.scene.cols = new Axis(COLS, 120 * this.times, layout.columns.filter(c => c.px !== undefined).map(c => ({ at: c.col, px: c.px! * this.times })));
+    // Of folded columns that are next to each other, the first is the mark and the others take no room.
+    let fold = -2; const mark = this.coarse.matches ? FOLD_TOUCH : FOLD;
+    this.scene.cols = new Axis(COLS, 120 * this.times, layout.columns.flatMap(c => {
+      if (c.beside === 'folded') { const px = fold === c.col - 1 ? 0 : mark; fold = c.col; return [{ at: c.col, px }]; }
+      return c.px === undefined ? [] : [{ at: c.col, px: c.px * this.times }];
+    }));
   }
   /** A width on the screen, as the book has it. */
   plain(px: number) { return Math.max(24, Math.min(2000, Math.round(px / this.times))); }

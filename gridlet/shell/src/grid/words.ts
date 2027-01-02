@@ -11,6 +11,7 @@ export const words = {
   line: "What's in this cell",
   leave: 'Type to change the cell. To leave the sheet, press Escape and then Tab.',
   problem: 'Problem',
+  pastedBeside: 'Some of it went into the columns beside the sheet.',
   problemIs: (sentence: string) => `Problem: ${sentence}`,
   do: 'Do…', actions: 'Actions',
   sum: 'Sum', average: 'Average', count: 'Count',

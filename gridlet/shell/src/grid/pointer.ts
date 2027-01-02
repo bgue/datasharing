@@ -72,7 +72,7 @@ export function pointer(g: Grid) {
       return start({ do: 'select' }, e);
     }
     const p = under(e.clientX, e.clientY);
-    if (target.className === 'more' && g.options.onMenu) return; // its click opens the menu
+    if (target.className === 'more' && g.options.onMenu || g.rows.folded(p.col) && p.row !== -2) return; // its click does it
     if (target.className.startsWith('grip')) {
       editor.commit(); target.classList.add('held');
       return start({ do: 'size', col: p.col, x: e.clientX, px: scene.cols.size(p.col), was: scene.cols.size(p.col), grip: target }, e);
@@ -96,6 +96,7 @@ export function pointer(g: Grid) {
     const target = e.composedPath()[0] as HTMLElement, mouse = last === 'mouse';
     last = '';
     if (target.className === 'more' && !held && g.options.onMenu) { const b = target.getBoundingClientRect(); return menu(b.left + b.width / 2, b.top + b.height / 2); }
+    if (!held && !drag && target.closest('.folded')) { editor.commit(); g.options.onUnfold?.(); return; }
     if (mouse || held || drag || target === editor.box || target === g.handle || target.className.startsWith('grip')) return;
     let p = under(e.clientX, e.clientY);
     if (!e.clientX && !e.clientY) { // made by a screen reader: go by the element

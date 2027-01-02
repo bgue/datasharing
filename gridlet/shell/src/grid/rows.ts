@@ -56,6 +56,12 @@ export class Rows {
   get hasTotals() { return this.s.layout.columns.some(c => c.total); }
   get drawn() { return { rows: this.rows.size, cols: this.cols.length }; }
   column(col: number) { return this.names.get(col); }
+  folded(col: number) { return this.names.get(col)?.beside === 'folded'; }
+  /** This column, or the next one that isn't folded away. At the edge of the sheet, the next one the other way. */
+  unfolded(col: number, by: number): number {
+    let c = col; while (this.folded(c)) c += by;
+    return c >= 0 && c < COLS ? c : this.unfolded(col, -by);
+  }
 
   /** Shows these places and columns; both lists are in order. `all` redraws rows that are already there. */
   show(places: number[], cols: number[], all: boolean) {
@@ -145,6 +151,7 @@ export class Rows {
       const col = cols[i]!, cell = row.cells[i]!, at = this.index(row.place, col);
       const echo = echoes.size ? echoes.get(row.row + ',' + col) : undefined;
       let text = '', cls = col < pins.cols ? col === pins.cols - 1 ? 'cell pin last' : 'cell pin' : 'cell', part = 'cell', css = '', label = '';
+      if (this.folded(col)) { cls += ' folded'; if (!axis.size(col)) cls += ' none'; }
       // Out of the view's reach: what was drawn here stays until the next view, so that the active cell keeps its text
       // while it is scrolled away and nothing flickers.
       if (at < 0 && cell.row === row.row && cell.col === col && cell.text) {
@@ -152,7 +159,8 @@ export class Rows {
         if (!cell.css.startsWith(geometry)) cell.el.style.cssText = cell.css = geometry + cell.css.replace(/^left:[^;]*;width:[^;]*;/, '');
         continue;
       }
-      if (at < 0) { if (row.row < layout.used.rows && col < layout.used.cols) cls += ' wait'; }
+      if (cls.endsWith(' folded') || cls.endsWith(' none')) { /* only the mark is drawn */ }
+      else if (at < 0) { if (row.row < layout.used.rows && col < layout.used.cols) cls += ' wait'; }
       else {
         const kind = v!.kind[at]!, flags = v!.flags[at]!, style = v!.styles[v!.style[at]!] ?? PLAIN;
         if (kind) text = v!.text(at);
@@ -171,7 +179,7 @@ export class Rows {
           const guess = text.length * axis.normal * .0633 + 18, room = axis.size(col);
           if (guess > room && !cls.includes(' num') && !style.wrap && (!style.align || style.align === 'left')) {
             let free = 0, last = i;
-            while (last + 1 < cols.length && cols[last + 1] === cols[last]! + 1 && this.blank(row, cols[last + 1]!)) {
+            while (last + 1 < cols.length && cols[last + 1] === cols[last]! + 1 && !this.folded(cols[last + 1]!) && this.blank(row, cols[last + 1]!)) {
               free += axis.size(cols[++last]!);
               if (room + free > guess * 1.5) break;
             }
@@ -261,16 +269,16 @@ export class Rows {
       this.headings.push({ el, text: '', cls: '', css: '', selected: false }); this.totals.push(t);
     }
     cols.forEach((col, i) => {
-      const h = this.headings[i]!, info = this.names.get(col), name = titles && info?.name || '', letter = addresses || !name ? letters(col) : '', text = letter + ' ' + name, pin = col < pins.cols ? col === pins.cols - 1 ? ' pin last' : ' pin' : '';
-      const css = `left:${side + axis.start(col)}px;width:${axis.size(col)}px;`, cls = 'heading' + pin + (name ? '' : ' only') + (this.numeric.has(col) ? ' num' : '') + (info?.filtered ? ' kept' : '');
-      if (h.text !== text) { h.text = text; h.el.replaceChildren(...letter ? [make('small', addresses ? '' : 'sr', {}, letter), ' '] : [], make('b', '', {}, name), make('span', 'more'), make('span', 'grip')); if (name) h.el.title = name; else h.el.removeAttribute('title'); }
+      const h = this.headings[i]!, info = this.names.get(col), fold = info?.beside === 'folded', name = (titles || fold) && info?.name || '', letter = addresses || !name ? letters(col) : '', text = (fold ? '›' : '') + letter + ' ' + name, pin = col < pins.cols ? col === pins.cols - 1 ? ' pin last' : ' pin' : '';
+      const css = `left:${side + axis.start(col)}px;width:${axis.size(col)}px;`, cls = 'heading' + pin + (name ? '' : ' only') + (this.numeric.has(col) ? ' num' : '') + (info?.filtered ? ' kept' : '') + (fold ? axis.size(col) ? ' folded' : ' folded none' : '');
+      if (h.text !== text) { h.text = text; if (fold) h.el.replaceChildren(make('span', 'sr', {}, text.slice(1)), '›'); else h.el.replaceChildren(...letter ? [make('small', addresses ? '' : 'sr', {}, letter), ' '] : [], make('b', '', {}, name), make('span', 'more'), make('span', 'grip')); if (name) h.el.title = name; else h.el.removeAttribute('title'); }
       if (h.cls !== cls) { h.el.className = h.cls = cls; h.el.classList.toggle('in', h.selected); }
       if (h.css !== css) h.el.style.cssText = h.css = css;
       h.el.setAttribute('aria-colindex', String(col + 2));
       if (totals) {
         const t = this.totals[i]!;
-        t.textContent = info?.total?.text ?? ''; t.style.cssText = css; t.setAttribute('aria-colindex', String(col + 2));
-        t.className = 'tot' + pin + (info?.total && info.total.kind !== KIND.text ? ' num' : '');
+        t.textContent = !fold && info?.total?.text || ''; t.style.cssText = css; t.setAttribute('aria-colindex', String(col + 2));
+        t.className = 'tot' + pin + (fold ? axis.size(col) ? ' folded' : ' none' : '') + (info?.total && info.total.kind !== KIND.text ? ' num' : '');
       }
     });
   }

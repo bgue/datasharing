@@ -48,6 +48,8 @@ export interface Options {
   textSize?: 'normal' | 'large' | 'largest' | false;
   /** `false` leaves out the window for searching. `search()` works all the same. */
   search?: boolean;
+  /** Columns by name that are shown as text beside the sheet, and not in it. People choose others in **Do…**; those are kept in the book. `false` shows none there. */
+  beside?: readonly string[] | false;
   /** What else it can do. Each is a file of its own beside the others, fetched when it is first used. */
   extensions?: readonly ('files' | 'excel' | 'forms' | 'questions' | 'survey' | 'starters')[];
   /** Your services, by name: scripts can call them, and forms can send entries to them. */
@@ -115,6 +117,8 @@ export interface Gridlet {
   redo(): Promise<Finished>;
   /** Shows only the rows for which a formula such as `price > 5 and item contains "tea"` is yes; all again with null. Without `sheet`, in the first one. */
   search(where: string | null, sheet?: string): Promise<Finished>;
+  /** Selects cells, such as `b3` or `Orders!a2:c2`, and brings them into view. */
+  select(place: string): Promise<void>;
   on<K extends keyof Events>(event: K, f: (e: Events[K]) => void): () => void;
   /** The same kinds of book as the `book` option. */
   load(book: Book | Rows | string, options?: { trusted?: boolean }): Promise<Finished>;
@@ -259,6 +263,7 @@ class Grid implements Gridlet {
       windows: () => part<typeof import('../script/windows')>(this.#files(), 'gridlet-windows.js'),
       ...(this.#has('starters') ? { starters: () => this.#starters(), addStarter: id => this.addStarter(id) } : {}),
       ...(this.options.search !== false ? { search: () => part<typeof import('../menu/search')>(this.#files(), 'gridlet-search.js') } : {}),
+      ...(this.options.beside !== false ? { beside: { load: () => part<typeof import('../beside/index')>(this.#files(), 'gridlet-beside.js'), ...(this.options.beside ? { columns: this.options.beside } : {}) } } : {}),
       ...(this.options.scripts ? { writer: () => part<typeof import('../script/writer')>(this.#files(), 'gridlet-writer.js') } : {}),
       ...(this.#has('files') || this.#has('excel') || this.#has('survey') ? { files: {
         own: this.#has('files'), host: this.#filing(), load: () => this.#fileKit(),
@@ -410,6 +415,10 @@ class Grid implements Gridlet {
   async addStarter(id: string): Promise<Finished & { sheet: string }> {
     const { plan } = await this.#starters(), p = plan(await this.save(), id, Math.floor(localDays(new Date()))); if (!p) throw new GridletError('unknown', words.noStarter(id));
     const done = await this.apply(p); await this.#view?.go?.(p.sheet); return { ...done, sheet: p.name };
+  }
+  async select(place: string) {
+    const p = findPlace(await this.#session!.outline(), place);
+    await this.#view?.point?.(p.is === 'cells' ? p.at : { sheet: p.sheet.id, row: 0, col: p.col, rows: null, cols: 1 });
   }
   async undo(): Promise<Finished> { return this.#finished(await this.#send({ ask: 'undo' }, 'api')); }
   async redo(): Promise<Finished> { return this.#finished(await this.#send({ ask: 'redo' }, 'api')); }

@@ -44,7 +44,8 @@ button{cursor:pointer}
 @supports (color:color-mix(in srgb,red,blue)){.banner{background:color-mix(in srgb,var(--ink) 7%,var(--paper))}}
 .banner button{border:0;background:none;padding:4px 0;font-weight:600;text-decoration:underline;text-align:left}
 @media (pointer:coarse){.banner button{min-height:44px}}
-.box{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overflow-anchor:none;touch-action:pan-x pan-y;scrollbar-color:var(--soft) transparent}
+.middle{flex:1;min-height:0;display:flex}.middle.low{flex-direction:column}
+.box{flex:1;min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overflow-anchor:none;touch-action:pan-x pan-y;scrollbar-color:var(--soft) transparent}
 .space{position:relative;min-width:100%}
 .grid{height:100%;display:flex;flex-direction:column;font-variant-numeric:tabular-nums}
 .row{position:absolute;left:0;width:100%;display:flex;line-height:calc(var(--h) - 1px)}
@@ -53,7 +54,8 @@ button{cursor:pointer}
 .num{text-align:right}
 .pin{position:sticky;flex:none;z-index:2;background-color:var(--paper)}
 .last{border-right:2px solid var(--edge)!important}
-.bare .number,.bare .at{display:none}
+.bare .number,.bare .at,.none{display:none}
+.folded{padding:0;cursor:pointer;background:var(--head)}.heading.folded{text-align:center;color:var(--soft)}
 .number{position:sticky;display:block;flex:none;left:0;z-index:4;background-color:var(--head);color:var(--soft);font-size:calc(13px*var(--times));text-align:center;padding:0;cursor:pointer;text-overflow:clip}
 .pins{flex:none;position:sticky;z-index:5;background:var(--paper);border-bottom:2px solid var(--edge)}
 .top .cell{font-weight:600}.top .cell,.top .number{background-color:var(--head)}

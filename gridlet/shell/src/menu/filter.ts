@@ -17,7 +17,7 @@ export class Strip {
   constructor(g: Grid, clear: () => void, again: () => void, private edit?: () => void) {
     this.el.hidden = true;
     this.el.append(this.text, button('', words.showAll, () => { clear(); g.focus(); }), button('', words.filterAgain, () => { again(); g.focus(); }), this.change);
-    g.app.insertBefore(this.el, g.box);
+    g.app.insertBefore(this.el, g.middle);
   }
   show(seen: number, all: number, searched: boolean) { this.el.hidden = seen === all && !searched; this.change.hidden = !searched || !this.edit; const t = words.rowsShown(seen, all); if (this.text.textContent !== t) this.text.textContent = t; }
 }

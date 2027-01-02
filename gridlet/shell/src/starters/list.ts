@@ -3,7 +3,7 @@ import type { Check, Condition, Style } from '../c1';
 /** A ready-made sheet. `S` in a script, a rule or a label is the sheet's name, as scripts write it. */
 export interface Starter {
   id: string; name: string; about: string; for: 'home' | 'work';
-  columns: { name: string; px?: number; style?: Style; rule?: string; total?: string; checks?: Check[] }[];
+  columns: { name: string; px?: number; style?: Style; rule?: string; total?: string; checks?: Check[]; /** As text beside the sheet. */ beside?: true }[];
   /** Rows to begin with. A `Day` is so many days from today. */
   rows: (string | number | Day | null)[][];
   /** Columns from `from`, `cols` wide, look like this when it is so. A formula is about the first row. */
@@ -32,8 +32,8 @@ const each = (S: string, by: string, add: string, format: string, only = 'yes') 
 export const STARTERS: Starter[] = [
   {
     id: 'bills', name: 'Bills', about: 'What to pay, by when, and what to do about each.', for: 'home',
-    columns: [{ name: 'bill', px: 170 }, { name: 'due', px: 120 }, { name: 'amount', style: money, total: 'sum(amount)' }, { name: 'paid', checks: yesNo }, { name: 'what to do', px: 300 }],
-    rows: [['Electricity', day(4), 96.4, 'no', 'Pay online or at the bank.'], ['Telephone', day(-2), 31, 'yes', 'Nothing. The bank pays it.'], ['House insurance', day(9), 412, 'no', 'Call first and ask for a better price.'], ['Water', day(28), 54.2, 'no', 'Read the meter and write the number on the bill.'], ['Newspaper', day(-1), 24, 'no', 'Stop it if you no longer read it.']],
+    columns: [{ name: 'bill', px: 170 }, { name: 'due', px: 120 }, { name: 'amount', style: money, total: 'sum(amount)' }, { name: 'paid', checks: yesNo }, { name: 'what to do', px: 300, beside: true }, { name: 'who to call', px: 200, beside: true }, { name: 'last time', px: 200, beside: true }],
+    rows: [['Electricity', day(4), 96.4, 'no', 'Pay online or at the bank.', 'City Power\n555-0177', 'You paid 88.10. More in winter.'], ['Telephone', day(-2), 31, 'yes', 'Nothing. The bank pays it.', '555-0140', null], ['House insurance', day(9), 412, 'no', 'Call first and ask for a better price.', 'Hill Insurance\n555-0126', 'You paid 386.00.'], ['Water', day(28), 54.2, 'no', 'Read the meter first. It is under the stairs.\nWrite the number on the bill.', 'Water office\n555-0119', 'You paid 51.75.'], ['Newspaper', day(-1), 24, 'no', 'Stop it if you no longer read it.', '555-0163', null]],
     whens: [{ from: 0, cols: 4, test: f('$D1 is "yes"'), style: { fill: GOOD } }, { from: 1, cols: 1, test: f('$B1 < today() and $D1 is not "yes" and not isblank($B1)'), style: { fill: BAD } }, { from: 1, cols: 1, test: f('$B1 >= today() and $B1 <= today() + 7 and $D1 is not "yes" and not isblank($B1)'), style: { fill: WARM } }],
     buttons: [{ label: 'What is due?', script: S => `on click of [What is due?]
   set lines to list()
@@ -64,8 +64,8 @@ end` }],
   },
   {
     id: 'appointments', name: 'Appointments', about: 'When, where, and what to bring.', for: 'home',
-    columns: [{ name: 'day', px: 120 }, { name: 'time' }, { name: 'what', px: 160 }, { name: 'where', px: 190 }, { name: 'bring', px: 240 }],
-    rows: [[day(2), '10:30', 'Dentist', '12 Mill Street, first floor', 'The insurance card'], [day(12), '9:00', 'Car service', 'Hill Garage', 'The keys and the service book'], [day(6), '14:15', 'Lunch with Rosa', 'Station café', 'The photos']],
+    columns: [{ name: 'day', px: 120 }, { name: 'time' }, { name: 'what', px: 160 }, { name: 'where', px: 190 }, { name: 'bring', px: 240, beside: true }, { name: 'who to call', px: 200, beside: true }],
+    rows: [[day(2), '10:30', 'Dentist', '12 Mill Street, first floor', 'The insurance card', '555-0182'], [day(12), '9:00', 'Car service', 'Hill Garage', 'The keys and the service book', '555-0155'], [day(6), '14:15', 'Lunch with Rosa', 'Station café', 'The photos', null]],
     whens: [{ from: 0, cols: 5, test: f('$A1 = today()'), style: { fill: WARM } }, { from: 0, cols: 5, test: f('$A1 < today() and not isblank($A1)'), style: { strike: true } }],
     buttons: [{ label: 'What is next?', script: S => `on click of [What is next?]
   set found to ""

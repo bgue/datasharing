@@ -93,7 +93,7 @@ export async function write(book: Book, answers: Answers): Promise<{ bytes: Uint
       + `<sheetData>${out.join('')}</sheetData></worksheet>`;
   });
   if (bare) changed.add(words.values(bare)); if (cut) changed.add(words.cut);
-  if (book.scripts.length || book.sheets.some(s => s.buttons.length)) left.push(words.leftOut(words.scripts)); if (book.sheets.some(s => s.whens.length)) left.push(words.leftOut(words.whens)); if (book.sheets.some(s => s.columns.some(c => c.checks?.length))) left.push(words.leftOut(words.checks));
+  if (book.scripts.length || book.sheets.some(s => s.buttons.length)) left.push(words.leftOut(words.scripts)); if (book.sheets.some(s => s.whens.length)) left.push(words.leftOut(words.whens)); if (book.sheets.some(s => s.columns.some(c => c.checks?.length))) left.push(words.leftOut(words.checks)); if (book.sheets.some(s => s.columns.some(c => c.beside))) left.push(words.leftOut(words.beside));
 
   const rel = (id: string, type: string, to: string) => `<Relationship Id="${id}" Type="${REL}/${type}" Target="${to}"/>`, rels = (x: string) => `${HEAD}<Relationships xmlns="${PACK}/relationships">${x}</Relationships>`;
   const kind = (p: string, t: string) => `<Override PartName="${p}" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.${t}+xml"/>`;

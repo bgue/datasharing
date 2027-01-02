@@ -19,5 +19,5 @@ export const words = {
   heads: 'Column names are in a row of their own at the top, so everything sits one row lower.', namesGone: 'Column names that aren\'t typed in a cell were left out.',
   totals: 'Totals are in the row below the last one.',
   values: (n: number) => `${many(n, 'formula has', 'formulas have')} no match in Excel, so only the ${n === 1 ? 'answer is' : 'answers are'} in the file.`,
-  scripts: 'Buttons and scripts', whens: 'Colours that depend on values', checks: 'Rules about what may be typed', cut: 'Some very long texts were cut to the 32,767 characters that Excel allows.',
+  scripts: 'Buttons and scripts', beside: 'Showing columns beside the sheet', whens: 'Colours that depend on values', checks: 'Rules about what may be typed', cut: 'Some very long texts were cut to the 32,767 characters that Excel allows.',
 };

@@ -4,7 +4,7 @@ import type { Grid } from '../grid/grid';
 import { make } from '../grid/rows';
 import type { Stage } from '../bridge/view';
 import { box, button, cross } from '../script/parts';
-import { type Action, actions, area, type Around, elsewhere, grouped, placeOf } from './actions';
+import { type Action, actions, area, type Around, elsewhere, fold, grouped, placeOf } from './actions';
 import { filterAgain, filterWindow, showAll, Strip } from './filter';
 import { files } from './files';
 import { css } from './look';
@@ -42,6 +42,8 @@ export class Menu {
   }
   /** What has become of the sheets and the rows. */
   learn(sheets: Sheets, seen: number, rows: number, searched: boolean) { this.sheets = sheets; this.tabs.show(sheets); this.strip.show(seen, rows, searched); }
+  /** Folds columns away beside the sheet, or opens them. */
+  fold(on: boolean) { if (!this.g.editor.box.readOnly) void fold(this.g, on); }
   /** Saves a copy to a file, where that is switched on. */
   copy() { void this.around.files().find(a => a.label === words.saveCopy)?.run(); }
   private do(from: HTMLDialogElement, a: Action) { from.close(); this.g.focus(); void a.run(); }

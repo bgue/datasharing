@@ -73,6 +73,7 @@ export type Op =
   | { op: 'headings'; sheet: Id; rows: number }
   | { op: 'lock'; sheet: Id; on: boolean }
   | { op: 'size'; sheet: Id; axis: 'row' | 'column'; at: number; count: number; px: number | null }
+  | { op: 'beside'; sheet: Id; at: number; count: number; how: 'folded' | 'open' | null }
   | { op: 'sheet'; do: 'add' | 'remove' | 'reorder'; id: Id; name?: string; to?: number }
   | { op: 'looks'; name: string; style: Style | null }
   | { op: 'when'; id: Id; at?: Range; test?: Condition; style: Style | null }
@@ -87,7 +88,7 @@ export type JournalEntry =
   | { j: 'undo'; tx: string }
   | { j: 'redo'; tx: string };
 export interface Cell { row: RowId; col: ColId; content?: Content; style?: Style; last?: Value }
-export interface Column { id: ColId; name?: string; px?: number; style?: Style; rule?: Source; total?: Source; checks?: Check[]; keep?: Condition }
+export interface Column { id: ColId; name?: string; px?: number; style?: Style; rule?: Source; total?: Source; checks?: Check[]; keep?: Condition; beside?: 'folded' | 'open' }
 export interface Row { id: RowId; px?: number; style?: Style }
 export interface When { id: Id; at: Range; test: Condition; style: Style }
 export interface Button { id: Id; label: string }
@@ -127,7 +128,7 @@ export interface Mark { row: number; col?: number; text: string }
 export interface Failed { row: number; col: number; check: Check }
 export interface Asked { row: number; col: number; is: 'hidden' | 'fixed' | 'needed' }
 export interface Change { sheet: Id; row: RowId; col: ColId; before: Value; after: Value }
-export interface OutlineColumn { at: number; id: ColId; name?: string; px?: number; rule?: Source; total?: Source; checks?: Check[]; keep?: Condition }
+export interface OutlineColumn { at: number; id: ColId; name?: string; px?: number; rule?: Source; total?: Source; checks?: Check[]; keep?: Condition; beside?: 'folded' | 'open' }
 export interface RowHeight { at: number; px: number }
 export interface OutlineSheet { id: Id; name: string; headings: number; frozenRows: number; frozenCols: number; dataRows: number; shownRows: number; nextRow: number; nextCol: number; hidden: Run[]; heights: RowHeight[]; usedRows: number; usedCols: number; find?: Source; locked?: boolean; columns: OutlineColumn[]; buttons: Button[] }
 export interface Outline { name: string; region: string; sheets: OutlineSheet[]; names: NamedRange[]; looks: string[]; canUndo: boolean; canRedo: boolean; listens?: Listen[] }

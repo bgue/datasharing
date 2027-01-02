@@ -170,10 +170,10 @@ export class Editor {
       const room = Math.max(c.w, g.box.scrollLeft + g.box.clientWidth - c.x - 8), wraps = need > room;
       w = Math.max(c.w, Math.min(room, need));
       const count = wraps ? lines.reduce((n, l) => n + Math.ceil((this.ruler.measureText(l).width + 1) / (room - 20)) , 0) + 1 : lines.length;
-      h = Math.max(c.h, Math.min(Math.max(c.h, g.box.clientHeight * .6), count * 22 + 10));
+      h = Math.max(c.h, Math.min(Math.max(c.h, g.box.clientHeight * .6), (count * 22 + 10) * g.times));
       box.classList.toggle('wraps', wraps);
     }
     st.transform = `translate(${c.x}px,${c.y}px)`; st.width = w + 'px'; st.height = h + 'px';
-    st.paddingBlock = h > c.h ? '5px' : Math.max(0, (c.h - 22) / 2) + 'px';
+    st.paddingBlock = h > c.h ? '5px' : Math.max(0, (c.h - 22 * g.times) / 2) + 'px';
   }
 }

@@ -53,6 +53,7 @@ Types are in [c1-types.json](c1-types.json). This page says what they mean.
 | `headings` | How many rows at the top are headings typed in cells | `bad_range`: more than 100 |
 | `lock` | `on`: from here on only scripts and the host change what is on the sheet. `locked` is left out of a book where it is off | `locked`: `by` is `user` |
 | `size` | Height or width, 4 to 2,000 px. `null` returns to normal | `bad_value` |
+| `beside` | These columns are shown as text beside the sheet: `folded` also leaves them out of the grid, `open` doesn't. `null` ends it. The column keeps it, so it moves, goes and comes back with the column | `bad_range`; `limit`: more than 100 at once |
 | `sheet` | `add` puts a blank sheet at `to`, or last. `remove`. `reorder` moves it to `to`, counted after taking it out | `add` without a good name: `bad_name`, `name_taken`. Id in use now, or used by a sheet earlier in this journal: `bad_value`. `remove` also removes named ranges and conditional styles on it. Removing the last sheet, or more than 256 sheets: `limit` |
 | `looks` | Creates, changes (merges) or removes a named style. Removing one also removes `look` fields using it | |
 | `when` | Creates or replaces a conditional style; `style: null` removes it. Later ones win | `bad_value`: `at` or `test` missing when creating |

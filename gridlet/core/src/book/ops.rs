@@ -317,6 +317,15 @@ impl Live {
                 Ok(())
             }
             Op::Size { sheet, axis, at, count, px } => self.size(sheet, *axis == OpSizeAxis::Row, *at, *count, *px, log),
+            Op::Beside { sheet, at, count, how } => {
+                let i = self.index(sheet)?;
+                check(*count >= 1 && u64::from(*at) + u64::from(*count) <= u64::from(COLS), Refusal::BadRange)?;
+                check(*count <= 100, Refusal::Limit)?;
+                let how = how.map(|h| if h == OpBesideHow::Folded { ColumnBeside::Folded } else { ColumnBeside::Open });
+                let columns: Vec<u32> = ids(&self.pages[i].cols.slice(*at, *count)).collect();
+                for c in columns { self.set_column(i, c, |m| m.beside = how, log); }
+                Ok(())
+            }
             Op::Sheet { r#do, id, name, to } => self.sheet_op(*r#do, id, name.as_deref(), *to, log),
             Op::Looks { name, style } => self.looks_op(name, style.as_ref(), log),
             Op::When { id, at, test, style } => self.when(id, at.as_ref(), test.as_ref(), style.as_ref(), log),

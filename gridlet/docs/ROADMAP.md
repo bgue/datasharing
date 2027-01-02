@@ -38,7 +38,7 @@ flowchart LR
 | 6 | CSV; saving and opening files | Built |
 | 7 | A test that it makes no network requests of its own (`shell/test/quiet.test.mjs`) | Built |
 | 8 | Room in the download, three text sizes, **Undo** in sight, and sheets for the home ([design](NEXT.md)) | **Built** |
-| 9 | Columns shown as text beside the sheet ([design](NEXT.md)) | Designed |
+| 9 | Columns shown as text beside the sheet ([design](NEXT.md)) | **Built** |
 | 10 | About six people over 65 try it on an iPad | |
 
 M2, M3 and M4 run side by side once M1 has fixed the contracts between them. M7 can start any time after release 1. M0 begins straight away, and rounds 2 and 3 need its results.
@@ -255,7 +255,7 @@ Open: when the pattern of a tiny grid is improved, do the thousand records that 
 - Values in an address end up in the logs of servers, so they are not for private things.
 - Scripts in a sheet by someone else stay off until you allow that exact script (H3).
 
-**Suggested order:** starter sheets and the front page are built; [NEXT.md](NEXT.md) has the order from here: room, easier to read, beside the sheet, the tablet test, then signing in and versions. Then P4 and P3, as both are small and the limit is near. Then **H1 and H3**, because a model now writes scripts. Then **T1 and T2**, the quickest way into other systems, with P1 before anyone puts dozens on a page. H5 only when someone must be able to prove something.
+**Suggested order:** starter sheets and the front page are built; [NEXT.md](NEXT.md) has the order from here: room, easier to read and beside the sheet (all built), the tablet test, then one address for data, signing in and versions. Then P4 and P3, as both are small and the limit is near. Then **H1 and H3**, because a model now writes scripts. Then **T1 and T2**, the quickest way into other systems, with P1 before anyone puts dozens on a page. H5 only when someone must be able to prove something.
 
 ### Later, in no order
 

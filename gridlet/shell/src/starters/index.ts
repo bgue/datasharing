@@ -22,6 +22,7 @@ export function plan(book: Book, id: string, today: number): { label: string; sh
   const ops: Op[] = [empty ? { op: 'name', target: { target: 'sheet', sheet }, to: name } : { op: 'sheet', do: 'add', id: sheet, name, to: book.sheets.length }];
   s.columns.forEach((c, column) => { ops.push({ op: 'name', target: { target: 'column', sheet, column }, to: c.name }); if (c.px) ops.push({ op: 'size', sheet, axis: 'column', at: column, count: 1, px: c.px }); if (c.style) ops.push({ op: 'style', at: { sheet, row: 0, col: column, rows: null, cols: 1 }, style: c.style }); if (c.checks) ops.push({ op: 'check', sheet, column, checks: c.checks }); });
   s.columns.forEach((c, column) => { if (c.rule) ops.push({ op: 'rule', sheet, column, src: src(c.rule) }); });
+  s.columns.forEach((c, column) => { if (c.beside) ops.push({ op: 'beside', sheet, at: column, count: 1, how: 'folded' }); });
   s.columns.forEach((c, column) => { if (c.total) ops.push({ op: 'total', sheet, column, src: src(c.total) }); });
   const wide = Math.max(...s.rows.map(r => r.length)); ops.push({ op: 'set', at: { sheet, row: 0, col: 0, rows: s.rows.length, cols: wide }, cells: s.rows.map(r => r.map(content)) });
   s.whens?.forEach((w, i) => ops.push({ op: 'when', id: key(`when${i}`), at: { sheet, row: 0, col: w.from, rows: null, cols: w.cols }, test: w.test, style: w.style }));

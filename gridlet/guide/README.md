@@ -45,6 +45,7 @@ await grid.set('b1', 2.5);                           // a value, stored as it is
 await grid.set('a4:b5', [['Milk', 1], ['Jam', 4]]);  // several
 await grid.type('c1', '= b1 * 2');                   // as if a person typed it: this can be a formula
 await grid.undo();
+await grid.select('b3');                            // or 'Orders!a2:c2'
 ```
 
 Use `set` for your data: text that begins with `=` stays text. Only `type` makes formulas.
@@ -122,7 +123,7 @@ grid-let { --ink: #1b1b1b; --paper: #fff; --lines: #e6e6e2; --accent: #d9480f; -
 grid-let::part(heading) { font-weight: 600 }
 ```
 
-Other parts are `cell`, `row-number`, `total`, `selection`, `line`, `button`, `menu`, `dialog` and `field`.
+Other parts are `cell`, `row-number`, `total`, `selection`, `line`, `button`, `menu`, `dialog`, `field` and `beside`.
 
 ## Options
 
@@ -134,6 +135,7 @@ Other parts are `cell`, `row-number`, `total`, `selection`, `line`, `button`, `m
 | `style: 'professional'` | The look for work: blue, smaller, quieter. Your CSS still wins |
 | `titles: false` | Leaves out the columns' names |
 | `textSize: 'large'` | How big the text, rows and columns are: `'normal'`, `'large'` or `'largest'`. People change it under **Do…**, and their choice stays on their device. `false` takes that choice away |
+| `beside: ['notes', 'who to call']` | These columns stand beside the sheet, as text about the selected row, and not in it. On a phone they are a bar below. People can choose others under **Do…**; `false` takes that away |
 | `addresses: false` | Leaves out row numbers and column letters. What is left is a plain table |
 | `line: false`, `search: false` | Leaves out the line on top, or the search window |
 | `readOnly: true` | People can look and copy, not change. Your code still can |
@@ -154,7 +156,7 @@ Other parts are `cell`, `row-number`, `total`, `selection`, `line`, `button`, `m
 - **Security policy.** With a strict `Content-Security-Policy`, allow `script-src 'self'`, `style-src 'self'`, `worker-src 'self'` and `connect-src 'self'`. Don't send the policy with `gridlet-worker.js` itself, or add `'wasm-unsafe-eval'` there. If WebAssembly is blocked, it works all the same, only slower; `grid.engine` says which is running.
 - **Errors** have a fixed `code`, such as `unknown` or `read_only`, and a sentence you can show to people.
 - **When you are done** with it, call `grid.destroy()`. It finishes what is being saved first.
-- **Size:** 265 KB if your server compresses with Brotli. Sheets with scripts fetch 92 KB more. Put **all** the files on your site: each is fetched only when it is needed.
+- **Size:** 266 KB if your server compresses with Brotli. Sheets with scripts fetch 92 KB more. Put **all** the files on your site: each is fetched only when it is needed.
 - **Nothing is sent to anyone.** Gridlet fetches its own files from your site, and calls only the services you name. A test chooses everything in the menu and checks this.
 - **Not there yet:**
   - several people editing one sheet at once, charts, merged cells, and headings that stay in view as you scroll
