@@ -2,13 +2,13 @@
 import assert from 'node:assert/strict';
 import test, { after, before } from 'node:test';
 import { serve } from '../demo/serve.mjs';
-import { launch } from './browser.mjs';
+import { launch, patient } from './browser.mjs';
 
 const none = !process.env.GRIDLET_CORE && 'needs GRIDLET_CORE';
 let s, b; before(async () => { if (!none) { s = await serve(); b = await launch(); } }); after(async () => { await b?.close(); s?.close(); });
 
 test('a quote goes through its steps, and what happened offline arrives in order', { skip: none }, async () => {
-  const p = await b.newPage({ viewport: { width: 1280, height: 900 } }), wrong = []; p.setDefaultTimeout(8000);
+  const p = await b.newPage({ viewport: { width: 1280, height: 900 } }), wrong = []; p.setDefaultTimeout(patient(8000));
   p.on('pageerror', e => wrong.push(e.message)); p.on('console', m => m.type() === 'error' && wrong.push(m.text()));
   const g = p.locator('grid-let'), d = g.getByRole('dialog'), key = name => g.getByRole('button', { name, exact: true });
   const has = (id, text) => p.locator(id).filter({ hasText: text }).waitFor();

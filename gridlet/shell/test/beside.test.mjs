@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { serve } from '../demo/serve.mjs';
 import { buildCore } from './engine/core.mjs';
-import { clipboard, launch, mayCopy } from './browser.mjs';
+import { clipboard, launch, mayCopy, patient } from './browser.mjs';
 let browser, site;
 before(async () => { [browser, site] = await Promise.all([launch(), serve({ core: process.env.GRIDLET_CORE ?? buildCore(), more: { '/t.html': '<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><title>t</title><link rel=stylesheet href=/t.css><body><div id=g></div>', '/t.css': 'body{margin:0}grid-let{height:100vh}' } })]); });
 after(async () => { await browser?.close(); site?.close(); });
 const WIDE = { width: 1000, height: 640 }, PHONE = { width: 390, height: 780 };
 const BOOK = [{ bill: 'Power', due: 5, notes: 'Pay online.', call: 'City 555-0177', seen: 'a' }, { bill: 'Phone', due: 7, notes: 'Nothing.', call: null, seen: 'b' }, { bill: null, due: 9, notes: null, call: null, seen: 'c' }];
 async function open(t, options = {}, { size = WIDE, context = {}, beside = true } = {}) {
-  const c = await browser.newContext({ viewport: size, ...(size.width < 500 ? { hasTouch: true } : {}), ...context }), p = await c.newPage(), wrong = [], got = []; p.setDefaultTimeout(8000);
+  const c = await browser.newContext({ viewport: size, ...(size.width < 500 ? { hasTouch: true } : {}), ...context }), p = await c.newPage(), wrong = [], got = []; p.setDefaultTimeout(patient(8000));
   p.on('pageerror', e => wrong.push(e.message)); p.on('request', r => { if (r.url().includes('beside')) got.push(r.url()); });
   t.after(async () => { await c.close(); assert.deepEqual(wrong, []); });
   await p.goto(site.url + '/t.html');

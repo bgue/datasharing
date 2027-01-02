@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { after, before, test } from 'node:test';
 import { serve } from '../demo/serve.mjs';
 import { buildCore } from './engine/core.mjs';
-import { launch } from './browser.mjs';
+import { launch, patient } from './browser.mjs';
 
 let browser, site;
 before(async () => {
@@ -19,7 +19,7 @@ after(async () => { await browser?.close(); site?.close(); });
 const DEVICES = { desktop: { viewport: { width: 1100, height: 760 } }, tablet: { viewport: { width: 820, height: 1100 }, hasTouch: true, isMobile: true }, phone: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true } };
 async function open(t, path = '/test.html', device = 'desktop', ignore = /^$/) {
   const ctx = await browser.newContext(DEVICES[device]), p = await ctx.newPage(), errors = [];
-  p.setDefaultTimeout(8000);
+  p.setDefaultTimeout(patient(8000));
   p.on('pageerror', e => errors.push(String(e.stack))); p.on('console', m => { if ((m.type() === 'error' || m.type() === 'warning') && !ignore.test(m.text())) errors.push(m.text()); });
   await p.goto(site.url + path);
   if (path === '/test.html') await p.waitForFunction(() => !!globalThis.T);
@@ -28,7 +28,7 @@ async function open(t, path = '/test.html', device = 'desktop', ignore = /^$/) {
 }
 const shot = async (p, name) => { if (process.env.EXCEL_SHOTS) await p.screenshot({ path: `${process.env.EXCEL_SHOTS}/${name}.png` }); };
 const until = async (f, want, what = '') => {
-  let got; const stop = Date.now() + 6000;
+  let got; const stop = Date.now() + patient(6000);
   for (;;) { got = await f(); try { assert.deepEqual(got, want); return; } catch (e) { if (Date.now() > stop) { e.message = `${what} ${e.message}`; throw e; } } await new Promise(r => setTimeout(r, 20)); }
 };
 const file = f => new URL('excel/' + f, import.meta.url).pathname;

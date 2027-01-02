@@ -9,7 +9,7 @@ import { extname, join, normalize } from 'node:path';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { pack } from '../pack.mjs';
-import { launch } from './browser.mjs';
+import { launch, patient } from './browser.mjs';
 
 const dir = mkdtempSync(join(tmpdir(), 'gridlet-package-')) + '/', TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm' };
 let out, server, home, browser;
@@ -24,9 +24,9 @@ before(async () => {
   await new Promise(r => server.listen(0, '127.0.0.1', r)); home = `http://127.0.0.1:${server.address().port}`;
 });
 after(async () => { await browser?.close(); server?.close(); server?.closeAllConnections(); rmSync(dir, { recursive: true, force: true }); });
-const until = async (f, want) => { let got; const stop = Date.now() + 7000; for (;;) { got = await f(); try { assert.deepEqual(got, want); return; } catch (e) { if (Date.now() > stop) throw e; } await new Promise(r => setTimeout(r, 30)); } };
+const until = async (f, want) => { let got; const stop = Date.now() + patient(7000); for (;;) { got = await f(); try { assert.deepEqual(got, want); return; } catch (e) { if (Date.now() > stop) throw e; } await new Promise(r => setTimeout(r, 30)); } };
 async function open(t, path) {
-  const p = await browser.newPage(), errors = []; p.setDefaultTimeout(8000);
+  const p = await browser.newPage(), errors = []; p.setDefaultTimeout(patient(8000));
   p.on('pageerror', e => errors.push(String(e))); p.on('console', m => { if (m.type() === 'error' && !/favicon/.test(m.location().url)) errors.push(m.text()); });
   await p.goto(home + path); t.after(async () => { await p.close(); assert.deepEqual(errors, []); });
   return p;

@@ -5,7 +5,7 @@ import { after, before, test } from 'node:test';
 import { serve } from '../demo/serve.mjs';
 import { buildCore } from './engine/core.mjs';
 import { makeService } from './forms/service.mjs';
-import { launch } from './browser.mjs';
+import { launch, patient } from './browser.mjs';
 
 let browser, site; const service = makeService();
 before(async () => {
@@ -13,10 +13,10 @@ before(async () => {
   [browser, site] = await Promise.all([launch(), readFile(new URL('join/page.js', import.meta.url)).then(js => serve({ core: process.env.GRIDLET_CORE ?? buildCore(), service: (q, a) => service.handle(q, a), more: { '/test.html': page, '/test.js': String(js).replace('new GridView()', 'new GridView({ scripts: options.scripts })'), '/test.css': 'body{margin:8px;font-family:Arial}#a>grid-let{height:740px}' } }))]);
 });
 after(async () => { await browser?.close(); site?.close(); });
-const until = async (f, want, what = '') => { let got; const stop = Date.now() + 7000; for (;;) { got = await f(); try { want instanceof RegExp ? assert.match(String(got), want) : assert.deepEqual(got, want); return; } catch (e) { if (Date.now() > stop) { e.message = `${what} ${e.message}`; throw e; } } await new Promise(r => setTimeout(r, 20)); } };
+const until = async (f, want, what = '') => { let got; const stop = Date.now() + patient(7000); for (;;) { got = await f(); try { want instanceof RegExp ? assert.match(String(got), want) : assert.deepEqual(got, want); return; } catch (e) { if (Date.now() > stop) { e.message = `${what} ${e.message}`; throw e; } } await new Promise(r => setTimeout(r, 20)); } };
 const FORM = { title: 'Pizza order', elements: [{ type: 'text', name: 'q1', title: 'Your name', isRequired: true }, { type: 'radiogroup', name: 'size', title: 'What size?', choices: [{ value: 1, text: 'Small' }, { value: 2, text: 'Large' }] }, { type: 'checkbox', name: 'toppings', description: 'As many as you like', visibleIf: '{size} = 2', choices: ['Ham', { value: 'e', text: 'Egg' }, 'Salt, fine'] }, { type: 'boolean', name: 'sure', title: 'Are you sure?' }, { type: 'comment', name: 'note', visibleIf: "{toppings} contains 'e'" }, { type: 'file', name: 'photo' }] };
 async function start(t, options = {}, more = {}) {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true, locale: 'en-US' }), p = await ctx.newPage(), errors = [], asked = []; p.setDefaultTimeout(7000); service.requests.length = 0; service.taken.clear(); service.behave = more.behave ?? (() => undefined);
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true, locale: 'en-US' }), p = await ctx.newPage(), errors = [], asked = []; p.setDefaultTimeout(patient(7000)); service.requests.length = 0; service.taken.clear(); service.behave = more.behave ?? (() => undefined);
   p.on('pageerror', e => errors.push(String(e.stack))); p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()); }); p.on('request', r => asked.push(r.url()));
   await p.goto(site.url + '/test.html'); await p.waitForFunction(() => !!globalThis.T); t.after(async () => { await ctx.close(); assert.deepEqual(errors, []); });
   await p.evaluate(o => T.make({ extensions: ['survey'], scripts: true, services: { pizza: { url: '/service/pizza', answers: 'plain', ...o.pizza } }, forms: { 'Pizza order': { service: 'pizza' } }, book: [{ item: 'Tea' }], ...o.options }), { options, pizza: more.service ?? {} });

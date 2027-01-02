@@ -5,7 +5,7 @@ import { after, before, test } from 'node:test';
 import { build } from 'esbuild';
 import { serve } from '../demo/serve.mjs';
 import { buildCore, book, formula, sheet } from './engine/core.mjs';
-import { launch } from './browser.mjs';
+import { launch, patient } from './browser.mjs';
 
 let browser, site, where;
 before(async () => {
@@ -14,12 +14,12 @@ before(async () => {
   [browser, site] = await Promise.all([launch(), readFile(new URL('join/page.js', import.meta.url)).then(js => serve({ core: process.env.GRIDLET_CORE ?? buildCore(), more: { '/test.html': page, '/own.css': 'grid-let{--accent:#d9480f;--size:14px;--row-height:40px}', '/test.css': 'body{margin:8px;font-family:Arial}#a>grid-let{height:420px}', '/test.js': String(js).replace('new GridView()', 'new GridView({ scripts: options.scripts, titles: options.titles, addresses: options.addresses, line: options.line, style: options.style })') } }))]);
 });
 after(async () => { await browser?.close(); site?.close(); });
-const until = async (f, want, what = '') => { let got; const stop = Date.now() + 6000; for (;;) { got = await f(); try { assert.deepEqual(got, want); return; } catch (e) { if (Date.now() > stop) { e.message = `${what} ${e.message}`; throw e; } } await new Promise(r => setTimeout(r, 20)); } };
+const until = async (f, want, what = '') => { let got; const stop = Date.now() + patient(6000); for (;;) { got = await f(); try { assert.deepEqual(got, want); return; } catch (e) { if (Date.now() > stop) { e.message = `${what} ${e.message}`; throw e; } } await new Promise(r => setTimeout(r, 20)); } };
 const DEVICES = { desktop: { viewport: { width: 1000, height: 700 } }, phone: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true } }, n = v => ({ t: 'number', v }), x = v => ({ t: 'text', v }), d = v => ({ t: 'date', v });
 const NAMES = ['item', 'unit price', 'day', 'sold'];
 /** 300 rows: a name, a price, a day and yes or no under a row of headings, and column N far to the right. */
 async function open(t, options = {}, more = {}, device = 'desktop') {
-  const ctx = await browser.newContext({ locale: 'en-GB', ...DEVICES[device] }), p = await ctx.newPage(), errors = []; p.setDefaultTimeout(8000); p.on('pageerror', e => errors.push(String(e.stack))); p.on('console', m => { if (/error|warning/.test(m.type())) errors.push(m.text()); });
+  const ctx = await browser.newContext({ locale: 'en-GB', ...DEVICES[device] }), p = await ctx.newPage(), errors = []; p.setDefaultTimeout(patient(8000)); p.on('pageerror', e => errors.push(String(e.stack))); p.on('console', m => { if (/error|warning/.test(m.type())) errors.push(m.text()); });
   await p.goto(site.url + '/test.html'); await p.waitForFunction(() => !!globalThis.T); t.after(async () => { await ctx.close(); assert.deepEqual(errors, []); });
   const cells = NAMES.map((v, col) => ({ row: 0, col, content: x(v) })); cells.push({ row: 0, col: 13, content: x('far') }); for (let r = 1; r <= 300; r++) cells.push({ row: r, col: 0, content: x(['green tea', 'milk', 'tea "best"'][r % 3] + ' ' + r) }, ...(r % 10 ? [{ row: r, col: 1, content: n(r % 7) }] : []), { row: r, col: 2, content: d(46000 + r) }, { row: r, col: 3, content: { t: 'bool', v: r % 2 === 0 } }, { row: r, col: 13, content: n(r) });
   await p.evaluate(([book, options]) => T.make({ book, ...options }).then(() => { T.picked = []; T.g.on('select', r => T.picked.push(r)); }), [book(sheet({ cells, headings: 1, columns: NAMES.map((name, id) => ({ id, name })), ...more })), options]);

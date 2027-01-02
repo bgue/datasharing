@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { after, before, test } from 'node:test';
 import { serve } from '../demo/serve.mjs';
-import { clipboard, launch, mayCopy, webkit } from './browser.mjs';
+import { clipboard, launch, mayCopy, patient, webkit } from './browser.mjs';
 
 let browser, site;
 before(async () => {
@@ -29,7 +29,7 @@ function hands(p, within = '#a') {
   const root = p.locator(within), cell = (r, c) => root.locator(`:is(.pins,.body) [aria-rowindex="${r + 2}"] > [aria-colindex="${c + 2}"]`);
   const text = (r, c) => cell(r, c).textContent();
   const until = async (f, want, what = '') => {
-    let got; const stop = Date.now() + 6000;
+    let got; const stop = Date.now() + patient(6000);
     for (;;) { got = await f(); try { assert.deepEqual(got, want); return; } catch (e) { if (Date.now() > stop) { e.message = `${what} ${e.message}`; throw e; } } await new Promise(r => setTimeout(r, 20)); }
   };
   const press = async (...keys) => { for (const k of keys) await p.keyboard.press(k); };

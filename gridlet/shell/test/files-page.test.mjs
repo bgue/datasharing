@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { after, before, test } from 'node:test';
 import { serve } from '../demo/serve.mjs';
 import { buildCore } from './engine/core.mjs';
-import { launch } from './browser.mjs';
+import { launch, patient } from './browser.mjs';
 
 let browser, site;
 before(async () => {
@@ -17,12 +17,12 @@ after(async () => { await browser?.close(); site?.close(); });
 
 const DEVICES = { desktop: { viewport: { width: 1100, height: 760 } }, phone: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true } };
 const until = async (f, want, what = '') => {
-  let got; const stop = Date.now() + 6000;
+  let got; const stop = Date.now() + patient(6000);
   for (;;) { got = await f(); try { assert.deepEqual(got, want); return; } catch (e) { if (Date.now() > stop) { e.message = `${what} ${e.message}`; throw e; } } await new Promise(r => setTimeout(r, 20)); }
 };
 async function start(t, options = {}, device = 'desktop') {
   const ctx = await browser.newContext({ ...DEVICES[device], locale: 'en-US', deviceScaleFactor: process.env.FILES_SHOTS ? 2 : 1 }), p = await ctx.newPage(), errors = [], asked = [];
-  p.setDefaultTimeout(8000); p.on('request', r => asked.push(r.url()));
+  p.setDefaultTimeout(patient(8000)); p.on('request', r => asked.push(r.url()));
   p.on('pageerror', e => errors.push(String(e.stack))); p.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') errors.push(m.text()); });
   await p.goto(site.url + '/test.html'); await p.waitForFunction(() => !!globalThis.T);
   t.after(async () => { await ctx.close(); assert.deepEqual(errors, []); });

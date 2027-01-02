@@ -10,6 +10,8 @@ export const webkit = engine === 'webkit';
 /** On a Mac, Tab alone passes buttons by. */
 export const mac = webkit && process.platform === 'darwin';
 export const launch = () => pw[engine].launch();
+/** How long to wait for something that should come. GitHub's Macs are sometimes many times slower than any real one; there GRIDLET_PATIENCE makes it longer. Nothing that comes in time waits for it. */
+export const patient = ms => ms * (Number(process.env.GRIDLET_PATIENCE) || 1);
 /** For a test's options: skips it in Safari's engine, and says why. Only for what the test tool can't do there. */
 export const notWebkit = why => ({ skip: webkit && why });
 

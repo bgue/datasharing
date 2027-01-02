@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { make } from '../../server/build.mjs';
-import { launch } from './browser.mjs';
+import { launch, patient } from './browser.mjs';
 let dir, start, browser;
 before(async () => { dir = await mkdtemp(join(tmpdir(), 'gridlet-data-')); const out = dir + '/server/'; [browser] = await Promise.all([launch(), make(out)]); ({ start } = await import(pathToFileURL(out + 'server.mjs'))); });
 after(async () => { await browser?.close(); await rm(dir, { recursive: true, force: true }); });
@@ -67,7 +67,7 @@ test('a long sheet comes whole, and some rows of it at once', async t => {
 });
 test('in a browser: a page from elsewhere fetches it, the sheet\'s page names the address, and the owner puts in a newer file', async t => {
   const { share, base, key, get } = await up(t), id = await share(SHOP, 'Prices'), other = http.createServer((q, a) => { a.setHeader('Content-Type', 'text/html'); a.end('<!doctype html><title>x</title>'); }); await new Promise(r => other.listen(0, '127.0.0.1', r)); t.after(() => { other.closeAllConnections(); other.close(); });
-  const ctx = await browser.newContext({ locale: 'en-GB', viewport: { width: 900, height: 900 } }), p = await ctx.newPage(), errors = []; t.after(() => ctx.close()); p.setDefaultTimeout(8000); p.on('pageerror', e => errors.push(String(e))); p.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  const ctx = await browser.newContext({ locale: 'en-GB', viewport: { width: 900, height: 900 } }), p = await ctx.newPage(), errors = []; t.after(() => ctx.close()); p.setDefaultTimeout(patient(8000)); p.on('pageerror', e => errors.push(String(e))); p.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   await p.goto(`http://127.0.0.1:${other.address().port}/`); assert.equal(await p.evaluate(u => fetch(u).then(r => r.json()).then(d => d.rows.length), `${base}/s/${id}.json`), 3);
   await p.goto(`${base}/s/${id}`); await p.locator('grid-let').getByText('Tea').first().click(); await p.locator('grid-let .beside').getByText('=1+1').waitFor(); assert.equal(await p.locator('link[rel=alternate]').getAttribute('href'), `/s/${id}.md`); assert.equal(await p.getByRole('link', { name: 'For apps and assistants' }).getAttribute('href'), `/s/${id}.md`); if (process.env.SERVER_SHOTS) await p.screenshot({ path: process.env.SERVER_SHOTS + '/apps.png' });
   await p.goto(base); await p.getByLabel('Your key').fill(key); await p.getByRole('button', { name: 'Open' }).click(); await p.getByRole('button', { name: 'Copy for an assistant' }).waitFor(); await p.getByRole('button', { name: 'Put in a newer file…' }).click(); const later = structuredClone(SHOP); later.sheets[0].cells[0].content.v = 'Green tea';

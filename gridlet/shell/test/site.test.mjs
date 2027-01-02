@@ -4,12 +4,12 @@ import { readFile } from 'node:fs/promises';
 import { after, before, test } from 'node:test';
 import { serve } from '../demo/serve.mjs';
 import { buildCore } from './engine/core.mjs';
-import { launch } from './browser.mjs';
+import { launch, patient } from './browser.mjs';
 let browser, site;
 before(async () => { const f = n => readFile(new URL('../../site/' + n, import.meta.url), 'utf8'); [browser, site] = await Promise.all([launch(), Promise.all(['index.html', 'site.css', 'site.js', 'icon.svg'].map(f)).then(([a, b, c, d]) => serve({ core: process.env.GRIDLET_CORE ?? buildCore(), images: "'self'", more: { '/front.html': a, '/site.css': b, '/site.js': c, '/icon.svg': d } }))]); });
 after(async () => { await browser?.close(); site?.close(); });
 for (const [name, more] of Object.entries({ computer: { viewport: { width: 1280, height: 860 } }, phone: { viewport: { width: 375, height: 760 }, hasTouch: true }, dark: { viewport: { width: 1280, height: 860 }, colorScheme: 'dark' } })) test(`the front page on a ${name === 'dark' ? 'dark screen' : name}`, async t => {
-  const c = await browser.newContext({ ...more, deviceScaleFactor: process.env.SHOTS ? 2 : 1 }), p = await c.newPage(), wrong = [], away = []; p.setDefaultTimeout(8000); p.on('pageerror', e => wrong.push(e.message)); p.on('console', m => { if (['error', 'warning'].includes(m.type())) wrong.push(m.text()); }); p.on('request', r => { if (/^http/.test(r.url()) && !r.url().startsWith(site.url)) away.push(r.url()); });
+  const c = await browser.newContext({ ...more, deviceScaleFactor: process.env.SHOTS ? 2 : 1 }), p = await c.newPage(), wrong = [], away = []; p.setDefaultTimeout(patient(8000)); p.on('pageerror', e => wrong.push(e.message)); p.on('console', m => { if (['error', 'warning'].includes(m.type())) wrong.push(m.text()); }); p.on('request', r => { if (/^http/.test(r.url()) && !r.url().startsWith(site.url)) away.push(r.url()); });
   t.after(async () => { await c.close(); });
   await p.goto(site.url + '/front.html'); await p.locator('html[data-ready]').waitFor({ state: 'attached' }); const live = p.locator('.live'), pick = n => p.locator('.picks').getByRole('button', { name: n }).click();
   await live.getByText('House insurance').first().waitFor(); if (process.env.SHOTS) { await p.screenshot({ path: `${process.env.SHOTS}/site-${name}.png` }); await p.screenshot({ path: `${process.env.SHOTS}/site-${name}-all.png`, fullPage: true }); }

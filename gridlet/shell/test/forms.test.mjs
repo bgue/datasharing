@@ -6,7 +6,7 @@ import { after, before, test } from 'node:test';
 import { serve } from '../demo/serve.mjs';
 import { buildCore } from './engine/core.mjs';
 import { makeService } from './forms/service.mjs';
-import { launch } from './browser.mjs';
+import { launch, patient } from './browser.mjs';
 
 let browser, site; const service = makeService();
 before(async () => {
@@ -20,14 +20,14 @@ after(async () => { await browser?.close(); site?.close(); });
 
 const DEVICES = { desktop: { viewport: { width: 1000, height: 700 } }, phone: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true } };
 const until = async (f, want, what = '') => {
-  let got; const stop = Date.now() + 7000;
+  let got; const stop = Date.now() + patient(7000);
   for (;;) { got = await f(); try { want instanceof RegExp ? assert.match(String(got), want) : assert.deepEqual(got, want); return; } catch (e) { if (Date.now() > stop) { e.message = `${what} ${e.message}`; throw e; } } await new Promise(r => setTimeout(r, 20)); }
 };
 const shot = async (p, name) => { if (process.env.FORM_SHOTS) await p.screenshot({ path: `${process.env.FORM_SHOTS}/${name}.png` }); };
 /** An order sheet: item from a list, quantity 1 to 50, a total by rule, and what the service says. */
 async function start(t, options = {}, { device = 'desktop', ctx, behave, init } = {}) {
   if (behave !== undefined || !ctx) { service.behave = behave ?? (() => undefined); service.requests.length = 0; service.taken.clear(); }
-  const own = !ctx; ctx ??= await browser.newContext(DEVICES[device]); if (init) await ctx.addInitScript(init); const p = await ctx.newPage(), errors = []; p.setDefaultTimeout(7000);
+  const own = !ctx; ctx ??= await browser.newContext(DEVICES[device]); if (init) await ctx.addInitScript(init); const p = await ctx.newPage(), errors = []; p.setDefaultTimeout(patient(7000));
   p.on('pageerror', e => errors.push(String(e.stack))); p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|^Gridlet script error/.test(m.text())) errors.push(m.text()); });
   await p.goto(site.url + '/test.html'); await p.waitForFunction(() => !!globalThis.T);
   if (own) t.after(async () => { await ctx.close(); assert.deepEqual(errors, []); });

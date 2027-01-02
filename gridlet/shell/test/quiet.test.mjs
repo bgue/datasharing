@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { after, before, test } from 'node:test';
 import { serve } from '../demo/serve.mjs';
 import { buildCore } from './engine/core.mjs';
-import { launch } from './browser.mjs';
+import { launch, patient } from './browser.mjs';
 
 let browser, site;
 before(async () => {
@@ -15,7 +15,7 @@ after(async () => { await browser?.close(); site?.close(); });
 const SCRIPT = 'on hi\n  ask "Who?" into who\n  set b1 to who\nend\n';
 
 test('everything there is to choose is chosen, and only its own files are fetched', async t => {
-  const ctx = await browser.newContext({ viewport: { width: 1000, height: 700 }, locale: 'en-US' }), p = await ctx.newPage(), asked = [], sockets = []; t.after(() => ctx.close()); p.setDefaultTimeout(5000);
+  const ctx = await browser.newContext({ viewport: { width: 1000, height: 700 }, locale: 'en-US' }), p = await ctx.newPage(), asked = [], sockets = []; t.after(() => ctx.close()); p.setDefaultTimeout(patient(5000));
   ctx.on('request', r => { if (!/^(blob|data):/.test(r.url())) asked.push({ method: r.method(), url: r.url(), body: r.postData() }); }); p.on('websocket', w => sockets.push(w.url())); p.on('filechooser', () => {});
   await p.goto(site.url + '/test.html'); await p.waitForFunction(() => !!globalThis.T);
   await p.evaluate(() => { globalThis.beacons = []; navigator.sendBeacon = u => { beacons.push(String(u)); return true; }; });

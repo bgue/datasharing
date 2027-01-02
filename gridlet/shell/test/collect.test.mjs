@@ -6,7 +6,7 @@ import { build } from 'esbuild';
 import { serve } from '../demo/serve.mjs';
 import { buildCore } from './engine/core.mjs';
 import { makeService } from './forms/service.mjs';
-import { launch } from './browser.mjs';
+import { launch, patient } from './browser.mjs';
 import { camera, HIDDEN, seen } from './photo.mjs';
 
 let browser, site; const service = makeService();
@@ -15,7 +15,7 @@ before(async () => {
   [browser, site] = await Promise.all([launch(), readFile(new URL('join/page.js', import.meta.url)).then(js => serve({ core: process.env.GRIDLET_CORE ?? buildCore(), service: (q, a) => service.handle(q, a), more: { '/test.html': page, '/test.js': String(js).replace('new GridView()', 'new GridView({ scripts: options.scripts })'), '/test.css': 'body{margin:8px;font-family:Arial}#a>grid-let{height:740px}' } }))]);
 });
 after(async () => { await browser?.close(); site?.close(); });
-const until = async (f, want, what = '') => { let got; const stop = Date.now() + 7000; for (;;) { got = await f(); try { want instanceof RegExp ? assert.match(String(got), want) : assert.deepEqual(got, want); return; } catch (e) { if (Date.now() > stop) { e.message = `${what} ${e.message}`; throw e; } } await new Promise(r => setTimeout(r, 20)); } };
+const until = async (f, want, what = '') => { let got; const stop = Date.now() + patient(7000); for (;;) { got = await f(); try { want instanceof RegExp ? assert.match(String(got), want) : assert.deepEqual(got, want); return; } catch (e) { if (Date.now() > stop) { e.message = `${what} ${e.message}`; throw e; } } await new Promise(r => setTimeout(r, 20)); } };
 const src = text => ({ text, dialect: 'patter' });
 const sheet = (id, name, columns, cells = []) => ({ id, name, rowOrder: [{ from: 0, count: 1048576 }], colOrder: [{ from: 0, count: 16384 }], nextRow: 1048576, nextCol: 16384, headings: 1, frozenRows: 0, frozenCols: 0, hidden: [], rows: [], whens: [], buttons: [], columns, cells });
 const BOOK = { gridlet: '0.1', name: 'Clinic', region: 'en-GB', names: [], looks: [], scripts: [], sheets: [
@@ -23,7 +23,7 @@ const BOOK = { gridlet: '0.1', name: 'Clinic', region: 'en-GB', names: [], looks
   sheet('s2', 'Count', [{ id: 0, name: 'all' }], [{ row: 1, col: 0, content: { t: 'formula', src: src('count(Visits.name)') } }]) ] };
 async function start(t, options = {}, { ctx, behave, clock } = {}) {
   if (behave !== undefined || !ctx) { service.behave = behave ?? (() => undefined); service.requests.length = 0; service.taken.clear(); }
-  const own = !ctx; ctx ??= await browser.newContext({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true, locale: 'en-GB' }); const p = await ctx.newPage(), errors = []; p.setDefaultTimeout(7000);
+  const own = !ctx; ctx ??= await browser.newContext({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true, locale: 'en-GB' }); const p = await ctx.newPage(), errors = []; p.setDefaultTimeout(patient(7000));
   p.on('pageerror', e => errors.push(String(e.stack))); p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });
   if (clock) await p.clock.install();
   await p.goto(site.url + '/test.html'); await p.waitForFunction(() => !!globalThis.T); t.after(async () => { if (own) await ctx.close(); assert.deepEqual(errors, []); });

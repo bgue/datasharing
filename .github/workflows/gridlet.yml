@@ -123,8 +123,9 @@ jobs:
       fail-fast: false
       matrix: { on: [ubuntu-latest, macos-15-intel] }
     runs-on: ${{ matrix.on }}
-    timeout-minutes: 40
-    env: { GRIDLET_BROWSER: webkit }
+    timeout-minutes: 60
+    # The Mac took 11 minutes one time and 25 the next.
+    env: { GRIDLET_BROWSER: webkit, GRIDLET_PATIENCE: "${{ matrix.on == 'ubuntu-latest' && 1 || 4 }}" }
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }

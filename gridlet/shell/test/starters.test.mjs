@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { serve } from '../demo/serve.mjs';
 import { buildCore } from './engine/core.mjs';
-import { launch } from './browser.mjs';
+import { launch, patient } from './browser.mjs';
 let browser, site;
 before(async () => { [browser, site] = await Promise.all([launch(), serve({ core: process.env.GRIDLET_CORE ?? buildCore(), more: { '/t.html': '<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><title>t</title><link rel=stylesheet href=/t.css><body><div id=g></div>', '/t.css': 'body{margin:0}grid-let{height:100vh}' } })]); });
 after(async () => { await browser?.close(); site?.close(); });
 async function open(t, options = {}, size = { width: 1000, height: 640 }) {
-  const c = await browser.newContext({ viewport: size, deviceScaleFactor: process.env.SHOTS ? 2 : 1, ...(size.width < 500 ? { hasTouch: true } : {}) }), p = await c.newPage(), wrong = []; p.setDefaultTimeout(8000); p.on('pageerror', e => wrong.push(e.message)); p.on('console', m => { if (['error', 'warning'].includes(m.type())) wrong.push(m.text()); });
+  const c = await browser.newContext({ viewport: size, deviceScaleFactor: process.env.SHOTS ? 2 : 1, ...(size.width < 500 ? { hasTouch: true } : {}) }), p = await c.newPage(), wrong = []; p.setDefaultTimeout(patient(8000)); p.on('pageerror', e => wrong.push(e.message)); p.on('console', m => { if (['error', 'warning'].includes(m.type())) wrong.push(m.text()); });
   t.after(async () => { await c.close(); assert.deepEqual(wrong, []); });
   await p.goto(site.url + '/t.html'); await p.evaluate(async o => { globalThis.M = await import('/gridlet/gridlet.js'); globalThis.L = (await import('/gridlet/gridlet-starters.js')).starters; globalThis.grid = await M.createGridlet(document.getElementById('g'), { assetBase: '/gridlet/', extensions: ['starters'], ...o }); }, options);
   const g = p.locator('grid-let'), d = g.getByRole('dialog'), press = name => g.getByRole('button', { name, exact: true }).click(), ok = async text => { await d.getByText(text).waitFor(); await d.getByRole('button', { name: 'OK', exact: true }).click(); await d.waitFor({ state: 'hidden' }); };
