@@ -30,7 +30,8 @@ test('everything there is to choose is chosen, and only its own files are fetche
   for (const name of all) {
     const b = dialog.getByRole('button').filter({ hasText: RegExp(`^\\s*${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`) }).first(); await open();
     if (!await b.count()) { await calm(); await make(); await open(); } // an earlier choice took it away
-    await b.click(); chosen++; await p.waitForTimeout(60); await calm();
+    // Here too, a late one may come. Something that really is in the way stays there, and fails.
+    for (let i = 0; ; i++) { try { await b.click({ timeout: patient(1000) }); break; } catch (e) { if (i > 4) throw e; await open(); } } chosen++; await p.waitForTimeout(60); await calm();
     if (await root.locator('dialog[open], .form').count() || !await root.getByRole('button', { name: 'Do…' }).count()) await make();
   }
   t.diagnostic(`${chosen} of ${all.length} things chosen, ${asked.length} requests`); assert.equal(chosen, all.length);

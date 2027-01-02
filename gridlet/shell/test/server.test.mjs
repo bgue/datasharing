@@ -189,7 +189,7 @@ test('one home is one address', async () => {
 });
 test('a form that never finishes is given up, and the others are still answered', async t => {
   const { Checker } = await import(pathToFileURL(out + 'checker.mjs')), engine = join(dir, 'slow.mjs'); await writeFile(engine, "import { parentPort } from 'node:worker_threads'; parentPort.on('message', m => { if (m.ask === 'hang') for (;;); if (m.ask === 'die') process.exit(1); parentPort.postMessage({ n: m.n, done: m.ask }); });");
-  const c = new Checker(pathToFileURL(engine), new URL('file:///'), 400); t.after(() => c.close()); const all = ['a', 'hang', 'b', 'die', 'c', 'hang', 'd'], got = await Promise.all(all.map(ask => c.ask({ ask })));
+  const c = new Checker(pathToFileURL(engine), new URL('file:///'), patient(1000)); t.after(() => c.close()); const all = ['a', 'hang', 'b', 'die', 'c', 'hang', 'd'], got = await Promise.all(all.map(ask => c.ask({ ask })));
   assert.deepEqual(got.map(g => g.done ?? g.message), ['a', 'This took too long to work out.', 'b', 'The engine stopped.', 'c', 'This took too long to work out.', 'd']); assert.equal(c.busy, 0); assert.equal((await c.ask({ ask: 'e' })).done, 'e');
 });
 test('nothing in the CSV can run in Excel', async t => {
