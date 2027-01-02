@@ -123,7 +123,9 @@ fn copy(live: &Live, from: &Range, to: &CellRef, what: &str) -> R<Vec<Op>> {
     }
     let mut ops = Vec::new();
     if what != "style" { target.contents(&contents, &mut ops); }
-    if what != "content" { target.styles(&styles, &mut ops); }
+    // Where people may only fill in, only what is in the cells comes along.
+    let shut = live.page(&to.sheet).is_some_and(|p| p.locked);
+    if what != "content" && !(shut && what == "all") { target.styles(&styles, &mut ops); }
     Ok(ops)
 }
 
@@ -278,7 +280,7 @@ fn fill(live: &Live, from: &Range, to: &Range) -> R<Vec<Op>> {
     let styles: Vec<Vec<_>> = (0..rows.len()).map(|i| (0..cols.len()).map(|j| at(i, j).1).collect()).collect();
     let mut ops = Vec::new();
     target.contents(&contents, &mut ops);
-    target.styles(&styles, &mut ops);
+    if !live.page(&to.sheet).is_some_and(|p| p.locked) { target.styles(&styles, &mut ops); }
     Ok(ops)
 }
 

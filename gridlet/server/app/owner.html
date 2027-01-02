@@ -17,8 +17,9 @@
     <form class="card" id="new">
       <h2>Share something</h2>
       <label>A file saved by Gridlet <input type="file" id="file" accept=".gridlet,.json,application/json"></label>
-      <div id="more" hidden><fieldset class="kinds"><label><input type="radio" name="kind" value="forms" checked>A form for others to fill in</label><label><input type="radio" name="kind" value="sheets">A sheet for others to read</label></fieldset><label>Which sheet <select id="which"></select></label><label>Title <input id="title" maxlength="200"></label><label>Open until (if left empty, until you close it) <input id="ends" type="date"></label><div id="look"></div><div class="row"><button class="key" id="share">Make a link</button></div></div>
+      <div id="more" hidden><fieldset class="kinds"><label><input type="radio" name="kind" value="forms" checked>A form for others to fill in</label><label><input type="radio" name="kind" value="sheets">A sheet for others to read</label><label><input type="radio" name="kind" value="tiny">A tiny sheet at a short address, which you can go on changing</label></fieldset><label>Which sheet <select id="which"></select></label><label>Title <input id="title" maxlength="200"></label><label>Open until (if left empty, until you close it) <input id="ends" type="date"></label><div id="look"></div><div class="row"><button class="key" id="share">Make a link</button></div></div>
     </form>
+    <form class="card" id="blank"><h2>Or start a tiny sheet</h2><p class="soft">An empty one, at a short address of its own. 200 rows and 30 columns are the most.</p><label>What is it called? <input id="called" maxlength="200" required></label><div class="row"><button class="key">Make it</button></div></form>
     <div id="list"></div>
   </section>
 </main>

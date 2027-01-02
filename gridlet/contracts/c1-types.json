@@ -19,7 +19,7 @@
 
  "Edge": {"width": "'thin'|'thick'|'double'", "colour": "string"},
  "Style": {"look?": "string|null", "font?": "string|null", "size?": "number|null", "bold?": "boolean|null", "italic?": "boolean|null", "underline?": "boolean|null", "strike?": "boolean|null",
-  "ink?": "string|null", "fill?": "string|null", "align?": "'left'|'centre'|'right'|null", "valign?": "'top'|'middle'|'bottom'|null", "wrap?": "boolean|null", "format?": "string|null",
+  "ink?": "string|null", "fill?": "string|null", "align?": "'left'|'centre'|'right'|null", "valign?": "'top'|'middle'|'bottom'|null", "wrap?": "boolean|null", "format?": "string|null", "locked?": "boolean|null",
   "top?": "Edge|null", "right?": "Edge|null", "bottom?": "Edge|null", "left?": "Edge|null"},
  "Condition": {"$tag": "is",
   "one_of": {"values": "Content[]"}, "equal": {"to": "Content"}, "not_equal": {"to": "Content"}, "more": {"than": "Content"}, "less": {"than": "Content"}, "at_least": {"than": "Content"}, "at_most": {"than": "Content"},
@@ -104,7 +104,7 @@
  "Change": {"sheet": "Id", "row": "RowId", "col": "ColId", "before": "Value", "after": "Value"},
  "OutlineColumn": {"at": "u32", "id": "ColId", "name?": "string", "px?": "u32", "rule?": "Source", "total?": "Source", "checks?": "Check[]", "keep?": "Condition", "beside?": "'folded'|'open'"},
  "RowHeight": {"at": "u32", "px": "u32"},
- "OutlineSheet": {"id": "Id", "name": "string", "headings": "u32", "frozenRows": "u32", "frozenCols": "u32", "dataRows": "u32", "shownRows": "u32", "nextRow": "u32", "nextCol": "u32", "hidden": "Run[]", "heights": "RowHeight[]", "usedRows": "u32", "usedCols": "u32", "find?": "Source", "locked?": "boolean", "columns": "OutlineColumn[]", "buttons": "Button[]"},
+ "OutlineSheet": {"id": "Id", "name": "string", "headings": "u32", "frozenRows": "u32", "frozenCols": "u32", "dataRows": "u32", "shownRows": "u32", "nextRow": "u32", "nextCol": "u32", "hidden": "Run[]", "heights": "RowHeight[]", "usedRows": "u32", "usedCols": "u32", "find?": "Source", "locked?": "boolean", "open?": "boolean", "columns": "OutlineColumn[]", "buttons": "Button[]"},
  "Outline": {"name": "string", "region": "string", "sheets": "OutlineSheet[]", "names": "NamedRange[]", "looks": "string[]", "canUndo": "boolean", "canRedo": "boolean", "listens?": "Listen[]"},
  "Listen": {"script": "Id", "handler": "string"},
  "Summary": {"count": "u32", "numbers": "u32", "sum?": "string", "average?": "string"},

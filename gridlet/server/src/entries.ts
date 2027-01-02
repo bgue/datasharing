@@ -131,7 +131,7 @@ export class Engine {
     }
     // Small enough for a tiny grid, with a named cell that isn't worked out, and so can be filled in.
     const tiny = height <= 200 && width <= 30 && names.some(({ at }) => at.sheet === s!.id && at.rows === 1 && at.cols === 1 && !this.ask({ ask: 'source', at: { sheet: at.sheet, row: at.row, col: at.col } }).text?.startsWith('='));
-    return { rows, end, sheet: s!, fields: columns.map((c, col) => ({ col, name: c.name, checks: c.checks, dated: c.checks.some(k => k.check === 'date') || c.kinds.length === 1 && c.kinds[0] === 'date', fixed: s!.columns.some(x => x.at === col && !!x.rule) })), about: { ...(tiny ? { tiny } : {}), rows: rows.length, examples: rows.slice(0, 2), columns: columns.map(({ name, kinds, problems, checks }, i) => {
+    return { rows, used: { rows: height, cols: width }, end, sheet: s!, fields: columns.map((c, col) => ({ col, name: c.name, checks: c.checks, dated: c.checks.some(k => k.check === 'date') || c.kinds.length === 1 && c.kinds[0] === 'date', fixed: s!.columns.some(x => x.at === col && !!x.rule) })), about: { ...(tiny ? { tiny } : {}), rows: rows.length, examples: rows.slice(0, 2), columns: columns.map(({ name, kinds, problems, checks }, i) => {
       const fixed = s!.columns.some(c => c.at === i && !!c.rule), list = listOf(checks), number = checks.find(c => c.check === 'number');
       return { name, type: kinds.length > 1 ? 'mixed' : kinds[0] ?? 'empty', ...(kinds.length > 1 ? { kinds } : {}), ...(fixed ? { worked_out: true as const } : {}), ...(list ? { values: list.values.slice(0, 100) } : {}), ...(number?.min === undefined ? {} : { min: number.min }), ...(number?.max === undefined ? {} : { max: number.max }), ...(problems ? { problems } : {}) };
     }) } };
@@ -157,6 +157,17 @@ export class Engine {
     const saved = this.ask({ ask: 'save' }).book!, table = this.table(); if (!table) throw new Bad('This sheet is full.');
     return { table, book: { ...saved, sheets: saved.sheets.map(s => ({ ...s, cells: s.cells.map(({ last: _, ...c }) => c) })) } };
   }
+  /** What somebody filled in who may only change cells that aren't locked. Only that is taken from theirs, and the engine refuses the rest. */
+  fill(old: Book, theirs: Book, now: number): Book {
+    valid(theirs); const was = old.sheets[0]!, is = theirs.sheets[0]; if (theirs.sheets.length !== 1 || !is || JSON.stringify([was.rowOrder, was.colOrder]) !== JSON.stringify([is.rowOrder, is.colOrder])) throw new Bad('Only cells that aren\'t locked can be changed here.');
+    const key = (c: Cell) => c.row * COLS + c.col, some = (c?: Cell) => c?.content && c.content.t !== 'blank' ? c.content : undefined, before = new Map(was.cells.map(c => [key(c), c])), after = new Map(is.cells.map(c => [key(c), c])), ops: Op[] = [];
+    for (const k of new Set([...before.keys(), ...after.keys()])) {
+      const a = some(before.get(k)), b = some(after.get(k)); if (JSON.stringify(a) === JSON.stringify(b)) continue; const row = place(was.rowOrder, Math.floor(k / COLS)), col = place(was.colOrder, k % COLS), at = { sheet: was.id, row, col, rows: 1, cols: 1 }; if (!(row >= 0 && col >= 0)) throw new Bad('That isn\'t a cell of this sheet.');
+      ops.push(b ? { op: 'set', at, cells: [[b]] } : { op: 'clear', at, what: 'content' }); if (ops.length > 10_000) throw new Bad('Too much was changed at once.');
+    }
+    this.load({ ...old, sheets: [{ ...was, locked: true, style: { ...was.style, locked: was.style?.locked ?? false } }] }); if (ops.length) this.ask({ ask: 'apply', tx: { id: 'f', by: 'user', label: '', now, seed: 1, ops } });
+    const { locked: _, style: __, ...sheet } = this.ask({ ask: 'save' }).book!.sheets[0]!; return { ...old, sheets: [{ ...sheet, ...(was.locked ? { locked: true } : {}), ...(was.style ? { style: was.style } : {}) }] };
+  }
   /** Only what the engine knows, and only the looks in use. */
   clean(book: Book): Book {
     this.load(book); const b = this.ask({ ask: 'save' }).book!, used = new Set<string>(), find = (x: unknown) => { JSON.stringify(x, (k, v) => { if (k === 'look' && typeof v === 'string' && !used.has(fold(v))) { used.add(fold(v)); find(b.looks.find(l => fold(l.name) === fold(v))); } return v; }); };
@@ -168,7 +179,7 @@ export class Engine {
   }
 }
 
-interface Table { about: About; rows: Json[][]; sheet: OutlineSheet; /** Where the next row goes. */ end: number; fields: { col: number; name: string; checks: Check[]; dated: boolean; fixed: boolean }[] }
+interface Table { about: About; rows: Json[][]; used: { rows: number; cols: number }; sheet: OutlineSheet; /** Where the next row goes. */ end: number; fields: { col: number; name: string; checks: Check[]; dated: boolean; fixed: boolean }[] }
 type Kind = 'empty' | 'text' | 'number' | 'boolean' | 'date' | 'mixed';
 interface Column { name: string; kinds: Kind[]; problems: number; checks: Check[] }
 /** What there is to know about a sheet's data without its rows. */

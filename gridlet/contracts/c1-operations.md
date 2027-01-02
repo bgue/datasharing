@@ -62,7 +62,11 @@ Types are in [c1-types.json](c1-types.json). This page says what they mean.
 | `script` | Creates, replaces or removes a script. It is stored even if it doesn't parse | `limit`: over 1,000,000 characters |
 | `setting` | Book name or region | `bad_value`: a region not in section 11 |
 
-**A locked sheet.** A transaction by `user` is refused with `locked` if it would change the cells, columns, rows, headings or name of a locked sheet, or remove it. Widths, filters, rows kept in view, buttons and the order of the sheets stay free. `undo` is refused with `locked` if the step to undo changed a locked sheet or a lock, whoever asks; so what a script has written there stays, and so does everything before it. The `undo` of a script takes back only what a person did, so it is never in the way.
+**Locked cells.** `locked` in a style marks cells: `true` is locked, `false` is open, and the strongest level counts, as for any other field. A transaction by `user` is refused with `locked` if it would change, move, clear, style or delete a cell marked `true`, give its column a rule, or sort a sheet that has one. A style that says nothing but `locked` is never refused on a sheet that isn't locked, so whoever can change the sheet can lock and unlock. In a range of more than 10,000 cells, any mark in it counts.
+
+On a locked sheet, `user` may still set and clear the content of cells marked `false`, and nothing else there. Copying and filling then leave the styles behind. The outline says `open` if there are such cells.
+
+**A locked sheet.** But for cells marked `false`, a transaction by `user` is refused with `locked` if it would change the cells, columns, rows, headings or name of a locked sheet, or remove it. Widths, filters, rows kept in view, buttons and the order of the sheets stay free. `undo` is refused with `locked` if the step to undo changed a locked sheet or a lock, whoever asks; so what a script has written there stays, and so does everything before it. The `undo` of a script takes back only what a person did, so it is never in the way.
 
 Formula text that doesn't parse **is stored**, and the cell shows a `parse` problem. It is never refused, because people must not lose what they typed. A cell's text is at most 32,767 characters and a formula 8,192: otherwise `limit`.
 

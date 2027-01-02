@@ -72,7 +72,7 @@ export class Beside {
         return { col: c.col, name: c.name ?? '', text: words, kind: is, formula: source[0] === '=' && is !== 'text' || source[0] === '=' && source !== words, source };
       }))]);
       const top = shown.place(layout.headings ?? 0), of = shown.place(layout.used.rows) - top;
-      this.sheet = sheet; this.draw({ row, title, parts, at: shown.place(row) - top, of, may: !g.editor.box.readOnly });
+      this.sheet = sheet; this.draw({ row, title, parts, at: shown.place(row) - top, of, may: !g.fixed });
     } catch { /* the sheet is going, or the worker has just been started again: the next news brings another look */ }
   }
 

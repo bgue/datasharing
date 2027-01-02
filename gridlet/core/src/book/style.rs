@@ -2,7 +2,7 @@
 use crate::c1::Style;
 
 macro_rules! fields {
-    ($with:ident) => { $with!{look, font, size, bold, italic, underline, strike, ink, fill, align, valign, wrap, format, top, right, bottom, left} };
+    ($with:ident) => { $with!{look, font, size, bold, italic, underline, strike, ink, fill, align, valign, wrap, format, locked, top, right, bottom, left} };
 }
 macro_rules! make {
     ($($f:ident),*) => {
@@ -31,6 +31,9 @@ macro_rules! make {
     };
 }
 fields!(make);
+/// Whether it says nothing but these: a lock, or how a number is written.
+pub(super) fn only_lock(s: &Style) -> bool { s.locked.is_some() && is_empty(&Style { locked: None, ..s.clone() }) }
+pub(super) fn only_format(s: &Style) -> bool { is_empty(&Style { format: None, ..s.clone() }) }
 
 /// A stored style after `change` is made to it. None when nothing is left.
 pub(super) fn changed(old: Option<&Style>, change: impl FnOnce(&mut Style)) -> Option<Style> {

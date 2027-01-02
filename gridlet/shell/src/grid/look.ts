@@ -72,6 +72,8 @@ button{cursor:pointer}
 .tots{bottom:0;margin-top:auto;font-weight:600}
 .tot,.tots .number{background-color:var(--paper);border-top:2px solid var(--ink);border-bottom:0}
 
+/* Locked. A fill of its own stays. */
+.shut{background-color:color-mix(in srgb,var(--ink) 7%,var(--paper))}
 /* Selection and problem marks use !important so that no host rule can hide them. */
 .in{background-image:linear-gradient(var(--tint) 0 0)!important}
 .on{background-image:none!important} /* the frame says it, and a fill would look like one of the book's */

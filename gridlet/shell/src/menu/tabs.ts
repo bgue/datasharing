@@ -42,7 +42,7 @@ export class Tabs {
     if (had) this.front()?.focus();
   }
   private menu() {
-    const b = this.front(); if (!b || this.g.editor.box.readOnly) return;
+    const b = this.front(); if (!b || this.g.fixed) return;
     const r = b.getBoundingClientRect(); this.needs.menu(r.left, r.top - 8, this.actions());
   }
   async add() {

@@ -613,7 +613,7 @@ fn content(r: &mut Random) -> Content {
 fn some_style(r: &mut Random) -> Style {
     let mut j = serde_json::Map::new();
     for _ in 0..1 + r.up_to(3) {
-        let (k, v) = r.pick(&[("bold", json!(true)), ("italic", json!(false)), ("ink", json!("#00ff00")), ("look", json!("Head")), ("size", json!(12)), ("top", json!({"width": "thin", "colour": "#000000"}))]);
+        let (k, v) = r.pick(&[("bold", json!(true)), ("italic", json!(false)), ("locked", json!(true)), ("ink", json!("#00ff00")), ("look", json!("Head")), ("size", json!(12)), ("top", json!({"width": "thin", "colour": "#000000"}))]);
         j.insert(k.into(), if r.chance(30) { Json::Null } else { v });
     }
     if r.chance(3) { j.insert("size".into(), json!(900)); }
@@ -843,7 +843,7 @@ fn random_copy_and_fill_give_operations_that_apply() {
             ops_for_fill(&l, &from, &to)
         };
         if let Ok(o) = made {
-            if let Err(e) = l.apply(&tx("m", o.clone())) { panic!("{:?} {} {o:?}", e.why, e.message); }
+            if let Err(e) = l.apply(&tx("m", o.clone())) { if e.why == Refusal::Locked { continue } panic!("{:?} {} {o:?}", e.why, e.message); }
         }
     }
 }

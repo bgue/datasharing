@@ -81,7 +81,9 @@ impl Live {
         for (i, op) in tx.ops.iter().enumerate() {
             let kept = self.locks(op);
             locked |= kept;
-            if kept && tx.by == By::User { self.roll_back(log); return Err(Refused { why: Refusal::Locked, op: i as u32, message: words::LOCKED.into() }) }
+            if tx.by == By::User {
+                if let Some(why) = if kept { Some(self.why_locked(op)) } else { self.holds_locked(op) } { self.roll_back(log); return Err(Refused { why: Refusal::Locked, op: i as u32, message: why.into() }) }
+            }
             if let Err(no) = self.op(op, &mut log) {
                 self.roll_back(log);
                 return Err(no.at(i as u32));
@@ -98,12 +100,54 @@ impl Live {
         let on = |id: &str| self.page(id).is_some_and(|p| p.locked);
         match op {
             Op::Lock { .. } => true,
-            Op::Set { at, .. } | Op::Clear { at, .. } | Op::Style { at, .. } | Op::When { at: Some(at), .. } => on(&at.sheet),
+            // Cells that are open there are for everyone to fill in.
+            Op::Set { at, .. } | Op::Clear { at, what: OpClearWhat::Content } => on(&at.sheet) && !self.all_open(at),
+            Op::Style { at, style } => on(&at.sheet) && !(style::only_format(style) && self.all_open(at)),
+            Op::Clear { at, .. } | Op::When { at: Some(at), .. } => on(&at.sheet),
             Op::Rule { sheet, .. } | Op::Total { sheet, .. } | Op::Insert { sheet, .. } | Op::Delete { sheet, .. } | Op::Sort { sheet, .. } | Op::Headings { sheet, .. } | Op::Check { sheet, .. } => on(sheet),
             Op::Name { target: Target::Sheet { sheet } | Target::Column { sheet, .. }, .. } => on(sheet),
             Op::Move { from, to } => on(&from.sheet) || on(&to.sheet),
             Op::Sheet { r#do: OpSheetDo::Remove, id, .. } => on(id),
             _ => false,
+        }
+    }
+    fn all_open(&self, at: &Range) -> bool {
+        self.cells_of(at).is_some_and(|mut all| all.all(|(r, c)| self.style(&at.sheet, r, c).locked == Some(Some(false))))
+    }
+    /// The places in it, unless there are too many to look at each.
+    fn cells_of(&self, at: &Range) -> Option<impl Iterator<Item = (u32, u32)>> {
+        let (row, col, rows, cols) = (at.row, at.col, at.rows?, at.cols?);
+        (u64::from(rows) * u64::from(cols) <= 10_000).then(|| (row..row.saturating_add(rows)).flat_map(move |r| (col..col.saturating_add(cols)).map(move |c| (r, c))))
+    }
+    /// Whether a cell in it is marked as locked. In a big one, whether anything there says so.
+    fn any_locked(&self, at: &Range) -> bool {
+        let yes = |s: &Option<Style>| s.as_ref().is_some_and(|s| s.locked == Some(Some(true)));
+        if let Some(mut all) = self.cells_of(at) { return all.any(|(r, c)| self.style(&at.sheet, r, c).locked == Some(Some(true))) }
+        let Some(p) = self.page(&at.sheet) else { return false };
+        let (rows, cols) = (at.rows.unwrap_or(ROWS), at.cols.unwrap_or(COLS));
+        let (row, col) = (if at.rows.is_none() { 0 } else { at.row }, if at.cols.is_none() { 0 } else { at.col });
+        yes(&p.style) || p.columns.values().any(|c| yes(&c.style) && p.cols.pos_of(c.id).is_some_and(|x| x >= col && x - col < cols))
+            || p.row_meta.values().any(|r| yes(&r.style) && p.rows.pos_of(r.id).is_some_and(|x| x >= row && x - row < rows))
+            || p.cells_in(row.min(ROWS), rows.min(ROWS - row.min(ROWS)), col, cols).into_iter().any(|(r, c)| p.cell(r, c).and_then(|d| d.style.as_deref()).is_some_and(|s| s.locked == Some(Some(true))))
+    }
+    /// For a person, on a sheet that isn't locked: whether this would change a cell that is.
+    fn holds_locked(&self, op: &Op) -> Option<&'static str> {
+        let of = |sheet: &str, row: bool, at: u32, count: u32| if row { Range { sheet: sheet.into(), row: at, col: 0, rows: Some(count), cols: None } } else { Range { sheet: sheet.into(), row: 0, col: at, rows: None, cols: Some(count) } };
+        let (at, yes) = match op {
+            Op::Style { style, .. } if style::only_lock(style) => return None,
+            Op::Set { at, .. } | Op::Clear { at, .. } | Op::Style { at, .. } => (at.clone(), self.any_locked(at)),
+            Op::Move { from, to } => (from.clone(), self.any_locked(from) || self.any_locked(&Range { sheet: to.sheet.clone(), row: to.row, col: to.col, rows: from.rows, cols: from.cols })),
+            Op::Delete { sheet, axis, at, count, .. } => { let r = of(sheet, *axis == OpDeleteAxis::Row, *at, *count); let yes = self.any_locked(&r); (r, yes) }
+            Op::Rule { sheet, column, .. } => { let r = of(sheet, false, self.col_at(sheet, *column)?, 1); let yes = self.any_locked(&r); (r, yes) }
+            Op::Sort { sheet, .. } => { let r = of(sheet, false, 0, COLS); let yes = self.any_locked(&r); (r, yes) }
+            _ => return None,
+        };
+        yes.then_some(if at.rows == Some(1) && at.cols == Some(1) { words::LOCKED_CELL } else { words::LOCKED_CELLS })
+    }
+    fn why_locked(&self, op: &Op) -> &'static str {
+        match op {
+            Op::Set { at, .. } | Op::Clear { at, .. } | Op::Style { at, .. } if self.page(&at.sheet).is_some_and(|p| p.has_open()) => if at.rows == Some(1) && at.cols == Some(1) { words::LOCKED_CELL } else { words::LOCKED_CELLS },
+            _ => words::LOCKED,
         }
     }
     /// Whether the last step may not be undone.
@@ -183,7 +227,7 @@ impl Live {
             let mut heights: Vec<RowHeight> = p.row_meta.values().filter_map(|r| Some(RowHeight { at: p.rows.pos_of(r.id)?, px: r.px? })).collect();
             crate::sort::by_number(&mut heights, |r| r.at.into());
             OutlineSheet {
-                id: p.id.clone(), name: p.name.clone(), headings: p.headings, frozenRows: p.frozen_rows, frozenCols: p.frozen_cols, find: p.find.clone(), locked: p.locked.then_some(true),
+                id: p.id.clone(), name: p.name.clone(), headings: p.headings, frozenRows: p.frozen_rows, frozenCols: p.frozen_cols, find: p.find.clone(), locked: p.locked.then_some(true), open: (p.locked && p.has_open()).then_some(true),
                 dataRows: first + count, shownRows: ROWS - hidden.len() as u32, nextRow: p.next_row, nextCol: p.next_col,
                 hidden: runs_of(hidden), heights, usedRows: p.last_content_row().map_or(0, |r| r + 1), usedCols: used_cols(&p.id),
                 columns, buttons: p.buttons.clone(),

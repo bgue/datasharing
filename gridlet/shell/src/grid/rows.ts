@@ -165,6 +165,7 @@ export class Rows {
         const kind = v!.kind[at]!, flags = v!.flags[at]!, style = v!.styles[v!.style[at]!] ?? PLAIN;
         if (kind) text = v!.text(at);
         if (!locked) css = cssOf(style);
+        if (style.locked ?? (layout.locked && layout.open)) cls += ' shut';
         if (style.look) part += ' ' + partOf(style.look);
         if (kind === KIND.number || kind === KIND.date) cls += ' num';
         else if (kind === KIND.problem && !echo) { cls += ' num bad'; part += ' problem'; css += 'color:var(--bad)!important;'; label = words.problemIs(text); text = words.problem; }

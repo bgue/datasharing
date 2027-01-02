@@ -15,7 +15,7 @@ after(async () => { await browser?.close(); site?.close(); });
 async function page(t, more = {}) {
   const ctx = await browser.newContext({ viewport: { width: 700, height: 700 }, locale: 'en-US', ...more }), p = await ctx.newPage(), errors = [], asked = []; t.after(() => ctx.close()); p.setDefaultTimeout(patient(8000)); p.on('pageerror', e => errors.push(String(e))); p.on('console', m => { if (m.type() === 'error') errors.push(m.text()); }); ctx.on('request', r => asked.push(r.url().split('/').at(-1)));
   await p.goto(site.url + '/t.html'); await p.evaluate(async () => { globalThis.M = await import('/gridlet/gridlet-tiny.js'); });
-  return { p, errors, asked, make: o => p.evaluate(async o => { globalThis.t = await M.createTiny(document.body, o); t.changes = []; t.addEventListener('change', e => t.changes.push(e.detail)); return t.values; }, o), values: () => p.evaluate(() => t.values), sees: (want) => p.waitForFunction(w => document.querySelector('tiny-grid').shadowRoot.querySelector('output').textContent === w, want) };
+  return { p, errors, asked, make: o => p.evaluate(async o => { globalThis.t = await M.createTiny(document.body, o); t.changes = []; t.addEventListener('change', e => t.changes.push(e.detail)); return t.values; }, o), values: () => p.evaluate(() => t.values), sees: (want) => p.waitForFunction(w => [...document.querySelector('tiny-grid').shadowRoot.querySelectorAll('output')].at(-1).textContent === w, want) };
 }
 const FIRST = { hours: 3, rate: 40, start: '2026-02-01', rush: false, note: null, price: 120 };
 
@@ -43,6 +43,10 @@ test('kept with a record: shown again at once without the engine, until someone 
   // Made up by someone: nothing of it is taken for anything but text.
   const bad = structuredClone(kept); bad.drawn.rows[0][0].t = '<img src=x onerror=alert(1)>'; bad.drawn.styles.push({ fill: 'url(//x)', ink: 'red;position:fixed' }); bad.drawn.rows[0][0].s = bad.drawn.styles.length - 1; await again.p.evaluate(async b => { t.remove(); globalThis.t = await M.createTiny(document.body, { book: b }); }, bad); assert.equal(await again.p.evaluate(() => t.shadowRoot.querySelectorAll('img').length + t.shadowRoot.querySelector('td').style.length), 0);
   const junk = structuredClone(kept); junk.drawn.rows = [[{ t: 5 }]]; assert.equal((await again.make({ book: junk })).price, 200);
+});
+test('a locked cell can\'t be filled in, though it has a name, and keeps what the page gave it', async t => {
+  const { p, make, sees } = await page(t), book = structuredClone(QUOTE); book.sheets[0].cells[3].style.locked = true; await make({ book, values: { rate: 50 } }); await sees('$150.00'); assert.equal(await p.getByRole('textbox').count(), 3); assert.equal(await p.getByRole('textbox', { name: 'rate' }).count(), 0); await p.getByLabel('hours').fill('4'); await sees('$200.00');
+  book.sheets[0].locked = true; book.sheets[0].cells[1].style = { locked: false }; await p.evaluate(async b => { t.remove(); globalThis.t = await M.createTiny(document.body, { book: b }); }, book); assert.equal(await p.getByRole('textbox').count(), 1, 'on a locked sheet only those that are open'); await p.getByLabel('hours').fill('2'); await sees('$80.00');
 });
 test('in plain HTML: an address, values, and a field of a form', async t => {
   const { p, errors } = await page(t); await p.evaluate(async () => { document.body.innerHTML = '<form><tiny-grid src="/quote.json" name="quote" fixed="rate, start" values=\'{"hours":"7","rush":"true","start":"2026-05-06"}\'></tiny-grid></form>'; globalThis.t = document.querySelector('tiny-grid'); await t.ready; });

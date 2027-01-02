@@ -16,7 +16,7 @@ import { words } from './words';
 /** What goes in and comes out, by the names of the cells. Dates are `2027-01-31`. Fit to be kept as JSON. */
 export type Values = Record<string, null | number | string | boolean>;
 export interface Calculated { values: Values; /** Why some can't be worked out. Those are null in `values`. */ problems: Record<string, string> }
-interface Cell { /** What it shows. */ t?: string; k?: number; s?: number; /** Its name, if it has one. */ n?: string; /** It can be filled in, and this is what to type: as `t`, if that is the same. */ in?: string | true }
+interface Cell { /** What it shows. */ t?: string; k?: number; s?: number; /** Its name, if it has one. */ n?: string; /** It can be filled in, and this is what to type: as `t`, if that is the same. */ in?: string | true; /** It is locked. */ l?: true }
 /** As a tiny grid looked, so that it can be shown again at once. */
 export interface Drawn extends Calculated { rows: Cell[][]; titles?: string[]; styles: Style[] }
 /** What `save()` gives: one piece of JSON to keep with your record. */
@@ -104,9 +104,10 @@ class Engine {
       this.#shown = { ...now, rows: [], styles: [], ...(titles ? { titles: Array.from({ length: cols }, (_, c) => s.columns.find(x => x.at === c)?.name ?? '') } : {}) };
       const seen = new Promise<void>(done => { this.#take = v => {
         const d = this.#shown!; d.styles = v.styles.map(({ format, ...x }) => x as Style); // the text has its format already
+        const shut = (i: number) => v.styles[v.style[i]!]?.locked ?? !!s.locked;
         for (let r = 0; r < v.rows; r++) if (v.rowAt[r]! < rows) d.rows.push(Array.from({ length: Math.min(cols, v.cols) }, (_, c) => {
           const i = r * v.cols + c, p = here.find(p => p.row === v.rowAt[r] && p.col === c), t = v.text(i), source = p && sources.get(p);
-          return { ...(t ? { t } : {}), ...(v.kind[i] ? { k: v.kind[i]! } : {}), ...(v.style[i] ? { s: v.style[i]! } : {}), ...(p ? { n: p.name } : {}), ...(source !== undefined && !(v.flags[i]! & Flag.formula) ? { in: source === t ? true as const : source } : {}) };
+          return { ...(t ? { t } : {}), ...(v.kind[i] ? { k: v.kind[i]! } : {}), ...(v.style[i] ? { s: v.style[i]! } : {}), ...(p ? { n: p.name } : {}), ...(source !== undefined && !(v.flags[i]! & Flag.formula) ? { in: source === t ? true as const : source, ...(shut(i) ? { l: true as const } : {}) } : {}) };
         }));
         this.#take = null; done();
       }; });
@@ -194,7 +195,7 @@ export class TinyGrid extends HTMLElement {
     try { this.#in?.setFormValue(JSON.stringify(this.#values)); const at = wrong === undefined ? undefined : this.#cells.get([...this.#wrong.keys()][0]!); this.#in?.setValidity(at ? { badInput: true } : {}, wrong, at); } catch { /* not in a form */ }
   }
   #show(d: Drawn) {
-    this.#drawn = d; this.#values = d.values; const o = this.#options, may = (c: Cell) => c.in !== undefined && !o.readOnly && !o.fixed?.some(f => same(f, c.n!));
+    this.#drawn = d; this.#values = d.values; const o = this.#options, may = (c: Cell) => c.in !== undefined && !c.l && !o.readOnly && !o.fixed?.some(f => same(f, c.n!));
     const shape = JSON.stringify([d.titles, d.rows.map(r => r.map(c => [may(c) && c.k === KIND.bool, may(c), c.n]))]);
     // The same elements again, or whoever is typing would lose their place.
     if (shape !== this.#shape) { this.#shape = shape; this.#build(d, may); }

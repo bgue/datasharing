@@ -1,5 +1,5 @@
 // A small server for Gridlet: shares a form by link and keeps what people hand in. See README.md.
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import http from 'node:http';
@@ -16,13 +16,13 @@ import { address, EVERY, Passing } from './passing.mjs';
 import { Store } from './store.mjs';
 
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', wasm: 'application/wasm' };
-const FILES = ['gridlet.js', 'gridlet-worker.js', 'gridlet_core.wasm', 'gridlet_scripts.wasm', 'gridlet_core.js', 'gridlet-fallback.js', 'gridlet-windows.js', 'gridlet-search.js', 'gridlet-forms.js', 'gridlet-questions.js', 'gridlet-files.js', 'gridlet-excel.js', 'gridlet-beside.js', 'gridlet-tiny.js'], APP = ['tiny.html', 'tiny.js', 'sheet.html', 'sheet.js', 'form.html', 'form.js', 'owner.html', 'owner.js', 'app.css'];
+const FILES = ['gridlet.js', 'gridlet-worker.js', 'gridlet_core.wasm', 'gridlet_scripts.wasm', 'gridlet_core.js', 'gridlet-fallback.js', 'gridlet-windows.js', 'gridlet-search.js', 'gridlet-forms.js', 'gridlet-questions.js', 'gridlet-files.js', 'gridlet-excel.js', 'gridlet-beside.js', 'gridlet-tiny.js'], APP = ['g.html', 'g.js', 'tiny.html', 'tiny.js', 'sheet.html', 'sheet.js', 'form.html', 'form.js', 'owner.html', 'owner.js', 'app.css'];
 const POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; img-src data: blob:; worker-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'";
 /** Entries made before a form ended still count if they come soon after: a tablet may have been offline. */
 const LATE = 14 * 864e5;
 const MB = 1024 * 1024;
 /** `answers`: an entry without its photos. `held`: all entries of one form. `coming`, `each`: what is on its way in at one time, from everyone and from one address. `sent`: photos from one address in an hour. */
-export const LIMITS = { entry: 30 * MB, answers: 256 * 1024, photo: 2 * MB, book: 30 * MB, coming: 300 * MB, each: 120 * MB, sent: 300 * MB, rows: 50, adding: 1000, entries: 100_000, held: 2048 * MB, connections: 1000, idle: 60_000, life: 30 * 60_000, waiting: 200, perMinute: 120, tries: 10 };
+export const LIMITS = { entry: 30 * MB, answers: 256 * 1024, photo: 2 * MB, book: 30 * MB, tiny: MB / 2, tinyRows: 200, tinyCols: 30, coming: 300 * MB, each: 120 * MB, sent: 300 * MB, rows: 50, adding: 1000, entries: 100_000, held: 2048 * MB, connections: 1000, idle: 60_000, life: 30 * 60_000, waiting: 200, perMinute: 120, tries: 10 };
 
 class Say extends Error { constructor(status, body, headers = {}) { super(String(status)); Object.assign(this, { status, body: typeof body === 'string' ? { message: body } : body, headers }); } }
 /** So many a minute (or another span) for each address, and as many at once. */
@@ -156,7 +156,8 @@ export async function start({ data, port = 8080, host = '127.0.0.1', proxy = fal
   const when = v => { if (v === undefined || v === null) return null; if (!Number.isSafeInteger(v) || v < 0) throw new Say(400, 'That isn\'t a time.'); return v; };
   /** Sheets that anyone with the link can read. */
   async function ownSheets(q, a, path) {
-    const [, id, what, tid] = /^sheets\/([\w-]{22})(?:\/(tokens|added)(?:\/([\w-]{22}))?)?$/.exec(path) ?? [], s = id && store.sheet(id); if (path !== 'sheets' && !s) throw new Say(404, 'There is no such sheet.');
+    const [, id, what, tid] = /^sheets\/([\w-]{22}|[\w-]{12})(?:\/(tokens|added|edit)(?:\/([\w-]{22}))?)?$/.exec(path) ?? [], s = id && store.sheet(id); if (path !== 'sheets' && !s) throw new Say(404, 'There is no such sheet.');
+    if (what === 'edit') { if (q.method !== 'POST' || tid || !s.small) throw new Say(405, 'Not that.'); return send(q, a, 200, { edit: store.newEdit(id) }); }
     if (what === 'added') { if (q.method !== 'GET' || tid) throw new Say(405, 'Not that.'); return send(q, a, 200, { columns: store.version(id)?.about?.columns.map(c => c.name) ?? [], added: store.added(id) }); }
     if (what === 'tokens') {
       if (q.method === 'DELETE' && tid) { if (!store.dropToken(id, tid)) throw new Say(404, 'It isn\'t there.'); return send(q, a, 200, {}); } if (q.method === 'GET' && !tid) return send(q, a, 200, { tokens: store.tokens(id) }); if (q.method !== 'POST' || tid) throw new Say(405, 'Not that.');
@@ -165,7 +166,7 @@ export async function start({ data, port = 8080, host = '127.0.0.1', proxy = fal
     }
     if (id) { if (q.method === 'DELETE') { store.dropSheet(id); laid.delete(id); return send(q, a, 200, {}); } if (q.method !== 'POST') throw new Say(405, 'Not that.'); const b = await body(q, most.book);
       if (b.book !== undefined) {
-        if (s.part === null) throw new Say(409, 'This link is from an older server. Make a new link for the new file.');
+        if (s.small) throw new Say(409, 'Change a tiny sheet at its own address.'); if (s.part === null) throw new Say(409, 'This link is from an older server. Make a new link for the new file.');
         return oneByOne(id, async () => {
           // Rows that apps added aren't in the owner's file, or only if they took them over. Only the owner knows.
           const added = store.howMany(id); if (added && !b.look && b.added !== 'keep' && b.added !== 'drop') throw new Say(409, { message: `Apps have added ${added === 1 ? '1 row' : `${added} rows`}. Say whether to keep them: "added" is "keep" or "drop".`, added });
@@ -177,11 +178,38 @@ export async function start({ data, port = 8080, host = '127.0.0.1', proxy = fal
       }
       store.setSheet(id, b.closed === undefined ? s.closed : b.closed === true, b.ends === undefined ? s.ends : when(b.ends)); return send(q, a, 200, {}); }
     if (q.method === 'GET') return send(q, a, 200, { sheets: store.sheets() }); if (q.method !== 'POST') throw new Say(405, 'Not that.');
-    const b = await body(q, most.book); if (b.sheet !== null && typeof b.sheet !== 'string') throw new Say(400, 'Say which sheet, or null for all.');
+    const b = await body(q, most.book); if (b.tiny) return makeTiny(q, a, b); if (b.sheet !== null && typeof b.sheet !== 'string') throw new Say(400, 'Say which sheet, or null for all.');
     const ends = when(b.ends), got = await sharer.ask({ ask: 'copy', book: b.book, sheet: b.sheet, look: !!b.look }); if (!got.done) throw unshared(got);
     const { notes, size } = got.done, title = (typeof b.title === 'string' && b.title.trim() || got.done.title || 'Sheet').slice(0, 200); if (b.look) return send(q, a, 200, { title, notes, size });
     return send(q, a, 201, { id: store.lay({ ...got.done, title, sheet: b.sheet, ends }), title, notes, size });
   }
+  /** Whether a sheet is small enough to stand at a short address and be saved again and again. */
+  const fits = got => {
+    if (!got.done) throw unshared(got); const { size, used, sheets } = got.done; if (sheets !== 1) throw new Say(422, 'A tiny sheet is one sheet. Choose which.');
+    if (!used || used.rows > most.tinyRows || used.cols > most.tinyCols || size > most.tiny) throw new Say(413, `This is too big for a tiny sheet. ${most.tinyRows} rows, ${most.tinyCols} columns and ${most.tiny / 1024} KB are the most.`); return got.done;
+  };
+  const EMPTY = title => ({ gridlet: '0.1', name: title, region: '', looks: [], names: [], scripts: [], sheets: [{ id: 's1', name: 'Sheet 1', rowOrder: [{ from: 0, count: 1048576 }], colOrder: [{ from: 0, count: 16384 }], nextRow: 1048576, nextCol: 16384, headings: 0, frozenRows: 0, frozenCols: 0, hidden: [], rows: [], whens: [], buttons: [], columns: [], cells: [] }] });
+  /** A small spreadsheet at a short address, `/g/<12 letters>`. It answers with the key for changing it, which is only said now. */
+  async function makeTiny(q, a, b) {
+    if (b.sheet !== undefined && b.sheet !== null && typeof b.sheet !== 'string') throw new Say(400, 'Say which sheet, or null if there is only one.'); const ends = when(b.ends), name = typeof b.title === 'string' ? b.title.trim().slice(0, 200) : '';
+    const done = fits(await sharer.ask({ ask: 'copy', book: b.book ?? { ...EMPTY(name || 'Sheet'), region: typeof b.region === 'string' ? b.region.slice(0, 20) : 'en-US' }, sheet: b.sheet ?? null, look: !!b.look })), title = name || (done.title || 'Sheet').slice(0, 200), { notes, size } = done; if (b.look) return send(q, a, 200, { title, notes, size });
+    const edit = randomBytes(18).toString('base64url'); return send(q, a, 201, { id: store.lay({ ...done, title, sheet: null, ends, edit }), edit, title, notes, size });
+  }
+  /** Saved back to its address by someone with the key, if nobody saved a newer one meanwhile. */
+  async function saveTiny(q, a, id, s) {
+    const ip = who(q), wait = pace.take(ip); if (wait) throw slow(wait); const maker = !!q.headers.authorization || !s.fill, others = q.headers['x-others']; if (maker) editor(q, id); if (others !== undefined && (!maker || !['read', 'change'].includes(others))) throw new Say(400, 'X-Others is "read" or "change", and only whoever has the key can say so.'); const match = q.headers['if-match']; if (!match) throw new Say(428, 'Send If-Match with the ETag you got, or nobody would notice that somebody else has saved a newer one.');
+    const book = await body(q, most.tiny + 64 * 1024, maker); if (waitingToAdd >= 20) throw new Say(503, 'Busy.', { 'Retry-After': '5' }); waitingToAdd++;
+    try {
+      await oneByOne(id, async () => {
+        const stale = () => { const now = store.sheet(id); if (!now || over(now)) throw new Say(410, 'This sheet isn\'t shared any more.'); if (!maker && !now.fill) throw new Say(403, 'This sheet is only for reading now.'); if (match !== '*' && match.replace(/^W\//, '') !== tagOf(id)) throw new Say(412, 'Somebody else has saved a newer one. Get it first, or send its ETag to replace it.', { ETag: tagOf(id) }); }; stale();
+        const done = fits(await sharer.ask(maker ? { ask: 'copy', book, sheet: null } : { ask: 'fill', data: store.sheetData(id), book, now: today() })); stale();
+        // The rows that apps added are in the one it was made from, so they aren't kept apart any longer.
+        const version = store.renew(id, done, { letGo: store.howMany(id) > 0, ...(others ? { fill: others === 'change' } : {}) }); laid.delete(id); send(q, a, 200, { version, notes: done.notes, size: done.size }, { ETag: tagOf(id) });
+      });
+    } finally { waitingToAdd--; }
+  }
+  const tagOf = id => `"${store.version(id)?.n ?? 0}-${store.sheet(id).made}-gridlet"`;
+  const editor = (q, id) => { const key = /^Bearer (\S{1,200})$/.exec(q.headers.authorization ?? '')?.[1]; if (!key || !store.mayEdit(id, key)) { const wait = tries.take(who(q)); throw wait ? slow(wait) : new Say(401, 'Changing this sheet needs its key, sent as "Authorization: Bearer <key>".', { 'WWW-Authenticate': 'Bearer' }); } };
   /** The last few that were asked for, compressed. Everyone gets the same bytes. */
   const laid = new Map(), LAID = 64 * MB;
   const lie = id => { let b = laid.get(id); laid.delete(id); laid.set(id, b ??= store.sheetData(id)); let all = 0; for (const x of laid.values()) all += x.length; for (const [k, x] of laid) { if (all <= LAID || k === id) break; laid.delete(k); all -= x.length; } return b; };
@@ -250,14 +278,16 @@ export async function start({ data, port = 8080, host = '127.0.0.1', proxy = fal
   let waitingToAdd = 0;
   /** `/s/<sheet>.md`, `.json` and `.csv`, `.gridlet` for the sheet itself, and with `@3` in front one that never changes. Anyone with the address may read it, from any page. */
   async function forApps(q, a, url, id, fixed, kind) {
-    a.setHeader('Access-Control-Allow-Origin', '*'); a.setHeader('Access-Control-Expose-Headers', 'ETag, Retry-After');
-    if (q.method === 'OPTIONS') { a.writeHead(204, { 'Access-Control-Allow-Methods': fixed ? 'GET, HEAD' : 'GET, HEAD, POST', 'Access-Control-Allow-Headers': 'Authorization, Content-Type, Idempotency-Key, If-None-Match, Cache-Control', 'Access-Control-Max-Age': '86400' }); return a.end(); }
+    a.setHeader('Access-Control-Allow-Origin', '*'); a.setHeader('Access-Control-Expose-Headers', 'ETag, Retry-After, X-Title, X-Others');
+    if (q.method === 'OPTIONS') { a.writeHead(204, { 'Access-Control-Allow-Methods': fixed ? 'GET, HEAD' : id.length === 12 ? 'GET, HEAD, POST, PUT' : 'GET, HEAD, POST', 'Access-Control-Allow-Headers': 'Authorization, If-Match, X-Others, Content-Type, Idempotency-Key, If-None-Match, Cache-Control', 'Access-Control-Max-Age': '86400' }); return a.end(); }
     // An address ends up in lists of what was opened, and is passed on. A token must not.
     if (['token', 'key', 'access_token', 'auth'].some(k => url.searchParams.has(k))) throw new Say(400, 'Never put a token in an address. Send it as "Authorization: Bearer <token>", and ask the owner for a new one, as this one may have been seen.');
-    const adds = q.method === 'POST' && !fixed && kind === 'json'; if (!adds && q.method !== 'GET' && q.method !== 'HEAD') throw new Say(405, 'Rows can be read here, and added with a token. Nothing else.', { Allow: fixed || kind !== 'json' ? 'GET, HEAD' : 'GET, HEAD, POST' });
-    const s = store.sheet(id); if (!s) throw new Say(404, 'There is no such sheet.'); if (over(s)) throw new Say(410, 'This sheet isn\'t shared any more.'); if (adds) return addRows(q, a, id, s); const wait = opening.take(who(q)); if (wait) throw slow(wait);
+    const adds = q.method === 'POST' && !fixed && kind === 'json', puts = q.method === 'PUT' && !fixed && kind === 'gridlet' && id.length === 12; if (!adds && !puts && q.method !== 'GET' && q.method !== 'HEAD') throw new Say(405, 'Rows can be read here, and added with a token. Nothing else.', { Allow: fixed || kind !== 'json' ? 'GET, HEAD' : 'GET, HEAD, POST' });
+    const s = store.sheet(id); if (!s) throw new Say(404, 'There is no such sheet.'); if (over(s)) throw new Say(410, 'This sheet isn\'t shared any more.'); if (adds) return addRows(q, a, id, s); if (puts) return saveTiny(q, a, id, s); const wait = opening.take(who(q)); if (wait) throw slow(wait);
     if (kind === 'gridlet') {
-      if (fixed) throw new Say(404, 'Of earlier versions only the data is kept.'); const headers = { 'Cache-Control': 'private, no-cache', ETag: `"${s.made}-gridlet"`, 'Cross-Origin-Resource-Policy': 'cross-origin', Vary: 'Accept-Encoding', 'Content-Type': 'application/json; charset=utf-8' };
+      // Said on opening, not only when somebody wants to save.
+      if (q.headers.authorization && s.small) editor(q, id);
+      if (fixed) throw new Say(404, 'Of earlier versions only the data is kept.'); const headers = { 'Cache-Control': 'private, no-cache', ETag: tagOf(id), 'X-Title': encodeURIComponent(s.title), ...(s.small ? { 'X-Others': s.fill ? 'change' : 'read' } : {}), 'Cross-Origin-Resource-Policy': 'cross-origin', Vary: 'Accept-Encoding', 'Content-Type': 'application/json; charset=utf-8' };
       if ((q.headers['if-none-match'] ?? '').replace(/^W\//, '') === headers.ETag) { a.writeHead(304, headers); return a.end(); } return whole(q, a, lie(id), headers);
     }
     const v = store.version(id, fixed && +fixed); if (!v) throw fixed ? new Say(404, 'There is no such version, or not any more.') : new Say(409, 'This link is from an older server. Its owner can share the sheet again.');
@@ -265,7 +295,7 @@ export async function start({ data, port = 8080, host = '127.0.0.1', proxy = fal
     const number = (k, none) => { const t = url.searchParams.get(k); if (t === null) return none; if (!/^\d{1,9}$/.test(t)) throw new Say(400, `${k} must be a whole number, 0 or more.`); return +t; };
     const takes = !fixed && store.tokens(id).some(t => t.ends === null || t.ends > Date.now()), from = Math.min(number('from', 0), v.about.rows), count = Math.min(number('count', v.about.rows), v.about.rows - from), headers = { 'Cache-Control': fixed ? 'private, max-age=31536000, immutable' : 'private, no-cache', ETag: `"${v.n}-${kind}-${from}-${count}${kind === 'md' && takes ? '-adds' : ''}"`, 'Cross-Origin-Resource-Policy': 'cross-origin', Vary: 'Accept-Encoding' };
     if ((q.headers['if-none-match'] ?? '').split(/\s*,\s*/).some(t => t.replace(/^W\//, '') === headers.ETag)) { a.writeHead(304, headers); return a.end(); }
-    if (kind === 'md') { const host = /^[\w.:[\]-]{1,253}$/.test(q.headers.host ?? '') ? q.headers.host : 'localhost', scheme = proxy && /^https?$/.test(q.headers['x-forwarded-proto'] ?? '') ? q.headers['x-forwarded-proto'] : proxy ? 'https' : 'http'; return send(q, a, 200, briefing(v, `${scheme}://${host}/s/${id}`, takes), { ...headers, 'Content-Type': 'text/markdown; charset=utf-8' }); }
+    if (kind === 'md') { const host = /^[\w.:[\]-]{1,253}$/.test(q.headers.host ?? '') ? q.headers.host : 'localhost', scheme = proxy && /^https?$/.test(q.headers['x-forwarded-proto'] ?? '') ? q.headers['x-forwarded-proto'] : proxy ? 'https' : 'http'; return send(q, a, 200, briefing(v, `${scheme}://${host}/${s.small ? 'g' : 's'}/${id}`, takes), { ...headers, 'Content-Type': 'text/markdown; charset=utf-8' }); }
     const small = /\bgzip\b/.test(q.headers['accept-encoding'] ?? ''), rows = store.rows(id, v.n, from, count), text = kind === 'csv' ? table(v, rows) : jsonOf(v, rows, { from, count });
     a.writeHead(200, { ...headers, 'Content-Type': kind === 'csv' ? 'text/csv; charset=utf-8' : 'application/json; charset=utf-8', ...(small ? { 'Content-Encoding': 'gzip' } : {}) }); if (q.method === 'HEAD') return a.end();
     return pipeline(Readable.from(text), ...(small ? [createGzip({ level: 4 })] : []), a).catch(() => a.destroy());
@@ -278,6 +308,9 @@ export async function start({ data, port = 8080, host = '127.0.0.1', proxy = fal
   /** The page of a sheet names the address for assistants, for one that was given this address. */
   const page = (q, a, id) => { const v = store.version(id); return send(q, a, 200, served.get('app/sheet.html').bytes.toString().replace(/<!--apps-->/g, () => v?.about ? `<link rel="alternate" type="text/markdown" href="/s/${id}.md">` : '').replace(/<!--for-->/g, () => v?.about ? `<p class="apps"><a href="/s/${id}.md">For apps and assistants</a></p>` : ''), { 'Content-Type': TYPES.html, 'Cache-Control': 'no-cache' }); };
 
+  /** A tiny sheet asks for nothing secret, and only changes with a key that the other site would have to know. So any site may show it in a frame. */
+  const framed = a => a.setHeader('Content-Security-Policy', POLICY.replace("frame-ancestors 'none'", 'frame-ancestors *'));
+
   async function route(q, a) {
     let url; try { url = new URL(q.url, 'http://x'); } catch { throw new Say(400, 'That isn\'t an address.'); }
     const path = url.pathname, get = q.method === 'GET' || q.method === 'HEAD';
@@ -285,10 +318,11 @@ export async function start({ data, port = 8080, host = '127.0.0.1', proxy = fal
     if (get && served.has(path.slice(1)) && !path.endsWith('.html')) return file(q, a, path.slice(1));
     if (get && (path === '/' || path === '/owner')) return file(q, a, 'app/owner.html');
     if (path.startsWith('/api/')) return owner(q, a, path.slice(5), url);
-    const [, did, fixed, kind] = /^\/s\/([\w-]{22})(?:@([1-9]\d{0,8}))?\.(md|json|csv|gridlet)$/.exec(path) ?? []; if (did) return forApps(q, a, url, did, fixed, kind);
-    const tiny = /^\/t\/([\w-]{22})$/.exec(path)?.[1];
-    // It asks for nothing secret and changes nothing here, so other sites may show it in a frame.
-    if (tiny) { if (!get) throw new Say(405, 'Not that.'); a.setHeader('Content-Security-Policy', POLICY.replace("frame-ancestors 'none'", 'frame-ancestors *')); return file(q, a, 'app/tiny.html', store.sheet(tiny) ? 200 : 404); }
+    const [, did, fixed, kind] = /^\/(?:s(?=\/[\w-]{22}[@.])|g(?=\/[\w-]{12}[@.]))\/([\w-]+)(?:@([1-9]\d{0,8}))?\.(md|json|csv|gridlet)$/.exec(path) ?? []; if (did) return forApps(q, a, url, did, fixed, kind);
+    const g = /^\/g\/([\w-]{12})$/.exec(path)?.[1];
+    if (g) { if (!get) throw new Say(405, 'Not that.'); framed(a); return file(q, a, 'app/g.html', store.sheet(g)?.small ? 200 : 404); }
+    const tiny = /^\/t\/([\w-]{22}|[\w-]{12})$/.exec(path)?.[1];
+    if (tiny) { if (!get) throw new Say(405, 'Not that.'); framed(a); return file(q, a, 'app/tiny.html', store.sheet(tiny) ? 200 : 404); }
     const [, sid, sbook] = /^\/s\/([\w-]{22})(\/book)?$/.exec(path) ?? [];
     if (sid) {
       const s = store.sheet(sid); if (!get) throw new Say(405, 'Not that.'); if (!sbook) return s ? page(q, a, sid) : file(q, a, 'app/sheet.html', 404); if (!s) throw new Say(404, 'There is no such sheet.'); if (over(s)) throw new Say(410, 'This sheet isn\'t shared any more.');

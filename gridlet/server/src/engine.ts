@@ -11,7 +11,7 @@ const FORM = 4 * 1024 * 1024;
 /** So many rows are kept together. The same number is in store.mjs. */
 const PART = 2000, BOOK = 30 * 1024 * 1024;
 const engine = Engine.start(async f => { const b = await readFile(new URL(f, (workerData as { files: string }).files)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer; });
-type Ask = { n: number } & ({ ask: 'share'; book: Book; sheet: string } | { ask: 'copy'; book: Book; sheet: string | null; look?: boolean; rows?: Record<string, Json>[]; now?: number } | { ask: 'append'; data: Uint8Array; rows: Record<string, Json>[]; now: number } | { ask: 'check'; book: Book; sheet: string; rows: RowIn[]; now: number });
+type Ask = { n: number } & ({ ask: 'share'; book: Book; sheet: string } | { ask: 'copy'; book: Book; sheet: string | null; look?: boolean; rows?: Record<string, Json>[]; now?: number } | { ask: 'fill'; data: Uint8Array; book: Book; now: number } | { ask: 'append'; data: Uint8Array; rows: Record<string, Json>[]; now: number } | { ask: 'check'; book: Book; sheet: string; rows: RowIn[]; now: number });
 let line: Promise<void> = Promise.resolve();
 parentPort!.on('message', (m: Ask) => {
   line = line.then(async () => {
@@ -24,12 +24,12 @@ parentPort!.on('message', (m: Ask) => {
         const text = JSON.stringify(book), parts: Uint8Array[] = []; if (t && !look) for (let i = 0; i < t.rows.length; i += PART) parts.push(small(JSON.stringify(t.rows.slice(i, i + PART))));
         return { size: Buffer.byteLength(text), data: small(text), about: t && t.about, parts };
       };
-      if (m.ask === 'copy' || m.ask === 'append') {
+      if (m.ask === 'copy' || m.ask === 'append' || m.ask === 'fill') {
         // `rows` with a copy: those that came in by themselves, to go below the newer file too.
-        const made = m.ask === 'copy' ? await e.copy(m.book, m.sheet) : { book: JSON.parse(brotliDecompressSync(m.data).toString('utf8')) as Book, notes: [] }; let { book } = made, t: ReturnType<Engine['table']>;
-        if (m.rows?.length) { const r = e.append(book, m.rows, m.now ?? 0); if ('problems' in r) return parentPort!.postMessage({ n: m.n, done: r }); ({ book, table: t } = r); } else t = book.sheets.length === 1 ? e.table() : null;
+        const made = m.ask === 'copy' ? await e.copy(m.book, m.sheet) : m.ask === 'fill' ? await e.copy(e.fill(JSON.parse(brotliDecompressSync(m.data).toString('utf8')) as Book, m.book, m.now), null) : { book: JSON.parse(brotliDecompressSync(m.data).toString('utf8')) as Book, notes: [] }; let { book } = made, t: ReturnType<Engine['table']>;
+        if (m.ask !== 'fill' && m.rows?.length) { const r = e.append(book, m.rows, m.now ?? 0); if ('problems' in r) return parentPort!.postMessage({ n: m.n, done: r }); ({ book, table: t } = r); } else t = book.sheets.length === 1 ? e.table() : null;
         const done = whole(book, t, m.ask === 'copy' && m.look); if (m.ask === 'append' && done.size > BOOK) throw new Bad('This sheet is full. 30 MB is the most.');
-        return parentPort!.postMessage({ n: m.n, done: { ...done, title: book.name, notes: made.notes } });
+        return parentPort!.postMessage({ n: m.n, done: { ...done, title: book.name, notes: made.notes, sheets: book.sheets.length, used: t && t.used } });
       }
       const out = outgoing(m.book, m.sheet); out.book = e.clean(out.book); const questions = await e.questions(out.book, out.sheet); if (!questions.length) throw new Bad('That sheet has no named columns, so there is nothing to ask.'); if (JSON.stringify(out.book).length > FORM) throw new Bad('The other sheets that this form needs are too big. A form may bring 4 MB.');
       parentPort!.postMessage({ n: m.n, done: { ...out, questions } });

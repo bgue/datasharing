@@ -36,6 +36,8 @@ export interface Layout {
   name: string;
   /** Only scripts and the host change it. */
   locked?: boolean;
+  /** It is locked, but some of its cells may be filled in. */
+  open?: boolean;
   /** Only columns that have something to say, in order of position. */
   columns: ColumnInfo[];
   /** Rows with a height of their own, in order of position. */

@@ -78,11 +78,13 @@ export async function actions(g: Grid, around: Around): Promise<Action[]> {
     const from = toRef(sheet, at);
     await g.send({ ask: 'type_all', at: g.scene.shown.blocks({ top: at.row + 1, bottom: s.dataRows - 1, left: col, right: col }).map(b => toRange(sheet, b)), from, text: await port.source(from) });
   }, ['cell']);
-  if (one && place === 'cell' && !g.scene.locked && at.row >= s.headings) {
+  if (one && place === 'cell' && at.row >= s.headings) {
     const was = names.find(({ at: a }) => a.sheet === sheet && a.row === at.row && a.col === col && a.rows === 1 && a.cols === 1)?.name ?? '';
     act(was ? words.renameCell(was) : words.nameCell, () => around.nameCell(at, was));
     if (was) act(words.unname(`"${was}"`), () => change(words.labels.name, { op: 'name', target: { target: 'range', name: was }, to: null }));
   }
+  const shut = g.shut(at);
+  act((shut ? words.unlock : words.lock)(!sel.many), async () => { const r = await change(words.labels.lock, ...g.ranges().map((at): Op => ({ op: 'style', at, style: { locked: !shut } }))); if (r?.say === 'done') g.notes.show(shut ? words.unlocked : words.locked, undo); });
   if (one && place === 'cell' && sel.many) act(words.fillRest, () => {
     // What is there at the start is the pattern: `1, 2` goes on with 3. With no blanks after it, the first row or column is.
     const { rows } = g, tall = r.bottom > r.top, end = tall ? r.bottom : r.right, begin = tall ? r.top : r.left;
@@ -114,7 +116,7 @@ export async function actions(g: Grid, around: Around): Promise<Action[]> {
     if (px) act(words.fit, () => change(words.labels.width, { op: 'size', sheet, axis: 'column', at: col, count: 1, px: g.plain(px) }));
   }
   under('column');
-  const top = async () => { if (topIsHeadings(g, s) && !g.editor.box.readOnly) await change(words.labels.headings, { op: 'headings', sheet, rows: 1 }); };
+  const top = async () => { if (topIsHeadings(g, s) && !g.fixed) await change(words.labels.headings, { op: 'headings', sheet, rows: 1 }); };
   if (around.search) act(words.searchRows, async () => { await top(); around.search!((await around.outline()).sheet); }, ['all'], undefined, true);
   under('top');
   if (s.headings || topIsWords(g, s)) act(s.headings ? words.noHeadings : words.headings, () => change(words.labels.headings, { op: 'headings', sheet, rows: s.headings ? 0 : 1 }));
@@ -157,7 +159,7 @@ export async function actions(g: Grid, around: Around): Promise<Action[]> {
   out.push({ label: addresses ? words.hideAddresses : words.showAddresses, safe: true, run: () => g.put({ addresses: !addresses }) });
   if (s.columns.some(c => c.name)) out.push({ label: titles ? words.hideTitles : words.showTitles, safe: true, run: () => g.put({ titles: !titles }) });
   under('look');
-  return g.editor.box.readOnly ? out.filter(a => a.safe) : out;
+  return g.fixed ? out.filter(a => a.safe) : out;
 }
 
 /** Folds away what stands beside the sheet, or opens it in the grid too. */

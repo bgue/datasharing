@@ -85,6 +85,32 @@ curl https://gridlet.example.org/s/8fK2….json \
 
 Use the same `Idempotency-Key` when you send the same rows again, and they are added once. 1,000 rows at a time are the most.
 
+## Tiny sheets
+
+A small spreadsheet with an address of its own, such as `https://…/g/k3Jx_9aQz2Lm`. On your page, choose **Make it** for an empty one, or share a file as a tiny sheet.
+
+| Who | What they can do |
+|---|---|
+| You, with the link that ends in `#edit=…` | Change everything, and save it at the same address. Keep this link to yourself |
+| Others, with the link | Read it |
+| Others, if you tick **Others may change what isn't locked** | Change those cells and save them too |
+
+- **You say what is locked:** select it, then **Do… → Lock these cells**. It turns grey. Ticking the box without locking anything lets others change every cell.
+- The server holds them to it. From others it takes only what is in cells that aren't locked, whatever their browser sends.
+- **200 rows, 30 columns and 512 KB are the most**, and it is one sheet. Scripts and buttons are left out.
+- If two people save at once, the second is told, and chooses between the two.
+- There is no list of who changed what yet. Of the last 20 versions the data is kept, at `/g/<sheet>@<number>.json`.
+- Everything else works as for a shared sheet: `.json`, `.csv` and `.md` for apps, tokens for adding rows, `/t/<sheet>` as a calculator, and any page may show it in a frame.
+
+For developers, the address is enough:
+
+| | |
+|---|---|
+| `GET /g/<sheet>.gridlet` | The sheet, with its `ETag` |
+| `PUT /g/<sheet>.gridlet` | Saves it back. Needs `If-Match` with that `ETag`, and answers 412 if somebody else was faster. `Authorization: Bearer <key>` is what stands behind `#edit=`. Without it, only cells that aren't locked can change, if others may. With it, `X-Others: change` or `read` says so |
+| `POST /api/sheets` | `{ tiny: true, title?, book?, sheet?, ends? }` makes one and gives `{ id, edit }`. The key is never shown again |
+| `POST /api/sheets/<sheet>/edit` | A new key. The one before stops working |
+
 ## A calculator by link
 
 Give the cells that people may fill in a name (**Do… → Name this cell…**), and the answers too. Share that one sheet, and choose **Copy as a calculator**. Whoever opens the link sees only those few cells, fills them in, and can copy a link with their numbers in it.

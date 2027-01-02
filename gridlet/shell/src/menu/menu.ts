@@ -43,7 +43,7 @@ export class Menu {
   /** What has become of the sheets and the rows. */
   learn(sheets: Sheets, seen: number, rows: number, searched: boolean) { this.sheets = sheets; this.tabs.show(sheets); this.strip.show(seen, rows, searched); }
   /** Folds columns away beside the sheet, or opens them. */
-  fold(on: boolean) { if (!this.g.editor.box.readOnly) void fold(this.g, on); }
+  fold(on: boolean) { if (!this.g.fixed) void fold(this.g, on); }
   /** Saves a copy to a file, where that is switched on. */
   copy() { void this.around.files().find(a => a.label === words.saveCopy)?.run(); }
   private do(from: HTMLDialogElement, a: Action) { from.close(); this.g.focus(); void a.run(); }

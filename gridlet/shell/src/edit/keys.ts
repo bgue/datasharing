@@ -67,6 +67,7 @@ export class Keys {
       if (cmd) this.jump(step[0], step[1], e.shiftKey); else this.move(step[0], step[1], e.shiftKey);
       return true;
     }
+    if (k.length === 1 && !cmd && !e.altKey && k !== ' ') g.tellShut();
     const first = shown.row(0), end = { row: Math.max(0, layout.used.rows - 1), col: Math.max(0, layout.used.cols - 1) };
     const to = (p: Pos) => { if (e.shiftKey) { sel.extend(p, null); g.look(p); } else g.go(p); return true; };
     if (cmd && !e.altKey) switch (k.toLowerCase()) {

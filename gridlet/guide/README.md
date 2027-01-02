@@ -139,6 +139,8 @@ For a calculation inside a quote, an order or an article. It looks like a part o
 
 **A cell with a name can be filled in. A cell with a name and a formula is an answer.** Everything else is text around them.
 
+**Lock what must stay as it is:** select it, then **Do… → Lock these cells**. A locked cell can't be filled in, whether it has a name or not. That goes for a whole Gridlet too.
+
 **In a form it is one of the fields:** `<tiny-grid name="quote" …>` sends `{"hours":3,"rate":40,"price":120}`. While something in it is wrong, the form can't be sent.
 
 **Check on your server what matters.** Whoever sends the form can send any price.

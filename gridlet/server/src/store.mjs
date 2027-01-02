@@ -5,6 +5,8 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 const hash = text => createHash('sha256').update(text).digest();
 /** 128 random bits: nobody finds one by trying. */
 export const random = () => randomBytes(16).toString('base64url');
+/** For a tiny sheet: 72 bits in 12 letters. Short enough to read out, and still nobody finds one by trying, as the server answers only so often. */
+const short = () => randomBytes(9).toString('base64url');
 
 /** So many rows are kept together. The same number is in engine.ts. */
 const PART = 2000;
@@ -27,6 +29,10 @@ export class Store {
     if (!db.prepare('SELECT 1 FROM pragma_table_info(\'forms\') WHERE name = \'browse\'').get()) db.exec('ALTER TABLE forms ADD COLUMN browse INTEGER NOT NULL DEFAULT 0');
     // Which sheet of a file it was, as JSON. Not known for those from before, so a newer file can't take their place.
     if (!db.prepare('SELECT 1 FROM pragma_table_info(\'sheets\') WHERE name = \'part\'').get()) db.exec('ALTER TABLE sheets ADD COLUMN part TEXT');
+    // What the link for changing a tiny sheet hashes to. Only those have one.
+    if (!db.prepare('SELECT 1 FROM pragma_table_info(\'sheets\') WHERE name = \'edit\'').get()) db.exec('ALTER TABLE sheets ADD COLUMN edit BLOB');
+    // Whether everyone with the link may change what isn't locked in it.
+    if (!db.prepare('SELECT 1 FROM pragma_table_info(\'sheets\') WHERE name = \'fill\'').get()) db.exec('ALTER TABLE sheets ADD COLUMN fill INTEGER NOT NULL DEFAULT 0');
     const q = sql => db.prepare(sql);
     this.q = {
       tokens: q('SELECT id, name, made, ends, used FROM tokens WHERE sheet = ? ORDER BY made'), token: q('SELECT id, name, ends FROM tokens WHERE sheet = ? AND hash = ?'), addToken: q('INSERT INTO tokens (id, sheet, name, hash, made, ends) VALUES (?, ?, ?, ?, ?, ?)'), dropToken: q('DELETE FROM tokens WHERE sheet = ? AND id = ?'), use: q('UPDATE tokens SET used = ? WHERE id = ?'),
@@ -40,9 +46,9 @@ export class Store {
       held: q('SELECT count(*) AS n, coalesce(sum(length(CAST(rows AS BLOB))), 0) + (SELECT coalesce(sum(length(data)), 0) FROM photos WHERE entry IN (SELECT n FROM entries WHERE form = ?1)) AS bytes FROM entries WHERE form = ?1'), list: q('SELECT n, came, saved, rows FROM entries WHERE form = ? AND n > ? ORDER BY n LIMIT ?'), forget: q('DELETE FROM entries WHERE form = ? AND n = ?'), forgetMany: q('DELETE FROM entries WHERE form = ? AND came BETWEEN ? AND ?'),
       passes: q('SELECT form, kind, state FROM passes'), pass: q('INSERT INTO passes VALUES (?, ?, ?) ON CONFLICT (form, kind) DO UPDATE SET state = excluded.state'), dropPass: q('DELETE FROM passes WHERE form = ? AND kind = ?'), after: q('SELECT count(*) AS n FROM entries WHERE form = ? AND n > ?'), newest: q('SELECT coalesce(max(n), 0) AS n FROM entries WHERE form = ?'),
       snap: q('INSERT INTO photos VALUES (?, ?, ?)'), photo: q('SELECT data FROM photos WHERE entry = ? AND name = ? AND entry IN (SELECT n FROM entries WHERE form = ?)'),
-      lay: q('INSERT INTO sheets (id, title, notes, size, data, made, ends, part) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'), renew: q('UPDATE sheets SET notes = ?, size = ?, data = ?, made = ? WHERE id = ?'), version: q('SELECT n, made, title, about FROM versions WHERE sheet = ?1 AND n = coalesce(?2, (SELECT max(n) FROM versions WHERE sheet = ?1))'), addVersion: q('INSERT INTO versions VALUES (?, ?, ?, ?, ?)'), addPart: q('INSERT INTO parts VALUES (?, ?, ?, ?)'), part: q('SELECT data FROM parts WHERE sheet = ? AND n = ? AND part = ?'), old: q('DELETE FROM versions WHERE sheet = ? AND n <= ?'),
-      sheet: q('SELECT id, title, size, made, ends, closed, part FROM sheets WHERE id = ?'), data: q('SELECT data FROM sheets WHERE id = ?'),
-      sheets: q('SELECT id, title, notes, size, made, ends, closed, part, (SELECT max(n) FROM versions WHERE sheet = sheets.id) AS version, (SELECT about IS NOT NULL FROM versions WHERE sheet = sheets.id ORDER BY n DESC LIMIT 1) AS forApps, (SELECT coalesce(json_extract(about, \'$.tiny\'), 0) FROM versions WHERE sheet = sheets.id ORDER BY n DESC LIMIT 1) AS tiny FROM sheets ORDER BY made DESC, rowid DESC'), setSheet: q('UPDATE sheets SET closed = ?, ends = ? WHERE id = ?'), dropSheet: q('DELETE FROM sheets WHERE id = ?'),
+      lay: q('INSERT INTO sheets (id, title, notes, size, data, made, ends, part, edit) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'), edits: q('SELECT edit FROM sheets WHERE id = ?'), setFill: q('UPDATE sheets SET fill = ? WHERE id = ?'), setEdit: q('UPDATE sheets SET edit = ? WHERE id = ?'), renew: q('UPDATE sheets SET notes = ?, size = ?, data = ?, made = ? WHERE id = ?'), version: q('SELECT n, made, title, about FROM versions WHERE sheet = ?1 AND n = coalesce(?2, (SELECT max(n) FROM versions WHERE sheet = ?1))'), addVersion: q('INSERT INTO versions VALUES (?, ?, ?, ?, ?)'), addPart: q('INSERT INTO parts VALUES (?, ?, ?, ?)'), part: q('SELECT data FROM parts WHERE sheet = ? AND n = ? AND part = ?'), old: q('DELETE FROM versions WHERE sheet = ? AND n <= ?'),
+      sheet: q('SELECT id, title, size, made, ends, closed, part, edit IS NOT NULL AS small, fill FROM sheets WHERE id = ?'), data: q('SELECT data FROM sheets WHERE id = ?'),
+      sheets: q('SELECT id, title, notes, size, made, ends, closed, part, edit IS NOT NULL AS small, fill, (SELECT max(n) FROM versions WHERE sheet = sheets.id) AS version, (SELECT about IS NOT NULL FROM versions WHERE sheet = sheets.id ORDER BY n DESC LIMIT 1) AS forApps, (SELECT coalesce(json_extract(about, \'$.tiny\'), 0) FROM versions WHERE sheet = sheets.id ORDER BY n DESC LIMIT 1) AS tiny FROM sheets ORDER BY made DESC, rowid DESC'), setSheet: q('UPDATE sheets SET closed = ?, ends = ? WHERE id = ?'), dropSheet: q('DELETE FROM sheets WHERE id = ?'),
     };
   }
   /** The owner's key, once: only what it hashes to is kept. */
@@ -95,13 +101,13 @@ export class Store {
   photo(form, n, name) { const p = this.q.photo.get(n, name, form); return p && Buffer.from(p.data.buffer, p.data.byteOffset, p.data.byteLength); }
 
   /** A sheet to read. `data` is its book, compressed. */
-  lay({ title, sheet, notes, size, data, ends, about, parts }) {
-    const id = random(), made = Date.now(); this.#whole(() => { this.q.lay.run(id, title, JSON.stringify(notes), size, data, made, ends ?? null, JSON.stringify(sheet)); this.#version(id, 1, made, title, about, parts); }); return id;
+  lay({ title, sheet, notes, size, data, ends, about, parts, edit }) {
+    const id = edit ? short() : random(), made = Date.now(); this.#whole(() => { this.q.lay.run(id, title, JSON.stringify(notes), size, data, made, ends ?? null, JSON.stringify(sheet), edit ? hash(edit) : null); this.#version(id, 1, made, title, about, parts); }); return id;
   }
   /** A newer one at the same address. Gives its number. Of earlier ones only the data is kept, for `@3.json`, and only so many. */
-  renew(id, { notes, size, data, about, parts }, { came, letGo = false, keep = 20 } = {}) {
+  renew(id, { notes, size, data, about, parts }, { came, letGo = false, fill, keep = 20 } = {}) {
     const made = Date.now(), { title } = this.q.sheet.get(id), n = (this.q.version.get(id, null)?.n ?? 0) + 1;
-    this.#whole(() => { this.q.renew.run(JSON.stringify(notes ?? this.sheets().find(s => s.id === id).notes), size, data, made, id); this.#version(id, n, made, title, about, parts); this.q.old.run(id, n - keep); if (letGo) this.q.letGo.run(id); if (came) { this.q.putAdded.run(id, came.key, made, came.token.name, came.rows.length, n, JSON.stringify(came.rows)); this.q.use.run(made, came.token.id); } }); if (letGo) this.#gone({ changes: 1 }); return n;
+    this.#whole(() => { this.q.renew.run(JSON.stringify(notes ?? this.sheets().find(s => s.id === id).notes), size, data, made, id); this.#version(id, n, made, title, about, parts); this.q.old.run(id, n - keep); if (letGo) this.q.letGo.run(id); if (fill !== undefined) this.q.setFill.run(+fill, id); if (came) { this.q.putAdded.run(id, came.key, made, came.token.name, came.rows.length, n, JSON.stringify(came.rows)); this.q.use.run(made, came.token.id); } }); if (letGo) this.#gone({ changes: 1 }); return n;
   }
   /** What an app may add rows with. Shown once: only what it hashes to is kept. */
   newToken(sheet, name, ends) { const token = 'grid_' + randomBytes(24).toString('base64url'), id = random(); this.q.addToken.run(id, sheet, name, hash(token), Date.now(), ends ?? null); return { id, token }; }
@@ -121,6 +127,9 @@ export class Store {
   *rows(id, n, from, count) {
     for (let at = from, end = from + count; at < end;) { const d = this.q.part.get(id, n, Math.floor(at / PART))?.data; if (!d) return; const p = JSON.parse(brotliDecompressSync(d).toString('utf8')).slice(at % PART, at % PART + end - at); if (!p.length) return; yield p; at += p.length; }
   }
+  /** For a link that can change a tiny sheet. The one before stops working. */
+  newEdit(id) { const key = randomBytes(18).toString('base64url'); this.q.setEdit.run(hash(key), id); return key; }
+  mayEdit(id, key) { const kept = this.q.edits.get(id)?.edit; return !!kept && timingSafeEqual(Buffer.from(kept), hash(key)); }
   sheet(id) { const s = this.q.sheet.get(id); return s && { ...s, closed: !!s.closed }; }
   sheetData(id) { const d = this.q.data.get(id).data; return Buffer.from(d.buffer, d.byteOffset, d.byteLength); }
   sheets() { return this.q.sheets.all().map(s => ({ ...s, tokens: this.tokens(s.id), added: this.howMany(s.id), notes: JSON.parse(s.notes), closed: !!s.closed })); }

@@ -222,7 +222,7 @@ impl<M: Machine> Engine<M> {
 }
 pub(super) fn format(s: &Style) -> Option<&str> { s.format.as_ref()?.as_deref() }
 pub(super) fn nothing() -> Style {
-    Style { look: None, font: None, size: None, bold: None, italic: None, underline: None, strike: None, ink: None, fill: None, align: None, valign: None, wrap: None, format: None, top: None, right: None, bottom: None, left: None }
+    Style { look: None, font: None, size: None, bold: None, italic: None, underline: None, strike: None, ink: None, fill: None, align: None, valign: None, wrap: None, format: None, locked: None, top: None, right: None, bottom: None, left: None }
 }
 /// A value to look at. Lists don't come here.
 pub(super) fn borrow(v: &Out) -> V<'_> {

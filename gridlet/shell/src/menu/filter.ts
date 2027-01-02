@@ -23,7 +23,7 @@ export class Strip {
 }
 export async function showAll(g: Grid, s: OutlineSheet) {
   const kept = s.columns.filter(c => c.keep);
-  if (!g.editor.box.readOnly) return g.apply(words.labels.showAll, [...(s.find ? [{ op: 'find', sheet: s.id, src: null, hidden: [] } satisfies Op] : []), ...kept.map(c => ({ op: 'filter', sheet: s.id, column: c.id, keep: null, hidden: [] } satisfies Op))]);
+  if (!g.fixed) return g.apply(words.labels.showAll, [...(s.find ? [{ op: 'find', sheet: s.id, src: null, hidden: [] } satisfies Op] : []), ...kept.map(c => ({ op: 'filter', sheet: s.id, column: c.id, keep: null, hidden: [] } satisfies Op))]);
   // Where nothing may be changed, this may all the same.
   if (s.find) await g.send({ ask: 'find_by', sheet: s.id, src: null }); for (const c of kept) await g.send({ ask: 'filter_by', sheet: s.id, column: c.id, keep: null });
 }

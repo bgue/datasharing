@@ -24,7 +24,7 @@ export type Value =
   | { t: 'list'; rows: number; cols: number; v: Value[] };
 export type ProblemCode = 'div0' | 'not_number' | 'not_yes_no' | 'not_date' | 'group' | 'name' | 'gone' | 'none' | 'number' | 'loop' | 'spill' | 'input' | 'parse' | 'function' | 'limit' | 'stale';
 export interface Edge { width: 'thin' | 'thick' | 'double'; colour: string }
-export interface Style { look?: string | null; font?: string | null; size?: number | null; bold?: boolean | null; italic?: boolean | null; underline?: boolean | null; strike?: boolean | null; ink?: string | null; fill?: string | null; align?: 'left' | 'centre' | 'right' | null; valign?: 'top' | 'middle' | 'bottom' | null; wrap?: boolean | null; format?: string | null; top?: Edge | null; right?: Edge | null; bottom?: Edge | null; left?: Edge | null }
+export interface Style { look?: string | null; font?: string | null; size?: number | null; bold?: boolean | null; italic?: boolean | null; underline?: boolean | null; strike?: boolean | null; ink?: string | null; fill?: string | null; align?: 'left' | 'centre' | 'right' | null; valign?: 'top' | 'middle' | 'bottom' | null; wrap?: boolean | null; format?: string | null; locked?: boolean | null; top?: Edge | null; right?: Edge | null; bottom?: Edge | null; left?: Edge | null }
 export type Condition =
   | { is: 'one_of'; values: Content[] }
   | { is: 'equal'; to: Content }
@@ -130,7 +130,7 @@ export interface Asked { row: number; col: number; is: 'hidden' | 'fixed' | 'nee
 export interface Change { sheet: Id; row: RowId; col: ColId; before: Value; after: Value }
 export interface OutlineColumn { at: number; id: ColId; name?: string; px?: number; rule?: Source; total?: Source; checks?: Check[]; keep?: Condition; beside?: 'folded' | 'open' }
 export interface RowHeight { at: number; px: number }
-export interface OutlineSheet { id: Id; name: string; headings: number; frozenRows: number; frozenCols: number; dataRows: number; shownRows: number; nextRow: number; nextCol: number; hidden: Run[]; heights: RowHeight[]; usedRows: number; usedCols: number; find?: Source; locked?: boolean; columns: OutlineColumn[]; buttons: Button[] }
+export interface OutlineSheet { id: Id; name: string; headings: number; frozenRows: number; frozenCols: number; dataRows: number; shownRows: number; nextRow: number; nextCol: number; hidden: Run[]; heights: RowHeight[]; usedRows: number; usedCols: number; find?: Source; locked?: boolean; open?: boolean; columns: OutlineColumn[]; buttons: Button[] }
 export interface Outline { name: string; region: string; sheets: OutlineSheet[]; names: NamedRange[]; looks: string[]; canUndo: boolean; canRedo: boolean; listens?: Listen[] }
 export interface Listen { script: Id; handler: string }
 export interface Summary { count: number; numbers: number; sum?: string; average?: string }

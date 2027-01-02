@@ -35,7 +35,7 @@ export class Editor {
     const { box } = this, fx = g.line.input;
     this.quiet(true);
     // `beforeinput` comes before the letter, so the cell is in view and the box can be seen by the time it lands.
-    box.addEventListener('beforeinput', () => { if (!this.open) this.begin(); });
+    box.addEventListener('beforeinput', e => { if (box.readOnly) return e.preventDefault(); if (!this.open) this.begin(); });
     for (const input of [box, fx]) {
       input.addEventListener('compositionstart', () => { this.composing = true; if (!this.open) input === box ? this.begin() : this.start('line'); });
       input.addEventListener('keydown', e => { const o = this.open; if ((e as KeyboardEvent).key === 'Backspace' && o && !o.typed && o.was === undefined && !input.value) o.eaten++; });
@@ -81,7 +81,7 @@ export class Editor {
   }
   /** Opens the active cell for editing what it holds, or `text` if given. */
   start(via: Open['via'], text?: string) {
-    if (this.open) return;
+    if (this.open) return; if (this.box.readOnly) this.g.tellShut();
     const { g } = this, now = text ?? g.source, open: Open = this.open = { at: g.sel.active, via, typed: false, was: g.source, eaten: 0 };
     if (via === 'cell') {
       this.switching = true; this.quiet(false);

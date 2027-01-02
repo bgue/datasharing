@@ -126,7 +126,7 @@ export class Grid {
       if (n.news === 'note') this.notes.show(n.message, n.stays ? { label: words.hide, run: () => {} } : undefined, n.stays);
       else if (n.news === 'state') this.state(n);
       else if (n.news === 'layout') this.relayout(n.layout);
-      else if (n.view.sheet === this.scene.layout.sheet) { this.scene.view = n.view; this.settleEchoes(); this.rows.weigh(); this.render(true); if (JSON.stringify(this.rows.peek(this.sel.active)) !== this.known) this.know(); }
+      else if (n.view.sheet === this.scene.layout.sheet) { this.scene.view = n.view; this.settleEchoes(); this.rows.weigh(); this.render(true); this.allow(); if (JSON.stringify(this.rows.peek(this.sel.active)) !== this.known) this.know(); }
       else this.scene.view = null; // the old view's buffer has gone back
     }));
     this.normal = this.tall() || this.normal; this.learn();
@@ -193,11 +193,17 @@ export class Grid {
   /** Goes back to what the core knows, for example after a width was refused. */
   settle() { this.scene.layout = this.port.layout(); this.learn(); }
   private state(news: Extract<News, { news: 'state' }>) { this.told = news; this.allow(); }
+  /** People may not do more here than fill in, if that. */
+  get fixed() { return !this.told.editable || !!this.scene.layout.locked; }
+  /** Whether a cell is locked, as far as the screen knows. */
+  shut(p: Pos) { const { locked, open } = this.scene.layout, mark = this.rows.peek(p)?.style.locked; return mark ?? (!!locked && !!open && !!this.rows.peek(p)); }
+  /** Says why nothing happens. */
+  tellShut() { if (this.editor.box.readOnly && this.told.editable && !this.told.banner) this.notes.show(this.shut(this.sel.active) ? words.lockedCell : words.locked); }
   /** What may be done on the sheet that is shown, and what is said above it. */
   private allow() {
-    const { locked } = this.scene.layout, editable = this.told.editable && !locked, banner = this.told.banner ?? (locked && this.told.editable ? { message: words.locked, action: undefined } : null);
-    const now = JSON.stringify([editable, banner]); if (now === this.allowed && !banner?.action) return; this.allowed = now;
-    for (const input of [this.editor.box, this.line.input]) input.readOnly = !editable;
+    const { locked: all, open } = this.scene.layout, locked = all && !open, editable = this.told.editable && !locked, cell = editable && !this.shut(this.sel.active), banner = this.told.banner ?? (locked && this.told.editable ? { message: words.locked, action: undefined } : null);
+    const now = JSON.stringify([editable, cell, banner]); if (now === this.allowed && !banner?.action) return; this.allowed = now;
+    for (const input of [this.editor.box, this.line.input]) input.readOnly = !cell;
     this.table.setAttribute('aria-readonly', String(!editable));
     this.handle.classList.toggle('off', !editable); this.line.undo.hidden = !editable;
     this.banner.replaceChildren();
@@ -395,7 +401,7 @@ export class Grid {
   look(show: Pos | null = null, how?: { rows?: boolean; cols?: boolean }) {
     const { sel } = this;
     if (show) this.reveal(show, how);
-    if (this.page.h > 0) this.render();
+    if (this.page.h > 0) this.render(); this.allow();
     this.editor.name(this.rows.name(this.wasActive !== cellName(sel.active)));
     if (this.wasActive !== cellName(sel.active)) { this.wasActive = cellName(sel.active); this.source = undefined; this.notes.leave(); this.know(); }
     const n = sel.many ? sel.count(this.scene.shown) : 1;

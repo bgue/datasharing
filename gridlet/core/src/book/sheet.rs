@@ -171,6 +171,14 @@ impl Page {
         self.last.set(Some(found));
         found
     }
+    /// Whether any of its cells is open to people while the sheet is locked.
+    pub fn has_open(&self) -> bool {
+        let yes = |s: Option<&Style>| s.is_some_and(|s| s.locked == Some(Some(false)));
+        if yes(self.style.as_ref()) || self.columns.values().any(|c| yes(c.style.as_ref())) || self.row_meta.values().any(|r| yes(r.style.as_ref())) { return true }
+        let (mut at, mut found) = ((0, 0), false);
+        while !found && self.cells.some(&mut at, &mut |_, _, d| found |= yes(d.style.as_deref())) {}
+        found
+    }
     /// First data row and how many.
     pub fn data(&self) -> (u32, u32) {
         match self.last_content_row() {

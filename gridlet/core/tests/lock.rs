@@ -72,3 +72,42 @@ fn a_script_writes_there_for_good_and_knows_who_is_signed_in() {
     t.ask(tx("api", "f", json!([{"op": "set", "at": at("s1"), "cells": [[{"t": "formula", "src": {"text": "user()", "dialect": "patter"}}]]}])));
     assert!(t.show("A1").starts_with('!'), "{}", t.show("A1"));
 }
+
+fn only(t: &mut T, row: u32, col: u32, rows: Json, cols: Json, style: Json, by: &str, id: &str) -> Reply { t.say(tx(by, id, json!([{"op": "style", "at": {"sheet": "s1", "row": row, "col": col, "rows": rows, "cols": cols}, "style": style}]))) }
+#[test]
+fn a_locked_cell_stays_as_it_is_and_the_others_do_not() {
+    let mut t = two();
+    t.typed("A1", "1"); t.typed("A2", "2"); t.typed("B1", "x");
+    only(&mut t, 0, 0, json!(1), json!(1), json!({"locked": true}), "user", "lock");
+    let cell = |row: u32| json!({"sheet": "s1", "row": row, "col": 0});
+    assert_eq!(refused(&mut t, json!({"ask": "type", "at": cell(0), "text": "5"})), "This cell is locked.");
+    for r in [
+        tx("user", "a", json!([{"op": "clear", "at": {"sheet": "s1", "row": 0, "col": 0, "rows": null, "cols": 1}, "what": "content"}])), tx("user", "b", json!([{"op": "move", "from": at("s1"), "to": {"sheet": "s2", "row": 3, "col": 0}}])), tx("user", "b2", json!([{"op": "move", "from": at("s2"), "to": cell(0)}])),
+        tx("user", "c", json!([{"op": "delete", "sheet": "s1", "axis": "row", "at": 0, "count": 1, "ids": [{"from": 1048576, "count": 1}]}])), tx("user", "c2", json!([{"op": "delete", "sheet": "s1", "axis": "column", "at": 0, "count": 1, "ids": [{"from": 16384, "count": 1}]}])),
+        tx("user", "d", json!([{"op": "style", "at": at("s1"), "style": {"bold": true, "locked": false}}])), json!({"ask": "sort_by", "sheet": "s1", "by": [{"column": 0, "down": true}]}), json!({"ask": "paste", "at": cell(0), "cells": [["5"], ["6"]]}),
+        tx("user", "e", json!([{"op": "rule", "sheet": "s1", "column": 0, "src": {"text": "1", "dialect": "patter"}}])),
+    ] { refused(&mut t, r); }
+    t.typed("A2", "3"); t.ask(json!({"ask": "undo"})); t.ask(tx("user", "f", json!([{"op": "insert", "sheet": "s1", "axis": "row", "at": 0, "count": 1, "ids": [{"from": 1048576, "count": 1}]}])));
+    refused(&mut t, json!({"ask": "type", "at": cell(1), "text": "5"}));
+    // The program and scripts may, and who made it can open it again.
+    t.ask(tx("api", "g", json!([{"op": "set", "at": {"sheet": "s1", "row": 1, "col": 0, "rows": 1, "cols": 1}, "cells": [[{"t": "number", "v": 8}]]}])));
+    only(&mut t, 1, 0, json!(1), json!(1), json!({"locked": null}), "user", "open"); t.typed("A2", "9");
+}
+#[test]
+fn on_a_locked_sheet_people_fill_in_what_is_open() {
+    let mut t = two();
+    t.typed("B1", "x"); t.typed("A1", "1");
+    only(&mut t, 0, 0, Json::Null, Json::Null, json!({"locked": false}), "api", "all"); only(&mut t, 0, 1, json!(1), json!(1), json!({"locked": true}), "api", "one");
+    let outline = |t: &mut T| t.ask(json!({"ask": "outline"}))["outline"]["sheets"][0].clone();
+    assert!(outline(&mut t).get("open").is_none());
+    t.ask(tx("api", "lock", json!([{"op": "lock", "sheet": "s1", "on": true}])));
+    assert_eq!(outline(&mut t)["open"], true);
+    t.typed("A1", "2"); t.typed("A2", "1/2/2026"); t.ask(json!({"ask": "undo"})); t.typed("A3", "12%");
+    assert_eq!(refused(&mut t, json!({"ask": "type", "at": {"sheet": "s1", "row": 0, "col": 1}, "text": "5"})), "This cell is locked.");
+    for r in [
+        tx("user", "a", json!([{"op": "style", "at": at("s1"), "style": {"bold": true}}])), tx("user", "b", json!([{"op": "style", "at": {"sheet": "s1", "row": 0, "col": 1, "rows": 1, "cols": 1}, "style": {"locked": false}}])), tx("user", "c", json!([{"op": "lock", "sheet": "s1", "on": false}])),
+        tx("user", "d", json!([{"op": "insert", "sheet": "s1", "axis": "row", "at": 0, "count": 1, "ids": [{"from": 1048576, "count": 1}]}])), json!({"ask": "paste", "at": {"sheet": "s1", "row": 0, "col": 0}, "cells": [["5", "6"]]}), tx("user", "e", json!([{"op": "clear", "at": at("s1"), "what": "all"}])),
+    ] { refused(&mut t, r); }
+    t.ask(json!({"ask": "copy", "from": {"sheet": "s1", "row": 0, "col": 1, "rows": 1, "cols": 1}, "to": {"sheet": "s1", "row": 4, "col": 0}, "what": "all"})); t.typed("A5", "again");
+    t.ask(json!({"ask": "fill", "from": at("s1"), "to": {"sheet": "s1", "row": 0, "col": 0, "rows": 3, "cols": 1}})); assert_eq!(t.show("A3"), "2");
+}
