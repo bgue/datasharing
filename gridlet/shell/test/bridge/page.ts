@@ -3,9 +3,9 @@ import { createGridlet, GridletError, type Options, type Shown, type Stage, type
 
 const workers: Worker[] = [], Real = Worker;
 let spawned = 0;
-/** What becomes of the next workers: `true` ends one as soon as it is ready, while it reads the book. */
-let doomed: boolean[] = [];
-globalThis.Worker = class extends Real { constructor(u: string | URL, o?: WorkerOptions) { super(u, o); workers.push(this); spawned++; if (doomed.shift()) this.addEventListener('message', () => setTimeout(() => end(this)), { once: true }); } };
+/** What becomes of the next workers: `true` ends one as soon as it is ready, while it reads the book. `'lost'` is one whose file can't be had. */
+let doomed: (boolean | 'lost')[] = [];
+globalThis.Worker = class extends Real { constructor(u: string | URL, o?: WorkerOptions) { super(u, o); workers.push(this); spawned++; const fate = doomed.shift(); if (fate === 'lost') setTimeout(() => end(this)); else if (fate) this.addEventListener('message', () => setTimeout(() => end(this)), { once: true }); } };
 
 const end = (w: Worker) => { const f = w.onerror; w.terminate(); (f as ((e: Event) => void) | null)?.call(w, new ErrorEvent('error', { message: 'killed' })); };
 
@@ -27,7 +27,7 @@ const T = {
   workers: () => spawned,
   /** Ends every live worker with no warning, as when a tablet runs out of memory. */
   kill() { for (const w of workers.splice(0)) end(w); },
-  doom(next: boolean[]) { doomed = next; },
+  doom(next: (boolean | 'lost')[]) { doomed = next; },
   sleep: (ms: number) => new Promise(r => setTimeout(r, ms)),
 };
 export type T = typeof T;

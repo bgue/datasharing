@@ -373,25 +373,27 @@ export class Session {
   /**
    * The first entry that can't be read back, or whether it is the base, or nothing after all. A worker can also end for reasons
    * of its own, such as a tablet short of memory. So one crash proves nothing, and whatever is found has to be found twice:
-   * otherwise a change that was saved, and is fine, would be taken out.
+   * otherwise a change that was saved, and is fine, would be taken out. And a worker that can't even be had, because the network
+   * is away or the page is closing, says nothing about the book: then nothing is found.
    */
   async #probe(): Promise<Numbered | 'base' | 'none'> {
-    const { base, trusted, entries } = this.journal, run = this.#run; let stopped = false;
+    const { base, trusted, entries } = this.journal, run = this.#run; let stopped = false, lost = false;
     const good = async (k: number) => {
       for (let n = 0; ; n++) {
         const got = await this.#load(base!, trusted, entries.slice(0, k));
         if ('link' in got) { this.#side.delete(got.link); got.link.kill(); return true; }
+        if ('error' in got) { lost = true; return false; }
         if ('crashed' in got && got.crashed === words.stopped) stopped = true; // the person waits no longer: don't make them stop it again
         if (!('crashed' in got) || stopped || n || run !== this.#run || this.#closing) return false;
         await new Promise(r => setTimeout(r, 300)); // such ends come in bursts
         if (this.#stopped) { stopped = true; return false; }
       }
     };
-    if (!await good(0)) return stopped || !await good(0) ? 'base' : 'none';
-    if (await good(entries.length)) return 'none';
+    if (!await good(0)) return lost ? 'none' : stopped || !await good(0) && !lost ? 'base' : 'none';
+    if (await good(entries.length) || lost) return 'none';
     let lo = 0, hi = entries.length;
-    while (hi - lo > 1 && run === this.#run && !this.#closing) { const mid = (lo + hi) >> 1; if (await good(mid)) lo = mid; else hi = mid; }
-    return stopped || !await good(hi) ? entries[hi - 1]! : 'none';
+    while (hi - lo > 1 && run === this.#run && !this.#closing) { const mid = (lo + hi) >> 1; if (await good(mid)) lo = mid; else hi = mid; if (lost) return 'none'; }
+    return stopped || !await good(hi) && !lost ? entries[hi - 1]! : 'none';
   }
 
   // ---- moving the base forward

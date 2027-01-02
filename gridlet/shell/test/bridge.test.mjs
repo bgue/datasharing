@@ -187,6 +187,8 @@ inPage('worker killed and page reloaded at random during 600 changes: nothing fi
   // A browser may stop writing as soon as the page is told to go. Then it was never called saved.
   const unsaved = done.filter(d => d[1] === 'unsaved').length; assert.ok(!unsaved || reloads, 'unsaved without a reason');
   t.diagnostic(`${done.length} answered, ${uncertain.length} cut off, ${kills} kills, ${reloads} reloads, ${done.filter(d => !['fine', 'unsaved'].includes(d[1])).length} refused, ${unsaved} said to be unsaved, ${length} entries left`);
+  // What was set aside tells whether a change was lost or blamed.
+  if (missing.length) t.diagnostic('set aside: ' + JSON.stringify(await p.evaluate(() => new Promise(ok => { const r = indexedDB.open('gridlet'); r.onsuccess = () => { const q = r.result.transaction('aside').objectStore('aside').getAll(); q.onsuccess = () => ok(q.result.flatMap(x => x.rows.map(y => y.entry.tx.ops?.[0]?.at?.row ?? y.entry))); }; }))));
   assert.deepEqual(missing, []); assert.deepEqual(odd, []); assert.deepEqual(undead, []);
   assert.ok(length < 500, 'the base moved forward');
   assert.equal(undone, 200, 'the undo history survives moving the base');
@@ -203,6 +205,15 @@ inPage('when workers end again and again for no fault of the book, no saved chan
     }, next), all = Array.from({ length: 8 }, (_, i) => [i + 1]);
     assert.deepEqual(got, { cells: all, kept: all, problems: [] });
   }
+});
+
+inPage('a file that can\'t be had while a change at fault is looked for blames none', async p => {
+  const got = await p.evaluate(async () => {
+    const problems = [], g = await T.make({ keep: 'lost' }); g.on('problem', e => problems.push(e.message)); await g.set('a1', 1); await g.set('a2', 2);
+    // Twice while it starts again, and then the network is away, or the page is on its way out.
+    T.doom([true, true, false, 'lost', 'lost', 'lost']); T.kill(); return { a3: await g.set('a3', 3).then(r => r.saved), cells: (await g.read('a1:a3')).map(r => r[0]), problems };
+  });
+  assert.deepEqual(got, { a3: true, cells: [1, 2, 3], problems: [] }); assert.deepEqual((await stored(p)).map(r => r.entry.tx.ops[0].cells[0][0].v), [1, 2, 3]);
 });
 
 inPage('a change that crashes the core twice is left out, and the person is told', async (p, ctx) => {
