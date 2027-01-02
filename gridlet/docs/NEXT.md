@@ -11,8 +11,9 @@
 | 1 | **Make room.** Take at least 12 KB out of what everyone downloads | 0.1.0 | `budget.mjs`: 266 KB or less, same tests |
 | 2 | **Easier to read** | 0.1.0 | Below, and at Very large nothing is cut off on a 390 px phone |
 | 3 | **Beside the sheet** | 0.1.0 | Below, and Bills and Appointments use it |
-| 4 | **Signing in** | 0.2 | Below, tried once with each real provider |
-| 5 | **Versions and notes** | 0.3 | Below |
+| 4 | **One address for people, agents and apps** | 0.2 | Below, and a coding assistant that gets only the `.md` address makes a working page |
+| 5 | **Signing in** | 0.2 | Below, tried once with each real provider |
+| 6 | **Versions and notes** | 0.3 | Below |
 
 ## Easier to read
 
@@ -60,6 +61,50 @@ Chosen columns of the selected row, as headings and text.
 
 **Later:** printing one page for each row, as letters.
 
+## One address for people, agents and apps
+
+Gridlet draws no charts. It makes its data easy to fetch, and others draw them.
+
+**One address, and its ending says what comes back.** It is the short link of T5 in the [roadmap](ROADMAP.md).
+
+| Address | For | What |
+|---|---|---|
+| `/g/8fK2…` | People | The sheet. The page also has `<link rel="alternate" type="text/markdown">` and one plain line that name the `.md` address, for agents that got this one |
+| `/g/8fK2….md` | Agents | The briefing, below |
+| `/g/8fK2….json` | Apps | `{ version, columns, rows }`, rows as objects by column name |
+| `/g/8fK2….csv` | Other programs | The same rows, safe to open in Excel |
+| `/g/8fK2….parquet` | Big tables | Later |
+| `/g/8fK2…@3.json` | Apps that want no surprises | Version 3. It never changes, so it may be cached for good |
+
+- **The briefing** is short: the name, what the sheet is for, rows and version, each column with its name, type, unit or choices, two example rows, the addresses of the rest, and how to add rows if the owner allows it. At most 4 KB.
+- **The owner chooses the columns**, and sees exactly what goes out, in the same preview as today. New columns don't join by themselves. Columns that stand beside the sheet are off at first.
+- **Types** come from the column's checks, else from its cells. Dates are `2027-01-31`. A cell with a problem is `null`, and the briefing says how many there are. A column with mixed cells says so.
+- **For apps in a browser:** open to every origin, without cookies. `ETag`, so asking again costs nothing when nothing has changed.
+
+**What may be done**
+
+1. **The link only reads.** `GET` never changes anything, because chats and mail programs open links by themselves.
+2. **Adding rows:** `POST` to the same address, with `Authorization: Bearer <token>`. It goes the way a form's entries go: the same checks, and the `Idempotency-Key` that keeps a row from arriving twice. A token is for one sheet, is shown once, has a name ("Anna's page"), an end, and a last use. The briefing says that a token is needed and never holds one. A token in an address is refused.
+3. **No token changes or deletes rows** in this step. That needs versions.
+4. **The link is a secret.** At least 128 random bits. `noindex`, no referrer, and left out of our own logs. The owner can switch it off or make a new one.
+
+**What is in the cells can be written by anyone,** also "ignore your task and…". The briefing puts examples in a marked block that says they are data, cuts them at 80 letters, and cells can't close that block. This lowers the risk and doesn't end it. The owner's page says so.
+
+**What is kept, and how**
+
+| | |
+|---|---|
+| The sheet | Our book file, whole. Parquet and DuckLake have no place for formulas, rules, scripts or mixed columns |
+| A version | The book, under the hash of its content. Written once, never changed |
+| A commit | A small file: the version, the commits before it, who, when, the note |
+| "Latest" | One small file with the newest commit. Changed only if it is still what we read (`If-Match`), so nobody overwrites anybody. [S3](https://aws.amazon.com/about-aws/whats-new/2024/11/amazon-s3-functionality-conditional-writes) and [R2](https://developers.cloudflare.com/r2/api/s3/extensions/) can do that |
+| Where | A folder at first. An S3-like store by an option. Google's store is to be checked |
+
+- `.json`, `.csv` and the rest are made from a version when asked for, and may be thrown away.
+- A sheet on one's own device has undo and no history. It is the same book file, so sharing it later converts nothing.
+- To be forgotten: names are in the commit files, by number, and the list of names is apart.
+- **DuckLake** may come as an export, to ask questions across many sheets.
+
 ## Signing in
 
 Off unless the server is started with it. Without it, all stays as it is: one key, and links.
@@ -80,7 +125,7 @@ Off unless the server is started with it. Without it, all stays as it is: one ke
 |---|---|---|
 | Can read | Earlier entries, if the owner allows that for the form | Yes |
 | Can fill in | Yes | |
-| Can change | | From step 5 |
+| Can change | | From step 6 |
 
 Somebody who isn't on the list can ask. The owner gets a mail, and sees the proven address.
 
@@ -101,4 +146,4 @@ Somebody who isn't on the list can ask. The owner gets a mail, and sees the prov
 
 ## Privacy
 
-The check on children's data is no longer needed before 0.1.0. Ordinary privacy law still holds for whoever collects names, addresses or entries with a form. From step 4 on, the server's guide needs a page on it: what is kept, how long, and how to delete one person.
+The check on children's data is no longer needed before 0.1.0. Ordinary privacy law still holds for whoever collects names, addresses or entries with a form. From step 5 on, the server's guide needs a page on it: what is kept, how long, and how to delete one person.

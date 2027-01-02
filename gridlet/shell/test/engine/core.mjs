@@ -6,10 +6,15 @@ import { build } from 'esbuild';
 import { shipped } from '../../build-core-js.mjs';
 
 const here = f => fileURLToPath(new URL(f, import.meta.url));
-/** The loader needs the core's table of functions, and to add to it. */
-const FLAGS = '-C link-arg=--export-table -C link-arg=--growable-table';
+/**
+ * The loader needs the core's table of functions, and to add to it. And Rust's own library is built along, without the
+ * sentences it has for when the core crashes: a tenth of the download. A crash then only says where. The core's own tests
+ * are built the usual way and say all. Both are unfinished parts of Rust, which is why the version is fixed and why it has
+ * to be told that we know (RUSTC_BOOTSTRAP). Needs `rustup component add rust-src`.
+ */
+const FLAGS = '-C link-arg=--export-table -C link-arg=--growable-table -Zunstable-options -Cpanic=immediate-abort';
 export function buildCore() {
-  execFileSync('cargo', ['build', '-j2', '--release', '--quiet', '--target', 'wasm32-unknown-unknown'], { cwd: here('../../../core'), stdio: 'inherit', env: { ...process.env, RUSTFLAGS: FLAGS } });
+  execFileSync('cargo', ['build', '-j2', '--release', '--quiet', '--target', 'wasm32-unknown-unknown', '-Zbuild-std=std,panic_abort'], { cwd: here('../../../core'), stdio: 'inherit', env: { ...process.env, RUSTC_BOOTSTRAP: '1', RUSTFLAGS: FLAGS } });
   return here('../../../core/target/wasm32-unknown-unknown/release/gridlet_core.wasm');
 }
 // In two parts, as it ships. A test that never uses scripts can see that the second was never fetched.

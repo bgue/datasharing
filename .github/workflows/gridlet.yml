@@ -61,7 +61,7 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm, cache-dependency-path: gridlet/shell/package-lock.json }
-      - run: rustup toolchain install "$RUST" --profile minimal --target wasm32-unknown-unknown && rustup default "$RUST"
+      - run: rustup toolchain install "$RUST" --profile minimal --component rust-src --target wasm32-unknown-unknown && rustup default "$RUST"
       - run: npm ci
       - run: npm run check
       - name: Build

@@ -27,7 +27,7 @@ A small spreadsheet for web pages, with buttons and scripts in plain words. Simp
 | **Yours** | Set its look with CSS. Leave out the line on top, the addresses or the titles |
 | **Optional** | Forms that wait while offline, Excel and CSV files, SurveyJS forms, ready-made sheets. Each is fetched when first used |
 | **Quiet** | Calls nobody except the services you name |
-| **Quick** | The core is WebAssembly, with a JavaScript fallback. 280 KB for a sheet, compressed |
+| **Quick** | The core is WebAssembly, with a JavaScript fallback. 265 KB for a sheet, compressed |
 
 ## Where things are
 
@@ -43,7 +43,7 @@ A small spreadsheet for web pages, with buttons and scripts in plain words. Simp
 
 ## Build it
 
-You need Node 22.13 or later, and Rust with `rustup target add wasm32-unknown-unknown`. [The test file](../.github/workflows/gridlet.yml) has every command in order.
+You need Node 22.13 or later, and Rust 1.100.1 with `rustup target add wasm32-unknown-unknown` and `rustup component add rust-src`. [The test file](../.github/workflows/gridlet.yml) has every command in order.
 
 ```
 cd shell

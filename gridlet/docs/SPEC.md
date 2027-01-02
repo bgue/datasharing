@@ -776,7 +776,7 @@ An add-on: `extensions: ['files']`. It puts *Open a file…*, *Save a copy* and 
 
 | | Laptop | Phone |
 |---|---|---|
-| Core download, compressed, no extensions (soft) | 280 KB | 280 KB |
+| Core download, compressed, no extensions (soft) | 270 KB | 270 KB |
 | Load to first keystroke, cached | 300 ms | 800 ms |
 | Typed letter: our work before the browser paints, 95th percentile | 4 ms | 8 ms |
 | Commit to redraw, simple 100,000-row column, 95th percentile | 16 ms | 50 ms |

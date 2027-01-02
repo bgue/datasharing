@@ -6,7 +6,7 @@ import { brotliCompressSync, constants } from 'node:zlib';
 const kb = files => files.reduce((n, f) => { const b = readFileSync(new URL('dist/' + f, import.meta.url)); return n + brotliCompressSync(b, { params: { [constants.BROTLI_PARAM_SIZE_HINT]: b.length } }).length; }, 0) / 1024;
 // `limit` is what we aim to stay under; docs/SPEC.md, section 11. Lower it whenever something gets clearly smaller.
 const budgets = [
-  { what: 'everyone downloads', files: ['gridlet.js', 'gridlet-worker.js', 'gridlet_core.wasm'], limit: 280 },
+  { what: 'everyone downloads', files: ['gridlet.js', 'gridlet-worker.js', 'gridlet_core.wasm'], limit: 270 },
   { what: 'sheets with scripts or questions, besides', files: ['gridlet_scripts.wasm', 'gridlet-windows.js'], limit: 95 },
   { what: 'the script editor and dialog builder', files: ['gridlet-writer.js'], limit: 10 },
   { what: 'the search window', files: ['gridlet-search.js'], limit: 5 },

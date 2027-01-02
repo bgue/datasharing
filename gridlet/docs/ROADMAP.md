@@ -233,11 +233,13 @@ Open: when the pattern of a tiny grid is improved, do the thousand records that 
 |---|---|---|---|
 | P1 | 30 tiny grids on one page: ready in 0.4 s, 241 MB. Each has its own engine | One engine for all grids on a page; draw the last answer first, and start the engine when someone touches it | Medium |
 | P2 | 250,000 rows open in 3.6 s, adding up a million takes 10 ms | The compact file under "Big sheets". Opening is slow, not working out | Medium |
-| P3 | 278 KB to begin, limit 280 | Move what the first screen doesn't need into parts fetched later | Small, and soon: there is no room left |
+| P3 | Was 278 KB to begin, now 265, limit 270 | **Built:** Rust's own library is built along, without its sentences for crashes. Left: parts of the page that the first screen doesn't need | Small |
 | P4 | Only ever timed on a computer | Time it on a real tablet and a cheap phone, and keep those numbers from then on | Small |
 | P5 | Medium model: 86 right out of 100, about 3.4 s for each on this computer's processor. In a browser: not measured | Time it on a graphics card. Keep what was read about the sheet between requests | Small |
 
-**Others worth weighing:** scripts that add columns and set colours from the assistant (it can't today) · comparing two sheets · small charts in a cell · who may see or change which column · units and currencies · a check by people who use screen readers.
+**Others worth weighing:** scripts that add columns and set colours from the assistant (it can't today) · comparing two sheets · who may see or change which column · units and currencies · a check by people who use screen readers.
+
+**No charts.** Others draw them, from data they fetch at the sheet's own address ([NEXT.md](NEXT.md)).
 
 **T5, the links in more detail.** The server today gives a form or a sheet a long random link, and has one key and no accounts.
 
@@ -257,7 +259,7 @@ Open: when the pattern of a tiny grid is improved, do the thousand records that 
 
 ### Later, in no order
 
-SQL and Python add-ons (SPEC 9.3), live mode, charts, live collaboration, pivot-style summaries, translated keywords, right-to-left sheets, extension directory.
+SQL and Python add-ons (SPEC 9.3), live mode, live collaboration, pivot-style summaries, translated keywords, right-to-left sheets, extension directory.
 
 ## 4. Building with parallel cheap agents
 
