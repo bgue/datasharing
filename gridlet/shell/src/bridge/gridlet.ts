@@ -44,6 +44,8 @@ export interface Options {
   titles?: boolean;
   /** `false` leaves out the letters above the columns and the numbers beside the rows. */
   addresses?: boolean;
+  /** How big the text is, until the person chooses in Do…. Their choice is kept on their device. `false` takes the choice away. */
+  textSize?: 'normal' | 'large' | 'largest' | false;
   /** `false` leaves out the window for searching. `search()` works all the same. */
   search?: boolean;
   /** What else it can do. Each is a file of its own beside the others, fetched when it is first used. */

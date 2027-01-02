@@ -8,8 +8,8 @@
 
 | | Step | Release | Done when |
 |---|---|---|---|
-| 1 | **Make room.** Take at least 12 KB out of what everyone downloads | 0.1.0 | `budget.mjs`: 266 KB or less, same tests |
-| 2 | **Easier to read** | 0.1.0 | Below, and at Very large nothing is cut off on a 390 px phone |
+| 1 | **Make room. Built:** from 278 to 265 KB | 0.1.0 | `budget.mjs`: 266 KB or less, same tests |
+| 2 | **Easier to read. Built** | 0.1.0 | Below, and at Very large nothing is cut off on a 390 px phone |
 | 3 | **Beside the sheet** | 0.1.0 | Below, and Bills and Appointments use it |
 | 4 | **One address for people, agents and apps** | 0.2 | Below, and a coding assistant that gets only the `.md` address makes a working page |
 | 5 | **Signing in** | 0.2 | Below, tried once with each real provider |
@@ -17,13 +17,13 @@
 
 ## Easier to read
 
-- **Three sizes: 15, 18 and 22 px**, under **Do… → Text size**. Chosen by the person, kept on the device and not in the book: another reader has other eyes. Hosts can set the first one with `textSize: 'large'`, or leave the choice out with `textSize: false`.
+- **Three sizes: 15, 19 and 22 px**, by **Larger text** and **Smaller text** near the top of **Do…** Chosen by the person, kept on the device and not in the book: another reader has other eyes. **Built.** Hosts can set the first one with `textSize: 'large'`, or leave the choice out with `textSize: false`.
 - It multiplies. A host's `--size` and `--row-height`, and the width of every column, grow by the same factor. Widths in the book don't change, so nobody else gets wide columns, and nothing lands in the undo list.
-- **Undo** is a button with its word, on every screen. Redo stays in **Do…** and on Ctrl+Y. On a phone, where the room is short, Undo keeps its word and Redo leaves the line.
-- Messages have no timer any more. They go when the person does the next thing.
-- Everything a long press does can also be found in **Do…** A test compares the two lists.
+- **Built.** **Undo** is a button with its word, on every screen. Redo stays in **Do…** and on Ctrl+Y. On a phone, where the room is short, Undo keeps its word and Redo leaves the line.
+- **Built.** Messages have no timer any more. They go when the person does the next thing.
+- **Built.** Everything a long press does can also be found in **Do…** A test compares the two lists.
 - **Do…** or **Menu**? Half of the six people get one, half the other. Six are too few for proof, but enough to see someone search.
-- Ready-made sheets for home: **Bills, Appointments, Birthdays, Reading.** Pocket money, Chores and Times tables go. Work stays as it is. No medicines: a wrong sum could hurt someone.
+- **Built.** Ready-made sheets for home: **Bills, Appointments, Birthdays, Reading.** Pocket money, Chores and Times tables go. Work stays as it is. No medicines: a wrong sum could hurt someone.
 
 ## Beside the sheet
 

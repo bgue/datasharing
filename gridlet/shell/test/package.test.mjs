@@ -36,10 +36,10 @@ test('the example: page and sheet follow each other, and it is there after a rel
   const p = await open(t, '/example/'), total = () => p.locator('#total').textContent(), cell = (r, c) => p.locator(`grid-let :is(.pins,.body) [aria-rowindex="${r + 2}"] > [aria-colindex="${c + 2}"]`);
   await until(total, '39.75'); await until(() => cell(0, 4).textContent(), '13.50');
   if (process.env.GUIDE_SHOTS) await p.screenshot({ path: process.env.GUIDE_SHOTS + '/example.png' });
-  await p.getByRole('button', { name: 'Undo' }).click(); await p.waitForTimeout(200); assert.equal(await cell(0, 4).textContent(), '13.50', 'the setting up stays');
+  await p.locator('button:text-is("Undo"):not([part])').click(); await p.waitForTimeout(200); assert.equal(await cell(0, 4).textContent(), '13.50', 'the setting up stays');
   await p.getByRole('button', { name: 'One more soup' }).click(); await until(total, '44.25');
   await cell(1, 3).click(); await p.keyboard.type('6'); await p.keyboard.press('Enter'); await until(total, '47.50'); await until(() => p.locator('#news').textContent(), 'roll: count was 5, now 6.');
-  await p.getByRole('button', { name: 'Undo' }).click(); await until(total, '44.25');
+  await p.locator('button:text-is("Undo"):not([part])').click(); await until(total, '44.25');
   await until(() => p.evaluate(() => JSON.parse(localStorage.getItem('lunch'))?.sheets[0].cells.find(c => c.row === 0 && c.col === 3).content.v), 4);
   await p.waitForTimeout(1200); await p.reload(); await until(total, '44.25');
   await p.getByRole('button', { name: 'Start again' }).click(); await until(total, '39.75');

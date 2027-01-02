@@ -1,6 +1,6 @@
 # Gridlet
 
-A small spreadsheet for web pages, with buttons and scripts in plain words. Simple enough for a child, and made to be put inside other applications.
+A small spreadsheet for web pages, with buttons and scripts in plain words. Simple enough for anyone, and made to be put inside other applications.
 
 ![A Gridlet sheet on its front page](site/picture.png)
 

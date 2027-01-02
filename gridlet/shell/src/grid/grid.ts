@@ -13,6 +13,9 @@ import { make, Rows, type Scene } from './rows';
 import { Selection } from './select';
 import { words } from './words';
 
+export type TextSize = 'normal' | 'large' | 'largest';
+/** Times what the page says. Rows of 28, 36 and 44 pixels stay whole numbers, so lines meet. */
+const TIMES = { normal: 1, large: 1.25, largest: 1.5 }, SIZES = Object.keys(TIMES) as TextSize[], KEPT = 'gridlet-text-size';
 export interface GridOptions {
   /** Hides the line above the grid. */
   line?: boolean;
@@ -20,6 +23,8 @@ export interface GridOptions {
   titles?: boolean;
   /** `false` leaves out the letters and the row numbers. */
   addresses?: boolean;
+  /** How big letters, rows and columns are until the person chooses. `false`: they can't choose. */
+  textSize?: TextSize | false;
   /** For work: smaller, quieter, and with a blue that means something. */
   style?: 'friendly' | 'professional';
   /** Leaves out the book's own styles, so that only the page's CSS counts (SPEC 7.3). */
@@ -76,10 +81,15 @@ export class Grid {
   private told: Extract<News, { news: 'state' }> = { news: 'state', editable: true, banner: null };
   private allowed = '';
   private widest: number;
+  /** The size of the text. Each person's own, so it is kept on the device and never in the book. */
+  private text: TextSize = 'normal';
+  private times = 1;
 
   constructor(readonly host: HTMLElement, readonly port: Port, readonly options: GridOptions = {}) {
     this.root = host.shadowRoot ?? host.attachShadow({ mode: 'open' }); // the bridge has made one already
-    this.widest = options.addresses === false ? 0 : 40;
+    const wish = options.textSize; let kept: string | null = null;
+    if (wish !== false) { try { kept = localStorage.getItem(KEPT); } catch { /* not allowed here */ } this.sized(SIZES.find(s => s === kept) ?? wish ?? 'normal'); }
+    this.widest = options.addresses === false ? 0 : 40 * this.times;
     const layout = port.layout(), shown = new Shown(layout.hidden);
     this.scene = { layout, shown, rows: new Axis(1, 36, []), cols: new Axis(1, 120, []), sel: this.sel, view: null, echoes: new Map(), shift: 0, head: 36, foot: 0, side: this.widest, pins: { rows: 0, cols: 0, h: 0, w: 0, left: 0 }, titles: options.titles !== false, addresses: options.addresses !== false, locked: !!options.lockStyles };
     this.rows = new Rows(this.scene);
@@ -125,6 +135,15 @@ export class Grid {
     target.addEventListener(type, f, options); this.stop.push(() => target.removeEventListener(type, f, options));
   }
   focus() { this.editor.focus(); }
+  private sized(text: TextSize) { this.text = text; this.times = TIMES[text] ?? 1; this.host.style.setProperty('--times', String(this.times)); }
+  /** What makes the text larger (1) or smaller (-1), if there is such a size. */
+  grow(by: 1 | -1): (() => void) | null {
+    const to = SIZES[SIZES.indexOf(this.text) + by]; if (!to || this.options.textSize === false) return null;
+    return () => {
+      this.sized(to); try { localStorage.setItem(KEPT, to); } catch { /* then only until the page is left */ }
+      this.normal = this.tall() || this.normal; this.put({}); this.reveal(this.sel.active);
+    };
+  }
   announce(text: string) { this.live.textContent = text; }
 
   private style() {
@@ -145,7 +164,7 @@ export class Grid {
   private measure() {
     const h = this.tall();
     if (h && h !== this.normal) { this.normal = h; return this.learn(); }
-    this.app.classList.toggle('narrow', this.app.clientWidth < 600);
+    this.app.classList.toggle('narrow', this.app.clientWidth < 600 * this.times);
     const w = this.box.clientWidth - this.widest, tall = this.box.clientHeight - this.scene.head - this.scene.foot;
     if (w === this.page.w && tall === this.page.h) return;
     this.page = { ...this.page, w, h: tall };
@@ -170,7 +189,7 @@ export class Grid {
     const now = JSON.stringify([editable, banner]); if (now === this.allowed && !banner?.action) return; this.allowed = now;
     for (const input of [this.editor.box, this.line.input]) input.readOnly = !editable;
     this.table.setAttribute('aria-readonly', String(!editable));
-    this.handle.classList.toggle('off', !editable);
+    this.handle.classList.toggle('off', !editable); this.line.undo.hidden = !editable;
     this.banner.replaceChildren();
     if (banner) {
       this.banner.append(make('span', '', {}, banner.message));
@@ -186,7 +205,7 @@ export class Grid {
   private learn() {
     const s = this.scene, { layout } = s, least = this.coarse.matches ? MIN_ROW : 4;
     s.shown = new Shown(layout.hidden);
-    s.rows = new Axis(s.shown.count, this.normal, layout.rows.filter(r => !s.shown.isHidden(r.row)).map(r => ({ at: s.shown.place(r.row), px: Math.max(least, r.px) })));
+    s.rows = new Axis(s.shown.count, this.normal, layout.rows.filter(r => !s.shown.isHidden(r.row)).map(r => ({ at: s.shown.place(r.row), px: Math.max(least, r.px * this.times) })));
     this.table.setAttribute('aria-label', words.sheet(layout.name));
     this.setColumns(layout);
     this.rows.learn();
@@ -195,7 +214,7 @@ export class Grid {
     this.rows.heads.hidden = !s.head;
     this.page.h = this.box.clientHeight - s.head - s.foot;
     this.page.w = this.box.clientWidth - this.widest;
-    this.app.classList.toggle('narrow', this.app.clientWidth < 600);
+    this.app.classList.toggle('narrow', this.app.clientWidth < 600 * this.times);
     this.pin(); this.resize();
     this.render(true);
   }
@@ -209,15 +228,17 @@ export class Grid {
   /** Shows or leaves out the columns' names, or the letters and numbers. */
   put(what: { titles?: boolean; addresses?: boolean }) {
     const s = this.scene; Object.assign(s, what);
-    this.widest = s.side = s.addresses ? 40 : 0; this.app.classList.toggle('bare', !s.addresses); this.rows.setSide(s.side); this.learn();
+    this.widest = s.side = s.addresses ? 40 * this.times : 0; this.app.classList.toggle('bare', !s.addresses); this.rows.setSide(s.side); this.learn();
   }
   private setColumns(layout: Layout) {
-    this.scene.cols = new Axis(COLS, 120, layout.columns.filter(c => c.px !== undefined).map(c => ({ at: c.col, px: c.px! })));
+    this.scene.cols = new Axis(COLS, 120 * this.times, layout.columns.filter(c => c.px !== undefined).map(c => ({ at: c.col, px: c.px! * this.times })));
   }
+  /** A width on the screen, as the book has it. */
+  plain(px: number) { return Math.max(24, Math.min(2000, Math.round(px / this.times))); }
   /** Shows a width while it is being dragged, before the core has heard of it. */
   tryWidth(col: number, px: number) {
     const columns = this.scene.layout.columns.filter(c => c.col !== col);
-    columns.push({ ...this.rows.column(col), col, px }); columns.sort((a, b) => a.col - b.col);
+    columns.push({ ...this.rows.column(col), col, px: px / this.times }); columns.sort((a, b) => a.col - b.col);
     this.scene.layout = { ...this.scene.layout, columns };
     this.setColumns(this.scene.layout); this.rows.learn(); this.pin(); this.resize(); this.render(true);
   }

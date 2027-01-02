@@ -15,6 +15,7 @@ export const words = {
   left: (n: number) => n === 1 ? 'Add a column before' : `Add ${n} columns before`, right: (n: number) => n === 1 ? 'Add a column after' : `Add ${n} columns after`,
   removeColumns: (n: number, name: string) => n === 1 ? `Delete ${name.replace(/^"/, 'column "')}` : `Delete ${n} columns`,
   fit: 'Fit the width to the text', headings: 'Keep row 1 on top as headings', noHeadings: 'Treat row 1 as an ordinary row',
+  larger: 'Larger text', smaller: 'Smaller text',
   several: 'Select several cells', undo: 'Undo', redo: 'Redo', scripts: 'Scripts…', dialog: 'Add a dialog…', run: (n: string) => `Run "${n}"`,
   hideLine: 'Hide the top line', showLine: 'Show the top line', hidden: 'Hidden. Press and hold a cell, or right-click it, for actions.',
   goTo: (n: string) => `Go to ${n}`, search: (t: string) => `Find "${t}"`, notFound: (t: string) => `"${t}" isn't on this sheet.`, done: 'Done.',

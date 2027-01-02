@@ -31,76 +31,83 @@ const each = (S: string, by: string, add: string, format: string, only = 'yes') 
 
 export const STARTERS: Starter[] = [
   {
-    id: 'pocket-money', name: 'Pocket money', about: 'What came in, what went out, and what is left.', for: 'home',
-    columns: [{ name: 'day', px: 120 }, { name: 'what', px: 200 }, { name: 'amount', style: money, total: 'sum(amount)' }],
-    rows: [[day(-16), 'Left from last month', 6.5], [day(-14), 'Pocket money', 5], [day(-11), 'Comic', -3.2], [day(-7), 'Pocket money', 5], [day(-2), 'Washed the car', 4]],
-    whens: [{ from: 2, cols: 1, test: { is: 'less', than: { t: 'number', v: 0 } }, style: { fill: BAD } }],
-    buttons: [{ label: 'Money in or out', script: S => `dialog [${S.replace(/[[\]]/g, '')} entry]
-  title "Money in or out"
-  field way "Did you get it or spend it?" from list("Got it", "Spent it") needed
-  field what "What was it?" needed
-  field amount "How much?" as number needed
-  buttons "Add", "Cancel"
-  on check
-    if dialog.amount <= 0 then
-      mark dialog.amount with "Write a number above zero."
+    id: 'bills', name: 'Bills', about: 'What to pay, by when, and what to do about each.', for: 'home',
+    columns: [{ name: 'bill', px: 170 }, { name: 'due', px: 120 }, { name: 'amount', style: money, total: 'sum(amount)' }, { name: 'paid', checks: yesNo }, { name: 'what to do', px: 300 }],
+    rows: [['Electricity', day(4), 96.4, 'no', 'Pay online or at the bank.'], ['Telephone', day(-2), 31, 'yes', 'Nothing. The bank pays it.'], ['House insurance', day(9), 412, 'no', 'Call first and ask for a better price.'], ['Water', day(28), 54.2, 'no', 'Read the meter and write the number on the bill.'], ['Newspaper', day(-1), 24, 'no', 'Stop it if you no longer read it.']],
+    whens: [{ from: 0, cols: 4, test: f('$D1 is "yes"'), style: { fill: GOOD } }, { from: 1, cols: 1, test: f('$B1 < today() and $D1 is not "yes" and not isblank($B1)'), style: { fill: BAD } }, { from: 1, cols: 1, test: f('$B1 >= today() and $B1 <= today() + 7 and $D1 is not "yes" and not isblank($B1)'), style: { fill: WARM } }],
+    buttons: [{ label: 'What is due?', script: S => `on click of [What is due?]
+  set lines to list()
+  set total to 0
+  repeat for each row in ${S}
+    if not isblank(row.due) and row.paid is not "yes" and row.due <= today() + 7 then
+      add row.bill & " " & text(row.amount, "0.00") to lines
+      set total to total + row.amount
     end
   end
-end
-
-on click of [Money in or out]
-  open [${S.replace(/[[\]]/g, '')} entry] into answer
-  if answer.button is not "Add" then
+  if howmany(lines) = 0 then
+    tell "Nothing to pay in the next 7 days."
+  else
+    tell "To pay by next week: " & join(lines, ", ") & ". Together " & text(total, "0.00") & "."
+  end
+end` }, { label: 'I paid one', script: S => `on click of [I paid one]
+  ask "Which one did you pay?" from ${S}.bill into which
+  if isblank(which) then
     stop
   end
-  set amount to answer.amount
-  if answer.way is "Spent it" then
-    set amount to 0 - amount
+  repeat for each row in ${S}
+    if row.bill is which then
+      set row.paid to "yes"
+    end
   end
-  insert row in ${S} with day: today(), what: answer.what, amount: amount
-  tell "You have " & text(sum(${S}.amount), "0.00") & " now." quietly
+  tell which & " is paid." quietly
 end` }],
   },
   {
-    id: 'chores', name: 'Chores', about: 'Who does what this week, and who has the most points.', for: 'home',
-    columns: [{ name: 'chore', px: 180 }, { name: 'who' }, { name: 'points' }, { name: 'done', checks: yesNo }],
-    rows: [['Set the table', 'Mia', 1, 'yes'], ['Feed the cat', 'Leo', 1, 'yes'], ['Take out the rubbish', 'Mia', 2, 'no'], ['Water the plants', 'Leo', 2, 'no'], ['Vacuum the hall', 'Sam', 3, 'yes']],
-    whens: [{ from: 0, cols: 4, test: f('$D1 is "yes"'), style: { fill: GOOD } }],
-    buttons: [{ label: 'Count the points', script: S => `on click of [Count the points]
-${each(S, 'who', 'points', '0', 'row.done is "yes"')}
-end` }, { label: 'New week', script: S => `on click of [New week]
+    id: 'appointments', name: 'Appointments', about: 'When, where, and what to bring.', for: 'home',
+    columns: [{ name: 'day', px: 120 }, { name: 'time' }, { name: 'what', px: 160 }, { name: 'where', px: 190 }, { name: 'bring', px: 240 }],
+    rows: [[day(2), '10:30', 'Dentist', '12 Mill Street, first floor', 'The insurance card'], [day(12), '9:00', 'Car service', 'Hill Garage', 'The keys and the service book'], [day(6), '14:15', 'Lunch with Rosa', 'Station café', 'The photos']],
+    whens: [{ from: 0, cols: 5, test: f('$A1 = today()'), style: { fill: WARM } }, { from: 0, cols: 5, test: f('$A1 < today() and not isblank($A1)'), style: { strike: true } }],
+    buttons: [{ label: 'What is next?', script: S => `on click of [What is next?]
+  set found to ""
+  set when to 0
   repeat for each row in ${S}
-    set row.done to "no"
+    if not isblank(row.day) and row.day >= today() then
+      if found is "" or row.day < when then
+        set when to row.day
+        set found to row.what & ", " & text(row.day, "d mmmm") & " at " & row.time & ". Where: " & row.where & ". Bring: " & row.bring & "."
+      end
+    end
   end
-  tell "A fresh week." quietly
+  if found is "" then
+    tell "Nothing is coming up."
+  else
+    tell found
+  end
+end` }, { label: 'Soonest first', script: S => `on click of [Soonest first]
+  sort ${S} by day
 end` }],
   },
   {
-    id: 'times-tables', name: 'Times tables', about: 'Ten sums to answer. It tells you which are right.', for: 'home',
-    columns: [{ name: 'number' }, { name: 'times' }, { name: 'answer' }, { name: 'result', rule: 'if(isblank(answer), "", if(answer = number * times, "right", "try again"))' }],
-    rows: [[7, 3, 21], [7, 8, null], [7, 5, null], [7, 2, null], [7, 9, null], [7, 4, null], [7, 10, null], [7, 6, null], [7, 1, null], [7, 7, null]],
-    whens: [{ from: 3, cols: 1, test: is('right'), style: { fill: GOOD } }, { from: 3, cols: 1, test: is('try again'), style: { fill: WARM } }],
-    buttons: [{ label: 'New sums', script: S => `on click of [New sums]
-  ask "Which table? Leave it empty for a mix." as number into table
+    id: 'birthdays', name: 'Birthdays', about: 'Who is next, and how old they will be.', for: 'home',
+    columns: [{ name: 'name', px: 150 }, { name: 'born', px: 130, checks: [{ check: 'date' }] }, { name: 'idea', px: 180 }, { name: 'birthday', px: 130, rule: 'if(isblank(born), "", date(year(today()) + if(date(year(today()), month(born), day(born)) < today(), 1, 0), month(born), day(born)))' }, { name: 'turns', rule: 'if(isblank(born), "", year(birthday) - year(born))' }, { name: 'days to go', rule: 'if(isblank(born), "", birthday - today())' }],
+    rows: [['Rosa', day(-26290), 'Tulips'], ['Tom', day(-3270), 'A kite'], ['Ellen', day(-17500), 'The new cookbook']],
+    whens: [{ from: 0, cols: 6, test: f('$F1 <= 14 and not isblank($B1)'), style: { fill: WARM } }],
+    buttons: [{ label: 'Who is next?', script: S => `on click of [Who is next?]
+  set best to 1000
+  set found to ""
   repeat for each row in ${S}
-    if isblank(table) then
-      set row.number to random(2, 10)
-    else
-      set row.number to table
-    end
-    set row.times to random(1, 10)
-    set row.answer to blank
-  end
-end` }, { label: 'How many right?', script: S => `on click of [How many right?]
-  set good to 0
-  set all to 0
-  repeat for each row in ${S}
-    add 1 to all
-    if row.result is "right" then
-      add 1 to good
+    if not isblank(row.born) then
+      if row.[days to go] < best then
+        set best to row.[days to go]
+        set found to row.name & " turns " & row.turns & " on " & text(row.birthday, "d mmmm") & "."
+      end
     end
   end
-  tell good & " of " & all & " are right."
+  if found is "" then
+    tell "Nobody is on the list yet."
+  else
+    tell found
+  end
 end` }],
   },
   {

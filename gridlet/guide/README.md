@@ -133,6 +133,7 @@ Other parts are `cell`, `row-number`, `total`, `selection`, `line`, `button`, `m
 | `keep` | Saves on this device, under this name |
 | `style: 'professional'` | The look for work: blue, smaller, quieter. Your CSS still wins |
 | `titles: false` | Leaves out the columns' names |
+| `textSize: 'large'` | How big the text, rows and columns are: `'normal'`, `'large'` or `'largest'`. People change it under **Do…**, and their choice stays on their device. `false` takes that choice away |
 | `addresses: false` | Leaves out row numbers and column letters. What is left is a plain table |
 | `line: false`, `search: false` | Leaves out the line on top, or the search window |
 | `readOnly: true` | People can look and copy, not change. Your code still can |
@@ -143,7 +144,7 @@ Other parts are `cell`, `row-number`, `total`, `selection`, `line`, `button`, `m
 | `forms: { Visits: { service: 'clinic', mode: 'collect' } }` | A shared tablet: one blank form after another. Nobody sees earlier entries, and each is forgotten once your service accepts it. A form left alone clears itself after 5 minutes: `clearAfter: 10` for another time, `clearAfter: false` for never, and `clearWarning: 60` for a longer warning, in seconds |
 | `forms: { Visits: { browse: true } }` | People can look through earlier entries and search them. Off if left out. With `mode: 'collect'` your service must answer `GET <url>?find=…&before=…` with `{ rows: [{ values, came }], next }` |
 | `forms: { Visits: { photoSize: 1600 } }` | A column can ask for a photo (**Do… → Check what goes in…**). It is made this small, in pixels, before it leaves the device, and where it was taken is left out |
-| `extensions: ['starters']` | **Do… → Add a ready-made sheet…** offers eight, such as pocket money, stock and a timesheet. From your code: `grid.addStarter('stock')`. Their ids are in `starters` from `gridlet-starters.js` |
+| `extensions: ['starters']` | **Do… → Add a ready-made sheet…** offers eight, such as bills, birthdays and a timesheet. From your code: `grid.addStarter('stock')`. Their ids are in `starters` from `gridlet-starters.js` |
 | `extensions: ['survey']` | People can also open and save SurveyJS forms. Brings `forms` and `questions` |
 | `services: { shop: { url, answers: 'plain', accept: 'any' } }` | Sends what SurveyJS would send: one flat object for each entry, and any 2xx answer is a yes |
 | `trusted: false` | For a book from a stranger: its scripts stay off |

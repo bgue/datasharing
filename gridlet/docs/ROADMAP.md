@@ -22,7 +22,7 @@ flowchart LR
 
 | Release | Someone can | Worth releasing alone because |
 |---|---|---|
-| **1** | Use a fast, simple sheet, alone or inside an app, and make it do things: buttons, functions, dialogs, `call` to web services | It is a small app-maker a child can use and a developer can embed |
+| **1** | Use a fast, simple sheet, alone or inside an app, and make it do things: buttons, functions, dialogs, `call` to web services | It is a small app-maker that a newcomer can use and a developer can embed |
 | **2** | Start from an Excel file | People can bring the work they already have |
 | **3** | Collect entries through forms, offline too | Adds the outbox once people already rely on the sheet |
 
@@ -37,7 +37,7 @@ flowchart LR
 | 5 | A short [guide for developers](../guide/README.md), with one working example and a package to download (`node shell/pack.mjs`, or `gridlet-package` from any run of the tests) | Built |
 | 6 | CSV; saving and opening files | Built |
 | 7 | A test that it makes no network requests of its own (`shell/test/quiet.test.mjs`) | Built |
-| 8 | Room in the download, three text sizes, **Undo** in sight, and sheets for the home ([design](NEXT.md)) | Designed |
+| 8 | Room in the download, three text sizes, **Undo** in sight, and sheets for the home ([design](NEXT.md)) | **Built** |
 | 9 | Columns shown as text beside the sheet ([design](NEXT.md)) | Designed |
 | 10 | About six people over 65 try it on an iPad | |
 

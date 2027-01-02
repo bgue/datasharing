@@ -36,7 +36,7 @@ dialog.dress:not(.write){margin-top:auto;margin-bottom:12px;width:min(520px,calc
 .tab:focus-visible{outline-offset:-3px}
 .tab[aria-selected=true]{color:var(--ink);font-weight:600;box-shadow:inset 0 3px 0 var(--accent),inset 0 4px 0 var(--ink)}
 .tab[aria-selected=true]::after{content:"";display:inline-block;margin:0 0 3px 8px;border:solid currentColor;border-width:0 1.5px 1.5px 0;width:5px;height:5px;transform:rotate(45deg)}
-.plus{border:0;font-size:20px;min-width:44px}
+.plus{border:0;font-size:calc(20px*var(--times));min-width:44px}
 .strip{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;padding:4px 12px;border-bottom:1px solid var(--lines);font-size:var(--small)}
 .strip button{border:0;background:none;padding:4px 0;font-weight:600;text-decoration:underline}
 .more{position:absolute;top:0;right:9px;width:26px;height:100%;opacity:0;background:var(--paper)}

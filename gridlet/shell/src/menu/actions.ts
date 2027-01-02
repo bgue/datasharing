@@ -99,7 +99,7 @@ export async function actions(g: Grid, around: Around): Promise<Action[]> {
     if (r.right + 1 < COLS) act(words.right(n), () => change(words.labels.columns, added('column', r.right + 1, n)));
     act(words.removeColumns(n, name), () => change(words.labels.removeColumns, gone('column', r.left, n)), ['column']);
     const px = g.rows.fitting(col);
-    if (px) act(words.fit, () => change(words.labels.width, { op: 'size', sheet, axis: 'column', at: col, count: 1, px: Math.max(24, Math.min(2000, Math.round(px))) }));
+    if (px) act(words.fit, () => change(words.labels.width, { op: 'size', sheet, axis: 'column', at: col, count: 1, px: g.plain(px) }));
   }
   under('column');
   const top = async () => { if (topIsHeadings(g, s) && !g.editor.box.readOnly) await change(words.labels.headings, { op: 'headings', sheet, rows: 1 }); };
@@ -120,6 +120,9 @@ export async function actions(g: Grid, around: Around): Promise<Action[]> {
   act(words.paste, () => g.clip.paste(), [], ctrl('V'));
   under('cells');
   act(words.undo, () => g.send({ ask: 'undo' }), [], ctrl('Z')); act(words.redo, () => g.send({ ask: 'redo' }), [], ctrl('Y'));
+  const larger = g.grow(1), smaller = g.grow(-1);
+  if (larger) out.push({ label: words.larger, run: larger, safe: true });
+  if (smaller) out.push({ label: words.smaller, run: smaller, safe: true });
   under('top');
   out.push({ label: words.several, run: () => g.selectSeveral(), safe: true });
   under('cells');

@@ -11,7 +11,7 @@ let browser, site;
 before(async () => {
   const page = '<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><title>t</title><script type=module src=/test.js></script><link rel=stylesheet href=/test.css><body><input id=before>';
   [browser, site] = await Promise.all([launch(), readFile(new URL('join/page.js', import.meta.url)).then(js => serve({
-    core: process.env.GRIDLET_CORE ?? buildCore(), more: { '/test.html': page, '/test.js': String(js).replace('new GridView()', 'new GridView({ scripts: options.scripts })'), '/test.css': 'body{margin:8px;font-family:Arial}#a>grid-let{height:420px}' },
+    core: process.env.GRIDLET_CORE ?? buildCore(), more: { '/test.html': page, '/test.js': String(js).replace('new GridView()', 'new GridView({ scripts: options.scripts, textSize: options.textSize })'), '/test.css': 'body{margin:8px;font-family:Arial}#a>grid-let{height:420px}' },
   }))]);
 });
 after(async () => { await browser?.close(); site?.close(); });
@@ -47,6 +47,35 @@ async function stall(p, options = {}) {
   return { root, cell, head, number, menu, item, dialog, right, all, have, act, note: root.locator('.note'), key: k => p.keyboard.press(k) };
 }
 const TOP = ['Item', 'Price', 'Many', 'Total'], TEA = ['Tea', 2.5, 3, 7.5], JAM = ['Jam', 5, 2, 10], ICE = ['Ice', 1, 4, 4], NONE = [null, null, null, null], START = [TOP, TEA, JAM, ICE];
+
+test('text in three sizes: the sheet grows with it, the book doesn\'t, and the device remembers', async t => {
+  const p = await open(t), s = await stall(p), size = () => s.cell(1, 1).evaluate(c => { const b = c.getBoundingClientRect(); return [parseFloat(getComputedStyle(c).fontSize), b.width, b.height].map(Math.round); });
+  const book = () => p.evaluate(() => T.g.save().then(b => JSON.stringify(b.sheets))), was = await book();
+  assert.deepEqual(await size(), [15, 120, 36]); await s.act('Larger text'); assert.deepEqual(await size(), [19, 150, 45]); await s.act('Larger text'); assert.deepEqual(await size(), [23, 180, 54]); await shot(p, 'largest');
+  assert.equal(await book(), was); await s.root.getByRole('button', { name: 'Do…' }).click(); await s.dialog.getByRole('button', { name: 'Smaller text' }).waitFor(); assert.equal(await s.dialog.getByRole('button', { name: 'Larger text' }).count(), 0); await s.key('Escape'); await until(() => s.dialog.count(), 0);
+  // A width pulled at this size is kept as it would be at the normal one, and the editor covers its cell.
+  const grip = await s.head(0).locator('.grip').boundingBox(); await p.mouse.move(grip.x + 5, grip.y + 9); await p.mouse.down(); await p.mouse.move(grip.x + 50, grip.y + 9, { steps: 4 }); await p.mouse.up();
+  await until(() => p.evaluate(() => T.g.save().then(b => b.sheets[0].columns[0]?.px)), 150); await until(async () => Math.round((await s.cell(1, 0).boundingBox()).width), 225);
+  await s.cell(2, 1).dblclick(); const [ed, cell] = await Promise.all([s.root.locator('.ed').boundingBox(), s.cell(2, 1).boundingBox()]); assert.ok(Math.abs(ed.x - cell.x) < 2 && Math.abs(ed.y - cell.y) < 2 && ed.height >= cell.height - 1, JSON.stringify([ed, cell])); await s.key('Escape');
+  await p.evaluate(() => T.g.destroy()); const again = await stall(p); assert.equal(await again.cell(1, 1).evaluate(c => parseFloat(getComputedStyle(c).fontSize)), 22.5);
+  await again.act('Smaller text'); await again.act('Smaller text'); assert.equal(await again.cell(1, 1).evaluate(c => c.getBoundingClientRect().height), 36);
+  // The page may start with another size, and may keep the choice to itself.
+  await p.evaluate(() => { localStorage.clear(); return T.g.destroy(); }); const big = await stall(p, { textSize: 'large' }); assert.equal(await big.cell(1, 1).evaluate(c => parseFloat(getComputedStyle(c).fontSize)), 18.75);
+  await p.evaluate(() => { localStorage.setItem('gridlet-text-size', 'largest'); return T.g.destroy(); }); const fixed = await stall(p, { textSize: false }); assert.equal(await fixed.cell(1, 1).evaluate(c => parseFloat(getComputedStyle(c).fontSize)), 15);
+  await fixed.root.getByRole('button', { name: 'Do…' }).click(); await fixed.dialog.getByRole('button', { name: 'Redo' }).waitFor(); assert.equal(await fixed.dialog.getByRole('button', { name: /^(Larger|Smaller) text/ }).count(), 0);
+});
+
+test('undo is a button in words, messages wait for the person, and a long press has nothing that Do… hasn\'t', async t => {
+  const p = await open(t), s = await stall(p), undo = s.root.locator('.line').getByRole('button', { name: 'Undo' });
+  await s.cell(1, 1).click(); await p.keyboard.type('9'); await undo.click(); await s.have(START);
+  for (const place of [s.cell(1, 1), s.head(1), s.number(2)]) {
+    await place.click({ button: 'right' }); await s.menu.waitFor(); const few = (await s.menu.getByRole('menuitem').allTextContents()).filter(x => x !== 'More…'); await s.key('Escape'); await until(() => s.dialog.count(), 0);
+    await s.root.getByRole('button', { name: 'Do…' }).click(); await s.dialog.getByRole('button', { name: 'Redo' }).waitFor(); const many = await s.dialog.getByRole('button').evaluateAll(l => l.map(b => b.firstChild?.textContent)); assert.deepEqual(few.filter(f => !many.some(m => m === f)), []); await s.key('Escape'); await until(() => s.dialog.count(), 0);
+  }
+  await p.evaluate(() => T.g.destroy()); const r = await stall(p, { readOnly: true }); await r.cell(0, 0).waitFor(); assert.equal(await r.root.locator('.undo').isVisible(), false);
+  // A clock that only runs when told.
+  const q = await open(t), w = await stall(q); await q.clock.install(); await w.right(w.cell(1, 0), 'Copy'); await until(() => w.note.textContent(), 'Copied 1 cell.'); await q.clock.runFor(120000); assert.ok(await w.note.isVisible()); await w.cell(2, 0).click(); await until(() => w.note.isVisible(), false);
+});
 
 test('right-click on a cell: the menu fits the place, and its actions work', async t => {
   const p = await open(t), s = await stall(p);

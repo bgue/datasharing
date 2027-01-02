@@ -34,7 +34,7 @@ async function show(id) {
   try { await shown.get(id).ready; $('.wait')?.remove(); } catch (e) { shown.get(id).el.replaceChildren(make('p', `The sheet couldn't start here. ${e.message}`, { className: 'wait' })); }
 }
 for (const s of starters) { const b = make('button', s.name, { type: 'button', value: s.id }); b.onclick = () => { void show(s.id); b.scrollIntoView({ block: 'nearest', inline: 'center' }); }; picks.append(b); }
-await show('pocket-money');
+await show('bills');
 $('#see').onclick = () => { void show('tasks'); picks.querySelector('[value=tasks]').scrollIntoView({ block: 'nearest', inline: 'center' }); $('#try').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); };
 
 // The script as the sheet really has it.

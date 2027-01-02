@@ -6,7 +6,7 @@ Read with [LANGUAGE.md](LANGUAGE.md) and [ROADMAP.md](ROADMAP.md).
 
 ## 1. What we are making
 
-A spreadsheet that a child can use, that feels instant, and that other applications can embed. It works alone in a browser tab or inside a host app through an API. Everyday Excel habits work from the start. Vendor files and rarer vendor features come from optional extensions.
+A spreadsheet that someone new to spreadsheets can use, that feels instant, and that other applications can embed. It works alone in a browser tab or inside a host app through an API. Everyday Excel habits work from the start. Vendor files and rarer vendor features come from optional extensions.
 
 **Principles, in priority order.** When two conflict, the higher one wins.
 
@@ -18,14 +18,14 @@ A spreadsheet that a child can use, that feels instant, and that other applicati
 
 **Releases** (ROADMAP section 1): **1** the sheet, embedding and scripts; **2** Excel files, opened and saved, as an add-on that loads when needed (built, 9.2); **3** forms and offline sending, as an add-on (form, checks and outbox built, section 8). This document describes all three.
 
-**Who release 1 is for: children and developers.** Our working picture of day one, to be checked in review round 1:
+**Who release 1 is for: people new to spreadsheets, many of them over 65, and developers.** (Until January 2027: children and developers.) Our working picture of day one, to be checked in review round 1:
 
 | | Day one | So release 1 must |
 |---|---|---|
-| **Child** | Opens a page, makes a list with a total, colours it, adds a button that does something, comes back tomorrow and it's still there | Work with no account, no setup, and by touch; let a first script be recorded, not written |
+| **Newcomer** | Opens a page, makes the text larger, makes a list with a total, adds a button that does something, comes back tomorrow and it's still there | Work with no account, no setup, and by touch; let a first script be recorded, not written |
 | **Developer** | Pastes a few lines, sees a working sheet in their app, loads their data, listens for changes, and adds a button that calls their service | Have a small API, runnable examples, and look right with only CSS |
 
-Because children use it, the product itself collects nothing about them: no tracking, no adverts, no accounts, and no network requests except those the host or a script asks for. Rules on children's data differ by country, so a legal check comes before release. Office habits still work, but don't decide priorities.
+The product itself collects nothing about people: no tracking, no adverts, no accounts, and no network requests except those the host or a script asks for. Office habits still work, but don't decide priorities.
 
 **Not in any of the three:** live mode, live collaboration, charts, pivot tables, running VBA or Apps Script, a hosted backend, native mobile apps. The design leaves room for collaboration and charts (section 6).
 
@@ -541,7 +541,7 @@ In live mode, two people changing the same row would give the 409 case above. Th
 ### 8.6 Safety
 
 - Sign-in details come from the host when needed. They are never stored in a book, visible to scripts, or written to the outbox.
-- A script can reach only services the host named, or web addresses the user allowed. The host lists other sites in `sites`, or sets `sites: 'ask'` to have the person asked about each site once. Without `sites` there are none, so in an embedded sheet a child is never asked to judge a web address.
+- A script can reach only services the host named, or web addresses the user allowed. The host lists other sites in `sites`, or sets `sites: 'ask'` to have the person asked about each site once. Without `sites` there are none, so in an embedded sheet nobody is asked to judge a web address.
 - HTTPS only, except on `localhost`. A `call` never follows a redirect, and to a site that isn't one of the host's services it sends no cookies and no sign-in details.
 - The outbox isn't encrypted, so it is not suitable for sensitive personal data. The host documentation says so plainly.
 - The outbox is kept per signed-in user, and is cleared on `signOut()` after a warning if entries are waiting.
@@ -627,7 +627,7 @@ choices Sizes.name
 - Anyone with a link can open it, so sharing says so in plain words, and sharing is off unless the host allows it.
 - Google and Microsoft sign-ins live on the server, never in a book or a page.
 - **One way first:** new entries are added to the other sheet and never changed. Two-way sync must settle who wins, deleted rows, moved columns and formulas, so it waits until people ask for it with real examples.
-- Running such a server for others is a different business: accounts, children's data, abuse and taking things down. Not decided (Q9).
+- Running such a server for others is a different business: accounts, people's data, abuse and taking things down. Not decided (Q9).
 
 ## 9. Extensions
 
@@ -804,17 +804,17 @@ An add-on: `extensions: ['files']`. It puts *Open a file…*, *Save a copy* and 
 | D11 | Rows have permanent ids | Rows by position only | **New in draft 2:** late replies must find their row after sorting |
 | D12 | **Settled:** our own message format (8.3) is the only one at first | Mapping to existing services | No services exist yet, so new ones are built to it |
 | D13 | **Settled:** unsent entries are kept until sent, without encryption or expiry | Encrypt and expire | Forms won't hold sensitive data. Revisit before any that do |
-| D14 | **Settled:** design for children, sell to developers | Office workers first | Keeps it simple for everyone |
+| D14 | **Settled:** design for people new to spreadsheets, sell to developers | Office workers first | Keeps it simple for everyone |
 | D15 | **Settled:** no editing the same cells together, and no live mode, in the first three releases | Build them in now | No services exist yet. Permanent row ids keep both options open |
 | D16 | **Settled:** one table per sheet is the normal case | Several tables per sheet | Keeps names simple. Imported extra tables become named regions |
 | D17 | **Settled:** three releases | One large version 1 | Something useful ships early |
-| D18 | **Settled:** scripts are in release 1; opening `.xlsx` is in release 2 | Excel files first | **Changed in draft 4:** buttons and small programs suit children and developers better |
+| D18 | **Settled:** scripts are in release 1; opening `.xlsx` is in release 2 | Excel files first | **Changed in draft 4:** buttons and small programs suit newcomers and developers better |
 | D19 | A function name shared with Excel always means the same | Meaning depends on how it's used | No silent wrong answers. Gave us `seek` and `howmany` |
 | D23 | An optional professional style for embedded sheets | One style for everyone, or two products | Embedded use is mostly at work. Same engine and files, so little to maintain |
 | D21 | Scripts pause through our own state machines (was Q5) | The browser's built-in pausing | Same speed, works in older browsers, and paused state can be inspected |
 | D22 | Developers address rows by their own key | By position | Late answers can't hit the wrong row |
-| D24 | JavaScript as a second scripting language, after Patter, for developers and agents (section 9.3) | Patter only | Asked for. Professionals and agents already know it; children never see it unless it is switched on |
-| D20 | **Settled:** release 1 is for children and developers | Office workers first | Decides which features matter most (section 1) |
+| D24 | JavaScript as a second scripting language, after Patter, for developers and agents (section 9.3) | Patter only | Asked for. Professionals and agents already know it; nobody sees it unless it is switched on |
+| D20 | **Settled:** release 1 is for people new to spreadsheets and developers | Office workers first | Decides which features matter most (section 1) |
 
 **Open questions**, each with our recommendation:
 
@@ -823,5 +823,5 @@ An add-on: `extensions: ['files']`. It puts *Open a file…*, *Save a copy* and 
 | Q2 | Is 0.1 + 0.2 shown and compared as 0.3? | Yes: 64-bit floats, with both sides rounded to 15 digits and then compared, the same way in `is`, sort, filter and `unique`. Still needs checking against Excel's own answers. True decimals would be cleaner but break compatibility |
 | Q6 | Translate the language's keywords? | Not at first, but keep keywords in a table so it stays possible |
 | Q7 | Licence, and is any part paid? | **Decided:** open source, all of it, under the MIT licence. Parts by others that ship with it are in `THIRD-PARTY.txt` |
-| Q9 | Do we run a sharing and forms server for others, or only provide one to run? | Only provide one at first. It serves developers, and leaves children's data and abuse handling with someone who knows the users |
+| Q9 | Do we run a sharing and forms server for others, or only provide one to run? | Only provide one at first. It serves developers, and leaves people's data and abuse handling with someone who knows the users |
 | Q8 | Which browsers and versions? | Name the features we need, and support every version that has them, including iPadOS and Firefox's long-term release. "The last two versions" would cut off school devices. Needs a list of what target schools use |

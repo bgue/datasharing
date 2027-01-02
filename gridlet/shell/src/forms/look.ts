@@ -3,10 +3,10 @@ export const css = `
 .form{position:absolute;inset:0;z-index:20;overflow:auto;scroll-padding:24px 0 96px;background:var(--paper);color:var(--ink);font-family:var(--font,inherit);font-size:var(--say);line-height:1.4;border-radius:var(--corner)}
 .form form{max-width:600px;min-height:100%;margin:0 auto;padding:24px 20px 0;display:flex;flex-direction:column;gap:20px}
 .form header{display:flex;align-items:center;gap:4px}
-.form h2{flex:1;margin:0;font-size:24px;font-weight:600;line-height:1.25;overflow-wrap:anywhere}
+.form h2{flex:1;margin:0;font-size:calc(24px*var(--times));font-weight:600;line-height:1.25;overflow-wrap:anywhere}
 .form h2:focus{outline:0}
 .form .where{color:var(--soft);font-size:var(--small);white-space:nowrap;padding:0 4px}
-.form .x{margin:0 -12px 0 0}.form .go{margin:0;width:44px;padding:0 0 4px;font-size:28px;line-height:1}
+.form .x{margin:0 -12px 0 0}.form .go{margin:0;width:44px;padding:0 0 4px;font-size:calc(28px*var(--times));line-height:1}
 .form .go[disabled]{opacity:.3;cursor:default}
 .fields{display:grid;gap:20px}
 .field{display:grid;gap:6px}
@@ -50,6 +50,6 @@ form .look{flex:none;margin:0 8px;white-space:nowrap}
 .found{max-height:min(52dvh,520px);overflow:auto}.queue.found li{padding:0}
 .found .pick{display:block;width:100%;min-height:52px;padding:8px 6px;border:0;background:none;text-align:left;overflow-wrap:anywhere;cursor:pointer}.found .pick:hover,.found .pick:focus-visible{background:var(--accent);color:var(--on-accent);outline-offset:-2px}.found .pick:is(:hover,:focus-visible) small{color:inherit}
 .found b{font-weight:600}.entry{margin:0;display:grid;gap:2px}.entry dt{color:var(--soft);font-size:var(--small)}.entry dd{margin:0 0 12px;overflow-wrap:anywhere;white-space:pre-wrap}
-.ask .go{margin:-10px 0 0;width:44px;padding:0 0 4px;font-size:28px;line-height:1}.ask .go[disabled]{opacity:.3}
+.ask .go{margin:-10px 0 0;width:44px;padding:0 0 4px;font-size:calc(28px*var(--times));line-height:1}.ask .go[disabled]{opacity:.3}
 @media (forced-colors:active){.out{border:1px solid ButtonText}}
 `;

@@ -7,18 +7,13 @@ export class Line {
   readonly input = make('textarea', 'fx', { 'aria-label': words.line, rows: '1', autocomplete: 'off', spellcheck: 'false', autocapitalize: 'off', part: 'field' });
   private at = make('span', 'at');
   private sums = make('span', 'sum');
+  /** In words, and always there: being able to go back is what makes people dare. */
+  readonly undo = make('button', 'undo', { type: 'button', part: 'button undo' }, words.undo);
   readonly el = make('div', 'line', { part: 'line' }, this.at, this.input, this.sums);
   constructor(g: Grid) {
     this.sums.hidden = true;
-    // Seen only on touch screens, which have no Ctrl+Z.
-    for (const [ask, name, path] of [['undo', words.undo, 'M9 5 4 10l5 5M4 10h10a6 6 0 0 1 0 12h-3'], ['redo', words.redo, 'm15 5 5 5-5 5M20 10H10a6 6 0 0 0 0 12h3']] as const) {
-      const b = make('button', 'step', { type: 'button', part: 'button', 'aria-label': name, title: name });
-      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS(svg.namespaceURI!, 'path');
-      svg.setAttribute('viewBox', '0 0 24 26'); svg.setAttribute('aria-hidden', 'true'); p.setAttribute('d', path);
-      svg.append(p); b.append(svg);
-      b.addEventListener('click', () => { g.editor.commit(); g.send({ ask }); });
-      this.el.append(b);
-    }
+    this.undo.addEventListener('click', () => { g.editor.commit(); g.send({ ask: 'undo' }); });
+    this.el.append(this.undo);
     if (g.options.onDo) {
       const b = make('button', 'do', { type: 'button', part: 'button' }, g.options.style === 'professional' ? words.actions : words.do);
       b.addEventListener('click', () => { g.editor.commit(); g.options.onDo!(); });

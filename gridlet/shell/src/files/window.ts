@@ -8,16 +8,16 @@ import { words } from './words';
 
 export const css = `
 .peek{overflow:auto;border:1px solid var(--lines);border-radius:9px}
-.peek table{border-collapse:collapse;font-size:15px;min-width:100%}
+.peek table{border-collapse:collapse;font-size:calc(15px*var(--times));min-width:100%}
 .peek :is(th,td){padding:6px 12px;border-bottom:1px solid var(--lines);text-align:left;white-space:nowrap;max-width:190px;overflow:hidden;text-overflow:ellipsis}
 .peek tr:last-child td{border-bottom:0}
 .peek :is(th,td).n{text-align:right;font-variant-numeric:tabular-nums}
-.how summary{cursor:pointer;min-height:32px;color:var(--soft);font-size:15px;text-decoration:underline}
+.how summary{cursor:pointer;min-height:32px;color:var(--soft);font-size:calc(15px*var(--times));text-decoration:underline}
 .how>div{display:grid;gap:12px;margin-top:8px}
-.how label:not(.tick){display:grid;gap:4px;font-size:15px}
+.how label:not(.tick){display:grid;gap:4px;font-size:calc(15px*var(--times))}
 .tick{display:flex;align-items:center;gap:12px;min-height:44px;cursor:pointer}
 dialog .tick input{flex:none;width:22px;height:22px;accent-color:var(--ink)}
-.sure{display:grid;gap:8px}.sure[hidden]{display:none}.sure b{font-weight:600;font-size:16px}.sure b:empty{display:none}
+.sure{display:grid;gap:8px}.sure[hidden]{display:none}.sure b{font-weight:600;font-size:calc(16px*var(--times))}.sure b:empty{display:none}
 `;
 const styled = new WeakSet<ShadowRoot>();
 const PEEK = 5;

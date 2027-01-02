@@ -168,7 +168,7 @@ export class Rows {
         if (kind === KIND.text || kind === KIND.loose || echo) {
           if (echo) { text = echo.text; if (NUMBER.test(text)) cls = cls.replace(/ num|$/, ' num'); else cls = cls.replace(' num', ''); }
           // Text runs over the blank cells to its right. Its width is a guess: it only decides which lines to hide.
-          const guess = text.length * 7.6 + 18, room = axis.size(col);
+          const guess = text.length * axis.normal * .0633 + 18, room = axis.size(col);
           if (guess > room && !cls.includes(' num') && !style.wrap && (!style.align || style.align === 'left')) {
             let free = 0, last = i;
             while (last + 1 < cols.length && cols[last + 1] === cols[last]! + 1 && this.blank(row, cols[last + 1]!)) {

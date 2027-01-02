@@ -1,4 +1,4 @@
-// Gridlet asks the network for its own files and nothing else, whatever people do with it. SPEC 1: children use it.
+// Gridlet asks the network for its own files and nothing else, whatever people do with it. SPEC 1.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { after, before, test } from 'node:test';

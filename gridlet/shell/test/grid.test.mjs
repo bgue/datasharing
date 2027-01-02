@@ -113,7 +113,7 @@ describe('several cells', () => {
     assert.equal(s.note, 'Changed B1.Change all 6 selected'); await g.shot('offer');
     await g.p.getByRole('button', { name: 'Change all 6 selected' }).click(); await g.calm();
     assert.deepEqual([await g.cell(2, 2), await g.cell(2, 1), (await g.state()).note], ['55', '55.00', 'Changed 6 cells.Undo']); assert.ok((await g.state()).focused);
-    await g.p.getByRole('button', { name: 'Undo' }).click(); await g.calm(); assert.equal(await g.cell(2, 2), 'lots'); assert.equal(await g.cell(0, 1), '55.00');
+    await g.p.locator('.note').getByRole('button', { name: 'Undo' }).click(); await g.calm(); assert.equal(await g.cell(2, 2), 'lots'); assert.equal(await g.cell(0, 1), '55.00');
     await g.click(5, 0); await g.press('Shift+ArrowDown'); await g.type('=A1'); await g.press('Control+Enter'); await g.calm();
     assert.deepEqual([await g.text(5, 0), await g.text(6, 0)], ['=A1', '=A2']); assert.deepEqual((await g.state()).areas, [[5, 0, 6, 0]]);
   });
